@@ -2,19 +2,26 @@
 
 > Follow the trail.
 
-**Crumb is the feedback loop for product teams.** Customers drop feedback without leaving your product. You triage it, tie it to the accounts and revenue behind it, ship, and tell them when it's done. One continuous loop, no spreadsheets and no screenshot-and-forget forms.
+**Feedback ranked by revenue. Closed with the customer.** Crumb is an open-source feedback tool for B2B product teams. It ties every request to the account and ARR behind it, so you build what matters most. When the work ships, the customer who asked hears back.
 
-Built for product and solutions teams tired of watching feedback vanish into a black hole. Open source · cloud or self-hosted.
+Open source (AGPL core) · Crumb Cloud from $19 a month for the whole team, or self-host on your own Postgres.
+
+![The Crumb inbox: summary tiles for loops on your turn, accounts waiting, longest wait and closed, above the revenue-ranked list](docs/assets/screenshots/act2-1-inbox.png)
+
+## Three ways in
+
+1. **The widget in your app.** One script tag. Customers send an idea or a bug with a screenshot, and their account comes with it.
+2. **Your support and sales tools.** Email, Slack, Intercom, Zendesk, Gong and more feed the same inbox. See [integrations](https://crumb.localhostlabs.net/integrations).
+3. **The API and your AI assistant.** A REST API ([docs/API.md](docs/API.md)) and an MCP server on every plan, self-host included, so Claude, Cursor and other assistants can search, file and update feedback. See the [MCP docs](https://crumb.localhostlabs.net/docs/mcp).
 
 ## Why product teams use Crumb
 
-- **Capture in context, not in a form.** Customers send a bug, idea, or question from inside your app through an embedded widget, with their account and session already attached. No more "which workspace, which page, which build?"
-- **Prioritize by revenue, not by volume.** Every item is tied to an account and its ARR, so you see the dollars behind a request instead of a raw upvote count.
-- **Close the loop automatically.** Reply in-thread or move an item through your status flow, and the customer hears back, by email or in the widget. It's the step most feedback tools quietly skip.
-- **A roadmap customers can actually see.** Group feedback into initiatives, make them public, and let accounts follow Now / Next / Later and get notified when something they asked for ships.
-- **Ship to where engineering already lives.** Push an item to Linear, Jira, or GitHub as a ticket drafted by AI from the feedback plus your repo context, then sync status back.
-- **Let AI handle the triage grunt-work.** New feedback is auto-clustered into the right initiative, so your inbox starts organizing itself.
-- **Ask your feedback in plain English.** "What do our highest-ARR accounts keep asking for?" gets an answer grounded in the actual submissions, with citations back to them.
+- **Prioritize by revenue, not by volume.** Every item carries the account and its ARR, so you see the dollars behind a request instead of a raw vote count.
+- **Close the loop on every plan.** Reply from the thread or straight from the inbox row, or move the status, and the customer hears back by email or in the widget. The inbox sorts loops by whose turn it is, so nothing waits unseen.
+- **A roadmap customers can see.** Group feedback into initiatives, make them public, and let accounts follow Now, Next and Later.
+- **Ship to where engineering lives.** Push an item to Linear, Jira or GitHub as a ticket drafted from the feedback and your repo context, and read the status back.
+- **Private AI.** On Crumb Cloud, clustering, reply drafts and Ask run on models we host ourselves, not a third-party AI API. Self-hosters keep every byte on their own servers.
+- **One flat price.** Unlimited editors and viewers. No per-seat or per-tracked-user pricing. See [pricing](https://crumb.localhostlabs.net/pricing).
 
 ## See it in action
 
@@ -40,7 +47,7 @@ See the ARR behind each ask, then push it to Linear as a ticket drafted from the
 
 > A polished 90-second cut of all three acts lives at `demos/out/landing.{mp4,webm}`.
 
-These are generated from the seeded app, so they stay in sync with the UI. Regenerate the GIFs, screenshots, and landing video with `pnpm --filter @crumb/demos all` (see [demos/README.md](demos/README.md)). _(Images appear once generated and committed.)_
+These are generated from the seeded app, so they stay in sync with the UI. Regenerate the GIFs, screenshots, and landing video with `pnpm --filter @crumb/demos all` (see [demos/README.md](demos/README.md)). Last regenerated 13 December 2026 in the Bento pastel look.
 
 ## What's here
 
