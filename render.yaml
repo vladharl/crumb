@@ -1,0 +1,36 @@
+# One-click deploy on Render (community edition, from the published GHCR image).
+# Render asks for CRUMB_APP_URL during setup: use the service's onrender.com
+# URL or your own domain. Secrets are generated. Email, Slack and other
+# integrations are optional: add their variables later (see DEPLOY.md, step 4).
+services:
+  - type: web
+    name: crumb
+    runtime: image
+    image:
+      url: ghcr.io/vladharl/crumb-dashboard:latest
+    plan: starter
+    healthCheckPath: /api/health/ready
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: crumb-db
+          property: connectionString
+      - key: CRUMB_EDITION
+        value: community
+      - key: CRUMB_TIER
+        value: self_host
+      # Render's container disk is wiped on deploy: keep uploads in Postgres.
+      - key: CRUMB_STORAGE_PROVIDER
+        value: postgres
+      - key: CRUMB_APP_URL
+        sync: false
+      - key: CRUMB_ENCRYPTION_KEY
+        generateValue: true
+      - key: CRUMB_INTERNAL_SWEEP_SECRET
+        generateValue: true
+
+databases:
+  - name: crumb-db
+    plan: basic-256mb
+    databaseName: crumb
+    user: crumb

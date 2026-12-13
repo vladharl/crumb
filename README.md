@@ -436,6 +436,10 @@ Reload `/inbox` and the item is there. Click in to reply or move it through the 
 
 ## Self-host
 
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/vladharl/crumb)
+
+The Render button deploys the published community image with a managed Postgres, from `render.yaml`. Render asks for `CRUMB_APP_URL`, then the setup link below appears in the service's logs.
+
 The whole stack — Postgres + the dashboard + the widget bundle it serves — runs from one compose file. From a fresh checkout:
 
 ```bash
