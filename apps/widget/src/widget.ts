@@ -1572,8 +1572,96 @@ function init(config: Config) {
       stream?.getTracks().forEach(t => t.stop());
       host.style.opacity = "";
     }
+    if (shot) shot = await annotate(shot);
     if (shot) await uploadFile(new File([shot], "screenshot.png", { type: "image/png" }));
     else render();
+  }
+
+  // Before a capture uploads, the customer can drag boxes around what matters.
+  // Attach sends the frame with its boxes (or as it was, with none); Cancel or
+  // Escape drops it. A modal of its own over the page, beside the panel.
+  async function annotate(shot: Blob): Promise<Blob | null> {
+    const img = new Image();
+    const url = URL.createObjectURL(shot);
+    try {
+      img.src = url;
+      await img.decode();
+    } catch { URL.revokeObjectURL(url); return shot; }
+    const box = document.createElement("div");
+    box.className = "annot";
+    box.setAttribute("role", "dialog");
+    box.setAttribute("aria-modal", "true");
+    box.setAttribute("aria-label", t.annotateTitle);
+    box.innerHTML = `
+      <div class="annot-bar">
+        <span class="annot-hint">${t.annotateHint}</span>
+        <button class="outline" data-a="undo">${t.undo}</button>
+        <button class="outline" data-a="cancel">${t.cancel}</button>
+        <button class="primary" data-a="done">${t.attachShot}</button>
+      </div>
+      <canvas></canvas>`;
+    const canvas = box.querySelector("canvas")!;
+    canvas.width = img.naturalWidth;
+    canvas.height = img.naturalHeight;
+    const ctx = canvas.getContext("2d")!;
+    const rects: Array<[number, number, number, number]> = [];
+    const line = Math.max(3, Math.round(canvas.width / 400));
+    const draw = (extra?: [number, number, number, number]) => {
+      ctx.drawImage(img, 0, 0);
+      ctx.strokeStyle = "#E0603B";
+      ctx.lineWidth = line;
+      for (const r of extra ? [...rects, extra] : rects) ctx.strokeRect(...r);
+    };
+    draw();
+    // Pointer position in the image's own pixels (the canvas is scaled to fit).
+    const at = (e: PointerEvent): [number, number] => {
+      const b = canvas.getBoundingClientRect();
+      return [(e.clientX - b.left) * canvas.width / b.width, (e.clientY - b.top) * canvas.height / b.height];
+    };
+    let start: [number, number] | null = null;
+    const span = (e: PointerEvent): [number, number, number, number] => {
+      const [x, y] = at(e);
+      return [Math.min(start![0], x), Math.min(start![1], y), Math.abs(x - start![0]), Math.abs(y - start![1])];
+    };
+    canvas.addEventListener("pointerdown", e => { start = at(e); canvas.setPointerCapture(e.pointerId); });
+    canvas.addEventListener("pointermove", e => { if (start) draw(span(e)); });
+    canvas.addEventListener("pointerup", e => {
+      if (!start) return;
+      const r = span(e);
+      start = null;
+      if (r[2] > 4 && r[3] > 4) rects.push(r);
+      draw();
+    });
+    const prevFocus = shadow.activeElement as HTMLElement | null;
+    shadow.appendChild(box);
+    (box.querySelector('[data-a="done"]') as HTMLElement).focus();
+    const result = await new Promise<Blob | null>(done => {
+      const finish = (v: "done" | "cancel") => {
+        if (v === "cancel") return done(null);
+        if (!rects.length) return done(shot);
+        canvas.toBlob(b => done(b ?? shot), "image/png");
+      };
+      box.addEventListener("click", e => {
+        const a = (e.target as HTMLElement).closest<HTMLElement>("[data-a]")?.dataset.a;
+        if (a === "undo") { rects.pop(); draw(); }
+        else if (a === "cancel" || a === "done") finish(a);
+      });
+      box.addEventListener("keydown", e => {
+        e.stopPropagation(); // the panel's own Escape and Tab handling stays out
+        if (e.key === "Escape") finish("cancel");
+        else if (e.key === "Tab") {
+          const btns = Array.from(box.querySelectorAll<HTMLElement>("button"));
+          const i = btns.indexOf(shadow.activeElement as HTMLElement);
+          const next = btns[(i + (e.shiftKey ? btns.length - 1 : 1)) % btns.length];
+          e.preventDefault();
+          next?.focus();
+        }
+      });
+    });
+    box.remove();
+    URL.revokeObjectURL(url);
+    prevFocus?.focus();
+    return result;
   }
 
   function removePendingAttachment(id: string) {
