@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
-import { Inter, JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
+import { Inter, JetBrains_Mono } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 
 // Inter carries all working text. Italic is a real face here (loaded below), not
@@ -24,11 +25,15 @@ const jbMono = JetBrains_Mono({
 });
 
 // Plus Jakarta Sans: the display face (headings, wordmark, KPI numerals) in the
-// Bento pastel look. Self-hosted through next/font like Inter, so there is no
-// third-party request at runtime. 600 for headings, 800 for the big numerals.
-const jakarta = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  weight: ["600", "700", "800"],
+// Bento pastel look. Self-hosted from app/fonts (OFL, latin subset from
+// Fontsource): fetching it from Google Fonts at build time failed now and then
+// on the production host. 600 for headings, 800 for the big numerals.
+const jakarta = localFont({
+  src: [
+    { path: "./fonts/plus-jakarta-sans-600.woff2", weight: "600", style: "normal" },
+    { path: "./fonts/plus-jakarta-sans-700.woff2", weight: "700", style: "normal" },
+    { path: "./fonts/plus-jakarta-sans-800.woff2", weight: "800", style: "normal" },
+  ],
   variable: "--font-display-loaded",
   display: "swap",
 });
