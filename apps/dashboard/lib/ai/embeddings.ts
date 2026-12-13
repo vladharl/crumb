@@ -1,6 +1,7 @@
 import "server-only";
 import { log } from "@/lib/log";
 import { isCloud } from "@/lib/tier";
+import { aiPost, type AiEndpoint } from "@/lib/ai/aistack";
 
 // Cloud-only embeddings client for the aistack (OpenAI-compatible) /embeddings
 // endpoint. Mirrors lib/ai/aistack.ts's fetch/auth/timeout discipline but for
@@ -38,40 +39,28 @@ function baseUrl(): string {
 }
 
 // Raw call. `input` may be a single string or an array (batched). Returns the
-// parallel array of vectors, or null on missing key / non-2xx / timeout / error.
+// parallel array of vectors, or null on missing key / every retry failed.
+// Queued and retried like chat (lib/ai/aistack.ts aiPost), but NEVER failed over
+// to a second server: vectors from two different models are not comparable, and
+// mixing them in item_embeddings would silently break dedup and Ask.
 async function postEmbeddings(input: string | string[]): Promise<number[][] | null> {
   const key = process.env.AISTACK_API_KEY?.trim();
   if (!key) return null;
-
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
-  try {
-    const resp = await fetch(`${baseUrl()}/embeddings`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
-      // `dimensions` asks an MRL-capable server to return EMBEDDINGS_DIM-length
-      // vectors directly (OpenAI-compatible). Ignored servers return full length;
-      // normalizeToDim() truncates on our side either way.
-      body: JSON.stringify({ model: EMBEDDINGS_MODEL, input, dimensions: EMBEDDINGS_DIM }),
-      signal: ctrl.signal,
-    });
-    if (!resp.ok) {
-      log.error("aistack embeddings failed", { scope: "crumb/ai", status: resp.status });
-      return null;
-    }
-    // OpenAI-compatible shape: { data: [{ index, embedding: number[] }, …] }.
-    // Sort by index defensively — some servers don't guarantee input order.
-    const data = (await resp.json()) as {
-      data?: Array<{ index?: number; embedding?: number[] }>;
-    };
-    const rows = (data.data ?? []).slice().sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
-    return rows.map((r) => r.embedding ?? []);
-  } catch (err) {
-    log.error("aistack embeddings error", { scope: "crumb/ai", err });
-    return null;
-  } finally {
-    clearTimeout(timer);
-  }
+  const endpoint: AiEndpoint = { name: "primary", base: baseUrl(), key, model: EMBEDDINGS_MODEL };
+  const res = await aiPost<{ data?: Array<{ index?: number; embedding?: number[] }> }>(
+    "/embeddings",
+    [endpoint],
+    // `dimensions` asks an MRL-capable server to return EMBEDDINGS_DIM-length
+    // vectors directly (OpenAI-compatible). Ignored servers return full length;
+    // normalizeToDim() truncates on our side either way.
+    (ep) => ({ model: ep.model, input, dimensions: EMBEDDINGS_DIM }),
+    { timeoutMs: TIMEOUT_MS, scope: "crumb/ai" },
+  );
+  if (!res) return null;
+  // OpenAI-compatible shape: { data: [{ index, embedding: number[] }, …] }.
+  // Sort by index defensively — some servers don't guarantee input order.
+  const rows = (res.data.data ?? []).slice().sort((x, y) => (x.index ?? 0) - (y.index ?? 0));
+  return rows.map((r) => r.embedding ?? []);
 }
 
 // Coerce a returned vector to exactly EMBEDDINGS_DIM. A longer vector (e.g. the
