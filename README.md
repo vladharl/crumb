@@ -122,6 +122,13 @@ STRIPE_WEBHOOK_SECRET=whsec_xxx   # prices: set lookup_key per price to
                                   # team_monthly|team_annual|growth_monthly|growth_annual
 AISTACK_API_KEY=xxx               # AI features: clustering, ticket drafts, Ask (Team plan)
 # AISTACK_BASE_URL / AISTACK_MODEL  # optional — override the OpenAI-compatible endpoint / model
+# AISTACK_EMBEDDINGS_MODEL          # optional, must return 1024-dim (or MRL-truncatable) vectors
+# AISTACK_REASONING_EFFORT=none     # optional, sent as reasoning_effort (turns Qwen3.5 thinking off on Ollama)
+# AISTACK_FALLBACK_BASE_URL / AISTACK_FALLBACK_API_KEY / AISTACK_FALLBACK_MODEL
+#                                   # optional second chat server, tried when the first is busy or down
+#                                   # (embeddings never fail over: two models' vectors don't mix)
+# AISTACK_CONCURRENCY=1             # AI requests in flight at once; the rest wait in a FIFO queue
+# AISTACK_QUEUE_DEADLINE_MS=600000  # how long a request at the front keeps retrying busy/down servers
 # Slack / Linear / Jira / GitHub OAuth-app credentials as added later
 ```
 
