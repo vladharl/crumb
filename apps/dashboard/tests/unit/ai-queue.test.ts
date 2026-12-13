@@ -103,3 +103,16 @@ describe("aistack queue, retry and failover", () => {
     expect(calls.every((c) => c.url.startsWith("http://mini"))).toBe(true);
   });
 });
+
+describe("AISTACK_TIMEOUT_MS", () => {
+  it("overrides the per-attempt timeout", async () => {
+    process.env.AISTACK_TIMEOUT_MS = "20";
+    process.env.AISTACK_QUEUE_DEADLINE_MS = "60";
+    vi.stubGlobal("fetch", vi.fn((_url: string, init: { signal: AbortSignal }) =>
+      new Promise<Response>((_, reject) => init.signal.addEventListener("abort", () => reject(new Error("aborted"))))));
+    const { aistackChat } = await import("@/lib/ai/aistack");
+    const t = Date.now();
+    expect(await aistackChat("hi", opts)).toBeNull();
+    expect(Date.now() - t).toBeLessThan(2000);
+  });
+});
