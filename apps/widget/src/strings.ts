@@ -101,6 +101,7 @@ export const en = {
   follow: "Vote",
   following: "Voted",
   voteHint: "Vote for this and get an email when it moves",
+  alreadyPlanned: "Already on the roadmap? Vote instead",
   roadmapEmpty: "Nothing here yet",
   roadmapEmptyBody: "This team hasn't shared a public roadmap yet. Check back soon.",
   newEntry: "New",

@@ -1802,6 +1802,31 @@ function init(config: Config) {
       </div>`;
   }
 
+  // "Is this planned?": open roadmap initiatives that share a real word with
+  // the title being typed, so a customer can vote on one before filing it
+  // again. Up to two, best first. Shipped ones are left out (nothing to vote).
+  // ponytail: word overlap, not AI; swap for embeddings if matches feel thin.
+  function plannedHtml(title: string): string {
+    const words = new Set(title.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w.length >= 4));
+    if (!words.size) return "";
+    const hits = ([] as RoadmapEntry[]).concat(...LANES.filter(k => k !== "shipped").map(laneOf))
+      .map(e => {
+        const name = e.name.toLowerCase().split(/[^\p{L}\p{N}]+/u);
+        const desc = (e.description ?? "").toLowerCase().split(/[^\p{L}\p{N}]+/u);
+        const s = name.filter(w => words.has(w)).length * 2 + new Set(desc.filter(w => words.has(w))).size;
+        return { e, s };
+      })
+      .filter(x => x.s >= 2)
+      .sort((a, b) => b.s - a.s)
+      .slice(0, 2);
+    if (!hits.length) return "";
+    return `<div class="results-section">
+      <div class="results-head">${t.alreadyPlanned}</div>
+      ${followMsg ? `<div class="err" data-live>${escapeHtml(followMsg)}</div>` : ""}
+      <div class="rm-results">${hits.map(x => roadmapCardHtml(x.e)).join("")}</div>
+    </div>`;
+  }
+
   // Inner HTML for the live-search results container. Empty query → the full
   // list; otherwise fuzzy-ranked feedback plus any matching public roadmap
   // initiatives. Reads searchQuery/items/roadmap from closure state so the
@@ -2086,6 +2111,7 @@ function init(config: Config) {
           <span class="field-label">${t.title}</span>
           <input class="field" data-act="title" maxlength="${MAX_LEN.title}" placeholder="${t.titleHint}" />
         </label>
+        <div data-planned>${plannedHtml(v.title)}</div>
 
         <label>
           <span class="field-label">${t.details}</span>
@@ -2471,7 +2497,13 @@ function init(config: Config) {
       return;
     }
     if (view.kind === "compose") {
-      if (act === "title") { view = { ...view, title: (target as HTMLInputElement).value }; }
+      if (act === "title") {
+        view = { ...view, title: (target as HTMLInputElement).value };
+        // Load the roadmap once, the first time a title is typed.
+        if (roadmap === null && roadmapState.kind === "idle" && me?.has_roadmap) fetchRoadmap();
+        const box = panel.querySelector("[data-planned]");
+        if (box) box.innerHTML = plannedHtml(view.title);
+      }
       if (act === "body")  { view = { ...view, body:  (target as HTMLTextAreaElement).value }; }
       submitState = { kind: "idle" };
       const { type, title, body } = view;
