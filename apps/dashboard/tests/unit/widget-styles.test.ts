@@ -31,20 +31,20 @@ describe("design tokens", () => {
     expect(css).not.toMatch(/rgba\(\s*(0,\s*0,\s*0|20,\s*22,\s*27)\b/);
   });
 
-  it("corners are radius tokens on the 4 to 10px scale, pills, or square", () => {
+  it("corners are radius tokens on the 4 to 20px scale, pills, or square", () => {
     const corner = String.raw`(?:var\(--r-(?:md|lg|xl)\)|0)`;
     for (const [, v] of css.matchAll(/border-radius:\s*([^;]+);/g)) {
       expect(v).toMatch(new RegExp(`^(?:999px|${corner}(?: ${corner})*)$`));
     }
     const radii = [...css.matchAll(/--r-\w+:\s*(\d+)px/g)].map(m => Number(m[1]));
     expect(radii.length).toBeGreaterThan(0);
-    for (const px of radii) expect(px >= 4 && px <= 10, `${px}px`).toBe(true);
+    for (const px of radii) expect(px >= 4 && px <= 20, `${px}px`).toBe(true);
   });
 
   it("the primary button stays flat on hover, and loading shimmers cream-2 to cream-soft", () => {
     const hovers = css.match(/button\.primary:hover[^{]*\{[^}]*\}/g) ?? [];
     expect(hovers.length).toBeGreaterThan(0);
     for (const rule of hovers) expect(rule).not.toMatch(/box-shadow|transform/);
-    expect(css).toMatch(/\.skel \{[^}]*var\(--c-surface-2\) 30%, #FDFAF4 50%/);
+    expect(css).toMatch(/\.skel \{[^}]*var\(--c-surface-2\) 30%, #FFFFFF 50%/);
   });
 });

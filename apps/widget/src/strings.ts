@@ -8,6 +8,7 @@
 // markup, and “curly” rather than straight double quotes, since some strings
 // land in attributes as they are (a unit test holds every locale to it).
 // Product names (Crumb, Slack, Teams) stay as they are.
+import { de, es, fr, pt } from "./locales";
 export const en = {
   // launcher and loop news
   feedback: "Feedback",
@@ -173,8 +174,8 @@ export const en = {
 
 export type Strings = typeof en;
 
-// Tag → table. A new language: `fr: { feedback: "Avis", … },`
-export const LOCALES: Record<string, Partial<Strings>> = { en };
+// Tag → table. Full translations live in locales.ts, typed as Strings.
+export const LOCALES: Record<string, Partial<Strings>> = { en, es, fr, de, pt };
 
 // The first of data-locale, <html lang>, then the browser's language that we
 // have a table for, matched exactly or by its parent ("pt-BR", then "pt").

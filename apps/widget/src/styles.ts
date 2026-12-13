@@ -20,9 +20,9 @@ export const css =
 // mirror the dashboard, so a loop reads the same color to both sides. Text
 // tokens clear 4.5:1 on every panel surface (unit-tested): ink-3 is for dots
 // and switch tracks only (3:1 is their bar); accent-ink is ember-deep
-// darkened until it passes (DESIGN.md's #B45F23 reads 4.3:1 on cream); errors
+// is the accent's text shade (Bento pastel, Dec 2026); errors
 // take rust-deep, since plain rust misses on its own wash. Radii keep
-// DESIGN.md's names and 4 to 10px scale: md for controls, lg for cards, rows
+// DESIGN.md's names and the Bento 10 to 20px scale: md for controls, lg for cards, rows
 // and messages, xl for the floating panel.
 // The launcher's two colors are the workspace's (set by JS from /me); the
 // near-black is only for unbranded installs. Inside the panel the accent
@@ -31,26 +31,26 @@ export const css =
 `
 :host {
   all: initial;
-  --c-bg: #FBF7F0;
-  --c-surface-2: #F4EEE2;
-  --c-ink: #4A2E1F;
-  --c-ink-2: #6A4528;
-  --c-ink-3: #8A8278;
-  --c-line: rgba(74, 46, 31, 0.10);
-  --c-line-2: rgba(74, 46, 31, 0.16);
-  --c-accent: #E27D3A;
-  --c-accent-ink: #9A4D1B;
-  --c-accent-soft: rgba(226, 125, 58, 0.10);
-  --c-green: #6B8E5A;
-  --c-amber: #D4A24C;
-  --c-rust: #B3573A;
-  --c-rust-deep: #8A3A3A;
-  --r-md: 6px;
-  --r-lg: 8px;
-  --r-xl: 10px;
+  --c-bg: #FAFAF7;
+  --c-surface-2: #F2F1EC;
+  --c-ink: #1C1B22;
+  --c-ink-2: #3A3946;
+  --c-ink-3: #85848F;
+  --c-line: rgba(28, 27, 34, 0.10);
+  --c-line-2: rgba(28, 27, 34, 0.16);
+  --c-accent: #2F5BFF;
+  --c-accent-ink: #1E44D8;
+  --c-accent-soft: rgba(47, 91, 255, 0.10);
+  --c-green: #3F9A68;
+  --c-amber: #D9A520;
+  --c-rust: #E0603B;
+  --c-rust-deep: #9A3418;
+  --r-md: 10px;
+  --r-lg: 14px;
+  --r-xl: 20px;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --crumb-launcher-bg: #1C1A17;
-  --crumb-accent: #E27D3A;
+  --crumb-launcher-bg: #1C1B22;
+  --crumb-accent: #2F5BFF;
 }
 * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif; }
 :focus-visible { outline: 2px solid var(--c-brand, var(--c-accent-ink)); outline-offset: 2px; }
@@ -84,7 +84,7 @@ export const css =
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-right: 0;
   border-radius: var(--r-lg) 0 0 var(--r-lg);
-  box-shadow: 0 1px 2px rgba(74, 46, 31, 0.08);
+  box-shadow: 0 1px 2px rgba(28, 27, 34, 0.08);
   cursor: pointer;
   transition: width 200ms cubic-bezier(0.25, 1, 0.5, 1), background 200ms cubic-bezier(0.25, 1, 0.5, 1);
   z-index: 2147483646;
@@ -127,7 +127,7 @@ export const css =
   padding: 6px 10px;
   font-size: 12px;
   font-weight: 500;
-  box-shadow: 0 1px 2px rgba(74, 46, 31, 0.08);
+  box-shadow: 0 1px 2px rgba(28, 27, 34, 0.08);
   opacity: 0;
   pointer-events: none;
   transition: opacity 200ms cubic-bezier(0.25, 1, 0.5, 1), transform 200ms cubic-bezier(0.25, 1, 0.5, 1);
@@ -164,9 +164,9 @@ export const css =
   border: 1px solid var(--c-line);
   border-radius: var(--r-xl);
   box-shadow:
-    0 1px 2px rgba(74, 46, 31, 0.04),
-    0 4px 12px rgba(74, 46, 31, 0.06),
-    0 16px 40px rgba(74, 46, 31, 0.14);
+    0 1px 2px rgba(28, 27, 34, 0.04),
+    0 4px 12px rgba(28, 27, 34, 0.06),
+    0 16px 40px rgba(28, 27, 34, 0.14);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -193,7 +193,7 @@ export const css =
 .scrim {
   position: fixed;
   inset: 0;
-  background: rgba(74, 46, 31, 0.40);
+  background: rgba(28, 27, 34, 0.40);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
   opacity: 0;
@@ -311,7 +311,7 @@ button.primary {
   transition: background-color 120ms var(--ease), opacity 120ms var(--ease);
 }
 button.primary:hover:not(:disabled):not([aria-disabled="true"]) { background-color: var(--c-ink-2); }
-.branded button.primary:hover:not(:disabled):not([aria-disabled="true"]) { background: linear-gradient(rgba(74, 46, 31, 0.18), rgba(74, 46, 31, 0.18)) var(--c-brand); }
+.branded button.primary:hover:not(:disabled):not([aria-disabled="true"]) { background: linear-gradient(rgba(28, 27, 34, 0.18), rgba(28, 27, 34, 0.18)) var(--c-brand); }
 button.primary:disabled, button.primary[aria-disabled="true"] { opacity: 0.4; cursor: not-allowed; }
 button.primary svg { width: 13px; height: 13px; }
 
@@ -359,7 +359,7 @@ input.field, textarea.field {
   resize: vertical;
   transition: border-color 120ms var(--ease), box-shadow 120ms var(--ease);
 }
-input.field::placeholder, textarea.field::placeholder { color: rgba(74, 46, 31, 0.74); }
+input.field::placeholder, textarea.field::placeholder { color: rgba(28, 27, 34, 0.74); }
 input.field:focus, textarea.field:focus {
   outline: none;
   border-color: var(--c-brand, var(--c-accent-ink));
@@ -393,7 +393,7 @@ textarea.field { min-height: 84px; }
 .skeleton { display: flex; flex-direction: column; gap: 8px; }
 .skel {
   border-radius: var(--r-lg);
-  background: linear-gradient(100deg, var(--c-surface-2) 30%, #FDFAF4 50%, var(--c-surface-2) 70%);
+  background: linear-gradient(100deg, var(--c-surface-2) 30%, #FFFFFF 50%, var(--c-surface-2) 70%);
   background-size: 220% 100%;
   animation: crumb-shimmer 1.3s var(--ease) infinite;
 }
@@ -673,7 +673,7 @@ textarea.field.reply-box { flex: 1; min-height: 0; max-height: 160px; resize: no
 .sw::after {
   content: ""; position: absolute; top: 2px; left: 2px;
   width: 18px; height: 18px; border-radius: 999px; background: #fff;
-  box-shadow: 0 1px 2px rgba(74, 46, 31, 0.3); transition: transform 160ms var(--ease);
+  box-shadow: 0 1px 2px rgba(28, 27, 34, 0.3); transition: transform 160ms var(--ease);
 }
 /* A clear layer stretches the 22px-high track to a 24px target, per WCAG 2.5.8. */
 .sw::before { content: ""; position: absolute; inset: -1px 0; }

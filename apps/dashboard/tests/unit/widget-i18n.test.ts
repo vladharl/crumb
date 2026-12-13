@@ -6,23 +6,26 @@ import { LOCALES, en, pickLocale, timeFormat } from "../../../widget/src/strings
 // the browser, and times written in that locale.
 
 describe("locale", () => {
-  afterEach(() => { delete LOCALES.fr; });
+  afterEach(() => { delete LOCALES.eo; });
 
   it("takes the first tag it has words for, and dates follow that tag", () => {
     expect(pickLocale(["en-GB", "en-US"]).locale).toBe("en-GB");       // data-locale first
     expect(pickLocale([undefined, "", "en-AU"]).locale).toBe("en-AU");  // then the page, then the browser
-    expect(pickLocale(["de-DE", "en-CA"]).locale).toBe("en-CA");        // no German yet: the next tag
+    expect(pickLocale(["ja-JP", "en-CA"]).locale).toBe("en-CA");
+    expect(pickLocale(["de-DE", "en-CA"]).locale).toBe("de-DE");
+    expect(pickLocale(["pt-BR"]).t.send).toBe("Enviar");
+    expect(pickLocale(["fr-CA"]).t.follow).toBe("Voter");
     expect(pickLocale(["en_US"]).locale).toBe("en-US");                 // underscores read as BCP 47
     expect(pickLocale(["not a tag", "x", null]).locale).toBe("en");     // nothing usable
     // A page in a language we lack: English words and English dates, never a mix.
-    expect(pickLocale(["de", "ja-JP"])).toEqual({ locale: "en", t: en });
+    expect(pickLocale(["ko", "ja-JP"])).toEqual({ locale: "en", t: en });
   });
 
   it("adds a language with one entry, and a key it lacks stays English", () => {
-    LOCALES.fr = { feedback: "Avis", updates: (n: number) => `${n} nouveautés` };
-    const { locale, t } = pickLocale(["fr-CA"]);
-    expect(locale).toBe("fr-CA");
-    expect([t.feedback, t.updates(2)]).toEqual(["Avis", "2 nouveautés"]);
+    LOCALES.eo = { feedback: "Rimarkoj", updates: (n: number) => `${n} novaĵoj` };
+    const { locale, t } = pickLocale(["eo"]);
+    expect(locale).toBe("eo");
+    expect([t.feedback, t.updates(2)]).toEqual(["Rimarkoj", "2 novaĵoj"]);
     expect([t.send, t.statuses.shipped, t.replies(1)]).toEqual(["Send", "Shipped", "1 reply"]);
   });
 
