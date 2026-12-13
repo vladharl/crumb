@@ -312,7 +312,7 @@ export function InitiativesBoard({ initial, canManage }: { initial: BoardItem[];
                   borderRadius: shipped ? "var(--r-md)" : "var(--r-xl)",
                   padding: shipped ? 0 : 4,
                   transition: "background 120ms, box-shadow 120ms",
-                  background: isColTarget ? "rgba(226,125,58,0.06)" : "transparent",
+                  background: isColTarget ? "rgba(47,91,255,0.06)" : "transparent",
                   boxShadow: isColTarget ? "inset 0 0 0 1.5px var(--accent, #E27D3A)" : "none",
                 }}
               >

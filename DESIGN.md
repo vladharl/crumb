@@ -2,40 +2,45 @@
 name: Crumb
 description: The feedback loop for product teams — warm, attentive, quietly confident. Follow the trail.
 colors:
-  ember: "#E27D3A"
-  ember-soft: "#FCE9D6"
-  ember-deep: "#9C4C17"
-  brown: "#4A2E1F"
-  brown-2: "#6A4528"
-  cream: "#FBF7F0"
-  cream-soft: "#FDFAF4"
-  cream-2: "#F4EEE2"
-  oat-deep: "#1A1815"
-  warm-gray: "#8A8278"
-  green: "#6B8E5A"
-  green-soft: "#E8EFE0"
-  green-deep: "#506A43"
-  amber: "#D4A24C"
-  amber-soft: "#F8EFD5"
-  amber-deep: "#7F5C1F"
-  rust: "#B3573A"
-  rust-soft: "#F3DBCE"
-  rust-deep: "#8A3A3A"
+  ember: "#2F5BFF"
+  ember-soft: "#E7EEFF"
+  ember-deep: "#1E44D8"
+  brown: "#1C1B22"
+  brown-2: "#3A3946"
+  cream: "#FAFAF7"
+  cream-soft: "#FFFFFF"
+  cream-2: "#F2F1EC"
+  oat-deep: "#15141A"
+  warm-gray: "#85848F"
+  green: "#3F9A68"
+  green-soft: "#E5F5EC"
+  green-deep: "#245C3D"
+  amber: "#D9A520"
+  amber-soft: "#FFF6D6"
+  amber-deep: "#6E5410"
+  rust: "#E0603B"
+  rust-soft: "#FDECE2"
+  rust-deep: "#9A3418"
+  tint-blue: "#E7EEFF"
+  tint-peach: "#FDECE2"
+  tint-mint: "#E5F5EC"
+  tint-lilac: "#F3EBFF"
+  tint-butter: "#FFF6D6"
 typography:
   display:
-    fontFamily: "General Sans, GT Walsheim, Söhne, system-ui, sans-serif"
+    fontFamily: "Plus Jakarta Sans, system-ui, sans-serif"
     fontSize: "40px"
     fontWeight: 600
     lineHeight: 1.08
-    letterSpacing: "-0.015em"
+    letterSpacing: "-0.025em"
   headline:
-    fontFamily: "General Sans, system-ui, sans-serif"
+    fontFamily: "Plus Jakarta Sans, system-ui, sans-serif"
     fontSize: "24px"
     fontWeight: 600
     lineHeight: 1.2
-    letterSpacing: "-0.015em"
+    letterSpacing: "-0.025em"
   title:
-    fontFamily: "General Sans, system-ui, sans-serif"
+    fontFamily: "Plus Jakarta Sans, system-ui, sans-serif"
     fontSize: "16px"
     fontWeight: 600
     lineHeight: 1.3
@@ -102,6 +107,8 @@ components:
     rounded: "{rounded.pill}"
     padding: "2px 9px"
 ---
+
+> **Bento pastel, December 2026.** The tokens above replace the cream, toasted brown and ember palette. The token names stay, so `ember` is now the blue accent and the trail, `cream` the near-white ground and `brown` the ink. The display face is Plus Jakarta Sans, radii are 8 to 22px, and feature surfaces use the five pastel tints as tiles. The prose below still describes the earlier warm look in places and will be updated screen by screen as each one is restyled. Reference mockups: https://claude.ai/artifact/Q28dy7UXTn1XE2wGDLczVF
 
 # Design System: Crumb
 

@@ -86,9 +86,9 @@ let consoleGreeted = false;
 function greetTheConsole() {
   if (consoleGreeted || typeof window === "undefined") return;
   consoleGreeted = true;
-  const ember = "color:#E27D3A;font:600 14px/1.5 ui-sans-serif,system-ui";
+  const ember = "color:#2F5BFF;font:600 14px/1.5 ui-sans-serif,system-ui";
   const mute = "color:#8A8278;font:400 12px/1.6 ui-sans-serif,system-ui";
-  const ink = "color:#6A4528;font:400 12px/1.6 ui-sans-serif,system-ui";
+  const ink = "color:#3A3946;font:400 12px/1.6 ui-sans-serif,system-ui";
   console.log(
     "%cCrumb%c  ·  follow the trail.\n" +
       "%cReading the console? That's the kind of follow-through Crumb runs on.\n" +

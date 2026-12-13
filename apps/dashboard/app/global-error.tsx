@@ -14,7 +14,7 @@ const button: CSSProperties = {
   lineHeight: 1.2,
   padding: "8px 14px",
   borderRadius: 4,
-  border: "1px solid var(--text, #4A2E1F)",
+  border: "1px solid var(--text, #1C1B22)",
   cursor: "pointer",
   textDecoration: "none",
 };
@@ -33,8 +33,8 @@ export default function GlobalError({ error }: { error: Error & { digest?: strin
         placeItems: "center",
         padding: 16,
         boxSizing: "border-box",
-        background: "var(--cream, #FBF7F0)",
-        color: "var(--text, #4A2E1F)",
+        background: "var(--cream, #FAFAF7)",
+        color: "var(--text, #1C1B22)",
         fontFamily: "system-ui, sans-serif",
         fontSize: 14,
         lineHeight: 1.5,
@@ -46,11 +46,11 @@ export default function GlobalError({ error }: { error: Error & { digest?: strin
             <button
               type="button"
               onClick={() => window.location.reload()}
-              style={{ ...button, background: "var(--text, #4A2E1F)", color: "var(--cream, #FBF7F0)" }}
+              style={{ ...button, background: "var(--text, #1C1B22)", color: "var(--cream, #FAFAF7)" }}
             >
               Try again
             </button>
-            <a href="/inbox" style={{ ...button, color: "var(--text, #4A2E1F)" }}>Back to inbox</a>
+            <a href="/inbox" style={{ ...button, color: "var(--text, #1C1B22)" }}>Back to inbox</a>
           </div>
         </main>
       </body>

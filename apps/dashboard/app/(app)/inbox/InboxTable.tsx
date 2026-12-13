@@ -23,6 +23,7 @@ import { bulkSetInitiative, clusterItems, acceptSuggestion, dismissSuggestion } 
 import { InitiativeChip } from "../initiatives/InitiativeChip";
 import { RowActionMenu, ReasonForm, emailNote, emailReach, mayEmail, statusToast } from "./RowActionMenu";
 import { RowReplyDrawer } from "./RowReplyDrawer";
+import { InboxKpis } from "./InboxKpis";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import { deleteInboxView, saveInboxView, type SavedView } from "./views-actions";
 import {
@@ -1017,6 +1018,7 @@ export function InboxTable({
 
   return (
     <div className="inbox-board">
+      <InboxKpis rows={scopedRows} nowMs={nowMs} onTab={t => setFilters({ tab: t })} />
       {/* Toolbar lays out as two governed groups: the loop-turn tabs (the
           product's primary scope) lead with search beside them, and the
           secondary tools (sort + merged) cluster after, so on a narrow

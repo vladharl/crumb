@@ -1,52 +1,59 @@
 /* ──────────────────────────────────────────────────────────────
    Crumb — MVP screens
    Voice: warm, attentive, quietly confident, playful in microdoses.
-   Palette: cream + toasted brown, ember as the trail.
-   Hairline borders, warm-tinted shadows used sparingly, 6–8px radii.
+   Palette: Bento pastel. Near-white ground, ink, one blue accent,
+   pastel tints for tiles. Soft shadows, 12–22px radii.
    ──────────────────────────────────────────────────────────── */
 
 :root {
   /* —— Palette —— */
-  --cream:        #FBF7F0;
-  --cream-2:      #F4EEE2;
-  --cream-soft:   #FDFAF4;
-  --oat-deep:     #1A1815;
-  --brown:        #4A2E1F;          /* toasted — primary ink */
-  --brown-2:      #6A4528;
+  /* Bento pastel (Dec 2026). The old names stay so the long tail of
+     components keeps working: "cream" is the ground, "brown" the ink,
+     "ember" the accent and the trail. Values changed, roles did not. */
+  --cream:        #FAFAF7;          /* ground */
+  --cream-2:      #F2F1EC;
+  --cream-soft:   #FFFFFF;          /* cards */
+  --oat-deep:     #15141A;
+  --brown:        #1C1B22;          /* primary ink */
+  --brown-2:      #3A3946;
 
-  /* Each hue's -deep step is its text colour. The base hues are for fills,
-     dots and bars only: on cream ember is 2.7:1, green 3.5:1, amber 2.2:1.
-     Every -deep clears 4.5:1 (AA body text) on cream, cream-2, the hover and
-     selected washes and its own -soft wash. ember-deep was #B45F23 (4.3:1,
-     AA large text only). */
-  --ember:        #E27D3A;          /* the trail */
-  --ember-soft:   #FCE9D6;
-  --ember-deep:   #9C4C17;          /* ember text: 5.7:1 on cream */
+  /* Each hue's -deep step is its text colour; base hues are for fills,
+     dots and bars. Every -deep clears 4.5:1 on the ground and its -soft. */
+  --ember:        #2F5BFF;          /* the accent and the trail */
+  --ember-soft:   #E7EEFF;
+  --ember-deep:   #1E44D8;          /* accent text: 7.0:1 on ground */
 
-  --green:        #6B8E5A;          /* shipped */
-  --green-soft:   #E8EFE0;
-  --green-deep:   #506A43;          /* green text: 5.6:1 on cream */
-  --amber:        #D4A24C;          /* set aside */
-  --amber-soft:   #F8EFD5;
-  --amber-deep:   #7F5C1F;          /* amber text: 5.7:1 on cream */
-  --rust:         #B3573A;          /* won't ship */
-  --rust-soft:    #F3DBCE;
-  --rust-deep:    #8a3a3a;          /* error and rust text: 7.2:1 on cream */
+  --green:        #3F9A68;          /* shipped */
+  --green-soft:   #E5F5EC;
+  --green-deep:   #245C3D;          /* 7.5:1 on ground */
+  --amber:        #D9A520;          /* set aside */
+  --amber-soft:   #FFF6D6;
+  --amber-deep:   #6E5410;          /* 6.8:1 on ground */
+  --rust:         #E0603B;          /* won't ship */
+  --rust-soft:    #FDECE2;
+  --rust-deep:    #9A3418;          /* error text: 7.0:1 on ground */
+
+  /* Bento tiles: one tint per tile, ink stays --text on all of them. */
+  --tint-blue:    #E7EEFF;
+  --tint-peach:   #FDECE2;
+  --tint-mint:    #E5F5EC;
+  --tint-lilac:   #F3EBFF;
+  --tint-butter:  #FFF6D6;
 
   /* Form / inline error states — derive from rust so the palette stays two-tone */
   --err-text:     var(--rust-deep);
-  --err-bg:       rgba(179, 87, 58, 0.06);
-  --err-border:   rgba(179, 87, 58, 0.22);
+  --err-bg:       rgba(224, 96, 59, 0.07);
+  --err-border:   rgba(224, 96, 59, 0.28);
 
-  --warm-gray:    #8A8278;
+  --warm-gray:    #85848F;
 
   /* Opacities of brown for borders / mute */
-  --brown-06:     rgba(74, 46, 31, 0.06);
-  --brown-10:     rgba(74, 46, 31, 0.10);
-  --brown-15:     rgba(74, 46, 31, 0.15);
-  --brown-30:     rgba(74, 46, 31, 0.30);
-  --brown-50:     rgba(74, 46, 31, 0.50);
-  --brown-65:     rgba(74, 46, 31, 0.65);
+  --brown-06:     rgba(28, 27, 34, 0.05);
+  --brown-10:     rgba(28, 27, 34, 0.09);
+  --brown-15:     rgba(28, 27, 34, 0.14);
+  --brown-30:     rgba(28, 27, 34, 0.30);
+  --brown-50:     rgba(28, 27, 34, 0.50);
+  --brown-65:     rgba(28, 27, 34, 0.65);
 
   /* Semantic mapping */
   --bg:           var(--cream);
@@ -57,7 +64,7 @@
   /* Body-grade muted: toasted brown at 74% clears 4.5:1 on cream (AA), so the
      preview line, ledes and "Showing X of Y" stay readable. --mute-2 (warm
      gray) is decorative/tertiary only — never load-bearing or placeholder text. */
-  --mute:         rgba(74, 46, 31, 0.74);
+  --mute:         rgba(28, 27, 34, 0.70);
   --mute-2:       var(--warm-gray);
   --hair:         var(--brown-10);
   --hair-strong:  var(--brown-15);
@@ -71,7 +78,7 @@
      indicator needs. */
   --focus-ring:   var(--ember-deep);
   /* Modal and sheet backdrop: oat-deep at 45%, never black. */
-  --scrim:        rgba(26, 24, 21, 0.45);
+  --scrim:        rgba(21, 20, 26, 0.40);
 
   /* Legacy aliases — a long tail of components references these names.
      They must resolve to the semantic layer above, never diverge from it. */
@@ -86,7 +93,7 @@
   /* Self-hosted via next/font (app/layout.tsx) — the *-loaded vars hold the
      generated family (real face + metric-matched fallback). Prefer it, then the
      installed family by name, then system, so a missing var never breaks text. */
-  --font-display: var(--font-display-loaded, 'General Sans'), 'GT Walsheim', 'Söhne', system-ui, sans-serif;
+  --font-display: var(--font-display-loaded, 'Plus Jakarta Sans'), system-ui, sans-serif;
   --font-body:    var(--font-body-loaded, 'Inter'), system-ui, sans-serif;
   --font-mono:    var(--font-mono-loaded, 'JetBrains Mono'), ui-monospace, monospace;
   --font-serif:   var(--font-display);  /* legacy name, like .serif below */
@@ -107,20 +114,20 @@
   --lh-body: 1.5;
   --lh-tight: 1.2;
 
-  --ls-display: -0.015em;
+  --ls-display: -0.025em;
   --ls-eyebrow: 0.14em;
   --ls-cap:     0.10em;
   --ls-tight:   -0.005em;
 
   /* —— Radii — soft, not pillowy —— */
-  --r-sm: 4px;
-  --r-md: 6px;
-  --r-lg: 8px;
-  --r-xl: 10px;
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 16px;
+  --r-xl: 22px;
 
   /* —— Shadows — warm-tinted, very subtle —— */
-  --sh-near: 0 1px 0 rgba(74, 46, 31, 0.04);
-  --sh-soft: 0 2px 8px -3px rgba(74, 46, 31, 0.08), 0 1px 2px rgba(74, 46, 31, 0.04);
+  --sh-near: 0 1px 0 rgba(28, 27, 34, 0.04);
+  --sh-soft: 0 8px 24px -12px rgba(28, 27, 34, 0.14), 0 1px 2px rgba(28, 27, 34, 0.04);
 
   /* —— Easing — natural deceleration, no bounce —— */
   --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);   /* smooth */
@@ -317,7 +324,7 @@ h1, h2, h3, h4 {
   font-size: var(--fs-xs);
   transition: border-color var(--dur-base) var(--ease-out-quart), color var(--dur-base) var(--ease-out-quart);
 }
-.cmdk-btn:hover { color: var(--text); border-color: rgba(74, 46, 31, 0.3); }
+.cmdk-btn:hover { color: var(--text); border-color: rgba(28, 27, 34, 0.3); }
 .cmdk-btn-kbd { font-family: var(--font-mono, monospace); font-size: 11px; letter-spacing: 0.02em; }
 
 /* avatar menu */
@@ -719,7 +726,7 @@ h1, h2, h3, h4 {
 .btn.danger:hover { background: var(--err-text); color: var(--cream); filter: brightness(1.12); }
 
 /* @-mention chip in rendered internal notes */
-.mention { color: var(--accent-deep); font-weight: 500; background: rgba(226, 125, 58, 0.10); border-radius: 4px; padding: 0 3px; }
+.mention { color: var(--accent-deep); font-weight: 500; background: rgba(47, 91, 255, 0.10); border-radius: 4px; padding: 0 3px; }
 
 /* @-mention autocomplete dropdown (thread composer) */
 .mention-menu {
@@ -755,7 +762,7 @@ h1, h2, h3, h4 {
   /* transition lives in the MOTION section (shared press-feedback block) */
 }
 .dd-trigger.sm { padding: 4px 8px; font-size: var(--fs-sm); }
-.dd-trigger:hover:not(:disabled) { border-color: rgba(74, 46, 31, 0.3); }
+.dd-trigger:hover:not(:disabled) { border-color: rgba(28, 27, 34, 0.3); }
 .dd-trigger:disabled { opacity: .55; cursor: default; }
 .dd-value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dd-value.dd-ph { color: var(--mute); }
@@ -919,7 +926,7 @@ h1, h2, h3, h4 {
 .pill.accent {
   background: transparent;
   color: var(--accent-deep);
-  border-color: rgba(226, 125, 58, 0.30);
+  border-color: rgba(47, 91, 255, 0.30);
 }
 .pill.green {
   background: transparent;
@@ -934,7 +941,7 @@ h1, h2, h3, h4 {
 .pill.rust {
   background: transparent;
   color: var(--rust-deep);
-  border-color: rgba(179, 87, 58, 0.32);
+  border-color: rgba(224, 96, 59, 0.32);
 }
 .pill.ghost {
   background: transparent;
@@ -1437,8 +1444,8 @@ details > summary::-webkit-details-marker { display: none; }
   background:
     radial-gradient(ellipse 110% 80% at 50% 40%,
       transparent 35%,
-      rgba(74, 46, 31, 0.10) 80%,
-      rgba(74, 46, 31, 0.22) 100%);
+      rgba(28, 27, 34, 0.10) 80%,
+      rgba(28, 27, 34, 0.22) 100%);
   opacity: 0.9;
 }
 .app::after {
@@ -1448,8 +1455,8 @@ details > summary::-webkit-details-marker { display: none; }
   pointer-events: none;
   z-index: 0;
   background-image:
-    repeating-linear-gradient(105deg, rgba(74,46,31,0.06) 0, rgba(74,46,31,0.06) 0.6px, transparent 0.6px, transparent 4px),
-    repeating-linear-gradient(15deg,  rgba(74,46,31,0.05) 0, rgba(74,46,31,0.05) 0.6px, transparent 0.6px, transparent 5px);
+    repeating-linear-gradient(105deg, rgba(28,27,34,0.06) 0, rgba(28,27,34,0.06) 0.6px, transparent 0.6px, transparent 4px),
+    repeating-linear-gradient(15deg,  rgba(28,27,34,0.05) 0, rgba(28,27,34,0.05) 0.6px, transparent 0.6px, transparent 5px);
   opacity: 0.8;
 }
 
@@ -1532,9 +1539,9 @@ details > summary::-webkit-details-marker { display: none; }
     trail-terminus 520ms var(--ease-out-quart) 300ms both;
 }
 @keyframes trail-terminus {
-  0%   { filter: drop-shadow(0 0 0 rgba(226, 125, 58, 0)); }
-  45%  { filter: drop-shadow(0 0 2.4px rgba(226, 125, 58, 0.9)); }
-  100% { filter: drop-shadow(0 0 0 rgba(226, 125, 58, 0)); }
+  0%   { filter: drop-shadow(0 0 0 rgba(47, 91, 255, 0)); }
+  45%  { filter: drop-shadow(0 0 2.4px rgba(47, 91, 255, 0.9)); }
+  100% { filter: drop-shadow(0 0 0 rgba(47, 91, 255, 0)); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1623,9 +1630,9 @@ details > summary::-webkit-details-marker { display: none; }
     trail-terminus-bloom 1200ms var(--ease-out-quart) calc(var(--i, 0) * 130ms + 320ms) both;
 }
 @keyframes trail-terminus-bloom {
-  0%   { box-shadow: 0 0 0 0 rgba(226, 125, 58, 0); }
-  35%  { box-shadow: 0 0 0 4px rgba(226, 125, 58, 0.18), 0 0 9px 2px rgba(226, 125, 58, 0.55); }
-  100% { box-shadow: 0 0 0 0 rgba(226, 125, 58, 0); }
+  0%   { box-shadow: 0 0 0 0 rgba(47, 91, 255, 0); }
+  35%  { box-shadow: 0 0 0 4px rgba(47, 91, 255, 0.18), 0 0 9px 2px rgba(47, 91, 255, 0.55); }
+  100% { box-shadow: 0 0 0 0 rgba(47, 91, 255, 0); }
 }
 
 /* The node's text rises in just behind its crumb. */
@@ -2892,3 +2899,25 @@ td, th, .bell-badge { font-variant-numeric: tabular-nums; }
 /* Tactile primary button: a top highlight, and it sinks on press. */
 .btn.primary { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14); }
 .btn.primary:not(:disabled):active { transform: translateY(1px) scale(0.97); box-shadow: none; }
+
+/* Bento summary tiles (inbox). One tint per tile, ink text on all of them. */
+.inbox-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.kpi-tile {
+  display: flex; flex-direction: column; gap: 4px; text-align: left;
+  padding: 16px 18px; border-radius: var(--r-xl); border: 0; color: var(--text);
+  font: inherit;
+}
+button.kpi-tile { cursor: pointer; transition: transform 160ms var(--ease-out-quart), box-shadow 160ms; }
+button.kpi-tile:hover { transform: translateY(-1px); box-shadow: var(--sh-soft); }
+button.kpi-tile:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.kpi-label { font-size: 11px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--mute); }
+.kpi-num { font-family: var(--font-display); font-weight: 800; font-size: 32px; line-height: 1.05; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.kpi-num small { font-size: 16px; font-weight: 700; margin-left: 2px; }
+.kpi-sub { font-size: 12px; color: var(--mute); }
+.tint-peach { background: var(--tint-peach); }
+.tint-blue { background: var(--tint-blue); }
+.tint-butter { background: var(--tint-butter); }
+.tint-mint { background: var(--tint-mint); }
+.tint-lilac { background: var(--tint-lilac); }
+@media (max-width: 900px) { .inbox-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (prefers-reduced-motion: reduce) { button.kpi-tile { transition: none; } button.kpi-tile:hover { transform: none; } }
