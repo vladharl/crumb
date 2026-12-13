@@ -23,18 +23,18 @@ const TIER_ORDER = ["enterprise", "mid", "smb", "none"] as const;
 // Tonal brown ramp for the tier mix — stays two-tone, no second hue.
 const TIER_COLOR: Record<string, string> = {
   enterprise: "var(--text)",
-  mid: "rgba(74,46,31,0.74)",
-  smb: "rgba(74,46,31,0.48)",
-  none: "rgba(74,46,31,0.24)",
+  mid: "rgba(28,27,34,0.74)",
+  smb: "rgba(28,27,34,0.48)",
+  none: "rgba(28,27,34,0.24)",
 };
 
 // Status bars take the status family's own color (matching the pill beside
 // them). Ember stays the active path — only planned/in-progress — so the
 // One-Trail rule holds and the bar never contradicts its label.
 const STATUS_BAR_COLOR: Record<Status, string> = {
-  open: "rgba(74,46,31,0.42)",
-  review: "rgba(74,46,31,0.42)",
-  duplicate: "rgba(74,46,31,0.22)",
+  open: "rgba(28,27,34,0.42)",
+  review: "rgba(28,27,34,0.42)",
+  duplicate: "rgba(28,27,34,0.22)",
   planned: "var(--accent)",
   progress: "var(--accent)",
   shipped: "var(--green)",
