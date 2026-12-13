@@ -38,7 +38,7 @@ export async function record(page: Page): Promise<void> {
     const replyText = "Shipping per-cohort CSV in v2.4 — out before your QBR. I've put it on the roadmap so you can follow along.";
     await demoType(page, composer, replyText);
     await pause(page, 300);
-    const send = page.getByRole("button", { name: /^send$|^reply$/i }).first();
+    const send = page.getByRole("button", { name: /^send( reply)?$|^reply$/i }).first();
     await demoClick(page, send);
     // Wait for the reply text to appear in the message list (server round-trip).
     await page.locator(`text=${replyText.slice(0, 32)}`).first()
