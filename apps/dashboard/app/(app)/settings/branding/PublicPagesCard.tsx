@@ -61,6 +61,12 @@ export function PublicPagesCard({ enabled, isAdmin, addressTaken, roadmapUrl, ch
                 <CopySnippetButton snippet={url} label={`Copy the ${label.toLowerCase()} link`} />
               </div>
             ))}
+            <div className="row gap-3 center">
+              <span className="eyebrow" style={{ width: 72, flexShrink: 0 }}>Embed</span>
+              <code className="mono text-xs truncate grow">{embedSnippet(roadmapUrl)}</code>
+              <CopySnippetButton snippet={embedSnippet(roadmapUrl)} label="Copy the roadmap embed code" />
+            </div>
+            <p className="text-xs muted note">Paste the embed code into your site or help center to show the roadmap there.</p>
           </div>
         )}
         {error && (
@@ -76,3 +82,7 @@ export function PublicPagesCard({ enabled, isAdmin, addressTaken, roadmapUrl, ch
     </Card>
   );
 }
+
+// An iframe of the read-only roadmap (app/[slug]/roadmap/embed).
+const embedSnippet = (roadmapUrl: string) =>
+  `<iframe src="${roadmapUrl}/embed" title="Roadmap" style="width:100%;height:560px;border:0" loading="lazy"></iframe>`;

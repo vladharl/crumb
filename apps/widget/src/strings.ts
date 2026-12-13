@@ -97,8 +97,9 @@ export const en = {
 
   // roadmap and what's new
   columns: { now: "Now", next: "Next", later: "Later", shipped: "Recently shipped" },
-  follow: "Follow",
-  following: "Following",
+  follow: "Vote",
+  following: "Voted",
+  voteHint: "Vote for this and get an email when it moves",
   roadmapEmpty: "Nothing here yet",
   roadmapEmptyBody: "This team hasn't shared a public roadmap yet. Check back soon.",
   newEntry: "New",
@@ -113,7 +114,7 @@ export const en = {
   notifStatus: "Status changes",
   notifStatusHint: "When your feedback moves (planned, shipped…)",
   notifRoadmap: "Roadmap updates",
-  notifRoadmapHint: "When something you follow on the roadmap changes",
+  notifRoadmapHint: "When something you voted for on the roadmap changes",
   pauseAll: "Pause all email",
   pauseAllHint: "Mute every notification above",
 

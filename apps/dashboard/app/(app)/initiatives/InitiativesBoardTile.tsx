@@ -2,7 +2,7 @@ import { db, initiatives, workspaceUsers } from "@crumb/db";
 import { asc, eq, sql } from "drizzle-orm";
 import { getActiveSession } from "@/lib/server";
 import { loopOpenSql } from "@/lib/loop-sql";
-import { followerCountSql, shippedAtSql } from "@/lib/roadmap";
+import { followerCountSql, shippedAtSql, voteArrSql } from "@/lib/roadmap";
 import { InitiativesBoard, type BoardItem } from "./InitiativesBoard";
 
 export async function InitiativesBoardTile() {
@@ -25,6 +25,7 @@ export async function InitiativesBoardTile() {
       // unqualified ("id"), which resolves to the subquery's own id column
       // instead of the outer initiatives.id, silently making these 0.
       followers: followerCountSql(),
+      voteArr: voteArrSql(),
       shippedAt: shippedAtSql(),
       // Revenue at stake: ARR over the DISTINCT accounts with OPEN feedback in
       // this initiative — the same unit the inbox ranks on, rolled up. Open
@@ -61,6 +62,7 @@ export async function InitiativesBoardTile() {
     order: r.roadmapOrder ?? 0,
     isPublic: r.isPublic,
     followers: r.followers,
+    voteArrCents: Number(r.voteArr),
     arrAtStakeCents: Number(r.arrAtStake),
     accountCount: r.accountCount,
     ownerName: r.ownerName ?? null,
