@@ -1,5 +1,7 @@
 import { getActiveSession } from "@/lib/server";
 import { announcementAudience, listChangelogEntries, type Audience, type ChangelogListEntry } from "@/lib/changelog";
+import { replyConfigured } from "@/lib/ai/reply";
+import { hasFeature } from "@/lib/entitlements";
 import { ChangelogList } from "./ChangelogList";
 
 // Server tile: load every entry (drafts + published) for the team view, and for
@@ -16,6 +18,7 @@ export async function ChangelogTile() {
   return (
     <ChangelogList
       canManage={canManage}
+      aiDraft={canManage && replyConfigured() && hasFeature(workspace, "ai")}
       entries={entries.map((e) => ({
         id: e.id,
         title: e.title,

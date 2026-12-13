@@ -103,3 +103,22 @@ export async function translate(text: string, targetLang: string): Promise<strin
   const out = await aistackChat(prompt, { maxTokens: 1500, temperature: 0.2, scope: "crumb/ai" });
   return out?.trim() || null;
 }
+
+// A customer-facing changelog body for a shipped initiative: what changed and
+// who it helps, from the initiative and the requests behind it. Request titles
+// only, never who asked. The vendor edits it before publishing.
+export async function draftChangelog(input: { title: string; description: string; requests: string[] }): Promise<string | null> {
+  if (!aistackConfigured()) return null;
+  const asks = input.requests.slice(0, 15).map((r) => `- ${r.slice(0, 200)}`).join("\n") || "(none linked)";
+  const prompt = `Write a short changelog entry body (2 to 4 sentences) announcing that this shipped. Say what changed and what customers can now do, in plain words. No headline, no greeting, no sign-off, no marketing language. Write in English. ${NO_EM_DASH_RULE}
+
+Initiative: ${input.title.slice(0, 200)}
+Description: ${(input.description || "(none)").slice(0, 1500)}
+
+Customer requests it answers:
+${asks}
+
+Output ONLY the body text.`;
+  const out = await aistackChat(prompt, { maxTokens: 600, temperature: 0.4, scope: "crumb/ai" });
+  return out?.trim() || null;
+}

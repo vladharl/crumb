@@ -25,3 +25,7 @@ export async function draftReply(_input: DraftReplyInput): Promise<DraftReplyRes
 export async function translate(_text: string, _targetLang: string): Promise<string | null> {
   return null;
 }
+
+export async function draftChangelog(_input: { title: string; description: string; requests: string[] }): Promise<string | null> {
+  return null;
+}
