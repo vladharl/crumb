@@ -129,6 +129,7 @@ AISTACK_API_KEY=xxx               # AI features: clustering, ticket drafts, Ask 
 #                                   # (embeddings never fail over: two models' vectors don't mix)
 # AISTACK_CONCURRENCY=1             # AI requests in flight at once; the rest wait in a FIFO queue
 # AISTACK_QUEUE_DEADLINE_MS=600000  # how long a request at the front keeps retrying busy/down servers
+# AISTACK_TIMEOUT_MS                # per-attempt timeout (default 120000 chat, 60000 embeddings)
 # Slack / Linear / Jira / GitHub OAuth-app credentials as added later
 ```
 

@@ -1,7 +1,7 @@
 import "server-only";
 import { log } from "@/lib/log";
 import { isCloud } from "@/lib/tier";
-import { aiPost, type AiEndpoint } from "@/lib/ai/aistack";
+import { aiPost, attemptTimeoutMs, type AiEndpoint } from "@/lib/ai/aistack";
 
 // Cloud-only embeddings client for the aistack (OpenAI-compatible) /embeddings
 // endpoint. Mirrors lib/ai/aistack.ts's fetch/auth/timeout discipline but for
@@ -54,7 +54,7 @@ async function postEmbeddings(input: string | string[]): Promise<number[][] | nu
     // vectors directly (OpenAI-compatible). Ignored servers return full length;
     // normalizeToDim() truncates on our side either way.
     (ep) => ({ model: ep.model, input, dimensions: EMBEDDINGS_DIM }),
-    { timeoutMs: TIMEOUT_MS, scope: "crumb/ai" },
+    { timeoutMs: attemptTimeoutMs(TIMEOUT_MS), scope: "crumb/ai" },
   );
   if (!res) return null;
   // OpenAI-compatible shape: { data: [{ index, embedding: number[] }, …] }.

@@ -15,6 +15,14 @@ const DEFAULT_BASE_URL = "https://aistack.eissa.cloud/v1";
 // slow. Bound it generously rather than hanging a fire-and-forget cluster call.
 const TIMEOUT_MS = 120_000;
 
+// Per-attempt timeout, overridable. Behind a front door that holds a request
+// while another model unloads (the Mac mini's ondemand.py), set it to the
+// queue deadline so one attempt waits instead of piling up retries there.
+export function attemptTimeoutMs(fallback: number): number {
+  const n = Number(process.env.AISTACK_TIMEOUT_MS?.trim());
+  return Number.isFinite(n) && n > 0 ? n : fallback;
+}
+
 // Resolved once at import. Model is overridable for experimentation; key and
 // base URL are read per-call so a late-set env (tests, lazy config) still works.
 export const AISTACK_MODEL = process.env.AISTACK_MODEL?.trim() || DEFAULT_MODEL;
@@ -214,7 +222,7 @@ export async function aistackChat(
       ...(ep.reasoningEffort ? { reasoning_effort: ep.reasoningEffort } : {}),
       messages: [{ role: "user", content: prompt }],
     }),
-    { timeoutMs: TIMEOUT_MS, scope: opts.scope },
+    { timeoutMs: attemptTimeoutMs(TIMEOUT_MS), scope: opts.scope },
   );
   if (!res) return null;
   // Reasoning models put thinking in message.reasoning (non-streaming), so
