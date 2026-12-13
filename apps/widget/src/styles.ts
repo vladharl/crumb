@@ -789,4 +789,19 @@ textarea.field.reply-box { flex: 1; min-height: 0; max-height: 160px; resize: no
   }
   .skel { background: var(--c-surface-2); }
 }
+
+.annot {
+  position: fixed; inset: 0; z-index: 2147483647; pointer-events: auto;
+  display: flex; flex-direction: column; gap: 12px; padding: 16px;
+  background: rgba(28, 27, 34, 0.72);
+}
+.annot-bar {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  background: var(--c-bg); border-radius: var(--r-lg); padding: 8px 8px 8px 14px;
+}
+.annot-hint { flex: 1; font-size: 13px; color: var(--c-ink); }
+.annot canvas {
+  max-width: 100%; max-height: calc(100vh - 100px); align-self: center;
+  border-radius: var(--r-md); cursor: crosshair; touch-action: none;
+}
 `;
