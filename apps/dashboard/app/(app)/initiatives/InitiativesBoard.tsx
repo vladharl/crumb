@@ -28,6 +28,8 @@ export type BoardItem = {
   order: number;
   isPublic: boolean;
   followers: number;
+  // ARR of the distinct accounts whose customers voted (followed) in the widget.
+  voteArrCents: number;
   // Revenue at stake: ARR summed over the distinct accounts with OPEN feedback
   // in this initiative (the same unit the inbox ranks on), and that account
   // count. Lets the Now/Next/Later board be read by revenue, not gut feel.
@@ -429,7 +431,14 @@ export function InitiativesBoard({ initial, canManage }: { initial: BoardItem[];
                                 </label>
                                 <span className="row gap-1 center" style={{ marginLeft: "auto" }}>
                                   {it.isPublic && it.followers > 0 && (
-                                    <span className="text-xs muted" style={{ marginRight: 4 }}>{it.followers} follower{it.followers === 1 ? "" : "s"}</span>
+                                    <span
+                                      className="text-xs muted"
+                                      style={{ marginRight: 4 }}
+                                      title="Customers who voted for this on the roadmap. They get an email when it moves."
+                                    >
+                                      {it.followers} vote{it.followers === 1 ? "" : "s"}
+                                      {it.voteArrCents > 0 && <> · <span className="mono">{formatArr(it.voteArrCents)}</span></>}
+                                    </span>
                                   )}
                                   {/* Reordering without a drag, for keyboards and touch.
                                       At an end the button stays focusable and does nothing. */}

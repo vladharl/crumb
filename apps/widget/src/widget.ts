@@ -1795,7 +1795,7 @@ function init(config: Config) {
       <div class="rm-card">
         <div class="rm-card-top">
           <span class="rm-name">${escapeHtml(e.name)}</span>
-          ${shipped ? "" : `<button class="rm-follow${e.following ? " on" : ""}" data-act="follow" data-id="${escapeHtml(e.id)}" data-following="${e.following ? "1" : "0"}">${e.following ? t.following : t.follow}</button>`}
+          ${shipped ? "" : `<button class="rm-follow${e.following ? " on" : ""}" title="${escapeHtml(t.voteHint)}" aria-pressed="${e.following ? "true" : "false"}" data-act="follow" data-id="${escapeHtml(e.id)}" data-following="${e.following ? "1" : "0"}">${e.following ? t.following : t.follow}</button>`}
         </div>
         ${e.description ? `<p class="rm-desc">${escapeHtml(e.description)}</p>` : ""}
         <div class="rm-meta">${statusPillHtml(INITIATIVE_STATUS[e.status] ?? "open")}${shipped && e.shipped_at ? timeHtml(e.shipped_at, "rm-when") : ""}</div>

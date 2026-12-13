@@ -58,6 +58,23 @@ export function followerCountSql() {
 }
 
 /**
+ * Votes: a customer following a public initiative from the widget is a vote
+ * from their account. ARR is summed over the DISTINCT voting accounts, so ten
+ * people at one account count that account's ARR once. Anonymous public-page
+ * follows count in followerCountSql but carry no account, so no ARR.
+ * Fully-qualified refs for the same reason as followerCountSql.
+ */
+export function voteArrSql() {
+  return sql<string>`(
+    SELECT COALESCE(SUM(a.arr_cents), 0)::bigint FROM (
+      SELECT DISTINCT au.account_id FROM roadmap_follows rf
+      JOIN account_users au ON au.id = rf.account_user_id
+      WHERE rf.initiative_id = initiatives.id
+    ) v JOIN accounts a ON a.id = v.account_id
+  )`;
+}
+
+/**
  * The public roadmap for the widget and the public page: public initiatives in
  * Now, Next and Later in board order, then the most recently shipped (newest
  * first, `shippedLimit` of them). Never internal notes, followers or revenue.
