@@ -3,7 +3,9 @@
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
-import { db, changelogEntries } from "@crumb/db";
+import { db, changelogEntries, initiatives, items } from "@crumb/db";
+import { draftChangelog, replyConfigured } from "@/lib/ai/reply";
+import { withAiBudget } from "@/lib/ai/run";
 import { getActiveSession } from "@/lib/server";
 import { originFromHeaders } from "@/lib/origin";
 import { publishChangelogEntry, type PublishResult } from "@/lib/changelog";
@@ -94,4 +96,28 @@ export async function deleteChangelogEntry(id: string): Promise<ChangelogActionR
     .where(and(eq(changelogEntries.workspaceId, workspace.id), eq(changelogEntries.id, id)));
   revalidatePath("/changelog");
   return { ok: true };
+}
+
+// AI body for an initiative's draft entry, from the initiative and the titles
+// of the requests linked to it. Returned for the editor; nothing is saved.
+export async function draftChangelogBody(id: string): Promise<{ ok: true; body: string } | { ok: false; error: string }> {
+  const { workspace, user } = await getActiveSession();
+  if (!canManage(user.role)) return { ok: false, error: "forbidden" };
+  if (!replyConfigured()) return { ok: false, error: "not_configured" };
+  const [row] = await db
+    .select({ initiativeId: changelogEntries.initiativeId, title: changelogEntries.title, description: initiatives.description })
+    .from(changelogEntries)
+    .leftJoin(initiatives, eq(initiatives.id, changelogEntries.initiativeId))
+    .where(and(eq(changelogEntries.workspaceId, workspace.id), eq(changelogEntries.id, id)))
+    .limit(1);
+  if (!row) return { ok: false, error: "not_found" };
+  const asks = row.initiativeId
+    ? await db.select({ title: items.title }).from(items)
+      .where(and(eq(items.workspaceId, workspace.id), eq(items.initiativeId, row.initiativeId))).limit(15)
+    : [];
+  const r = await withAiBudget(workspace, () =>
+    draftChangelog({ title: row.title, description: row.description ?? "", requests: asks.map((a) => a.title) }));
+  if (!r.ok) return { ok: false, error: r.error };
+  if (!r.value) return { ok: false, error: "draft_failed" };
+  return { ok: true, body: r.value.slice(0, BODY_MAX) };
 }

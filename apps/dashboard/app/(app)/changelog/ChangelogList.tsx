@@ -6,7 +6,7 @@ import { formatDate } from "@/lib/timefmt";
 import { runAction } from "@/components/ReplyComposer";
 import { useToast } from "@/components/toast";
 import { useConfirm } from "@/components/confirm";
-import { createChangelogEntry, updateChangelogEntry, publishEntry, deleteChangelogEntry } from "./actions";
+import { createChangelogEntry, updateChangelogEntry, publishEntry, deleteChangelogEntry, draftChangelogBody } from "./actions";
 import { AnnounceControls, publishedMessage } from "./Announce";
 
 export type ChangelogRow = {
@@ -21,7 +21,7 @@ export type ChangelogRow = {
   audience: Audience | null;
 };
 
-export function ChangelogList({ entries, canManage }: { entries: ChangelogRow[]; canManage: boolean }) {
+export function ChangelogList({ entries, canManage, aiDraft = false }: { entries: ChangelogRow[]; canManage: boolean; aiDraft?: boolean }) {
   const drafts = entries.filter((e) => !e.publishedAt);
   const published = entries.filter((e) => e.publishedAt);
 
@@ -33,7 +33,7 @@ export function ChangelogList({ entries, canManage }: { entries: ChangelogRow[];
         <section className="col gap-2">
           <h2 className="eyebrow">Drafts</h2>
           {drafts.map((e) => (
-            <EntryCard key={e.id} entry={e} canManage={canManage} />
+            <EntryCard key={e.id} entry={e} canManage={canManage} aiDraft={aiDraft} />
           ))}
         </section>
       )}
@@ -49,7 +49,7 @@ export function ChangelogList({ entries, canManage }: { entries: ChangelogRow[];
             </div>
           </div>
         ) : (
-          published.map((e) => <EntryCard key={e.id} entry={e} canManage={canManage} />)
+          published.map((e) => <EntryCard key={e.id} entry={e} canManage={canManage} aiDraft={aiDraft} />)
         )}
       </section>
     </div>
@@ -107,7 +107,7 @@ function NewEntry() {
   );
 }
 
-function EntryCard({ entry, canManage }: { entry: ChangelogRow; canManage: boolean }) {
+function EntryCard({ entry, canManage, aiDraft }: { entry: ChangelogRow; canManage: boolean; aiDraft: boolean }) {
   const toast = useToast();
   const confirm = useConfirm();
   const [editing, setEditing] = useState(false);
@@ -206,6 +206,21 @@ function EntryCard({ entry, canManage }: { entry: ChangelogRow; canManage: boole
               >
                 Save
               </button>
+              {aiDraft && !isPublished && (
+                <button
+                  type="button"
+                  className="btn sm ghost"
+                  disabled={pending}
+                  onClick={() =>
+                    start(async () => {
+                      const r = await runAction(toast, () => draftChangelogBody(entry.id));
+                      if (r) setBody(r.body);
+                    })
+                  }
+                >
+                  Draft with AI
+                </button>
+              )}
             </div>
           </div>
         ) : (
