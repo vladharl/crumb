@@ -2899,3 +2899,25 @@ td, th, .bell-badge { font-variant-numeric: tabular-nums; }
 /* Tactile primary button: a top highlight, and it sinks on press. */
 .btn.primary { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14); }
 .btn.primary:not(:disabled):active { transform: translateY(1px) scale(0.97); box-shadow: none; }
+
+/* Bento summary tiles (inbox). One tint per tile, ink text on all of them. */
+.inbox-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.kpi-tile {
+  display: flex; flex-direction: column; gap: 4px; text-align: left;
+  padding: 16px 18px; border-radius: var(--r-xl); border: 0; color: var(--text);
+  font: inherit;
+}
+button.kpi-tile { cursor: pointer; transition: transform 160ms var(--ease-out-quart), box-shadow 160ms; }
+button.kpi-tile:hover { transform: translateY(-1px); box-shadow: var(--sh-soft); }
+button.kpi-tile:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.kpi-label { font-size: 11px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--mute); }
+.kpi-num { font-family: var(--font-display); font-weight: 800; font-size: 32px; line-height: 1.05; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.kpi-num small { font-size: 16px; font-weight: 700; margin-left: 2px; }
+.kpi-sub { font-size: 12px; color: var(--mute); }
+.tint-peach { background: var(--tint-peach); }
+.tint-blue { background: var(--tint-blue); }
+.tint-butter { background: var(--tint-butter); }
+.tint-mint { background: var(--tint-mint); }
+.tint-lilac { background: var(--tint-lilac); }
+@media (max-width: 900px) { .inbox-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (prefers-reduced-motion: reduce) { button.kpi-tile { transition: none; } button.kpi-tile:hover { transform: none; } }

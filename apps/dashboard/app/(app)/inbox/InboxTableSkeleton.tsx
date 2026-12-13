@@ -22,6 +22,11 @@ function Trigger({ label, minWidth }: { label: string; minWidth?: number }) {
 export function InboxTableSkeleton() {
   return (
     <div className="inbox-board" aria-hidden>
+      <div className="inbox-kpis">
+        {["tint-peach", "tint-blue", "tint-butter", "tint-mint"].map(t => (
+          <div key={t} className={`kpi-tile ${t}`} style={{ height: 108 }} />
+        ))}
+      </div>
       <div className="inbox-toolbar">
         <div className="inbox-toolbar-main">
           {/* No tab marked selected: e2e waits on the live tabs' aria-selected. */}
