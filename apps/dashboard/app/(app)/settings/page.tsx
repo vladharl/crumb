@@ -1,6 +1,7 @@
 import { getActiveSession } from "@/lib/server";
 import { SetupChecklist } from "@/components/SetupChecklist";
 import { EmailDeliveryCard } from "./EmailDeliveryCard";
+import { AccountDigestCard } from "./AccountDigestCard";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Settings" };
@@ -21,6 +22,7 @@ export default async function SettingsOverview() {
       <div id="email-delivery" style={{ scrollMarginTop: 72 }}>
         <EmailDeliveryCard isAdmin={isAdmin} />
       </div>
+      <AccountDigestCard initial={workspace.accountDigest} initialQuietOnly={workspace.accountDigestQuietOnly} isAdmin={isAdmin} />
     </>
   );
 }

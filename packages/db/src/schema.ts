@@ -71,6 +71,12 @@ export const workspaces = pgTable("workspaces", {
   // When the 24-hour check-in email went to the admin (lib/checkin.ts); set
   // once, so a workspace never gets it twice.
   checkinSentAt: timestamp("checkin_sent_at", { withTimezone: true }),
+  // Account digests: a recap email to each customer account of what shipped,
+  // what's in progress and what's planned. null = off (the default);
+  // "weekly" | "monthly". quietOnly skips an account that heard from the
+  // team (a reply or status email) during the period.
+  accountDigest: varchar("account_digest", { length: 8 }),
+  accountDigestQuietOnly: boolean("account_digest_quiet_only").notNull().default(true),
   nextItemSeq: integer("next_item_seq").notNull().default(1),
   // HS256 secret used to verify widget identity JWTs. 64 hex chars = 32 bytes.
   signingSecret: text("signing_secret").notNull().default(sql`encode(gen_random_bytes(32), 'hex')`),
@@ -258,6 +264,8 @@ export const accounts = pgTable("accounts", {
   // a CRM sync unless the workspace opts into letting the CRM win; "crm" rows
   // are kept fresh on each sync. Surfaced in the UI as a "from HubSpot" badge.
   arrSource: varchar("arr_source", { length: 16 }).notNull().default("manual"), // manual | crm
+  // Last account digest sent to this account's people (workspaces.accountDigest).
+  digestSentAt: timestamp("digest_sent_at", { withTimezone: true }),
   // CRM linkage (feature 1). Set when an account is matched to / created from a
   // CRM Company. external_crm_id is the provider's record id; the unique index
   // below makes sync upserts idempotent.

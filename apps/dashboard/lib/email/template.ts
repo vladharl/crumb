@@ -1215,3 +1215,62 @@ ${v.answer}
 ${v.adminName} <${v.adminEmail}> picked this in the 24-hour check-in email.
 Reply to this email to write to ${v.adminName} directly.`;
 }
+
+// ─── Account digest (opt-in recap to a customer account) ────
+// Weekly or monthly, off unless the workspace turns it on (lib/account-digest).
+// Lists the account's requests that shipped in the period, and what's in
+// progress and planned. Titles only: never internal notes.
+
+export type AccountDigestVars = {
+  workspaceName: string;
+  accountName: string;
+  /** "this week" | "this month" */
+  period: string;
+  shipped: string[];
+  progress: string[];
+  planned: string[];
+  productUrl?: string | null;
+  unsubscribeUrl?: string | null;
+  accent?: string | null;
+};
+
+const accountDigestSections = (v: AccountDigestVars): Array<[string, string[]]> =>
+  ([[`Shipped ${v.period}`, v.shipped], ["In progress", v.progress], ["Planned", v.planned]] as Array<[string, string[]]>)
+    .filter(([, t]) => t.length > 0);
+
+export const accountDigestSubject = (v: AccountDigestVars) =>
+  v.shipped.length > 0
+    ? `${v.shipped.length} of ${v.accountName}'s requests shipped ${v.period}`
+    : `Where ${v.accountName}'s requests stand`;
+
+const accountDigestReason = (ws: string) => `You're getting this because you sent feedback to ${ws}, and ${ws} sends its customers a recap.`;
+
+export function renderAccountDigestHtml(v: AccountDigestVars): string {
+  const sections = accountDigestSections(v).map(([h, titles]) => `
+          <tr><td style="padding:12px 8px 0">
+            <p style="margin:0 0 6px;font-size:13px;font-weight:600">${escapeHtml(h)}</p>
+            <ul style="margin:0;padding-left:18px;font-size:14px">${titles.map(t => `<li style="margin:0 0 4px">${escapeHtml(t)}</li>`).join("")}</ul>
+          </td></tr>`).join("");
+  return customerShell({
+    workspaceName: v.workspaceName,
+    accent: v.accent,
+    reason: accountDigestReason(v.workspaceName),
+    unsubscribeUrl: v.unsubscribeUrl,
+    rows: `
+          <tr><td style="padding:0 8px">
+            <h1 style="margin:0;font-size:18px;font-weight:600;letter-spacing:-0.01em">${escapeHtml(accountDigestSubject(v))}</h1>
+          </td></tr>${sections}${v.productUrl ? `
+          <tr><td style="padding:20px 8px 0">
+            ${buttonHtml(v.productUrl, `Open ${v.workspaceName}`)}
+          </td></tr>` : ""}`,
+  });
+}
+
+export function renderAccountDigestText(v: AccountDigestVars): string {
+  return [
+    accountDigestSubject(v),
+    ...accountDigestSections(v).map(([h, titles]) => `${h}:\n${titles.map(t => `- ${t}`).join("\n")}`),
+    v.productUrl ? `Open ${v.workspaceName}: ${v.productUrl}` : "",
+    customerFooterText(accountDigestReason(v.workspaceName), v.unsubscribeUrl),
+  ].filter(Boolean).join("\n\n");
+}
