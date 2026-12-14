@@ -13,7 +13,7 @@ const COLUMNS = {
   company: ["company", "company name", "account", "account name", "organization", "organisation"],
   status: ["status", "state"],
   type: ["type", "category", "board", "forum"],
-  votes: ["votes", "vote count", "upvotes", "score"],
+  votes: ["votes", "vote count", "upvotes", "score", "requester count", "requesters"],
 } as const;
 
 type Field = keyof typeof COLUMNS;
