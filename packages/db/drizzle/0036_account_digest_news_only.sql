@@ -1,0 +1,1 @@
+ALTER TABLE "workspaces" RENAME COLUMN "account_digest_quiet_only" TO "account_digest_news_only";

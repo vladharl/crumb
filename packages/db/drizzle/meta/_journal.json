@@ -253,6 +253,13 @@
       "when": 1797211852887,
       "tag": "0035_account_digests",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1797212450157,
+      "tag": "0036_account_digest_news_only",
+      "breakpoints": true
     }
   ]
 }

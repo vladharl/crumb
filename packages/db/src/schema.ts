@@ -73,10 +73,10 @@ export const workspaces = pgTable("workspaces", {
   checkinSentAt: timestamp("checkin_sent_at", { withTimezone: true }),
   // Account digests: a recap email to each customer account of what shipped,
   // what's in progress and what's planned. null = off (the default);
-  // "weekly" | "monthly". quietOnly skips an account that heard from the
-  // team (a reply or status email) during the period.
+  // "weekly" | "monthly". newsOnly skips an account none of whose requests
+  // changed status during the period.
   accountDigest: varchar("account_digest", { length: 8 }),
-  accountDigestQuietOnly: boolean("account_digest_quiet_only").notNull().default(true),
+  accountDigestNewsOnly: boolean("account_digest_news_only").notNull().default(true),
   nextItemSeq: integer("next_item_seq").notNull().default(1),
   // HS256 secret used to verify widget identity JWTs. 64 hex chars = 32 bytes.
   signingSecret: text("signing_secret").notNull().default(sql`encode(gen_random_bytes(32), 'hex')`),
