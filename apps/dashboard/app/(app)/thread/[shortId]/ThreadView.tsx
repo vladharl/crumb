@@ -201,8 +201,8 @@ type TrailEntry =
 // `aiUpgrade`: the server-rendered upgrade notice, on a Cloud plan without AI;
 // the AI draft shows locked and opens it. `ticketAiUpgrade` is the same for
 // the ticket modal's "Suggest with AI".
-export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketAiUpgrade }: {
-  data: ThreadData; canWrite: boolean; isAdmin?: boolean; aiUpgrade?: ReactNode; ticketAiUpgrade?: ReactNode;
+export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketAiUpgrade, demo = false }: {
+  data: ThreadData; canWrite: boolean; isAdmin?: boolean; aiUpgrade?: ReactNode; ticketAiUpgrade?: ReactNode; demo?: boolean;
 }) {
   const router = useRouter();
   const toast = useToast();
@@ -759,7 +759,8 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
             itemTitle={item.title}
             itemBody={item.body}
             aiAvailable={aiTicketAvailable}
-            aiUpgrade={ticketAiUpgrade}
+            aiUpgrade={demo ? null : ticketAiUpgrade}
+            demo={demo}
             focusLinkRef={focusTicketLink}
             isAdmin={isAdmin}
             workspace={workspaceIntegrations}

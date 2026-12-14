@@ -4,6 +4,7 @@ import { and, asc, desc, eq, inArray, isNotNull, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { getActiveSession } from "@/lib/server";
 import { ticketSuggestionConfigured } from "@/lib/ai/ticket";
+import { isDemo } from "@/lib/demo";
 import { embeddingsConfigured } from "@/lib/ai/embeddings";
 import { replyConfigured } from "@/lib/ai/reply";
 import { replaySummaryConfigured } from "@/lib/ai/replay-summary";
@@ -516,7 +517,8 @@ export async function ThreadViewTile({ shortId }: { shortId: string }) {
   const upgrade = <UpgradeNotice feature="ai" isAdmin={isAdmin} />;
   return (
     <ThreadView
-      data={data}
+      data={isDemo(workspace) ? { ...data, aiTicketAvailable: true } : data}
+      demo={isDemo(workspace)}
       canWrite={canWrite}
       isAdmin={isAdmin}
       aiUpgrade={replyConfigured() && aiOff ? upgrade : null}
