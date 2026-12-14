@@ -37,7 +37,7 @@ function humanBytes(b: number): string {
 const SOURCE_LABELS: Record<string, string> = {
   widget: "the widget", email: "email", slack: "Slack", extension: "the browser extension",
   gong: "Gong", zendesk: "Zendesk", intercom: "Intercom", freshdesk: "Freshdesk", freshchat: "Freshchat",
-  mcp: "an AI assistant (MCP)",
+  mcp: "an AI assistant (MCP)", import: "an import from another tool",
 };
 
 export function sourceLabel(source: string): string {

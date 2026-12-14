@@ -324,6 +324,10 @@ Ask a plain-English question across your feedback and get an answer grounded in 
 
 A bug report from the widget carries the page's last 10 errors before the customer wrote in: uncaught errors and rejected promises, `console.error` calls, and `fetch` requests that failed or returned 400 or higher (method, URL without its query string, status). The widget's own requests are left out. Messages are cut to 300 characters, with email addresses, numbers of 8 or more digits, bearer tokens and secret-looking `key=value` pairs replaced. They show under **Submitted from** on the request. Nothing is kept for ideas or questions. Turn it off per embed with `data-capture-errors="false"` on the widget `<script>` tag.
 
+### Moving from Canny, Featurebase or UserVoice
+
+**Settings → Account mapping → Import requests** takes the CSV export from your old tool. Crumb finds the columns by their usual names (title, details, author email, company, status, votes), files each request under the author's account, maps the status, and adds the vote count to the request. Rows without a title or an author email are skipped. Imported requests email nobody.
+
 ### Session record (Cloud)
 
 When a customer drops feedback through the widget, Crumb Cloud can attach a video-like replay of the last few minutes of their session — so the vendor sees what they were actually doing, not just what they wrote. Built on [rrweb](https://github.com/rrweb-io/rrweb) (MIT). Cloud-only.
