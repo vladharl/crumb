@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 import { inArray, sql } from "drizzle-orm";
-import { db, accounts, accountUsers, initiatives, items, workspaces } from "@crumb/db";
+import { db, accounts, accountUsers, changelogEntries, inboundCaptures, initiatives, items, itemTags, replies, tags, workspaces } from "@crumb/db";
 import { paletteSections, type CommandGroup, type Fetched, type PaletteResponse } from "@/components/CommandPalette";
 
 // The ⌘K palette: what it lists for a query and role (pure), and its search
@@ -33,7 +33,8 @@ const GROUPS: CommandGroup[] = [
 ];
 
 const labels = (sections: CommandGroup[]) => sections.map(s => [s.label, s.items.map(i => i.label)]);
-const fetched = (q: string, feedback: Fetched["feedback"]): Fetched => ({ q, feedback, accounts: [], initiatives: [] });
+const fetched = (q: string, feedback: Fetched["feedback"]): Fetched =>
+  ({ q, feedback, people: [], accounts: [], initiatives: [], tags: [], changelog: [], captures: [] });
 
 describe("paletteSections", () => {
   it("hides role-gated actions until the role is known, and from roles that can't take them", () => {
@@ -109,8 +110,31 @@ describe.skipIf(!reachable && !process.env.CI)("GET /api/v1/palette", () => {
       workspaceId: theirs, accountId: their.id, submitterId: sam.id, seq: 1, shortId: "FB-1", title: "Export to CSV", type: "idea",
     });
     await db.insert(initiatives).values([
-      { workspaceId: mine, seq: 1, shortId: "IN-1", name: "CSV exports" },
+      { workspaceId: mine, seq: 1, shortId: "IN-1", name: "CSV exports", internalNotes: "blocked on the quokka migration" },
       { workspaceId: theirs, seq: 1, shortId: "IN-1", name: "CSV exports" },
+    ]);
+    // An item whose words live outside its title: body context, ticket key,
+    // translation, a reply, a tag. Its twin in the other workspace carries the
+    // same reply and tag and must stay invisible.
+    const [dark, theirDark] = await db.insert(items).values([
+      { workspaceId: mine, accountId: acme.id, submitterId: pat.id, seq: 300, shortId: "FB-300", title: "Dark mode", type: "idea",
+        externalTicketId: "ENG-4242", titleTranslated: "Mode sombre", context: { page_title: "Billing settings", app_version: "9.8.7" } },
+      { workspaceId: theirs, accountId: their.id, submitterId: sam.id, seq: 300, shortId: "FB-300", title: "Dark mode", type: "idea" },
+    ]).returning({ id: items.id });
+    await db.insert(replies).values([
+      { itemId: dark.id, body: "Workaround: toggle the wombat flag", internal: true },
+      { itemId: theirDark.id, body: "Workaround: toggle the wombat flag" },
+    ]);
+    const [mobile, theirMobile] = await db.insert(tags).values([
+      { workspaceId: mine, name: "platypus" }, { workspaceId: theirs, name: "platypus" },
+    ]).returning({ id: tags.id });
+    await db.insert(itemTags).values([{ itemId: dark.id, tagId: mobile.id }, { itemId: theirDark.id, tagId: theirMobile.id }]);
+    await db.insert(changelogEntries).values([
+      { workspaceId: mine, title: "Faster narwhal sync" }, { workspaceId: theirs, title: "Faster narwhal sync" },
+    ]);
+    await db.insert(inboundCaptures).values([
+      { workspaceId: mine, source: "email", fromName: "Quinn", subject: "Axolotl import fails" },
+      { workspaceId: theirs, source: "email", fromName: "Quinn", subject: "Axolotl import fails" },
     ]);
     getSession.mockResolvedValue({ workspace: { id: mine }, user: { role: "viewer" } });
   });
@@ -127,7 +151,9 @@ describe.skipIf(!reachable && !process.env.CI)("GET /api/v1/palette", () => {
   });
 
   it("answers an empty query with the role alone", async () => {
-    expect(await search("  ")).toEqual({ role: "viewer", feedback: [], accounts: [], initiatives: [] });
+    expect(await search("  ")).toEqual({
+      role: "viewer", feedback: [], people: [], accounts: [], initiatives: [], tags: [], changelog: [], captures: [],
+    });
   });
 
   it("finds one item by its short id first, with or without the prefix or dash", async () => {
@@ -152,6 +178,23 @@ describe.skipIf(!reachable && !process.env.CI)("GET /api/v1/palette", () => {
 
   it("caps each group, newest first", async () => {
     expect(await titles("export")).toEqual(["Export to CSV", "Export as PDF", "Export invoices", "Export users", "Export roadmap"]);
+  });
+
+  it("finds feedback by any of its text, in this workspace only", async () => {
+    for (const q of ["wombat", "platypus", "ENG-4242", "billing settings", "9.8.7", "sombre", `pat-${tag}@acme`]) {
+      expect((await search(q)).feedback.map(f => f.href), q).toContain("/thread/FB-300");
+    }
+    expect(await titles("wombat")).toEqual(["Dark mode"]);
+  });
+
+  it("finds requesters, tags, initiative notes, changelog and captures, in this workspace only", async () => {
+    const people = (await search(`pat-${tag}`)).people;
+    expect(people).toEqual([{ label: "Pat", hint: `pat-${tag}@acme.test · Acme`, href: expect.stringMatching(/^\/accounts\//) }]);
+    expect((await search(`sam-${tag}`)).people).toEqual([]);
+    expect((await search("platypus")).tags).toEqual([{ label: "platypus", hint: "Tagged feedback", href: "/inbox?tab=all&q=platypus" }]);
+    expect((await search("quokka")).initiatives.map(i => i.hint)).toEqual(["IN-1"]);
+    expect((await search("narwhal")).changelog.map(c => c.label)).toEqual(["Faster narwhal sync"]);
+    expect((await search("quinn axolotl")).captures.map(c => c.label)).toEqual(["Axolotl import fails"]);
   });
 
   it("finds accounts by name, biggest ARR first, with the ARR as the hint", async () => {

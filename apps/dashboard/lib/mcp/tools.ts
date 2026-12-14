@@ -11,6 +11,7 @@ import {
 import { composeItem, COMPOSE_ALLOWED_TYPES } from "@/lib/compose";
 import { MCP_SOURCE } from "@/lib/feedback/source";
 import { likeContains } from "@/lib/like";
+import { itemSearchText } from "@/lib/search";
 import { shippedAtSql } from "@/lib/roadmap";
 
 // MCP tool registry. Each tool is a JSON-RPC-callable function exposed to a
@@ -140,11 +141,11 @@ export const TOOLS: ToolDef[] = [
   },
   {
     name: "search_items",
-    description: "Full-text-ish search over feedback item titles and bodies (case-insensitive substring; % and _ match literally). Returns matching items newest first, plus next_cursor when more remain (pass it back as cursor for the next page).",
+    description: "Search feedback items by any of their text: title, body, AI summary, translations, linked ticket key, account, requester name or email, assignee, initiative, tags, reply bodies and attachment names (case-insensitive substring; % and _ match literally). Returns matching items newest first, plus next_cursor when more remain (pass it back as cursor for the next page).",
     inputSchema: {
       type: "object",
       properties: {
-        query: { type: "string", description: "Text to search for in title/body." },
+        query: { type: "string", description: "Text to search for." },
         limit: { type: "integer", description: "Max rows (default 25, max 200)." },
         cursor: CURSOR_PROP,
       },
@@ -154,7 +155,7 @@ export const TOOLS: ToolDef[] = [
     async handler(args, ctx) {
       const q = str(args.query) ?? fail("query is required");
       const like = likeContains(q);
-      const conds = [eq(items.workspaceId, ctx.workspaceId), or(ilike(items.title, like), ilike(items.body, like))];
+      const conds = [eq(items.workspaceId, ctx.workspaceId), ilike(itemSearchText, like)];
       const after = readCursor(args.cursor);
       if (after) conds.push(itemsAfter(after));
       const limit = clampLimit(args.limit, 25);
