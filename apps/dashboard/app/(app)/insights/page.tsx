@@ -207,7 +207,7 @@ export default async function InsightsPage({ searchParams }: { searchParams?: { 
   // Open loop = not closed (Set aside included), the same set as the inbox.
   const isOpen = loopOpenSql(sql`i.status`);
 
-  const [byStatusRows, byTypeRows, volRows, respRows, awaitingRows, trendRows, loopRows, openLoopRows, tierRows, themeRows, signals, anyRows] = await Promise.all([
+  const [byStatusRows, byTypeRows, volRows, respRows, awaitingRows, trendRows, loopRows, openLoopRows, tierRows, themeRows, signals, anyRows, shippedRows] = await Promise.all([
     db.execute(sql`
       select i.status as status, count(*)::int as n from items i
       where i.workspace_id = ${ws}::uuid and i.merged_into_id is null and ${curW}
@@ -315,7 +315,29 @@ export default async function InsightsPage({ searchParams }: { searchParams?: { 
     accountRiskSignals(ws),
     // Any feedback at all, ever. None means a brand-new workspace (empty state).
     db.execute(sql`select exists (select 1 from items i where i.workspace_id = ${ws}::uuid) as found`),
+    // Shipped in the window (by first ship date), with every account behind
+    // each item: its own and those of duplicates merged into it.
+    db.execute(sql`
+      select i.short_id, i.title,
+             coalesce(json_agg(distinct jsonb_build_object('id', a.id, 'arr', a.arr_cents)) filter (where a.id is not null), '[]') as accounts
+      from items i
+      join (select item_id, min(at) as at from status_events where to_status = 'shipped' group by item_id) se on se.item_id = i.id
+      left join items x on (x.id = i.id or x.merged_into_id = i.id) and x.account_id is not null
+      left join accounts a on a.id = x.account_id
+      where i.workspace_id = ${ws}::uuid and i.merged_into_id is null and i.status = 'shipped'
+        and ${wDays == null ? sql`true` : sql`se.at >= now() - make_interval(days => ${wDays})`}
+      group by i.id, i.short_id, i.title
+    `),
   ]);
+
+  // ARR behind what shipped: each account counts once across all items.
+  const shipped = (shippedRows as unknown as Array<{ short_id: string; title: string; accounts: Array<{ id: string; arr: number | string | null }> }>)
+    .map(r => ({ shortId: r.short_id, title: r.title, accounts: r.accounts.length, arr: r.accounts.reduce((t, a) => t + Number(a.arr ?? 0), 0) }))
+    .sort((x, y) => y.arr - x.arr || y.accounts - x.accounts);
+  const shippedArrByAccount = new Map<string, number>();
+  for (const r of shippedRows as unknown as Array<{ accounts: Array<{ id: string; arr: number | string | null }> }>)
+    for (const a of r.accounts) shippedArrByAccount.set(a.id, Number(a.arr ?? 0));
+  const shippedArr = [...shippedArrByAccount.values()].reduce((t, n) => t + n, 0);
 
   const anyFeedback = (anyRows as unknown as Array<{ found: boolean }>)[0]?.found ?? false;
   const byStatus = byStatusRows as unknown as Array<{ status: string; n: number }>;
@@ -449,6 +471,33 @@ export default async function InsightsPage({ searchParams }: { searchParams?: { 
           {trendTotal === 0
             ? <p className="text-sm muted" style={{ margin: 0 }}>No feedback in the last 12 weeks yet. The trend appears once feedback comes in.</p>
             : <TrendChart points={trend} />}
+        </div>
+      </Card>
+
+      <Card>
+        <CardHead title="Shipped for customers" after={<Pill ring>{formatArr(shippedArr, " ARR", "$0 ARR")} · {scopedSub}</Pill>} />
+        <div className="card-body col gap-2" style={{ padding: 18 }}>
+          {shipped.length === 0 ? (
+            <p className="text-sm muted" style={{ margin: 0 }}>Nothing shipped in this period. When a request ships, the accounts and ARR behind it count here.</p>
+          ) : (
+            <>
+              <p className="text-sm" style={{ margin: "0 0 6px" }}>
+                {shipped.length} {shipped.length === 1 ? "request" : "requests"} shipped for {shippedArrByAccount.size} {shippedArrByAccount.size === 1 ? "account" : "accounts"} worth {formatArr(shippedArr, " ARR", "$0 ARR")}. Each account counts once.
+              </p>
+              {shipped.slice(0, 6).map(r => (
+                <Link key={r.shortId} href={`/thread/${r.shortId}`} className="row gap-3 center between" style={{ textDecoration: "none", color: "inherit", padding: "6px 0", borderBottom: "1px solid var(--hair)" }}>
+                  <span className="row gap-2 center" style={{ minWidth: 0 }}>
+                    <span className="mono text-xs muted" style={{ flexShrink: 0 }}>{r.shortId}</span>
+                    <span className="fw-med text-md truncate">{r.title}</span>
+                  </span>
+                  <span className="row gap-3 center text-xs muted" style={{ flexShrink: 0 }}>
+                    <span>{r.accounts} {r.accounts === 1 ? "account" : "accounts"}</span>
+                    <span className="mono">{formatArr(r.arr, "", "$0")}</span>
+                  </span>
+                </Link>
+              ))}
+            </>
+          )}
         </div>
       </Card>
 
