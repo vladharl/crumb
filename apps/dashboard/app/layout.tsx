@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
-import { Inter, JetBrains_Mono } from "next/font/google";
 import localFont from "next/font/local";
 import "./globals.css";
 
@@ -9,17 +8,26 @@ import "./globals.css";
 // app (the workspace tag, quoted replies, the .italic util) resolves to Inter's
 // true italic. 700 was dropped: nothing rendered it but a single arrow glyph;
 // 600 is the heaviest weight the design uses.
-const inter = Inter({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  style: ["normal", "italic"],
+// Self-hosted from app/fonts (OFL, latin subset from Fontsource), like Plus
+// Jakarta below: a Google Fonts fetch at build time failed CI now and then.
+const inter = localFont({
+  src: [
+    { path: "./fonts/inter-400.woff2", weight: "400", style: "normal" },
+    { path: "./fonts/inter-400-italic.woff2", weight: "400", style: "italic" },
+    { path: "./fonts/inter-500.woff2", weight: "500", style: "normal" },
+    { path: "./fonts/inter-500-italic.woff2", weight: "500", style: "italic" },
+    { path: "./fonts/inter-600.woff2", weight: "600", style: "normal" },
+    { path: "./fonts/inter-600-italic.woff2", weight: "600", style: "italic" },
+  ],
   variable: "--font-body-loaded",
   display: "swap",
 });
 
-const jbMono = JetBrains_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500"],
+const jbMono = localFont({
+  src: [
+    { path: "./fonts/jetbrains-mono-400.woff2", weight: "400", style: "normal" },
+    { path: "./fonts/jetbrains-mono-500.woff2", weight: "500", style: "normal" },
+  ],
   variable: "--font-mono-loaded",
   display: "swap",
 });
