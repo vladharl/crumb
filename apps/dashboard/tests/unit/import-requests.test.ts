@@ -5,7 +5,7 @@ import { readRequestRows, mapStatus } from "@/lib/import/requests";
 describe("readRequestRows", () => {
   it("reads a Canny-style export and skips rows without a title or email", () => {
     const csv = [
-      "Title,Details,Author Name,Author Email,Company,Status,Votes,Board",
+      "Title,Details,Author Name,Author Email,Company,Status,Requester Count,Board",
       'Dark mode,"Please, at night",Ana Ruiz,ana@acme.com,Acme,in progress,12,Feature Requests',
       "Crash on save,,Bo Li,BO@beta.io,,complete,1,Bugs",
       ",no title,X,x@y.com,,open,0,Ideas",
