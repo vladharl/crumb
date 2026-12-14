@@ -1,3 +1,4 @@
+import { isDemo } from "@/lib/demo";
 import { NextResponse } from "next/server";
 import { getActiveSession } from "@/lib/server";
 import { hasFeature, usageAnalyticsAllowed } from "@/lib/entitlements";
@@ -32,6 +33,7 @@ function classifyAsk(question: string): "feedback" | "usage" {
 
 export async function POST(req: Request) {
   const { workspace, user } = await getActiveSession();
+  if (isDemo(workspace)) return NextResponse.json({ error: "demo_read_only" }, { status: 403 });
 
   let body: { question?: unknown } = {};
   try {

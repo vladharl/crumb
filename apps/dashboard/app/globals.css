@@ -2921,3 +2921,11 @@ button.kpi-tile:focus-visible { outline: 2px solid var(--focus-ring); outline-of
 .tint-lilac { background: var(--tint-lilac); }
 @media (max-width: 900px) { .inbox-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (prefers-reduced-motion: reduce) { button.kpi-tile { transition: none; } button.kpi-tile:hover { transform: none; } }
+
+/* Public demo: one line above every page. */
+.demo-banner {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  margin-bottom: 20px; padding: 10px 12px 10px 16px;
+  background: var(--tint-butter); color: var(--amber-deep, #6E5410);
+  border-radius: 12px; font-size: 14px;
+}

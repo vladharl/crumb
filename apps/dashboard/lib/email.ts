@@ -133,7 +133,7 @@ function waitForSendSlot(): Promise<void> {
 // no path can send to one, paces real sends, and logs a provider failure.
 async function deliver(kind: string, m: OutgoingEmail): Promise<SendResult> {
   const { provider } = selectProvider();
-  if (/\.invalid\.?$/i.test(senderAddress(m.to))) {
+  if (/\.(invalid|example)\.?$/i.test(senderAddress(m.to))) {
     log.info("email not sent: placeholder address", { scope: "crumb/email", kind });
     return { ok: false, error: "invalid_recipient" };
   }

@@ -1,3 +1,4 @@
+import { isDemo } from "@/lib/demo";
 import { NextResponse } from "next/server";
 import { db, replaySummaries } from "@crumb/db";
 import { getActiveSession } from "@/lib/server";
@@ -15,6 +16,7 @@ export const runtime = "nodejs";
 // withAiBudget. Persists to replay_summaries (1:1 with the session).
 export async function POST(_req: Request, { params }: { params: { id: string } }) {
   const { workspace } = await getActiveSession();
+  if (isDemo(workspace)) return NextResponse.json({ error: "demo_read_only" }, { status: 403 });
   if (!replaySummaryConfigured() || !hasFeature(workspace, "ai")) {
     return NextResponse.json({ error: "not_entitled" }, { status: 403 });
   }

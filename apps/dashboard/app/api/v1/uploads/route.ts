@@ -1,3 +1,4 @@
+import { isDemo } from "@/lib/demo";
 import { NextResponse } from "next/server";
 import { db, attachments } from "@crumb/db";
 import { cors, fail, preflight, resolveCustomer } from "@/lib/public-api";
@@ -47,6 +48,7 @@ export async function POST(req: Request) {
 
   // Vendor side first — preferred when a dashboard cookie is present.
   const session = await getSession();
+  if (session && isDemo(session.workspace)) return NextResponse.json({ error: "demo_read_only" }, { status: 403 });
   let uploaderWorkspaceUserId: string | null = null;
   let uploaderAccountUserId: string | null = null;
 

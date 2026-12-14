@@ -1,6 +1,6 @@
 import "server-only";
 import { cache } from "react";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 // Next 14 has no public API for the request URL in server code. This is the
 // per-request store its own headers()/redirect() read; `urlPathname` is the
@@ -13,6 +13,7 @@ import {
   type Workspace, type WorkspaceUser,
 } from "@crumb/db";
 import { sendMagicLink } from "./email";
+import { isDemo } from "./demo";
 
 export const SESSION_COOKIE = "crumb_session";
 const SESSION_TTL_DAYS = 7;
@@ -59,6 +60,8 @@ export const getSession = cache(async function getSession(): Promise<Session | n
     .limit(1);
 
   if (!row) return null;
+  // The public demo is read-only: no server action runs as its visitor.
+  if (isDemo(row.workspace) && headers().get("next-action")) throw new Error("demo_read_only");
   return { workspace: row.workspace, user: row.user };
 });
 

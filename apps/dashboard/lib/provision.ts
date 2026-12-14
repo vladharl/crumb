@@ -30,7 +30,7 @@ export function initialsFrom(name: string): string {
 // would get pages nobody can reach. Every top-level name in app/ and ee/app/
 // (tests/unit/reserved-slugs keeps this in step), plus a few to grow into.
 export const RESERVED_SLUGS: ReadonlySet<string> = new Set([
-  "accounts", "api", "ask", "captures", "changelog", "fonts", "inbox", "initiatives", "insights", "items",
+  "accounts", "api", "ask", "captures", "changelog", "demo", "fonts", "inbox", "initiatives", "insights", "items",
   "login", "logout", "notifications", "onboard", "qbr", "roadmap", "settings", "signup", "t", "thread",
   "admin", "app", "auth", "billing", "dashboard", "docs", "help", "invite", "legal", "pricing", "privacy",
   "public", "status", "support", "terms", "widget",
