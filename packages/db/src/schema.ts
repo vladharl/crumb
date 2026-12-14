@@ -54,7 +54,7 @@ export const workspaces = pgTable("workspaces", {
   launcherBg: varchar("launcher_bg", { length: 16 }).notNull().default("#1C1A17"),
   // Brand accent — used for the loop-news dot on the launcher and
   // sparingly as an accent on the dashboard.
-  accent: varchar("accent", { length: 16 }).notNull().default("#E27D3A"),
+  accent: varchar("accent", { length: 16 }).notNull().default("#2F5BFF"),
   // Which viewport edge the whisper-tab launcher docks to.
   launcherEdge: varchar("launcher_edge", { length: 8 }).notNull().default("right"), // right | left
   // Whether crumb shows its own launcher tab. `hidden` lets a site that

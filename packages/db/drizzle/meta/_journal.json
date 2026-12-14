@@ -239,6 +239,13 @@
       "when": 1793121383109,
       "tag": "0033_workspace_checkin_sent_at",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1797208945653,
+      "tag": "0034_workspace_accent_default",
+      "breakpoints": true
     }
   ]
 }
