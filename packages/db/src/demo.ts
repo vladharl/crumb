@@ -36,6 +36,10 @@ export async function seedDemo(slug: string): Promise<string> {
     subscriptionStatus: "active",
     widgetFirstPingAt: ago(120),
     checkinSentAt: ago(120),
+    // Shown as connected so the demo can "create" tickets (demo-tickets.ts in
+    // the dashboard fakes them). No tokens, so no sync job ever calls out.
+    jiraInstalledAt: ago(150), jiraSiteUrl: "https://googol.example", jiraDefaultProjectKey: "GMAIL",
+    githubInstalledAt: ago(150), githubAppInstallAccount: "googol", githubDefaultRepo: "googol/mail-web",
     createdAt: ago(200),
   }).returning();
   if (!ws) throw new Error("workspace insert failed");
@@ -177,6 +181,18 @@ export async function seedDemo(slug: string): Promise<string> {
       createdAt: at, updatedAt: at,
     }).returning();
     itemRows.push(row!);
+  }
+  // Tickets already pushed to Jira and GitHub from Crumb, with synced status.
+  const linked: Array<[number, string, string, string]> = [
+    [0, "jira", "GMAIL-1288", "In Progress"], [3, "github", "googol/docs-editor#912", "open"],
+    [17, "github", "googol/sheets-engine#455", "closed"], [19, "jira", "GPHOTOS-301", "Done"],
+    [9, "jira", "GDRIVE-774", "To Do"],
+  ];
+  for (const [i, provider, id, st] of linked) {
+    await db.update(items).set({
+      externalProvider: provider, externalTicketId: id, externalTicketUrl: null,
+      externalStatus: st, externalSyncedAt: ago(1 + i / 10),
+    }).where(eq(items.id, itemRows[i]!.id));
   }
   await db.update(workspaces).set({ nextItemSeq: seeds.length + 101 }).where(eq(workspaces.id, ws.id));
 

@@ -9,6 +9,7 @@ import { useToast } from "@/components/toast";
 import { errorMessage } from "@/lib/action-error";
 import { gmailTime } from "@/lib/timefmt";
 import { externalStatusSetup, unlinkExternalTicket } from "./actions";
+import { demoTicketApi } from "./demo-tickets";
 import { ExternalTicketModal } from "./ExternalTicketModal";
 
 // Single sidebar tile that handles all three states for the engineering
@@ -75,8 +76,13 @@ function syncFix(provider: "linear" | "jira" | "github", cloud: boolean, isAdmin
 }
 
 export function ExternalTicketTile({
-  itemShortId, itemTitle, itemBody, aiAvailable, aiUpgrade, focusLinkRef, isAdmin = false, workspace, item,
-}: ExternalTicketTileProps) {
+  itemShortId, itemTitle, itemBody, aiAvailable, aiUpgrade, focusLinkRef, isAdmin = false, workspace, item: savedItem, demo = false,
+}: ExternalTicketTileProps & { demo?: boolean }) {
+  // The public demo links a created ticket in this page only (demo-tickets).
+  const [demoTicket, setDemoTicket] = useState<{ provider: "linear" | "jira" | "github"; id: string } | null>(null);
+  const item = demoTicket
+    ? { ...savedItem, externalProvider: demoTicket.provider, externalTicketId: demoTicket.id, externalTicketUrl: null, externalStatus: "To do", externalSyncedAt: null }
+    : savedItem;
   const router = useRouter();
   const confirm = useConfirm();
   const toast = useToast();
@@ -96,11 +102,11 @@ export function ExternalTicketTile({
   const [sync, setSync] = useState<{ setUp: boolean; cloud: boolean } | null>(null);
   useEffect(() => {
     setSync(null);
-    if (!linkedProvider) return;
+    if (!linkedProvider || demo) return;
     let live = true;
     externalStatusSetup(linkedProvider).then(s => { if (live) setSync(s); }, () => {});
     return () => { live = false; };
-  }, [linkedProvider]);
+  }, [linkedProvider, demo]);
 
   // Multiple providers can be connected at once. The modal lets the vendor
   // pick among the connected ones; this fixed priority (Linear > Jira > GitHub)
@@ -124,6 +130,7 @@ export function ExternalTicketTile({
         confirmLabel: "Unlink",
         destructive: true,
       }))) return;
+      if (demo) { setDemoTicket(null); return; }
       startTransition(async () => {
         const r = await unlinkExternalTicket(itemShortId);
         if (r.ok) router.refresh();
@@ -262,7 +269,11 @@ export function ExternalTicketTile({
           initialBody={itemBody}
           aiAvailable={aiAvailable}
           aiUpgrade={aiUpgrade}
-          onCreated={() => { if (focusLinkRef) focusLinkRef.current = true; }}
+          onCreated={(t) => {
+            if (focusLinkRef) focusLinkRef.current = true;
+            if (demo) setDemoTicket({ provider: t.provider, id: t.externalTicketId });
+          }}
+          api={demo ? demoTicketApi({ shortId: itemShortId, title: itemTitle, body: itemBody }) : undefined}
           onClose={() => setModalOpen(false)}
         />
       )}
