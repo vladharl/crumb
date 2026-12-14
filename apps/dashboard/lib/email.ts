@@ -22,6 +22,7 @@ import {
   renderPublicFollowConfirmHtml, renderPublicFollowConfirmText,
   renderPublicFollowUpdateHtml, renderPublicFollowUpdateText,
   renderCheckinHtml, renderCheckinText, renderCheckinAnswerHtml, renderCheckinAnswerText,
+  renderAccountDigestHtml, renderAccountDigestText, accountDigestSubject, type AccountDigestVars,
   type CheckinVars, type CheckinAnswerVars,
   type DigestVars, type PublicFollowConfirmVars, type PublicFollowUpdateVars,
 } from "./email/template";
@@ -719,6 +720,25 @@ export async function sendShippedAnnouncement(m: ShippedAnnouncement): Promise<b
     text: renderShippedAnnouncementText(m),
     headers: customerHeaders(from, m.workspaceName, `initiative:${m.initiativeName}`, m.unsubscribeUrl),
     previewLine: `${m.workspaceName} shipped ${m.title}`,
+    link: m.productUrl ?? undefined,
+  });
+  return result.ok && emailConfigured();
+}
+
+// ─── Account digest (opt-in recap to a customer account) ─────
+export type AccountDigest = AccountDigestVars & { to: string };
+
+export async function sendAccountDigest(m: AccountDigest): Promise<boolean> {
+  const { from } = selectProvider();
+  const subject = accountDigestSubject(m);
+  const result = await deliver("account-digest", {
+    to: m.to,
+    from: customerFrom(m.workspaceName, noreplyFrom(from)),
+    subject,
+    html: renderAccountDigestHtml(m),
+    text: renderAccountDigestText(m),
+    headers: customerHeaders(from, m.workspaceName, `account-digest:${m.accountName}`, m.unsubscribeUrl),
+    previewLine: subject,
     link: m.productUrl ?? undefined,
   });
   return result.ok && emailConfigured();

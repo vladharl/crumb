@@ -222,3 +222,13 @@ export async function fetchSitePreview(rawUrl: string): Promise<SitePreviewResul
 
   return { ok: true, html, thin };
 }
+
+// ─── account digests (lib/account-digest) ─────────────────────
+export async function setAccountDigest(cadence: string | null, quietOnly: boolean): Promise<SaveResult> {
+  const { workspace, user } = await requireSession();
+  if (user.role !== "admin") return { ok: false, error: "Only admins can change account digests." };
+  if (cadence !== null && cadence !== "weekly" && cadence !== "monthly") return { ok: false, error: "Pick weekly or monthly." };
+  await db.update(workspaces).set({ accountDigest: cadence, accountDigestQuietOnly: quietOnly === true }).where(eq(workspaces.id, workspace.id));
+  revalidatePath("/settings");
+  return { ok: true };
+}

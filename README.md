@@ -328,6 +328,10 @@ A bug report from the widget carries the page's last 10 errors before the custom
 
 **Settings → Account mapping → Import requests** takes the CSV export from your old tool. Crumb finds the columns by their usual names (title, details, author email, company, status, votes), files each request under the author's account, maps the status, and adds the vote count to the request. Rows without a title or an author email are skipped. Imported requests email nobody.
 
+### Account digests
+
+Off by default. An admin turns them on in **Settings** (weekly or monthly). Each customer account then gets a recap of its widget requests: what shipped in the period, what's in progress and what's planned. It goes to the account's people who sent feedback through the widget and still take status email, and skips accounts with nothing to report. "Only when quiet" (on by default) skips an account that got a reply or status email during the period. It runs from the daily digest cron (`POST /api/v1/internal/digest`).
+
 ### Session record (Cloud)
 
 When a customer drops feedback through the widget, Crumb Cloud can attach a video-like replay of the last few minutes of their session — so the vendor sees what they were actually doing, not just what they wrote. Built on [rrweb](https://github.com/rrweb-io/rrweb) (MIT). Cloud-only.
