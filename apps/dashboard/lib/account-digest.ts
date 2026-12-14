@@ -1,6 +1,6 @@
 import "server-only";
 import { and, eq, gte, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
-import { db, workspaces, accounts, accountUsers, items, statusEvents, customerNotifications } from "@crumb/db";
+import { db, workspaces, accounts, accountUsers, items, statusEvents } from "@crumb/db";
 import { sendAccountDigest } from "@/lib/email";
 import { WIDGET_SOURCE } from "@/lib/feedback/source";
 import { originFromHeaders } from "@/lib/origin";
@@ -10,8 +10,9 @@ import { log } from "@/lib/log";
 // monthly (workspaces.accountDigest; off by default). It goes to the account's
 // people who sent feedback through the widget and still take status email,
 // and lists only widget-sent requests, never ones the team logged from calls
-// or tickets. With quietOnly (the default) an account that got a reply or
-// status email during the period is skipped: the digest fills silence.
+// or tickets.
+// With newsOnly (on by default), an account none of whose requests changed
+// status during the period is skipped: no news, no email.
 // Runs from the daily digest cron (app/api/v1/internal/digest).
 
 export const ACCOUNT_DIGEST_DAYS = { weekly: 7, monthly: 30 } as const;
@@ -29,7 +30,7 @@ export function isAccountDigestDue(lastSentAt: Date | null, cadence: Cadence, no
 
 export async function sendAccountDigests(now = Date.now()): Promise<{ sent: number; skipped: number }> {
   const wsRows = await db
-    .select({ id: workspaces.id, name: workspaces.name, cadence: workspaces.accountDigest, quietOnly: workspaces.accountDigestQuietOnly, productUrl: workspaces.productUrl, accent: workspaces.accent })
+    .select({ id: workspaces.id, name: workspaces.name, cadence: workspaces.accountDigest, newsOnly: workspaces.accountDigestNewsOnly, productUrl: workspaces.productUrl, accent: workspaces.accent })
     .from(workspaces)
     .where(isNotNull(workspaces.accountDigest));
   const origin = originFromHeaders(new Headers());
@@ -44,11 +45,11 @@ export async function sendAccountDigests(now = Date.now()): Promise<{ sent: numb
         .filter(a => isAccountDigestDue(a.digestSentAt, cadence, now));
       for (const a of accts) {
         const mine = and(eq(items.workspaceId, ws.id), eq(items.accountId, a.id), notifiable);
-        if (ws.quietOnly) {
-          const [heard] = await db.select({ n: sql<number>`1` }).from(customerNotifications)
-            .innerJoin(items, eq(items.id, customerNotifications.itemId))
-            .where(and(eq(items.accountId, a.id), gte(customerNotifications.sentAt, since))).limit(1);
-          if (heard) { skipped++; continue; }
+        if (ws.newsOnly) {
+          const [moved] = await db.select({ n: sql<number>`1` }).from(statusEvents)
+            .innerJoin(items, eq(items.id, statusEvents.itemId))
+            .where(and(mine, isNotNull(statusEvents.fromStatus), gte(statusEvents.at, since))).limit(1);
+          if (!moved) { skipped++; continue; }
         }
         const [shipped, moving] = await Promise.all([
           db.selectDistinct({ id: items.id, title: items.title }).from(items)

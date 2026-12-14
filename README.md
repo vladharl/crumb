@@ -330,7 +330,7 @@ A bug report from the widget carries the page's last 10 errors before the custom
 
 ### Account digests
 
-Off by default. An admin turns them on in **Settings** (weekly or monthly). Each customer account then gets a recap of its widget requests: what shipped in the period, what's in progress and what's planned. It goes to the account's people who sent feedback through the widget and still take status email, and skips accounts with nothing to report. "Only when quiet" (on by default) skips an account that got a reply or status email during the period. It runs from the daily digest cron (`POST /api/v1/internal/digest`).
+Off by default. An admin turns them on in **Settings** (weekly or monthly). Each customer account then gets a recap of its widget requests: what shipped in the period, what's in progress and what's planned. It goes to the account's people who sent feedback through the widget and still take status email, and skips accounts with nothing to report. "Only when there's news" (on by default) skips an account none of whose requests changed status during the period. It runs from the daily digest cron (`POST /api/v1/internal/digest`).
 
 ### Session record (Cloud)
 

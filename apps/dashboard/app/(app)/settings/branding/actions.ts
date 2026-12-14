@@ -224,11 +224,11 @@ export async function fetchSitePreview(rawUrl: string): Promise<SitePreviewResul
 }
 
 // ─── account digests (lib/account-digest) ─────────────────────
-export async function setAccountDigest(cadence: string | null, quietOnly: boolean): Promise<SaveResult> {
+export async function setAccountDigest(cadence: string | null, newsOnly: boolean): Promise<SaveResult> {
   const { workspace, user } = await requireSession();
   if (user.role !== "admin") return { ok: false, error: "Only admins can change account digests." };
   if (cadence !== null && cadence !== "weekly" && cadence !== "monthly") return { ok: false, error: "Pick weekly or monthly." };
-  await db.update(workspaces).set({ accountDigest: cadence, accountDigestQuietOnly: quietOnly === true }).where(eq(workspaces.id, workspace.id));
+  await db.update(workspaces).set({ accountDigest: cadence, accountDigestNewsOnly: newsOnly === true }).where(eq(workspaces.id, workspace.id));
   revalidatePath("/settings");
   return { ok: true };
 }

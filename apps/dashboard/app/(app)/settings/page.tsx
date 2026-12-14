@@ -22,7 +22,7 @@ export default async function SettingsOverview() {
       <div id="email-delivery" style={{ scrollMarginTop: 72 }}>
         <EmailDeliveryCard isAdmin={isAdmin} />
       </div>
-      <AccountDigestCard initial={workspace.accountDigest} initialQuietOnly={workspace.accountDigestQuietOnly} isAdmin={isAdmin} />
+      <AccountDigestCard initial={workspace.accountDigest} initialNewsOnly={workspace.accountDigestNewsOnly} isAdmin={isAdmin} />
     </>
   );
 }

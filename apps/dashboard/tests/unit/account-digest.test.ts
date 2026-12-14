@@ -59,7 +59,7 @@ describe("sendAccountDigests", () => {
     await db.delete(workspaces).where(eq(workspaces.id, ws));
   });
 
-  it("sends to quiet accounts with news, once a period, never to muted people", async () => {
+  it("sends to accounts with news, once a period, never to muted people", async () => {
     sent.splice(0);
     const r = await sendAccountDigests(now);
     expect(sent.map(m => m.to)).toEqual(["q@quiet.test"]);
@@ -73,8 +73,8 @@ describe("sendAccountDigests", () => {
     expect(sent).toHaveLength(0);
   });
 
-  it("without quiet-only, an account that heard from the team still gets one", async () => {
-    await db.update(workspaces).set({ accountDigestQuietOnly: false }).where(eq(workspaces.id, ws));
+  it("without news-only, an account with no status change still gets one", async () => {
+    await db.update(workspaces).set({ accountDigestNewsOnly: false }).where(eq(workspaces.id, ws));
     sent.splice(0);
     await sendAccountDigests(now + 7_200_000);
     expect(sent.map(m => m.to)).toEqual(["h@heard.test"]);
