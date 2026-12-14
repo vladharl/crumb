@@ -150,6 +150,8 @@ export type ThreadData = {
       device: string | null;
       userAgent: string | null;
       referrerHost: string | null;
+      // Bug reports: the page's last errors before the customer wrote in.
+      errors: Array<{ t: string; kind: "error" | "console" | "network"; msg: string }>;
     } | null;
   };
   notifyPlan: ItemNotifyPlan;
@@ -650,6 +652,20 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
                     )}
                     {item.context.referrerHost && (
                       <span className="text-xs muted truncate">Came from {item.context.referrerHost}</span>
+                    )}
+                    {item.context.errors.length > 0 && (
+                      <details className="text-xs" style={{ marginTop: 4 }}>
+                        <summary style={{ cursor: "pointer", color: "var(--rust-deep)" }}>
+                          {item.context.errors.length} recent {item.context.errors.length === 1 ? "error" : "errors"} on the page
+                        </summary>
+                        <ul className="mono" style={{ margin: "6px 0 0", padding: 0, listStyle: "none", display: "grid", gap: 6 }}>
+                          {item.context.errors.map((e, i) => (
+                            <li key={i} style={{ wordBreak: "break-word", lineHeight: 1.45 }}>
+                              <span className="muted">{e.kind === "network" ? "Request" : e.kind === "console" ? "Console" : "Error"} · </span>{e.msg}
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
                     )}
                   </div>
                 </>

@@ -75,6 +75,14 @@ export const submissionContextSchema = z
     viewport: z.object({ w: ctxPx, h: ctxPx }).strip().optional().catch(undefined),
     locale: ctxText(CONTEXT_LIMITS.locale),
     app_version: ctxText(CONTEXT_LIMITS.appVersion),
+    errors: z.array(z.object({
+      t: ctxText(40),
+      kind: z.enum(["error", "console", "network"]).catch("error"),
+      msg: ctxText(300),
+    }).strip().catch({ t: undefined, kind: "error", msg: undefined }))
+      .transform(a => a.filter(e => e.msg).slice(-10) as Array<{ t: string; kind: "error" | "console" | "network"; msg: string }>)
+      .transform(a => (a.length ? a : undefined))
+      .optional().catch(undefined),
   })
   .strip()
   // Dropped fields come back as undefined keys: keep what survived, or nothing.

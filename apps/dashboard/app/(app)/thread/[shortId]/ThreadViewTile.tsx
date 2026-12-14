@@ -71,7 +71,7 @@ function contextView(c: ItemContext | null): ThreadData["item"]["context"] {
     c.locale,
     c.app_version && `App ${c.app_version}`,
   ].filter(Boolean).join(" · ");
-  if (!page && !c.page_title && !device && !referrerHost) return null;
+  if (!page && !c.page_title && !device && !referrerHost && !c.errors?.length) return null;
   return {
     pageUrl: page?.url ?? null,
     pageLabel: page?.label ?? null,
@@ -79,6 +79,7 @@ function contextView(c: ItemContext | null): ThreadData["item"]["context"] {
     device: device || null,
     userAgent: c.user_agent ?? null,
     referrerHost,
+    errors: c.errors ?? [],
   };
 }
 
