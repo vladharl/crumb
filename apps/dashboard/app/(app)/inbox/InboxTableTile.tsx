@@ -6,6 +6,7 @@ import { alias } from "drizzle-orm/pg-core";
 import { statusLabel } from "@crumb/ui";
 import { getActiveSession } from "@/lib/server";
 import { lastTurnSideSql } from "@/lib/loop-sql";
+import { itemSearchText } from "@/lib/search";
 import { clusterConfigured } from "@/lib/ai/cluster";
 import { emailConfigured } from "@/lib/email";
 import { hasFeature, workspacePlan } from "@/lib/entitlements";
@@ -67,19 +68,9 @@ export async function loadItems(workspaceId: string): Promise<InboxRow[]> {
     NULLIF(LEFT(regexp_replace(COALESCE(items.ai_summary, items.body), '\\s+', ' ', 'g'), 141), '')
   `.as("preview");
 
-  // Full-text search blob for the inbox search box: everything searchable about
-  // an item — its fields, the people, the initiative, AND every comment/reply
-  // body (string_agg over replies, internal + external). Lowercased and
-  // whitespace-collapsed in SQL so the client just fuzzy-matches (lib/fuzzy).
-  // Unlike `preview` this intentionally ships full bodies/comments; it's never
-  // displayed, only matched. ('\\s' for the same reason as preview above.)
-  const searchText = sql<string>`lower(regexp_replace(
-    concat_ws(' ',
-      items.short_id, items.title, items.type, items.status, items.source,
-      items.body, items.ai_summary,
-      accounts.name, account_users.name, workspace_users.name, initiatives.name,
-      (SELECT string_agg(rs.body, ' ') FROM replies rs WHERE rs.item_id = items.id)
-    ), '\\s+', ' ', 'g'))`.as("search_text");
+  // Search blob for the inbox search box (lib/search). Never displayed, only
+  // fuzzy-matched on the client, so it ships full bodies and replies.
+  const searchText = itemSearchText.as("search_text");
 
   // Auto-categorize tags (Autopilot): the item's tag names as a text[], for the
   // inbox chips + search. Fully-qualified refs inside the correlated subquery so

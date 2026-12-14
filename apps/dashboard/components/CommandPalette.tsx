@@ -27,7 +27,10 @@ export type CommandItem = {
 export type CommandGroup = { label: string; items: CommandItem[] };
 
 /** Search results from GET /api/v1/palette, which also sends the caller's role. */
-export type PaletteResults = { feedback: CommandItem[]; accounts: CommandItem[]; initiatives: CommandItem[] };
+export type PaletteResults = {
+  feedback: CommandItem[]; people: CommandItem[]; accounts: CommandItem[]; initiatives: CommandItem[];
+  tags: CommandItem[]; changelog: CommandItem[]; captures: CommandItem[];
+};
 export type PaletteResponse = PaletteResults & { role: string };
 
 /** Results plus the (trimmed) query they answer. */
@@ -35,10 +38,14 @@ export type Fetched = PaletteResults & { q: string; failed?: boolean };
 
 const SEARCHED: Array<[keyof PaletteResults, string]> = [
   ["feedback", "Feedback"],
+  ["people", "People"],
   ["accounts", "Accounts"],
   ["initiatives", "Initiatives"],
+  ["tags", "Tags"],
+  ["changelog", "Changelog"],
+  ["captures", "Captures"],
 ];
-const NONE: PaletteResults = { feedback: [], accounts: [], initiatives: [] };
+const NONE: PaletteResults = { feedback: [], people: [], accounts: [], initiatives: [], tags: [], changelog: [], captures: [] };
 const DEBOUNCE_MS = 150;
 
 // The active option gets an accent edge, so the keyboard position reads at a
@@ -93,7 +100,8 @@ export function useCommandPalette() {
 /**
  * ⌘K command palette, opened by ⌘/Ctrl-K anywhere or the top-bar button. It
  * filters the static groups (actions, destinations) as you type and searches
- * feedback, accounts and initiatives on the server: debounced, and each new
+ * the workspace on the server (feedback, people, accounts, initiatives, tags,
+ * changelog, captures): debounced, and each new
  * query aborts the request before it, so the newest one wins. A combobox over
  * a grouped listbox: focus stays in the input, arrows move the active option
  * (aria-activedescendant), Enter runs it, Escape closes and puts focus back.
@@ -143,7 +151,7 @@ export function CommandProvider({ groups, children }: { groups: CommandGroup[]; 
         .then(d => {
           if (ctrl.signal.aborted) return;
           setRole(d.role);
-          setFetched({ q: qt, feedback: d.feedback, accounts: d.accounts, initiatives: d.initiatives });
+          setFetched({ ...NONE, ...d, q: qt });
         })
         .catch(() => { if (!ctrl.signal.aborted) setFetched({ ...NONE, q: qt, failed: true }); });
     }, qt ? DEBOUNCE_MS : 0);
@@ -157,7 +165,7 @@ export function CommandProvider({ groups, children }: { groups: CommandGroup[]; 
   const searching = qt !== "" && fetched?.q !== qt;
   const failed = qt !== "" && fetched?.q === qt && !!fetched.failed;
   const notice = failed
-    ? "Couldn't search feedback, accounts or initiatives. Try again in a moment."
+    ? "Couldn't search right now. Try again in a moment."
     : options.length > 0 ? null
     : searching ? "Searching…"
     : `No results for “${qt}”`;

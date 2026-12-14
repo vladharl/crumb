@@ -716,7 +716,7 @@ Every tool reads and writes only the key's workspace.
 | Tool | Kind | What it does |
 | --- | --- | --- |
 | [`list_items`](#list_items) | read | Items newest first, filterable |
-| [`search_items`](#search_items) | read | Substring search over titles and bodies |
+| [`search_items`](#search_items) | read | Substring search over every text field of an item |
 | [`get_item`](#get_item) | read | One item with its full thread and timeline |
 | [`list_roadmap`](#list_roadmap) | read | Initiatives by roadmap column |
 | [`list_accounts`](#list_accounts) | read | Customer accounts by ARR |
@@ -757,7 +757,7 @@ Write tools need the key's creator to be an admin or PM (internal notes excepted
 
 #### `search_items`
 
-Case-insensitive substring match on title and body; `%` and `_` match literally. Newest first.
+Case-insensitive substring match on any text of an item: title, body, AI summary, translations, linked ticket key and status, page context, account, requester name and email, assignee, initiative, tags, reply bodies (internal notes too) and attachment filenames. `%` and `_` match literally. Newest first.
 
 | Argument | Type | Notes |
 | --- | --- | --- |

@@ -2,8 +2,8 @@
 //
 // The haystack is the server-built, already-lowercased blob of everything
 // searchable about an item — title, body, AI summary, account, people,
-// initiative, type, status, and every comment/reply (see loadItems'
-// `search_text`). Search is a boolean FILTER, not a ranking: the inbox keeps
+// initiative, tags, type, status, and every comment/reply (lib/search's
+// itemSearchText). Search is a boolean FILTER, not a ranking: the inbox keeps
 // its own tab/sort order, we just decide which rows survive the query.
 //
 // Each whitespace-separated term must match (AND). A term matches as a
