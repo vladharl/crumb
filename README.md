@@ -320,6 +320,10 @@ Ask a plain-English question across your feedback and get an answer grounded in 
 
 **Insights** (`/insights` in the sidebar) turns the raw stream into a read on the relationship: median loop time (submission → outcome), open loops and the ARR behind them, first-response time, volume by status, a 12-week trend, and volume by account ARR tier. Stream product usage in via `POST /api/v1/usage-events` (`crumb.track()` from the widget) and accounts that go quiet or trend negative surface as **at-risk** churn signals. Export a per-account, QBR-style CSV with the page's **Export** button (`/insights/export`, signed-in session). The non-AI metrics run on self-host; the AI-enriched churn/sentiment signals need a Cloud Team plan.
 
+### Recent errors on bug reports
+
+A bug report from the widget carries the page's last 10 errors before the customer wrote in: uncaught errors and rejected promises, `console.error` calls, and `fetch` requests that failed or returned 400 or higher (method, URL without its query string, status). The widget's own requests are left out. Messages are cut to 300 characters, with email addresses, numbers of 8 or more digits, bearer tokens and secret-looking `key=value` pairs replaced. They show under **Submitted from** on the request. Nothing is kept for ideas or questions. Turn it off per embed with `data-capture-errors="false"` on the widget `<script>` tag.
+
 ### Session record (Cloud)
 
 When a customer drops feedback through the widget, Crumb Cloud can attach a video-like replay of the last few minutes of their session — so the vendor sees what they were actually doing, not just what they wrote. Built on [rrweb](https://github.com/rrweb-io/rrweb) (MIT). Cloud-only.

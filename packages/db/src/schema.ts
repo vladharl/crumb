@@ -320,6 +320,8 @@ export type ItemContext = {
   viewport?: { w: number; h: number };
   locale?: string;
   app_version?: string;
+  // Bug reports only: the page's last few errors, scrubbed by the widget.
+  errors?: Array<{ t: string; kind: "error" | "console" | "network"; msg: string }>;
 };
 
 export const items = pgTable("items", {

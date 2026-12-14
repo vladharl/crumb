@@ -193,7 +193,22 @@ export async function seedDemo(slug: string): Promise<string> {
       externalProvider: provider, externalTicketId: id, externalTicketUrl: null,
       externalStatus: st, externalSyncedAt: ago(1 + i / 10),
     }).where(eq(items.id, itemRows[i]!.id));
+  }  // A bug report as the widget sends it: the page and its last errors.
+  const calBug = itemRows.find(r => r.title.startsWith("Calendar invites show the wrong time zone"));
+  if (calBug) {
+    await db.update(items).set({ context: {
+      page_url: "https://calendar.googol.example/event/edit",
+      page_title: "Edit event · Googol Calendar",
+      user_agent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1",
+      viewport: { w: 390, h: 844 },
+      locale: "pt-PT",
+      errors: [
+        { t: ago(1).toISOString(), kind: "console", msg: "RangeError: Invalid time zone specified: Europe/Lisbon (fallback to UTC)" },
+        { t: ago(1).toISOString(), kind: "network", msg: "GET https://calendar.googol.example/api/tz/resolve → 404" },
+      ],
+    } }).where(eq(items.id, calBug.id));
   }
+
   await db.update(workspaces).set({ nextItemSeq: seeds.length + 101 }).where(eq(workspaces.id, ws.id));
 
   // The request body as its first message, then the thread; status history

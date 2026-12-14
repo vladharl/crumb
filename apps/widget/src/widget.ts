@@ -8,6 +8,7 @@
 //           defer></script>
 
 import { css } from "./styles"; // minified at build time (build.mjs)
+import { captureErrors, recentErrors } from "./errors";
 import { en, pickLocale, timeFormat, type Strings } from "./strings";
 import { redactUrl } from "./redact"; // the recorder's too: page URLs never carry secrets out
 
@@ -49,6 +50,9 @@ type Config = {
   /** `data-record-network-bodies="true"`: session record also keeps request
    *  and response bodies (secrets redacted). Off unless the host sets it. */
   recordNetworkBodies: boolean;
+  /** `data-capture-errors="false"`: don't keep the page's recent errors for
+   *  bug reports (errors.ts). On unless the host turns it off. */
+  captureErrors: boolean;
   /** `data-app-version`: the host app's build, sent with each new request. */
   appVersion?: string;
   /** `data-locale`: the widget's language (BCP 47), ahead of the page's
@@ -281,6 +285,7 @@ function readConfig(): Config | null {
     launcherOverride,
     offsetY,
     recordNetworkBodies: d("recordNetworkBodies") === "true",
+    captureErrors: d("captureErrors") !== "false",
     appVersion: d("appVersion") || undefined,
     locale: d("locale") || undefined,
   };
@@ -1431,7 +1436,7 @@ function init(config: Config) {
       if (replayToken()) await Promise.race([window.__crumbRecord__?.flush?.(), new Promise(r => setTimeout(r, 3000))]);
       if (gen !== epoch) return; // the customer changed while it sent: forgetUser reset the form
       const token = replayToken();
-      const data = await call("items", "POST", authBody({ type: v.type, title: v.title.trim(), body: v.body.trim(), session_token: token, context: submissionContext(), attachment_ids: pendingAttachments.map(a => a.id) }));
+      const data = await call("items", "POST", authBody({ type: v.type, title: v.title.trim(), body: v.body.trim(), session_token: token, context: { ...submissionContext(), ...(v.type === "bug" && recentErrors().length ? { errors: recentErrors() } : {}) }, attachment_ids: pendingAttachments.map(a => a.id) }));
       const sid: string = data.short_id;
       pendingAttachments = [];
       attachmentError = null;
@@ -2833,6 +2838,7 @@ installApiStub();
 
 const cfg = readConfig();
 if (cfg) {
+  if (cfg.captureErrors) captureErrors(cfg.apiBase);
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", () => init(cfg), { once: true });
   } else {
