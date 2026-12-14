@@ -2,8 +2,11 @@
 
 import { and, eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
-import { db, accounts, accountUsers, items } from "@crumb/db";
+import { db, accounts, accountUsers, items, statusEvents } from "@crumb/db";
 import { requireSession } from "@/lib/auth";
+import { parseCsv } from "@/lib/csv";
+import { readRequestRows } from "@/lib/import/requests";
+import { createItem, SubmitterBlockedError } from "@/lib/items/create";
 
 const MAX_NAME = 200;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -104,31 +107,6 @@ export async function reassignUser(accountUserId: string, toAccountId: string): 
 }
 
 // ─── CSV import ──────────────────────────────────────────────
-// Minimal RFC-4180-ish parser (handles quoted fields + escaped quotes).
-function parseCsv(text: string): string[][] {
-  const rows: string[][] = [];
-  let row: string[] = [];
-  let field = "";
-  let inQuotes = false;
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-    if (inQuotes) {
-      if (c === '"') {
-        if (text[i + 1] === '"') { field += '"'; i++; } else inQuotes = false;
-      } else field += c;
-    } else if (c === '"') {
-      inQuotes = true;
-    } else if (c === ",") {
-      row.push(field); field = "";
-    } else if (c === "\n" || c === "\r") {
-      if (c === "\r" && text[i + 1] === "\n") i++;
-      row.push(field); rows.push(row); row = []; field = "";
-    } else field += c;
-  }
-  if (field.length > 0 || row.length > 0) { row.push(field); rows.push(row); }
-  return rows.filter(r => r.some(f => f.trim() !== ""));
-}
-
 export type ImportResult =
   | { ok: true; accountsCreated: number; usersCreated: number; usersUpdated: number; skipped: number }
   | { ok: false; error: string };
@@ -192,4 +170,68 @@ export async function importAccountsCsv(text: string): Promise<ImportResult> {
   revalidatePath("/settings/account-mapping");
   revalidatePath("/accounts");
   return { ok: true, accountsCreated, usersCreated, usersUpdated, skipped };
+}
+
+// ─── Import requests from another tool ──────────────────────
+export type ImportRequestsResult =
+  | { ok: true; created: number; skipped: number; accountsCreated: number; columns: string[] }
+  | { ok: false; error: string };
+
+// A CSV export from Canny, Featurebase, UserVoice or similar: one request per
+// row, filed under the author's account (an existing person by email, or a new
+// one under the company column or the email's domain). Imported requests never
+// email anyone: source "import" is not one Crumb notifies.
+export async function importRequestsCsv(text: string): Promise<ImportRequestsResult> {
+  const { workspace, user } = await requireSession();
+  if (!canManage(user.role)) return { ok: false, error: "Only admins and PMs can import requests." };
+  const { map, requests, skipped } = readRequestRows(parseCsv(text));
+  if (map.title == null || map.email == null) {
+    return { ok: false, error: "The file needs a title column and an author email column (for example Title and Author Email)." };
+  }
+  if (requests.length === 0) return { ok: false, error: "No rows with a title and a valid email." };
+  if (requests.length > 2000) return { ok: false, error: "Too many rows (max 2000 per import)." };
+
+  const accountByName = new Map(
+    (await db.select({ id: accounts.id, name: accounts.name }).from(accounts).where(eq(accounts.workspaceId, workspace.id)))
+      .map(a => [a.name.toLowerCase(), { id: a.id, name: a.name }]),
+  );
+  let created = 0, accountsCreated = 0, blocked = 0;
+  for (const r of requests) {
+    let [person] = await db
+      .select({ id: accountUsers.id, name: accountUsers.name, accountId: accountUsers.accountId, accountName: accounts.name })
+      .from(accountUsers).innerJoin(accounts, eq(accounts.id, accountUsers.accountId))
+      .where(and(eq(accountUsers.workspaceId, workspace.id), eq(accountUsers.email, r.email)))
+      .limit(1);
+    if (!person) {
+      const accountName = (r.company || r.email.split("@")[1]!).slice(0, MAX_NAME);
+      let acc = accountByName.get(accountName.toLowerCase());
+      if (!acc) {
+        const [a] = await db.insert(accounts).values({ workspaceId: workspace.id, name: accountName }).returning({ id: accounts.id, name: accounts.name });
+        acc = a!; accountByName.set(accountName.toLowerCase(), acc); accountsCreated++;
+      }
+      const display = r.author || r.email.split("@")[0]!;
+      const [u] = await db.insert(accountUsers).values({
+        workspaceId: workspace.id, accountId: acc.id, email: r.email, name: display, initials: initialsFor(r.author || r.email),
+      }).returning({ id: accountUsers.id, name: accountUsers.name });
+      person = { id: u!.id, name: u!.name, accountId: acc.id, accountName: acc.name };
+    }
+    try {
+      const item = await createItem({
+        workspaceId: workspace.id, accountId: person.accountId, accountName: person.accountName,
+        submitterId: person.id, submitterName: person.name, type: r.type, title: r.title, body: r.body,
+        source: "import", announce: false, triage: false,
+      });
+      if (r.status !== "open") {
+        await db.update(items).set({ status: r.status }).where(eq(items.id, item.id));
+        await db.insert(statusEvents).values({ itemId: item.id, fromStatus: "open", toStatus: r.status, reason: "Imported" });
+      }
+      created++;
+    } catch (err) {
+      if (err instanceof SubmitterBlockedError) { blocked++; continue; }
+      throw err;
+    }
+  }
+  revalidatePath("/inbox");
+  revalidatePath("/settings/account-mapping");
+  return { ok: true, created, skipped: skipped + blocked, accountsCreated, columns: Object.keys(map) };
 }

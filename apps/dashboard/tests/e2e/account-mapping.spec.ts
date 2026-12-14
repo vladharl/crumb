@@ -19,3 +19,13 @@ test("CSV export returns a text/csv download", async ({ page }) => {
   const body = await res.text();
   expect(body.split("\n")[0]).toBe("account_name,email,name");
 });
+
+test("imports requests from another tool's CSV export", async ({ page }) => {
+  await page.goto("/settings/account-mapping");
+  const stamp = Date.now();
+  const csv = `Title,Details,Author Email,Company,Status,Votes\nE2E import ${stamp},From Canny,e2e-${stamp}@import-test.example,Import Co ${stamp},planned,4\n`;
+  await page.locator('input[type=file]').nth(1).setInputFiles({ name: "canny.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+  await expect(page.getByText(/Imported 1 request\(s\) and 1 new account\(s\)/)).toBeVisible({ timeout: 15_000 });
+  await page.goto("/inbox");
+  await expect(page.getByText(`E2E import ${stamp}`).first()).toBeVisible({ timeout: 15_000 });
+});

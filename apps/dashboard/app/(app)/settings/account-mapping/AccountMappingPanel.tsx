@@ -3,7 +3,7 @@
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Btn, Dropdown, Ic } from "@crumb/ui";
-import { createAccount, renameAccount, deleteAccount, reassignUser, importAccountsCsv } from "./actions";
+import { createAccount, renameAccount, deleteAccount, reassignUser, importAccountsCsv, importRequestsCsv } from "./actions";
 
 export type UserView = { id: string; email: string; name: string };
 export type AccountView = { id: string; name: string; users: UserView[] };
@@ -11,6 +11,7 @@ export type AccountView = { id: string; name: string; users: UserView[] };
 export function AccountMappingPanel({ initial, isManager }: { initial: AccountView[]; isManager: boolean }) {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
+  const requestsRef = useRef<HTMLInputElement>(null);
   const [newName, setNewName] = useState("");
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
@@ -32,6 +33,21 @@ export function AccountMappingPanel({ initial, isManager }: { initial: AccountVi
     if (!newName.trim()) return;
     const fd = new FormData(); fd.set("name", newName);
     run(() => createAccount(fd), () => setNewName(""));
+  }
+
+  function onImportRequests(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setError(null); setNotice(null);
+    file.text().then(text => {
+      startTransition(async () => {
+        const r = await importRequestsCsv(text);
+        if (!r.ok) setError(r.error);
+        else setNotice(`Imported ${r.created} request(s) and ${r.accountsCreated} new account(s); ${r.skipped} row(s) skipped. Nobody was emailed.`);
+        if (requestsRef.current) requestsRef.current.value = "";
+        router.refresh();
+      });
+    });
   }
 
   function onImportFile(e: React.ChangeEvent<HTMLInputElement>) {
@@ -65,6 +81,8 @@ export function AccountMappingPanel({ initial, isManager }: { initial: AccountVi
           <Btn variant="primary" icon={<Ic.plus style={{ width: 11, height: 11 }} />} onClick={add} disabled={pending || !newName.trim()}>Add account</Btn>
           <input ref={fileRef} type="file" accept=".csv,text/csv" onChange={onImportFile} style={{ display: "none" }} />
           <Btn variant="ghost" onClick={() => fileRef.current?.click()} disabled={pending}>Import CSV</Btn>
+          <input ref={requestsRef} type="file" accept=".csv,text/csv" onChange={onImportRequests} style={{ display: "none" }} />
+          <Btn variant="ghost" onClick={() => requestsRef.current?.click()} disabled={pending} title="A CSV export from Canny, Featurebase, UserVoice or similar">Import requests</Btn>
           <a href="/settings/account-mapping/export" className="btn ghost" style={{ textDecoration: "none" }}>
             <Ic.doc style={{ width: 12, height: 12 }} />Export
           </a>
