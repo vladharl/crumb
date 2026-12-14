@@ -6,12 +6,14 @@
 //                                                    (run by docker-entrypoint.sh on every start)
 //   add-user <workspace-slug> <email> <name> [role]  register a user + sign-in link
 //   list-users [slug]                                inspect workspaces + members
+//   seed-demo [slug=googol]                          (re)build the public demo workspace
 //
 // Built self-contained by `build:cli` (esbuild, like migrate.mjs).
 import { randomBytes } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { db } from "./client";
 import { workspaces, workspaceUsers, magicTokens } from "./schema";
+import { seedDemo } from "./demo";
 import { createFirstRunSetupToken, createSetupToken, setupLinkFor } from "./setup-tokens";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -152,13 +154,15 @@ async function main(): Promise<void> {
     case "first-run":  await firstRun(); break;
     case "add-user":   await addUser(rest[0], rest[1], rest[2], rest[3]); break;
     case "list-users": await listUsers(rest[0]); break;
+    case "seed-demo":  console.log(await seedDemo(rest[0] || "googol")); break;
     default:
       console.error(
         "Usage:\n" +
         "  setup-link [ttlMinutes=60]\n" +
         "  first-run\n" +
         "  add-user <workspace-slug> <email> <name> [role=pm]\n" +
-        "  list-users [slug]",
+        "  list-users [slug]\n" +
+        "  seed-demo [slug=googol]",
       );
       process.exit(1);
   }

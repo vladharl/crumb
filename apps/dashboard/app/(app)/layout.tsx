@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { requireSession } from "@/lib/auth";
 import { isCloud } from "@/lib/tier";
 import { supportContactEnabled } from "@/lib/email";
+import { isDemo } from "@/lib/demo";
 import { AppShell } from "./AppShell";
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
@@ -14,8 +15,9 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         initials: user.initials,
         workspaceName: workspace.name,
       }}
-      showAsk={isCloud()}
-      tourDone={user.guideCompletedAt != null}
+      showAsk={isCloud() && !isDemo(workspace)}
+      demo={isDemo(workspace)}
+      tourDone={user.guideCompletedAt != null || isDemo(workspace)}
       supportEnabled={supportContactEnabled()}
     >
       {children}

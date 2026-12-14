@@ -97,7 +97,7 @@ function greetTheConsole() {
   );
 }
 
-export function AppShell({ user, showAsk = false, tourDone = true, supportEnabled = false, children }: { user: ShellUser; showAsk?: boolean; tourDone?: boolean; supportEnabled?: boolean; children: ReactNode }) {
+export function AppShell({ user, showAsk = false, tourDone = true, supportEnabled = false, demo = false, children }: { user: ShellUser; showAsk?: boolean; tourDone?: boolean; supportEnabled?: boolean; demo?: boolean; children: ReactNode }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const burgerRef = useRef<HTMLButtonElement>(null);
@@ -209,6 +209,12 @@ export function AppShell({ user, showAsk = false, tourDone = true, supportEnable
 
       {/* No ring: main is only focused as the skip link's landing (globals.css). */}
       <main id="main" className="content" data-screen-label={label}>
+        {demo && (
+          <div className="demo-banner" role="note">
+            <span>You&apos;re looking around a read-only demo. Googol and its customers are made up.</span>
+            <a href="/signup" className="btn sm">Start free</a>
+          </div>
+        )}
         {children}
       </main>
     </div>
