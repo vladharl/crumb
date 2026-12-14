@@ -39,12 +39,12 @@ export async function saveBranding(input: SaveInput): Promise<SaveResult> {
   }
 
   if (typeof input.accent === "string") {
-    if (!HEX_RE.test(input.accent)) return { ok: false, error: "Dot color must be a six-digit hex (e.g. #E27D3A)." };
+    if (!HEX_RE.test(input.accent)) return { ok: false, error: "Dot color must be a six-digit hex (e.g. #2F5BFF)." };
     patch.accent = input.accent.toUpperCase();
   }
 
   if (typeof input.launcherBg === "string") {
-    if (!HEX_RE.test(input.launcherBg)) return { ok: false, error: "Launcher color must be a six-digit hex (e.g. #4A2E1F)." };
+    if (!HEX_RE.test(input.launcherBg)) return { ok: false, error: "Launcher color must be a six-digit hex (e.g. #3A3946)." };
     patch.launcherBg = input.launcherBg.toUpperCase();
   }
 

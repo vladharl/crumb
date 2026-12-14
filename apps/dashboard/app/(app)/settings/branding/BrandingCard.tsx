@@ -268,7 +268,7 @@ function BrandingPreview({
           <span className="text-2xs" style={{
             position: "absolute", zIndex: 1,
             bottom: 10, left: "50%", transform: "translateX(-50%)",
-            background: "var(--surface, #FBF7F0)",
+            background: "var(--surface, #FAFAF7)",
             border: "var(--border)",
             borderRadius: 999,
             padding: "4px 10px",
@@ -289,19 +289,19 @@ function BrandingPreview({
         .preview-launcher {
           background: var(--lb);
           border: 1px solid rgba(255, 255, 255, 0.12);
-          box-shadow: 0 1px 2px rgba(74, 46, 31, 0.08);
+          box-shadow: 0 1px 2px rgba(28,27,34, 0.08);
         }
         .preview-launcher[data-edge="right"] { border-right: 0; border-radius: 8px 0 0 8px; }
         .preview-launcher[data-edge="left"]  { border-left: 0;  border-radius: 0 8px 8px 0; }
         .preview-flag {
-          background: #FBF7F0;
-          color: #4A2E1F;
-          border: 1px solid rgba(74, 46, 31, 0.16);
+          background: #FAFAF7;
+          color: #3A3946;
+          border: 1px solid rgba(28,27,34, 0.16);
           border-radius: 6px;
           padding: 6px 10px;
           font-size: 12px;
           font-weight: 500;
-          box-shadow: 0 1px 2px rgba(74, 46, 31, 0.08);
+          box-shadow: 0 1px 2px rgba(28,27,34, 0.08);
         }
       ` }} />
     </div>

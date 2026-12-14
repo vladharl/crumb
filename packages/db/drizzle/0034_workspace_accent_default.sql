@@ -1,0 +1,1 @@
+ALTER TABLE "workspaces" ALTER COLUMN "accent" SET DEFAULT '#2F5BFF';

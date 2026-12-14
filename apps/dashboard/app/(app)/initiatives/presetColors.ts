@@ -1,3 +1,3 @@
 // Initiative label swatches — user-selectable, deliberately outside the brand
 // token palette (like GitHub label colors). Shared by the new + edit forms.
-export const PRESET_COLORS = ["#E27D3A", "#4A2E1F", "#6B8E23", "#3D6FA8", "#A23E3E", "#7A5BA1"];
+export const PRESET_COLORS = ["#2F5BFF", "#E0603B", "#3F9A68", "#D9A520", "#7A5BD6", "#1C1B22"];

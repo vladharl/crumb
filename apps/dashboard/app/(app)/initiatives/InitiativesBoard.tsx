@@ -315,7 +315,7 @@ export function InitiativesBoard({ initial, canManage }: { initial: BoardItem[];
                   padding: shipped ? 0 : 4,
                   transition: "background 120ms, box-shadow 120ms",
                   background: isColTarget ? "rgba(47,91,255,0.06)" : "transparent",
-                  boxShadow: isColTarget ? "inset 0 0 0 1.5px var(--accent, #E27D3A)" : "none",
+                  boxShadow: isColTarget ? "inset 0 0 0 1.5px var(--accent, #2F5BFF)" : "none",
                 }}
               >
                 {colItems.length === 0 && (
@@ -331,7 +331,7 @@ export function InitiativesBoard({ initial, canManage }: { initial: BoardItem[];
                   const locked = hidden && !it.isPublic;
                   return (
                     <div key={it.id} style={shipped ? { padding: 4 } : undefined}>
-                      {showLineBefore && <div style={{ height: 2, background: "var(--accent, #E27D3A)", borderRadius: 2, margin: "2px 0" }} />}
+                      {showLineBefore && <div style={{ height: 2, background: "var(--accent, #2F5BFF)", borderRadius: 2, margin: "2px 0" }} />}
                       <div
                         draggable={movable}
                         onDragStart={movable ? (e => { setDragId(it.id); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", it.id); }) : undefined}
@@ -475,7 +475,7 @@ export function InitiativesBoard({ initial, canManage }: { initial: BoardItem[];
                         </Card>
                       </div>
                       {movable && isColTarget && dropTarget?.index === idx + 1 && idx === colItems.length - 1 && dragId !== it.id && (
-                        <div style={{ height: 2, background: "var(--accent, #E27D3A)", borderRadius: 2, margin: "2px 0" }} />
+                        <div style={{ height: 2, background: "var(--accent, #2F5BFF)", borderRadius: 2, margin: "2px 0" }} />
                       )}
                     </div>
                   );
