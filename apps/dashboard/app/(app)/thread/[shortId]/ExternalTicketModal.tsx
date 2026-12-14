@@ -8,8 +8,6 @@ import { DRAFT_TIMEOUT_MS, settle } from "@/components/ReplyComposer";
 import { errorMessage } from "@/lib/action-error";
 import { createExternalTicket, listProviderTargets, suggestExternalTicket } from "./actions";
 
-const realApi = { createExternalTicket, listProviderTargets, suggestExternalTicket };
-
 type Provider = "linear" | "jira" | "github";
 
 const PROVIDER_LABEL: Record<Provider, string> = {
@@ -45,7 +43,7 @@ export type ExternalTicketModalProps = {
   // A ticket was created and linked (just before onClose).
   onCreated?: (ticket: { externalTicketId: string; externalTicketUrl: string; provider: Provider }) => void;
   // The public demo's in-browser stand-ins for the three tracker actions.
-  api?: Pick<typeof realApi, "listProviderTargets" | "suggestExternalTicket" | "createExternalTicket">;
+  api?: { listProviderTargets: typeof listProviderTargets; suggestExternalTicket: typeof suggestExternalTicket; createExternalTicket: typeof createExternalTicket };
   onClose: () => void;
 };
 
@@ -60,7 +58,7 @@ export function ExternalTicketModal({
   aiUpgrade,
   onCreated,
   onClose,
-  api = realApi,
+  api,
 }: ExternalTicketModalProps) {
   const router = useRouter();
   const [provider, setProvider] = useState<Provider>(defaultProvider);
@@ -110,7 +108,7 @@ export function ExternalTicketModal({
     const run = ++draftRun.current;
     setAiPending(true);
     setSubmitError(null);
-    settle(api.suggestExternalTicket(itemShortId, provider, target || null), DRAFT_TIMEOUT_MS, "draft_timeout").then(r => {
+    settle((api?.suggestExternalTicket ?? suggestExternalTicket)(itemShortId, provider, target || null), DRAFT_TIMEOUT_MS, "draft_timeout").then(r => {
       if (run !== draftRun.current) return;
       setAiPending(false);
       if (!r.ok) {
@@ -129,7 +127,7 @@ export function ExternalTicketModal({
     setTargetsLoading(true);
     setTargetsError(null);
     setTarget("");
-    settle(api.listProviderTargets(provider), TARGETS_TIMEOUT_MS, "targets_timeout").then(r => {
+    settle((api?.listProviderTargets ?? listProviderTargets)(provider), TARGETS_TIMEOUT_MS, "targets_timeout").then(r => {
       if (cancelled) return;
       if (r.ok) {
         setTargets(r.targets);
@@ -152,7 +150,7 @@ export function ExternalTicketModal({
     startTransition(async () => {
       // No client timeout here: a create that lands late still made a ticket,
       // and a retry would make a second one.
-      const r = await api.createExternalTicket({
+      const r = await (api?.createExternalTicket ?? createExternalTicket)({
         itemShortId,
         provider,
         title: t,
