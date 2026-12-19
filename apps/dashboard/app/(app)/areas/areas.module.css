@@ -133,28 +133,44 @@ details[open] > summary .outName::before { transform: rotate(90deg); }
 summary .outName::before { text-align: center; transform-origin: 50% 50%; }
 .unplaced { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 14px; margin-bottom: 16px; background: var(--amber-soft); border-radius: var(--r-sm); }
 
-/* Status filter: toggle chips under the header. */
-.statusChips { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: -4px 0 14px; }
-.statusChip {
-  display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px;
-  font-size: var(--fs-sm); color: var(--mute); text-decoration: none;
-  border: 1px dashed var(--hair); background: transparent; transition: background .12s, border-color .12s, color .12s;
-}
-.statusChip:hover { color: var(--text); border-color: rgba(28, 27, 34, 0.3); }
-.statusChip[aria-pressed="true"] { color: var(--text); background: var(--surface); border-style: solid; border-color: rgba(28, 27, 34, 0.18); }
-.statusChip[aria-disabled="true"] { cursor: default; }
-.statusChip .muted { font-size: var(--fs-xs); }
+/* Controls: view and size dropdowns, then Filter and its chips. */
+.controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: -6px 0 16px; }
+.controls > :global(.dd) { flex: 0 0 auto; }
+.mapPanel { width: 320px; }
+.mapPanel [role="group"] { max-height: none; }
+.optCount { font-size: var(--fs-xs); color: var(--mute); font-variant-numeric: tabular-nums; }
+.tickBox { display: inline-flex; width: 12px; justify-content: center; }
+.customRange { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 8px 4px 4px; }
+.customRange :global(.input) { flex: 1 1 120px; min-width: 0; padding: 6px 8px; font-size: var(--fs-sm); }
 
-/* Date range: presets, then a custom from/to. */
-.rangeBox { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; flex-wrap: wrap; }
-.custom { position: relative; }
-.custom > summary {
-  list-style: none; cursor: pointer; font-size: var(--fs-sm); padding: 4px 10px; border-radius: 999px;
-  border: 1px solid var(--hair); color: var(--mute);
-}
-.custom > summary::-webkit-details-marker { display: none; }
-.custom[open] > summary, .custom > summary[aria-current="page"] { color: var(--text); background: var(--surface); }
-.customForm {
-  position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; display: flex; align-items: center; gap: 6px;
-  padding: 10px; background: var(--surface); border: 1px solid var(--hair); border-radius: var(--r-sm); box-shadow: 0 8px 24px rgba(28, 27, 34, 0.08);
+/* A chart wider than a phone scrolls sideways (see CenterScroll). */
+.wideScroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+/* ── Phone and narrow tablet ─────────────────────────────── */
+@media (max-width: 767px) {
+  .controls { margin-top: -4px; }
+
+  /* Tree: one column. Areas under their theme, roadmap lines under each area. */
+  .treeRow { margin-left: 12px; padding-left: 14px; }
+  .treeBranch, .subRow > .treeBranch { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .treeBranch::before { left: -14px; width: 14px; top: 22px; }
+  .treeBranch:last-child::after { left: -15px; top: 23px; }
+  .treeNode::after { display: none; }
+  .subRow { padding-left: 14px; margin-left: 8px; }
+  .themeBranch > .treeNode { margin-top: 0; }
+  .treeLeaves { margin-left: 8px; }
+
+  /* Org chart: the theme columns stack. */
+  .org { overflow-x: visible; }
+  .orgTop { justify-content: flex-start; }
+  .orgRow { flex-direction: column; width: auto; min-width: 0; padding-top: 12px; gap: 18px; }
+  .orgRow::before, .orgCol::before, .orgCol::after { display: none; }
+  .orgCol { width: auto; }
+
+  /* Radial: keep the labels readable; it scrolls sideways. */
+  .wideScroll { margin: 0 -18px; padding: 0 18px; }
+  .wideScroll :global(svg) { min-width: 720px; }
+
+  /* The picked area's panel comes first, where the tap was. */
+  .withDetail > .detail { order: -1; position: static; }
 }

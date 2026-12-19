@@ -1,0 +1,231 @@
+"use client";
+
+import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { createPortal } from "react-dom";
+import { useRouter } from "next/navigation";
+import { Dropdown, Ic, STATUS_LABELS, StatusDot, OPEN_STATUSES, type Status } from "@crumb/ui";
+import { RANGES, rangeText, resolveRange } from "@/lib/areas-range";
+import { MAP_STATUSES, isDefaultStatuses, mapHref, type MapState, type MapView, type SizeBy } from "@/lib/areas-url";
+import css from "../inbox/sort-filter.module.css";
+import s from "./areas.module.css";
+
+const VIEW_OPTIONS: Array<{ value: MapView; label: string }> = [
+  { value: "nested", label: "Tree" },
+  { value: "org", label: "Org chart" },
+  { value: "radial", label: "Radial" },
+];
+const SIZE_OPTIONS: Array<{ value: SizeBy; label: string }> = [
+  { value: "arr", label: "Size by ARR" },
+  { value: "count", label: "Size by requests" },
+];
+
+/**
+ * The map's controls, as dropdowns: the view, the size measure, and one
+ * Filter button for status and date range (the inbox's Sort & filter
+ * pattern). Active filters show as chips beside it. Every change is a URL,
+ * so the server renders the map and links stay shareable.
+ */
+export function MapControls({ state, statusCounts, areaCount }: {
+  state: MapState;
+  statusCounts: Record<string, number>;
+  /** Areas the current filters show, for the phone sheet's button. */
+  areaCount: number;
+}) {
+  const router = useRouter();
+  const go = (patch: Partial<MapState>) => router.push(mapHref({ ...state, ...patch }), { scroll: false });
+
+  const [open, setOpen] = useState(false);
+  const [expanded, setExpanded] = useState<"status" | "range" | null>(null);
+  const [from, setFrom] = useState(state.from ?? "");
+  const [to, setTo] = useState(state.to ?? "");
+  const [custom, setCustom] = useState(state.t === "custom");
+  const rootRef = useRef<HTMLDivElement>(null);
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const id = useId();
+  const [sheet, setSheet] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 640px)");
+    const sync = () => setSheet(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+
+  const statuses = state.s ?? MAP_STATUSES.filter((x) => OPEN_STATUSES.has(x));
+  const statusOn = state.s !== null && !isDefaultStatuses(state.s);
+  const rangeOn = state.t !== "all";
+  const count = (statusOn ? 1 : 0) + (rangeOn ? 1 : 0);
+  const openAll = MAP_STATUSES.filter((x) => OPEN_STATUSES.has(x)).every((x) => statuses.includes(x));
+  const extras = statuses.filter((x) => !OPEN_STATUSES.has(x)).map((x) => STATUS_LABELS[x as Status]);
+  const statusText = !statusOn ? "Open"
+    : openAll && extras.length ? `Open + ${extras.join(", ")}`
+    : statuses.length <= 2 ? statuses.map((x) => STATUS_LABELS[x as Status]).join(", ")
+    : `${statuses.length} statuses`;
+  const range = resolveRange({ t: state.t === "custom" ? undefined : state.t, from: state.from, to: state.to });
+  const rangeLabel = state.t === "custom" ? rangeText(range) ?? "Custom" : RANGES.find((r) => r.key === state.t)?.label ?? "All";
+
+  function close(focusButton = true) {
+    setOpen(false);
+    setExpanded(null);
+    if (focusButton) btnRef.current?.focus();
+  }
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      const t = e.target as Node;
+      if (rootRef.current?.contains(t) || panelRef.current?.contains(t)) return;
+      close(false);
+    };
+    document.addEventListener("pointerdown", onDown);
+    return () => document.removeEventListener("pointerdown", onDown);
+  }, [open]);
+  useEffect(() => {
+    if (!open || !sheet) return;
+    const was = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = was; };
+  }, [open, sheet]);
+
+  function onKey(e: ReactKeyboardEvent) {
+    if (e.key !== "Escape" || !open) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (expanded) setExpanded(null); else close();
+  }
+
+  function toggleStatus(x: string) {
+    const next = statuses.includes(x) ? statuses.filter((y) => y !== x) : [...statuses, x];
+    if (!next.length) return; // At least one status stays on.
+    go({ s: isDefaultStatuses(next) ? null : next });
+  }
+  const resetStatus = () => go({ s: null });
+  const resetRange = () => { setCustom(false); setFrom(""); setTo(""); go({ t: "all", from: undefined, to: undefined }); };
+
+  const panel = (
+    <div className={sheet ? css.sheetHost : css.popHost}>
+      <div className={css.scrim} aria-hidden onClick={() => close(false)} />
+      <div ref={panelRef} role="dialog" aria-label="Filter" className={`${css.panel} ${s.mapPanel}`}>
+        <div className={css.grab} aria-hidden />
+        <div className={css.head}>
+          <span className={css.title}>Filter</span>
+          <button type="button" className={css.reset} disabled={!count}
+            onClick={() => { setCustom(false); setFrom(""); setTo(""); go({ s: null, t: "all", from: undefined, to: undefined }); }}>
+            Reset
+          </button>
+        </div>
+        <div className={css.section}>
+          <div className={css.rows}>
+            <div className={`${css.row} ${expanded === "status" ? css.rowOpen : ""}`}>
+              <button type="button" className={css.rowHead} aria-expanded={expanded === "status"}
+                onClick={() => setExpanded(expanded === "status" ? null : "status")}>
+                <span className={css.rowLabel}>Status</span>
+                <span className={`${css.rowValue} ${statusOn ? css.rowValueOn : ""}`}>{statusText}</span>
+                <Ic.chevD className={css.rowChev} aria-hidden />
+              </button>
+              {expanded === "status" && (
+                <div className={css.options}>
+                  <div role="group" aria-label="Status" className={css.optList}>
+                    {MAP_STATUSES.map((x) => {
+                      const on = statuses.includes(x);
+                      return (
+                        <button key={x} type="button" role="checkbox" aria-checked={on} className={css.opt}
+                          onClick={() => toggleStatus(x)}>
+                          <StatusDot status={x} />
+                          <span className={css.optLabel}>{STATUS_LABELS[x]}</span>
+                          <span className={s.optCount}>{statusCounts[x] ?? 0}</span>
+                          <span className={s.tickBox}>{on && <Ic.check className={css.tick} aria-hidden />}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+            <div className={`${css.row} ${expanded === "range" ? css.rowOpen : ""}`}>
+              <button type="button" className={css.rowHead} aria-expanded={expanded === "range"}
+                onClick={() => setExpanded(expanded === "range" ? null : "range")}>
+                <span className={css.rowLabel}>Status changed</span>
+                <span className={`${css.rowValue} ${rangeOn ? css.rowValueOn : ""}`}>{rangeLabel}</span>
+                <Ic.chevD className={css.rowChev} aria-hidden />
+              </button>
+              {expanded === "range" && (
+                <div className={css.options}>
+                  <div role="radiogroup" aria-label="Status changed" className={css.optList}>
+                    {RANGES.map((r) => {
+                      const on = !custom && state.t === r.key;
+                      return (
+                        <button key={r.key} type="button" role="radio" aria-checked={on} className={css.opt}
+                          onClick={() => { setCustom(false); go({ t: r.key, from: undefined, to: undefined }); }}>
+                          <span className={css.optLabel}>{r.label}</span>
+                          {on && <Ic.check className={css.tick} aria-hidden />}
+                        </button>
+                      );
+                    })}
+                    <button type="button" role="radio" aria-checked={custom} className={css.opt} onClick={() => setCustom(true)}>
+                      <span className={css.optLabel}>Custom</span>
+                      {custom && <Ic.check className={css.tick} aria-hidden />}
+                    </button>
+                  </div>
+                  {custom && (
+                    <form className={s.customRange}
+                      onSubmit={(e) => { e.preventDefault(); if (from || to) go({ t: "custom", from: from || undefined, to: to || undefined }); }}>
+                      <input type="date" className="input" aria-label="From" value={from} onChange={(e) => setFrom(e.target.value)} />
+                      <span className="text-xs muted">to</span>
+                      <input type="date" className="input" aria-label="To" value={to} onChange={(e) => setTo(e.target.value)} />
+                      <button type="submit" className="btn sm" disabled={!from && !to}>Apply</button>
+                    </form>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+        <div className={css.foot}>
+          <button type="button" className={`btn primary ${css.done}`} onClick={() => close()}>
+            {areaCount === 1 ? "Show 1 area" : `Show ${areaCount} areas`}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className={s.controls}>
+      <Dropdown size="sm" ariaLabel="View" value={state.v} options={VIEW_OPTIONS}
+        onChange={(v) => go({ v: v as MapView })} />
+      <Dropdown size="sm" ariaLabel="Size" value={state.by} options={SIZE_OPTIONS}
+        onChange={(v) => go({ by: v as SizeBy })} />
+      <div ref={rootRef} className={css.root} onKeyDown={onKey} id={id}>
+        <button ref={btnRef} type="button" className={`dd-trigger sm ${css.trigger} ${open ? css.triggerOpen : ""}`}
+          aria-haspopup="dialog" aria-expanded={open}
+          aria-label={`Filter${count ? `, ${count} on` : ""}`}
+          onClick={() => (open ? close() : setOpen(true))}>
+          <Ic.filter className={css.triggerIcon} aria-hidden />
+          <span className={css.triggerText}>Filter</span>
+          {count > 0 && <span className={css.badge} aria-hidden>{count}</span>}
+          <Ic.chevD className="dd-chev" aria-hidden />
+        </button>
+        {count > 0 && (
+          <div className={css.chips}>
+            {statusOn && (
+              <button type="button" className={css.chip} onClick={resetStatus} aria-label={`Remove filter Status: ${statusText}`}>
+                <span className={css.chipKey}>Status</span>
+                <span className={css.chipVal}>{statusText}</span>
+                <Ic.x className={css.chipX} aria-hidden />
+              </button>
+            )}
+            {rangeOn && (
+              <button type="button" className={css.chip} onClick={resetRange} aria-label={`Remove filter Status changed: ${rangeLabel}`}>
+                <span className={css.chipKey}>Changed</span>
+                <span className={css.chipVal}>{rangeLabel}</span>
+                <Ic.x className={css.chipX} aria-hidden />
+              </button>
+            )}
+          </div>
+        )}
+        {open && (sheet ? createPortal(panel, document.body) : panel)}
+      </div>
+    </div>
+  );
+}
