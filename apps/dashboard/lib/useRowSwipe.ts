@@ -23,6 +23,7 @@ const THRESHOLD = 84;
 const FLICK = 0.6; // px/ms
 const LONG_MS = 450;
 const SLOP = 10;
+const HOME_MS = 260;
 
 type Side = { label: string; tone: "accent" | "amber" };
 
@@ -150,7 +151,10 @@ export function useRowSwipe(root: RefObject<HTMLElement | null>, opts: {
         guardClick();
         if (fire) {
           if (!armed) tick(6);
-          if (dir === "right") latest.onRight(id, row); else latest.onLeft(id, row);
+          // Once the row is home, so what opens is placed against the row where it sits.
+          window.setTimeout(() => {
+            if (dir === "right") latest.onRight(id, row); else latest.onLeft(id, row);
+          }, reduce ? 0 : HOME_MS);
         }
       };
 
@@ -171,7 +175,7 @@ export function useRowSwipe(root: RefObject<HTMLElement | null>, opts: {
         window.setTimeout(() => {
           row.classList.remove("swipe-home", "swiping");
           l?.remove();
-        }, 260);
+        }, HOME_MS);
       };
 
       function cleanup() {
