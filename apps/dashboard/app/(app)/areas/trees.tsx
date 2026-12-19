@@ -6,7 +6,8 @@ import s from "./areas.module.css";
 
 // The product map as a tree: theme → area → roadmap.
 
-export type SizeBy = "arr" | "count";
+export type { SizeBy } from "@/lib/areas-url";
+import type { SizeBy } from "@/lib/areas-url";
 export type TreeProps = { themes: Theme[]; root: string; href: (name: string) => string; picked?: string; by: SizeBy; filtered?: boolean };
 
 // The headline number for a node, by the chosen measure; the other one follows.
