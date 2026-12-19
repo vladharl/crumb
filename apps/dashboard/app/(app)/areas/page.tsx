@@ -10,7 +10,7 @@ import { NestedView, OrgView, RadialView } from "./trees";
 import { MapControls } from "./MapControls";
 import { MapSetup } from "./MapSetup";
 import { PlaceButton } from "./PlaceButton";
-import { CenterScroll } from "./CenterScroll";
+import { DetailReveal } from "./DetailReveal";
 import s from "./areas.module.css";
 
 export const dynamic = "force-dynamic";
@@ -58,7 +58,7 @@ export default async function AreasPage({ searchParams }: { searchParams: Promis
     );
   }
 
-  const body = view === "org" ? <OrgView {...props} /> : view === "radial" ? <CenterScroll><RadialView {...props} /></CenterScroll> : <NestedView {...props} />;
+  const body = view === "org" ? <OrgView {...props} /> : view === "radial" ? <RadialView {...props} /> : <NestedView {...props} />;
   return (
     <>
       <PageHead
@@ -80,8 +80,8 @@ export default async function AreasPage({ searchParams }: { searchParams: Promis
         </div>
       )}
       <div className={picked ? s.withDetail : undefined}>
-        <div className={s.stage}>{themes.length ? body : <p className="muted">No requests on the map match these filters.</p>}</div>
-        {picked && <AreaDetail area={picked} close={mapHref({ ...state, area: null })} filtered={narrowed} />}
+        <div className={s.stage} key={view}>{themes.length ? body : <p className="muted">No requests on the map match these filters.</p>}</div>
+        {picked && <DetailReveal id={picked.name}><AreaDetail area={picked} close={mapHref({ ...state, area: null })} filtered={narrowed} /></DetailReveal>}
       </div>
     </>
   );

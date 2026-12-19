@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Card, Pill } from "@crumb/ui";
 import type { Area, AreaInitiative, Theme } from "@/lib/areas";
 import { count, iniPill, money, pct, plural, tone } from "./views";
+import { ZoomCanvas } from "./ZoomCanvas";
 import s from "./areas.module.css";
 
 // The product map as a tree: theme → area → roadmap.
@@ -18,7 +19,7 @@ const active = (i: AreaInitiative) => i.status !== "shipped" && i.status !== "pa
 
 function Node({ a, href, picked, kind, by, f }: { a: Area; href: TreeProps["href"]; picked?: string; kind: "theme" | "area"; by: SizeBy; f?: boolean }) {
   return (
-    <Link href={href(a.name)} className={`${s.treeNode} ${kind === "theme" ? s.themeNode : ""} ${s[tone(a)]}`}
+    <Link href={href(a.name)} scroll={false} className={`${s.treeNode} ${kind === "theme" ? s.themeNode : ""} ${s[tone(a)]}`}
       aria-current={picked === a.name ? "true" : undefined}>
       <span className={s.nodeName}>{kind === "theme" ? a.theme : a.label}</span>
       <span className="text-xs muted">{measure(a, by, f)}</span>
@@ -37,7 +38,7 @@ function Leaves({ a, href }: { a: Area; href: TreeProps["href"] }) {
       ))}
       {a.unplanned.length > 0 && (
         <li>
-          <Link href={href(a.name)} className={`${s.leaf} ${s.leafGap}`}>
+          <Link href={href(a.name)} scroll={false} className={`${s.leaf} ${s.leafGap}`}>
             <Pill variant="rust">{a.unplanned.length}</Pill>
             <span className={s.leafName}>not planned · {money(a.unplannedArrCents)}</span>
           </Link>
@@ -93,7 +94,7 @@ export function OrgView({ themes, root, href, picked, by, filtered: f }: TreePro
             <Node a={t} href={href} picked={picked} kind="theme" by={by} f={f} />
             <div className={s.orgStack}>
               {t.areas.map((a) => (
-                <Link key={a.name} href={href(a.name)} className={`${s.orgCard} ${s[tone(a)]}`} aria-current={picked === a.name ? "true" : undefined}>
+                <Link key={a.name} href={href(a.name)} scroll={false} className={`${s.orgCard} ${s[tone(a)]}`} aria-current={picked === a.name ? "true" : undefined}>
                   <span className="row" style={{ justifyContent: "space-between", gap: 8 }}>
                     <span className={s.nodeName}>{a.label}</span>
                     <span className="text-xs muted">{by === "arr" ? money(a.arrCents) : count(a.open, f)}</span>
@@ -139,9 +140,9 @@ export function RadialView({ themes, root, href, picked, by, filtered: f }: Tree
     return `M${p.x.toFixed(1)},${p.y.toFixed(1)} Q${c.x.toFixed(1)},${c.y.toFixed(1)} ${q.x.toFixed(1)},${q.y.toFixed(1)}`;
   };
   return (
-    <Card>
-      <div className="card-body">
-        <svg viewBox={`0 0 ${W} ${H}`} width="100%" className={s.gaps} role="img" aria-label={`Product areas grouped by theme, sized by ${by === "arr" ? "ARR asking" : f ? "requests" : "open requests"}`}>
+    <Card className={s.radialCard}>
+      <ZoomCanvas width={W} height={H} focus={picked ?? null} label="Product map chart">
+        <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className={s.gaps} role="img" aria-label={`Product areas grouped by theme, sized by ${by === "arr" ? "ARR asking" : f ? "requests" : "open requests"}`}>
           {placed.map(({ t, ang, kids }) => {
             const tp = pos(ang, r1);
             return (
@@ -157,8 +158,8 @@ export function RadialView({ themes, root, href, picked, by, filtered: f }: Tree
             const tp = pos(ang, r1);
             return (
               <g key={t.name}>
-                <Link href={href(t.name)} aria-label={`${t.theme}: ${money(t.arrCents)}, ${pct(t.coverage)} planned`}>
-                  <circle cx={tp.x} cy={tp.y} r={size(t) * 0.9 + 6} className={`${s.bubble} ${s.radBubble} ${s[tone(t)]}`} data-picked={picked === t.name || undefined} />
+                <Link href={href(t.name)} scroll={false} aria-label={`${t.theme}: ${money(t.arrCents)}, ${pct(t.coverage)} planned`}>
+                  <circle cx={tp.x} cy={tp.y} r={size(t) * 0.9 + 6} className={`${s.bubble} ${s.radBubble} ${s[tone(t)]}`} data-picked={picked === t.name || undefined} data-node={t.name} />
                 </Link>
                 <text x={tp.x} y={tp.y - size(t) * 0.9 - 12} textAnchor="middle" className={s.radTheme}>{t.theme}</text>
                 {kids.map(({ a, ang: aa }) => {
@@ -168,8 +169,8 @@ export function RadialView({ themes, root, href, picked, by, filtered: f }: Tree
                   if (sin < -0.5) lp.y -= 14; else if (sin > 0.5) lp.y += 12;
                   return (
                     <g key={a.name}>
-                      <Link href={href(a.name)} aria-label={`${a.label}: ${money(a.arrCents)}, ${pct(a.coverage)} planned`}>
-                        <circle cx={p.x} cy={p.y} r={r} className={`${s.bubble} ${s.radBubble} ${s[tone(a)]}`} data-picked={picked === a.name || undefined} />
+                      <Link href={href(a.name)} scroll={false} aria-label={`${a.label}: ${money(a.arrCents)}, ${pct(a.coverage)} planned`}>
+                        <circle cx={p.x} cy={p.y} r={r} className={`${s.bubble} ${s.radBubble} ${s[tone(a)]}`} data-picked={picked === a.name || undefined} data-node={a.name} />
                       </Link>
                       <text x={lp.x} y={lp.y - 2} textAnchor={Math.abs(Math.cos(aa)) < 0.2 ? "middle" : right ? "start" : "end"} className={s.bubbleLabel}>{a.label}</text>
                       <text x={lp.x} y={lp.y + 12} textAnchor={Math.abs(Math.cos(aa)) < 0.2 ? "middle" : right ? "start" : "end"} className={s.gapTick}>
@@ -182,7 +183,7 @@ export function RadialView({ themes, root, href, picked, by, filtered: f }: Tree
             );
           })}
         </svg>
-      </div>
+      </ZoomCanvas>
     </Card>
   );
 }
