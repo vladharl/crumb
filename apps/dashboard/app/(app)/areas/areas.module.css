@@ -132,3 +132,15 @@ details[open] > summary .outName::before { transform: rotate(90deg); }
 .orgLine > :global(.pill) { flex-shrink: 0; }
 summary .outName::before { text-align: center; transform-origin: 50% 50%; }
 .unplaced { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 14px; margin-bottom: 16px; background: var(--amber-soft); border-radius: var(--r-sm); }
+
+/* Status filter: toggle chips under the header. */
+.statusChips { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: -4px 0 14px; }
+.statusChip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px;
+  font-size: var(--fs-sm); color: var(--mute); text-decoration: none;
+  border: 1px dashed var(--hair); background: transparent; transition: background .12s, border-color .12s, color .12s;
+}
+.statusChip:hover { color: var(--text); border-color: rgba(28, 27, 34, 0.3); }
+.statusChip[aria-pressed="true"] { color: var(--text); background: var(--surface); border-style: solid; border-color: rgba(28, 27, 34, 0.18); }
+.statusChip[aria-disabled="true"] { cursor: default; }
+.statusChip .muted { font-size: var(--fs-xs); }

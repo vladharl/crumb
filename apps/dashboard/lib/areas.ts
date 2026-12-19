@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, eq, isNull, isNotNull } from "drizzle-orm";
 import { db, items, accounts, initiatives, replies, productAreas, type ProductArea } from "@crumb/db";
-import { CLOSED_STATUSES } from "@crumb/ui";
+import { CLOSED_STATUSES, OPEN_STATUSES } from "@crumb/ui";
 
 // Rollups over the product map (themes → areas): what's asked (open requests
 // and the ARR behind them), what's planned (initiatives and their Now / Next /
@@ -30,6 +30,7 @@ export type Area = {
   theme: string;
   /** The node name. */
   label: string;
+  /** Requests counted: open ones, or those in the status filter when one is set. */
   open: number;
   byType: Record<string, number>;
   /** ARR of the distinct accounts with an open request here. */
@@ -62,15 +63,28 @@ function stageOf(status: string, ini: { status: string; column: string | null } 
 }
 
 export type Theme = Area & { areas: Area[] };
-export type AreaTree = { themes: Theme[]; unplaced: number; nodes: ProductArea[] };
+export type AreaTree = {
+  themes: Theme[]; unplaced: number; nodes: ProductArea[];
+  /** Requests on the map per status, before the status filter. */
+  statusCounts: Record<string, number>;
+};
+
+/** The statuses the map counts when no filter is set: every open status. */
+export const DEFAULT_MAP_STATUSES: ReadonlySet<string> = OPEN_STATUSES;
 
 /**
  * The product map with a rollup on every node. A request placed on an area
  * counts for that area and its theme; one placed on a theme counts for the
  * theme only. `name` is the node id (the stable key for links); `label` and
  * `theme` are what people read.
+ *
+ * With no `statuses`, the rollup counts open requests and the stages show the
+ * whole pipeline, shipped included. With `statuses`, only requests in those
+ * statuses count anywhere (a shipped request then counts like an open one).
  */
-export async function loadAreaTree(workspaceId: string): Promise<AreaTree> {
+export async function loadAreaTree(workspaceId: string, opts: { statuses?: ReadonlySet<string> } = {}): Promise<AreaTree> {
+  const filter = opts.statuses;
+  const counted = filter ?? DEFAULT_MAP_STATUSES;
   const now = Date.now();
   const [nodes, rows, iniRows, vendorReplied] = await Promise.all([
     db.select().from(productAreas).where(eq(productAreas.workspaceId, workspaceId)).orderBy(asc(productAreas.position), asc(productAreas.createdAt)),
@@ -116,6 +130,7 @@ export async function loadAreaTree(workspaceId: string): Promise<AreaTree> {
   };
 
   let unplaced = 0;
+  const statusCounts: Record<string, number> = {};
   for (const n of nodes) area(n.id);
   for (const r of rows) {
     const i = r.initiativeId ? ini.get(r.initiativeId) ?? null : null;
@@ -124,6 +139,9 @@ export async function loadAreaTree(workspaceId: string): Promise<AreaTree> {
     const ageDays = (now - r.createdAt.getTime()) / DAY;
     const keys = keysOf(r);
     if (!keys.length && stage && stage !== "shipped") unplaced += 1;
+    if (keys.length) statusCounts[r.status] = (statusCounts[r.status] ?? 0) + 1;
+    if (filter && !filter.has(r.status)) continue;
+    const counts = counted.has(r.status);
     for (const name of keys) {
       const a = area(name);
       const week = WEEKS - 1 - Math.floor(ageDays / 7);
@@ -133,17 +151,19 @@ export async function loadAreaTree(workspaceId: string): Promise<AreaTree> {
       if (i) {
         const ai = a._ini.get(i.id) ?? { id: i.id, shortId: i.shortId, name: i.name, status: i.status, column: i.column, open: 0, arrCents: 0 };
         a._ini.set(i.id, ai);
-        if (stage && stage !== "shipped") { ai.open += 1; ai.arrCents += arr; }
+        if (counts) { ai.open += 1; ai.arrCents += arr; }
       }
-      if (!stage) continue;
-      a.stages[stage].n += 1;
-      a._stageAccounts[stage]!.set(r.accountId, arr);
-      if (stage === "shipped") continue;
+      if (stage) {
+        a.stages[stage].n += 1;
+        a._stageAccounts[stage]!.set(r.accountId, arr);
+      }
+      if (!counts) continue;
       a.open += 1;
       a.byType[r.type] = (a.byType[r.type] ?? 0) + 1;
       a._accounts.set(r.accountId, arr);
       a._weight += arr || 1;
-      if (stage !== "unplanned") { a._covered += arr || 1; a._coveredN += 1; }
+      // Planned: the request has a live plan, or already shipped.
+      if (stage && stage !== "unplanned") { a._covered += arr || 1; a._coveredN += 1; }
       if (!answered.has(r.id)) a.unanswered += 1;
       if (stage === "unplanned") {
         a._gapAccounts.set(r.accountId, arr);
@@ -173,5 +193,5 @@ export async function loadAreaTree(workspaceId: string): Promise<AreaTree> {
     ...rolled.get(t.id)!,
     areas: nodes.filter((n) => n.parentId === t.id).map((n) => rolled.get(n.id)!),
   }));
-  return { themes, unplaced, nodes };
+  return { themes, unplaced, nodes, statusCounts };
 }

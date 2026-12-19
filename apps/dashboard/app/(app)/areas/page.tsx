@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { PageHead } from "@crumb/ui";
+import { PageHead, STATUS_LABELS, StatusDot, type Status } from "@crumb/ui";
 import { getActiveSession } from "@/lib/server";
-import { loadAreaTree } from "@/lib/areas";
+import { DEFAULT_MAP_STATUSES, loadAreaTree } from "@/lib/areas";
 import { productMapAiConfigured } from "@/lib/ai/product-map";
 import { AreaDetail, VIEWS, type ViewKey } from "./views";
 import { NestedView, OrgView, RadialView, type SizeBy } from "./trees";
@@ -12,40 +12,60 @@ import s from "./areas.module.css";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Product map" };
 
+// The status chips, in pipeline order. Duplicates are merged away and
+// "resolved" is the customer's own close, so neither gets a chip.
+const STATUS_CHIPS: Status[] = ["open", "review", "planned", "progress", "deferred", "shipped", "declined"];
+const sameSet = (a: ReadonlySet<string>, b: ReadonlySet<string>) => a.size === b.size && [...a].every((x) => b.has(x));
+
 export default async function AreasPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const { workspace, user } = await getActiveSession();
   const canEdit = user.role === "admin" || user.role === "pm";
-  const tree = await loadAreaTree(workspace.id);
+  // ?s=shipped,planned picks the statuses to count; none means open ones.
+  const asked = new Set((sp.s ?? "").split(",").filter((x) => (STATUS_CHIPS as string[]).includes(x)));
+  const statuses = asked.size && !sameSet(asked, DEFAULT_MAP_STATUSES) ? asked : null;
+  const shown: ReadonlySet<string> = statuses ?? DEFAULT_MAP_STATUSES;
+  const tree = await loadAreaTree(workspace.id, statuses ? { statuses } : {});
   const by: SizeBy = sp.by === "count" ? "count" : "arr";
   // "Planned" follows the chosen measure: share of ARR, or share of requests.
   const pick = <T extends { coverage: number; coverageCount: number }>(a: T): T => (by === "count" ? { ...a, coverage: a.coverageCount } : a);
-  const themes = tree.themes.map((t) => ({ ...pick(t), areas: t.areas.map(pick) }));
+  const all = tree.themes.map((t) => ({ ...pick(t), areas: t.areas.map(pick) }));
+  // Under a status filter, show only the parts of the map that have matches.
+  const themes = statuses
+    ? all.filter((t) => t.open > 0).map((t) => ({ ...t, areas: t.areas.filter((a) => a.open > 0) }))
+    : all;
   const unplaced = tree.unplaced;
   const areas = themes.flatMap((t) => t.areas);
   const ai = productMapAiConfigured();
   const view: ViewKey = VIEWS.some((v) => v.key === sp.v) ? (sp.v as ViewKey) : "nested";
   const picked = areas.find((a) => a.name === sp.area) ?? themes.find((t) => t.name === sp.area) ?? null;
-  const qs = (o: { v?: string; by?: string; area?: string | null }) => {
+  const qs = (o: { v?: string; by?: string; area?: string | null; s?: ReadonlySet<string> }) => {
     const p = new URLSearchParams();
     const v = o.v ?? view, b = o.by ?? by, a = o.area === undefined ? picked?.name : o.area;
+    const st = o.s ?? shown;
     if (v !== "nested") p.set("v", v);
     if (b !== "arr") p.set("by", b);
+    if (!sameSet(st, DEFAULT_MAP_STATUSES)) p.set("s", STATUS_CHIPS.filter((x) => st.has(x)).join(","));
     if (a) p.set("area", a);
-    const q = p.toString();
+    const q = p.toString().replace(/%2C/g, ",");
     return q ? `/areas?${q}` : "/areas";
   };
   const href = (id: string) => qs({ area: id });
-  const props = { themes, root: workspace.name, href, picked: picked?.name, by };
+  const props = { themes, root: workspace.name, href, picked: picked?.name, by, filtered: !!statuses };
+  const toggle = (x: string) => {
+    const next = new Set(shown);
+    if (next.has(x)) next.delete(x); else next.add(x);
+    return next.size ? qs({ s: next }) : null;
+  };
   const importing = sp.import === "agent" || sp.import === "scan" ? sp.import : null;
 
-  if (!themes.length || importing) {
+  if (!all.length || importing) {
     return (
       <>
-        <PageHead crumb="Product map" title={themes.length ? "Import a map" : "Map your product"}
-          actions={themes.length ? <Link href="/areas" className="btn sm" style={{ textDecoration: "none" }}>Cancel</Link> : null} />
+        <PageHead crumb="Product map" title={all.length ? "Import a map" : "Map your product"}
+          actions={all.length ? <Link href="/areas" className="btn sm" style={{ textDecoration: "none" }}>Cancel</Link> : null} />
         {canEdit
-          ? <MapSetup productName={workspace.name} hasMap={themes.length > 0} canScan={ai} start={importing ?? undefined} />
+          ? <MapSetup productName={workspace.name} hasMap={all.length > 0} canScan={ai} start={importing ?? undefined} />
           : <p className="muted">An admin or PM can draw the map.</p>}
       </>
     );
@@ -73,6 +93,17 @@ export default async function AreasPage({ searchParams }: { searchParams: Promis
           </>
         }
       />
+      <nav className={s.statusChips} aria-label="Status">
+        {STATUS_CHIPS.map((x) => {
+          const to = toggle(x);
+          const on = shown.has(x);
+          const label = <><StatusDot status={x} />{STATUS_LABELS[x]}<span className="muted">{tree.statusCounts[x] ?? 0}</span></>;
+          return to
+            ? <Link key={x} href={to} className={s.statusChip} aria-pressed={on}>{label}</Link>
+            : <span key={x} className={s.statusChip} aria-pressed={on} aria-disabled="true">{label}</span>;
+        })}
+        {statuses && <Link href={qs({ s: DEFAULT_MAP_STATUSES })} className="text-xs muted">Reset</Link>}
+      </nav>
       {unplaced > 0 && (
         <div className={s.unplaced}>
           <span className="text-sm">{unplaced} open request{unplaced === 1 ? " isn't" : "s aren't"} on the map.</span>
@@ -81,8 +112,8 @@ export default async function AreasPage({ searchParams }: { searchParams: Promis
         </div>
       )}
       <div className={picked ? s.withDetail : undefined}>
-        <div className={s.stage}>{body}</div>
-        {picked && <AreaDetail area={picked} close={qs({ area: null })} />}
+        <div className={s.stage}>{themes.length ? body : <p className="muted">No requests on the map with these statuses.</p>}</div>
+        {picked && <AreaDetail area={picked} close={qs({ area: null })} filtered={!!statuses} />}
       </div>
     </>
   );

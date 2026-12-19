@@ -17,6 +17,8 @@ const COL_LABEL: Record<string, string> = { now: "Now", next: "Next", later: "La
 export const money = (c: number) => formatArr(c, "", "$0");
 export const pct = (x: number) => `${Math.round(x * 100)}%`;
 export const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
+/** A node's request count: "4 open", or "4 requests" under a status filter. */
+export const count = (n: number, filtered?: boolean) => (filtered ? plural(n, "request") : `${n} open`);
 
 export function iniPill(i: { status: string; column: string | null }) {
   if (i.status === "shipped") return <Pill variant="green">Shipped</Pill>;
@@ -34,7 +36,7 @@ export function tone(a: Area): "gap" | "partial" | "covered" | "quiet" {
 }
 
 // ─── Shared: the picked area's detail ──────────────────────────
-export function AreaDetail({ area: a, close }: { area: Area; close: string }) {
+export function AreaDetail({ area: a, close, filtered }: { area: Area; close: string; filtered?: boolean }) {
   return (
     <Card className={s.detail}>
       <div className="card-body col gap-4">
@@ -43,7 +45,7 @@ export function AreaDetail({ area: a, close }: { area: Area; close: string }) {
           <Link href={close} className="text-xs muted" aria-label="Close">Close</Link>
         </div>
         <dl className={s.stats}>
-          <div><dt>Open</dt><dd>{a.open}</dd></div>
+          <div><dt>{filtered ? "Requests" : "Open"}</dt><dd>{a.open}</dd></div>
           <div><dt>ARR asking</dt><dd>{money(a.arrCents)}</dd></div>
           <div><dt>Planned</dt><dd>{pct(a.coverage)}</dd></div>
           <div><dt>Shipped 90d</dt><dd>{a.shipped90}</dd></div>

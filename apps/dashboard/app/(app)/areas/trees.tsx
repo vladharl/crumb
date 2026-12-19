@@ -1,26 +1,26 @@
 import Link from "next/link";
 import { Card, Pill } from "@crumb/ui";
 import type { Area, AreaInitiative, Theme } from "@/lib/areas";
-import { iniPill, money, pct, plural, tone } from "./views";
+import { count, iniPill, money, pct, plural, tone } from "./views";
 import s from "./areas.module.css";
 
 // The product map as a tree: theme → area → roadmap.
 
 export type SizeBy = "arr" | "count";
-export type TreeProps = { themes: Theme[]; root: string; href: (name: string) => string; picked?: string; by: SizeBy };
+export type TreeProps = { themes: Theme[]; root: string; href: (name: string) => string; picked?: string; by: SizeBy; filtered?: boolean };
 
 // The headline number for a node, by the chosen measure; the other one follows.
-const measure = (a: Area, by: SizeBy) => (by === "arr" ? `${money(a.arrCents)} · ${a.open} open` : `${a.open} open · ${money(a.arrCents)}`);
+const measure = (a: Area, by: SizeBy, f?: boolean) => (by === "arr" ? `${money(a.arrCents)} · ${count(a.open, f)}` : `${count(a.open, f)} · ${money(a.arrCents)}`);
 
 const short = (name: string) => name.replace(/^[^:]+:\s*/, "");
 const active = (i: AreaInitiative) => i.status !== "shipped" && i.status !== "parked";
 
-function Node({ a, href, picked, kind, by }: { a: Area; href: TreeProps["href"]; picked?: string; kind: "theme" | "area"; by: SizeBy }) {
+function Node({ a, href, picked, kind, by, f }: { a: Area; href: TreeProps["href"]; picked?: string; kind: "theme" | "area"; by: SizeBy; f?: boolean }) {
   return (
     <Link href={href(a.name)} className={`${s.treeNode} ${kind === "theme" ? s.themeNode : ""} ${s[tone(a)]}`}
       aria-current={picked === a.name ? "true" : undefined}>
       <span className={s.nodeName}>{kind === "theme" ? a.theme : a.label}</span>
-      <span className="text-xs muted">{measure(a, by)}</span>
+      <span className="text-xs muted">{measure(a, by, f)}</span>
       <span className={s.coverBar}><span style={{ width: pct(a.coverage) }} /></span>
     </Link>
   );
@@ -46,30 +46,30 @@ function Leaves({ a, href }: { a: Area; href: TreeProps["href"] }) {
   );
 }
 
-function Root({ themes, root }: { themes: Theme[]; root: string }) {
+function Root({ themes, root, f }: { themes: Theme[]; root: string; f?: boolean }) {
   const open = themes.reduce((n, t) => n + t.open, 0);
   const areas = themes.reduce((n, t) => n + t.areas.length, 0);
   return (
     <div className={s.treeRoot}>
       <span className="serif" style={{ fontSize: "var(--fs-lg)" }}>{root}</span>
-      <span className="text-xs muted">{plural(themes.length, "theme")} · {plural(areas, "area")} · {open} open</span>
+      <span className="text-xs muted">{plural(themes.length, "theme")} · {plural(areas, "area")} · {count(open, f)}</span>
     </div>
   );
 }
 
 // ─── 1. Nested: the sideways tree, one level deeper ─────────────
-export function NestedView({ themes, root, href, picked, by }: TreeProps) {
+export function NestedView({ themes, root, href, picked, by, filtered: f }: TreeProps) {
   return (
     <div className={s.tree}>
-      <Root themes={themes} root={root} />
+      <Root themes={themes} root={root} f={f} />
       <div className={s.treeRow}>
         {themes.map((t) => (
           <div key={t.name} className={`${s.treeBranch} ${s.themeBranch}`}>
-            <Node a={t} href={href} picked={picked} kind="theme" by={by} />
+            <Node a={t} href={href} picked={picked} kind="theme" by={by} f={f} />
             <div className={s.subRow}>
               {t.areas.map((a) => (
                 <div key={a.name} className={s.treeBranch}>
-                  <Node a={a} href={href} picked={picked} kind="area" by={by} />
+                  <Node a={a} href={href} picked={picked} kind="area" by={by} f={f} />
                   <Leaves a={a} href={href} />
                 </div>
               ))}
@@ -82,20 +82,20 @@ export function NestedView({ themes, root, href, picked, by }: TreeProps) {
 }
 
 // ─── 2. Org chart: top-down, themes across, areas stacked ───────
-export function OrgView({ themes, root, href, picked, by }: TreeProps) {
+export function OrgView({ themes, root, href, picked, by, filtered: f }: TreeProps) {
   return (
     <div className={s.org}>
-      <div className={s.orgTop}><Root themes={themes} root={root} /></div>
+      <div className={s.orgTop}><Root themes={themes} root={root} f={f} /></div>
       <div className={s.orgRow}>
         {themes.map((t) => (
           <div key={t.name} className={s.orgCol}>
-            <Node a={t} href={href} picked={picked} kind="theme" by={by} />
+            <Node a={t} href={href} picked={picked} kind="theme" by={by} f={f} />
             <div className={s.orgStack}>
               {t.areas.map((a) => (
                 <Link key={a.name} href={href(a.name)} className={`${s.orgCard} ${s[tone(a)]}`} aria-current={picked === a.name ? "true" : undefined}>
                   <span className="row" style={{ justifyContent: "space-between", gap: 8 }}>
                     <span className={s.nodeName}>{a.label}</span>
-                    <span className="text-xs muted">{by === "arr" ? money(a.arrCents) : `${a.open} open`}</span>
+                    <span className="text-xs muted">{by === "arr" ? money(a.arrCents) : count(a.open, f)}</span>
                   </span>
                   {a.initiatives.filter(active).map((i) => (
                     <span key={i.id} className={s.orgLine}>{iniPill(i)}<span>{short(i.name)}</span></span>
@@ -103,7 +103,7 @@ export function OrgView({ themes, root, href, picked, by }: TreeProps) {
                   {a.unplanned.length > 0 && (
                     <span className={`${s.orgLine} ${s.gapText}`}>{a.unplanned.length} not planned · {money(a.unplannedArrCents)}</span>
                   )}
-                  {a.open === 0 && a.initiatives.some((i) => i.status === "shipped") && (
+                  {!f && a.open === 0 && a.initiatives.some((i) => i.status === "shipped") && (
                     <span className={s.orgLine}><Pill variant="green">Shipped</Pill><span className={s.leafName}>{short(a.initiatives[0]!.name)}</span></span>
                   )}
                 </Link>
@@ -117,7 +117,7 @@ export function OrgView({ themes, root, href, picked, by }: TreeProps) {
 }
 
 // ─── 3. Radial: root in the middle, themes, then areas ──────────
-export function RadialView({ themes, root, href, picked, by }: TreeProps) {
+export function RadialView({ themes, root, href, picked, by, filtered: f }: TreeProps) {
   const W = 960, H = 640, cx = W / 2, cy = H / 2, r1 = 130, r2 = 250;
   const areas = themes.flatMap((t) => t.areas.map((a) => ({ a, t })));
   const val = (a: Area) => (by === "arr" ? a.arrCents : a.open);
@@ -140,7 +140,7 @@ export function RadialView({ themes, root, href, picked, by }: TreeProps) {
   return (
     <Card>
       <div className="card-body">
-        <svg viewBox={`0 0 ${W} ${H}`} width="100%" className={s.gaps} role="img" aria-label={`Product areas grouped by theme, sized by ${by === "arr" ? "ARR asking" : "open requests"}`}>
+        <svg viewBox={`0 0 ${W} ${H}`} width="100%" className={s.gaps} role="img" aria-label={`Product areas grouped by theme, sized by ${by === "arr" ? "ARR asking" : f ? "requests" : "open requests"}`}>
           {placed.map(({ t, ang, kids }) => {
             const tp = pos(ang, r1);
             return (
@@ -172,7 +172,7 @@ export function RadialView({ themes, root, href, picked, by }: TreeProps) {
                       </Link>
                       <text x={lp.x} y={lp.y - 2} textAnchor={Math.abs(Math.cos(aa)) < 0.2 ? "middle" : right ? "start" : "end"} className={s.bubbleLabel}>{a.label}</text>
                       <text x={lp.x} y={lp.y + 12} textAnchor={Math.abs(Math.cos(aa)) < 0.2 ? "middle" : right ? "start" : "end"} className={s.gapTick}>
-                        {a.open > 0 ? `${by === "arr" ? money(a.arrCents) : `${a.open} open`} · ${pct(a.coverage)} planned` : "shipped"}
+                        {a.open > 0 ? `${by === "arr" ? money(a.arrCents) : count(a.open, f)} · ${pct(a.coverage)} planned` : "shipped"}
                       </text>
                     </g>
                   );
