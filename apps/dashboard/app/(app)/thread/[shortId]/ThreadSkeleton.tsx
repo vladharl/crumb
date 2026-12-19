@@ -36,10 +36,10 @@ export function ThreadSkeleton({ shortId }: { shortId?: string }) {
         <SkeletonBlock width={120} height={28} />
       </div>
 
-      <div className="seg" style={{ alignSelf: "flex-start" }} aria-hidden>
-        <button disabled>Customer</button>
-        <button disabled>Internal</button>
-        <button disabled>Trail</button>
+      <div className="dd dd-inline" aria-hidden>
+        <button type="button" className="dd-trigger sm" disabled style={{ width: "auto", minWidth: 150 }}>
+          <span className="dd-value">Customer</span>
+        </button>
       </div>
 
       <div className="cols-2-1" style={{ alignItems: "start" }} aria-hidden>
@@ -59,9 +59,10 @@ export function ThreadSkeleton({ shortId }: { shortId?: string }) {
           {/* The reply composer: Reply / Internal note, the box, its buttons. */}
           <div className="card-foot col gap-3" style={{ alignItems: "stretch" }}>
             <div className="row gap-3 center">
-              <div className="seg">
-                <button disabled>Reply</button>
-                <button disabled>Internal note</button>
+              <div className="dd">
+                <button type="button" className="dd-trigger sm" disabled style={{ width: "auto", minWidth: 130 }}>
+                  <span className="dd-value">Reply</span>
+                </button>
               </div>
               <SkeletonLine width="40%" height={10} />
             </div>

@@ -43,9 +43,14 @@ test("snippets load this deployment's widget.js, each with a Copy button", async
   await expectSnippets(page, widgetSrc);
 
   // The signing examples show one language at a time.
-  for (const tab of await page.getByRole("tablist", { name: "Server language" }).getByRole("tab").all()) {
-    await tab.click();
-    await expect(page.getByRole("button", { name: `Copy ${await tab.innerText()} example` })).toBeVisible();
+  const lang = page.getByRole("button", { name: /^Server language/ });
+  await lang.click();
+  const names = await page.getByRole("listbox", { name: "Server language" }).getByRole("option").allInnerTexts();
+  await page.keyboard.press("Escape");
+  for (const name of names) {
+    await lang.click();
+    await page.getByRole("option", { name, exact: true }).click();
+    await expect(page.getByRole("button", { name: `Copy ${name} example` })).toBeVisible();
     await expectSnippets(page, widgetSrc);
   }
 });

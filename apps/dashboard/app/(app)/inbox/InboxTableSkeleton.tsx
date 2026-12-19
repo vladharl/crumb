@@ -18,14 +18,12 @@ export function InboxTableSkeleton() {
       </div>
       <div className="inbox-toolbar">
         <div className="inbox-toolbar-main">
-          {/* No tab marked selected: e2e waits on the live tabs' aria-selected. */}
-          <div className="seg">
-            <button disabled>Your turn</button>
-            <button disabled>Waiting</button>
-            <button disabled>Closed</button>
-            <button disabled>Mine</button>
-            <button disabled>All</button>
-          </div>
+          <span className="dd inbox-turn" style={{ position: "relative", display: "inline-block" }}>
+            <button type="button" className="dd-trigger sm" disabled>
+              <span className="dd-value">Your turn</span>
+              <Ic.chevD className="dd-chev" />
+            </button>
+          </span>
           <div className="inbox-search">
             <Ic.search style={{ width: 13, height: 13, color: "var(--mute)" }} />
             <input

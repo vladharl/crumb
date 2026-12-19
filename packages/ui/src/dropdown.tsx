@@ -15,6 +15,8 @@ export type DropdownOption = {
   value: string;
   label: string;
   disabled?: boolean;
+  /** What the choice means, shown as the row's tooltip. */
+  hint?: string;
 };
 
 export type DropdownProps = {
@@ -300,6 +302,7 @@ export function Dropdown({
                 aria-selected={o.value === value}
                 className={`dd-opt ${i === at ? "active" : ""}`}
                 disabled={o.disabled}
+                title={o.hint}
                 onMouseEnter={() => setActive(i)}
                 onClick={() => choose(o)}
               >

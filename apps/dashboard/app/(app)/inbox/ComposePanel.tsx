@@ -206,13 +206,12 @@ function ComposeModal({
         </div>
 
         <Field label="Type">
-          <div className="seg" style={{ width: "100%" }}>
-            {TYPES.map(t => (
-              <button key={t.key} aria-pressed={fields.type === t.key} onClick={() => fields.setType(t.key)} style={{ flex: 1 }}>
-                {t.label}
-              </button>
-            ))}
-          </div>
+          <Dropdown
+            ariaLabel="Type"
+            value={fields.type}
+            onChange={v => fields.setType(v as typeof fields.type)}
+            options={TYPES.map(t => ({ value: t.key, label: t.label }))}
+          />
         </Field>
 
         <Field label="Title">

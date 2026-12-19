@@ -3,6 +3,7 @@ import { Card, CardHead, Ic, Pill } from "@crumb/ui";
 import { ageFrom, getActiveSession } from "@/lib/server";
 import { loadFeed, type FeedFilter } from "@/lib/notifications-feed";
 import { MarkAllReadButton } from "./MarkAllReadButton";
+import { FeedFilterPicker } from "./FeedFilterPicker";
 
 export type { FeedFilter };
 
@@ -26,11 +27,7 @@ export async function NotificationsFeedTile({ filter = "all" }: { filter?: FeedF
       <CardHead title={`In-app · ${feed.length} recent`} after={
         <div className="row gap-2 center">
           <MarkAllReadButton disabled={unread === 0} />
-          <div className="seg">
-            <Link href="/notifications" aria-current={filter === "all" ? "page" : undefined}>All</Link>
-            <Link href="/notifications?filter=unread" aria-current={filter === "unread" ? "page" : undefined}>Unread · {unread}</Link>
-            <Link href="/notifications?filter=mentions" aria-current={filter === "mentions" ? "page" : undefined}>Mentions · {mentions}</Link>
-          </div>
+          <FeedFilterPicker filter={filter} unread={unread} mentions={mentions} />
         </div>
       } />
       <div className="list">

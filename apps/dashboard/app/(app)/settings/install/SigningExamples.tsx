@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Dropdown } from "@crumb/ui";
 import { Snippet } from "./CopySnippetButton";
 
 export function SigningExamples({ examples }: { examples: Array<{ label: string; code: string }> }) {
@@ -8,13 +9,15 @@ export function SigningExamples({ examples }: { examples: Array<{ label: string;
   const ex = examples[active]!;
   return (
     <div className="col gap-3">
-      <div className="seg" role="tablist" aria-label="Server language" style={{ alignSelf: "flex-start", maxWidth: "100%", overflowX: "auto" }}>
-        {examples.map((e, i) => (
-          <button key={e.label} type="button" role="tab" aria-selected={i === active} onClick={() => setActive(i)}>
-            {e.label}
-          </button>
-        ))}
-      </div>
+      <Dropdown
+        size="sm"
+        ariaLabel="Server language"
+        value={String(active)}
+        onChange={v => setActive(Number(v))}
+        buttonStyle={{ width: "auto", minWidth: 140 }}
+        className="dd-inline"
+        options={examples.map((e, i) => ({ value: String(i), label: e.label }))}
+      />
       <Snippet title={`${ex.label} example`} code={ex.code} />
     </div>
   );

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition, useEffect, useRef } from "react";
-import { Btn, Card, CardHead, Field, Pill } from "@crumb/ui";
+import { Btn, Card, CardHead, Dropdown, Field, Pill } from "@crumb/ui";
 import { saveBranding, fetchSitePreview } from "./actions";
 
 type Edge = "right" | "left";
@@ -148,15 +148,19 @@ function BrandingPreview({
         <span style={{ width: 4, height: 4, borderRadius: 999, background: "var(--ink)", opacity: 0.4 }} />
         Your product · live preview
         <span style={{ flex: 1 }} />
-        <div className="seg" style={{ textTransform: "none", letterSpacing: 0 }}>
-          {([
-            { k: "rest", label: "Rest" },
-            { k: "news", label: "News" },
-            { k: "peek", label: "Peek" },
-          ] as const).map(({ k, label }) => (
-            <button key={k} aria-pressed={state === k} onClick={() => setState(k)}>{label}</button>
-          ))}
-        </div>
+        <Dropdown
+          size="sm"
+          ariaLabel="Preview state"
+          value={state}
+          onChange={v => setState(v as typeof state)}
+          buttonStyle={{ width: "auto", minWidth: 96, textTransform: "none", letterSpacing: 0 }}
+          className="dd-inline"
+          options={[
+            { value: "rest", label: "Rest" },
+            { value: "news", label: "News" },
+            { value: "peek", label: "Peek" },
+          ]}
+        />
       </div>
 
       {/* The frame's "address bar": editable; Enter or leaving the field pulls
@@ -424,38 +428,30 @@ export function BrandingCard({
           </Field>
 
           <Field label="Edge">
-            <div className="seg" style={{ width: "100%" }}>
-              {([
-                { k: "right", label: "Right" },
-                { k: "left", label: "Left" },
-              ] as const).map(({ k, label }) => (
-                <button
-                  key={k}
-                  aria-pressed={edge === k}
-                  onClick={() => setEdge(k)}
-                  style={{ flex: 1 }}
-                >{label}</button>
-              ))}
-            </div>
+            <Dropdown
+              ariaLabel="Edge"
+              value={edge}
+              onChange={v => setEdge(v as typeof edge)}
+              options={[
+                { value: "right", label: "Right" },
+                { value: "left", label: "Left" },
+              ]}
+            />
           </Field>
 
           <Field
             label="Launcher visibility"
             help="When hidden, open it with window.crumb.open()."
           >
-            <div className="seg" style={{ width: "100%" }}>
-              {([
-                { k: "auto", label: "Shown" },
-                { k: "hidden", label: "Hidden" },
-              ] as const).map(({ k, label }) => (
-                <button
-                  key={k}
-                  aria-pressed={visibility === k}
-                  onClick={() => setVisibility(k)}
-                  style={{ flex: 1 }}
-                >{label}</button>
-              ))}
-            </div>
+            <Dropdown
+              ariaLabel="Launcher visibility"
+              value={visibility}
+              onChange={v => setVisibility(v as typeof visibility)}
+              options={[
+                { value: "auto", label: "Shown" },
+                { value: "hidden", label: "Hidden" },
+              ]}
+            />
           </Field>
 
           <Field

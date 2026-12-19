@@ -767,6 +767,8 @@ h1, h2, h3, h4 {
 .dd-value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dd-value.dd-ph { color: var(--mute); }
 .dd-chev { width: 12px; height: 12px; flex-shrink: 0; opacity: .55; }
+/* A dropdown that stands in for a row of choices sits at its content width. */
+.dd-inline { align-self: flex-start; }
 
 .dd-menu {
   position: absolute;
@@ -1791,7 +1793,8 @@ details > summary::-webkit-details-marker { display: none; }
   gap: 10px 14px;
   flex-wrap: wrap;
 }
-.inbox-toolbar-main .seg { flex: 0 0 auto; }
+.inbox-turn { flex: 0 0 auto; }
+.inbox-turn .dd-trigger { width: auto; min-width: 150px; font-weight: 500; }
 .inbox-search {
   flex: 1 1 240px;
   min-width: 200px;
@@ -2276,23 +2279,12 @@ details > summary::-webkit-details-marker { display: none; }
   .inbox-col-actions .reply-btn { padding: 7px 9px; }
 }
 
-/* ── 6 · Inbox toolbar — search / tabs / sort reflow ──────────
-   Search takes its own full-width line; the loop-turn tabs scroll
-   horizontally rather than wrapping into a ragged block; sort and
-   filters wrap underneath. */
+/* ── 6 · Inbox toolbar — phone reflow ───────────────────────
+   The view picker and search share one line; search takes the rest. */
 @media (max-width: 640px) {
-  .inbox-toolbar-main { gap: 10px; }
-  .inbox-search { flex: 1 1 100% !important; min-width: 0 !important; }
-  /* Tabs take their own full-width line and scroll sideways; search and the
-     tools cluster each take a full line beneath — a clean three-row stack. */
-  .inbox-toolbar-main .seg {
-    width: 100%;
-    overflow-x: auto;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
-  }
-  .inbox-toolbar-main .seg::-webkit-scrollbar { display: none; }
-  .inbox-toolbar-main .seg button { flex: 0 0 auto; white-space: nowrap; }
+  .inbox-toolbar-main { gap: 8px; flex-wrap: nowrap; }
+  .inbox-search { flex: 1 1 0 !important; min-width: 0 !important; }
+  .inbox-turn .dd-trigger { min-width: 0; }
   .inbox-bulkbar { gap: 10px 12px; }
 }
 
@@ -2823,11 +2815,10 @@ details[open]::details-content { block-size: auto; }
 
 /* Scroll areas fade at the edge that has more content. The scroll timeline
    is inactive when nothing overflows, so content that fits is not masked.
-   The two tab strips hide their scrollbars, so the fade is their only cue. */
+   The settings tab strip hides its scrollbar, so the fade is their only cue. */
 @property --fade-start { syntax: "<length>"; inherits: false; initial-value: 0px; }
 @property --fade-end { syntax: "<length>"; inherits: false; initial-value: 0px; }
 @supports (animation-timeline: scroll()) {
-  .inbox-toolbar-main .seg,
   .settings-nav,
   .cmdk-list,
   .bell-list {
@@ -2849,7 +2840,7 @@ details[open]::details-content { block-size: auto; }
 @media (prefers-reduced-motion: reduce) {
   /* The catch-all above shortens animations to 0.01ms; a scroll-driven
      animation has no duration, so switch the fades off here. */
-  .inbox-toolbar-main .seg, .settings-nav, .cmdk-list, .bell-list { animation: none; mask-image: none; }
+  .settings-nav, .cmdk-list, .bell-list { animation: none; mask-image: none; }
 }
 
 /* Press feedback on the controls that had none. */
@@ -2969,17 +2960,6 @@ button.kpi-tile:focus-visible { outline: 2px solid var(--focus-ring); outline-of
   background: #fff;
   mix-blend-mode: difference;
 }
-/* iOS Safari paints the difference pill white inside the inbox tab strip
-   (it scrolls and carries a scroll-fade mask), so the chosen label read
-   white on white. The strip uses a plain ink pill under the labels and a
-   light chosen label instead. */
-.inbox-toolbar-main .seg[data-glide] { isolation: isolate; }
-.inbox-toolbar-main .seg[data-glide]::before {
-  z-index: -1;
-  background: var(--text);
-  mix-blend-mode: normal;
-}
-.inbox-toolbar-main .seg[data-glide] > button[aria-selected="true"] { color: var(--cream); }
 /* Moving right: the right edge leads. Moving left: the left edge leads. */
 .seg[data-glide-dir="right"]::before,
 .topnav[data-glide-dir="right"]::before { transition-duration: 380ms, 200ms; }
