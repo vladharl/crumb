@@ -11,6 +11,7 @@ import { TourProvider, TourLauncher, useTour } from "@/components/tour";
 import { CommandProvider, CommandButton, type CommandGroup, type CommandItem } from "@/components/CommandPalette";
 import { HelpProvider, HelpButton, useHelp } from "@/components/HelpPanel";
 import { NotificationBell } from "@/components/NotificationBell";
+import { DemoContext } from "@/components/demo-context";
 
 type NavLink = {
   id: string;
@@ -215,7 +216,7 @@ export function AppShell({ user, showAsk = false, tourDone = true, supportEnable
             <a href="/signup" className="btn sm">Start free</a>
           </div>
         )}
-        {children}
+        <DemoContext.Provider value={demo}>{children}</DemoContext.Provider>
       </main>
     </div>
     </HelpProvider>
