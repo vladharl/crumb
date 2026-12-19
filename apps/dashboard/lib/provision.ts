@@ -15,6 +15,8 @@ export type ProvisionInput = {
   slug: string;
   adminName: string;
   adminEmail: string;
+  // Self-serve signup attribution (lib/growth). Absent for operator setup.
+  signupSource?: string | null;
 };
 
 // Two-letter initials from a display name (e.g. "Jane Doe" → "JD"). Mirrors the
@@ -67,6 +69,7 @@ export async function createWorkspaceWithAdmin(
     const [ws] = await tx.insert(workspaces).values({
       slug: input.slug,
       name: input.name,
+      signupSource: input.signupSource ?? null,
     }).returning();
     if (!ws) return null;
 

@@ -1,3 +1,4 @@
+import { poweredByUrl, showPoweredBy } from "@/lib/growth";
 import { NextResponse } from "next/server";
 import { db, accounts, accountUsers, items, initiatives, workspaces } from "@crumb/db";
 import { and, asc, eq, isNull, notIlike, sql } from "drizzle-orm";
@@ -118,6 +119,8 @@ export async function GET(req: Request) {
     workspace: {
       slug: workspace.slug,
       name: workspace.name,
+      // "Powered by Crumb" link for free Cloud workspaces (lib/growth); null hides it.
+      powered_by: showPoweredBy(workspace) ? poweredByUrl(workspace.slug, "widget") : null,
       accent: workspace.accent,
       launcher_bg: workspace.launcherBg,
       launcher_edge: workspace.launcherEdge ?? "right",
