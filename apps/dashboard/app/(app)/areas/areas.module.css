@@ -118,7 +118,7 @@ details[open] > summary .outName::before { transform: rotate(90deg); }
 .icShipped { --tone: var(--green); --tone-soft: var(--green-soft); }
 
 /* Detail */
-.detail { position: sticky; top: 16px; }
+.detailWrap { position: sticky; top: 16px; animation: detail-in var(--dur-slow) var(--ease-out-quint) backwards; }
 .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0; }
 .stats dt { font-size: var(--fs-2xs); color: var(--mute); }
 .stats dd { margin: 0; font-weight: 600; font-size: var(--fs-md); }
@@ -143,8 +143,6 @@ summary .outName::before { text-align: center; transform-origin: 50% 50%; }
 .customRange { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 8px 4px 4px; }
 .customRange :global(.input) { flex: 1 1 120px; min-width: 0; padding: 6px 8px; font-size: var(--fs-sm); }
 
-/* A chart wider than a phone scrolls sideways (see CenterScroll). */
-.wideScroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 
 /* ── Phone and narrow tablet ─────────────────────────────── */
 @media (max-width: 767px) {
@@ -167,10 +165,53 @@ summary .outName::before { text-align: center; transform-origin: 50% 50%; }
   .orgRow::before, .orgCol::before, .orgCol::after { display: none; }
   .orgCol { width: auto; }
 
-  /* Radial: keep the labels readable; it scrolls sideways. */
-  .wideScroll { margin: 0 -18px; padding: 0 18px; }
-  .wideScroll :global(svg) { min-width: 720px; }
+  .zoomBox { width: 100%; min-width: 0; height: auto; aspect-ratio: 1 / 1; max-height: 70vh; }
 
   /* The picked area's panel comes first, where the tap was. */
-  .withDetail > .detail { order: -1; position: static; }
+  .withDetail > .detailWrap { order: -1; position: static; }
+  .detailWrap { animation-name: detail-in-up; }
+}
+
+/* ── Zoom canvas (Radial) ─────────────────────────────────── */
+.radialCard { overflow: hidden; padding: 0; }
+.zoomBox {
+  position: relative; height: min(72vh, 660px); overflow: hidden;
+  touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none;
+  border-radius: inherit;
+}
+.zoomBox:active { cursor: grabbing; }
+.zoomContent { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+.zoomContent[data-glide] { transition: transform 460ms var(--ease-out-quint); }
+.zoomContent > svg { display: block; overflow: visible; }
+/* Labels keep a readable size on screen when zoomed far out. */
+.zoomContent .bubbleLabel { font-size: calc(12px * var(--label-scale, 1)); }
+.zoomContent .radTheme { font-size: calc(13px * var(--label-scale, 1)); }
+.zoomContent .gapTick { font-size: calc(11px * var(--label-scale, 1)); }
+.zoomContent[data-far] .gapTick { display: none; }
+.zoomBar {
+  position: absolute; right: 10px; bottom: 10px; display: flex; gap: 2px; padding: 3px;
+  background: var(--surface); border: 1px solid var(--hair); border-radius: 999px; box-shadow: var(--sh-soft);
+}
+.zoomBar :global(.btn) { min-width: 32px; justify-content: center; border-radius: 999px; font-variant-numeric: tabular-nums; }
+
+/* ── Motion ──────────────────────────────────────────────── */
+/* Nodes settle in when a view opens; bars and bubbles ease to new values. */
+.treeNode, .orgCard, .leaf { animation: node-in 360ms var(--ease-out-quint) backwards; }
+.subRow .treeNode, .orgStack .orgCard { animation-delay: 40ms; }
+.treeLeaves .leaf { animation-delay: 80ms; }
+.treeNode, .orgCard { transition: transform var(--dur-base) var(--ease-out-quint), box-shadow var(--dur-base), border-color var(--dur-base); }
+.treeNode:hover, .orgCard:hover { transform: translateY(-1px); }
+.coverBar > span { transition: width 420ms var(--ease-out-quint); }
+.radBubble { transform-box: fill-box; transform-origin: center; animation: bubble-in 420ms var(--ease-out-quint) backwards; transition: stroke-width var(--dur-base); }
+.radBubble:hover { stroke-width: 2.5; }
+.stage { animation: stage-in 240ms var(--ease-out-quint) both; }
+@keyframes node-in { from { opacity: 0; transform: translateY(6px); } }
+@keyframes bubble-in { from { opacity: 0; transform: scale(0.6); } }
+@keyframes stage-in { from { opacity: 0; } }
+@keyframes detail-in { from { opacity: 0; transform: translateX(12px); } }
+@keyframes detail-in-up { from { opacity: 0; transform: translateY(-8px); } }
+@media (prefers-reduced-motion: reduce) {
+  .treeNode, .orgCard, .leaf, .radBubble, .stage, .detailWrap { animation: none; }
+  .zoomContent[data-glide], .coverBar > span, .treeNode, .orgCard { transition: none; }
+  .treeNode:hover, .orgCard:hover { transform: none; }
 }

@@ -42,7 +42,7 @@ export function AreaDetail({ area: a, close, filtered }: { area: Area; close: st
       <div className="card-body col gap-4">
         <div className="row" style={{ justifyContent: "space-between", alignItems: "baseline" }}>
           <h2 className="serif" style={{ fontSize: "var(--fs-xl)", margin: 0 }}>{a.label}{a.theme !== a.label && <span className="text-xs muted" style={{ marginLeft: 8, fontFamily: "var(--font-body)", fontWeight: 400 }}>{a.theme}</span>}</h2>
-          <Link href={close} className="text-xs muted" aria-label="Close">Close</Link>
+          <Link href={close} scroll={false} className="text-xs muted" aria-label="Close">Close</Link>
         </div>
         <dl className={s.stats}>
           <div><dt>{filtered ? "Requests" : "Open"}</dt><dd>{a.open}</dd></div>
