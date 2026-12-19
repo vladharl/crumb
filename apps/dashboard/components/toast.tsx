@@ -3,6 +3,7 @@
 import {
   createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode,
 } from "react";
+import { Haptic } from "@/lib/haptics";
 
 export type ToastAction = { label: string; onClick: () => void };
 
@@ -116,13 +117,15 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           >
             <span className="toast-msg">{t.message}</span>
             {t.action && (
-              <button
-                type="button"
-                className="toast-action"
-                onClick={() => { t.action!.onClick(); dismiss(t.id); }}
-              >
-                {t.action.label}
-              </button>
+              <Haptic>
+                <button
+                  type="button"
+                  className="toast-action"
+                  onClick={() => { t.action!.onClick(); dismiss(t.id); }}
+                >
+                  {t.action.label}
+                </button>
+              </Haptic>
             )}
             <button
               type="button"

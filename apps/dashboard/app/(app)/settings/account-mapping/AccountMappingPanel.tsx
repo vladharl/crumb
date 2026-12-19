@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
+import { useDone } from "@/lib/useDone";
 import { useRouter } from "next/navigation";
 import { Btn, Dropdown, Ic } from "@crumb/ui";
 import { createAccount, renameAccount, deleteAccount, reassignUser, importAccountsCsv, importRequestsCsv } from "./actions";
@@ -21,6 +22,8 @@ export function AccountMappingPanel({ initial, isManager }: { initial: AccountVi
   const [pending, startTransition] = useTransition();
   // Which import is running, so its own button shows the work.
   const [importing, setImporting] = useState<"accounts" | "requests" | null>(null);
+  const importedAccounts = useDone(importing === "accounts", !!error);
+  const importedRequests = useDone(importing === "requests", !!error);
 
   const run = (fn: () => Promise<{ ok: boolean; error?: string } | unknown>, after?: () => void) => {
     setError(null);
@@ -84,9 +87,9 @@ export function AccountMappingPanel({ initial, isManager }: { initial: AccountVi
           />
           <Btn variant="primary" icon={<Ic.plus style={{ width: 11, height: 11 }} />} onClick={add} disabled={pending || !newName.trim()}>Add account</Btn>
           <input ref={fileRef} type="file" accept=".csv,text/csv" onChange={onImportFile} style={{ display: "none" }} />
-          <Btn variant="ghost" onClick={() => fileRef.current?.click()} disabled={pending || !!importing} aria-busy={importing === "accounts" || undefined}>{importing === "accounts" ? "Importing…" : "Import CSV"}</Btn>
+          <Btn variant="ghost" onClick={() => fileRef.current?.click()} disabled={pending || !!importing} aria-busy={importing === "accounts" || undefined} data-done={importedAccounts || undefined} icon={importedAccounts ? <Ic.check style={{ width: 12, height: 12 }} /> : undefined}>{importing === "accounts" ? "Importing…" : importedAccounts ? "Imported" : "Import CSV"}</Btn>
           <input ref={requestsRef} type="file" accept=".csv,text/csv" onChange={onImportRequests} style={{ display: "none" }} />
-          <Btn variant="ghost" onClick={() => requestsRef.current?.click()} disabled={pending || !!importing} aria-busy={importing === "requests" || undefined} title="A CSV export from Canny, Featurebase, UserVoice or similar">{importing === "requests" ? "Importing…" : "Import requests"}</Btn>
+          <Btn variant="ghost" onClick={() => requestsRef.current?.click()} disabled={pending || !!importing} aria-busy={importing === "requests" || undefined} data-done={importedRequests || undefined} icon={importedRequests ? <Ic.check style={{ width: 12, height: 12 }} /> : undefined} title="A CSV export from Canny, Featurebase, UserVoice or similar">{importing === "requests" ? "Importing…" : importedRequests ? "Imported" : "Import requests"}</Btn>
           <a href="/settings/account-mapping/export" className="btn ghost" style={{ textDecoration: "none" }}>
             <Ic.doc style={{ width: 12, height: 12 }} />Export
           </a>

@@ -33,6 +33,9 @@ import {
 import { triageAction } from "./triage-keys";
 import { SortFilter } from "./SortFilter";
 import { useDeleteItems } from "@/components/useDeleteItems";
+import { useRowSwipe } from "@/lib/useRowSwipe";
+import { Roll } from "@/components/Roll";
+import { openRowMenu } from "./RowActionMenu";
 import css from "./inbox.module.css";
 
 export type TriageAssignee = { id: string; initials: string; name: string };
@@ -567,6 +570,19 @@ export function InboxTable({
   // may have skipped their layout); reduced motion opts out entirely.
   const rowEls = useRef<Map<string, HTMLElement>>(new Map());
   const prevTops = useRef<Map<string, number>>(new Map());
+  // Requests that came in with the latest data (not on first load): they
+  // slide in and tint once, so a new one is seen to arrive.
+  const knownIds = useRef<Set<string> | null>(null);
+  const arrived = useRef<Set<string>>(new Set());
+  const rowIdsKey = rows.map(r => r.id).join();
+  useMemo(() => {
+    const ids = new Set(rows.map(r => r.id));
+    if (knownIds.current) {
+      for (const id of ids) if (!knownIds.current.has(id)) arrived.current.add(id);
+    }
+    knownIds.current = ids;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rowIdsKey]);
   const setRowEl = (id: string) => (el: HTMLElement | null) => {
     if (el) rowEls.current.set(id, el);
     else rowEls.current.delete(id);
@@ -580,7 +596,20 @@ export function InboxTable({
       nextTops.set(id, top);
       if (reduced) continue;
       const prev = prevTops.current.get(id);
-      if (prev === undefined) continue;            // a freshly entered row — no morph
+      if (prev === undefined) {                    // a freshly entered row — no morph
+        if (arrived.current.has(id) && top > -80 && top < vh + 80) {
+          const tint = getComputedStyle(el).getPropertyValue("--accent-soft").trim() || "#E7EEFF";
+          el.animate(
+            [
+              { opacity: 0, transform: "translateY(-8px)", backgroundColor: tint },
+              { opacity: 1, transform: "none", backgroundColor: tint, offset: 0.35 },
+              { opacity: 1, transform: "none", backgroundColor: "transparent" },
+            ],
+            { duration: 1400, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+          );
+        }
+        continue;
+      }
       const dy = prev - top;
       if (Math.abs(dy) < 1 || top < -80 || top > vh + 80) continue;
       el.animate(
@@ -589,7 +618,21 @@ export function InboxTable({
       );
     }
     prevTops.current = nextTops;
+    // An arrival plays once, where it first shows; one in another tab doesn't wait for it.
+    arrived.current.clear();
   }, [visibleRows]);
+
+  // New requests come in without a reload: the inbox re-reads every minute
+  // while it's in view, and when you come back to it. Not mid-task: never
+  // while rows are selected or a reply is open.
+  const busyRef = useRef(false);
+  busyRef.current = selected.size > 0 || openReplyId !== null;
+  useEffect(() => {
+    const refresh = () => { if (!document.hidden && !busyRef.current) router.refresh(); };
+    const id = window.setInterval(refresh, 60_000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => { window.clearInterval(id); document.removeEventListener("visibilitychange", refresh); };
+  }, [router]);
 
   // "Select all" takes the rows on the page first. The bulk bar then offers
   // the whole view, with its real count, as an explicit second step.
@@ -707,6 +750,22 @@ export function InboxTable({
   const closeKeys = useCallback(() => setShowKeys(false), []);
   const focusPending = useRef(false);
   const listRef = useRef<HTMLDivElement>(null);
+
+  // Phone triage by touch: swipe a row right to pick its status, left to set
+  // it aside (which asks why), or press and hold it for its row menu. All
+  // three open the row's own ⋯ menu, so emails, reasons and Undo work as
+  // they do from a tap.
+  const rowById = useMemo(() => new Map(rows.map(r => [r.id, r])), [rows]);
+  useRowSwipe(listRef, {
+    enabled: isPhone,
+    rowSelector: ".inbox-row",
+    canSwipe: id => canWrite && rowById.get(id)?.mergedIntoId === null,
+    right: { label: "Status", tone: "accent" },
+    left: { label: "Set aside", tone: "amber" },
+    onRight: (_id, row) => openRowMenu(row, { pane: "status" }),
+    onLeft: (_id, row) => openRowMenu(row, { pane: "reason", status: "deferred" }),
+    onLongPress: (_id, row) => openRowMenu(row, { pane: "root" }),
+  });
 
   function focusRow(id: string) {
     const el = rowEls.current.get(id);

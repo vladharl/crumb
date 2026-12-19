@@ -9,6 +9,8 @@ import { errorMessage } from "@/lib/action-error";
 import { statusEmailsCustomer, type NotifyPlan } from "@/lib/notify/customer-plan";
 import { useConfirm } from "@/components/confirm";
 import { useToast } from "@/components/toast";
+import { Haptic } from "@/lib/haptics";
+import { useDone } from "@/lib/useDone";
 
 export type ComposerAttachment = {
   id: string;
@@ -422,6 +424,8 @@ export function ReplyComposer({
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [drafting, setDrafting] = useState(false);
+  const [draftFailed, setDraftFailed] = useState(false);
+  const drafted = useDone(drafting, draftFailed);
   const [upgradeOpen, setUpgradeOpen] = useState(false);
 
   // Single setter so every draft mutation also notifies the parent (for the
@@ -630,7 +634,9 @@ export function ReplyComposer({
   // DRAFT_TIMEOUT_MS, and its late draft is dropped.
   const onDraft = async () => {
     setDrafting(true);
+    setDraftFailed(false);
     const res = await settle(draftReplyAction(itemShortId), DRAFT_TIMEOUT_MS, "draft_timeout");
+    setDraftFailed(!res.ok);
     setDrafting(false);
     if (!res.ok) {
       toast.show({
@@ -766,12 +772,13 @@ export function ReplyComposer({
           <Btn
             sm
             variant="ghost"
-            icon={<Ic.sparkle style={{ width: 12, height: 12 }} />}
+            icon={drafted ? <Ic.check style={{ width: 12, height: 12 }} /> : <Ic.sparkle style={{ width: 12, height: 12 }} />}
             onClick={onDraft}
             disabled={busy}
             aria-busy={drafting || undefined}
+            data-done={drafted || undefined}
           >
-            {drafting ? "Drafting…" : "AI draft"}
+            {drafting ? "Drafting…" : drafted ? "Drafted" : "AI draft"}
           </Btn>
         )}
         {aiLocked && (
@@ -803,16 +810,18 @@ export function ReplyComposer({
             Send and mark {statusLabel(s)}
           </Btn>
         ))}
-        <Btn
-          sm
-          variant="primary"
-          icon={isNote ? <Ic.lock style={{ width: 12, height: 12 }} /> : <Ic.send style={{ width: 12, height: 12 }} />}
-          onClick={onSend}
-          disabled={sendDisabled}
-          title={`${sendLabel} (⌘Enter or Ctrl-Enter)`}
-        >
-          {sending ? (isNote ? "Adding…" : "Sending…") : sendLabel}
-        </Btn>
+        <Haptic>
+          <Btn
+            sm
+            variant="primary"
+            icon={isNote ? <Ic.lock style={{ width: 12, height: 12 }} /> : <Ic.send style={{ width: 12, height: 12 }} />}
+            onClick={onSend}
+            disabled={sendDisabled}
+            title={`${sendLabel} (⌘Enter or Ctrl-Enter)`}
+          >
+            {sending ? (isNote ? "Adding…" : "Sending…") : sendLabel}
+          </Btn>
+        </Haptic>
       </div>
       {aiLocked && upgradeOpen && aiUpgrade}
     </div>

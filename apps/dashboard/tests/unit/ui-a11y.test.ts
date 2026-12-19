@@ -114,10 +114,11 @@ describe("@crumb/ui atoms", () => {
   it("Switch is a named on/off switch that can be disabled", () => {
     const out = html(React.createElement(Switch, { on: true, label: "Email digest", disabled: true }));
     expect(out).toContain('role="switch"');
-    expect(out).toContain('aria-checked="true"');
+    expect(out).toMatch(/<input[^>]* type="checkbox"/);
+    expect(out).toMatch(/<input[^>]* checked=""/);
     expect(out).toContain('aria-label="Email digest"');
-    expect(out).toMatch(/<button[^>]* disabled=""/);
-    expect(html(React.createElement(Switch, {}))).toContain('aria-checked="false"');
+    expect(out).toMatch(/<input[^>]* disabled=""/);
+    expect(html(React.createElement(Switch, {}))).not.toContain('checked=""');
   });
 
   it("Switch draws its on track on the page, and its white knob on that track, at 3:1", () => {
