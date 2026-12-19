@@ -2154,6 +2154,9 @@ details > summary::-webkit-details-marker { display: none; }
   .seg a {
     min-height: 44px;
   }
+  /* A link segment doesn't centre its label the way a button does,
+     so at 44px tall its text sat at the top. */
+  .seg a { display: inline-flex; align-items: center; justify-content: center; }
   .btn.sm,
   .dd-trigger.sm { min-height: 40px; }
   .btn.icon-only,
@@ -2404,7 +2407,9 @@ details > summary::-webkit-details-marker { display: none; }
    available width so they wrap instead of overflow. */
 @media (max-width: 640px) {
   .invite-panel { min-width: 0 !important; }
-  .minw-relax { min-width: 0 !important; }
+  /* An input that shares a row with its button takes its own line
+     on a phone, so it never shrinks to a few letters wide. */
+  .minw-relax { min-width: 0 !important; flex: 1 1 100% !important; }
 }
 
 /* ── 11 · Embedded fixed-grid tables → wrapping rows ──────────
@@ -2429,6 +2434,36 @@ details > summary::-webkit-details-marker { display: none; }
   .embed-stack .list-row .truncate { white-space: normal; overflow: visible; }
   /* The feedback title (a direct-child .fw-med) gets its own line. */
   .embed-stack .list-row > .fw-med { flex: 1 1 100%; }
+}
+
+/* ── 12 · Phone layout pass (2026-12-19) ──────────────────────
+   Places where a phone squeezed one part of a row to make room for
+   another instead of letting the row wrap. */
+@media (max-width: 640px) {
+  /* Page heads: the title column used to start at zero width, so the
+     actions kept their line and the title broke one word per line.
+     A real basis lets the actions drop below the title instead. */
+  .content-head .top-row > .grow { flex: 1 1 min(100%, 20rem); min-width: 0; }
+  /* Card heads: a long title and its pill wrap onto two lines
+     instead of both squeezing. */
+  .card-head { flex-wrap: wrap; row-gap: 8px; }
+  .card-head h3 { min-width: 0; }
+  /* Stacked rows: a cell marked full takes its own line, a cell
+     marked last moves to the end. */
+  .embed-stack .list-row > .stack-full { flex: 1 1 100%; }
+  .embed-stack .list-row > .stack-last { order: 9; }
+  /* An inline form (like New initiative) fills the phone's width. */
+  .phone-full { width: 100%; }
+  .content-head .top-row > .row:has(> .phone-full) { flex: 1 1 100%; }
+  /* Hero stat rows (account, initiative): an even three-column grid
+     instead of a ragged wrap of centred numbers. */
+  .hero-stats { display: grid !important; align-items: start !important; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 12px !important; width: 100%; }
+  .hero-stats .kpi { align-items: flex-start !important; min-width: 0; padding: 0; }
+  .hero-stats .kpi .num { font-size: 32px; }
+  /* Form fields fill the phone's width, also when two share a row. */
+  .row > .field { flex: 1 1 100%; min-width: 0; }
+  .field > .input { width: 100%; }
+  .card-head > .invite-panel { flex: 1 1 100%; }
 }
 
 /* ═══════════════════════════════════════════════════════════

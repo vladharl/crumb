@@ -60,7 +60,7 @@ export async function AccountHeroTile({ accountId }: { accountId: string }) {
               {requesterCount} {requesterCount === 1 ? "person" : "people"} have submitted feedback so far.
             </div>
           </div>
-          <div className="row gap-6" style={{ alignItems: "flex-end", flexWrap: "wrap" }}>
+          <div className="row gap-6 hero-stats" style={{ alignItems: "flex-end", flexWrap: "wrap" }}>
             {[
               // statusMix buckets: two statuses each, named as the account sidebar names them.
               [String(stats.open),     "Open / In review"],

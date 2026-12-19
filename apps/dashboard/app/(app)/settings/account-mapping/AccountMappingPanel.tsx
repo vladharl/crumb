@@ -122,7 +122,7 @@ export function AccountMappingPanel({ initial, isManager }: { initial: AccountVi
                   <>
                     <button
                       onClick={() => setExpanded(s => ({ ...s, [acc.id]: !s[acc.id] }))}
-                      style={{ background: "none", border: 0, padding: "4px 0", margin: "-4px 0", cursor: "pointer", color: "var(--ink)", display: "flex", alignItems: "center", gap: 8, flex: 1, textAlign: "left" }}
+                      style={{ background: "none", border: 0, padding: "4px 0", margin: "-4px 0", cursor: "pointer", color: "var(--ink)", display: "flex", alignItems: "center", gap: 8, flex: "1 1 12rem", minWidth: 0, textAlign: "left" }}
                     >
                       <Ic.chevR style={{ width: 12, height: 12, transform: expanded[acc.id] ? "rotate(90deg)" : "none", transition: "transform 120ms ease", color: "var(--mute)" }} />
                       <span className="fw-med text-md">{acc.name}</span>
