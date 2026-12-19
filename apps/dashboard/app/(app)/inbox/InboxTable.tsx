@@ -31,6 +31,7 @@ import {
   type InboxFilters, type SortMode, type Tab,
 } from "./view-query";
 import { triageAction } from "./triage-keys";
+import { SortFilter } from "./SortFilter";
 import { useDeleteItems } from "@/components/useDeleteItems";
 import css from "./inbox.module.css";
 
@@ -1019,11 +1020,9 @@ export function InboxTable({
   return (
     <div className="inbox-board">
       <InboxKpis rows={scopedRows} nowMs={nowMs} onTab={t => setFilters({ tab: t })} />
-      {/* Toolbar lays out as two governed groups: the loop-turn tabs (the
-          product's primary scope) lead with search beside them, and the
-          secondary tools (sort + merged) cluster after, so on a narrow
-          viewport the options wrap as one block to a second line instead of
-          scattering. The filters and saved views take the line below, and the
+      {/* Toolbar: the loop-turn tabs (the product's primary scope) lead with
+          search beside them. The line below holds one Sort & filter button,
+          a chip per active filter, and saved views at the right. The
           sort-basis caption gets its own quiet line. The toolbar stays while
           rows are selected, so the view you're acting on stays in sight. */}
       <div className="inbox-toolbar">
@@ -1085,81 +1084,66 @@ export function InboxTable({
               </button>
             )}
           </div>
-          <div className="inbox-tools">
-            <div className="inbox-sort">
-              <span className="text-sm muted">Sort</span>
-              <Dropdown
-                size="sm"
-                ariaLabel="Sort feedback"
-                value={sort}
-                onChange={v => setFilters({ sort: v as SortMode })}
-                buttonStyle={{ minWidth: 124 }}
-                options={[
-                  // Your turn's default order is the queue: longest wait first.
-                  { value: "newest", label: tab === "yours" ? "Longest waiting" : "Newest" },
-                  { value: "revenue", label: "By revenue" },
-                ]}
-              />
-            </div>
-            {mergedTotal > 0 && (
-              <label className="row gap-2 center text-sm muted" style={{ flex: "0 0 auto", cursor: "pointer" }} title="Show duplicates that were merged into another request">
-                <input type="checkbox" checked={showMerged} onChange={e => setShowMerged(e.target.checked)} style={{ cursor: "pointer" }} />
-                Merged · {mergedTotal}
-              </label>
-            )}
-          </div>
         </div>
         <div className={css.filters}>
-          <Dropdown
-            size="sm"
-            ariaLabel="Filter by status"
-            value={filters.status ?? ANY}
-            onChange={v => setFilters({ status: v === ANY ? null : v })}
-            options={[{ value: ANY, label: "Any status" }, ...STATUS_FILTER_OPTIONS]}
-          />
-          <Dropdown
-            size="sm"
-            ariaLabel="Filter by type"
-            value={filters.type ?? ANY}
-            onChange={v => setFilters({ type: v === ANY ? null : v })}
-            options={[{ value: ANY, label: "Any type" }, ...TYPE_FILTER_OPTIONS]}
-          />
-          <Dropdown
-            size="sm"
-            ariaLabel="Filter by assignee"
-            value={filters.assignee ?? ANY}
-            onChange={v => setFilters({ assignee: v === ANY ? null : v })}
-            searchable={assignees.length > 8}
-            options={[
-              { value: ANY, label: "Anyone" },
-              { value: ASSIGNEE_ME, label: "Assigned to me" },
-              { value: ASSIGNEE_NONE, label: "Unassigned" },
-              ...assignees.map(a => ({ value: a.id, label: a.name })),
+          <SortFilter
+            sort={{
+              value: sort,
+              onChange: v => setFilters({ sort: v as SortMode }),
+              options: [
+                // Your turn's default order is the queue: longest wait first.
+                { value: "newest", label: tab === "yours" ? "Longest waiting" : "Newest" },
+                { value: "revenue", label: "By revenue" },
+              ],
+            }}
+            groups={[
+              {
+                key: "status", label: "Status", any: ANY, value: filters.status ?? ANY,
+                onChange: v => setFilters({ status: v === ANY ? null : v }),
+                options: [{ value: ANY, label: "Any status" }, ...STATUS_FILTER_OPTIONS],
+              },
+              {
+                key: "type", label: "Type", any: ANY, value: filters.type ?? ANY,
+                onChange: v => setFilters({ type: v === ANY ? null : v }),
+                options: [{ value: ANY, label: "Any type" }, ...TYPE_FILTER_OPTIONS],
+              },
+              {
+                key: "assignee", label: "Assignee", any: ANY, value: filters.assignee ?? ANY,
+                onChange: v => setFilters({ assignee: v === ANY ? null : v }),
+                searchable: assignees.length > 8,
+                options: [
+                  { value: ANY, label: "Anyone" },
+                  { value: ASSIGNEE_ME, label: "Assigned to me" },
+                  { value: ASSIGNEE_NONE, label: "Unassigned" },
+                  ...assignees.map(a => ({ value: a.id, label: a.name })),
+                ],
+              },
+              {
+                key: "account", label: "Account", any: ANY, value: filters.account ?? ANY,
+                onChange: v => setFilters({ account: v === ANY ? null : v }),
+                searchable: accountOptions.length > 8,
+                options: [{ value: ANY, label: "Any account" }, ...accountOptions],
+              },
+              ...(initiatives.length > 0 ? [{
+                key: "initiative", label: "Initiative", any: ANY, value: filters.initiative ?? ANY,
+                onChange: (v: string) => setFilters({ initiative: v === ANY ? null : v }),
+                searchable: initiatives.length > 8,
+                options: [
+                  { value: ANY, label: "Any initiative" },
+                  { value: INITIATIVE_NONE, label: "No initiative" },
+                  ...initiatives.map(i => ({ value: i.id, label: i.name })),
+                ],
+              }] : []),
             ]}
+            toggles={mergedTotal > 0 || showMerged ? [
+              { key: "merged", label: `Show merged · ${mergedTotal}`, on: showMerged, onChange: setShowMerged },
+            ] : []}
+            resultCount={visibleRows.length}
+            onReset={() => {
+              setShowMerged(false);
+              setFilters({ sort: "newest", status: null, type: null, assignee: null, account: null, initiative: null });
+            }}
           />
-          <Dropdown
-            size="sm"
-            ariaLabel="Filter by account"
-            value={filters.account ?? ANY}
-            onChange={v => setFilters({ account: v === ANY ? null : v })}
-            searchable={accountOptions.length > 8}
-            options={[{ value: ANY, label: "Any account" }, ...accountOptions]}
-          />
-          {initiatives.length > 0 && (
-            <Dropdown
-              size="sm"
-              ariaLabel="Filter by initiative"
-              value={filters.initiative ?? ANY}
-              onChange={v => setFilters({ initiative: v === ANY ? null : v })}
-              searchable={initiatives.length > 8}
-              options={[
-                { value: ANY, label: "Any initiative" },
-                { value: INITIATIVE_NONE, label: "No initiative" },
-                ...initiatives.map(i => ({ value: i.id, label: i.name })),
-              ]}
-            />
-          )}
-          {filtersActive && <Btn sm variant="ghost" onClick={clearFilters}>Clear filters</Btn>}
           <div ref={viewTools} className={css.filtersEnd}>
             {views.length > 0 && (
               <Dropdown
