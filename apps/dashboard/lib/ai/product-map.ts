@@ -28,7 +28,8 @@ export async function scanRepoMap(input: ScanInput): Promise<{ themes: DraftThem
     input.readme ? `\nREADME (start):\n${input.readme.slice(0, 4000)}` : "",
     `\nRepository listing:\n${input.listing}`,
   ].join("\n");
-  const text = await aistackChat(prompt, { maxTokens: 1800, temperature: 0.2, scope: "crumb/ai/product-map-scan" });
+  // A full map with evidence ran to ~1,750 tokens on qwen3.5:9b, so 1,800 risked a cut-off JSON.
+  const text = await aistackChat(prompt, { maxTokens: 3000, temperature: 0.2, scope: "crumb/ai/product-map-scan" });
   const parsed = parseJsonLine<{ themes?: unknown }>(text);
   if (!parsed || !Array.isArray(parsed.themes)) {
     log.error("product map scan parse failed", { scope: "crumb/ai/product-map-scan" });
@@ -56,11 +57,13 @@ export async function placeRequests(reqs: PlaceRequest[], areas: PlaceArea[]): P
   if (!productMapAiConfigured() || !reqs.length || !areas.length) return null;
   const prompt = [
     "Sort customer requests into the product area each one is about.",
-    "Pick the single best area by its number. Use 0 when no area fits.",
-    'Reply with one JSON object and nothing else: {"r1":3,"r2":0}',
+    "Pick the single best area by its id. Use null when no area fits.",
+    'Reply with one JSON object and nothing else: {"r1":"a3","r2":null}',
     "",
+    // Ids, not bare numbers: with "1. Mail, 2. Meet…" qwen3.5:9b put 3 of 4
+    // Meet requests on the next area; "a2: …" ids fixed that (24 → 26 of 28).
     "Areas:",
-    ...areas.map((a, i) => `${i + 1}. ${a.path}`),
+    ...areas.map((a, i) => `a${i + 1}: ${a.path}`),
     "",
     "Requests:",
     ...reqs.map((r, i) => `r${i + 1}: ${r.title.slice(0, 160)}${r.summary ? ` (${r.summary.slice(0, 160)})` : ""}`),
@@ -70,7 +73,8 @@ export async function placeRequests(reqs: PlaceRequest[], areas: PlaceArea[]): P
   if (!parsed) return null;
   const out = new Map<string, string>();
   reqs.forEach((r, i) => {
-    const n = Number(parsed[`r${i + 1}`]);
+    const v = parsed[`r${i + 1}`];
+    const n = Number(typeof v === "string" ? v.replace(/^a/i, "") : v);
     if (Number.isInteger(n) && n >= 1 && n <= areas.length) out.set(r.id, areas[n - 1]!.id);
   });
   return out;

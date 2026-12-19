@@ -144,3 +144,17 @@ summary .outName::before { text-align: center; transform-origin: 50% 50%; }
 .statusChip[aria-pressed="true"] { color: var(--text); background: var(--surface); border-style: solid; border-color: rgba(28, 27, 34, 0.18); }
 .statusChip[aria-disabled="true"] { cursor: default; }
 .statusChip .muted { font-size: var(--fs-xs); }
+
+/* Date range: presets, then a custom from/to. */
+.rangeBox { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; flex-wrap: wrap; }
+.custom { position: relative; }
+.custom > summary {
+  list-style: none; cursor: pointer; font-size: var(--fs-sm); padding: 4px 10px; border-radius: 999px;
+  border: 1px solid var(--hair); color: var(--mute);
+}
+.custom > summary::-webkit-details-marker { display: none; }
+.custom[open] > summary, .custom > summary[aria-current="page"] { color: var(--text); background: var(--surface); }
+.customForm {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; display: flex; align-items: center; gap: 6px;
+  padding: 10px; background: var(--surface); border: 1px solid var(--hair); border-radius: var(--r-sm); box-shadow: 0 8px 24px rgba(28, 27, 34, 0.08);
+}

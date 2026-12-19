@@ -1,6 +1,6 @@
 import "server-only";
-import { and, asc, eq, isNull, isNotNull } from "drizzle-orm";
-import { db, items, accounts, initiatives, replies, productAreas, type ProductArea } from "@crumb/db";
+import { and, asc, eq, isNull, isNotNull, max } from "drizzle-orm";
+import { db, items, accounts, initiatives, replies, productAreas, statusEvents, type ProductArea } from "@crumb/db";
 import { CLOSED_STATUSES, OPEN_STATUSES } from "@crumb/ui";
 
 // Rollups over the product map (themes → areas): what's asked (open requests
@@ -81,12 +81,18 @@ export const DEFAULT_MAP_STATUSES: ReadonlySet<string> = OPEN_STATUSES;
  * With no `statuses`, the rollup counts open requests and the stages show the
  * whole pipeline, shipped included. With `statuses`, only requests in those
  * statuses count anywhere (a shipped request then counts like an open one).
+ * `since` / `until` keep only requests whose status last changed in that
+ * window (until is exclusive). The "not on the map" count ignores both.
  */
-export async function loadAreaTree(workspaceId: string, opts: { statuses?: ReadonlySet<string> } = {}): Promise<AreaTree> {
+export async function loadAreaTree(
+  workspaceId: string,
+  opts: { statuses?: ReadonlySet<string>; since?: Date; until?: Date } = {},
+): Promise<AreaTree> {
   const filter = opts.statuses;
+  const { since, until } = opts;
   const counted = filter ?? DEFAULT_MAP_STATUSES;
   const now = Date.now();
-  const [nodes, rows, iniRows, vendorReplied] = await Promise.all([
+  const [nodes, rows, iniRows, vendorReplied, lastStatus] = await Promise.all([
     db.select().from(productAreas).where(eq(productAreas.workspaceId, workspaceId)).orderBy(asc(productAreas.position), asc(productAreas.createdAt)),
     db.select({
       id: items.id, shortId: items.shortId, title: items.title, type: items.type, status: items.status,
@@ -100,7 +106,14 @@ export async function loadAreaTree(workspaceId: string, opts: { statuses?: Reado
     db.selectDistinct({ itemId: replies.itemId }).from(replies)
       .innerJoin(items, eq(items.id, replies.itemId))
       .where(and(eq(items.workspaceId, workspaceId), isNotNull(replies.workspaceUserId), eq(replies.internal, false))),
+    // When each request's status last changed (its creation counts as the first).
+    since || until
+      ? db.select({ itemId: statusEvents.itemId, at: max(statusEvents.at) }).from(statusEvents)
+        .innerJoin(items, eq(items.id, statusEvents.itemId))
+        .where(eq(items.workspaceId, workspaceId)).groupBy(statusEvents.itemId)
+      : Promise.resolve([]),
   ]);
+  const statusAt = new Map(lastStatus.map((r) => [r.itemId, r.at]));
   const nodeById = new Map(nodes.map((n) => [n.id, n]));
   const themeOf = (n: ProductArea) => (n.parentId ? nodeById.get(n.parentId) ?? n : n);
   const keysOf = (r: { productAreaId: string | null }): string[] => {
@@ -139,6 +152,10 @@ export async function loadAreaTree(workspaceId: string, opts: { statuses?: Reado
     const ageDays = (now - r.createdAt.getTime()) / DAY;
     const keys = keysOf(r);
     if (!keys.length && stage && stage !== "shipped") unplaced += 1;
+    if (since || until) {
+      const at = (statusAt.get(r.id) ?? r.createdAt).getTime();
+      if ((since && at < since.getTime()) || (until && at >= until.getTime())) continue;
+    }
     if (keys.length) statusCounts[r.status] = (statusCounts[r.status] ?? 0) + 1;
     if (filter && !filter.has(r.status)) continue;
     const counts = counted.has(r.status);

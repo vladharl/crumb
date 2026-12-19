@@ -2,6 +2,7 @@ import Link from "next/link";
 import { PageHead, STATUS_LABELS, StatusDot, type Status } from "@crumb/ui";
 import { getActiveSession } from "@/lib/server";
 import { DEFAULT_MAP_STATUSES, loadAreaTree } from "@/lib/areas";
+import { RANGES, rangeText, resolveRange, type Range } from "@/lib/areas-range";
 import { productMapAiConfigured } from "@/lib/ai/product-map";
 import { AreaDetail, VIEWS, type ViewKey } from "./views";
 import { NestedView, OrgView, RadialView, type SizeBy } from "./trees";
@@ -25,13 +26,15 @@ export default async function AreasPage({ searchParams }: { searchParams: Promis
   const asked = new Set((sp.s ?? "").split(",").filter((x) => (STATUS_CHIPS as string[]).includes(x)));
   const statuses = asked.size && !sameSet(asked, DEFAULT_MAP_STATUSES) ? asked : null;
   const shown: ReadonlySet<string> = statuses ?? DEFAULT_MAP_STATUSES;
-  const tree = await loadAreaTree(workspace.id, statuses ? { statuses } : {});
+  // Date range on when each request's status last changed.
+  const range = resolveRange(sp);
+  const tree = await loadAreaTree(workspace.id, { ...(statuses ? { statuses } : {}), since: range.since, until: range.until });
   const by: SizeBy = sp.by === "count" ? "count" : "arr";
   // "Planned" follows the chosen measure: share of ARR, or share of requests.
   const pick = <T extends { coverage: number; coverageCount: number }>(a: T): T => (by === "count" ? { ...a, coverage: a.coverageCount } : a);
   const all = tree.themes.map((t) => ({ ...pick(t), areas: t.areas.map(pick) }));
   // Under a status filter, show only the parts of the map that have matches.
-  const themes = statuses
+  const themes = statuses || range.key !== "all"
     ? all.filter((t) => t.open > 0).map((t) => ({ ...t, areas: t.areas.filter((a) => a.open > 0) }))
     : all;
   const unplaced = tree.unplaced;
@@ -39,19 +42,22 @@ export default async function AreasPage({ searchParams }: { searchParams: Promis
   const ai = productMapAiConfigured();
   const view: ViewKey = VIEWS.some((v) => v.key === sp.v) ? (sp.v as ViewKey) : "nested";
   const picked = areas.find((a) => a.name === sp.area) ?? themes.find((t) => t.name === sp.area) ?? null;
-  const qs = (o: { v?: string; by?: string; area?: string | null; s?: ReadonlySet<string> }) => {
+  const qs = (o: { v?: string; by?: string; area?: string | null; s?: ReadonlySet<string>; r?: Range }) => {
     const p = new URLSearchParams();
     const v = o.v ?? view, b = o.by ?? by, a = o.area === undefined ? picked?.name : o.area;
-    const st = o.s ?? shown;
+    const st = o.s ?? shown, r = o.r ?? range;
     if (v !== "nested") p.set("v", v);
     if (b !== "arr") p.set("by", b);
     if (!sameSet(st, DEFAULT_MAP_STATUSES)) p.set("s", STATUS_CHIPS.filter((x) => st.has(x)).join(","));
+    if (r.key === "custom") { if (r.from) p.set("from", r.from); if (r.to) p.set("to", r.to); }
+    else if (r.key !== "all") p.set("t", r.key);
     if (a) p.set("area", a);
     const q = p.toString().replace(/%2C/g, ",");
     return q ? `/areas?${q}` : "/areas";
   };
   const href = (id: string) => qs({ area: id });
-  const props = { themes, root: workspace.name, href, picked: picked?.name, by, filtered: !!statuses };
+  const narrowed = !!statuses || range.key !== "all";
+  const props = { themes, root: workspace.name, href, picked: picked?.name, by, filtered: narrowed };
   const toggle = (x: string) => {
     const next = new Set(shown);
     if (next.has(x)) next.delete(x); else next.add(x);
@@ -103,6 +109,26 @@ export default async function AreasPage({ searchParams }: { searchParams: Promis
             : <span key={x} className={s.statusChip} aria-pressed={on} aria-disabled="true">{label}</span>;
         })}
         {statuses && <Link href={qs({ s: DEFAULT_MAP_STATUSES })} className="text-xs muted">Reset</Link>}
+        <span className={s.rangeBox} title={rangeText(range) ? `Status changed ${rangeText(range)}` : "Any time"}>
+          <span className="text-xs muted">Status changed</span>
+          <span className="seg" role="group" aria-label="Status changed">
+            {RANGES.map((r) => (
+              <Link key={r.key} href={qs({ r: { key: r.key } })} aria-current={range.key === r.key ? "page" : undefined}>{r.label}</Link>
+            ))}
+          </span>
+          <details className={s.custom} open={range.key === "custom" || undefined}>
+            <summary aria-current={range.key === "custom" ? "page" : undefined}>Custom</summary>
+            <form action="/areas" method="get" className={s.customForm}>
+              {view !== "nested" && <input type="hidden" name="v" value={view} />}
+              {by !== "arr" && <input type="hidden" name="by" value={by} />}
+              {statuses && <input type="hidden" name="s" value={STATUS_CHIPS.filter((x) => shown.has(x)).join(",")} />}
+              <input type="date" name="from" defaultValue={range.from} aria-label="From" className="input sm" />
+              <span className="text-xs muted">to</span>
+              <input type="date" name="to" defaultValue={range.to} aria-label="To" className="input sm" />
+              <button type="submit" className="btn sm">Apply</button>
+            </form>
+          </details>
+        </span>
       </nav>
       {unplaced > 0 && (
         <div className={s.unplaced}>
@@ -112,8 +138,8 @@ export default async function AreasPage({ searchParams }: { searchParams: Promis
         </div>
       )}
       <div className={picked ? s.withDetail : undefined}>
-        <div className={s.stage}>{themes.length ? body : <p className="muted">No requests on the map with these statuses.</p>}</div>
-        {picked && <AreaDetail area={picked} close={qs({ area: null })} filtered={!!statuses} />}
+        <div className={s.stage}>{themes.length ? body : <p className="muted">No requests on the map match these filters.</p>}</div>
+        {picked && <AreaDetail area={picked} close={qs({ area: null })} filtered={narrowed} />}
       </div>
     </>
   );
