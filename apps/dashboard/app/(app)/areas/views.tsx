@@ -4,14 +4,11 @@ import { formatArr } from "@/lib/priority";
 import type { Area } from "@/lib/areas";
 import s from "./areas.module.css";
 
-export type ViewKey = "tree" | "nested" | "org" | "outline" | "radial" | "icicle";
+export type ViewKey = "nested" | "org" | "radial";
 export const VIEWS: Array<{ key: ViewKey; label: string }> = [
-  { key: "tree", label: "Tree 1" },
-  { key: "nested", label: "Nested" },
+  { key: "nested", label: "Tree" },
   { key: "org", label: "Org chart" },
-  { key: "outline", label: "Outline" },
   { key: "radial", label: "Radial" },
-  { key: "icicle", label: "Icicle" },
 ];
 
 export type ViewProps = { areas: Area[]; href: (area: string) => string; picked?: string };
@@ -34,48 +31,6 @@ export function tone(a: Area): "gap" | "partial" | "covered" | "quiet" {
   if (a.coverage >= 0.75) return "covered";
   if (a.coverage >= 0.35) return "partial";
   return "gap";
-}
-
-// ─── 1. Tree: the org chart ────────────────────────────────────
-export function TreeView({ areas, href, picked, root }: ViewProps & { root: string }) {
-  const open = areas.reduce((n, a) => n + a.open, 0);
-  return (
-    <div className={s.tree}>
-      <div className={s.treeRoot}>
-        <span className="serif" style={{ fontSize: "var(--fs-lg)" }}>{root}</span>
-        <span className="text-xs muted">{plural(areas.length, "area")} · {plural(open, "open request")}</span>
-      </div>
-      <div className={s.treeRow}>
-        {areas.map((a) => (
-          <div key={a.name} className={s.treeBranch}>
-            <Link href={href(a.name)} className={`${s.treeNode} ${s[tone(a)]}`} aria-current={picked === a.name ? "true" : undefined}>
-              <span className={s.nodeName}>{a.label}</span>
-              <span className="text-xs muted">{a.open} open · {money(a.arrCents)}</span>
-              <span className={s.coverBar}><span style={{ width: pct(a.coverage) }} /></span>
-            </Link>
-            <ul className={s.treeLeaves}>
-              {a.initiatives.map((i) => (
-                <li key={i.id}>
-                  <Link href={`/initiatives/${i.id}`} className={s.leaf}>
-                    {iniPill(i)}
-                    <span className={s.leafName}>{i.name.replace(/^[^:]+:\s*/, "")}</span>
-                  </Link>
-                </li>
-              ))}
-              {a.unplanned.length > 0 && (
-                <li>
-                  <Link href={href(a.name)} className={`${s.leaf} ${s.leafGap}`}>
-                    <Pill variant="rust">{a.unplanned.length}</Pill>
-                    <span className={s.leafName}>not planned · {money(a.unplannedArrCents)}</span>
-                  </Link>
-                </li>
-              )}
-            </ul>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
 }
 
 // ─── Shared: the picked area's detail ──────────────────────────

@@ -344,6 +344,18 @@ export async function getRepoContext(installationId: string, ownerRepo: string):
   return { repo: ownerRepo, readme, topLevelTree };
 }
 
+// Every file path on the default branch, for the product map scan. One call to
+// the git trees API; GitHub truncates very large trees, and `truncated` says so.
+export async function getRepoFileList(installationId: string, ownerRepo: string): Promise<{ paths: string[]; truncated: boolean; branch: string } | null> {
+  const meta = await ghFetch(installationId, `/repos/${ownerRepo}`);
+  if (!meta.ok) return null;
+  const branch = ((await meta.json()) as { default_branch?: string }).default_branch || "main";
+  const r = await ghFetch(installationId, `/repos/${ownerRepo}/git/trees/${encodeURIComponent(branch)}?recursive=1`);
+  if (!r.ok) return null;
+  const data = (await r.json()) as { tree?: Array<{ path: string; type: string }>; truncated?: boolean };
+  return { paths: (data.tree ?? []).filter((t) => t.type === "blob").map((t) => t.path), truncated: !!data.truncated, branch };
+}
+
 // Webhook signature — `X-Hub-Signature-256: sha256=<hex>`.
 export function verifyWebhook(rawBody: string, signatureHeader: string | null): boolean {
   const secret = GITHUB_WEBHOOK_SECRET();

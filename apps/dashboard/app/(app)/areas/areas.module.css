@@ -131,3 +131,4 @@ details[open] > summary .outName::before { transform: rotate(90deg); }
 .orgLine { align-items: flex-start; }
 .orgLine > :global(.pill) { flex-shrink: 0; }
 summary .outName::before { text-align: center; transform-origin: 50% 50%; }
+.unplaced { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 14px; margin-bottom: 16px; background: var(--amber-soft); border-radius: var(--r-sm); }

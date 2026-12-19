@@ -1,14 +1,12 @@
 import "server-only";
-import { and, eq, isNull, isNotNull } from "drizzle-orm";
-import { db, items, accounts, initiatives, tags, itemTags, replies } from "@crumb/db";
+import { and, asc, eq, isNull, isNotNull } from "drizzle-orm";
+import { db, items, accounts, initiatives, replies, productAreas, type ProductArea } from "@crumb/db";
 import { CLOSED_STATUSES } from "@crumb/ui";
 
-// Product areas: one per tag. Every request in an area rolls up into what's
-// asked (open requests and the ARR behind them), what's planned (initiatives
-// and their Now / Next / Later column) and what shipped. A request with no
-// tag lands in "No area", so nothing drops off the map.
+// Rollups over the product map (themes → areas): what's asked (open requests
+// and the ARR behind them), what's planned (initiatives and their Now / Next /
+// Later column) and what shipped.
 
-export const NO_AREA = "No area";
 const DAY = 86_400_000;
 const WEEKS = 8;
 
@@ -26,11 +24,11 @@ export type AreaAsk = {
 };
 
 export type Area = {
-  /** The tag name, e.g. "Communication / Mail". */
+  /** The node id: the stable key for links. */
   name: string;
-  /** The part before " / ", or the name when there is none. */
+  /** The theme this node sits under (its own name for a theme). */
   theme: string;
-  /** The part after " / ", or the name when there is none. */
+  /** The node name. */
   label: string;
   open: number;
   byType: Record<string, number>;
@@ -39,6 +37,8 @@ export type Area = {
   accounts: number;
   /** Share of open-request ARR (per request) that sits in an active initiative, 0..1. */
   coverage: number;
+  /** Share of open requests (by count) that sit in an active initiative, 0..1. */
+  coverageCount: number;
   /** ARR of the distinct accounts with an open request that has no plan. */
   unplannedArrCents: number;
   unanswered: number;
@@ -61,70 +61,70 @@ function stageOf(status: string, ini: { status: string; column: string | null } 
   return "later";
 }
 
-export const splitArea = (name: string) => {
-  const i = name.indexOf(" / ");
-  return i < 0 ? { theme: name, label: name } : { theme: name.slice(0, i).trim(), label: name.slice(i + 3).trim() };
-};
-
 export type Theme = Area & { areas: Area[] };
+export type AreaTree = { themes: Theme[]; unplaced: number; nodes: ProductArea[] };
 
-/** Areas grouped under their theme ("Theme / Area" tags). A theme carries the same rollup as an area. */
-export async function loadAreaTree(workspaceId: string): Promise<Theme[]> {
-  const [areas, themes] = await Promise.all([
-    loadAreas(workspaceId),
-    loadAreas(workspaceId, (name) => splitArea(name).theme),
-  ]);
-  return themes.map((t) => ({ ...t, areas: areas.filter((a) => a.theme === t.name) }));
-}
-
-export async function loadAreas(workspaceId: string, keyOf: (tag: string) => string = (n) => n): Promise<Area[]> {
+/**
+ * The product map with a rollup on every node. A request placed on an area
+ * counts for that area and its theme; one placed on a theme counts for the
+ * theme only. `name` is the node id (the stable key for links); `label` and
+ * `theme` are what people read.
+ */
+export async function loadAreaTree(workspaceId: string): Promise<AreaTree> {
   const now = Date.now();
-  const [rows, tagRows, iniRows, vendorReplied] = await Promise.all([
+  const [nodes, rows, iniRows, vendorReplied] = await Promise.all([
+    db.select().from(productAreas).where(eq(productAreas.workspaceId, workspaceId)).orderBy(asc(productAreas.position), asc(productAreas.createdAt)),
     db.select({
       id: items.id, shortId: items.shortId, title: items.title, type: items.type, status: items.status,
-      initiativeId: items.initiativeId, createdAt: items.createdAt, updatedAt: items.updatedAt,
+      initiativeId: items.initiativeId, productAreaId: items.productAreaId, createdAt: items.createdAt, updatedAt: items.updatedAt,
       accountId: accounts.id, account: accounts.name, arrCents: accounts.arrCents,
     }).from(items)
       .innerJoin(accounts, eq(accounts.id, items.accountId))
       .where(and(eq(items.workspaceId, workspaceId), isNull(items.mergedIntoId))),
-    db.select({ itemId: itemTags.itemId, name: tags.name })
-      .from(itemTags).innerJoin(tags, eq(tags.id, itemTags.tagId))
-      .where(eq(tags.workspaceId, workspaceId)),
     db.select({ id: initiatives.id, shortId: initiatives.shortId, name: initiatives.name, status: initiatives.status, column: initiatives.roadmapColumn })
       .from(initiatives).where(eq(initiatives.workspaceId, workspaceId)),
     db.selectDistinct({ itemId: replies.itemId }).from(replies)
       .innerJoin(items, eq(items.id, replies.itemId))
       .where(and(eq(items.workspaceId, workspaceId), isNotNull(replies.workspaceUserId), eq(replies.internal, false))),
   ]);
-
-  const tagsOf = new Map<string, string[]>();
-  for (const t of tagRows) tagsOf.set(t.itemId, [...(tagsOf.get(t.itemId) ?? []), t.name]);
+  const nodeById = new Map(nodes.map((n) => [n.id, n]));
+  const themeOf = (n: ProductArea) => (n.parentId ? nodeById.get(n.parentId) ?? n : n);
+  const keysOf = (r: { productAreaId: string | null }): string[] => {
+    const n = r.productAreaId ? nodeById.get(r.productAreaId) : undefined;
+    if (!n) return [];
+    return n.parentId ? [n.id, themeOf(n).id] : [n.id];
+  };
   const ini = new Map(iniRows.map((r) => [r.id, r]));
   const answered = new Set(vendorReplied.map((r) => r.itemId));
 
-  type Acc = Area & { _accounts: Map<string, number>; _ini: Map<string, AreaInitiative>; _covered: number; _weight: number; _gapAccounts: Map<string, number>; _stageAccounts: Record<string, Map<string, number>> };
+  type Acc = Area & { _accounts: Map<string, number>; _ini: Map<string, AreaInitiative>; _covered: number; _weight: number; _coveredN: number; _gapAccounts: Map<string, number>; _stageAccounts: Record<string, Map<string, number>> };
   const byArea = new Map<string, Acc>();
   const area = (name: string): Acc => {
     let a = byArea.get(name);
     if (!a) {
+      const n = nodeById.get(name)!;
       a = {
-        name, ...splitArea(name), open: 0, byType: {}, arrCents: 0, accounts: 0, coverage: 0, unplannedArrCents: 0,
+        name, theme: themeOf(n).name, label: n.name, open: 0, byType: {}, arrCents: 0, accounts: 0, coverage: 0, coverageCount: 0, unplannedArrCents: 0,
         unanswered: 0, newRecent: 0, shipped90: 0, trend: Array(WEEKS).fill(0),
         stages: Object.fromEntries(STAGES.map((s) => [s, { n: 0, arrCents: 0 }])) as Area["stages"],
         initiatives: [], unplanned: [],
-        _accounts: new Map(), _ini: new Map(), _covered: 0, _weight: 0, _gapAccounts: new Map(), _stageAccounts: Object.fromEntries(STAGES.map((st) => [st, new Map()])),
+        _accounts: new Map(), _ini: new Map(), _covered: 0, _weight: 0, _coveredN: 0, _gapAccounts: new Map(), _stageAccounts: Object.fromEntries(STAGES.map((st) => [st, new Map()])),
       };
       byArea.set(name, a);
     }
     return a;
   };
 
+  let unplaced = 0;
+  for (const n of nodes) area(n.id);
   for (const r of rows) {
     const i = r.initiativeId ? ini.get(r.initiativeId) ?? null : null;
     const stage = stageOf(r.status, i);
     const arr = r.arrCents ?? 0;
     const ageDays = (now - r.createdAt.getTime()) / DAY;
-    for (const name of new Set((tagsOf.get(r.id) ?? [NO_AREA]).map(keyOf))) {
+    const keys = keysOf(r);
+    if (!keys.length && stage && stage !== "shipped") unplaced += 1;
+    for (const name of keys) {
       const a = area(name);
       const week = WEEKS - 1 - Math.floor(ageDays / 7);
       if (week >= 0) a.trend[week]! += 1;
@@ -143,7 +143,7 @@ export async function loadAreas(workspaceId: string, keyOf: (tag: string) => str
       a.byType[r.type] = (a.byType[r.type] ?? 0) + 1;
       a._accounts.set(r.accountId, arr);
       a._weight += arr || 1;
-      if (stage !== "unplanned") a._covered += arr || 1;
+      if (stage !== "unplanned") { a._covered += arr || 1; a._coveredN += 1; }
       if (!answered.has(r.id)) a.unanswered += 1;
       if (stage === "unplanned") {
         a._gapAccounts.set(r.accountId, arr);
@@ -153,8 +153,8 @@ export async function loadAreas(workspaceId: string, keyOf: (tag: string) => str
   }
 
   const colRank: Record<string, number> = { now: 0, next: 1, later: 2 };
-  return [...byArea.values()].map((a) => {
-    const { _accounts, _ini, _covered, _weight, _gapAccounts, _stageAccounts, ...rest } = a;
+  const rolled = new Map([...byArea.values()].map((a) => {
+    const { _accounts, _ini, _covered, _weight, _coveredN, _gapAccounts, _stageAccounts, ...rest } = a;
     const sum = (m: Map<string, number>) => [...m.values()].reduce((t, v) => t + v, 0);
     for (const st of STAGES) rest.stages[st].arrCents = sum(_stageAccounts[st]!);
     return {
@@ -162,10 +162,16 @@ export async function loadAreas(workspaceId: string, keyOf: (tag: string) => str
       accounts: _accounts.size,
       arrCents: [..._accounts.values()].reduce((s, v) => s + v, 0),
       coverage: _weight ? _covered / _weight : 0,
+      coverageCount: rest.open ? _coveredN / rest.open : 0,
       unplannedArrCents: [..._gapAccounts.values()].reduce((s, v) => s + v, 0),
       initiatives: [..._ini.values()].sort((x, y) =>
         (x.status === "shipped" ? 9 : colRank[x.column ?? ""] ?? 3) - (y.status === "shipped" ? 9 : colRank[y.column ?? ""] ?? 3)),
       unplanned: rest.unplanned.sort((x, y) => y.arrCents - x.arrCents),
     };
-  }).sort((x, y) => y.arrCents - x.arrCents || y.open - x.open);
+  }).map((a) => [a.name, a] as const));
+  const themes: Theme[] = nodes.filter((n) => !n.parentId).map((t) => ({
+    ...rolled.get(t.id)!,
+    areas: nodes.filter((n) => n.parentId === t.id).map((n) => rolled.get(n.id)!),
+  }));
+  return { themes, unplaced, nodes };
 }

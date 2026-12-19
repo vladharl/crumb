@@ -9,7 +9,7 @@ import { eq } from "drizzle-orm";
 import { db } from "./client";
 import {
   workspaces, workspaceUsers, accounts, accountUsers, items, replies, initiatives,
-  statusEvents, changelogEntries, roadmapFollows, notificationPreferences, tags, itemTags,
+  statusEvents, changelogEntries, roadmapFollows, notificationPreferences, productAreas,
 } from "./schema";
 
 export const DEMO_NAME = "Googol";
@@ -178,7 +178,7 @@ export async function seedDemo(slug: string): Promise<string> {
       "Searching for a policy number finds nothing when it is only in the attached PDF."],
   ];
   // Each request's product area, by title prefix. Areas are tags.
-  // Tags named "Theme / Area" group areas under a theme.
+  // The product map: "Theme / Area", and each request's place in it.
   const AREA_BY_INI: Record<string, string> = {
     undo: "Communication / Mail", pageless: "Documents / Docs", captions: "Communication / Meet",
     storage: "Files / Drive", ev: "Maps / Routes", focus: "Communication / Calendar",
@@ -231,14 +231,19 @@ export async function seedDemo(slug: string): Promise<string> {
     } }).where(eq(items.id, calBug.id));
   }
 
-  const areaNames = [...new Set([...Object.values(AREA_BY_INI), ...AREA_BY_TITLE.map(([, a]) => a)])];
-  const tagRows = await db.insert(tags).values(areaNames.map((name) => ({ workspaceId: ws.id, name }))).returning();
-  const tagId = Object.fromEntries(tagRows.map((t) => [t.name, t.id]));
-  const itemTagRows = seeds.flatMap(([title, , , , , iniKey], i) => {
-    const area = AREA_BY_TITLE.find(([re]) => re.test(title))?.[1] ?? (iniKey ? AREA_BY_INI[iniKey] : undefined);
-    return area ? [{ itemId: itemRows[i]!.id, tagId: tagId[area]!, source: "human" }] : [];
-  });
-  await db.insert(itemTags).values(itemTagRows);
+  const paths = [...new Set([...Object.values(AREA_BY_INI), ...AREA_BY_TITLE.map(([, a]) => a)])];
+  const themeNames = [...new Set(paths.map((p) => p.split(" / ")[0]!))];
+  const themeRows = await db.insert(productAreas).values(themeNames.map((name, i) => ({ workspaceId: ws.id, name, position: i, source: "scan" }))).returning();
+  const themeId = Object.fromEntries(themeRows.map((t) => [t.name, t.id]));
+  const areaRows = await db.insert(productAreas).values(paths.map((p, i) => {
+    const [theme, name] = p.split(" / ") as [string, string];
+    return { workspaceId: ws.id, parentId: themeId[theme]!, name, position: i, source: "scan" };
+  })).returning();
+  const areaId = Object.fromEntries(areaRows.map((a, i) => [paths[i]!, a.id]));
+  for (const [i, [title, , , , , iniKey]] of seeds.entries()) {
+    const path = AREA_BY_TITLE.find(([re]) => re.test(title))?.[1] ?? (iniKey ? AREA_BY_INI[iniKey] : undefined);
+    if (path) await db.update(items).set({ productAreaId: areaId[path]!, productAreaSource: "human" }).where(eq(items.id, itemRows[i]!.id));
+  }
 
   await db.update(workspaces).set({ nextItemSeq: seeds.length + 101 }).where(eq(workspaces.id, ws.id));
 

@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { db, items, accounts, accountUsers, workspaceUsers, replies, statusEvents, attachments, initiatives, initiativeSuggestions, dedupeSuggestions, replaySummaries, customerNotifications, type ItemContext } from "@crumb/db";
+import { db, items, accounts, accountUsers, workspaceUsers, replies, statusEvents, attachments, initiatives, initiativeSuggestions, dedupeSuggestions, replaySummaries, customerNotifications, productAreas, type ItemContext } from "@crumb/db";
 import { and, asc, desc, eq, inArray, isNotNull, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { getActiveSession } from "@/lib/server";
@@ -149,6 +149,8 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
       initiativeId: items.initiativeId,
       initiativeName: initiatives.name,
       initiativeColor: initiatives.color,
+      productAreaId: items.productAreaId,
+      productAreaSource: items.productAreaSource,
       mergedIntoId: items.mergedIntoId,
       detectedLang: items.detectedLang,
       titleTranslated: items.titleTranslated,
@@ -188,6 +190,7 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
     replayManifest,
     usageBreadcrumb,
     reach,
+    areaNodes,
   ] = await Promise.all([
     head.mergedIntoId
       ? db
@@ -272,6 +275,9 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
     getReplayForItem(head.shortId, workspaceId),
     loadUsageBreadcrumb(workspace, head.submitterId, head.createdAt),
     mergedReach(workspaceId, head.id),
+    db.select({ id: productAreas.id, parentId: productAreas.parentId, name: productAreas.name })
+      .from(productAreas).where(eq(productAreas.workspaceId, workspaceId))
+      .orderBy(asc(productAreas.position)),
   ]);
 
   const { combinedArrCents, accountCount, followerCount } = mergeGroup;
@@ -450,6 +456,15 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
       : null,
     initiativeOptions,
     canManageInitiatives,
+    area: {
+      current: head.productAreaId,
+      byAi: head.productAreaSource === "ai",
+      // "Theme / Area" paths, themes first then their areas, in map order.
+      options: areaNodes.filter((n) => !n.parentId).flatMap((t) => [
+        { id: t.id, label: t.name },
+        ...areaNodes.filter((n) => n.parentId === t.id).map((a) => ({ id: a.id, label: `${t.name} / ${a.name}` })),
+      ]),
+    },
     suggestion: suggestionRow
       ? {
           id: suggestionRow.id,
