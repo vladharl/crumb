@@ -77,6 +77,9 @@ export const workspaces = pgTable("workspaces", {
   // Lifecycle emails already sent to this workspace's admin (lib/lifecycle):
   // "install", "trial_ending", "trial_ended". Each goes at most once.
   lifecycleSent: text("lifecycle_sent").array(),
+  // Startup or open-source program grant (lib/programs): "oss:<owner>/<repo>"
+  // or "startup:<domain>". Set once; the grant itself is a 12-month trialEndsAt.
+  programGrant: text("program_grant"),
   // Account digests: a recap email to each customer account of what shipped,
   // what's in progress and what's planned. null = off (the default);
   // "weekly" | "monthly". newsOnly skips an account none of whose requests
