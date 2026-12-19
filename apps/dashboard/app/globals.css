@@ -2979,12 +2979,17 @@ button.kpi-tile:focus-visible { outline: 2px solid var(--focus-ring); outline-of
   background: #fff;
   mix-blend-mode: difference;
 }
-/* The inbox tab strip carries a scroll-fade mask, and a mask makes the
-   strip its own blend group. With a clear strip background the pill then
-   blends with nothing and paints white, and the chosen label turns light:
-   white on white (iOS Safari, Chrome). Paint the page colour inside the
-   group so the pill inverts it to ink as intended. */
-.inbox-toolbar-main .seg { background: var(--bg); }
+/* iOS Safari paints the difference pill white inside the inbox tab strip
+   (it scrolls and carries a scroll-fade mask), so the chosen label read
+   white on white. The strip uses a plain ink pill under the labels and a
+   light chosen label instead. */
+.inbox-toolbar-main .seg[data-glide] { isolation: isolate; }
+.inbox-toolbar-main .seg[data-glide]::before {
+  z-index: -1;
+  background: var(--text);
+  mix-blend-mode: normal;
+}
+.inbox-toolbar-main .seg[data-glide] > button[aria-selected="true"] { color: var(--cream); }
 /* Moving right: the right edge leads. Moving left: the left edge leads. */
 .seg[data-glide-dir="right"]::before,
 .topnav[data-glide-dir="right"]::before { transition-duration: 380ms, 200ms; }
