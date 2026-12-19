@@ -100,13 +100,9 @@ export function NewInitiativeForm({ disabled }: { disabled?: boolean }) {
           className="input"
           value={description}
           onChange={e => setDescription(e.target.value)}
-          placeholder="What this initiative covers."
           rows={3}
-          aria-describedby="ini-desc-help"
         />
-        <span id="ini-desc-help" className="text-2xs muted">
-          Customers see this on the public roadmap when the initiative is public. It also starts the changelog draft when it ships.
-        </span>
+        <span id="ini-desc-help" className="text-2xs muted">Shown on the roadmap if public.</span>
       </div>
 
       <div className="col gap-1">

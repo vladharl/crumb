@@ -7,7 +7,6 @@ export default function Loading() {
       <PageHead
         crumb="Accounts"
         title="Customer accounts"
-        lede="Everyone who's sent feedback, sorted by ARR. The view to open before every QBR."
         actions={
           <>
             <Btn icon={<Ic.doc style={{ width: 12, height: 12 }} />}>Export</Btn>

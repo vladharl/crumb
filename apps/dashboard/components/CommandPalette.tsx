@@ -221,7 +221,7 @@ export function CommandProvider({ groups, children }: { groups: CommandGroup[]; 
               aria-activedescendant={current >= 0 ? optionId(current) : undefined}
               aria-autocomplete="list"
               aria-label="Search feedback, accounts and initiatives, or jump to a page"
-              placeholder="Search or jump to…"
+              placeholder="Search"
               autoComplete="off"
               spellCheck={false}
               value={q}

@@ -448,7 +448,7 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
             {tab === "trail" ? (
               trail.length === 0 ? (
                 <p className="text-sm muted" style={{ margin: 0 }}>
-                  Nothing here yet. Replies and status changes will land in this trail.
+                  Nothing here yet.
                 </p>
               ) : (
                 // The loop made spatial: an ember spine draws itself top→bottom

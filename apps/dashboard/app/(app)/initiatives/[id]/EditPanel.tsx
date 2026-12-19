@@ -234,12 +234,9 @@ export function EditPanel({
           onChange={e => setDescription(e.target.value)}
           onBlur={commitDescription}
           rows={3}
-          aria-describedby="ed-desc-help"
           className="input"
         />
-        <span id="ed-desc-help" className="text-2xs muted">
-          Customers see this on the public roadmap when the initiative is public. It also starts the changelog draft when it ships.
-        </span>
+        <span id="ed-desc-help" className="text-2xs muted">Shown on the roadmap if public.</span>
       </div>
       <div className="col gap-1">
         <label className="eyebrow" htmlFor="ed-notes">Internal notes</label>

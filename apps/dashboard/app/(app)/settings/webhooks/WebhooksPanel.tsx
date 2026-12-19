@@ -228,7 +228,7 @@ export function WebhooksPanel({ initial, isAdmin }: { initial: EndpointView[]; i
       {error && <span className="text-xs" style={{ color: "var(--err-text)" }}>{error}</span>}
 
       {initial.length === 0 ? (
-        <p className="text-sm muted" style={{ margin: 0 }}>No endpoints yet. Add one to receive signed event POSTs.</p>
+        <p className="text-sm muted" style={{ margin: 0 }}>No endpoints yet.</p>
       ) : (
         <div className="col gap-2">
           {initial.map(ep => {

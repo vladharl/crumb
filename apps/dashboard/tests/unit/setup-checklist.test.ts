@@ -41,14 +41,14 @@ describe("setupSteps", () => {
       roadmapPublished: true,
     });
     expect(done.every(s => s.done)).toBe(true);
-    expect(step({ ...fresh, teammates: 3 }, "Invite your team").detail).toBe("3 teammates can answer loops.");
+    expect(step({ ...fresh, teammates: 3 }, "Invite your team").detail).toBe("3 teammates.");
   });
 
   it("counts email as handled on Cloud, and names a self-host provider", () => {
     expect(step({ ...fresh, cloud: true }, "Wire email delivery").done).toBe(true);
     const smtp = step({ ...fresh, emailProvider: { name: "smtp", from: "loops@acme.test" } }, "Wire email delivery");
     expect(smtp.done).toBe(true);
-    expect(smtp.detail).toContain("smtp (from loops@acme.test)");
+    expect(smtp.detail).toContain("smtp (loops@acme.test)");
     expect(step(fresh, "Wire email delivery").done).toBe(false);
   });
 

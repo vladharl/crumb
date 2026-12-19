@@ -96,7 +96,7 @@ export function AccountMappingPanel({ initial, isManager }: { initial: AccountVi
       {notice && <span className="text-xs muted">{notice}</span>}
 
       {initial.length === 0 ? (
-        <p className="text-sm muted" style={{ margin: 0 }}>No accounts yet. Add one above, import a CSV, or let them arrive via the widget.</p>
+        <p className="text-sm muted" style={{ margin: 0 }}>No accounts yet.</p>
       ) : (
         <div className="col gap-2">
           {initial.map(acc => (

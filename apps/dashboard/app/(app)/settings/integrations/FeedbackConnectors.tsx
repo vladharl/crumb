@@ -29,7 +29,7 @@ const PROVIDERS: ProviderDef[] = [
   {
     id: "zendesk",
     name: "Zendesk",
-    blurb: "Pull support tickets; keep real product feedback, drop the how-tos.",
+    blurb: "Support tickets",
     fields: [
       { key: "subdomain", label: "Subdomain", placeholder: "acme", configKey: "subdomain" },
       { key: "email", label: "Agent email", placeholder: "you@acme.com", configKey: "email" },
@@ -42,7 +42,7 @@ const PROVIDERS: ProviderDef[] = [
   {
     id: "freshdesk",
     name: "Freshdesk",
-    blurb: "Pull tickets updated since the last sync.",
+    blurb: "Support tickets",
     fields: [
       { key: "domain", label: "Domain", placeholder: "acme", configKey: "domain" },
       { key: "apiKey", label: "API key", secret: true },
@@ -54,7 +54,7 @@ const PROVIDERS: ProviderDef[] = [
   {
     id: "intercom",
     name: "Intercom",
-    blurb: "Pull conversations; turn the product feedback in them into requests.",
+    blurb: "Conversations",
     fields: [{ key: "accessToken", label: "Access token", secret: true }],
     credential: "access token",
     noun: "conversations",
@@ -62,7 +62,7 @@ const PROVIDERS: ProviderDef[] = [
   {
     id: "freshchat",
     name: "Freshchat",
-    blurb: "Pull chat conversations; turn the product feedback in them into requests.",
+    blurb: "Chat conversations",
     fields: [
       { key: "baseUrl", label: "API base URL", placeholder: "https://acme.freshchat.com/v2", configKey: "baseUrl" },
       { key: "apiToken", label: "API token", secret: true },
@@ -74,7 +74,7 @@ const PROVIDERS: ProviderDef[] = [
   {
     id: "gong",
     name: "Gong",
-    blurb: "Pull call transcripts; fan each one out into the requests it contains.",
+    blurb: "Call transcripts",
     fields: [
       { key: "accessKey", label: "Access key", secret: true },
       { key: "accessKeySecret", label: "Access key secret", secret: true },
@@ -144,9 +144,9 @@ export function FeedbackConnectors({
         <p className="text-xs muted" style={{ margin: 0, lineHeight: 1.55, maxWidth: "64ch" }}>
           {paused
             ? `Paused: your plan no longer includes feedback connectors, so nothing syncs. ${canManage ? "You" : "A workspace admin"} can still disconnect them.`
-            : <>Pull feedback from where customers already talk. {aiEnabled
-                ? "New, relevant requests are added automatically; near-duplicates fold into the existing request; anything unclear waits in the Inbox. Autopilot has its own monthly AI allowance, separate from Ask and triage."
-                : "Every pulled record lands in the Inbox for you to review. On Crumb Cloud, AI adds the new, relevant ones for you."}
+            : <>{aiEnabled
+                ? "New requests are added for you. Unclear ones wait in the Inbox."
+                : "Pulled records land in the Inbox."}
                 {!canManage && " Only workspace admins can connect or change them."}</>}
         </p>
         {shown.map((p) => (

@@ -83,7 +83,7 @@ export function AskBox({ usageEnabled = false, notice, capNotice }: {
             <input
               className="input"
               aria-label="Ask about your feedback or usage"
-              placeholder="Ask anything about your feedback or usage…"
+              placeholder="Ask a question"
               value={q}
               onChange={e => setQ(e.target.value)}
               onKeyDown={e => { if (e.key === "Enter") ask(q); }}

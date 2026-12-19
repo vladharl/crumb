@@ -117,8 +117,7 @@ export async function AccountsTableTile() {
         <div className="inbox-empty">
           <p className="inbox-empty-head">No accounts yet</p>
           <p className="inbox-empty-sub">
-            Accounts show up as customers send feedback through the widget.
-            Already have a customer list? Import it as a CSV.
+            They appear when customers send feedback.
           </p>
           <div className="row gap-5" style={{ flexWrap: "wrap", justifyContent: "center" }}>
             <Link href="/settings/install" className="inbox-empty-link">

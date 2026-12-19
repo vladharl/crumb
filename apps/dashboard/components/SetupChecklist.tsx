@@ -36,16 +36,16 @@ export function setupSteps(f: SetupFacts): SetupStep[] {
       href: "/settings/install",
       done: f.widgetInstalled,
       detail: f.widgetInstalled
-        ? "Your widget is live, so customers can open loops without leaving your product."
-        : "Drop the snippet into your product so customers can open loops.",
+        ? "Live."
+        : "Add the snippet to your product.",
     },
     {
       title: "Set your Product URL",
       href: "/settings/branding",
       done: f.productUrl,
       detail: f.productUrl
-        ? "Customer emails link straight back to their thread in your product."
-        : "Customer emails need it to link back to their thread in your product.",
+        ? "Emails link back to your product."
+        : "Emails need it to link back.",
     },
     {
       title: "Invite your team",
@@ -53,8 +53,8 @@ export function setupSteps(f: SetupFacts): SetupStep[] {
       href: "/settings/team?invite=1",
       done: f.teammates > 1,
       detail: f.teammates > 1
-        ? `${f.teammates} teammates can answer loops.`
-        : "Loops close faster when more than one person can answer.",
+        ? `${f.teammates} teammates.`
+        : "Add a teammate.",
     },
     {
       title: "Wire email delivery",
@@ -62,26 +62,26 @@ export function setupSteps(f: SetupFacts): SetupStep[] {
       href: "/settings#email-delivery",
       done: f.cloud || f.emailProvider !== null,
       detail: f.cloud
-        ? "Crumb Cloud sends customer emails for you."
+        ? "Handled by Crumb Cloud."
         : f.emailProvider
-          ? `Customers hear back via ${f.emailProvider.name} (from ${f.emailProvider.from}).`
-          : "Without a provider, customers never hear back by email, so loops stay open on their side.",
+          ? `Via ${f.emailProvider.name} (${f.emailProvider.from}).`
+          : "Customers can't get email replies yet.",
     },
     {
       title: "Connect a tool",
       href: "/settings/integrations",
       done: f.toolConnected,
       detail: f.toolConnected
-        ? "Connected. Tickets and notifications reach where work happens."
-        : "Push loops to Linear, Jira, or GitHub; notify Slack or Teams.",
+        ? "Connected."
+        : "Linear, Jira, GitHub, Slack or Teams.",
     },
     {
       title: "Publish your roadmap",
       href: "/initiatives",
       done: f.roadmapPublished,
       detail: f.roadmapPublished
-        ? "Customers can watch their feedback move toward shipped."
-        : "Put a public initiative in Now, Next or Later so customers see where their loops are headed.",
+        ? "Published."
+        : "Make an initiative public.",
     },
   ];
 }
@@ -173,8 +173,7 @@ export async function SetupChecklist({ workspace, isAdmin, hasSamples }: {
         {samples && (
           <div className="col gap-3" style={{ padding: "14px 18px", borderTop: "var(--border)" }}>
             <p className="text-xs muted note">
-              There’s sample feedback in your inbox so you can look around.{" "}
-              {isAdmin ? "Clear it once your own starts landing." : "An admin can clear it once your own starts landing."}
+              Your inbox has sample feedback.
             </p>
             {isAdmin && (
               <details>

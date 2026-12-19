@@ -7,7 +7,7 @@ import { PageHead, SkeletonCard, SkeletonLine } from "@crumb/ui";
 export default function Loading() {
   return (
     <>
-      <PageHead title={<SkeletonLine width="32%" height={26} />} lede={<SkeletonLine width="55%" height={12} />} />
+      <PageHead title={<SkeletonLine width="32%" height={26} />} />
       <SkeletonCard lines={4} />
       <SkeletonCard lines={3} />
     </>

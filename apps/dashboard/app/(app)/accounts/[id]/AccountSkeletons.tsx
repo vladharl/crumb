@@ -12,7 +12,6 @@ export function AccountHeroSkeleton() {
       <PageHead
         crumb={<Link href="/accounts" style={{ color: "inherit" }}>Accounts</Link>}
         title={<SkeletonLine width="34%" height={26} />}
-        lede="Everything they've submitted, replied to, and seen ship. The view to open before every QBR."
       />
       <Card>
         <div className="card-body row gap-5" style={{ alignItems: "center", flexWrap: "wrap" }}>

@@ -52,12 +52,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
 
           <hr className="divider" />
 
-          <div className="col gap-1">
-            <h1 className="display" style={{ fontSize: 20, lineHeight: 1.2, margin: 0 }}>Sign in</h1>
-            <p className="text-sm muted" style={{ margin: 0, lineHeight: 1.5 }}>
-              We'll email you a link. No password to remember.
-            </p>
-          </div>
+          <h1 className="display" style={{ fontSize: 20, lineHeight: 1.2, margin: 0 }}>Sign in</h1>
 
           {error && (
             <div className="text-sm" style={{

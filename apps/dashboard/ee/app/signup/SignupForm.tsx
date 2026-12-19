@@ -118,7 +118,7 @@ export function SignupForm({ turnstileSiteKey, billing, source, expired }: {
             });
           }}
         >
-          <Field label="Workspace name" htmlFor="signup-workspace" help="Shown to your customers and on outbound emails.">
+          <Field label="Workspace name" htmlFor="signup-workspace">
             <input
               id="signup-workspace"
               name="workspaceName"
@@ -147,7 +147,7 @@ export function SignupForm({ turnstileSiteKey, billing, source, expired }: {
             />
           </Field>
 
-          <Field label="Your work email" htmlFor="signup-email" help="We'll send a confirmation link here. You sign in with it via magic link.">
+          <Field label="Your work email" htmlFor="signup-email">
             <input
               ref={emailInput}
               id="signup-email"

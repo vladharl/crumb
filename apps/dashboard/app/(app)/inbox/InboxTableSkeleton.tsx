@@ -42,7 +42,7 @@ export function InboxTableSkeleton() {
             <input
               className="input search"
               aria-label="Search feedback, comments, and people"
-              placeholder="Search everything: titles, comments, people…"
+              placeholder="Search"
               disabled
               style={{ border: 0, padding: 0, background: "transparent" }}
             />

@@ -30,9 +30,6 @@ export async function AccountChannelsTile({ accountId }: { accountId: string }) 
     <Card>
       <CardHead title="Customer notifications" />
       <div className="card-body col gap-3">
-        <p className="text-xs muted" style={{ margin: 0, lineHeight: 1.55 }}>
-          Post replies, status changes, and roadmap updates to this customer's own Slack or Teams channel (in addition to email). Paste a channel incoming-webhook URL.
-        </p>
         <AccountChannelsForm
           accountId={accountId}
           canWrite={canWrite}

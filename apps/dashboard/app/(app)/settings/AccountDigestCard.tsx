@@ -25,7 +25,7 @@ export function AccountDigestCard({ initial, initialNewsOnly, isAdmin }: { initi
       <CardHead title="Account digests" after={<Pill>{cadence === "off" ? "Off" : cadence === "weekly" ? "Weekly" : "Monthly"}</Pill>} />
       <div className="card-body col gap-3">
         <p className="text-sm muted" style={{ margin: 0, maxWidth: "62ch" }}>
-          Email each customer account a recap of its requests: what shipped, what&apos;s in progress and what&apos;s planned. It goes to the people who sent feedback through the widget, lists only their widget requests, and skips accounts with nothing to report. Each email has an unsubscribe link.
+          Emails customers a recap of their requests. Skips accounts with no news.
         </p>
         {isAdmin ? (
           <>
@@ -42,7 +42,7 @@ export function AccountDigestCard({ initial, initialNewsOnly, isAdmin }: { initi
             </div>
             <label className="row gap-2 center text-sm" style={{ cursor: "pointer" }}>
               <input type="checkbox" checked={newsOnly} disabled={pending} onChange={e => save(cadence, e.target.checked)} />
-              Only when there&apos;s news: skip an account none of whose requests changed status during the period
+              Only when there&apos;s news
             </label>
           </>
         ) : (

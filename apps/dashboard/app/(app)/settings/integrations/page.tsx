@@ -262,9 +262,6 @@ export default async function IntegrationsPage({
                 )}.
               </p>
               {!integrationsEntitled && <PausedNote>threads can&apos;t create Linear issues</PausedNote>}
-              <p className="text-xs muted note">
-                The status customers see stays the one you set in Crumb. The issue&apos;s status in Linear shows beside it in the thread, for reference.
-              </p>
               {/* Cloud's Linear app carries the webhook; self-host adds its own,
                   which only an admin (who runs the server) can. */}
               {!cloud && isAdmin && (
@@ -295,9 +292,6 @@ export default async function IntegrationsPage({
           ) : (
             <>
               {notice("linear")}
-              <p className="text-sm muted note">
-                Create Linear issues from feedback and see their status back in Crumb. On Cloud plans with AI, Crumb drafts the title and description in your team&apos;s voice.
-              </p>
               <ConnectNote name="Linear" provider="linear" canInstall={linearCanInstall} isAdmin={isAdmin} cloud={cloud} origin={origin} />
               <div className="row gap-2">
                 {isAdmin && linearCanInstall && integrationsEntitled
@@ -348,9 +342,6 @@ export default async function IntegrationsPage({
                 )}.
               </p>
               {!integrationsEntitled && <PausedNote>threads can&apos;t create Jira issues</PausedNote>}
-              <p className="text-xs muted note">
-                The status customers see stays the one you set in Crumb. The issue&apos;s status in Jira shows beside it in the thread, for reference.
-              </p>
               {/* Its remedy (reconnect) and its "still works" need the plan. */}
               {cloud && !jiraStatusSync && integrationsEntitled && (
                 <p className="text-xs note" style={{ color: "var(--err-text)" }}>
@@ -387,7 +378,7 @@ export default async function IntegrationsPage({
             <>
               {notice("jira")}
               <p className="text-sm muted note">
-                Create Jira issues from feedback and see their status back in Crumb. Works with Jira Cloud, not Jira Server or Data Center.
+                Jira Cloud only.
               </p>
               <ConnectNote name="Jira" provider="jira" canInstall={jiraCanInstall} isAdmin={isAdmin} cloud={cloud} origin={origin} />
               <div className="row gap-2">
@@ -425,8 +416,8 @@ export default async function IntegrationsPage({
               {!integrationsEntitled && <PausedNote>threads can&apos;t create GitHub issues</PausedNote>}
               <p className="text-xs muted note">
                 {ws.githubDefaultRepo
-                  ? "New issues start in this repo. On Cloud plans with AI, ticket drafts for Linear and Jira and Slack request sizing also read its README and file layout."
-                  : "Choose a default repository. New issues start there, and AI drafts and Slack sizing (Cloud) read its README and file layout."}
+                  ? "New issues start in this repo."
+                  : "Choose a default repository."}
               </p>
               {isAdmin
                 ? (
@@ -440,9 +431,6 @@ export default async function IntegrationsPage({
           ) : (
             <>
               {notice("github")}
-              <p className="text-sm muted note">
-                Create GitHub issues from feedback and see their status back in Crumb. On Cloud plans with AI, ticket drafts for any tracker and Slack request sizing also read your repo&apos;s README and file layout.
-              </p>
               <ConnectNote name="GitHub" provider="github" canInstall={githubCanInstall} isAdmin={isAdmin} cloud={cloud} origin={origin} />
               <div className="row gap-2">
                 {isAdmin && githubCanInstall && integrationsEntitled
@@ -476,8 +464,8 @@ export default async function IntegrationsPage({
               </p>
               <p className="text-xs muted note">
                 {hubspotArrField
-                  ? <>Companies sync into Accounts, with ARR from the <span className="mono">{hubspotArrField}</span> property. Manually set ARR is never overwritten.</>
-                  : <>Companies sync into Accounts by name. To sync ARR too, an admin picks the property that holds what each company pays you (Annual revenue is the company&apos;s own revenue, so it&apos;s never assumed).</>}
+                  ? <>ARR from <span className="mono">{hubspotArrField}</span>. Manual ARR is never overwritten.</>
+                  : <>Pick the property that holds what each company pays you to sync ARR.</>}
               </p>
               <div className="row gap-3 center" style={{ flexWrap: "wrap" }}>
                 <SyncCrmButton provider="hubspot" />
@@ -491,7 +479,7 @@ export default async function IntegrationsPage({
             <>
               {notice("hubspot")}
               <p className="text-sm muted note">
-                Sync your HubSpot companies and their ARR into Accounts, so ranking by revenue uses live figures instead of hand-entered ones. Crumb only reads from HubSpot.
+                Read-only. Syncs companies and ARR into Accounts.
               </p>
               <ConnectNote name="HubSpot" provider="hubspot" canInstall={hubspotCanInstall} isAdmin={isAdmin} cloud={cloud} origin={origin} />
               <div className="row gap-2">
@@ -524,8 +512,8 @@ export default async function IntegrationsPage({
               </p>
               <p className="text-xs muted note">
                 {salesforceArrField
-                  ? <>Accounts sync by name, with ARR from the <span className="mono">{salesforceArrField}</span> field. Manually set ARR is never overwritten.</>
-                  : <>Accounts sync by name. To sync ARR too, an admin picks the field that holds what each account pays you (Annual Revenue is the account&apos;s own revenue, so it&apos;s never assumed).</>}
+                  ? <>ARR from <span className="mono">{salesforceArrField}</span>. Manual ARR is never overwritten.</>
+                  : <>Pick the field that holds what each account pays you to sync ARR.</>}
               </p>
               <div className="row gap-3 center" style={{ flexWrap: "wrap" }}>
                 <SyncCrmButton provider="salesforce" />
@@ -539,7 +527,7 @@ export default async function IntegrationsPage({
             <>
               {notice("salesforce")}
               <p className="text-sm muted note">
-                Sync your Salesforce accounts and their ARR into Accounts, so ranking by revenue uses live figures instead of hand-entered ones. Crumb only reads from Salesforce.
+                Read-only. Syncs accounts and ARR into Accounts.
               </p>
               <ConnectNote name="Salesforce" provider="salesforce" canInstall={salesforceCanInstall} isAdmin={isAdmin} cloud={cloud} origin={origin} />
               <div className="row gap-2">
@@ -571,7 +559,7 @@ export default async function IntegrationsPage({
               </p>
               {integrationsEntitled ? (
                 <p className="text-xs muted note">
-                  Teammates who choose <em>Slack</em> in <a href="/settings/notifications" style={{ color: "var(--ink)" }}>their notification settings</a> get their alerts (customer replies, mentions, assignments, new feedback) as DMs instead of email. Crumb finds each teammate in Slack by their email address, and emails them when it can&apos;t. Teammates whose Slack email matches their Crumb account can type <span className="mono">/crumb</span> to capture feedback for a customer.
+                  Teammates who pick Slack in <a href="/settings/notifications" style={{ color: "var(--ink)" }}>notifications</a> get alerts as DMs. Type <span className="mono">/crumb</span> in Slack to capture feedback.
                 </p>
               ) : (
                 <PausedNote><span className="mono">/crumb</span> doesn&apos;t work and alerts go by email instead of Slack DMs</PausedNote>
@@ -583,9 +571,6 @@ export default async function IntegrationsPage({
           ) : (
             <>
               {notice("slack")}
-              <p className="text-sm muted note">
-                Send your team&apos;s Crumb alerts as Slack DMs, to each teammate who chooses Slack in their notification settings. Capture feedback for a customer with <span className="mono">/crumb</span>, and on Cloud&apos;s Team and Growth plans, @mention Crumb on a message to size the request. Customers can get their own updates in Slack too: their account admin connects a channel from the widget.
-              </p>
               <ConnectNote name="Slack" provider="slack" canInstall={slackCanInstall} isAdmin={isAdmin} cloud={cloud} origin={origin} />
               <div className="row gap-2">
                 {isAdmin && slackCanInstall && integrationsEntitled
@@ -605,7 +590,7 @@ export default async function IntegrationsPage({
         />
         <div className="card-body col gap-3">
           <p className="text-sm muted note">
-            Post new feedback, customer replies, and status changes to a Teams channel. In Teams, add a <strong style={{ fontWeight: 500 }}>Workflows</strong> → "When a Teams webhook request is received" flow and paste its URL here. No app install required.
+            In Teams, add a <strong style={{ fontWeight: 500 }}>Workflows</strong> → "When a Teams webhook request is received" flow and paste its URL here.
           </p>
           {teamsConnected ? (
             <>
@@ -635,20 +620,23 @@ export default async function IntegrationsPage({
           }
         />
         <div className="card-body col gap-3">
-          <p className="text-sm muted note">
-            When a customer opts in from the widget, their feedback arrives with a video-like replay of their session so you can see what they were doing, no more guessing what "the page broke" means.
-          </p>
-          <p className="text-xs muted" style={{ margin: 0, lineHeight: 1.55, maxWidth: "62ch" }}>
+          <details>
+          <summary className="text-xs" style={{ cursor: "pointer", color: "var(--ink)" }}>What&apos;s recorded</summary>
+          <p className="text-xs muted" style={{ margin: "8px 0 0", lineHeight: 1.55, maxWidth: "62ch" }}>
             <strong style={{ fontWeight: 500 }}>When:</strong> while this is on, the widget keeps the last 2 minutes of each identified visitor's session in their browser's memory, from page load. Nothing is sent or stored until they tick "Record my session"; then those minutes go along, so the replay shows what happened before they opened the form. Unticking stops it and drops what was in memory.{" "}
             <strong style={{ fontWeight: 500 }}>What's recorded:</strong> the page as the customer sees it, their clicks and scrolling, and each network request's method, URL, status and timing, with secret-looking query values (tokens, passwords, keys) redacted. Request and response bodies are left out unless your embed sets <span className="mono">data-record-network-bodies="true"</span>; then they're kept, with secret-looking form, query and JSON values redacted. Text typed into form fields, password and email fields included, is masked; rich-text editors and hidden inputs record as-is unless you mark them (below). Sessions cap at 10 MB / 5,000 events / 30 minutes and {replayRetentionDays > 0 ? `are deleted after ${replayRetentionDays} days by the cleanup job` : "are kept indefinitely"}.
           </p>
+          <p className="text-xs muted" style={{ margin: "8px 0 0", lineHeight: 1.55, maxWidth: "62ch" }}>
+            <strong style={{ fontWeight: 500 }}>Heads up:</strong> if your site uses a strict Content-Security-Policy (<span className="mono">script-src 'self'</span>), the recorder bundle won't load. Allow this dashboard's origin in <span className="mono">script-src</span>. To opt out specific UI from recording, add <span className="mono">class="crumb-block"</span> (skip the whole subtree) or <span className="mono">class="crumb-mask"</span> (mask text).
+          </p>
+          </details>
           {sessionRecordEntitled ? (
             <div className="row gap-3 center">
               <SessionRecordToggle enabled={ws.sessionRecordEnabled} disabled={!isAdmin} />
               <span className="text-sm">
                 {ws.sessionRecordEnabled
-                  ? "On. Customers can send a recording of their session with their feedback."
-                  : "Off. The widget doesn't load the recorder."}
+                  ? "On"
+                  : "Off"}
               </span>
             </div>
           ) : cloud ? (
@@ -661,9 +649,6 @@ export default async function IntegrationsPage({
           {!isAdmin && sessionRecordEntitled && (
             <p className="text-xs muted" style={{ margin: 0 }}>Only workspace admins can change this setting.</p>
           )}
-          <p className="text-xs muted" style={{ margin: 0, lineHeight: 1.55, maxWidth: "62ch" }}>
-            <strong style={{ fontWeight: 500 }}>Heads up:</strong> if your site uses a strict Content-Security-Policy (<span className="mono">script-src 'self'</span>), the recorder bundle won't load. Allow this dashboard's origin in <span className="mono">script-src</span>. To opt out specific UI from recording, add <span className="mono">class="crumb-block"</span> (skip the whole subtree) or <span className="mono">class="crumb-mask"</span> (mask text).
-          </p>
         </div>
       </Card>
 

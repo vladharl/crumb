@@ -27,7 +27,6 @@ export default async function AskPage() {
       <PageHead
         crumb="Ask"
         title="Ask your feedback"
-        lede="Ask questions in plain language and get answers grounded in your feedback, with citations."
         actions={<Pill ring>{aiEnabled ? "AI" : "Cloud"}</Pill>}
       />
 
@@ -43,7 +42,7 @@ export default async function AskPage() {
         <Card>
           <div className="card-body col gap-2">
             <p className="text-sm note">
-              Ask your feedback runs on Crumb Cloud (it needs the managed AI + embeddings stack). It's not available on self-host builds.
+              Ask is available on Crumb Cloud only.
             </p>
           </div>
         </Card>

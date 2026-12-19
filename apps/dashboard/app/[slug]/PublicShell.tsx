@@ -38,7 +38,7 @@ export function PublicShell({ ws, page, title, lede, width, children }: {
   ws: PublicWs;
   page: PageKey;
   title: string;
-  lede: string;
+  lede?: string;
   width: number;
   children: ReactNode;
 }) {
@@ -62,7 +62,7 @@ export function PublicShell({ ws, page, title, lede, width, children }: {
           </div>
           <div className="col gap-2">
             <h1 style={{ fontSize: "var(--fs-3xl)", lineHeight: 1.1 }}>{title}</h1>
-            <p className="text-md muted note">{lede}</p>
+            {lede && <p className="text-md muted note">{lede}</p>}
           </div>
         </header>
         {children}

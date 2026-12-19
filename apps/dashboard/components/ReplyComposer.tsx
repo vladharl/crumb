@@ -701,7 +701,7 @@ export function ReplyComposer({
           ref={taRef}
           className="input"
           rows={3}
-          placeholder={isNote ? "Write an internal note. Type @ to mention a teammate." : `Write a reply to ${first}.`}
+          placeholder={isNote ? "Internal note. @ to mention" : `Reply to ${first}`}
           value={draft}
           onChange={onDraftInput}
           onKeyDown={onComposerKeyDown}

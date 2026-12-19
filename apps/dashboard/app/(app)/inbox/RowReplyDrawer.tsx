@@ -230,7 +230,7 @@ export function RowReplyDrawer({
             {messages.map((m, i) => <ConvoMessage key={m.id} m={m} accountName={row.accountName} i={i} />)}
             {atCap && (
               <Link href={`/thread/${row.shortId}`} className="rd-link" style={{ alignSelf: "flex-start" }}>
-                Showing the latest 5. Open the thread for the full trail
+                Open the full thread
               </Link>
             )}
           </>

@@ -43,7 +43,6 @@ export function CaptureTriage({ captures, accounts, canWrite }: { captures: Capt
     <Card>
       <CardHead
         title={`Needs triage · ${captures.length}`}
-        after={<span className="text-xs muted">Forwarded from email, Slack, or the extension. Map each to a customer.</span>}
       />
       <div>
         {captures.map(c => (
@@ -169,7 +168,7 @@ function CaptureRowInline({ capture, accounts, canWrite }: { capture: CaptureRow
               />
               {noAccount && (
                 <span className="text-2xs" style={{ color: "var(--err-text)" }}>
-                  Unknown customer. Map it to a customer to continue.
+                  Unknown customer
                 </span>
               )}
             </div>
