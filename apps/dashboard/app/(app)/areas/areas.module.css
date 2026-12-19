@@ -1,0 +1,94 @@
+/* Product areas: five experimental views over the same rollup. */
+
+.withDetail { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
+@media (max-width: 1100px) { .withDetail { grid-template-columns: 1fr; } }
+.stage { min-width: 0; }
+
+/* Coverage tones, shared by every view. */
+.gap     { --tone: var(--rust);  --tone-soft: var(--rust-soft);  --tone-deep: var(--rust-deep); }
+.partial { --tone: var(--amber); --tone-soft: var(--amber-soft); --tone-deep: var(--amber-deep); }
+.covered { --tone: var(--ember); --tone-soft: var(--ember-soft); --tone-deep: var(--ember-deep); }
+.quiet   { --tone: var(--warm-gray); --tone-soft: var(--cream-2); --tone-deep: var(--mute); }
+
+.nodeName { font-weight: 600; font-size: var(--fs-md); color: var(--text); }
+.leafName { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+.gapText  { color: var(--rust-deep); font-weight: 600; }
+
+/* 1. Tree: a sideways org chart. Root on top, one branch per area down a
+   spine, the area's initiatives fanning out to the right. */
+.tree { padding: 4px 0 12px; }
+.treeRoot {
+  display: inline-flex; flex-direction: column; gap: 2px; padding: 10px 18px;
+  background: var(--text); color: var(--surface); border-radius: var(--r-lg);
+}
+.treeRoot :global(.muted) { color: rgba(255, 255, 255, 0.7); }
+.treeRow { display: flex; flex-direction: column; gap: 10px; margin-left: 28px; padding: 14px 0 0 24px; border-left: 1px solid var(--hair-strong); }
+.treeBranch { position: relative; display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 0 24px; align-items: center; }
+.treeBranch::before { content: ""; position: absolute; left: -24px; top: 50%; width: 24px; border-top: 1px solid var(--hair-strong); }
+.treeBranch:last-child::after { content: ""; position: absolute; left: -25px; top: calc(50% + 1px); bottom: -2px; border-left: 3px solid var(--bg); }
+.treeNode {
+  position: relative; display: flex; flex-direction: column; gap: 4px; padding: 10px 12px;
+  background: var(--surface); border: 1px solid var(--hair); border-left: 3px solid var(--tone);
+  border-radius: var(--r-sm); text-decoration: none; color: inherit;
+}
+.treeNode::after { content: ""; position: absolute; right: -25px; top: 50%; width: 24px; border-top: 1px solid var(--hair-strong); }
+.treeNode:hover, .treeNode[aria-current] { border-color: var(--tone); box-shadow: 0 0 0 3px var(--tone-soft); }
+.coverBar { height: 4px; border-radius: 2px; background: var(--brown-06); overflow: hidden; }
+.coverBar > span { display: block; height: 100%; background: var(--tone); }
+.treeLeaves { list-style: none; margin: 0; padding: 6px 0 6px 10px; display: flex; flex-wrap: wrap; gap: 6px; border-left: 1px solid var(--hair-strong); }
+.treeLeaves .leaf { background: var(--surface); border: 1px solid var(--hair); }
+.leaf { display: flex; align-items: center; gap: 6px; font-size: var(--fs-sm); color: var(--text-2); text-decoration: none; padding: 4px 10px 4px 4px; border-radius: 999px; max-width: 100%; }
+.leaf:hover { background: var(--hover); color: var(--text); }
+.leafGap { color: var(--rust-deep); border-color: var(--rust-soft) !important; background: var(--rust-soft) !important; }
+
+/* 2. Matrix + 5. Pulse tables */
+.matrixWrap { overflow-x: auto; }
+.matrix, .pulse { width: 100%; border-collapse: collapse; font-size: var(--fs-body); }
+.matrix th, .matrix td, .pulse th, .pulse td { padding: 8px 12px; border-bottom: 1px solid var(--hair); text-align: left; }
+.matrix thead th, .pulse thead th { font-size: var(--fs-xs); font-weight: 500; color: var(--mute); }
+.matrix tbody th a, .pulse tbody th a { font-weight: 600; color: var(--text); text-decoration: none; }
+.matrix tr[aria-current] th, .pulse tr[aria-current] th { box-shadow: inset 3px 0 0 var(--accent); }
+.matrix td { padding: 3px; width: 15%; }
+.cell {
+  display: flex; flex-direction: column; padding: 6px 10px; border-radius: var(--r-sm); text-decoration: none; color: var(--text);
+  background: color-mix(in srgb, var(--cell) calc(var(--heat) * 100%), transparent);
+}
+.cell strong { font-size: var(--fs-md); }
+.cell span { font-size: var(--fs-xs); color: var(--mute); }
+.cell_unplanned { --cell: var(--rust-soft); }
+.cell_later, .cell_next { --cell: var(--ember-soft); }
+.cell_now { --cell: color-mix(in srgb, var(--ember) 30%, white); }
+.cell_shipped { --cell: var(--green-soft); }
+.num { text-align: right !important; font-variant-numeric: tabular-nums; }
+.newBadge { margin-left: 6px; font-size: var(--fs-2xs); color: var(--accent-deep); font-weight: 600; }
+
+/* 3. Gaps */
+.gaps { display: block; height: auto; }
+.gapAxis { stroke: var(--hair-strong); }
+.gapZone { fill: var(--rust-soft); opacity: 0.6; }
+.gapZoneLabel { font-size: 12px; font-weight: 600; fill: var(--rust-deep); }
+.gapCorner { font-size: 11px; fill: var(--mute); }
+.gapTick { font-size: 11px; fill: var(--mute); }
+.bubble { fill-opacity: 0.85; fill: var(--tone-soft); stroke: var(--tone); stroke-width: 1.5; }
+.bubble[data-picked] { stroke-width: 3; }
+.bubbleLabel { font-size: 12px; font-weight: 600; fill: var(--text); pointer-events: none; }
+
+/* 4. Tiles */
+.tiles { position: relative; width: 100%; }
+.tile {
+  position: absolute; box-sizing: border-box; border: 2px solid var(--bg); border-radius: var(--r-sm);
+  background: var(--tone-soft); overflow: hidden; text-decoration: none; color: var(--text);
+}
+.tile:hover, .tile[aria-current] { outline: 2px solid var(--tone); outline-offset: -2px; }
+.tileFill { position: absolute; left: 0; right: 0; bottom: 0; background: color-mix(in srgb, var(--tone) 12%, transparent); border-top: 1px dashed color-mix(in srgb, var(--tone) 45%, transparent); }
+.tileText { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; color: var(--tone-deep); }
+.tileText .nodeName { color: var(--text); }
+
+/* Detail */
+.detail { position: sticky; top: 16px; }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0; }
+.stats dt { font-size: var(--fs-2xs); color: var(--mute); }
+.stats dd { margin: 0; font-weight: 600; font-size: var(--fs-md); }
+.detailRow { display: flex; align-items: center; gap: 8px; font-size: var(--fs-sm); color: var(--text); text-decoration: none; padding: 4px 6px; margin: 0 -6px; border-radius: var(--r-sm); }
+.detailRow:hover { background: var(--hover); }
+.detailAsk { flex-direction: column; align-items: flex-start; gap: 2px; }

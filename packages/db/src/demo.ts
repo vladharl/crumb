@@ -9,7 +9,7 @@ import { eq } from "drizzle-orm";
 import { db } from "./client";
 import {
   workspaces, workspaceUsers, accounts, accountUsers, items, replies, initiatives,
-  statusEvents, changelogEntries, roadmapFollows, notificationPreferences,
+  statusEvents, changelogEntries, roadmapFollows, notificationPreferences, tags, itemTags,
 } from "./schema";
 
 export const DEMO_NAME = "Googol";
@@ -167,6 +167,24 @@ export async function seedDemo(slug: string): Promise<string> {
     ["Meet recording missing from Drive", "bug", "declined", "Jonah Park", 50, null, "KM",
       "Recorded a Meet call and the file never showed up in Drive.",
       [["v:KM", "This was a recording made by a guest account, which saves to the guest's own Drive. We won't change that because of data ownership rules. Sorry it wasn't clearer.", 2]]],
+    // Asks with no initiative yet, so the product area map has real gaps.
+    ["Threaded replies in Chat spaces", "idea", "open", "Erin Walsh", 10, null, null,
+      "Dispatch runs in one busy Chat space. Without threads, a driver's question is gone in minutes."],
+    ["Chat messages arrive late on Android", "bug", "review", "Diego Ruiz", 4, null, "KM",
+      "Drivers see messages 5 to 10 minutes late when the app is in the background."],
+    ["Read receipts in Chat for urgent messages", "idea", "open", "Dr. Amara Obi", 7, null, null,
+      "Ward leads need to know a handover message was read, not only delivered."],
+    ["Mail search misses words inside attachments", "bug", "open", "Ben Fischer", 3, null, null,
+      "Searching for a policy number finds nothing when it is only in the attached PDF."],
+  ];
+  // Each request's product area, by title prefix. Areas are tags.
+  const AREA_BY_INI: Record<string, string> = {
+    undo: "Mail", pageless: "Docs", captions: "Meet", storage: "Drive", ev: "Maps",
+    focus: "Calendar", audit: "Admin console", xlookup: "Sheets", photos: "Photos",
+  };
+  const AREA_BY_TITLE: Array<[RegExp, string]> = [
+    [/^Calendar /, "Calendar"], [/^Bulk change owner/, "Drive"], [/^Dark mode/, "Docs"],
+    [/^Meet recording/, "Meet"], [/Chat/, "Chat"], [/^Mail search/, "Mail"],
   ];
 
   const itemRows: Array<typeof items.$inferSelect> = [];
@@ -208,6 +226,15 @@ export async function seedDemo(slug: string): Promise<string> {
       ],
     } }).where(eq(items.id, calBug.id));
   }
+
+  const areaNames = [...new Set([...Object.values(AREA_BY_INI), ...AREA_BY_TITLE.map(([, a]) => a)])];
+  const tagRows = await db.insert(tags).values(areaNames.map((name) => ({ workspaceId: ws.id, name }))).returning();
+  const tagId = Object.fromEntries(tagRows.map((t) => [t.name, t.id]));
+  const itemTagRows = seeds.flatMap(([title, , , , , iniKey], i) => {
+    const area = iniKey ? AREA_BY_INI[iniKey] : AREA_BY_TITLE.find(([re]) => re.test(title))?.[1];
+    return area ? [{ itemId: itemRows[i]!.id, tagId: tagId[area]!, source: "human" }] : [];
+  });
+  await db.insert(itemTags).values(itemTagRows);
 
   await db.update(workspaces).set({ nextItemSeq: seeds.length + 101 }).where(eq(workspaces.id, ws.id));
 
