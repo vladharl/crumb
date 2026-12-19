@@ -77,7 +77,7 @@ export default async function SettingsTeamPage() {
             // Not a link, so not dressed as one: no pointer, no hover wash
             // (.list-row's defaults are for clickable rows; inline beats :hover).
             <div key={m.id} className="list-row" style={{ gridTemplateColumns: "1.4fr 1fr 130px 120px 1.2fr", cursor: "default", background: "transparent" }}>
-              <div className="row gap-3 center">
+              <div className="row gap-3 center stack-full">
                 <Avatar>{m.initials}</Avatar>
                 <div className="col">
                   <span className="fw-med">{m.name}{isMe ? <span className="text-xs muted" style={{ marginLeft: 6 }}>you</span> : null}</span>

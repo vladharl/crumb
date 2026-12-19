@@ -125,7 +125,7 @@ export async function InitiativeHeaderTile({ id }: { id: string }) {
               {total} {total === 1 ? "item" : "items"} grouped here.
             </div>
           </div>
-          <div className="row gap-6" style={{ alignItems: "flex-end", flexWrap: "wrap" }}>
+          <div className="row gap-6 hero-stats" style={{ alignItems: "flex-end", flexWrap: "wrap" }}>
             {[
               // statusMix buckets: two statuses each, named as the account sidebar names them.
               [String(stats.open),     "Open / In review"],

@@ -13,7 +13,7 @@ export default function Loading() {
         </div>
         {Array.from({ length: 4 }).map((_, i) => (
           <div key={i} className="list-row" style={{ gridTemplateColumns: GRID, cursor: "default", background: "transparent" }}>
-            <div className="row gap-3 center">
+            <div className="row gap-3 center stack-full">
               <SkeletonCircle size={30} />
               <div className="col gap-1 grow">
                 <SkeletonLine width="60%" />

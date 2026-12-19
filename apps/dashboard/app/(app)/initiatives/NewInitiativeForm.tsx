@@ -71,7 +71,7 @@ export function NewInitiativeForm({ disabled }: { disabled?: boolean }) {
 
   return (
     <div
-      className="col gap-3"
+      className="col gap-3 phone-full"
       style={{
         background: "var(--cream)",
         border: "1px solid var(--line)",
