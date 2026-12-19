@@ -260,13 +260,6 @@
       "when": 1797212450157,
       "tag": "0036_account_digest_news_only",
       "breakpoints": true
-    },
-    {
-      "idx": 37,
-      "version": "7",
-      "when": 1797691764549,
-      "tag": "0037_reverse_trial",
-      "breakpoints": true
     }
   ]
 }
