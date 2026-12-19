@@ -1,1 +1,0 @@
-ALTER TABLE "workspaces" ADD COLUMN "program_grant" text;
