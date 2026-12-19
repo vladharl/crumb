@@ -2940,7 +2940,8 @@ button.kpi-tile:focus-visible { outline: 2px solid var(--focus-ring); outline-of
    the direction of travel leads (fast) and the back edge catches up
    (slower), so the pill stretches and settles. Without data-glide the
    per-item fill above still marks the selection. */
-.seg, .topnav { position: relative; isolation: isolate; }
+.seg { position: relative; }
+.topnav { position: relative; isolation: isolate; }
 .seg[data-glide]::before,
 .topnav[data-glide]::before {
   content: "";
@@ -2957,16 +2958,26 @@ button.kpi-tile:focus-visible { outline: 2px solid var(--focus-ring); outline-of
   background: var(--accent-soft);
   border-radius: var(--r-sm);
 }
+/* The .seg pill sits above the labels and inverts what it covers: the
+   paper turns ink and dark text turns light. So every label reads at every
+   frame of a glide, including the ones the pill passes over, with no color
+   swap to time. White over the cream paper gives a near-ink pill. */
+.seg[data-glide]::before {
+  z-index: 1;
+  background: #fff;
+  mix-blend-mode: difference;
+}
 /* Moving right: the right edge leads. Moving left: the left edge leads. */
 .seg[data-glide-dir="right"]::before,
 .topnav[data-glide-dir="right"]::before { transition-duration: 380ms, 200ms; }
 .seg[data-glide-dir="left"]::before,
 .topnav[data-glide-dir="left"]::before { transition-duration: 200ms, 380ms; }
-/* The pill now carries the fill, so the chosen item goes clear. */
+/* The pill now carries the fill, so the chosen item goes clear. In a .seg
+   its label stays dark, and the pill's inversion turns it light. */
 .seg[data-glide] > button[aria-selected="true"],
 .seg[data-glide] > button[aria-pressed="true"],
 .seg[data-glide] > button[aria-checked="true"],
-.seg[data-glide] > a[aria-current="page"],
+.seg[data-glide] > a[aria-current="page"] { background: transparent; color: var(--text); }
 .topnav[data-glide] > .topnav-item[aria-current="page"] { background: transparent; }
 
 /* Toggle squash. Pressing stretches the knob toward where it will go;
@@ -3021,6 +3032,9 @@ button.kpi-tile:focus-visible { outline: 2px solid var(--focus-ring); outline-of
   background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--accent) 28%, transparent), transparent);
   animation: btn-busy 1.1s var(--ease-out-quart) infinite;
 }
+/* A ghost button has no edge of its own, so a busy one gets a light fill
+   for the band to run inside. */
+.btn.ghost[aria-busy="true"] { background: var(--hover); }
 .btn.primary[aria-busy="true"]::after {
   background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
 }
