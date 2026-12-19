@@ -86,6 +86,10 @@ export const workspaces = pgTable("workspaces", {
   // changed status during the period.
   accountDigest: varchar("account_digest", { length: 8 }),
   accountDigestNewsOnly: boolean("account_digest_news_only").notNull().default(true),
+  // Insights: the team's first-reply target in hours (the "answered within"
+  // share), and when the last spike alert went out (at most one a week).
+  firstReplyTargetHours: integer("first_reply_target_hours").notNull().default(24),
+  insightAlertAt: timestamp("insight_alert_at", { withTimezone: true }),
   nextItemSeq: integer("next_item_seq").notNull().default(1),
   // HS256 secret used to verify widget identity JWTs. 64 hex chars = 32 bytes.
   signingSecret: text("signing_secret").notNull().default(sql`encode(gen_random_bytes(32), 'hex')`),
@@ -243,6 +247,9 @@ export const notificationPreferences = pgTable("notification_preferences", {
   clusterSuggestionsRealtime: boolean("cluster_suggestions_realtime").notNull().default(false),
   // Assignment alerts: tell this user right away when an item is assigned to them.
   assignedRealtime:          boolean("assigned_realtime").notNull().default(true),
+  // Insights spike alerts ("bugs from Enterprise up 3x this week"). Sent only
+  // when something changed, at most once a week per workspace.
+  insightAlertsRealtime:     boolean("insight_alerts_realtime").notNull().default(true),
   delivery:                  varchar("delivery", { length: 16 }).notNull().default("email"), // email | slack | none
   // Digest watermark: when this user's last digest went out, so a user gets at
   // most one digest per period even if the sweep runs twice. NULL = never sent.
@@ -263,6 +270,22 @@ export const inboxViews = pgTable("inbox_views", {
 }));
 
 export type InboxView = typeof inboxViews.$inferSelect;
+
+// A saved Insights view. `query` holds the Insights URL's search params.
+// `shared` shows it to the whole team; otherwise only its owner sees it.
+export const insightViews = pgTable("insight_views", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  workspaceUserId: uuid("workspace_user_id").notNull().references(() => workspaceUsers.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  query: text("query").notNull(),
+  shared: boolean("shared").notNull().default(false),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  byWs: index("insight_views_workspace_idx").on(t.workspaceId),
+}));
+
+export type InsightView = typeof insightViews.$inferSelect;
 
 // ─── accounts (customer side) ────────────────────────────────
 export const accounts = pgTable("accounts", {

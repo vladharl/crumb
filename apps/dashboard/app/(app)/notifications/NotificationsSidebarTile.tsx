@@ -21,6 +21,7 @@ async function loadPreferences(user: Pick<WorkspaceUser, "id" | "role">): Promis
       assignedRealtime: true,
       replyRealtime: true,
       mentionRealtime: true,
+      insightAlertsRealtime: true,
       delivery: "email",
       lastDigestAt: null,
     };
@@ -31,6 +32,7 @@ async function loadPreferences(user: Pick<WorkspaceUser, "id" | "role">): Promis
     assignedRealtime: row.assignedRealtime,
     replyRealtime: row.replyRealtime,
     mentionRealtime: row.mentionRealtime,
+    insightAlertsRealtime: row.insightAlertsRealtime,
     delivery: (row.delivery as PrefsState["delivery"]),
     lastDigestAt: row.lastDigestAt,
   };

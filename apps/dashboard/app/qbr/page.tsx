@@ -9,6 +9,8 @@ import { formatArr } from "@/lib/priority";
 import { formatDate } from "@/lib/timefmt";
 import { qbrActivity } from "./activity";
 import { PrintButton } from "./PrintButton";
+import { AccountQbr } from "./AccountQbr";
+import { parseScope } from "@/lib/insights/scope";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "QBR" };
@@ -28,8 +30,11 @@ function humanDuration(seconds: number): string {
   return `${Math.round(h / 24)}d`;
 }
 
-export default async function QbrPage() {
-  const { workspace } = await requireSession();
+export default async function QbrPage({ searchParams }: { searchParams?: Record<string, string | string[] | undefined> }) {
+  const { workspace, user } = await requireSession();
+  // ?account= (from Insights' More menu): the review for one customer.
+  const scope = parseScope(searchParams ?? {});
+  if (scope.account) return <AccountQbr workspace={workspace} me={user.id} scope={scope} />;
   const ws = workspace.id;
   const aiEntitled = hasFeature(workspace, "ai");
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition, type ReactNode } from "react";
+import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import { Btn, Card, Ic, Pill } from "@crumb/ui";
 
@@ -27,8 +27,10 @@ function errText(code: string | undefined, status: number): string {
 // notice: this month's AI-budget banner (null under 80%). capNotice: the
 // "paused until" notice, swapped in when a question hits the cap. Both are
 // rendered by the page (they read the plan + role on the server).
-export function AskBox({ usageEnabled = false, notice, capNotice }: {
+export function AskBox({ usageEnabled = false, notice, capNotice, initialQuestion }: {
   usageEnabled?: boolean;
+  /** Asked once on arrival: Insights' "Ask about this view" links here with ?q=. */
+  initialQuestion?: string;
   notice?: ReactNode;
   capNotice?: ReactNode;
 }) {
@@ -41,6 +43,13 @@ export function AskBox({ usageEnabled = false, notice, capNotice }: {
   const [citations, setCitations] = useState<{ shortId: string; title: string }[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [asked, setAsked] = useState<string | null>(null);
+
+  const askedInitial = useRef(false);
+  useEffect(() => {
+    if (askedInitial.current || !initialQuestion?.trim()) return;
+    askedInitial.current = true;
+    ask(initialQuestion);
+  }, [initialQuestion]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function ask(question: string) {
     const trimmed = question.trim();

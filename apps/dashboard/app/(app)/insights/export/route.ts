@@ -3,20 +3,28 @@ import { db } from "@crumb/db";
 import { requireSession } from "@/lib/auth";
 import { accountRiskSignals } from "@/lib/insights/churn";
 import { loopOpenSql } from "@/lib/loop-sql";
+import type { Workspace } from "@crumb/db";
+import { parseScope } from "@/lib/insights/scope";
+import { filtersSql, inRange, GROUP_ARR, GROUP_REACH } from "@/lib/insights/scope-sql";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-function csv(v: string): string {
+// Customers write titles and account names, so a leading = + - @ (a formula
+// in a spreadsheet) gets a ' in front of it, which spreadsheets show as text.
+function csv(raw: string): string {
+  const v = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
   return /[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
 }
 
 // QBR metrics export — one row per account with feedback counts, ARR (+ source),
 // AI sentiment, and churn-risk level. Drives spreadsheet-based QBR prep. Counts
 // match the QBR report: unmerged items only, open = not closed (Set aside included).
-export async function GET() {
-  const { workspace } = await requireSession();
+export async function GET(req: Request) {
+  const { workspace, user } = await requireSession();
   const ws = workspace.id;
+  const url = new URL(req.url);
+  if (url.searchParams.get("what") === "items") return exportItems(workspace, user.id, url.searchParams);
 
   const rows = (await db.execute(sql`
     select a.id as id, a.name as name, a.arr_cents as arr_cents, a.arr_source as arr_source,
@@ -56,6 +64,35 @@ export async function GET() {
     headers: {
       "content-type": "text/csv; charset=utf-8",
       "content-disposition": `attachment; filename="${workspace.slug}-qbr-metrics.csv"`,
+    },
+  });
+}
+
+// "Export this view": one row per request in the Insights scope (filters and
+// date range on when it came in), with the ARR and accounts behind it.
+async function exportItems(workspace: Workspace, me: string, params: URLSearchParams): Promise<Response> {
+  const scope = parseScope(Object.fromEntries(params));
+  const rows = (await db.execute(sql`
+    select i.short_id, i.title, i.type, i.status, coalesce(i.source, 'native') as source, a.name as account,
+      a.arr_cents as account_arr, ${GROUP_ARR} as group_arr, ${GROUP_REACH} as reach,
+      to_char(i.created_at, 'YYYY-MM-DD') as created,
+      (select to_char(min(e.at), 'YYYY-MM-DD') from status_events e where e.item_id = i.id and e.to_status = 'shipped') as shipped,
+      (select to_char(min(r.created_at), 'YYYY-MM-DD') from replies r where r.item_id = i.id and r.workspace_user_id is not null and r.internal = false) as first_reply,
+      (select string_agg(t.name, '; ' order by t.name) from item_tags it join tags t on t.id = it.tag_id where it.item_id = i.id) as tags
+    from items i join accounts a on a.id = i.account_id
+    where ${filtersSql(workspace.id, scope, me)} and ${inRange(sql`i.created_at`, scope.range.since, scope.range.until)}
+    order by i.created_at desc limit 20000
+  `)) as unknown as Array<Record<string, string | number | null>>;
+  const cols = ["short_id", "title", "type", "status", "source", "account", "account_arr", "group_arr", "reach", "created", "first_reply", "shipped", "tags"] as const;
+  const head = "id,title,type,status,source,account,account_arr_usd,arr_behind_usd,accounts_behind,created,first_reply,shipped,tags";
+  const cell = (k: (typeof cols)[number], v: string | number | null) =>
+    k === "account_arr" || k === "group_arr" ? String(Math.round(Number(v ?? 0) / 100)) : csv(String(v ?? ""));
+  const body = [head, ...rows.map(r => cols.map(k => cell(k, r[k])).join(","))].join("\n") + "\n";
+  return new Response(body, {
+    status: 200,
+    headers: {
+      "content-type": "text/csv; charset=utf-8",
+      "content-disposition": `attachment; filename="${workspace.slug}-insights-requests.csv"`,
     },
   });
 }
