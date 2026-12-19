@@ -1,5 +1,6 @@
 "use client";
 
+import { useIsDemo, noteDemoChange } from "@/components/demo-context";
 import { useEffect, useLayoutEffect, useRef, useState, useTransition, type CSSProperties } from "react";
 import { createPortal, flushSync } from "react-dom";
 import Link from "next/link";
@@ -105,6 +106,10 @@ export function InitiativesBoard({ initial, canManage }: { initial: BoardItem[];
   const router = useRouter();
   const toast = useToast();
   const [items, setItems] = useState<BoardItem[]>(initial);
+  // The demo's viewer may drag cards between the open lanes: the board shows
+  // the move and saves nothing. Shipping stays out, since it emails people.
+  const demo = useIsDemo();
+  const canDrag = canManage || demo;
   const [error, setError] = useState<string | null>(null);
   const [, startTransition] = useTransition();
   // The ship-and-announce prompt for a card just dropped on Shipped.
@@ -250,6 +255,7 @@ export function InitiativesBoard({ initial, canManage }: { initial: BoardItem[];
 
     setError(null);
     setItems(placed(base, target, orderedIds));
+    if (!canManage) { noteDemoChange(toast.show); return; }
     if (emails && target !== null) hold(dragged, target, orderedIds);
     else save(() => reorderInitiatives(target, orderedIds));
   }
@@ -271,7 +277,7 @@ export function InitiativesBoard({ initial, canManage }: { initial: BoardItem[];
   const { drag, ghost, ghostEl, onPointerDown, onKeyDown } = useCardDrag<BoardKey>({
     root: boardRef,
     lanes: LANE_KEYS,
-    canDrop: () => canManage,
+    canDrop: lane => canManage || (demo && lane !== "shipped"),
     onDrop: dropAt,
     beforeMove: snapshot,
     say: setPlacedSay,
@@ -461,10 +467,10 @@ export function InitiativesBoard({ initial, canManage }: { initial: BoardItem[];
           </div>
         </Card>
       )}
-      {canManage && items.length > 0 && (
+      {canDrag && items.length > 0 && (
         <span className="board-drag-hint text-xs muted">
           <span className="board-hint-touch">Press and hold a card to move it. </span>
-          Moving a public card emails its followers.
+          {canManage && "Moving a public card emails its followers."}
         </span>
       )}
       <div className="board-cols" ref={boardRef}>
@@ -476,7 +482,7 @@ export function InitiativesBoard({ initial, canManage }: { initial: BoardItem[];
           // own grid (each padded as a column pads its cards, so they line up).
           // It's ordered by ship date, so its cards don't drag.
           const shipped = c.key === "shipped";
-          const movable = canManage && !shipped;
+          const movable = canDrag && !shipped;
           return (
             <div key={c.key} className="col gap-2" style={shipped ? { gridColumn: "1 / -1" } : undefined}>
               <div className="col gap-0" style={{ padding: "2px 2px 6px" }}>

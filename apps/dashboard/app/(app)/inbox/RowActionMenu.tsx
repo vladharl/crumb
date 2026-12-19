@@ -1,5 +1,6 @@
 "use client";
 
+import { useIsDemo, noteDemoChange } from "@/components/demo-context";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
@@ -185,6 +186,9 @@ export function RowActionMenu({
   const [copied, setCopied] = useState(false);
   const [pending, startTransition] = useTransition();
   const reach = emailReach([{ source, mergedCount }]);
+  // The demo's viewer may try a status: it shows on the row and isn't saved.
+  const demo = useIsDemo();
+  const canStatus = canWrite || demo;
 
   // A swipe or long press on the row opens the menu, at the pane it asks for.
   useEffect(() => {
@@ -192,7 +196,7 @@ export function RowActionMenu({
     if (!btn) return;
     const onOpen = (e: Event) => {
       const req = (e as CustomEvent<RowMenuRequest>).detail;
-      if (req.pane !== "root" && (!canWrite || merged)) return;
+      if (req.pane !== "root" && (!canStatus || merged)) return;
       setDir(0);
       if (req.pane === "reason") {
         if (req.status === status) return;
@@ -203,7 +207,7 @@ export function RowActionMenu({
     };
     btn.addEventListener(OPEN_EVENT, onOpen);
     return () => btn.removeEventListener(OPEN_EVENT, onOpen);
-  }, [canWrite, merged, status]);
+  }, [canStatus, merged, status]);
   const rootRef = useRef<HTMLDivElement>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -316,6 +320,7 @@ export function RowActionMenu({
     if (next === status) { close(); return; }
     if (REASON_REQUIRED.has(next)) { setReasonFor(next); setPane("reason"); return; }
     close();
+    if (demo) { onStatusOptimistic?.(next); noteDemoChange(toast.show); return; }
     if (mayEmail(next, reach)) {
       const label = statusLabel(next);
       btnRef.current?.focus(); // the dialog hands focus back to what had it: the ⋯ trigger
@@ -341,6 +346,7 @@ export function RowActionMenu({
   function submitReason(reason: string) {
     if (!reasonFor) return;
     const next = reasonFor;
+    if (demo) { close(); onStatusOptimistic?.(next); noteDemoChange(toast.show); return; }
     cancelWaitingMove(shortId);
     startTransition(async () => {
       const r = await bulkUpdateStatus([itemId], next, reason);
@@ -450,7 +456,7 @@ export function RowActionMenu({
               {opt({ label: "Open thread", onClick: () => router.push(`/thread/${shortId}`) })}
               {opt({ label: copied ? "Copied" : "Copy link", onClick: copyLink })}
               {canWrite && opt({ label: "Assign to…", drill: true, onClick: () => setPane("assign") })}
-              {canWrite && !merged && opt({ label: "Set status…", drill: true, onClick: () => setPane("status") })}
+              {canStatus && !merged && opt({ label: "Set status…", drill: true, onClick: () => setPane("status") })}
               {canManageInitiatives && initiatives.length > 0 &&
                 opt({ label: "Move to initiative…", drill: true, onClick: () => setPane("initiative") })}
               {onDelete && opt({ label: "Mark as spam…", onClick: () => remove("spam") })}
