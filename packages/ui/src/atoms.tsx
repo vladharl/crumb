@@ -1,5 +1,5 @@
 import { cloneElement, isValidElement, useId } from "react";
-import type { ButtonHTMLAttributes, CSSProperties, HTMLAttributes, ReactNode } from "react";
+import type { ButtonHTMLAttributes, CSSProperties, HTMLAttributes, InputHTMLAttributes, ReactNode } from "react";
 
 type CardProps = HTMLAttributes<HTMLDivElement> & { className?: string };
 export const Card = ({ children, className = "", ...rest }: CardProps) => (
@@ -55,29 +55,36 @@ export const Avatar = ({ kind = "", size = "", children, className, ...rest }: A
   <span className={`avatar ${size} ${kind} ${className || ""}`} {...rest}>{children}</span>
 );
 
-type SwitchProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onClick" | "role"> & {
+type SwitchProps = Omit<InputHTMLAttributes<HTMLInputElement>, "onClick" | "onChange" | "role" | "type" | "checked"> & {
   on?: boolean;
   onClick?: () => void;
   /** The switch's name, when no visible label is tied to it. */
   label?: string;
 };
-// role=switch with aria-checked: announced as on or off. The track is 30×16;
-// a transparent child stretches the hit area to 30×24 (WCAG 2.5.8) without
-// changing the look.
+// Marks the input as a native switch (Safari 17.4+): announced as on or off,
+// and on iPhone (iOS 18+) a tap on it gives the system haptic. Set after
+// mount, as React 18 has no `switch` prop.
+const markSwitch = (el: HTMLInputElement | null) => { if (el && !el.hasAttribute("switch")) el.setAttribute("switch", ""); };
+// A real checkbox with role=switch, so a tap is a native toggle. It is clear
+// and lies over the drawn track (the span), and reaches past it to 30×26 for
+// the hit area (WCAG 2.5.8) without changing the look.
 export const Switch = ({ on, onClick, label, disabled, className, style, ...rest }: SwitchProps) => (
-  <button
-    type="button"
-    role="switch"
-    aria-checked={!!on}
-    aria-label={label}
-    disabled={disabled}
-    className={["switch", on ? "on" : "", className].filter(Boolean).join(" ")}
-    onClick={onClick}
+  <span
+    className={["switch", on ? "on" : "", disabled ? "is-disabled" : "", className].filter(Boolean).join(" ")}
     style={{ position: "relative", ...(disabled ? { opacity: 0.55, cursor: "default" } : null), ...style }}
-    {...rest}
   >
-    <span aria-hidden="true" style={{ position: "absolute", inset: "-5px -1px" }} />
-  </button>
+    <input
+      ref={markSwitch}
+      type="checkbox"
+      role="switch"
+      className="switch-input"
+      checked={!!on}
+      aria-label={label}
+      disabled={disabled}
+      onChange={() => onClick?.()}
+      {...rest}
+    />
+  </span>
 );
 
 const LABELABLE = new Set(["input", "select", "textarea"]);

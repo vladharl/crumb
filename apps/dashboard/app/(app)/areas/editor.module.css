@@ -6,18 +6,34 @@
 .group + .group { margin-top: 6px; }
 .row {
   display: flex; align-items: center; gap: 6px; padding: 2px 6px; border-radius: var(--r-sm);
-  border-top: 2px solid transparent; transition: background 80ms;
+  border-top: 2px solid transparent;
+  transition: background 80ms, margin-top 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
-.row:hover, .row:focus-within { background: var(--hover); }
+.row:focus-within { background: var(--hover); }
+@media (hover: hover) { .row:hover { background: var(--hover); } }
 .area { padding-left: 34px; position: relative; }
 .area::before { content: ""; position: absolute; left: 22px; top: 0; bottom: 0; border-left: 1px solid var(--hair-strong); }
-.over { border-top-color: var(--accent); }
-.dragging { opacity: 0.4; }
+/* The dragged row's own place closes; its ghost rides the pointer and the
+   gap (a margin on the row it will land before) opens where it will land. */
+.dragging { max-height: 0; padding-top: 0; padding-bottom: 0; border-top-width: 0; overflow: hidden; visibility: hidden; }
+.lift {
+  position: fixed; z-index: 90; pointer-events: none; margin: 0;
+  background: var(--surface);
+  box-shadow: 0 14px 32px -14px rgba(28, 27, 34, 0.3), 0 2px 6px rgba(28, 27, 34, 0.08);
+  animation: map-lift 120ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.lift .handle, .lift .ghost { opacity: 1; }
+.settling { transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms; box-shadow: none; }
+@keyframes map-lift { from { box-shadow: none; } }
 .handle {
   cursor: grab; color: var(--mute-2); font-size: 11px; letter-spacing: -2px; width: 14px; user-select: none;
   opacity: 0; transition: opacity 80ms;
+  touch-action: none;
 }
-.row:hover .handle, .row:focus-within .handle { opacity: 1; }
+.row:focus-within .handle { opacity: 1; }
+@media (hover: hover) { .row:hover .handle { opacity: 1; } }
+/* A finger-sized hit area for the handle on touch. */
+@media (hover: none) { .handle { width: 24px; padding: 10px 0; text-align: center; } }
 .input {
   flex: 1; min-width: 0; border: 0; background: transparent; padding: 7px 4px; font: inherit; color: var(--text);
   border-radius: var(--r-sm); outline: none;
@@ -33,13 +49,14 @@
   border: 0; background: none; color: var(--mute); font-size: var(--fs-xs); padding: 4px 6px; border-radius: var(--r-sm);
   cursor: pointer; opacity: 0; transition: opacity 80ms;
 }
-.row:hover .ghost, .row:focus-within .ghost { opacity: 1; }
-.ghost:hover { background: var(--brown-10); color: var(--text); }
+.row:focus-within .ghost { opacity: 1; }
+@media (hover: hover) { .row:hover .ghost { opacity: 1; } }
+@media (hover: hover) { .ghost:hover { background: var(--brown-10); color: var(--text); } }
 .ghost:focus-visible { opacity: 1; }
 .foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px 14px; flex-wrap: wrap; }
 
 @media (hover: none) { .handle, .ghost { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .row, .handle, .ghost { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .row, .handle, .ghost, .settling { transition: none; } .lift { animation: none; } }
 
 /* Import */
 .import { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }

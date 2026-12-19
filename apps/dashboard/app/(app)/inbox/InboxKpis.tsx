@@ -1,5 +1,6 @@
 "use client";
 
+import { Roll } from "@/components/Roll";
 import { loopTurn, waitingDays, waitingSince } from "@/lib/loop";
 import type { InboxRow } from "./InboxTable";
 
@@ -19,12 +20,12 @@ export function InboxKpis({ rows, nowMs, onTab }: {
     <div className="inbox-kpis">
       <button type="button" className="kpi-tile tint-peach" onClick={() => onTab("yours")}>
         <span className="kpi-label">Your turn</span>
-        <span className="kpi-num">{yours.length}</span>
+        <span className="kpi-num"><Roll value={yours.length} /></span>
         <span className="kpi-sub">loops waiting on a reply</span>
       </button>
       <div className="kpi-tile tint-blue">
         <span className="kpi-label">Accounts waiting</span>
-        <span className="kpi-num">{accounts}</span>
+        <span className="kpi-num"><Roll value={accounts} /></span>
         <span className="kpi-sub">customers on your turn</span>
       </div>
       <div className="kpi-tile tint-butter">
@@ -34,7 +35,7 @@ export function InboxKpis({ rows, nowMs, onTab }: {
       </div>
       <button type="button" className="kpi-tile tint-mint" onClick={() => onTab("closed")}>
         <span className="kpi-label">Closed</span>
-        <span className="kpi-num">{closed}</span>
+        <span className="kpi-num"><Roll value={closed} /></span>
         <span className="kpi-sub">loops with an outcome</span>
       </button>
     </div>

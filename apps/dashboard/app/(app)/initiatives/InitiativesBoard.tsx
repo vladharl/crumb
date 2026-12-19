@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition, type CSSProperties } from "react";
-import { flushSync } from "react-dom";
+import { useEffect, useLayoutEffect, useRef, useState, useTransition, type CSSProperties } from "react";
+import { createPortal, flushSync } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Card, Ic, SkeletonBlock, Switch } from "@crumb/ui";
@@ -14,6 +14,8 @@ import { formatArr } from "@/lib/priority";
 import { formatDate } from "@/lib/timefmt";
 import { sendAfterDelay, STATUS_EMAIL_DELAY_MS } from "@/components/ReplyComposer";
 import { useToast } from "@/components/toast";
+import { useFlip } from "@/lib/flip";
+import { useCardDrag } from "@/lib/useCardDrag";
 
 export type BoardCol = "now" | "next" | "later";
 export type BoardKey = BoardCol | "unscheduled" | "shipped";
@@ -105,8 +107,6 @@ export function InitiativesBoard({ initial, canManage }: { initial: BoardItem[];
   const [items, setItems] = useState<BoardItem[]>(initial);
   const [error, setError] = useState<string | null>(null);
   const [, startTransition] = useTransition();
-  const [dragId, setDragId] = useState<string | null>(null);
-  const [dropTarget, setDropTarget] = useState<{ col: BoardKey; index: number } | null>(null);
   // The ship-and-announce prompt for a card just dropped on Shipped.
   const [announce, setAnnounce] = useState<Announce | null>(null);
   // Where Move up / Move down left a card, for screen readers.
@@ -254,17 +254,199 @@ export function InitiativesBoard({ initial, canManage }: { initial: BoardItem[];
     else save(() => reorderInitiatives(target, orderedIds));
   }
 
-  function handleDrop(targetKey: BoardKey) {
-    if (!dragId) return;
-    const slot = dropTarget && dropTarget.col === targetKey ? dropTarget.index : null;
-    setDragId(null);
-    setDropTarget(null);
-    moveCard(dragId, targetKey, slot);
+  const LANE_KEYS = COLUMNS.map(c => c.key);
+  const laneLabel = (k: BoardKey) => COLUMNS.find(c => c.key === k)?.label ?? k;
+  const boardRef = useRef<HTMLDivElement>(null);
+  const snapshot = useFlip(boardRef);
+
+  // The drag's index counts the lane without the dragged card; moveCard's
+  // slot counts it where it sits.
+  function dropAt(id: string, lane: BoardKey, index: number) {
+    const shown = byCol(lane).map(i => i.id);
+    const from = shown.indexOf(id);
+    snapshot();
+    moveCard(id, lane, from !== -1 && from <= index ? index + 1 : index);
+  }
+
+  const { drag, ghost, ghostEl, onPointerDown, onKeyDown } = useCardDrag<BoardKey>({
+    root: boardRef,
+    lanes: LANE_KEYS,
+    canDrop: () => canManage,
+    onDrop: dropAt,
+    beforeMove: snapshot,
+    say: setPlacedSay,
+  });
+
+  // A card lifted by keyboard re-mounts as it changes lane: keep focus on it.
+  useLayoutEffect(() => {
+    if (drag?.mode !== "keys") return;
+    const link = boardRef.current?.querySelector<HTMLElement>(`[data-card="${drag.id}"] a`);
+    if (link && document.activeElement !== link) link.focus();
+  }, [drag]);
+
+  const dragged = drag ? items.find(i => i.id === drag.id) ?? null : null;
+
+  // A lane as it shows: while a card is up, the others close ranks around its
+  // slot. A pointer drag keeps the card's own node, hidden, where it started
+  // (iOS stops sending touch events to a node that leaves the page).
+  type Entry = { kind: "card" | "lifted" | "source"; it: BoardItem } | { kind: "slot" };
+  function laneView(key: BoardKey): Entry[] {
+    const list = byCol(key);
+    if (!drag || !dragged) return list.map(it => ({ kind: "card", it }));
+    const out: Entry[] = list.filter(i => i.id !== drag.id).map(it => ({ kind: "card", it }));
+    if (drag.lane === key) {
+      out.splice(Math.min(drag.index, out.length), 0, drag.mode === "keys" ? { kind: "lifted", it: dragged } : { kind: "slot" });
+    }
+    if (drag.mode === "pointer" && laneOf(dragged) === key) out.push({ kind: "source", it: dragged });
+    return out;
+  }
+
+  // The card's face: the link that opens it, and its Public and Move controls.
+  function cardFace(it: BoardItem, c: (typeof COLUMNS)[number], colItems: BoardItem[], idx: number, movable: boolean, ghost = false) {
+    // Customers can't see an unscheduled card, so Public is locked
+    // there (one already public can still be switched off).
+    const hidden = laneOf(it) === "unscheduled";
+    const locked = hidden && !it.isPublic;
+    return (
+      <Card
+        className="init-card"
+        style={it.color ? ({ "--init": it.color } as CSSProperties) : undefined}
+      >
+        {/* A real link, so keyboard and touch open the card. The
+            link itself isn't draggable, so a pointer drag still
+            picks up the whole card. */}
+        <Link
+          href={`/initiatives/${it.id}`}
+          draggable={false}
+          tabIndex={ghost ? -1 : undefined}
+          aria-describedby={movable && !ghost ? "board-kb-hint" : undefined}
+          onKeyDown={movable && !ghost ? (e => onKeyDown(e, it.id, drag?.id === it.id ? drag.lane : c.key, it.name, laneLabel)) : undefined}
+          className="col gap-2"
+          style={{
+            padding: canManage ? "12px 12px 10px" : 12,
+            color: "inherit",
+            textDecoration: "none",
+            borderRadius: "inherit",
+            cursor: movable ? "grab" : undefined,
+          }}
+        >
+          <div className="row gap-2 center" style={{ minWidth: 0 }}>
+            <span aria-hidden style={{ width: 9, height: 9, borderRadius: "50%", background: it.color ?? "var(--text)", flexShrink: 0 }} />
+            <span className="text-sm truncate" style={{ fontWeight: 500, lineHeight: 1.35, flex: 1 }}>{it.name}</span>
+          </div>
+          <div className="row gap-2 center" style={{ flexWrap: "wrap" }}>
+            <span className="text-2xs mono muted">{it.shortId}</span>
+            <InitiativeStatusPill status={it.status} />
+          </div>
+          {/* Revenue at stake: the same "$ + tonal meter" unit
+              as the inbox, rolled up to the initiative. Shown
+              whenever there's open feedback; "ARR not set" when
+              those accounts have no ARR (never a bare "$0"). */}
+          {it.accountCount > 0 && (
+            <div
+              className="col gap-1"
+              title={it.arrAtStakeCents > 0
+                ? `${formatArr(it.arrAtStakeCents, " ARR at stake")} across ${it.accountCount} ${it.accountCount === 1 ? "account" : "accounts"}`
+                : `Open feedback from ${it.accountCount} ${it.accountCount === 1 ? "account" : "accounts"}, ARR not set`}
+            >
+              <div className="row between center gap-2">
+                <span className="text-xs" style={{ color: "var(--text)" }}>
+                  {it.arrAtStakeCents > 0 ? (
+                    <><span className="mono" style={{ fontWeight: 500 }}>{formatArr(it.arrAtStakeCents)}</span> ARR at stake</>
+                  ) : (
+                    <span className="muted">ARR not set</span>
+                  )}
+                </span>
+                <span className="text-2xs muted" style={{ flexShrink: 0 }}>
+                  {it.accountCount} {it.accountCount === 1 ? "acct" : "accts"}
+                </span>
+              </div>
+              {it.arrAtStakeCents > 0 && (
+                <span className="arr-meter" aria-hidden>
+                  <span
+                    className="arr-meter-fill"
+                    style={{ transform: `scaleX(${Math.max(0.03, Math.min(1, it.arrAtStakeCents / maxArr))})` }}
+                  />
+                </span>
+              )}
+            </div>
+          )}
+          <div className="row between center" style={{ flexWrap: "wrap", gap: 6 }}>
+            <span className="text-xs muted truncate">{it.ownerName ?? "Unassigned"}</span>
+            <span className="text-2xs muted mono">
+              {it.shippedAt ? `Shipped ${formatDate(it.shippedAt)}` : formatDate(it.createdAt)}
+            </span>
+          </div>
+        </Link>
+        {canManage && (
+          <div
+            className="col gap-1"
+            style={{ margin: "0 12px", padding: "8px 0 12px", borderTop: "1px solid var(--line, var(--hair))" }}
+            draggable={false}
+          >
+            <div className="row gap-2 center" style={{ flexWrap: "wrap" }}>
+              {/* The label names the switch for screen readers. */}
+              <label className="row gap-2 center" style={{ cursor: locked ? "default" : "pointer" }}>
+                <PublicSwitch
+                  on={it.isPublic}
+                  locked={locked}
+                  describedBy={`pub-hint-${it.id}`}
+                  onClick={() => togglePublic(it.id)}
+                />
+                <span className="text-xs muted">Public</span>
+              </label>
+              <span className="row gap-1 center" style={{ marginLeft: "auto" }}>
+                {it.isPublic && it.followers > 0 && (
+                  <span
+                    className="text-xs muted"
+                    style={{ marginRight: 4 }}
+                    title="Customers who voted for this on the roadmap. They get an email when it moves."
+                  >
+                    {it.followers} vote{it.followers === 1 ? "" : "s"}
+                    {it.voteArrCents > 0 && <> · <span className="mono">{formatArr(it.voteArrCents)}</span></>}
+                  </span>
+                )}
+                {/* Reordering without a drag, for keyboards and touch.
+                    At an end the button stays focusable and does nothing. */}
+                {movable && colItems.length > 1 && ([-1, 1] as const).map(step => {
+                  const dir = step < 0 ? "up" : "down";
+                  const end = step < 0 ? idx === 0 : idx === colItems.length - 1;
+                  return (
+                    <button
+                      key={dir}
+                      type="button"
+                      className="btn ghost icon-only"
+                      aria-label={`Move ${it.name} ${dir}`}
+                      aria-disabled={end || undefined}
+                      title={end ? undefined : `Move ${dir}`}
+                      onClick={e => {
+                        if (end) return;
+                        const btn = e.currentTarget;
+                        // Reordering can re-insert this card's node, which drops focus: put it back.
+                        snapshot();
+                        flushSync(() => moveCard(it.id, c.key, step < 0 ? idx - 1 : idx + 2));
+                        btn.focus();
+                        setPlacedSay(`${it.name} is ${step < 0 ? idx : idx + 2} of ${colItems.length} in ${c.label}.`);
+                      }}
+                      style={{ width: 24, height: 24, padding: 0, ...(end ? { opacity: 0.35, pointerEvents: "none" } : null) }}
+                    >
+                      <Ic.chevD aria-hidden style={{ width: 12, height: 12, transform: step < 0 ? "rotate(180deg)" : undefined }} />
+                    </button>
+                  );
+                })}
+              </span>
+            </div>
+            {hidden && <span id={`pub-hint-${it.id}`} className="text-2xs muted">{PUBLIC_HINT}</span>}
+          </div>
+        )}
+      </Card>
+    );
   }
 
   return (
     <div className="col gap-3">
       <span aria-live="polite" style={SR_ONLY}>{placedSay}</span>
+      <span id="board-kb-hint" style={SR_ONLY}>Press Space to pick the card up and move it with the arrow keys.</span>
       {error && <span className="text-xs" style={{ color: "var(--err-text)" }}>{error}</span>}
       {/* Empty board: name the next step (the .inbox-empty styles are the app's empty state). */}
       {items.length === 0 && (
@@ -280,12 +462,16 @@ export function InitiativesBoard({ initial, canManage }: { initial: BoardItem[];
         </Card>
       )}
       {canManage && items.length > 0 && (
-        <span className="board-drag-hint text-xs muted">Moving a public card emails its followers.</span>
+        <span className="board-drag-hint text-xs muted">
+          <span className="board-hint-touch">Press and hold a card to move it. </span>
+          Moving a public card emails its followers.
+        </span>
       )}
-      <div className="board-cols">
+      <div className="board-cols" ref={boardRef}>
         {COLUMNS.map(c => {
           const colItems = byCol(c.key);
-          const isColTarget = dropTarget?.col === c.key;
+          const view = laneView(c.key);
+          const isColTarget = drag?.mode === "pointer" && drag.lane === c.key;
           // Shipped runs full width under the board, its cards on the board's
           // own grid (each padded as a column pads its cards, so they line up).
           // It's ordered by ship date, so its cards don't drag.
@@ -303,177 +489,42 @@ export function InitiativesBoard({ initial, canManage }: { initial: BoardItem[];
                 </div>
               )}
               <div
-                className={shipped ? "board-cols" : "col gap-2"}
-                onDragOver={canManage ? (e => { e.preventDefault(); setDropTarget({ col: c.key, index: colItems.length }); }) : undefined}
-                onDrop={canManage ? (e => { e.preventDefault(); handleDrop(c.key); }) : undefined}
+                className={`board-lane ${shipped ? "board-cols" : "col gap-2"}${isColTarget ? " is-target" : ""}`}
+                data-lane={c.key}
+                data-lane-grid={shipped || undefined}
                 style={{
                   minHeight: 80,
                   borderRadius: shipped ? "var(--r-md)" : "var(--r-xl)",
                   padding: shipped ? 0 : 4,
-                  transition: "background 120ms, box-shadow 120ms",
-                  background: isColTarget ? "rgba(47,91,255,0.06)" : "transparent",
-                  boxShadow: isColTarget ? "inset 0 0 0 1.5px var(--accent, #2F5BFF)" : "none",
                 }}
               >
-                {colItems.length === 0 && (
+                {view.every(e => e.kind === "source") && (
                   <div style={{ gridColumn: "1 / -1", margin: shipped ? 4 : 0, border: "1px dashed var(--line, var(--hair))", borderRadius: "var(--r-sm)", padding: 14, textAlign: "center" }}>
                     <span className="text-xs muted">{canManage ? (shipped ? "Drop a card here to mark it shipped" : "Drop here") : "—"}</span>
                   </div>
                 )}
-                {colItems.map((it, idx) => {
-                  const showLineBefore = movable && isColTarget && dropTarget?.index === idx && dragId !== it.id;
-                  // Customers can't see an unscheduled card, so Public is locked
-                  // there (one already public can still be switched off).
-                  const hidden = laneOf(it) === "unscheduled";
-                  const locked = hidden && !it.isPublic;
-                  return (
-                    <div key={it.id} style={shipped ? { padding: 4 } : undefined}>
-                      {showLineBefore && <div style={{ height: 2, background: "var(--accent, #2F5BFF)", borderRadius: 2, margin: "2px 0" }} />}
-                      <div
-                        draggable={movable}
-                        onDragStart={movable ? (e => { setDragId(it.id); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", it.id); }) : undefined}
-                        onDragEnd={movable ? (() => { setDragId(null); setDropTarget(null); }) : undefined}
-                        onDragOver={movable ? (e => {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          const rect = e.currentTarget.getBoundingClientRect();
-                          const before = (e.clientY - rect.top) < rect.height / 2;
-                          setDropTarget({ col: c.key, index: idx + (before ? 0 : 1) });
-                        }) : undefined}
-                        style={{ cursor: movable ? "grab" : undefined, opacity: dragId === it.id ? 0.4 : 1 }}
-                      >
-                        <Card
-                          className="init-card"
-                          style={it.color ? ({ "--init": it.color } as CSSProperties) : undefined}
-                        >
-                          {/* A real link, so keyboard and touch open the card. The
-                              link itself isn't draggable, so a pointer drag still
-                              picks up the whole card. */}
-                          <Link
-                            href={`/initiatives/${it.id}`}
-                            draggable={false}
-                            className="col gap-2"
-                            style={{
-                              padding: canManage ? "12px 12px 10px" : 12,
-                              color: "inherit",
-                              textDecoration: "none",
-                              borderRadius: "inherit",
-                              cursor: movable ? "grab" : undefined,
-                            }}
-                          >
-                            <div className="row gap-2 center" style={{ minWidth: 0 }}>
-                              <span aria-hidden style={{ width: 9, height: 9, borderRadius: "50%", background: it.color ?? "var(--text)", flexShrink: 0 }} />
-                              <span className="text-sm truncate" style={{ fontWeight: 500, lineHeight: 1.35, flex: 1 }}>{it.name}</span>
-                            </div>
-                            <div className="row gap-2 center" style={{ flexWrap: "wrap" }}>
-                              <span className="text-2xs mono muted">{it.shortId}</span>
-                              <InitiativeStatusPill status={it.status} />
-                            </div>
-                            {/* Revenue at stake: the same "$ + tonal meter" unit
-                                as the inbox, rolled up to the initiative. Shown
-                                whenever there's open feedback; "ARR not set" when
-                                those accounts have no ARR (never a bare "$0"). */}
-                            {it.accountCount > 0 && (
-                              <div
-                                className="col gap-1"
-                                title={it.arrAtStakeCents > 0
-                                  ? `${formatArr(it.arrAtStakeCents, " ARR at stake")} across ${it.accountCount} ${it.accountCount === 1 ? "account" : "accounts"}`
-                                  : `Open feedback from ${it.accountCount} ${it.accountCount === 1 ? "account" : "accounts"}, ARR not set`}
-                              >
-                                <div className="row between center gap-2">
-                                  <span className="text-xs" style={{ color: "var(--text)" }}>
-                                    {it.arrAtStakeCents > 0 ? (
-                                      <><span className="mono" style={{ fontWeight: 500 }}>{formatArr(it.arrAtStakeCents)}</span> ARR at stake</>
-                                    ) : (
-                                      <span className="muted">ARR not set</span>
-                                    )}
-                                  </span>
-                                  <span className="text-2xs muted" style={{ flexShrink: 0 }}>
-                                    {it.accountCount} {it.accountCount === 1 ? "acct" : "accts"}
-                                  </span>
-                                </div>
-                                {it.arrAtStakeCents > 0 && (
-                                  <span className="arr-meter" aria-hidden>
-                                    <span
-                                      className="arr-meter-fill"
-                                      style={{ transform: `scaleX(${Math.max(0.03, Math.min(1, it.arrAtStakeCents / maxArr))})` }}
-                                    />
-                                  </span>
-                                )}
-                              </div>
-                            )}
-                            <div className="row between center" style={{ flexWrap: "wrap", gap: 6 }}>
-                              <span className="text-xs muted truncate">{it.ownerName ?? "Unassigned"}</span>
-                              <span className="text-2xs muted mono">
-                                {it.shippedAt ? `Shipped ${formatDate(it.shippedAt)}` : formatDate(it.createdAt)}
-                              </span>
-                            </div>
-                          </Link>
-                          {canManage && (
-                            <div
-                              className="col gap-1"
-                              style={{ margin: "0 12px", padding: "8px 0 12px", borderTop: "1px solid var(--line, var(--hair))" }}
-                              draggable={false}
-                            >
-                              <div className="row gap-2 center" style={{ flexWrap: "wrap" }}>
-                                {/* The label names the switch for screen readers. */}
-                                <label className="row gap-2 center" style={{ cursor: locked ? "default" : "pointer" }}>
-                                  <PublicSwitch
-                                    on={it.isPublic}
-                                    locked={locked}
-                                    describedBy={`pub-hint-${it.id}`}
-                                    onClick={() => togglePublic(it.id)}
-                                  />
-                                  <span className="text-xs muted">Public</span>
-                                </label>
-                                <span className="row gap-1 center" style={{ marginLeft: "auto" }}>
-                                  {it.isPublic && it.followers > 0 && (
-                                    <span
-                                      className="text-xs muted"
-                                      style={{ marginRight: 4 }}
-                                      title="Customers who voted for this on the roadmap. They get an email when it moves."
-                                    >
-                                      {it.followers} vote{it.followers === 1 ? "" : "s"}
-                                      {it.voteArrCents > 0 && <> · <span className="mono">{formatArr(it.voteArrCents)}</span></>}
-                                    </span>
-                                  )}
-                                  {/* Reordering without a drag, for keyboards and touch.
-                                      At an end the button stays focusable and does nothing. */}
-                                  {movable && colItems.length > 1 && ([-1, 1] as const).map(step => {
-                                    const dir = step < 0 ? "up" : "down";
-                                    const end = step < 0 ? idx === 0 : idx === colItems.length - 1;
-                                    return (
-                                      <button
-                                        key={dir}
-                                        type="button"
-                                        className="btn ghost icon-only"
-                                        aria-label={`Move ${it.name} ${dir}`}
-                                        aria-disabled={end || undefined}
-                                        title={end ? undefined : `Move ${dir}`}
-                                        onClick={e => {
-                                          if (end) return;
-                                          const btn = e.currentTarget;
-                                          // Reordering can re-insert this card's node, which drops focus: put it back.
-                                          flushSync(() => moveCard(it.id, c.key, step < 0 ? idx - 1 : idx + 2));
-                                          btn.focus();
-                                          setPlacedSay(`${it.name} is ${step < 0 ? idx : idx + 2} of ${colItems.length} in ${c.label}.`);
-                                        }}
-                                        style={{ width: 24, height: 24, padding: 0, ...(end ? { opacity: 0.35, pointerEvents: "none" } : null) }}
-                                      >
-                                        <Ic.chevD aria-hidden style={{ width: 12, height: 12, transform: step < 0 ? "rotate(180deg)" : undefined }} />
-                                      </button>
-                                    );
-                                  })}
-                                </span>
-                              </div>
-                              {hidden && <span id={`pub-hint-${it.id}`} className="text-2xs muted">{PUBLIC_HINT}</span>}
-                            </div>
-                          )}
-                        </Card>
+                {view.map(e => {
+                  if (e.kind === "slot") {
+                    return (
+                      <div key="__slot" data-slot data-flip="__slot" style={shipped ? { padding: 4 } : undefined}>
+                        <div className="board-slot" style={{ height: drag?.height ?? 0 }} />
                       </div>
-                      {movable && isColTarget && dropTarget?.index === idx + 1 && idx === colItems.length - 1 && dragId !== it.id && (
-                        <div style={{ height: 2, background: "var(--accent, #2F5BFF)", borderRadius: 2, margin: "2px 0" }} />
-                      )}
+                    );
+                  }
+                  const it = e.it;
+                  const idx = colItems.indexOf(it);
+                  const source = e.kind === "source";
+                  const lifted = e.kind === "lifted";
+                  return (
+                    <div
+                      key={it.id}
+                      data-card={source ? undefined : it.id}
+                      data-flip={source ? undefined : it.id}
+                      className={`board-card${movable ? " movable" : ""}${source ? " drag-source" : ""}${lifted ? " lifted" : ""}`}
+                      style={shipped ? { padding: 4 } : undefined}
+                      onPointerDown={movable ? (ev => onPointerDown(ev, it.id, c.key)) : undefined}
+                    >
+                      {cardFace(it, c, colItems, idx, movable)}
                     </div>
                   );
                 })}
@@ -482,6 +533,12 @@ export function InitiativesBoard({ initial, canManage }: { initial: BoardItem[];
           );
         })}
       </div>
+      {ghost && dragged && createPortal(
+        <div ref={ghostEl} className="drag-ghost" style={{ left: ghost.left, top: ghost.top, width: ghost.width }} aria-hidden="true">
+          {cardFace(dragged, COLUMNS.find(c => c.key === laneOf(dragged))!, byCol(laneOf(dragged)), 0, false, true)}
+        </div>,
+        document.body,
+      )}
     </div>
   );
 }

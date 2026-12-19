@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Btn, Ic, REASON_PLACEHOLDER, REASON_REQUIRED, VENDOR_STATUS_OPTIONS, statusLabel } from "@crumb/ui";
 import type { VendorStatus } from "@crumb/ui";
 import { useToast } from "@/components/toast";
+import { Haptic } from "@/lib/haptics";
 import { useConfirm } from "@/components/confirm";
 import { cancelWaitingMove } from "@/components/ReplyComposer";
 import { errorMessage } from "@/lib/action-error";
@@ -132,6 +133,13 @@ export function ReasonForm({ status, count, emailConfigured, reach, pending, onC
   );
 }
 
+/** Opens a row's ⋯ menu from outside it (a swipe or long press on the row). */
+export type RowMenuRequest = { pane: "root" | "status" } | { pane: "reason"; status: VendorStatus };
+const OPEN_EVENT = "crumb:row-menu";
+export function openRowMenu(row: HTMLElement, req: RowMenuRequest) {
+  row.querySelector<HTMLElement>('[aria-haspopup="menu"]')?.dispatchEvent(new CustomEvent<RowMenuRequest>(OPEN_EVENT, { detail: req }));
+}
+
 export function RowActionMenu({
   itemId, shortId, assigneeId, status, initiativeId, merged = false, source, mergedCount,
   assignees, initiatives, canWrite, canManageInitiatives, emailConfigured, onStatusOptimistic, onDelete,
@@ -177,6 +185,25 @@ export function RowActionMenu({
   const [copied, setCopied] = useState(false);
   const [pending, startTransition] = useTransition();
   const reach = emailReach([{ source, mergedCount }]);
+
+  // A swipe or long press on the row opens the menu, at the pane it asks for.
+  useEffect(() => {
+    const btn = btnRef.current;
+    if (!btn) return;
+    const onOpen = (e: Event) => {
+      const req = (e as CustomEvent<RowMenuRequest>).detail;
+      if (req.pane !== "root" && (!canWrite || merged)) return;
+      setDir(0);
+      if (req.pane === "reason") {
+        if (req.status === status) return;
+        setReasonFor(req.status);
+        setPaneRaw("reason");
+      } else setPaneRaw(req.pane);
+      setOpen(true);
+    };
+    btn.addEventListener(OPEN_EVENT, onOpen);
+    return () => btn.removeEventListener(OPEN_EVENT, onOpen);
+  }, [canWrite, merged, status]);
   const rootRef = useRef<HTMLDivElement>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -343,7 +370,10 @@ export function RowActionMenu({
     selected?: boolean;
     drill?: boolean;
     hint?: string;
-  }) => (
+    /** A commit tap (a status pick): it ticks on a phone. */
+    haptic?: boolean;
+  }) => {
+    const b = (
     <button
       key={props.key ?? props.label}
       type="button"
@@ -357,7 +387,9 @@ export function RowActionMenu({
       {props.selected && <Ic.check className="dd-tick" />}
       {props.drill && <Ic.chevR style={{ width: 11, height: 11, flexShrink: 0, color: "var(--mute-2)" }} />}
     </button>
-  );
+    );
+    return props.haptic ? <Haptic key={props.key ?? props.label} block>{b}</Haptic> : b;
+  };
 
   const backRow = (
     <button type="button" role="menuitem" className="dd-opt" onClick={() => setPane("root")} disabled={pending}>
@@ -447,6 +479,7 @@ export function RowActionMenu({
                   selected: s.value === status,
                   hint: emailConfigured && s.value !== status && mayEmail(s.value, reach) ? "emails" : undefined,
                   onClick: () => void setStatus(s.value),
+                  haptic: true,
                 }),
               )}
             </>

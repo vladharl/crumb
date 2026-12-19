@@ -62,4 +62,4 @@
   cursor: pointer;
   border-radius: var(--r-sm);
 }
-.hint:hover { color: var(--text); background: var(--hover); }
+@media (hover: hover) { .hint:hover { color: var(--text); background: var(--hover); } }

@@ -2,8 +2,9 @@
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createPortal } from "react-dom";
-import { Ic } from "@crumb/ui";
+import { Ic, Switch } from "@crumb/ui";
 import css from "./sort-filter.module.css";
+import { useSheetDrag } from "@/lib/useSheetDrag";
 
 export type SortFilterOption = { value: string; label: string };
 
@@ -72,6 +73,10 @@ export function SortFilter({ sort, groups, toggles = [], resultCount, onReset }:
     mq.addEventListener("change", sync);
     return () => mq.removeEventListener("change", sync);
   }, []);
+
+  // On the phone, drag the sheet down to close it.
+  const scrimRef = useRef<HTMLDivElement>(null);
+  useSheetDrag(panelRef, { enabled: open && sheet, onClose: () => close(false), scrim: scrimRef });
 
   const active = groups.map(g => ({ g, o: activeOption(g) })).filter(x => x.o !== null);
   const onToggles = toggles.filter(t => t.on);
@@ -156,7 +161,7 @@ export function SortFilter({ sort, groups, toggles = [], resultCount, onReset }:
 
   const panel = (
     <div className={sheet ? css.sheetHost : css.popHost}>
-      <div className={css.scrim} aria-hidden onClick={() => close(false)} />
+      <div ref={scrimRef} className={css.scrim} aria-hidden onClick={() => close(false)} />
       <div
         ref={panelRef}
         id={panelId}
@@ -164,8 +169,8 @@ export function SortFilter({ sort, groups, toggles = [], resultCount, onReset }:
         aria-label="Sort and filter"
         className={css.panel}
       >
-        <div className={css.grab} aria-hidden />
-        <div className={css.head}>
+        <div className={css.grab} aria-hidden data-sheet-handle />
+        <div className={css.head} data-sheet-handle>
           <span className={css.title}>Sort & filter</span>
           <button type="button" className={css.reset} onClick={onReset} disabled={!canReset}>
             Reset
@@ -268,13 +273,7 @@ export function SortFilter({ sort, groups, toggles = [], resultCount, onReset }:
             {toggles.map(t => (
               <label key={t.key} className={`${css.row} ${css.rowHead} ${css.toggleRow}`}>
                 <span className={css.rowLabel}>{t.label}</span>
-                <input
-                  type="checkbox"
-                  role="switch"
-                  className={`switch ${t.on ? "on" : ""}`}
-                  checked={t.on}
-                  onChange={e => t.onChange(e.target.checked)}
-                />
+                <Switch on={t.on} onClick={() => t.onChange(!t.on)} />
               </label>
             ))}
           </div>

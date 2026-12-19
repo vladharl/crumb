@@ -4,6 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Btn, Dropdown, Ic } from "@crumb/ui";
 import { useConfirm } from "@/components/confirm";
+import { useDone } from "@/lib/useDone";
 import { errorMessage } from "@/lib/action-error";
 import { getCrmCardStatus, type CrmCardStatus } from "@/lib/integrations/crm/status";
 import {
@@ -131,6 +132,7 @@ export function SyncCrmButton({ provider }: { provider: CrmProvider }) {
   }, [provider, router, started]);
 
   const running = pending || !!status?.running;
+  const synced = useDone(running, !!error);
   const paused = !!status?.paused;
   // The last run's problem, until this visit's own Sync now says otherwise.
   const lastProblem = !error && status?.lastError ? syncErrorText(status.lastError, name) : null;
@@ -140,9 +142,10 @@ export function SyncCrmButton({ provider }: { provider: CrmProvider }) {
       <div className="row gap-2 center">
         <Btn
           sm
-          icon={<Ic.chevR style={{ width: 11, height: 11 }} />}
+          icon={synced ? <Ic.check style={{ width: 11, height: 11 }} /> : <Ic.chevR style={{ width: 11, height: 11 }} />}
           disabled={running || paused}
           aria-busy={running || undefined}
+          data-done={synced || undefined}
           onClick={() => startTransition(async () => {
             setError(null);
             const r = await syncCrmNow(provider);
@@ -150,7 +153,7 @@ export function SyncCrmButton({ provider }: { provider: CrmProvider }) {
             else setError(syncErrorText(r.error, name));
           })}
         >
-          {running ? "Syncing…" : "Sync now"}
+          {running ? "Syncing…" : synced ? "Synced" : "Sync now"}
         </Btn>
         {error && <span className="text-xs" style={{ color: "var(--err-text)" }}>{error}</span>}
       </div>
