@@ -34,7 +34,6 @@ import { triageAction } from "./triage-keys";
 import { SortFilter } from "./SortFilter";
 import { useDeleteItems } from "@/components/useDeleteItems";
 import { useRowSwipe } from "@/lib/useRowSwipe";
-import { Roll } from "@/components/Roll";
 import { openRowMenu } from "./RowActionMenu";
 import css from "./inbox.module.css";
 
