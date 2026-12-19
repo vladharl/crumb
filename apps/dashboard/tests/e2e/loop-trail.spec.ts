@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { pickView, viewButton } from "./helpers/inbox-view";
 
 // The loop reframe end-to-end: replying to a customer flips the item from
 // "Your turn" to "Waiting" in the inbox. The e2e run uses the stdout email
@@ -9,10 +10,8 @@ import { test, expect } from "@playwright/test";
 test("vendor reply closes the turn: no stdout notice in Trail, item moves to Waiting", async ({ page }) => {
   await page.goto("/inbox");
 
-  // Land on the default "Your turn" tab and open its first item.
-  const yoursTab = page.locator(".seg button", { hasText: /Your turn/ });
-  await expect(yoursTab).toBeVisible({ timeout: 10_000 });
-  await expect(yoursTab).toHaveAttribute("aria-selected", "true");
+  // Land on the default "Your turn" view and open its first item.
+  await expect(viewButton(page)).toHaveAccessibleName(/^Inbox view: Your turn/, { timeout: 10_000 });
 
   const firstRowId = page.locator("text=/FB-\\d+/").first();
   await expect(firstRowId).toBeVisible({ timeout: 10_000 });
@@ -31,7 +30,8 @@ test("vendor reply closes the turn: no stdout notice in Trail, item moves to Wai
   await expect(page.getByText(/Reply posted\. .+ wasn't emailed\./)).toBeVisible({ timeout: 10_000 });
 
   // The Trail has the reply but no notice crumb: nothing was delivered.
-  await page.locator(".seg button", { hasText: /Trail/ }).click();
+  await page.getByRole("button", { name: /^Show: / }).click();
+  await page.getByRole("option", { name: /^Trail/ }).click();
   const trail = page.locator(".trail-timeline");
   await expect(trail).toContainText(replyBody, { timeout: 10_000 });
   await expect(trail).not.toContainText("was notified of the reply");
@@ -39,8 +39,8 @@ test("vendor reply closes the turn: no stdout notice in Trail, item moves to Wai
   // Back in the inbox, the loop's turn flipped: gone from "Your turn",
   // present under "Waiting".
   await page.goto("/inbox");
-  await expect(yoursTab).toBeVisible({ timeout: 10_000 });
+  await expect(viewButton(page)).toBeVisible({ timeout: 10_000 });
   await expect(page.locator(".list-row", { hasText: shortId })).toHaveCount(0);
-  await page.locator(".seg button", { hasText: /Waiting/ }).click();
+  await pickView(page, "Waiting");
   await expect(page.locator(".list-row", { hasText: shortId })).toBeVisible({ timeout: 10_000 });
 });

@@ -1,45 +1,29 @@
 import { test, expect } from "@playwright/test";
+import { pickView, viewButton, viewCounts } from "./helpers/inbox-view";
 
-test("inbox turn tabs (Your turn / Waiting / Closed / Mine / All) update the visible rows", async ({ page }) => {
+test("inbox view dropdown (Your turn / Waiting / Closed / Mine / All) updates the visible rows", async ({ page }) => {
   await page.goto("/inbox");
 
-  // Wait for the table tile to resolve. After Suspense, the turn tabs render
-  // with their counts; "Your turn" is the default landing tab.
-  const yoursTab = page.locator(".seg button", { hasText: /Your turn/ });
-  await expect(yoursTab).toBeVisible({ timeout: 10_000 });
-  await expect(yoursTab).toHaveAttribute("aria-selected", "true");
-
-  const waitingTab = page.locator(".seg button", { hasText: /Waiting/ });
-  const closedTab = page.locator(".seg button", { hasText: /Closed/ });
-  const mineTab = page.locator(".seg button", { hasText: /Mine/ });
-  const allTab = page.locator(".seg button", { hasText: /All/ });
-
-  // Tab labels show counts like "All · 10" — capture the All number.
-  const allText = await allTab.innerText();
-  const allMatch = allText.match(/\d+/);
-  expect(allMatch, "All tab should show a count").toBeTruthy();
+  // Wait for the table tile to resolve. "Your turn" is the default view.
+  await expect(viewButton(page)).toBeVisible({ timeout: 10_000 });
+  await expect(viewButton(page)).toHaveAccessibleName(/^Inbox view: Your turn/);
 
   // The three turn buckets partition All: yours + waiting + closed = all.
-  const count = async (tab: typeof allTab) =>
-    parseInt((await tab.innerText()).match(/\d+/)?.[0] ?? "0", 10);
-  expect((await count(yoursTab)) + (await count(waitingTab)) + (await count(closedTab)))
-    .toBe(await count(allTab));
+  const c = await viewCounts(page);
+  expect(c["All"], "All should show a count").toBeDefined();
+  expect(c["Your turn"]! + c["Waiting"]! + c["Closed"]!).toBe(c["All"]);
 
-  // Each tab wires up (selection follows clicks).
-  for (const tab of [waitingTab, closedTab, mineTab, allTab, yoursTab]) {
-    await tab.click();
-    await expect(tab).toHaveAttribute("aria-selected", "true");
+  // Each view wires up (the button names the choice).
+  for (const name of ["Waiting", "Closed", "Mine", "All", "Your turn"]) {
+    await pickView(page, name);
+    await expect(viewButton(page)).toHaveAccessibleName(new RegExp(`^Inbox view: ${name}`));
   }
 });
 
-test("initiative filter scopes the tab counts, not just the rows", async ({ page }) => {
+test("initiative filter scopes the view counts, not just the rows", async ({ page }) => {
   await page.goto("/inbox");
-
-  const allTab = page.locator(".seg button", { hasText: /All/ });
-  await expect(allTab).toBeVisible({ timeout: 10_000 });
-  const count = async (tab: typeof allTab) =>
-    parseInt((await tab.innerText()).match(/\d+/)?.[0] ?? "0", 10);
-  const unfilteredAll = await count(allTab);
+  await expect(viewButton(page)).toBeVisible({ timeout: 10_000 });
+  const unfilteredAll = (await viewCounts(page))["All"]!;
 
   // Pick the first real initiative from the Sort & filter panel.
   await page.getByRole("button", { name: /^Sort and filter/ }).click();
@@ -47,18 +31,13 @@ test("initiative filter scopes the tab counts, not just the rows", async ({ page
   await page.getByRole("radiogroup", { name: "Initiative" }).getByRole("radio").nth(2).click(); // 0 = any, 1 = no initiative
   // The active filter shows as a chip beside the button.
   await expect(page.getByRole("button", { name: /^Remove filter Initiative/ })).toBeVisible();
+  await page.keyboard.press("Escape");
 
   // Counts re-scope: the turn buckets still partition All, and All matches
-  // the visible rows on the All tab (i.e. counts respect the filter).
-  const yoursTab = page.locator(".seg button", { hasText: /Your turn/ });
-  const waitingTab = page.locator(".seg button", { hasText: /Waiting/ });
-  const closedTab = page.locator(".seg button", { hasText: /Closed/ });
-  await expect
-    .poll(async () => (await count(yoursTab)) + (await count(waitingTab)) + (await count(closedTab)))
-    .toBe(await count(allTab));
-
-  const filteredAll = await count(allTab);
-  expect(filteredAll).toBeLessThan(unfilteredAll);
-  await allTab.click();
-  await expect(page.locator(".list-row:not(.head)")).toHaveCount(filteredAll);
+  // the visible rows on the All view (i.e. counts respect the filter).
+  await expect.poll(async () => (await viewCounts(page))["All"]).toBeLessThan(unfilteredAll);
+  const c = await viewCounts(page);
+  expect(c["Your turn"]! + c["Waiting"]! + c["Closed"]!).toBe(c["All"]);
+  await pickView(page, "All");
+  await expect(page.locator(".list-row:not(.head)")).toHaveCount(c["All"]!);
 });

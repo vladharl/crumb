@@ -121,40 +121,19 @@ export function InvitePanel({ canInvite }: { canInvite: boolean }) {
 
 const ROLES = [["admin", "Admin"], ["pm", "PM"], ["viewer", "Viewer"]] as const;
 
-// The invite's role as one radio group in the segmented look: Tab lands on
-// the chosen role, arrows move the choice, and the form posts it as `role`.
+// The invite's role as a dropdown; the form posts it as `role`.
 function RolePicker({ disabled }: { disabled: boolean }) {
   const [role, setRole] = useState<string>("pm");
-
-  function onKeyDown(e: React.KeyboardEvent<HTMLButtonElement>) {
-    const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
-    if (!step) return;
-    e.preventDefault();
-    const i = (ROLES.findIndex(([v]) => v === role) + step + ROLES.length) % ROLES.length;
-    setRole(ROLES[i][0]);
-    (e.currentTarget.parentElement?.children[i] as HTMLElement | undefined)?.focus();
-  }
-
   return (
     <>
       <input type="hidden" name="role" value={role} />
-      <div className="seg" role="radiogroup" aria-label="Role" style={{ width: "100%" }}>
-        {ROLES.map(([value, label]) => (
-          <button
-            key={value}
-            type="button"
-            role="radio"
-            aria-checked={role === value}
-            tabIndex={role === value ? 0 : -1}
-            disabled={disabled}
-            onClick={() => setRole(value)}
-            onKeyDown={onKeyDown}
-            style={{ flex: 1 }}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      <Dropdown
+        ariaLabel="Role"
+        value={role}
+        onChange={setRole}
+        disabled={disabled}
+        options={ROLES.map(([value, label]) => ({ value, label }))}
+      />
     </>
   );
 }

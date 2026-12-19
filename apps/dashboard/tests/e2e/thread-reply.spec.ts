@@ -51,12 +51,14 @@ test("a note written on the Internal tab never reaches the customer", async ({ p
   const shortId = (await filed.json()).short_id as string;
 
   await page.goto(`/thread/${shortId}`);
-  const internalTab = page.getByRole("button", { name: /^Internal · / });
-  await internalTab.waitFor({ timeout: 60_000 }); // Next dev's first compile of the thread route
-  await expect(page.getByRole("tab", { name: "Reply" })).toHaveAttribute("aria-selected", "true");
+  const show = page.getByRole("button", { name: /^Show: / });
+  const mode = page.getByRole("button", { name: /^Who sees this message: / });
+  await show.waitFor({ timeout: 60_000 }); // Next dev's first compile of the thread route
+  await expect(mode).toHaveAccessibleName("Who sees this message: Reply");
 
-  await internalTab.click();
-  await expect(page.getByRole("tab", { name: "Internal note" })).toHaveAttribute("aria-selected", "true");
+  await show.click();
+  await page.getByRole("option", { name: /^Internal · / }).click();
+  await expect(mode).toHaveAccessibleName("Who sees this message: Internal note");
   const note = `churn risk, keep this internal ${tag}`;
   await page.getByRole("textbox", { name: "Internal note" }).fill(note);
   await page.getByRole("button", { name: "Add note", exact: true }).click();
@@ -64,8 +66,9 @@ test("a note written on the Internal tab never reaches the customer", async ({ p
   await expect(page.locator("body")).toContainText(note);
 
   // Back on Customer the composer replies again, and the note isn't there.
-  await page.getByRole("button", { name: /^Customer · / }).click();
-  await expect(page.getByRole("tab", { name: "Reply" })).toHaveAttribute("aria-selected", "true");
+  await show.click();
+  await page.getByRole("option", { name: /^Customer · / }).click();
+  await expect(mode).toHaveAccessibleName("Who sees this message: Reply");
   await expect(page.getByRole("button", { name: /^Send (to |reply)/ })).toBeVisible();
   await expect(page.locator("body")).not.toContainText(note);
 

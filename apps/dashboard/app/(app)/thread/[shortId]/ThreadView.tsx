@@ -411,11 +411,19 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
         </div>
       )}
 
-      <div className="seg" style={{ alignSelf: "flex-start" }}>
-        <button aria-pressed={tab === "customer"} onClick={() => setTab("customer")}>Customer · {customerMsgs.length}</button>
-        <button aria-pressed={tab === "internal"} onClick={() => setTab("internal")}>Internal · {internalMsgs.length}</button>
-        <button aria-pressed={tab === "trail"} onClick={() => setTab("trail")}>Trail · {trail.length}</button>
-      </div>
+      <Dropdown
+        size="sm"
+        ariaLabel="Show"
+        value={tab}
+        onChange={v => setTab(v as typeof tab)}
+        buttonStyle={{ width: "auto", minWidth: 150 }}
+        className="dd-inline"
+        options={[
+          { value: "customer", label: `Customer · ${customerMsgs.length}` },
+          { value: "internal", label: `Internal · ${internalMsgs.length}` },
+          { value: "trail", label: `Trail · ${trail.length}` },
+        ]}
+      />
 
       {item.detectedLang && item.detectedLang !== "en" && (
         <div className="row gap-3 center" style={{

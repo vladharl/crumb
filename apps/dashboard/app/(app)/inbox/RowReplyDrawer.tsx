@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Avatar, Btn, Ic, Pill, REASON_PLACEHOLDER, StatusDot, StatusPill, TrailDots, trailProgress, statusLabel } from "@crumb/ui";
+import { Avatar, Btn, Dropdown, Ic, Pill, REASON_PLACEHOLDER, StatusDot, StatusPill, TrailDots, trailProgress, statusLabel } from "@crumb/ui";
 import type { Status } from "@crumb/ui";
 import { LOOP_CLOSED_STATUSES } from "@/lib/loop";
 import { formatArr } from "@/lib/priority";
@@ -208,10 +208,18 @@ export function RowReplyDrawer({
         </div>
       )}
 
-      <div className="seg" role="tablist" aria-label="Conversation" style={{ alignSelf: "flex-start" }}>
-        <button role="tab" aria-selected={tab === "customer"} onClick={() => setTab("customer")}>Customer</button>
-        <button role="tab" aria-selected={tab === "internal"} onClick={() => setTab("internal")}>Internal</button>
-      </div>
+      <Dropdown
+        size="sm"
+        ariaLabel="Conversation"
+        value={tab}
+        onChange={v => setTab(v as typeof tab)}
+        buttonStyle={{ width: "auto", minWidth: 120 }}
+        className="dd-inline"
+        options={[
+          { value: "customer", label: "Customer" },
+          { value: "internal", label: "Internal" },
+        ]}
+      />
 
       <div className="rd-convo">
         {loadError ? (

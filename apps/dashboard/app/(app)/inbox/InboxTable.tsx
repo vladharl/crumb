@@ -1015,48 +1015,28 @@ export function InboxTable({
   return (
     <div className="inbox-board">
       <InboxKpis rows={scopedRows} nowMs={nowMs} onTab={t => setFilters({ tab: t })} />
-      {/* Toolbar: the loop-turn tabs (the product's primary scope) lead with
+      {/* Toolbar: the loop-turn view picker (the product's primary scope) leads with
           search beside them. The line below holds one Sort & filter button,
           a chip per active filter, and saved views at the right. The
           sort-basis caption gets its own quiet line. The toolbar stays while
           rows are selected, so the view you're acting on stays in sight. */}
       <div className="inbox-toolbar">
         <div className="inbox-toolbar-main">
-          <div className="seg" role="tablist" aria-label="Filter by loop turn">
-            <button
-              role="tab"
-              aria-selected={tab === "yours"}
-              onClick={() => setFilters({ tab: "yours" })}
-              title="Open loops waiting on you: no answer yet, or the customer wrote after your last reply or update"
-            >Your turn · {turnCounts.yours}</button>
-            <button
-              role="tab"
-              aria-selected={tab === "waiting"}
-              onClick={() => setFilters({ tab: "waiting" })}
-              title="You moved last: a reply, a status email the customer got, or Set aside. Waiting on the customer or the fix to ship"
-            >Waiting · {turnCounts.waiting}</button>
-            <button
-              role="tab"
-              aria-selected={tab === "closed"}
-              onClick={() => setFilters({ tab: "closed" })}
-              title="Loops with an outcome: shipped, won't ship, duplicate, or closed by the customer"
-            >Closed · {turnCounts.closed}</button>
-            <button
-              role="tab"
-              aria-selected={tab === "mine"}
-              onClick={() => setFilters({ tab: "mine" })}
-              title="Open loops assigned to you. Closed ones are under Closed"
-            >Mine · {mineCount}</button>
-            <button role="tab" aria-selected={tab === "all"} onClick={() => setFilters({ tab: "all" })}>All · {scopedRows.length}</button>
-            {showEngDone && (
-              <button
-                role="tab"
-                aria-selected={tab === "eng-done"}
-                onClick={() => setFilters({ tab: "eng-done" })}
-                title="Open loops whose linked Linear, Jira or GitHub ticket is done, and the customer hasn't been told since"
-              >Eng done, not told · {engDoneCount}</button>
-            )}
-          </div>
+          <Dropdown
+            size="sm"
+            className="inbox-turn"
+            ariaLabel="Inbox view"
+            value={tab}
+            onChange={v => setFilters({ tab: v as Tab })}
+            options={[
+              { value: "yours", label: `Your turn · ${turnCounts.yours}`, hint: "Open loops waiting on you: no answer yet, or the customer wrote after your last reply or update" },
+              { value: "waiting", label: `Waiting · ${turnCounts.waiting}`, hint: "You moved last: a reply, a status email the customer got, or Set aside. Waiting on the customer or the fix to ship" },
+              { value: "closed", label: `Closed · ${turnCounts.closed}`, hint: "Loops with an outcome: shipped, won't ship, duplicate, or closed by the customer" },
+              { value: "mine", label: `Mine · ${mineCount}`, hint: "Open loops assigned to you. Closed ones are under Closed" },
+              { value: "all", label: `All · ${scopedRows.length}` },
+              ...(showEngDone ? [{ value: "eng-done", label: `Eng done, not told · ${engDoneCount}`, hint: "Open loops whose linked Linear, Jira or GitHub ticket is done, and the customer hasn't been told since" }] : []),
+            ]}
+          />
           <div className="inbox-search">
             <Ic.search style={{ width: 13, height: 13, color: "var(--mute)" }} />
             <input

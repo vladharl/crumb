@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Card, CardHead, Field, Switch } from "@crumb/ui";
+import { Card, CardHead, Dropdown, Field, Switch } from "@crumb/ui";
 import { savePreferences, type PrefsInput } from "./actions";
 
 export type PrefsState = {
@@ -63,43 +63,38 @@ export function PreferencesCard({
       />
       <div className="card-body col gap-4">
         <Field label="Email digest">
-          <div className="seg" style={{ width: "100%" }}>
-            {(["off", "daily", "weekly"] as const).map(v => (
-              <button
-                key={v}
-                aria-pressed={prefs.digestFrequency === v}
-                onClick={() => update("digestFrequency", v)}
-                disabled={pending}
-              >
-                {v === "off" ? "Off" : v === "daily" ? "Daily" : "Weekly"}
-              </button>
-            ))}
-          </div>
+          <Dropdown
+            ariaLabel="Email digest"
+            value={prefs.digestFrequency}
+            onChange={v => update("digestFrequency", v as typeof prefs.digestFrequency)}
+            disabled={pending}
+            options={[
+              { value: "off", label: "Off" },
+              { value: "daily", label: "Daily" },
+              { value: "weekly", label: "Weekly" },
+            ]}
+          />
         </Field>
 
         <Field label="Where to deliver real-time nudges">
-          <div className="seg" style={{ width: "100%" }}>
-            {(["email", "slack", "none"] as const).map(v => {
-              const isSlack = v === "slack";
-              // Slack is selectable only when the workspace has installed the
-              // integration. When it isn't, the option stays visible but acts
-              // as a shortcut to Settings → Integrations instead of a dead
-              // click, so vendors can go connect it in one tap.
-              const slackBlocked = isSlack && !slackInstalled;
-              return (
-                <button
-                  key={v}
-                  aria-pressed={prefs.delivery === v}
-                  onClick={() => slackBlocked ? router.push("/settings/integrations") : update("delivery", v)}
-                  disabled={pending}
-                  title={slackBlocked ? "Connect Slack in Settings → Integrations to enable" : undefined}
-                >
-                  {v === "email" ? "Email" : v === "slack" ? "Slack" : "None"}
-                  {slackBlocked && <span style={{ marginLeft: 6, opacity: 0.6 }}>· connect first</span>}
-                </button>
-              );
-            })}
-          </div>
+          {/* Slack works only once the workspace installs it. Until then the
+              option stays listed and opens Settings → Integrations, so it is
+              a shortcut to connect it instead of a dead choice. */}
+          <Dropdown
+            ariaLabel="Where to deliver real-time nudges"
+            value={prefs.delivery}
+            onChange={v => v === "slack" && !slackInstalled
+              ? router.push("/settings/integrations")
+              : update("delivery", v as typeof prefs.delivery)}
+            disabled={pending}
+            options={[
+              { value: "email", label: "Email" },
+              slackInstalled
+                ? { value: "slack", label: "Slack" }
+                : { value: "slack", label: "Slack · connect first", hint: "Connect Slack in Settings → Integrations to enable" },
+              { value: "none", label: "None" },
+            ]}
+          />
         </Field>
 
         <hr className="divider" />

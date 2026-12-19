@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { Avatar, Btn, Ic, StatusDot, CLOSED_STATUSES, statusLabel } from "@crumb/ui";
+import { Avatar, Btn, Dropdown, Ic, StatusDot, CLOSED_STATUSES, statusLabel } from "@crumb/ui";
 import type { VendorStatus } from "@crumb/ui";
 import { createReply, draftReplyAction, replyAndSetStatus, updateStatus } from "@/app/(app)/thread/[shortId]/actions";
 import { errorMessage } from "@/lib/action-error";
@@ -672,22 +672,19 @@ export function ReplyComposer({
   return (
     <div className={`${framed ? "card-foot" : "reply-composer-bare"} col gap-3`} style={{ alignItems: "stretch" }}>
       <div className="row gap-3 center" style={{ flexWrap: "wrap" }}>
-        <div className="seg" role="tablist" aria-label="Who sees this message">
-          <button type="button" role="tab" aria-selected={!isNote} onClick={() => setMode("reply")} disabled={sending}>
-            Reply
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={isNote}
-            onClick={() => setMode("note")}
-            disabled={sending}
-            style={{ display: "inline-flex", alignItems: "center", gap: 5 }}
-          >
-            <Ic.lock style={{ width: 10, height: 10 }} />
-            Internal note
-          </button>
-        </div>
+        <Dropdown
+          size="sm"
+          ariaLabel="Who sees this message"
+          value={isNote ? "note" : "reply"}
+          onChange={v => setMode(v as "reply" | "note")}
+          disabled={sending}
+          buttonStyle={{ width: "auto", minWidth: 130 }}
+          className="dd-inline"
+          options={[
+            { value: "reply", label: "Reply" },
+            { value: "note", label: "Internal note" },
+          ]}
+        />
         <span id={noteId} className="text-xs muted" style={{ flex: "1 1 220px", lineHeight: 1.45 }}>
           {isNote
             ? "Only your team can see notes."

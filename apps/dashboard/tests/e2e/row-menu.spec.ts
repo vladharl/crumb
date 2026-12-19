@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { pickView } from "./helpers/inbox-view";
 
 // The per-row "⋯" action menu: single-item triage without the checkbox→bulk
 // flow. Covers assign (avatar updates in place) and status (a status that can
@@ -39,6 +40,6 @@ test("row ⋯ menu sets status and the loop moves to Closed", async ({ page }) =
   // Shipped is a terminal status: the loop closes, so the item leaves the
   // default "Your turn" tab and appears under Closed.
   await expect(page.locator(".list-row", { hasText: shortId })).toHaveCount(0, { timeout: 10_000 });
-  await page.locator(".seg button", { hasText: /Closed/ }).click();
+  await pickView(page, "Closed");
   await expect(page.locator(".list-row", { hasText: shortId })).toBeVisible({ timeout: 10_000 });
 });
