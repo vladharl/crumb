@@ -87,3 +87,22 @@
 }
 .option:hover, .option[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .option strong { font-family: var(--font-display); font-size: var(--fs-lg); }
+
+/* Touch: row moves above the list while a row is being edited. Keyboards
+   get the shortcut line instead. */
+.touchBar { display: none; }
+@media (pointer: coarse) {
+  .keys { display: none; }
+  .touchBar {
+    position: sticky; top: 52px; z-index: 5; display: flex; gap: 4px; justify-content: space-between;
+    padding: 6px 10px; background: var(--surface); border-bottom: 1px solid var(--hair);
+    animation: touchbar-in var(--dur-base) var(--ease-out-quint);
+  }
+  .touchBar button {
+    appearance: none; flex: 1; min-height: 40px; border: 1px solid var(--hair); border-radius: var(--r-sm);
+    background: var(--surface-2, var(--surface)); font: inherit; font-size: 1.05rem; color: var(--text);
+  }
+  .touchBar button:disabled { opacity: .35; }
+  .touchBar button:active:not(:disabled) { background: var(--hover); }
+}
+@keyframes touchbar-in { from { opacity: 0; transform: translateY(-4px); } }

@@ -133,6 +133,51 @@ export function MapEditor({ initial }: { initial: EditorTheme[] }) {
     }
   };
 
+  // Indent a theme: it becomes the last area of the theme above, with its areas after it.
+  const indent = (id: string) => {
+    const next = clone(themes);
+    const [ti, ai] = locate(next, id);
+    if (ti <= 0 || ai >= 0) return;
+    const t = next[ti]!;
+    next[ti - 1]!.areas.push({ id: t.id, name: t.name, count: t.count }, ...t.areas);
+    next.splice(ti, 1);
+    commit(next, { id, at: "end" });
+  };
+  // Outdent an area: it becomes a theme, taking the areas below it.
+  const outdent = (id: string) => {
+    const next = clone(themes);
+    const [ti, ai] = locate(next, id);
+    if (ti < 0 || ai < 0) return;
+    const t = next[ti]!;
+    const a = t.areas[ai]!;
+    const below = t.areas.splice(ai + 1);
+    t.areas.splice(ai, 1);
+    next.splice(ti + 1, 0, { id: a.id, name: a.name, count: a.count, areas: below });
+    commit(next, { id, at: "end" });
+  };
+  // Move a row up or down; an area crosses into the next theme at the edge.
+  const move = (id: string, dir: -1 | 1) => {
+    const next = clone(themes);
+    const [ti, ai] = locate(next, id);
+    if (ti < 0) return;
+    const t = next[ti]!;
+    if (ai < 0) {
+      const to = ti + dir;
+      if (to < 0 || to >= next.length) return;
+      [next[ti], next[to]] = [next[to]!, next[ti]!];
+    } else {
+      const to = ai + dir;
+      if (to >= 0 && to < t.areas.length) [t.areas[ai], t.areas[to]] = [t.areas[to]!, t.areas[ai]!];
+      else if (dir < 0 && ti > 0) next[ti - 1]!.areas.push(t.areas.splice(ai, 1)[0]!);
+      else if (dir > 0 && ti < next.length - 1) next[ti + 1]!.areas.unshift(t.areas.splice(ai, 1)[0]!);
+      else return;
+    }
+    commit(next, { id, at: "end" });
+  };
+
+  // The row being edited, for the touch toolbar.
+  const [editing, setEditing] = useState<string | null>(null);
+
   const onKey = (e: KeyboardEvent<HTMLInputElement>, id: string) => {
     const mod = e.metaKey || e.ctrlKey;
     if (mod && e.key.toLowerCase() === "z") { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
@@ -154,40 +199,15 @@ export function MapEditor({ initial }: { initial: EditorTheme[] }) {
       commit(next, { id: fresh.id, at: "start" });
     } else if (e.key === "Tab" && !e.shiftKey) {
       e.preventDefault();
-      // Indent a theme: it becomes the last area of the theme above, with its areas after it.
-      if (ai < 0 && ti > 0) {
-        const above = next[ti - 1]!;
-        above.areas.push({ id: t.id, name: t.name, count: t.count }, ...t.areas);
-        next.splice(ti, 1);
-        commit(next, { id, at: "end" });
-      }
+      indent(id);
     } else if (e.key === "Tab" && e.shiftKey) {
       e.preventDefault();
-      // Outdent an area: it becomes a theme, taking the areas below it.
-      if (ai >= 0) {
-        const a = t.areas[ai]!;
-        const below = t.areas.splice(ai + 1);
-        t.areas.splice(ai, 1);
-        next.splice(ti + 1, 0, { id: a.id, name: a.name, count: a.count, areas: below });
-        commit(next, { id, at: "end" });
-      }
+      outdent(id);
     } else if (e.key === "Backspace" && e.currentTarget.value === "") {
       if (ai >= 0 || !t.areas.length) { e.preventDefault(); remove(id); }
     } else if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
       e.preventDefault();
-      const dir = e.key === "ArrowUp" ? -1 : 1;
-      if (ai < 0) {
-        const to = ti + dir;
-        if (to < 0 || to >= next.length) return;
-        [next[ti], next[to]] = [next[to]!, next[ti]!];
-      } else {
-        const to = ai + dir;
-        if (to >= 0 && to < t.areas.length) [t.areas[ai], t.areas[to]] = [t.areas[to]!, t.areas[ai]!];
-        else if (dir < 0 && ti > 0) next[ti - 1]!.areas.push(t.areas.splice(ai, 1)[0]!);
-        else if (dir > 0 && ti < next.length - 1) next[ti + 1]!.areas.unshift(t.areas.splice(ai, 1)[0]!);
-        else return;
-      }
-      commit(next, { id, at: "end" });
+      move(id, e.key === "ArrowUp" ? -1 : 1);
     } else if (e.key === "ArrowUp" && at > 0) {
       e.preventDefault(); setFocus({ id: rows[at - 1]!, at: "end" });
     } else if (e.key === "ArrowDown" && at < rows.length - 1) {
@@ -328,6 +348,8 @@ export function MapEditor({ initial }: { initial: EditorTheme[] }) {
         maxLength={80}
         onChange={(e) => rename(id, e.target.value)}
         onKeyDown={(e) => onKey(e, id)}
+        onFocus={() => setEditing(id)}
+        onBlur={() => setEditing((cur) => (cur === id ? null : cur))}
       />
       {count > 0 && <span className={s.count} title={`${count} open request${count === 1 ? "" : "s"}`}>{count}</span>}
       {kind === "theme" && <button type="button" className={s.ghost} onClick={() => addArea(themeId)} aria-label={`Add an area to ${name || "this theme"}`}>+ Area</button>}
@@ -343,6 +365,23 @@ export function MapEditor({ initial }: { initial: EditorTheme[] }) {
           {save === "saving" ? "Saving…" : save === "error" ? "Not saved. Retrying on the next change." : "Saved"}
         </span>
       </div>
+      {/* Touch screens have no Tab or Alt keys: the same moves sit above the keyboard.
+          pointerdown keeps focus in the row being edited. */}
+      {editing && (() => {
+        const [ti, ai] = locate(themes, editing);
+        if (ti < 0) return null;
+        const keep = (e: { preventDefault(): void }) => e.preventDefault();
+        return (
+          <div className={s.touchBar} role="toolbar" aria-label="Row">
+            <button type="button" onPointerDown={keep} onClick={() => outdent(editing)} disabled={ai < 0} aria-label="Make it a theme">⇤</button>
+            <button type="button" onPointerDown={keep} onClick={() => indent(editing)} disabled={ai >= 0 || ti === 0} aria-label="Put under the theme above">⇥</button>
+            <button type="button" onPointerDown={keep} onClick={() => move(editing, -1)} aria-label="Move up">↑</button>
+            <button type="button" onPointerDown={keep} onClick={() => move(editing, 1)} aria-label="Move down">↓</button>
+            <button type="button" onPointerDown={keep} onClick={undo} aria-label="Undo">↶</button>
+            <button type="button" onPointerDown={keep} onClick={redo} aria-label="Redo">↷</button>
+          </div>
+        );
+      })()}
       <div className={s.list} ref={listRef}>
         {themes.map((t) => (
           <div key={t.id} className={s.group}>
@@ -353,7 +392,7 @@ export function MapEditor({ initial }: { initial: EditorTheme[] }) {
       </div>
       <div className={s.foot}>
         <button type="button" className="btn sm" onClick={addTheme}>+ Theme</button>
-        <span className="text-xs muted-2">Enter new row · Tab indent · Shift+Tab outdent · Alt+↑↓ move · ⌘Z undo</span>
+        <span className={`text-xs muted-2 ${s.keys}`}>Enter new row · Tab indent · Shift+Tab outdent · Alt+↑↓ move · ⌘Z undo</span>
       </div>
     </div>
   );
