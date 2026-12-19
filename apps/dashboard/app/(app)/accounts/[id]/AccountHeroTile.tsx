@@ -45,7 +45,6 @@ export async function AccountHeroTile({ accountId }: { accountId: string }) {
       <PageHead
         crumb={<Link href="/accounts" style={{ color: "inherit" }}>Accounts</Link>}
         title={account.name}
-        lede="Everything they've submitted, replied to, and seen ship. The view to open before every QBR."
       />
 
       <Card>

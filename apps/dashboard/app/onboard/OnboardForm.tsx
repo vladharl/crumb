@@ -50,7 +50,7 @@ export function OnboardForm({ token }: { token: string }) {
     >
       <input type="hidden" name="token" value={token} />
 
-      <Field htmlFor="onboard-workspace-name" label="Workspace name" help="Shown to your customers and on outbound emails.">
+      <Field htmlFor="onboard-workspace-name" label="Workspace name">
         <input
           id="onboard-workspace-name"
           name="workspaceName"
@@ -64,7 +64,7 @@ export function OnboardForm({ token }: { token: string }) {
         />
       </Field>
 
-      <Field htmlFor="onboard-slug" label="Slug" help="Used as the widget's workspace identifier. Lowercase letters, numbers, hyphens.">
+      <Field htmlFor="onboard-slug" label="Slug" help="Lowercase letters, numbers and hyphens.">
         <input
           id="onboard-slug"
           name="slug"
@@ -92,7 +92,7 @@ export function OnboardForm({ token }: { token: string }) {
         />
       </Field>
 
-      <Field htmlFor="onboard-admin-email" label="Your email" help="You can sign in with this via magic link later.">
+      <Field htmlFor="onboard-admin-email" label="Your email">
         <input
           id="onboard-admin-email"
           name="adminEmail"

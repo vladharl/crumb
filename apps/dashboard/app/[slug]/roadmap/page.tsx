@@ -33,7 +33,7 @@ export default async function PublicRoadmapPage({ params }: { params: { slug: st
       ws={ws}
       page="roadmap"
       title="Roadmap"
-      lede={`What ${ws.name} is working on, and what shipped lately. Follow anything to get an email when it moves.`}
+      lede="Follow anything to get an email when it moves."
       width={1120}
     >
       {entries.length === 0 ? (

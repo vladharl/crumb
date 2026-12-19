@@ -44,7 +44,7 @@ export function ChangelogList({ entries, canManage, aiDraft = false }: { entries
           <div className="card">
             <div className="card-body">
               <p className="text-sm muted" style={{ margin: 0 }}>
-                Nothing published yet. Ship an initiative and a draft lands here ready to announce.
+                Nothing published yet.
               </p>
             </div>
           </div>
@@ -79,7 +79,7 @@ function NewEntry() {
         </label>
         <label className="col gap-1">
           <span className="eyebrow">Body</span>
-          <textarea className="input" rows={4} value={body} onChange={(e) => setBody(e.target.value)} disabled={pending} placeholder="A short note your customers will read." />
+          <textarea className="input" rows={4} value={body} onChange={(e) => setBody(e.target.value)} disabled={pending}  />
         </label>
         <div className="row gap-2">
           <button
@@ -183,13 +183,9 @@ function EntryCard({ entry, canManage, aiDraft }: { entry: ChangelogRow; canMana
                   checked={isPublic}
                   onChange={(e) => setIsPublic(e.target.checked)}
                   disabled={pending}
-                  aria-describedby={`public-hint-${entry.id}`}
                 />
                 Public
               </label>
-              <span id={`public-hint-${entry.id}`} className="text-xs muted">
-                Public entries show in the widget's What's new and on your public changelog.
-              </span>
             </div>
             <div className="row gap-2">
               <button

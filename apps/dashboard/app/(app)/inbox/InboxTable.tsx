@@ -183,10 +183,6 @@ function InboxEmpty({
       <div className="inbox-empty" role="cell">
         <span className="inbox-empty-mark"><BrandMark width={38} height={38} /></span>
         <p className="inbox-empty-head">Nothing’s landed yet</p>
-        <p className="inbox-empty-sub">
-          Work through the setup steps above and feedback lands here, with the
-          account, ARR and session already attached.
-        </p>
       </div>
     );
   }
@@ -207,7 +203,6 @@ function InboxEmpty({
       <div className="inbox-empty" role="cell">
         <span className="inbox-empty-mark land"><BrandMark width={42} height={42} /></span>
         <p className="inbox-empty-head">You’re all caught up</p>
-        <p className="inbox-empty-sub">No loops are waiting on you. Nothing’s slipping through.</p>
       </div>
     );
   }
@@ -1066,7 +1061,7 @@ export function InboxTable({
             <Ic.search style={{ width: 13, height: 13, color: "var(--mute)" }} />
             <input
               className="input search"
-              placeholder="Search everything: titles, comments, people…"
+              placeholder="Search"
               value={query}
               onChange={e => setQuery(e.target.value)}
               aria-label="Search feedback, comments, and people"

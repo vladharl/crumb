@@ -13,7 +13,6 @@ export default function AccountsListPage() {
       <PageHead
         crumb="Accounts"
         title="Customer accounts"
-        lede="Everyone who's sent feedback, sorted by ARR. The view to open before every QBR."
         actions={
           <>
             {/* Links styled as buttons: a <button> inside <a> is invalid HTML. */}

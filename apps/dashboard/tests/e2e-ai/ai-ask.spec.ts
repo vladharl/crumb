@@ -16,7 +16,7 @@ test("Ask returns a cited answer", async ({ page, request }) => {
   await new Promise((r) => setTimeout(r, 3000));
 
   await page.goto("/ask");
-  await page.getByPlaceholder(/Ask anything/i).fill("What do enterprise accounts want before renewal?");
+  await page.getByPlaceholder("Ask a question").fill("What do enterprise accounts want before renewal?");
   await page.getByRole("button", { name: /^Ask$/ }).click();
 
   // A citation chip (FB-N) appears in the answer.

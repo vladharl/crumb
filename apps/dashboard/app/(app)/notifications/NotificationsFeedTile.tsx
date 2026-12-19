@@ -16,10 +16,10 @@ export async function NotificationsFeedTile({ filter = "all" }: { filter?: FeedF
     : feed;
 
   const emptyCopy = filter === "mentions"
-    ? "No mentions yet. When a teammate @-mentions you in an internal note, it shows up here."
+    ? "No mentions yet."
     : filter === "unread"
       ? "You're all caught up."
-      : <>Nothing in the last while. Drop something from the widget at <Link href="/widget-demo.html" target="_blank">/widget-demo.html</Link> and reload.</>;
+      : "Nothing recent.";
 
   return (
     <Card>

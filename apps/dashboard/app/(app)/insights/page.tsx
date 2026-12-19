@@ -376,7 +376,6 @@ export default async function InsightsPage({ searchParams }: { searchParams?: { 
     <PageHead
       crumb="Insights"
       title="Insights"
-      lede="How fast you close loops, from a customer speaking up to hearing the outcome."
       actions={
         <>
           <div className="seg" role="group" aria-label="Time range">
@@ -409,8 +408,7 @@ export default async function InsightsPage({ searchParams }: { searchParams?: { 
           <div className="inbox-empty">
             <p className="inbox-empty-head">Nothing to measure yet</p>
             <p className="inbox-empty-sub">
-              Once customers send feedback, this page shows how fast you answer
-              and close loops, and the ARR still waiting on you.
+              It fills in once customers send feedback.
             </p>
             <Link href="/settings/install" className="inbox-empty-link">
               Install the widget <Ic.chevR style={{ width: 11, height: 11 }} />
@@ -451,7 +449,7 @@ export default async function InsightsPage({ searchParams }: { searchParams?: { 
             </span>
           </div>
           <p className="text-sm muted" style={{ margin: 0, maxWidth: 300, lineHeight: 1.5 }}>
-            The time from a customer speaking up to hearing the outcome: shipped or declined. This is the loop.
+            From feedback to shipped or declined.
           </p>
         </div>
       </Card>
@@ -469,7 +467,7 @@ export default async function InsightsPage({ searchParams }: { searchParams?: { 
         <CardHead title="Feedback over time" after={<Pill ring>12 weeks</Pill>} />
         <div className="card-body" style={{ padding: 18 }}>
           {trendTotal === 0
-            ? <p className="text-sm muted" style={{ margin: 0 }}>No feedback in the last 12 weeks yet. The trend appears once feedback comes in.</p>
+            ? <p className="text-sm muted" style={{ margin: 0 }}>No feedback in the last 12 weeks.</p>
             : <TrendChart points={trend} />}
         </div>
       </Card>
@@ -478,7 +476,7 @@ export default async function InsightsPage({ searchParams }: { searchParams?: { 
         <CardHead title="Shipped for customers" after={<Pill ring>{formatArr(shippedArr, " ARR", "$0 ARR")} · {scopedSub}</Pill>} />
         <div className="card-body col gap-2" style={{ padding: 18 }}>
           {shipped.length === 0 ? (
-            <p className="text-sm muted" style={{ margin: 0 }}>Nothing shipped in this period. When a request ships, the accounts and ARR behind it count here.</p>
+            <p className="text-sm muted" style={{ margin: 0 }}>Nothing shipped in this period.</p>
           ) : (
             <>
               <p className="text-sm" style={{ margin: "0 0 6px" }}>
@@ -505,7 +503,6 @@ export default async function InsightsPage({ searchParams }: { searchParams?: { 
         <Card>
           <CardHead title="Accounts at risk" after={<Pill ring>{formatArr(sentimentRiskArr, " ARR", "$0 ARR")}</Pill>} />
           <div className="card-body col gap-2" style={{ padding: 18 }}>
-            <p className="text-xs muted" style={{ margin: "0 0 6px" }}>High-ARR accounts trending negative on sentiment or with open severe issues. Highest revenue first.</p>
             {atRisk.map(a => (
               <Link key={a.accountId} href={`/accounts/${a.accountId}`} className="row gap-3 center between" style={{ textDecoration: "none", color: "inherit", padding: "6px 0", borderBottom: "1px solid var(--hair)" }}>
                 <span className="row gap-2 center" style={{ minWidth: 0 }}>
@@ -557,7 +554,7 @@ export default async function InsightsPage({ searchParams }: { searchParams?: { 
           <CardHead title="Top themes" />
           <div className="card-body" style={{ padding: 18 }}>
             {themes.length === 0
-              ? <p className="text-sm muted" style={{ margin: 0 }}>Group requests into initiatives to see themes rank here.</p>
+              ? <p className="text-sm muted" style={{ margin: 0 }}>No initiatives yet.</p>
               : <BarList rows={themes} accentTop />}
           </div>
         </Card>

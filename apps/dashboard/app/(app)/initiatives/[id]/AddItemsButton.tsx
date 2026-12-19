@@ -107,9 +107,6 @@ export function AddItemsButton({ initiativeId }: { initiativeId: string }) {
               <Ic.x style={{ width: 14, height: 14 }} />
             </button>
           </div>
-          <p className="text-xs muted" style={{ margin: 0 }}>
-            Feedback that isn&apos;t in an initiative yet. The requests you select move into this one.
-          </p>
 
           <div className="row gap-2 center" style={{ position: "relative" }}>
             <Ic.search style={{ width: 13, height: 13, position: "absolute", left: 10, color: "var(--mute)" }} />

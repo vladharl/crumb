@@ -9,7 +9,6 @@ export default function Loading() {
       <PageHead
         crumb="Daily"
         title="Inbox"
-        lede="Every loop customers have opened, starting with the ones waiting on you."
         actions={<SkeletonPill width={92} />}
       />
       <InboxTableSkeleton />

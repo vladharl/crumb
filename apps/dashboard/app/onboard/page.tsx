@@ -43,10 +43,6 @@ export default async function OnboardPage({ searchParams }: { searchParams: { to
 
           {setup ? (
             <>
-              <p className="text-sm muted" style={{ margin: 0, lineHeight: 1.55 }}>
-                Create a new workspace. You'll be its admin, and you can add teammates after.
-              </p>
-
               <OnboardForm token={token} />
             </>
           ) : (
@@ -54,7 +50,7 @@ export default async function OnboardPage({ searchParams }: { searchParams: { to
               <div className="col gap-1">
                 <h1 className="display" style={{ fontSize: 20, lineHeight: 1.2, margin: 0 }}>Open your setup link</h1>
                 <p className="note text-sm muted">
-                  There's no workspace here yet. To create one, open the one-time setup link from your server, so nobody else can claim this install.
+                  Open the one-time setup link from your server to create the first workspace.
                 </p>
               </div>
 

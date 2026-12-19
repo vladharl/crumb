@@ -80,7 +80,7 @@ export async function InitiativeHeaderTile({ id }: { id: string }) {
       <PageHead
         crumb={<Link href="/initiatives" style={{ color: "inherit" }}>Initiatives</Link>}
         title={initiative.name}
-        lede={initiative.description ?? "Group inbound feedback that belongs together so you can triage themes, not just rows."}
+        lede={initiative.description ?? undefined}
         actions={
           <EditPanel
             initiative={{

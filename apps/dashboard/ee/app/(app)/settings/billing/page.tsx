@@ -99,7 +99,7 @@ export default async function BillingPage({ searchParams }: {
             You're <strong style={{ fontWeight: 500 }}>self-hosting Crumb</strong>, free under AGPL with no subscription fee and no usage limits.
           </p>
           <p className="text-xs muted note">
-            The hosted tier at <a href="https://crumb.localhostlabs.net" style={{ color: "var(--ink)" }}>crumb.localhostlabs.net</a> adds managed email delivery, hosted inbound replies, AI clustering, and one-click Slack/Linear integrations. It's the same source code, plus Cloud-only features under the Business Source License. You're paying for those and the ops layer.
+            <a href="https://crumb.localhostlabs.net" style={{ color: "var(--ink)" }}>Crumb Cloud</a> adds managed email, AI and one-click integrations.
           </p>
         </div>
       </Card>
@@ -269,11 +269,6 @@ export default async function BillingPage({ searchParams }: {
 
         {active && planCards.length > 0 && (
           <>
-            {isAdmin && (
-              <p className="text-sm muted note">
-                Move up a plan any time. You'll review and confirm the change in the Stripe billing portal.
-              </p>
-            )}
             <PlanPicker
               plans={planCards}
               initialPlan={pickedPlan}
@@ -286,9 +281,6 @@ export default async function BillingPage({ searchParams }: {
 
         {active && configured && isAdmin && (
           <>
-            <p className="text-sm muted note">
-              Open the Stripe portal to update payment method, download invoices, or cancel your subscription.
-            </p>
             <ManageButton />
           </>
         )}

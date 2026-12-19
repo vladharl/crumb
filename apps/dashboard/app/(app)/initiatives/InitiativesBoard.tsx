@@ -273,17 +273,14 @@ export function InitiativesBoard({ initial, canManage }: { initial: BoardItem[];
             <p className="inbox-empty-head">No initiatives yet</p>
             <p className="inbox-empty-sub">
               {canManage ? (
-                <>
-                  Start one with <strong style={{ fontWeight: 600 }}>New initiative</strong> to group related
-                  feedback. Move it into Now, Next or Later, then switch on Public to put it on your roadmap.
-                </>
-              ) : "Admins and PMs create initiatives here to group related feedback and shape the roadmap."}
+                <>Start one with <strong style={{ fontWeight: 600 }}>New initiative</strong>.</>
+              ) : "Admins and PMs create initiatives."}
             </p>
           </div>
         </Card>
       )}
       {canManage && items.length > 0 && (
-        <span className="board-drag-hint text-xs muted">Drag cards to schedule and reorder them, or open one to set its column. Drop one on <strong style={{ fontWeight: 600 }}>Shipped</strong> to mark it shipped and announce it. Toggle <strong style={{ fontWeight: 600 }}>Public</strong> to show an initiative on the customer roadmap. Moving a public card to another column emails its followers, after a few seconds to undo.</span>
+        <span className="board-drag-hint text-xs muted">Moving a public card emails its followers.</span>
       )}
       <div className="board-cols">
         {COLUMNS.map(c => {

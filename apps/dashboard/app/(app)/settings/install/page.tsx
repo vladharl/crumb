@@ -28,7 +28,7 @@ export default async function InstallPage() {
         <CardHead title="Try it" />
         <div className="card-body col gap-4">
           <p className="text-md muted note">
-            See the real widget before you write any server code. It signs you in as a test customer, so whatever you send lands in your Inbox under {TEST_CUSTOMER_ACCOUNT} and won&apos;t count as your install. Answer it from the Inbox, then reopen the preview to see your reply land.
+            You sign in as a test customer. What you send lands in your Inbox under {TEST_CUSTOMER_ACCOUNT}.
           </p>
           <TryWidget origin={s.origin} slug={workspace.slug} canTry={user.role === "admin" || user.role === "pm"} />
         </div>
@@ -38,7 +38,7 @@ export default async function InstallPage() {
         <CardHead title="Install the widget" after={!cloud && <Pill ring ringFill>Recommended</Pill>} />
         <div className="card-body col gap-4">
           <p className="text-md muted note">
-            Add this tag to the pages where your customers are signed in. Your server signs a short-lived token for that customer with the workspace&apos;s secret; the widget sends it on every call, and Crumb trusts the signed claims, never the page.
+            Add this tag to pages where customers are signed in. Your server signs a short-lived token for each customer.
           </p>
 
           <Snippet title="Install snippet" code={s.install} />
@@ -50,7 +50,7 @@ export default async function InstallPage() {
           <SigningExamples examples={s.signing} />
 
           <p className="text-sm muted note">
-            Customers who sign in or out without a page load, or stay longer than the token lasts? Drive it from <span className="mono">window.crumb</span>:
+            Sign-in or sign-out without a page load:
           </p>
           <Snippet title="Sign in, refresh, sign out" code={s.session} />
           <p className="text-sm muted note">
@@ -66,7 +66,7 @@ export default async function InstallPage() {
           <CardHead title="Development snippet" after={<Pill ring>Self-host only</Pill>} />
           <div className="card-body col gap-4">
             <p className="text-md muted note">
-              For demos and the bundled <span className="mono">/widget-demo.html</span>, the widget accepts identity from <span className="mono">data-*</span> attributes. Anyone with view-source can impersonate; switch to the signed token before going to production.
+              Takes identity from <span className="mono">data-*</span> attributes, so anyone can impersonate a customer. Do not use it in production.
             </p>
 
             <Snippet title="Unsigned snippet" code={s.dev} />
@@ -88,22 +88,16 @@ export default async function InstallPage() {
         <CardHead title="Coexisting with another chat widget" after={<Pill ring>Intercom · Zendesk · …</Pill>} />
         <div className="card-body col gap-4">
           <p className="text-md muted note">
-            Already running Intercom, Zendesk, Freshchat, or your own help widget? You can hide crumb's edge tab entirely and open the feedback panel from your existing widget or any button. Set <span className="mono">Launcher visibility → Hidden</span> in <a href="/settings/branding" style={{ color: "var(--ink)" }}>Branding</a>, or hide it per-page with <span className="mono">data-launcher="hidden"</span>:
+            Hide the tab in <a href="/settings/branding" style={{ color: "var(--ink)" }}>Branding</a>, or per page:
           </p>
 
           <Snippet title="Hidden launcher snippet" code={s.hidden} />
 
-          <p className="text-sm muted note">
-            Then trigger crumb from anywhere. The public <span className="mono">window.crumb</span> API is safe to call before the script finishes loading (calls queue and replay on mount):
-          </p>
 
           <Snippet title="Your own button" code={s.api} />
           <Snippet title="From Intercom" code={s.intercom} />
           <Snippet title="From Zendesk" code={s.zendesk} />
 
-          <p className="text-xs muted note">
-            Prefer to keep both? Crumb's tab docks to the middle of the screen edge, so it doesn't collide with corner chat bubbles. If your product renders something mid-edge, set a <span className="mono">Vertical nudge</span> in Branding (or <span className="mono">data-offset="120"</span>) to slide the tab along the edge.
-          </p>
         </div>
       </Card>
 
@@ -118,15 +112,15 @@ export default async function InstallPage() {
               <div className="col gap-2">
                 <Snippet title="Capture address" code={captureAddress} />
                 <p className="text-sm muted note">
-                  Forward a customer&apos;s email to this address and it lands in Needs triage in your Inbox.
+                  Forwarded emails land in Needs triage.
                 </p>
               </div>
             )}
 
             <p className="text-md muted note">
               {inboundDomain
-                ? "Customers can reply to Crumb's notification emails, and the reply lands back on the thread."
-                : "Once inbound email is set up, customers can reply to notification emails and the reply lands back on the thread. Until then, those emails go out from a noreply address."}
+                ? "Customers can reply to notification emails."
+                : "Not set up. Notification emails go out from a noreply address."}
             </p>
 
             {/* Env var names and webhook steps are for whoever runs the

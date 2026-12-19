@@ -239,7 +239,7 @@ function ContactForm({
       <Field label="Message">
         <textarea
           className="input"
-          placeholder="Describe what's happening, with any steps to reproduce."
+          placeholder="Details"
           value={message}
           maxLength={5000}
           rows={6}

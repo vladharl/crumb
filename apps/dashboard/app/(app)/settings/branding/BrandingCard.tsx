@@ -177,7 +177,7 @@ function BrandingPreview({
           onChange={e => setSiteInput(e.target.value)}
           onKeyDown={e => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
           onBlur={() => loadSite(siteInput)}
-          placeholder="Type a URL like yourproduct.com to preview the tab on your real site"
+          placeholder="Preview on yourproduct.com"
           spellCheck={false}
           aria-label="Site to preview"
           style={{
@@ -191,7 +191,7 @@ function BrandingPreview({
         {siteState === "error" && <span className="text-2xs" style={{ color: "var(--err-text)", flexShrink: 0 }}>{siteError}</span>}
         {siteState === "loaded" && siteThin && (
           <span className="text-2xs" style={{ color: "var(--mute)", flexShrink: 0 }}>
-            JS apps may stay blank without sign-in; try a public page
+            Blank? Try a public page
           </span>
         )}
       </div>
@@ -411,19 +411,19 @@ export function BrandingCard({
         }}
       >
         <div className="col gap-4" style={{ minWidth: 0 }}>
-          <Field label="Workspace name" help="Shown in the widget header and outbound emails.">
+          <Field label="Workspace name">
             <input className="input" value={name} onChange={e => setName(e.target.value)} />
           </Field>
 
-          <Field label="Launcher color" help="The tab the loop mark sits inside. Defaults to a deep ink.">
+          <Field label="Launcher color">
             <ColorPicker label="Launcher color" value={launcherBg} onChange={setLauncherBg} />
           </Field>
 
-          <Field label="Dot color" help="The five-dot loop mark and the loop-news dot, both in the widget and on the dashboard.">
+          <Field label="Dot color">
             <ColorPicker label="Dot color" value={accent} onChange={setAccent} />
           </Field>
 
-          <Field label="Edge" help="Which side of your product the whisper tab docks to.">
+          <Field label="Edge">
             <div className="seg" style={{ width: "100%" }}>
               {([
                 { k: "right", label: "Right" },
@@ -441,7 +441,7 @@ export function BrandingCard({
 
           <Field
             label="Launcher visibility"
-            help="Hide crumb's own tab if you already run another chat widget. Open the panel from your existing widget or button via window.crumb.open(). See Install for the snippet."
+            help="When hidden, open it with window.crumb.open()."
           >
             <div className="seg" style={{ width: "100%" }}>
               {([
@@ -460,7 +460,7 @@ export function BrandingCard({
 
           <Field
             label="Vertical nudge (px)"
-            help="Moves the tab along the edge (positive = down from center) so it clears anything your product renders mid-edge. Also anchors the panel when the launcher is hidden."
+            help="Positive moves the tab down."
           >
             <input
               className="input mono" type="number" aria-label="Vertical nudge"
@@ -471,7 +471,7 @@ export function BrandingCard({
 
           <Field
             label="Product URL"
-            help="The page where your widget runs. Customer emails link here and open their thread in the Feedback tab. Leave it blank and emails link to a read-only copy of the thread instead."
+            help="Customer emails link here."
           >
             <input
               className="input"

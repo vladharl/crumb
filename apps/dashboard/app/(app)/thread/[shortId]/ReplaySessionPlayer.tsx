@@ -391,7 +391,7 @@ export function ReplaySessionPlayer({ replayId, chunks, durationMs, viewportW, v
             without CORS can't be inlined by rrweb, so replays sometimes
             render with fallback styles. Cheaper to disclose than to fix. */}
         <span className="text-2xs muted">
-          Replay is best-effort. Fonts or styles served from third-party CDNs without CORS may differ.
+          Some fonts or styles can differ.
         </span>
         <div className="row gap-2 center">
           <Btn variant="ghost" sm onClick={togglePlay} disabled={loading || !!loadErr}>

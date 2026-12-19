@@ -108,7 +108,7 @@ export default async function AuditPage() {
           ) : feed.length === 0 ? (
             <div style={{ padding: "16px 18px" }}>
               <p className="text-sm muted" style={{ margin: 0 }}>
-                Nothing logged yet. Status changes, replies, and notes will land here as they happen.
+                Nothing logged yet.
               </p>
             </div>
           ) : (

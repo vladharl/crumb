@@ -63,7 +63,7 @@ export function ApiKeysPanel({ initial, isAdmin }: { initial: KeyView[]; isAdmin
       {created && (
         <div className="col gap-2" style={{ background: "var(--bone-2)", border: "var(--border)", borderRadius: "var(--r-sm)", padding: "12px 14px" }}>
           <span className="text-sm fw-med">Key “{created.name}” created. Copy it now</span>
-          <span className="text-xs muted">This is the only time the full key is shown. Store it in your MCP client config; you can revoke it here anytime.</span>
+          <span className="text-xs muted">You won't see the full key again.</span>
           <div className="mono text-xs" style={{ wordBreak: "break-all", background: "var(--surface)", border: "var(--border)", borderRadius: "var(--r-sm)", padding: "8px 10px" }}>{created.raw}</div>
           <div className="row gap-2">
             <CopySnippetButton snippet={created.raw} label="Copy key" />
@@ -79,7 +79,7 @@ export function ApiKeysPanel({ initial, isAdmin }: { initial: KeyView[]; isAdmin
             value={name}
             onChange={e => setName(e.target.value)}
             aria-label="Key name"
-            placeholder="Key name (e.g. Claude Desktop)"
+            placeholder="Key name"
             style={{ flex: 1, minWidth: 260 }}
           />
           <Btn variant="primary" onClick={add} disabled={pending || !name.trim()}>{pending ? "Creating…" : "Create key"}</Btn>
@@ -88,7 +88,7 @@ export function ApiKeysPanel({ initial, isAdmin }: { initial: KeyView[]; isAdmin
       {error && <span className="text-xs" style={{ color: "var(--err-text)" }}>{error}</span>}
 
       {initial.length === 0 ? (
-        <p className="text-sm muted" style={{ margin: 0 }}>No keys yet. Create one to connect an MCP client to this workspace.</p>
+        <p className="text-sm muted" style={{ margin: 0 }}>No keys yet.</p>
       ) : (
         <div className="col gap-2">
           {initial.map(k => (

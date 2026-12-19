@@ -141,9 +141,6 @@ function ComposeModal({
           <Ic.x style={{ width: 14, height: 14 }} />
         </button>
       </div>
-      <p className="text-xs muted" style={{ margin: "0 0 14px", lineHeight: 1.55 }}>
-        For when a customer emails or calls instead of using the widget. The request appears as if they sent it themselves, and replies and notifications go to their email.
-      </p>
 
       <div className="col gap-3">
         <Field label="Customer account">
@@ -221,7 +218,7 @@ function ComposeModal({
         <Field label="Title">
           <input
             className="input"
-            placeholder="One line: what's the gist?"
+            placeholder="Title"
             value={fields.title}
             onChange={e => fields.setTitle(e.target.value)}
             disabled={pending}
@@ -232,7 +229,7 @@ function ComposeModal({
           <textarea
             className="input"
             rows={4}
-            placeholder="What did they say? Paste the email body here."
+            placeholder="What they said"
             value={fields.body}
             onChange={e => fields.setBody(e.target.value)}
             disabled={pending}

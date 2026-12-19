@@ -11,7 +11,7 @@ test("AI draft fills the reply composer", async ({ page, request }) => {
   });
   await page.goto(`/thread/${shortId}`);
   await page.getByRole("button", { name: /AI draft/i }).click();
-  await expect(page.getByPlaceholder(/Write a reply/i)).toHaveValue(/Thanks for flagging this/i, { timeout: 20_000 });
+  await expect(page.getByPlaceholder(/Reply to/i)).toHaveValue(/Thanks for flagging this/i, { timeout: 20_000 });
 });
 
 test("foreign-language feedback can be translated", async ({ page, request }) => {

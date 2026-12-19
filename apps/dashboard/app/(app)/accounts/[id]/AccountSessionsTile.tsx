@@ -87,7 +87,7 @@ export async function AccountSessionsTile({ accountId }: { accountId: string }) 
       <div className="card-body col gap-3">
         {rows.length === 0 ? (
           <span className="text-sm muted">
-            No sessions linked to feedback from this account yet. They appear here once a customer submits feedback with the recorder running.
+            No sessions yet.
           </span>
         ) : (
           rows.map(r => (

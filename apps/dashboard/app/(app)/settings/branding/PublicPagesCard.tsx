@@ -36,11 +36,7 @@ export function PublicPagesCard({ enabled, isAdmin, addressTaken, roadmapUrl, ch
       <CardHead title="Public pages" />
       <div className="card-body col gap-4">
         <p className="text-sm note">
-          A read-only roadmap and changelog anyone with the link can open, no sign-in needed. They show only
-          the initiatives you&apos;ve made public (name, description, status and column, plus the ones that
-          shipped lately) and the changelog entries you&apos;ve published as public, never customer names,
-          accounts, feedback or counts. Visitors can follow by email: they confirm from their inbox first,
-          and every email has a link to stop.
+          Anyone with the link can see them. They show only public initiatives and entries, never customer data.
         </p>
         <label className="row gap-3 center" style={{ opacity: pending ? 0.55 : 1, cursor: isAdmin ? "pointer" : "default" }}>
           <Switch on={on} onClick={toggle} disabled={!isAdmin} />
@@ -49,8 +45,7 @@ export function PublicPagesCard({ enabled, isAdmin, addressTaken, roadmapUrl, ch
         {!isAdmin && <p className="text-xs muted note">Only workspace admins can change this.</p>}
         {addressTaken ? (
           <p className="text-sm note">
-            Your workspace&apos;s address is reserved for Crumb&apos;s own pages, so the roadmap and
-            changelog can&apos;t be served there. They need a different workspace address.
+            This workspace address is reserved. Change it to publish these pages.
           </p>
         ) : on && (
           <div className="col gap-2">
@@ -66,7 +61,6 @@ export function PublicPagesCard({ enabled, isAdmin, addressTaken, roadmapUrl, ch
               <code className="mono text-xs truncate grow">{embedSnippet(roadmapUrl)}</code>
               <CopySnippetButton snippet={embedSnippet(roadmapUrl)} label="Copy the roadmap embed code" />
             </div>
-            <p className="text-xs muted note">Paste the embed code into your site or help center to show the roadmap there.</p>
           </div>
         )}
         {error && (

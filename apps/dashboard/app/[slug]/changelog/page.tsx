@@ -18,12 +18,12 @@ export default async function PublicChangelogPage({ params }: { params: { slug: 
   const entries = await listPublicChangelog(ws.id);
 
   return (
-    <PublicShell ws={ws} page="changelog" title="Changelog" lede={`What ${ws.name} shipped and changed, newest first.`} width={720}>
+    <PublicShell ws={ws} page="changelog" title="Changelog" width={720}>
       <section aria-labelledby="updates-head" className="card col gap-3" style={{ padding: 20 }}>
         <div className="col gap-1">
           <h2 id="updates-head" style={{ fontSize: "var(--fs-lg)" }}>Get updates by email</h2>
           <p className="text-sm note">
-            An email when {ws.name} posts something new. You confirm from your inbox first, and every email has a link to stop.
+            Confirm from your inbox. Stop any time.
           </p>
         </div>
         <FollowForm slug={ws.slug} initiativeId={null} label="Your email" cta="Email me updates" />

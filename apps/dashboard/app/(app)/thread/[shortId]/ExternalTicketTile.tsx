@@ -217,7 +217,7 @@ export function ExternalTicketTile({
         <CardHead title="Engineering" />
         <div className="card-body col gap-2">
           <p className="text-sm muted" style={{ margin: 0, lineHeight: 1.55 }}>
-            Connect Linear, Jira, or GitHub to push this request out as a ticket and sync engineering status back.
+            Connect Linear, Jira, or GitHub.
           </p>
           <Link href="/settings/integrations" className="link-back" style={{ alignSelf: "flex-start" }}>
             Settings → Integrations →
