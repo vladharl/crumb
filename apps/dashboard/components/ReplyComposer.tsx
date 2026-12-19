@@ -772,6 +772,7 @@ export function ReplyComposer({
             icon={<Ic.sparkle style={{ width: 12, height: 12 }} />}
             onClick={onDraft}
             disabled={busy}
+            aria-busy={drafting || undefined}
           >
             {drafting ? "Drafting…" : "AI draft"}
           </Btn>

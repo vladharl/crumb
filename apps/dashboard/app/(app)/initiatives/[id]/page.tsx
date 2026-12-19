@@ -7,6 +7,7 @@ import { InitiativeHeaderTile } from "./InitiativeHeaderTile";
 import { InitiativeImpactTile } from "./InitiativeImpactTile";
 import { InitiativeFeedbackTile } from "./InitiativeFeedbackTile";
 import { InitiativeHeaderSkeleton, InitiativeFeedbackSkeleton } from "./InitiativeSkeletons";
+import { Reveal } from "@/components/Reveal";
 
 export const dynamic = "force-dynamic";
 
@@ -31,13 +32,13 @@ export default function InitiativeDetailPage({ params }: { params: { id: string 
   return (
     <>
       <Suspense fallback={<InitiativeHeaderSkeleton />}>
-        <InitiativeHeaderTile id={params.id} />
+        <Reveal><InitiativeHeaderTile id={params.id} /></Reveal>
       </Suspense>
       <Suspense fallback={null}>
-        <InitiativeImpactTile id={params.id} />
+        <Reveal><InitiativeImpactTile id={params.id} /></Reveal>
       </Suspense>
       <Suspense fallback={<InitiativeFeedbackSkeleton />}>
-        <InitiativeFeedbackTile id={params.id} />
+        <Reveal><InitiativeFeedbackTile id={params.id} /></Reveal>
       </Suspense>
     </>
   );

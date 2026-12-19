@@ -19,6 +19,8 @@ export function AccountMappingPanel({ initial, isManager }: { initial: AccountVi
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  // Which import is running, so its own button shows the work.
+  const [importing, setImporting] = useState<"accounts" | "requests" | null>(null);
 
   const run = (fn: () => Promise<{ ok: boolean; error?: string } | unknown>, after?: () => void) => {
     setError(null);
@@ -39,9 +41,10 @@ export function AccountMappingPanel({ initial, isManager }: { initial: AccountVi
     const file = e.target.files?.[0];
     if (!file) return;
     setError(null); setNotice(null);
+    setImporting("requests");
     file.text().then(text => {
       startTransition(async () => {
-        const r = await importRequestsCsv(text);
+        const r = await importRequestsCsv(text).finally(() => setImporting(null));
         if (!r.ok) setError(r.error);
         else setNotice(`Imported ${r.created} request(s) and ${r.accountsCreated} new account(s); ${r.skipped} row(s) skipped. Nobody was emailed.`);
         if (requestsRef.current) requestsRef.current.value = "";
@@ -54,9 +57,10 @@ export function AccountMappingPanel({ initial, isManager }: { initial: AccountVi
     const file = e.target.files?.[0];
     if (!file) return;
     setError(null); setNotice(null);
+    setImporting("accounts");
     file.text().then(text => {
       startTransition(async () => {
-        const r = await importAccountsCsv(text);
+        const r = await importAccountsCsv(text).finally(() => setImporting(null));
         if (!r.ok) setError(r.error);
         else setNotice(`Imported: ${r.accountsCreated} new account(s), ${r.usersCreated} new user(s), ${r.usersUpdated} updated, ${r.skipped} skipped.`);
         if (fileRef.current) fileRef.current.value = "";
@@ -80,9 +84,9 @@ export function AccountMappingPanel({ initial, isManager }: { initial: AccountVi
           />
           <Btn variant="primary" icon={<Ic.plus style={{ width: 11, height: 11 }} />} onClick={add} disabled={pending || !newName.trim()}>Add account</Btn>
           <input ref={fileRef} type="file" accept=".csv,text/csv" onChange={onImportFile} style={{ display: "none" }} />
-          <Btn variant="ghost" onClick={() => fileRef.current?.click()} disabled={pending}>Import CSV</Btn>
+          <Btn variant="ghost" onClick={() => fileRef.current?.click()} disabled={pending || !!importing} aria-busy={importing === "accounts" || undefined}>{importing === "accounts" ? "Importing…" : "Import CSV"}</Btn>
           <input ref={requestsRef} type="file" accept=".csv,text/csv" onChange={onImportRequests} style={{ display: "none" }} />
-          <Btn variant="ghost" onClick={() => requestsRef.current?.click()} disabled={pending} title="A CSV export from Canny, Featurebase, UserVoice or similar">Import requests</Btn>
+          <Btn variant="ghost" onClick={() => requestsRef.current?.click()} disabled={pending || !!importing} aria-busy={importing === "requests" || undefined} title="A CSV export from Canny, Featurebase, UserVoice or similar">{importing === "requests" ? "Importing…" : "Import requests"}</Btn>
           <a href="/settings/account-mapping/export" className="btn ghost" style={{ textDecoration: "none" }}>
             <Ic.doc style={{ width: 12, height: 12 }} />Export
           </a>

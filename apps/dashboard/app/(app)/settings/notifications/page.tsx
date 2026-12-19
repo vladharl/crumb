@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { NotificationsSidebarTile } from "../../notifications/NotificationsSidebarTile";
 import { NotificationsSidebarSkeleton } from "../../notifications/NotificationsSkeletons";
+import { Reveal } from "@/components/Reveal";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Notifications · Settings" };
@@ -10,7 +11,7 @@ export const metadata = { title: "Notifications · Settings" };
 export default function SettingsNotificationsPage() {
   return (
     <Suspense fallback={<NotificationsSidebarSkeleton />}>
-      <NotificationsSidebarTile />
+      <Reveal><NotificationsSidebarTile /></Reveal>
     </Suspense>
   );
 }

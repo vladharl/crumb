@@ -13,6 +13,7 @@ import { AccountRecapTile } from "./AccountRecapTile";
 // there's no customer self-serve surface yet, so the vendor-side config is hidden.
 // The component, its action, and the send path remain in place but dormant.
 import { AccountFeedbackSkeleton, AccountHeroSkeleton, AccountSessionsSkeleton, AccountSidebarSkeleton } from "./AccountSkeletons";
+import { Reveal } from "@/components/Reveal";
 
 export const dynamic = "force-dynamic";
 
@@ -38,26 +39,26 @@ export default function AccountDetailPage({ params }: { params: { id: string } }
   return (
     <>
       <Suspense fallback={<AccountHeroSkeleton />}>
-        <AccountHeroTile accountId={params.id} />
+        <Reveal><AccountHeroTile accountId={params.id} /></Reveal>
       </Suspense>
 
       <div className="cols-2-1">
         <Suspense fallback={<AccountFeedbackSkeleton />}>
-          <AccountFeedbackTile accountId={params.id} />
+          <Reveal><AccountFeedbackTile accountId={params.id} /></Reveal>
         </Suspense>
 
         <div className="col gap-4">
           <Suspense fallback={<AccountSidebarSkeleton />}>
-            <AccountSidebarTile accountId={params.id} />
+            <Reveal><AccountSidebarTile accountId={params.id} /></Reveal>
           </Suspense>
           <Suspense fallback={null}>
-            <AccountRecapTile accountId={params.id} />
+            <Reveal><AccountRecapTile accountId={params.id} /></Reveal>
           </Suspense>
           <Suspense fallback={null}>
-            <AccountUsageTile accountId={params.id} />
+            <Reveal><AccountUsageTile accountId={params.id} /></Reveal>
           </Suspense>
           <Suspense fallback={<AccountSessionsSkeleton />}>
-            <AccountSessionsTile accountId={params.id} />
+            <Reveal><AccountSessionsTile accountId={params.id} /></Reveal>
           </Suspense>
         </div>
       </div>

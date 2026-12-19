@@ -250,6 +250,7 @@ Lead with the feel, then the spec. Every interactive component carries default /
 - **Do** set text in a hue with its -deep step; the base hues are fills, dots and bars only (The Deep-Text Rule).
 - **Do** pair status color with a label and give the trail an `aria-label` — color is never the only signal.
 - **Do** give every animation a `prefers-reduced-motion` fallback (the shimmer and trail already degrade to static).
+- **Do** use the shared transitions instead of one-offs: the tab pill glide on `.seg` and the top nav (`components/SegGlide`), `<Reveal>` around what a Suspense boundary streams in, and `aria-busy` on a `.btn` whose work runs long (it shows an indeterminate band, never a fake percent).
 - **Do** write dates with `lib/timefmt`: "7 Oct" this year, "7 Oct 2025" otherwise, "May 2024" for a month. Never "May 24" or "6/12/24".
 - **Do** keep one vocabulary: "request" and "feedback", "Set aside" for a parked initiative or a deferred request, "Unassigned", "ARR at stake", and "ARR not set" when an account has no ARR (`formatArr`'s zero state).
 - **Do** turn error codes into sentences (`lib/action-error.ts`).

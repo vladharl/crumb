@@ -144,7 +144,7 @@ export function ReplaySessionCard({ replay }: { replay: ReplayCardData }) {
               )}
             </div>
           ) : replay.aiSummaryAvailable ? (
-            <Btn sm variant="ghost" icon={<Ic.sparkle style={{ width: 12, height: 12 }} />} onClick={summarize} disabled={pending || replay.chunks.length === 0}>
+            <Btn sm variant="ghost" icon={<Ic.sparkle style={{ width: 12, height: 12 }} />} onClick={summarize} disabled={pending || replay.chunks.length === 0} aria-busy={pending || undefined}>
               {pending ? "Summarizing…" : "Summarize session"}
             </Btn>
           ) : null}

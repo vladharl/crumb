@@ -427,7 +427,7 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
               {showTranslation ? "Hide translation" : "Show translation"}
             </Btn>
           ) : aiReplyAvailable && canWrite ? (
-            <Btn sm onClick={onTranslate} disabled={pending}>{pending ? "Translating…" : "Translate to English"}</Btn>
+            <Btn sm onClick={onTranslate} disabled={pending} aria-busy={pending || undefined}>{pending ? "Translating…" : "Translate to English"}</Btn>
           ) : null}
         </div>
       )}
