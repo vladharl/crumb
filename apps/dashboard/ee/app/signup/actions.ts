@@ -1,6 +1,7 @@
 "use server";
 
 import { headers } from "next/headers";
+import { cleanSignupSource } from "@/lib/growth";
 import { countRecentSignups, createPendingSignup } from "@crumb/db";
 import { isCloud } from "@/lib/tier";
 import { originFromHeaders } from "@/lib/origin";
@@ -74,7 +75,8 @@ export async function startSignup(formData: FormData): Promise<SignupResult> {
   if (!origin) return { ok: false, error: "Could not determine host." };
 
   const slug = await ensureUniqueSlug(slugify(workspaceName));
-  const token = await createPendingSignup({ workspaceName, slug, adminName, adminEmail, ip });
+  const source = cleanSignupSource(formData.get("source"));
+  const token = await createPendingSignup({ workspaceName, slug, adminName, adminEmail, ip, source });
   const billing = billingParams(formData.get("plan"), formData.get("interval"));
   return sendLink(origin, token, { to: adminEmail, workspaceName, ttlMinutes: SIGNUP_TTL_MIN }, billing);
 }
@@ -121,6 +123,7 @@ export async function resendSignup(input: {
     adminName: pending.adminName,
     adminEmail: pending.adminEmail,
     ip: pending.ip,
+    source: pending.source,
   });
   return sendLink(
     origin,

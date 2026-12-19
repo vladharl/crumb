@@ -17,6 +17,8 @@ export type ProvisionInput = {
   slug: string;
   adminName: string;
   adminEmail: string;
+  // Self-serve signup attribution (lib/growth). Absent for operator setup.
+  signupSource?: string | null;
 };
 
 // Two-letter initials from a display name (e.g. "Jane Doe" → "JD"). Mirrors the
@@ -69,6 +71,7 @@ export async function createWorkspaceWithAdmin(
     const [ws] = await tx.insert(workspaces).values({
       slug: input.slug,
       name: input.name,
+      signupSource: input.signupSource ?? null,
       // Cloud self-serve starts on a 14-day Team trial (lib/entitlements inTrial).
       trialEndsAt: isCloud() ? new Date(Date.now() + TRIAL_DAYS * 86_400_000) : null,
     }).returning();
