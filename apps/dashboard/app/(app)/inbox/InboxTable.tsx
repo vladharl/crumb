@@ -1,5 +1,6 @@
 "use client";
 
+import { useIsDemo } from "@/components/demo-context";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -754,11 +755,12 @@ export function InboxTable({
   // it aside (which asks why), or press and hold it for its row menu. All
   // three open the row's own ⋯ menu, so emails, reasons and Undo work as
   // they do from a tap.
+  const demo = useIsDemo();
   const rowById = useMemo(() => new Map(rows.map(r => [r.id, r])), [rows]);
   useRowSwipe(listRef, {
     enabled: isPhone,
     rowSelector: ".inbox-row",
-    canSwipe: id => canWrite && rowById.get(id)?.mergedIntoId === null,
+    canSwipe: id => (canWrite || demo) && rowById.get(id)?.mergedIntoId === null,
     right: { label: "Status", tone: "accent" },
     left: { label: "Set aside", tone: "amber" },
     onRight: (_id, row) => openRowMenu(row, { pane: "status" }),
