@@ -61,11 +61,11 @@
   transition: background var(--dur-fast) var(--ease-out-quart), border-color var(--dur-fast) var(--ease-out-quart);
   animation: chip-in var(--dur-base) var(--ease-out-quint);
 }
-.chip:hover { border-color: rgba(28, 27, 34, 0.3); }
+@media (hover: hover) { .chip:hover { border-color: rgba(28, 27, 34, 0.3); } }
 .chipKey { color: var(--mute); }
 .chipVal { overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
 .chipX { width: 10px; height: 10px; flex-shrink: 0; opacity: .6; }
-.chip:hover .chipX { opacity: 1; }
+@media (hover: hover) { .chip:hover .chipX { opacity: 1; } }
 @keyframes chip-in {
   from { opacity: 0; transform: scale(0.94); }
 }
@@ -113,7 +113,7 @@
   color: var(--accent-deep);
   cursor: pointer;
 }
-.reset:hover:not(:disabled) { background: var(--hover); }
+@media (hover: hover) { .reset:hover:not(:disabled) { background: var(--hover); } }
 .reset:disabled { color: var(--mute-2); cursor: default; }
 
 .section { padding: 10px 14px 4px; }
@@ -154,7 +154,7 @@
   cursor: pointer;
   transition: background var(--dur-fast) var(--ease-out-quart);
 }
-.rowHead:hover { background: var(--hover); }
+@media (hover: hover) { .rowHead:hover { background: var(--hover); } }
 .rowHead:focus-visible { outline-offset: -2px; }
 .rowLabel { flex: 1 1 auto; font-weight: 500; }
 .rowValue {
@@ -212,7 +212,8 @@
   text-align: left;
   cursor: pointer;
 }
-.opt:hover, .opt:focus-visible { background: var(--hover); }
+.opt:focus-visible { background: var(--hover); }
+@media (hover: hover) { .opt:hover { background: var(--hover); } }
 .opt:focus-visible { outline: 0; box-shadow: inset 2px 0 0 var(--focus-ring); }
 .opt[aria-checked="true"] { font-weight: 500; }
 .optLabel { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -269,6 +270,12 @@
     border-radius: 999px;
     background: var(--hair-strong, rgba(28, 27, 34, 0.18));
   }
+  /* The grabber and header drag the sheet down to close it
+     (lib/useSheetDrag), so the page doesn't scroll under the finger
+     there. The grabber's hit area is taller than its bar. */
+  .grab, .head { touch-action: none; }
+  .grab { position: relative; }
+  .grab::before { content: ""; position: absolute; inset: -10px -40px; }
   .head { padding: 10px 18px 4px; }
   .title { font-size: 1rem; }
   .section { padding: 12px 18px 4px; }

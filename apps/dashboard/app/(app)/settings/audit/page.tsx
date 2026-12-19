@@ -112,7 +112,7 @@ export default async function AuditPage() {
               </p>
             </div>
           ) : (
-            <div className="list">
+            <div className="list embed-stack">
               {feed.map(e => (
                 <Link
                   key={e.id}
@@ -131,7 +131,7 @@ export default async function AuditPage() {
                         ? <Pill><Ic.lock style={{ width: 9, height: 9 }} />note</Pill>
                         : <Pill>reply</Pill>}
                   </span>
-                  <div className="col gap-1 grow truncate">
+                  <div className="col gap-1 grow truncate stack-full stack-last">
                     <span className="text-sm truncate" style={{ display: "block" }}>
                       <span className="fw-med">{e.actorName ?? "—"}</span>
                       <span className="muted"> · </span>
@@ -144,7 +144,7 @@ export default async function AuditPage() {
                     )}
                     <span className="text-xs muted truncate" style={{ display: "block" }}>{e.itemTitle}</span>
                   </div>
-                  <span className="text-xs muted mono" style={{ textAlign: "right" }}>{ageFrom(e.at)}</span>
+                  <span className="text-xs muted mono" style={{ textAlign: "right", marginLeft: "auto" }}>{ageFrom(e.at)}</span>
                 </Link>
               ))}
             </div>

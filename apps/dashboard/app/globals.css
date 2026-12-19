@@ -289,7 +289,7 @@ h1, h2, h3, h4 {
   cursor: pointer;
   transition: color var(--dur-base) var(--ease-out-quart), background var(--dur-base) var(--ease-out-quart);
 }
-.topnav-item:hover { color: var(--text); background: var(--hover); }
+@media (hover: hover) { .topnav-item:hover { color: var(--text); background: var(--hover); } }
 .topnav-item[aria-current="page"] { color: var(--text); background: var(--accent-soft); }
 .topbar-right {
   margin-left: auto;
@@ -324,7 +324,7 @@ h1, h2, h3, h4 {
   font-size: var(--fs-xs);
   transition: border-color var(--dur-base) var(--ease-out-quart), color var(--dur-base) var(--ease-out-quart);
 }
-.cmdk-btn:hover { color: var(--text); border-color: rgba(28, 27, 34, 0.3); }
+@media (hover: hover) { .cmdk-btn:hover { color: var(--text); border-color: rgba(28, 27, 34, 0.3); } }
 .cmdk-btn-kbd { font-family: var(--font-mono, monospace); font-size: 11px; letter-spacing: 0.02em; }
 
 /* avatar menu */
@@ -358,7 +358,7 @@ h1, h2, h3, h4 {
   text-decoration: none;
   cursor: pointer;
 }
-.usermenu-item:hover { background: var(--hover); }
+@media (hover: hover) { .usermenu-item:hover { background: var(--hover); } }
 
 /* mobile nav sheet (off-canvas) */
 .mobile-nav { display: none; }
@@ -430,7 +430,8 @@ h1, h2, h3, h4 {
   color: var(--text);
   cursor: pointer;
 }
-.cmdk-opt.active, .cmdk-opt:hover { background: var(--hover); }
+.cmdk-opt.active { background: var(--hover); }
+@media (hover: hover) { .cmdk-opt:hover { background: var(--hover); } }
 .cmdk-opt-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cmdk-opt-hint { font-size: var(--fs-xs); color: var(--mute); flex-shrink: 0; }
 .cmdk-empty { padding: 16px 10px; color: var(--mute); font-size: var(--fs-sm); }
@@ -510,7 +511,7 @@ h1, h2, h3, h4 {
   transition: color var(--dur-base) var(--ease-out-quart), background var(--dur-base) var(--ease-out-quart);
   line-height: 1.3;
 }
-.nav-item:hover { color: var(--text); background: var(--hover); }
+@media (hover: hover) { .nav-item:hover { color: var(--text); background: var(--hover); } }
 .nav-item[aria-current="true"], .nav-item[aria-current="page"] {
   color: var(--text);
   font-weight: 500;
@@ -558,7 +559,7 @@ h1, h2, h3, h4 {
   width: fit-content;
   font-family: var(--font-body);
 }
-.link-back:hover { color: var(--accent-deep); }
+@media (hover: hover) { .link-back:hover { color: var(--accent-deep); } }
 
 /* mobile sheet scaffolding (hidden on desktop) */
 .scrim { display: none; }
@@ -715,15 +716,15 @@ h1, h2, h3, h4 {
   /* transition lives in the MOTION section (shared press-feedback block) */
   line-height: 1.2;
 }
-.btn:hover { background: var(--text); color: var(--cream); }
+@media (hover: hover) { .btn:hover { background: var(--text); color: var(--cream); } }
 .btn.primary { background: var(--text); color: var(--cream); }
-.btn.primary:hover { background: var(--text-2); }
+@media (hover: hover) { .btn.primary:hover { background: var(--text-2); } }
 
 .btn.ghost { border-color: transparent; padding: 8px 8px; color: var(--mute); }
-.btn.ghost:hover { background: var(--hover); color: var(--text); }
+@media (hover: hover) { .btn.ghost:hover { background: var(--hover); color: var(--text); } }
 
 .btn.danger { background: var(--err-text); color: var(--cream); border-color: var(--err-text); }
-.btn.danger:hover { background: var(--err-text); color: var(--cream); filter: brightness(1.12); }
+@media (hover: hover) { .btn.danger:hover { background: var(--err-text); color: var(--cream); filter: brightness(1.12); } }
 
 /* @-mention chip in rendered internal notes */
 .mention { color: var(--accent-deep); font-weight: 500; background: rgba(47, 91, 255, 0.10); border-radius: 4px; padding: 0 3px; }
@@ -740,7 +741,8 @@ h1, h2, h3, h4 {
   background: none; border: 0; cursor: pointer; padding: 6px 8px; border-radius: var(--r-sm);
   font: inherit; color: var(--ink);
 }
-.mention-opt.active, .mention-opt:hover { background: var(--hover); }
+.mention-opt.active { background: var(--hover); }
+@media (hover: hover) { .mention-opt:hover { background: var(--hover); } }
 
 /* ── Dropdown (@crumb/ui Dropdown) ───────────────────────────── */
 .dd-trigger {
@@ -762,7 +764,7 @@ h1, h2, h3, h4 {
   /* transition lives in the MOTION section (shared press-feedback block) */
 }
 .dd-trigger.sm { padding: 4px 8px; font-size: var(--fs-sm); }
-.dd-trigger:hover:not(:disabled) { border-color: rgba(28, 27, 34, 0.3); }
+@media (hover: hover) { .dd-trigger:hover:not(:disabled) { border-color: rgba(28, 27, 34, 0.3); } }
 .dd-trigger:disabled { opacity: .55; cursor: default; }
 .dd-value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dd-value.dd-ph { color: var(--mute); }
@@ -807,7 +809,8 @@ h1, h2, h3, h4 {
   color: var(--text);
 }
 .dd-opt-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dd-opt.active:not(:disabled), .dd-opt:hover:not(:disabled) { background: var(--hover); }
+.dd-opt.active:not(:disabled) { background: var(--hover); }
+@media (hover: hover) { .dd-opt:hover:not(:disabled) { background: var(--hover); } }
 /* The active row is the listbox's focus mark (the list itself wears no ring):
    a focus-ring bar on top of the wash, which alone is ~1.1:1. */
 .dd-opt.active:not(:disabled) { box-shadow: inset 2px 0 0 var(--focus-ring); }
@@ -832,7 +835,8 @@ h1, h2, h3, h4 {
   cursor: pointer;
   /* transition lives in the MOTION section (shared press-feedback block) */
 }
-.topbar-icon-btn:hover, .topbar-icon-btn[aria-expanded="true"] { color: var(--text); background: var(--hover); }
+.topbar-icon-btn[aria-expanded="true"] { color: var(--text); background: var(--hover); }
+@media (hover: hover) { .topbar-icon-btn:hover { color: var(--text); background: var(--hover); } }
 
 .bell { position: relative; display: inline-flex; }
 .bell-badge {
@@ -879,7 +883,7 @@ h1, h2, h3, h4 {
   color: inherit;
 }
 .bell-row:last-child { border-bottom: 0; }
-.bell-row:hover { background: var(--hover); }
+@media (hover: hover) { .bell-row:hover { background: var(--hover); } }
 .bell-empty { padding: 18px 14px; color: var(--mute); font-size: var(--fs-sm); }
 .bell-foot {
   display: block;
@@ -890,7 +894,7 @@ h1, h2, h3, h4 {
   text-decoration: none;
   background: var(--cream-soft);
 }
-.bell-foot:hover { background: var(--hover); }
+@media (hover: hover) { .bell-foot:hover { background: var(--hover); } }
 
 .btn.sm { padding: 5px 10px; font-size: var(--fs-xs); }
 .btn.lg { padding: 11px 20px; font-size: var(--fs-md); }
@@ -1130,7 +1134,15 @@ select.input { appearance: auto; }  /* keep the native arrow */
    then sits 2px out, so it doesn't merge into an on track of its own color. */
 .switch.on { background: var(--focus-ring); border-color: var(--focus-ring); }
 .switch.on::after { transform: translateX(14px); background: white; }
-.switch:focus-visible { outline-offset: 2px; }
+/* The real control: a native checkbox switch, clear, over the track. */
+.switch > .switch-input {
+  position: absolute; top: -5px; left: -1px;
+  width: calc(100% + 2px); height: calc(100% + 10px);
+  margin: 0; opacity: 0;
+  cursor: pointer;
+}
+.switch > .switch-input:disabled { cursor: default; }
+.switch:has(.switch-input:focus-visible) { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
 /* segmented control */
 .seg {
@@ -1154,7 +1166,7 @@ select.input { appearance: auto; }  /* keep the native arrow */
   text-decoration: none;
 }
 .seg button:last-child, .seg a:last-child { border-right: 0; }
-.seg button:hover, .seg a:hover { color: var(--text); }
+@media (hover: hover) { .seg button:hover, .seg a:hover { color: var(--text); } }
 /* The chosen segment, however it's named: a selected tab, a pressed toggle,
    a checked radio, the current page. */
 .seg button[aria-selected="true"],
@@ -1181,7 +1193,7 @@ select.input { appearance: auto; }  /* keep the native arrow */
   text-decoration: none;
 }
 .list-row:last-child { border-bottom: 0; }
-.list-row:hover { background: var(--hover); }
+@media (hover: hover) { .list-row:hover { background: var(--hover); } }
 .list-row.head {
   background: transparent;
   border-bottom: var(--border);
@@ -1192,7 +1204,7 @@ select.input { appearance: auto; }  /* keep the native arrow */
   letter-spacing: var(--ls-eyebrow);
   cursor: default;
 }
-.list-row.head:hover { background: transparent; }
+@media (hover: hover) { .list-row.head:hover { background: transparent; } }
 .list-row.selected {
   background: var(--accent-soft);
   position: relative;
@@ -1740,8 +1752,8 @@ details > summary::-webkit-details-marker { display: none; }
   text-decoration: none;
   transition: color var(--dur-fast) var(--ease-out-quart);
 }
-.inbox-empty-link:hover { color: var(--text); }
-.inbox-empty-link:hover svg { transform: translateX(3px); }
+@media (hover: hover) { .inbox-empty-link:hover { color: var(--text); } }
+@media (hover: hover) { .inbox-empty-link:hover svg { transform: translateX(3px); } }
 .inbox-empty-link svg { transition: transform var(--dur-base) var(--ease-out-quart); }
 
 /* The trail lands: each crumb scales up from a seed, left to right, settling
@@ -1885,7 +1897,7 @@ details > summary::-webkit-details-marker { display: none; }
   text-underline-offset: 2px;
   font-weight: 500;
 }
-.arr-set:hover { text-decoration-color: currentColor; }
+@media (hover: hover) { .arr-set:hover { text-decoration-color: currentColor; } }
 .arr-meter {
   display: block;
   width: 100%;
@@ -1931,7 +1943,7 @@ details > summary::-webkit-details-marker { display: none; }
   white-space: nowrap;
   /* transition lives in the MOTION section (shared press-feedback block) */
 }
-.reply-btn:hover { background: var(--hover); color: var(--text); }
+@media (hover: hover) { .reply-btn:hover { background: var(--hover); color: var(--text); } }
 .reply-btn.prominent { color: var(--text); border-color: var(--hair-strong); }
 .reply-btn.open { border-color: var(--hair-strong); background: var(--surface); color: var(--text); }
 
@@ -1965,13 +1977,13 @@ details > summary::-webkit-details-marker { display: none; }
   font-size: var(--fs-xs); color: var(--accent-deep); text-decoration: none;
   padding: 3px 6px; border-radius: var(--r-sm); white-space: nowrap;
 }
-.rd-openthread:hover { background: var(--hover); }
+@media (hover: hover) { .rd-openthread:hover { background: var(--hover); } }
 .rd-close {
   display: inline-flex; align-items: center; justify-content: center;
   width: 26px; height: 26px; border: 0; background: transparent; color: var(--mute-2);
   border-radius: var(--r-sm); cursor: pointer;
 }
-.rd-close:hover { background: var(--hover); color: var(--text); }
+@media (hover: hover) { .rd-close:hover { background: var(--hover); color: var(--text); } }
 
 .rd-translate, .rd-translation {
   padding: 8px 10px; border: var(--border); border-radius: var(--r-sm); background: var(--surface-2);
@@ -1998,7 +2010,7 @@ details > summary::-webkit-details-marker { display: none; }
   border: var(--border); border-radius: var(--r-sm); padding: 4px 8px; background: var(--surface);
   font-size: var(--fs-xs); max-width: 100%;
 }
-.rd-att:hover { border-color: var(--hair-strong); }
+@media (hover: hover) { .rd-att:hover { border-color: var(--hair-strong); } }
 
 /* Composer inside the drawer — borderless inset (the drawer pads it); a top
    hairline separates it from the conversation, matching the thread's card-foot. */
@@ -2059,7 +2071,7 @@ details > summary::-webkit-details-marker { display: none; }
   border-radius: var(--r-sm);
 }
 .toast.err .toast-action { color: var(--cream); text-decoration: underline; }
-.toast-action:hover { background: rgba(251, 247, 240, 0.10); }
+@media (hover: hover) { .toast-action:hover { background: rgba(251, 247, 240, 0.10); } }
 /* Keyboard focus is the global ring; its ember-soft glow carries it on the
    dark toast (15:1 on oat-deep). */
 .toast-close {
@@ -2076,7 +2088,7 @@ details > summary::-webkit-details-marker { display: none; }
   cursor: pointer;
   border-radius: var(--r-sm);
 }
-.toast-close:hover { color: var(--cream); background: rgba(251, 247, 240, 0.10); }
+@media (hover: hover) { .toast-close:hover { color: var(--cream); background: rgba(251, 247, 240, 0.10); } }
 
 /* ═══════════════════════════════════════════════════════════
    MOBILE ADAPTATION — phone (≤640px)
@@ -2142,6 +2154,9 @@ details > summary::-webkit-details-marker { display: none; }
   .seg a {
     min-height: 44px;
   }
+  /* A link segment doesn't centre its label the way a button does,
+     so at 44px tall its text sat at the top. */
+  .seg a { display: inline-flex; align-items: center; justify-content: center; }
   .btn.sm,
   .dd-trigger.sm { min-height: 40px; }
   .btn.icon-only,
@@ -2322,8 +2337,8 @@ details > summary::-webkit-details-marker { display: none; }
    Four equal columns crush to ~80px at phone width. They reflow
    to two columns on a small tablet and stack to full-width lanes
    on the phone, each lane a labeled section you scroll through.
-   Drag-to-reorder is a pointer affordance, so its hint hides on
-   touch — cards stay tappable to open. */
+   Cards drag on every device (lib/useCardDrag): a press and hold
+   picks one up on touch, so a quick tap still opens it. */
 .board-cols {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -2336,9 +2351,9 @@ details > summary::-webkit-details-marker { display: none; }
 @media (max-width: 640px) {
   .board-cols { grid-template-columns: 1fr; gap: 18px; }
 }
-@media (pointer: coarse), (max-width: 640px) {
-  .board-drag-hint { display: none; }
-}
+/* Touch picks a card up with a press and hold, so the hint says so there. */
+.board-hint-touch { display: none; }
+@media (pointer: coarse) { .board-hint-touch { display: inline; } }
 @keyframes toast-in {
   from { opacity: 0; transform: translateY(8px); }
   to   { opacity: 1; transform: translateY(0); }
@@ -2392,7 +2407,9 @@ details > summary::-webkit-details-marker { display: none; }
    available width so they wrap instead of overflow. */
 @media (max-width: 640px) {
   .invite-panel { min-width: 0 !important; }
-  .minw-relax { min-width: 0 !important; }
+  /* An input that shares a row with its button takes its own line
+     on a phone, so it never shrinks to a few letters wide. */
+  .minw-relax { min-width: 0 !important; flex: 1 1 100% !important; }
 }
 
 /* ── 11 · Embedded fixed-grid tables → wrapping rows ──────────
@@ -2417,6 +2434,36 @@ details > summary::-webkit-details-marker { display: none; }
   .embed-stack .list-row .truncate { white-space: normal; overflow: visible; }
   /* The feedback title (a direct-child .fw-med) gets its own line. */
   .embed-stack .list-row > .fw-med { flex: 1 1 100%; }
+}
+
+/* ── 12 · Phone layout pass (2026-12-19) ──────────────────────
+   Places where a phone squeezed one part of a row to make room for
+   another instead of letting the row wrap. */
+@media (max-width: 640px) {
+  /* Page heads: the title column used to start at zero width, so the
+     actions kept their line and the title broke one word per line.
+     A real basis lets the actions drop below the title instead. */
+  .content-head .top-row > .grow { flex: 1 1 min(100%, 20rem); min-width: 0; }
+  /* Card heads: a long title and its pill wrap onto two lines
+     instead of both squeezing. */
+  .card-head { flex-wrap: wrap; row-gap: 8px; }
+  .card-head h3 { min-width: 0; }
+  /* Stacked rows: a cell marked full takes its own line, a cell
+     marked last moves to the end. */
+  .embed-stack .list-row > .stack-full { flex: 1 1 100%; }
+  .embed-stack .list-row > .stack-last { order: 9; }
+  /* An inline form (like New initiative) fills the phone's width. */
+  .phone-full { width: 100%; }
+  .content-head .top-row > .row:has(> .phone-full) { flex: 1 1 100%; }
+  /* Hero stat rows (account, initiative): an even three-column grid
+     instead of a ragged wrap of centred numbers. */
+  .hero-stats { display: grid !important; align-items: start !important; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 12px !important; width: 100%; }
+  .hero-stats .kpi { align-items: flex-start !important; min-width: 0; padding: 0; }
+  .hero-stats .kpi .num { font-size: 32px; }
+  /* Form fields fill the phone's width, also when two share a row. */
+  .row > .field { flex: 1 1 100%; min-width: 0; }
+  .field > .input { width: 100%; }
+  .card-head > .invite-panel { flex: 1 1 100%; }
 }
 
 /* ═══════════════════════════════════════════════════════════
@@ -2663,7 +2710,7 @@ details > summary::-webkit-details-marker { display: none; }
   cursor: pointer;
   transition: color var(--dur-fast) var(--ease-out-quart), background var(--dur-fast) var(--ease-out-quart);
 }
-.help-close:hover { color: var(--text); background: var(--hover); }
+@media (hover: hover) { .help-close:hover { color: var(--text); background: var(--hover); } }
 
 .help-body {
   flex: 1;
@@ -2735,7 +2782,7 @@ details > summary::-webkit-details-marker { display: none; }
   font-weight: 500;
   text-decoration: none;
 }
-.help-a-link:hover { text-decoration: underline; }
+@media (hover: hover) { .help-a-link:hover { text-decoration: underline; } }
 
 .help-empty {
   color: var(--mute);
@@ -2765,7 +2812,7 @@ details > summary::-webkit-details-marker { display: none; }
   font-size: var(--fs-sm);
   text-decoration: none;
 }
-.help-docs-link:hover { color: var(--text); }
+@media (hover: hover) { .help-docs-link:hover { color: var(--text); } }
 
 /* Contact view */
 .help-contact { gap: 12px; }
@@ -2780,7 +2827,7 @@ details > summary::-webkit-details-marker { display: none; }
   padding: 4px 0;
   margin: -2px 0;
 }
-.help-back:hover { color: var(--text); }
+@media (hover: hover) { .help-back:hover { color: var(--text); } }
 .help-contact-lede {
   color: var(--text-2);
   font-size: var(--fs-body);
@@ -2901,7 +2948,7 @@ td, th, .bell-badge { font-variant-numeric: tabular-nums; }
   font: inherit;
 }
 button.kpi-tile { cursor: pointer; transition: transform 160ms var(--ease-out-quart), box-shadow 160ms; }
-button.kpi-tile:hover { transform: translateY(-1px); box-shadow: var(--sh-soft); }
+@media (hover: hover) { button.kpi-tile:hover { transform: translateY(-1px); box-shadow: var(--sh-soft); } }
 button.kpi-tile:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .kpi-label { font-size: 11px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--mute); }
 .kpi-num { font-family: var(--font-display); font-weight: 800; font-size: 32px; line-height: 1.05; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
@@ -2981,8 +3028,8 @@ button.kpi-tile:focus-visible { outline: 2px solid var(--focus-ring); outline-of
               width 140ms var(--ease-out-quart),
               background .15s;
 }
-.switch:not(:disabled):active::after { width: 14px; }
-.switch.on:not(:disabled):active::after { transform: translateX(10px); }
+.switch:not(.is-disabled):has(.switch-input:active)::after { width: 14px; }
+.switch.on:not(.is-disabled):has(.switch-input:active)::after { transform: translateX(10px); }
 
 /* Skeleton handoff. What a Suspense boundary streams in (components/Reveal)
    is uncovered left to right, the way the shimmer travels, instead of
@@ -3034,4 +3081,167 @@ button.kpi-tile:focus-visible { outline: 2px solid var(--focus-ring); outline-of
 @media (prefers-reduced-motion: reduce) {
   /* Still, the band would read as a stuck highlight; a tint says busy. */
   .btn[aria-busy="true"]::after { animation: none; inset: 0; width: auto; background: color-mix(in oklab, var(--accent) 12%, transparent); }
+}
+
+
+/* ═══════════════════════════════════════════════════════════
+   SNAP — touch feel and drag. Same register as MOTION above:
+   each effect says what changed, and reduced motion stills it.
+   ═══════════════════════════════════════════════════════════ */
+
+/* Taps. iOS paints a grey box over a tapped link or button; the press
+   scale above is the tap signal, so the box goes. A long press on a
+   card or row shouldn't pop the iOS link preview either. */
+html { -webkit-tap-highlight-color: transparent; }
+.board-card.movable,
+.board-card.movable a { -webkit-touch-callout: none; }
+
+/* A layer that's open holds the page still behind it, and a list
+   that scrolls to its end stops there instead of scrolling the page. */
+html:has(.sheet-scrim, .cmdk-scrim, .mobile-nav.open) { overflow: hidden; }
+.cmdk-list, .bell-list, .dd-menu, .mention-menu, .rd-convo, .help-body, .sheet,
+.mobile-nav { overscroll-behavior: contain; }
+
+/* ── Board drag (lib/useCardDrag) ──────────────────────────── */
+.board-card.movable { touch-action: pan-y; }
+.board-lane {
+  position: relative;
+  transition: background var(--dur-fast) var(--ease-out-quart), box-shadow var(--dur-fast) var(--ease-out-quart);
+}
+.board-lane.is-target {
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+/* Where the card will land: its own size, so the cards around it have
+   already made room when it's let go. */
+.board-slot {
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+  border: 1.5px dashed color-mix(in srgb, var(--accent) 40%, transparent);
+}
+/* The card's own node stays in the page while its ghost moves. */
+.board-card.drag-source {
+  position: absolute; left: 0; right: 0; top: 0;
+  visibility: hidden; pointer-events: none;
+}
+.card-dragging, .card-dragging * { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
+/* The ghost: the card lifted off the board, under the pointer. */
+.drag-ghost {
+  position: fixed;
+  z-index: 90;
+  pointer-events: none;
+  will-change: transform;
+}
+.drag-ghost > * {
+  box-shadow: 0 18px 40px -16px rgba(28, 27, 34, 0.32), 0 2px 6px rgba(28, 27, 34, 0.08);
+  transform: scale(1.02);
+  animation: card-lift var(--dur-fast) var(--ease-out-quint);
+  transition: transform var(--dur-base) var(--ease-out-quint), box-shadow var(--dur-base) var(--ease-out-quint);
+}
+@keyframes card-lift {
+  from { transform: scale(1); box-shadow: var(--sh-near); }
+}
+/* Let go: it glides into its slot and sets down. */
+.drag-ghost.settling { transition: transform 180ms var(--ease-out-quint); }
+.drag-ghost.settling > * { transform: none; box-shadow: var(--sh-near); }
+/* Lifted by keyboard: the card itself rides in its slot. */
+.board-card.lifted > * {
+  box-shadow: 0 12px 28px -14px rgba(28, 27, 34, 0.3), 0 0 0 2px var(--focus-ring);
+  transform: scale(1.02);
+  transition: transform var(--dur-fast) var(--ease-out-quint), box-shadow var(--dur-fast) var(--ease-out-quint);
+}
+@media (prefers-reduced-motion: reduce) {
+  .drag-ghost > *, .board-card.lifted > * { animation: none; transform: none; transition: none; }
+  .board-lane { transition: none; }
+}
+
+/* ── Haptic tap (lib/haptics) ──────────────────────────────── */
+/* The shared native switch iOS overlays toggle. Unclipped and at its
+   own size: WebKit skips the haptic for a switch it doesn't render. */
+.haptic-switch {
+  position: fixed; top: 0; left: 0;
+  opacity: 0; pointer-events: none; z-index: -1;
+}
+.haptic { position: relative; display: inline-flex; }
+.haptic.haptic-block { display: flex; width: 100%; }
+.haptic.haptic-block > :first-child { flex: 1; min-width: 0; }
+.haptic-hit {
+  position: absolute; inset: 0;
+  cursor: pointer;
+  -webkit-touch-callout: none;
+}
+/* The finger is on the label, so the button underneath shows the press. */
+.haptic:has(> .haptic-hit:active) > :first-child:not(:disabled) { transform: scale(0.97); }
+.haptic:has(> .haptic-hit:active) > .dd-opt:first-child,
+.haptic:has(> .haptic-hit:active) > .usermenu-item:first-child { transform: none; background: var(--hover); }
+
+/* ── Row swipe and long press (lib/useRowSwipe) ─────────────── */
+@media (max-width: 640px) {
+  .inbox-row { touch-action: pan-y; }
+  /* A hold opens the row menu, so it shouldn't also select text or pop
+     the iOS link preview. */
+  .inbox-row, .inbox-row .row-link { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+}
+.inbox-row.swiping { background: var(--surface); z-index: 1; will-change: transform; }
+.inbox-row.swipe-home { transition: transform 260ms var(--ease-out-quint); }
+/* What the swipe will do, under the row: the label on the side the row
+   uncovers. Past the threshold it fills in and grows, which says
+   "let go now". */
+.swipe-under {
+  position: absolute; left: 0; right: 0;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 18px;
+  pointer-events: none;
+}
+.swipe-under[data-side="right"] { background: var(--accent-soft); }
+.swipe-under[data-side="left"] { background: var(--amber-soft); }
+.swipe-act {
+  font-size: var(--fs-sm); font-weight: 600;
+  opacity: 0;
+  transform: scale(0.9);
+  transition: transform var(--dur-fast) var(--ease-out-quint), opacity var(--dur-fast) var(--ease-out-quart);
+}
+.swipe-act.tone-accent { color: var(--accent-deep); }
+.swipe-act.tone-amber { color: var(--amber-deep); }
+.swipe-under[data-side="right"] .swipe-right,
+.swipe-under[data-side="left"] .swipe-left { opacity: 0.6; }
+.swipe-under[data-armed][data-side="right"] .swipe-right,
+.swipe-under[data-armed][data-side="left"] .swipe-left { opacity: 1; transform: scale(1.06); }
+.swipe-under[data-armed][data-side="right"] { background: color-mix(in srgb, var(--accent) 22%, var(--accent-soft)); }
+.swipe-under[data-armed][data-side="left"] { background: color-mix(in srgb, var(--amber) 35%, var(--amber-soft)); }
+@media (prefers-reduced-motion: reduce) {
+  .inbox-row.swipe-home, .swipe-act { transition: none; }
+}
+
+/* ── Count roll (components/Roll) ──────────────────────────── */
+.roll {
+  display: inline-grid;
+  overflow: hidden;
+  vertical-align: bottom;
+  font-variant-numeric: tabular-nums;
+}
+.roll > * { grid-area: 1 / 1; }
+.roll[data-dir="up"] > .roll-in { animation: roll-in-up 220ms var(--ease-out-quint); }
+.roll[data-dir="up"] > .roll-out { animation: roll-out-up 220ms var(--ease-out-quint) forwards; }
+.roll[data-dir="down"] > .roll-in { animation: roll-in-down 220ms var(--ease-out-quint); }
+.roll[data-dir="down"] > .roll-out { animation: roll-out-down 220ms var(--ease-out-quint) forwards; }
+@keyframes roll-in-up { from { transform: translateY(70%); opacity: 0; } }
+@keyframes roll-out-up { to { transform: translateY(-70%); opacity: 0; } }
+@keyframes roll-in-down { from { transform: translateY(-70%); opacity: 0; } }
+@keyframes roll-out-down { to { transform: translateY(70%); opacity: 0; } }
+
+/* ── Done check (lib/useDone) ──────────────────────────────── */
+/* Long work ended well: the band goes and a check pops in for a moment. */
+.btn[data-done] { color: var(--green-deep); }
+.btn.primary[data-done] { color: var(--cream); background: var(--green-deep); }
+.btn[data-done] > svg:first-child { animation: done-pop 260ms var(--ease-out-quint); }
+@keyframes done-pop {
+  from { transform: scale(0.4); opacity: 0; }
+  60% { transform: scale(1.15); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .roll > .roll-in, .roll > .roll-out { animation: none; }
+  .roll > .roll-out { display: none; }
+  .btn[data-done] > svg:first-child { animation: none; }
 }

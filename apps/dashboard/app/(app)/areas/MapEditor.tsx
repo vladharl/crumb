@@ -3,13 +3,16 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { saveProductMap, type MapNodeInput } from "./actions";
 import { useToast } from "@/components/toast";
+import { tick } from "@/lib/haptics";
 import s from "./editor.module.css";
 
 // The map as an outline you type into. Themes hold areas; two levels only.
 //   Enter        new row below          Tab / Shift+Tab   indent / outdent
 //   Backspace    on an empty row, remove it
 //   Alt+↑ / ↓    move                   ⌘Z / ⌘⇧Z          undo / redo
-// Rows also drag by their handle. Every change saves itself after a beat.
+// Rows also drag by their handle (mouse, pen or touch): the row lifts into a
+// ghost under the pointer, the rows part where it will land, and on release it
+// glides into place. Escape puts it back. Every change saves itself after a beat.
 
 export type EditorArea = { id: string; name: string; count: number };
 export type EditorTheme = { id: string; name: string; count: number; areas: EditorArea[] };
@@ -49,7 +52,9 @@ export function MapEditor({ initial }: { initial: EditorTheme[] }) {
   const inputs = useRef(new Map<string, HTMLInputElement>());
   const [focus, setFocus] = useState<Focus>(null);
   const [save, setSave] = useState<Save>("saved");
-  const [drag, setDrag] = useState<{ id: string; over: string | null } | null>(null);
+  // The row being dragged, the row it will land before, and its height (the gap).
+  const [drag, setDrag] = useState<{ id: string; over: string | null; h: number } | null>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout>>();
   const first = useRef(true);
 
@@ -211,6 +216,84 @@ export function MapEditor({ initial }: { initial: EditorTheme[] }) {
     commit(next);
   };
 
+  // Pointer drag by the handle. Touch starts at once: the handle is only for
+  // dragging (touch-action: none), so it never steals a scroll.
+  const startDrag = (e: React.PointerEvent<HTMLElement>, id: string) => {
+    if (!e.isPrimary || (e.pointerType === "mouse" && e.button !== 0)) return;
+    e.preventDefault();
+    const row = e.currentTarget.closest<HTMLElement>("[data-row-id]");
+    if (!row) return;
+    const x0 = e.clientX;
+    const y0 = e.clientY;
+    const r0 = row.getBoundingClientRect();
+    const rows = order(themes);
+    const first = rows[rows.indexOf(id) + 1] ?? null;
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let ghost: HTMLElement | null = null;
+    let over: string | null = first;
+
+    const lift = () => {
+      const g = row.cloneNode(true) as HTMLElement;
+      g.removeAttribute("data-row-id");
+      g.className = `${row.className} ${s.lift}`;
+      g.setAttribute("aria-hidden", "true");
+      g.querySelectorAll("input, button").forEach((n) => n.setAttribute("tabindex", "-1"));
+      Object.assign(g.style, { left: `${r0.left}px`, top: `${r0.top}px`, width: `${r0.width}px`, marginTop: "0" });
+      document.body.appendChild(g);
+      ghost = g;
+      // The gap starts where the row was, so nothing moves until the pointer does.
+      setDrag({ id, over, h: r0.height });
+      document.documentElement.classList.add("card-dragging");
+      tick();
+    };
+    const onMove = (ev: PointerEvent) => {
+      if (ev.pointerId !== e.pointerId) return;
+      if (!ghost) {
+        if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < (e.pointerType === "mouse" ? 5 : 3)) return;
+        lift();
+      }
+      ghost!.style.transform = `translate(${ev.clientX - x0}px, ${ev.clientY - y0}px)`;
+      // Between rows (in the gap) the last target holds, so the gap doesn't flicker.
+      const hit = document.elementFromPoint(ev.clientX, ev.clientY)?.closest<HTMLElement>("[data-row-id]");
+      const next = hit && listRef.current?.contains(hit) && hit.dataset.rowId !== id ? hit.dataset.rowId! : over;
+      if (next !== over) { over = next; setDrag((d) => (d ? { ...d, over: next } : d)); }
+    };
+    const finish = (commitIt: boolean) => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onCancel);
+      window.removeEventListener("keydown", onKey, true);
+      const g = ghost;
+      if (!g) return;
+      const target = commitIt && over && over !== first ? over : null;
+      const end = () => {
+        g.remove();
+        document.documentElement.classList.remove("card-dragging");
+        setDrag(null);
+        if (target) { tick(); drop(id, target); }
+      };
+      if (reduce) { end(); return; }
+      // Glide into the gap (or back to where it was), then set down.
+      let dy = 0;
+      if (target) {
+        const at = listRef.current?.querySelector<HTMLElement>(`[data-row-id="${target}"]`);
+        if (at) dy = at.getBoundingClientRect().top - r0.height - r0.top;
+      } else if (over !== first) {
+        setDrag((d) => (d ? { ...d, over: first } : d));
+      }
+      g.classList.add(s.settling);
+      g.style.transform = `translate(0px, ${dy}px)`;
+      window.setTimeout(end, 180);
+    };
+    const onUp = (ev: PointerEvent) => { if (ev.pointerId === e.pointerId) finish(true); };
+    const onCancel = () => finish(false);
+    const onKey = (ev: globalThis.KeyboardEvent) => { if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); finish(false); } };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onCancel);
+    window.addEventListener("keydown", onKey, true);
+  };
+
   const addTheme = () => {
     const fresh = { id: uid(), name: "", count: 0, areas: [] };
     commit([...clone(themes), fresh], { id: fresh.id, at: "start" });
@@ -227,15 +310,13 @@ export function MapEditor({ initial }: { initial: EditorTheme[] }) {
   const row = (id: string, name: string, count: number, kind: "theme" | "area", themeId: string) => (
     <div
       key={id}
-      className={`${s.row} ${kind === "theme" ? s.theme : s.area} ${drag?.over === id ? s.over : ""} ${drag?.id === id ? s.dragging : ""}`}
-      onDragOver={(e) => { if (drag) { e.preventDefault(); if (drag.over !== id) setDrag({ ...drag, over: id }); } }}
-      onDrop={(e) => { e.preventDefault(); if (drag) drop(drag.id, id); setDrag(null); }}
+      data-row-id={id}
+      className={`${s.row} ${kind === "theme" ? s.theme : s.area} ${drag?.id === id ? s.dragging : ""}`}
+      style={drag && drag.over === id ? { marginTop: drag.h } : undefined}
     >
       <span
         className={s.handle}
-        draggable
-        onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", id); setDrag({ id, over: null }); }}
-        onDragEnd={() => setDrag(null)}
+        onPointerDown={(e) => startDrag(e, id)}
         aria-hidden
       >⋮⋮</span>
       <input
@@ -262,7 +343,7 @@ export function MapEditor({ initial }: { initial: EditorTheme[] }) {
           {save === "saving" ? "Saving…" : save === "error" ? "Not saved. Retrying on the next change." : "Saved"}
         </span>
       </div>
-      <div className={s.list}>
+      <div className={s.list} ref={listRef}>
         {themes.map((t) => (
           <div key={t.id} className={s.group}>
             {row(t.id, t.name, t.count, "theme", t.id)}
