@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Dropdown, Ic, STATUS_LABELS, StatusDot, OPEN_STATUSES, type Status } from "@crumb/ui";
 import { RANGES, rangeText, resolveRange } from "@/lib/areas-range";
 import { MAP_STATUSES, isDefaultStatuses, mapHref, type MapState, type MapView, type SizeBy } from "@/lib/areas-url";
+import { switchView } from "./MapMotion";
 import css from "../inbox/sort-filter.module.css";
 import s from "./areas.module.css";
 
@@ -193,7 +194,7 @@ export function MapControls({ state, statusCounts, areaCount }: {
   return (
     <div className={s.controls}>
       <Dropdown size="sm" ariaLabel="View" value={state.v} options={VIEW_OPTIONS}
-        onChange={(v) => go({ v: v as MapView })} />
+        onChange={(v) => switchView(() => go({ v: v as MapView }), v)} />
       <Dropdown size="sm" ariaLabel="Size" value={state.by} options={SIZE_OPTIONS}
         onChange={(v) => go({ by: v as SizeBy })} />
       <div ref={rootRef} className={css.root} onKeyDown={onKey} id={id}>

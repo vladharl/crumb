@@ -202,16 +202,21 @@ summary .outName::before { text-align: center; transform-origin: 50% 50%; }
 .treeNode, .orgCard { transition: transform var(--dur-base) var(--ease-out-quint), box-shadow var(--dur-base), border-color var(--dur-base); }
 .treeNode:hover, .orgCard:hover { transform: translateY(-1px); }
 .coverBar > span { transition: width 420ms var(--ease-out-quint); }
-.radBubble { transform-box: fill-box; transform-origin: center; animation: bubble-in 420ms var(--ease-out-quint) backwards; transition: stroke-width var(--dur-base); }
+.radBubble { transition: stroke-width var(--dur-base); }
 .radBubble:hover { stroke-width: 2.5; }
 .stage { animation: stage-in 240ms var(--ease-out-quint) both; }
+/* A figure that changes (ARR to requests) fades in rather than snapping. */
+.swap { animation: swap-in 320ms var(--ease-out-quint) backwards; }
+.flipStage { position: relative; }
+/* Tree ⇄ Org chart: nodes glide between views (the browser's view transition). */
+:global(:root[data-vt-map]) .treeNode, :global(:root[data-vt-map]) .orgCard, :global(:root[data-vt-map]) .leaf, :global(:root[data-vt-map]) .stage { animation: none; }
+@keyframes swap-in { from { opacity: 0; } }
 @keyframes node-in { from { opacity: 0; transform: translateY(6px); } }
-@keyframes bubble-in { from { opacity: 0; transform: scale(0.6); } }
 @keyframes stage-in { from { opacity: 0; } }
 @keyframes detail-in { from { opacity: 0; transform: translateX(12px); } }
 @keyframes detail-in-up { from { opacity: 0; transform: translateY(-8px); } }
 @media (prefers-reduced-motion: reduce) {
-  .treeNode, .orgCard, .leaf, .radBubble, .stage, .detailWrap { animation: none; }
+  .treeNode, .orgCard, .leaf, .stage, .detailWrap, .swap { animation: none; }
   .zoomContent[data-glide], .coverBar > span, .treeNode, .orgCard { transition: none; }
   .treeNode:hover, .orgCard:hover { transform: none; }
 }

@@ -18,9 +18,12 @@ const MIN_LABEL_PX = 10;
  * - `focus` is a node id: the chart glides to the element with that
  *   data-node, and glides back out to the fit when it clears.
  * - A drag never counts as a click on the node under it.
+ * - When `contentKey` changes, it glides to fit the new drawing.
  */
-export function ZoomCanvas({ width, height, focus, children, label }: {
+export function ZoomCanvas({ width, height, focus, children, label, contentKey }: {
   width: number; height: number; focus?: string | null; children: ReactNode; label: string;
+  /** Changes when the drawing changes (a filter drops nodes): the view glides to the new fit. */
+  contentKey?: string;
 }) {
   const boxRef = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<View | null>(null);
@@ -110,6 +113,18 @@ export function ZoomCanvas({ width, height, focus, children, label }: {
     seen.current = true;
     animateTo(focusView(focus));
   }, [focus, fit, focusView, animateTo]);
+
+  // New content (a filter, a new size measure): once the bubbles have settled,
+  // glide to the new fit, or keep the focused node centred.
+  const firstContent = useRef(true);
+  useEffect(() => {
+    if (firstContent.current) { firstContent.current = false; return; }
+    const t = window.setTimeout(() => {
+      if (focusRef.current) animateTo(focusView(focusRef.current));
+      else if (!touched.current) animateTo(fit());
+    }, 500);
+    return () => clearTimeout(t);
+  }, [contentKey, fit, focusView, animateTo]);
 
   // Wheel: a trackpad pinch (ctrlKey) or ⌘/ctrl + wheel zooms. A plain wheel scrolls the page.
   useEffect(() => {
