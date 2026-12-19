@@ -2631,6 +2631,13 @@ details > summary::-webkit-details-marker { display: none; }
   animation-timing-function: var(--ease-out-quart);
 }
 
+/* The product map, Tree ⇄ Org chart: each node travels to its place in the
+   next view (names set in areas/trees.tsx, flag in areas/MapMotion.tsx). */
+:root[data-vt-map]::view-transition-group(*) {
+  animation-duration: 440ms;
+  animation-timing-function: var(--ease-out-quint);
+}
+
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*),
   ::view-transition-old(*),

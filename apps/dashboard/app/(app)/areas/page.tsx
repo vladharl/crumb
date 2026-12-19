@@ -11,6 +11,7 @@ import { MapControls } from "./MapControls";
 import { MapSetup } from "./MapSetup";
 import { PlaceButton } from "./PlaceButton";
 import { DetailReveal } from "./DetailReveal";
+import { FlipStage } from "./MapMotion";
 import s from "./areas.module.css";
 
 export const dynamic = "force-dynamic";
@@ -80,7 +81,7 @@ export default async function AreasPage({ searchParams }: { searchParams: Promis
         </div>
       )}
       <div className={picked ? s.withDetail : undefined}>
-        <div className={s.stage} key={view}>{themes.length ? body : <p className="muted">No requests on the map match these filters.</p>}</div>
+        <div className={s.stage} key={view} data-view={view}>{themes.length ? <FlipStage>{body}</FlipStage> : <p className="muted">No requests on the map match these filters.</p>}</div>
         {picked && <DetailReveal id={picked.name}><AreaDetail area={picked} close={mapHref({ ...state, area: null })} filtered={narrowed} /></DetailReveal>}
       </div>
     </>
