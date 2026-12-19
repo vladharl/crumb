@@ -24,12 +24,12 @@ def chat(prompt, max_tokens, temperature):
     text = re.sub(r"<think>[\s\S]*?</think>", "", msg.get("content") or "").strip()
     return {"text": text, "seconds": round(time.time() - t, 1), "usage": data.get("usage"), "finish": (data.get("choices") or [{}])[0].get("finish_reason")}
 out = {"model": model, "base": base, "effort": effort, "runs": []}
-for name, n in (("scan", 2), ("place", 2)):
+for name, n in (("scan_3k", 2), ("place_ids", 2), ("place_names", 2)):
     for i in range(n):
         p = P[name]
         r = chat(p["prompt"], p["max_tokens"], p["temperature"])
         r["kind"] = name
         out["runs"].append(r)
         print(name, i + 1, r.get("seconds"), "s", r.get("finish"), r.get("error", ""), file=sys.stderr)
-json.dump(out, open(os.path.join(here, "results.json"), "w"), indent=1)
-print("wrote", os.path.join(here, "results.json"))
+json.dump(out, open(os.path.join(here, "results2.json"), "w"), indent=1)
+print("wrote", os.path.join(here, "results2.json"))
