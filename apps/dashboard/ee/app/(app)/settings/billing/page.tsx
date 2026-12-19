@@ -9,6 +9,8 @@ import { PLAN_FEATURES, inTrial, planDisplayName, workspacePlan, type Plan } fro
 import { getUsageSummary, type UsageMetric } from "@/lib/usage";
 import { formatDate } from "@/lib/timefmt";
 import { log } from "@/lib/log";
+import { applyForProgram } from "./actions";
+import { PROGRAM_MESSAGES, isProgramCode } from "@/lib/programs";
 import { PlanPicker, ManageButton, CheckoutReturn, FeatureList, type FeatureLine, type PlanCard } from "./BillingActions";
 
 const USAGE_LABEL: Record<UsageMetric, string> = {
@@ -81,7 +83,7 @@ const ERR_NOTICE = {
 } as const;
 
 export default async function BillingPage({ searchParams }: {
-  searchParams: { stripe?: string; plan?: string; interval?: string };
+  searchParams: { stripe?: string; plan?: string; interval?: string; program?: string };
 }) {
   const cloud = isCloud();
   const { workspace, user } = await getActiveSession();
@@ -289,6 +291,45 @@ export default async function BillingPage({ searchParams }: {
             </p>
             <ManageButton />
           </>
+        )}
+
+        {searchParams.program === "ok" && (
+          <div className="text-sm" role="status" style={NOTICE}>
+            <strong style={{ fontWeight: 600 }}>You&apos;re in.</strong> Team is free for this workspace for 12 months.
+          </div>
+        )}
+        {searchParams.program && isProgramCode(searchParams.program) && (
+          <div className="text-sm" role="alert" style={ERR_NOTICE}>{PROGRAM_MESSAGES[searchParams.program]}</div>
+        )}
+
+        {isAdmin && !active && !workspace.programGrant && (
+          <details className="col gap-3">
+            <summary className="text-sm" style={{ cursor: "pointer", fontWeight: 600 }}>
+              Startup or open-source project? Get Team free for 12 months
+            </summary>
+            <p className="text-sm muted note" style={{ marginTop: 8 }}>
+              Open-source projects need a public GitHub repository with an OSI-approved license. Startups must be
+              under 3 years old with under $5M raised, and your sign-in email must be on the startup&apos;s domain.
+              Approval is instant.
+            </p>
+            <form action={applyForProgram} className="col gap-3">
+              <fieldset className="col gap-2" style={{ border: 0, padding: 0, margin: 0 }}>
+                <legend className="text-sm" style={{ marginBottom: 6 }}>Apply as</legend>
+                <label className="row gap-2 text-sm"><input type="radio" name="kind" value="oss" defaultChecked /> Open-source project</label>
+                <label className="row gap-2 text-sm"><input type="radio" name="kind" value="startup" /> Startup</label>
+              </fieldset>
+              <label className="col gap-1 text-sm">GitHub repository (open source)
+                <input className="input" name="repo" placeholder="https://github.com/owner/repo" autoComplete="url" />
+              </label>
+              <label className="col gap-1 text-sm">Startup website (startups)
+                <input className="input" name="website" placeholder="example.com" autoComplete="url" />
+              </label>
+              <label className="row gap-2 text-sm">
+                <input type="checkbox" name="attest" /> My startup is under 3 years old and has raised under $5M.
+              </label>
+              <div><button className="btn" type="submit">Apply</button></div>
+            </form>
+          </details>
         )}
 
         {!isAdmin && !showPicker && (
