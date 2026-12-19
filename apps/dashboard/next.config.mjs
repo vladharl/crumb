@@ -70,6 +70,10 @@ const nextConfig = {
         // pgvector SQL with no aistack import, and degrades to "no candidates"
         // on self-host (item_embeddings is empty there), so it's bundle-safe.
         new webpack.NormalModuleReplacementPlugin(
+          /^@\/lib\/ai\/product-map$/,
+          resolve(__dirname, "lib/ai/product-map.community.ts"),
+        ),
+        new webpack.NormalModuleReplacementPlugin(
           /^@\/lib\/ai\/ask$/,
           resolve(__dirname, "lib/ai/ask.community.ts"),
         ),

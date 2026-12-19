@@ -352,6 +352,10 @@ export const items = pgTable("items", {
   submitterId: uuid("submitter_id").notNull().references(() => accountUsers.id, { onDelete: "restrict" }),
   assigneeId: uuid("assignee_id").references(() => workspaceUsers.id, { onDelete: "set null" }),
   initiativeId: uuid("initiative_id").references(() => initiatives.id, { onDelete: "set null" }),
+  // Where in the product map this request belongs (a theme or an area).
+  productAreaId: uuid("product_area_id").references((): AnyPgColumn => productAreas.id, { onDelete: "set null" }),
+  // 'ai' when Crumb AI placed it and nobody confirmed, 'human' otherwise.
+  productAreaSource: varchar("product_area_source", { length: 8 }),
   seq: integer("seq").notNull(),
   shortId: varchar("short_id", { length: 32 }).notNull(),
   title: text("title").notNull(),
@@ -425,6 +429,7 @@ export const items = pgTable("items", {
   uniqShort: unique().on(t.workspaceId, t.shortId),
   byWsStatus: index("items_workspace_status_idx").on(t.workspaceId, t.status),
   byAccount: index("items_account_idx").on(t.accountId),
+  byProductArea: index("items_product_area_idx").on(t.productAreaId),
   byMergedInto: index("items_merged_into_idx").on(t.mergedIntoId),
   // Tracker webhooks find the linked item by its stable id.
   byExternalTicketUid: index("items_external_ticket_uid_idx").on(t.workspaceId, t.externalProvider, t.externalTicketUid),
@@ -707,6 +712,29 @@ export const integrationConnections = pgTable("integration_connections", {
 
 export type IntegrationConnection = typeof integrationConnections.$inferSelect;
 export type NewIntegrationConnection = typeof integrationConnections.$inferInsert;
+
+// ─── product map (themes → areas) ─────────────────────────────
+// The workspace's map of its own product: themes at the top (parent_id null),
+// areas under them. Built from a repo scan, a pasted outline, or by hand.
+// Requests point at one node through items.product_area_id.
+export const productAreas = pgTable("product_areas", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  parentId: uuid("parent_id").references((): AnyPgColumn => productAreas.id, { onDelete: "cascade" }),
+  name: varchar("name", { length: 80 }).notNull(),
+  // Order among siblings, lower first.
+  position: integer("position").notNull().default(0),
+  // Where the node came from: manual | scan | import.
+  source: varchar("source", { length: 8 }).notNull().default("manual"),
+  // Repo paths the scan used as evidence, so a human can check the AI.
+  evidence: text("evidence").array(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  byWs: index("product_areas_workspace_idx").on(t.workspaceId, t.parentId),
+}));
+
+export type ProductArea = typeof productAreas.$inferSelect;
 
 // ─── tags (auto-categorize; Autopilot) ──────────────────────────
 // Freeform labels for theming/triage. Auto-applied by the extraction gate on

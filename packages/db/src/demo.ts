@@ -9,7 +9,7 @@ import { eq } from "drizzle-orm";
 import { db } from "./client";
 import {
   workspaces, workspaceUsers, accounts, accountUsers, items, replies, initiatives,
-  statusEvents, changelogEntries, roadmapFollows, notificationPreferences,
+  statusEvents, changelogEntries, roadmapFollows, notificationPreferences, productAreas,
 } from "./schema";
 
 export const DEMO_NAME = "Googol";
@@ -167,6 +167,28 @@ export async function seedDemo(slug: string): Promise<string> {
     ["Meet recording missing from Drive", "bug", "declined", "Jonah Park", 50, null, "KM",
       "Recorded a Meet call and the file never showed up in Drive.",
       [["v:KM", "This was a recording made by a guest account, which saves to the guest's own Drive. We won't change that because of data ownership rules. Sorry it wasn't clearer.", 2]]],
+    // Asks with no initiative yet, so the product area map has real gaps.
+    ["Threaded replies in Chat spaces", "idea", "open", "Erin Walsh", 10, null, null,
+      "Dispatch runs in one busy Chat space. Without threads, a driver's question is gone in minutes."],
+    ["Chat messages arrive late on Android", "bug", "review", "Diego Ruiz", 4, null, "KM",
+      "Drivers see messages 5 to 10 minutes late when the app is in the background."],
+    ["Read receipts in Chat for urgent messages", "idea", "open", "Dr. Amara Obi", 7, null, null,
+      "Ward leads need to know a handover message was read, not only delivered."],
+    ["Mail search misses words inside attachments", "bug", "open", "Ben Fischer", 3, null, null,
+      "Searching for a policy number finds nothing when it is only in the attached PDF."],
+  ];
+  // Each request's product area, by title prefix. Areas are tags.
+  // The product map: "Theme / Area", and each request's place in it.
+  const AREA_BY_INI: Record<string, string> = {
+    undo: "Communication / Mail", pageless: "Documents / Docs", captions: "Communication / Meet",
+    storage: "Files / Drive", ev: "Maps / Routes", focus: "Communication / Calendar",
+    audit: "Admin / Audit and compliance", xlookup: "Documents / Sheets", photos: "Files / Photos",
+  };
+  const AREA_BY_TITLE: Array<[RegExp, string]> = [
+    [/^Calendar /, "Communication / Calendar"], [/^Bulk change owner/, "Admin / User lifecycle"],
+    [/^Dark mode/, "Documents / Docs"], [/^Meet recording/, "Communication / Meet"],
+    [/Chat/, "Communication / Chat"], [/^Mail search/, "Communication / Mail"],
+    [/^Charger status/, "Maps / Charging data"],
   ];
 
   const itemRows: Array<typeof items.$inferSelect> = [];
@@ -207,6 +229,20 @@ export async function seedDemo(slug: string): Promise<string> {
         { t: ago(1).toISOString(), kind: "network", msg: "GET https://calendar.googol.example/api/tz/resolve → 404" },
       ],
     } }).where(eq(items.id, calBug.id));
+  }
+
+  const paths = [...new Set([...Object.values(AREA_BY_INI), ...AREA_BY_TITLE.map(([, a]) => a)])];
+  const themeNames = [...new Set(paths.map((p) => p.split(" / ")[0]!))];
+  const themeRows = await db.insert(productAreas).values(themeNames.map((name, i) => ({ workspaceId: ws.id, name, position: i, source: "scan" }))).returning();
+  const themeId = Object.fromEntries(themeRows.map((t) => [t.name, t.id]));
+  const areaRows = await db.insert(productAreas).values(paths.map((p, i) => {
+    const [theme, name] = p.split(" / ") as [string, string];
+    return { workspaceId: ws.id, parentId: themeId[theme]!, name, position: i, source: "scan" };
+  })).returning();
+  const areaId = Object.fromEntries(areaRows.map((a, i) => [paths[i]!, a.id]));
+  for (const [i, [title, , , , , iniKey]] of seeds.entries()) {
+    const path = AREA_BY_TITLE.find(([re]) => re.test(title))?.[1] ?? (iniKey ? AREA_BY_INI[iniKey] : undefined);
+    if (path) await db.update(items).set({ productAreaId: areaId[path]!, productAreaSource: "human" }).where(eq(items.id, itemRows[i]!.id));
   }
 
   await db.update(workspaces).set({ nextItemSeq: seeds.length + 101 }).where(eq(workspaces.id, ws.id));

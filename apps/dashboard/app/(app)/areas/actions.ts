@@ -1,0 +1,183 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { and, eq, inArray, isNull, notInArray, sql } from "drizzle-orm";
+import { db, items, productAreas } from "@crumb/db";
+import { CLOSED_STATUSES } from "@crumb/ui";
+import { getActiveSession } from "@/lib/server";
+import { withAiBudget } from "@/lib/ai/run";
+import { placeRequests, productMapAiConfigured, scanRepoMap } from "@/lib/ai/product-map";
+import { getRepoContext, getRepoFileList, listInstallationRepos } from "@/lib/integrations/github";
+import { condenseTree } from "@/lib/product-map-repo";
+import { cleanName, type DraftTheme } from "@/lib/product-map-parse";
+import { log } from "@/lib/log";
+
+type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
+
+const MAX_NODES = 400;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const canEdit = (role: string) => role === "admin" || role === "pm";
+
+async function editor() {
+  const { workspace, user } = await getActiveSession();
+  if (!canEdit(user.role)) throw Object.assign(new Error("forbidden"), { code: "forbidden" });
+  return workspace;
+}
+
+function done() {
+  revalidatePath("/areas");
+  revalidatePath("/areas/edit");
+}
+
+// ─── The editor saves the whole map ───────────────────────────
+// The client holds the map and sends all of it after each edit (debounced).
+// Ids are made in the browser, so a node keeps its id from the first keystroke.
+export type MapNodeInput = { id: string; parentId: string | null; name: string; position: number };
+
+export async function saveProductMap(nodes: MapNodeInput[]): Promise<Result> {
+  let workspace;
+  try { workspace = await editor(); } catch { return { ok: false, error: "forbidden" }; }
+  if (!Array.isArray(nodes) || nodes.length > MAX_NODES) return { ok: false, error: "too_many" };
+  const ids = new Set(nodes.map((n) => n.id));
+  for (const n of nodes) {
+    if (!UUID.test(n.id) || (n.parentId && !UUID.test(n.parentId))) return { ok: false, error: "bad_id" };
+    if (n.parentId && !ids.has(n.parentId)) return { ok: false, error: "bad_parent" };
+    // Two levels: a parent must itself be a theme.
+    if (n.parentId && nodes.find((p) => p.id === n.parentId)?.parentId) return { ok: false, error: "too_deep" };
+  }
+  const clean = nodes.map((n) => ({ ...n, name: cleanName(n.name) || "Untitled" }));
+
+  await db.transaction(async (tx) => {
+    const existing = await tx.select({ id: productAreas.id }).from(productAreas).where(eq(productAreas.workspaceId, workspace.id));
+    const gone = existing.map((e) => e.id).filter((id) => !ids.has(id));
+    if (gone.length) await tx.delete(productAreas).where(and(eq(productAreas.workspaceId, workspace.id), inArray(productAreas.id, gone)));
+    // Themes first, so an area's parent exists when it is written.
+    const ordered = [...clean.filter((n) => !n.parentId), ...clean.filter((n) => n.parentId)];
+    for (const n of ordered) {
+      await tx.insert(productAreas)
+        .values({ id: n.id, workspaceId: workspace.id, parentId: n.parentId, name: n.name, position: n.position })
+        .onConflictDoUpdate({
+          target: productAreas.id,
+          set: { parentId: n.parentId, name: n.name, position: n.position, updatedAt: new Date() },
+          setWhere: eq(productAreas.workspaceId, workspace.id),
+        });
+    }
+  });
+  done();
+  return { ok: true };
+}
+
+// ─── Import a draft (pasted or scanned) ───────────────────────
+export async function importProductMap(themes: DraftTheme[], mode: "replace" | "merge", source: "import" | "scan"): Promise<Result<{ placed: number }>> {
+  let workspace;
+  try { workspace = await editor(); } catch { return { ok: false, error: "forbidden" }; }
+  const draft = (Array.isArray(themes) ? themes : [])
+    .map((t) => ({ name: cleanName(t.name), areas: (t.areas ?? []).map((a) => ({ name: cleanName(a.name), evidence: a.evidence?.slice(0, 3) })).filter((a) => a.name) }))
+    .filter((t) => t.name);
+  if (!draft.length) return { ok: false, error: "empty" };
+  if (draft.reduce((n, t) => n + 1 + t.areas.length, 0) > MAX_NODES) return { ok: false, error: "too_many" };
+
+  await db.transaction(async (tx) => {
+    if (mode === "replace") await tx.delete(productAreas).where(eq(productAreas.workspaceId, workspace.id));
+    const current = mode === "merge"
+      ? await tx.select().from(productAreas).where(eq(productAreas.workspaceId, workspace.id))
+      : [];
+    let pos = current.length;
+    for (const t of draft) {
+      let theme = current.find((c) => !c.parentId && c.name.toLowerCase() === t.name.toLowerCase());
+      if (!theme) {
+        [theme] = await tx.insert(productAreas).values({ workspaceId: workspace.id, name: t.name, position: pos++, source }).returning();
+      }
+      for (const a of t.areas) {
+        if (current.some((c) => c.parentId === theme!.id && c.name.toLowerCase() === a.name.toLowerCase())) continue;
+        await tx.insert(productAreas).values({ workspaceId: workspace.id, parentId: theme!.id, name: a.name, position: pos++, source, evidence: a.evidence?.length ? a.evidence : null });
+      }
+    }
+  });
+  const placed = await placeOpenRequests(workspace);
+  done();
+  return { ok: true, placed };
+}
+
+// ─── Crumb AI: scan a connected GitHub repo ───────────────────
+export async function scanRepoForMap(repo: string): Promise<Result<{ themes: DraftTheme[]; warnings: string[]; files: number }>> {
+  let workspace;
+  try { workspace = await editor(); } catch { return { ok: false, error: "forbidden" }; }
+  if (!productMapAiConfigured()) return { ok: false, error: "ai_off" };
+  const install = workspace.githubAppInstallId;
+  if (!install) return { ok: false, error: "no_github" };
+  const repos = await listInstallationRepos(install).catch(() => []);
+  if (!repos.some((r) => r.fullName === repo)) return { ok: false, error: "bad_repo" };
+
+  const [tree, ctx] = await Promise.all([
+    getRepoFileList(install, repo).catch(() => null),
+    getRepoContext(install, repo).catch(() => null),
+  ]);
+  if (!tree) return { ok: false, error: "repo_unreadable" };
+  const { listing, kept } = condenseTree(tree.paths);
+  const run = await withAiBudget(workspace, () => scanRepoMap({ repo, productName: workspace.name, readme: ctx?.readme ?? null, listing }));
+  if (!run.ok) return { ok: false, error: run.error };
+  if (!run.value || !run.value.themes.length) return { ok: false, error: "no_result" };
+  const warnings = [...run.value.warnings];
+  if (tree.truncated) warnings.push("The repository is very large, so the scan saw part of it.");
+  log.info("product map scanned", { scope: "crumb/areas", repo, files: kept, themes: run.value.themes.length });
+  return { ok: true, themes: run.value.themes, warnings, files: kept };
+}
+
+export async function listScanRepos(): Promise<Result<{ repos: string[]; defaultRepo: string | null; ai: boolean }>> {
+  let workspace;
+  try { workspace = await editor(); } catch { return { ok: false, error: "forbidden" }; }
+  const ai = productMapAiConfigured();
+  if (!workspace.githubAppInstallId) return { ok: true, repos: [], defaultRepo: null, ai };
+  const repos = await listInstallationRepos(workspace.githubAppInstallId).catch(() => []);
+  return { ok: true, repos: repos.map((r) => r.fullName), defaultRepo: workspace.githubDefaultRepo, ai };
+}
+
+// ─── Put requests on the map ──────────────────────────────────
+const PLACE_BATCH = 40;
+
+/** Crumb AI places open requests that aren't on the map yet. Returns how many it placed. */
+async function placeOpenRequests(workspace: Awaited<ReturnType<typeof editor>>): Promise<number> {
+  if (!productMapAiConfigured()) return 0;
+  const nodes = await db.select().from(productAreas).where(eq(productAreas.workspaceId, workspace.id));
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const targets = nodes.filter((n) => n.parentId).map((n) => ({ id: n.id, path: `${byId.get(n.parentId!)?.name ?? ""} / ${n.name}` }));
+  if (!targets.length) return 0;
+  const open = await db.select({ id: items.id, title: items.title, summary: items.aiSummary }).from(items)
+    .where(and(eq(items.workspaceId, workspace.id), isNull(items.productAreaId), isNull(items.mergedIntoId), notInArray(items.status, [...CLOSED_STATUSES])))
+    .orderBy(sql`${items.createdAt} desc`).limit(PLACE_BATCH);
+  if (!open.length) return 0;
+  const run = await withAiBudget(workspace, () => placeRequests(open, targets));
+  if (!run.ok || !run.value) return 0;
+  for (const [itemId, areaId] of run.value) {
+    await db.update(items).set({ productAreaId: areaId, productAreaSource: "ai" })
+      .where(and(eq(items.id, itemId), eq(items.workspaceId, workspace.id), isNull(items.productAreaId)));
+  }
+  return run.value.size;
+}
+
+export async function placeRequestsWithAi(): Promise<Result<{ placed: number }>> {
+  let workspace;
+  try { workspace = await editor(); } catch { return { ok: false, error: "forbidden" }; }
+  if (!productMapAiConfigured()) return { ok: false, error: "ai_off" };
+  const placed = await placeOpenRequests(workspace);
+  done();
+  return { ok: true, placed };
+}
+
+/** Manual placement from the request's thread. null takes it off the map. */
+export async function setItemArea(itemShortId: string, areaId: string | null): Promise<Result> {
+  let workspace;
+  try { workspace = await editor(); } catch { return { ok: false, error: "forbidden" }; }
+  if (areaId) {
+    const [row] = await db.select({ id: productAreas.id }).from(productAreas)
+      .where(and(eq(productAreas.workspaceId, workspace.id), eq(productAreas.id, areaId))).limit(1);
+    if (!row) return { ok: false, error: "bad_area" };
+  }
+  const r = await db.update(items).set({ productAreaId: areaId, productAreaSource: areaId ? "human" : null })
+    .where(and(eq(items.workspaceId, workspace.id), eq(items.shortId, itemShortId))).returning({ id: items.id });
+  if (!r.length) return { ok: false, error: "not_found" };
+  revalidatePath(`/thread/${itemShortId}`);
+  done();
+  return { ok: true };
+}

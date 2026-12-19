@@ -6,6 +6,7 @@ import type { NotifyPlan } from "@/lib/notify/customer-plan";
 // actions never load.
 vi.mock("@/app/(app)/thread/[shortId]/actions", () => ({}));
 vi.mock("@/app/(app)/initiatives/actions", () => ({}));
+vi.mock("@/app/(app)/areas/actions", () => ({}));
 vi.mock("@/app/(app)/items/delete-actions", () => ({}));
 
 import { closeConfirmBody, isSendShortcut, replySentMessage, settle, withAiDraft } from "@/components/ReplyComposer";
