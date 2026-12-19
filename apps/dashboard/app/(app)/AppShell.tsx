@@ -7,7 +7,6 @@ import { BrandMark, Ic } from "@crumb/ui";
 import { ConfirmProvider } from "@/components/confirm";
 import { inert } from "@/components/Dialog";
 import { ToastProvider } from "@/components/toast";
-import { HapticRoot } from "@/lib/haptics";
 import { TourProvider, TourLauncher, useTour } from "@/components/tour";
 import { CommandProvider, CommandButton, type CommandGroup, type CommandItem } from "@/components/CommandPalette";
 import { HelpProvider, HelpButton, useHelp } from "@/components/HelpPanel";
@@ -137,7 +136,6 @@ export function AppShell({ user, showAsk = false, tourDone = true, supportEnable
     <CommandProvider groups={paletteGroups}>
     <HelpProvider supportEnabled={supportEnabled} userEmail={user.email}>
     <div className="app">
-    <HapticRoot />
       <SkipLink />
       <header className="topbar">
         <button

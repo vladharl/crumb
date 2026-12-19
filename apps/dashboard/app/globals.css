@@ -3156,21 +3156,21 @@ html:has(.sheet-scrim, .cmdk-scrim, .mobile-nav.open) { overflow: hidden; }
 }
 
 /* ── Haptic tap (lib/haptics) ──────────────────────────────── */
-/* The shared native switch iOS overlays toggle. Unclipped and at its
-   own size: WebKit skips the haptic for a switch it doesn't render. */
-.haptic-switch {
-  position: fixed; top: 0; left: 0;
-  opacity: 0; pointer-events: none; z-index: -1;
-}
 .haptic { position: relative; display: inline-flex; }
 .haptic.haptic-block { display: flex; width: 100%; }
 .haptic.haptic-block > :first-child { flex: 1; min-width: 0; }
-.haptic-hit {
+/* A native switch, stretched over the button and nearly clear. WebKit
+   skips the haptic for a switch it doesn't paint, so not opacity 0. */
+.haptic > .haptic-hit {
   position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  margin: 0; padding: 0; border: 0;
+  opacity: 0.011;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
   -webkit-touch-callout: none;
 }
-/* The finger is on the label, so the button underneath shows the press. */
+/* The finger is on the switch, so the button underneath shows the press. */
 .haptic:has(> .haptic-hit:active) > :first-child:not(:disabled) { transform: scale(0.97); }
 .haptic:has(> .haptic-hit:active) > .dd-opt:first-child,
 .haptic:has(> .haptic-hit:active) > .usermenu-item:first-child { transform: none; background: var(--hover); }
