@@ -26,7 +26,12 @@ export type AreaAsk = {
 };
 
 export type Area = {
+  /** The tag name, e.g. "Communication / Mail". */
   name: string;
+  /** The part before " / ", or the name when there is none. */
+  theme: string;
+  /** The part after " / ", or the name when there is none. */
+  label: string;
   open: number;
   byType: Record<string, number>;
   /** ARR of the distinct accounts with an open request here. */
@@ -56,7 +61,23 @@ function stageOf(status: string, ini: { status: string; column: string | null } 
   return "later";
 }
 
-export async function loadAreas(workspaceId: string): Promise<Area[]> {
+export const splitArea = (name: string) => {
+  const i = name.indexOf(" / ");
+  return i < 0 ? { theme: name, label: name } : { theme: name.slice(0, i).trim(), label: name.slice(i + 3).trim() };
+};
+
+export type Theme = Area & { areas: Area[] };
+
+/** Areas grouped under their theme ("Theme / Area" tags). A theme carries the same rollup as an area. */
+export async function loadAreaTree(workspaceId: string): Promise<Theme[]> {
+  const [areas, themes] = await Promise.all([
+    loadAreas(workspaceId),
+    loadAreas(workspaceId, (name) => splitArea(name).theme),
+  ]);
+  return themes.map((t) => ({ ...t, areas: areas.filter((a) => a.theme === t.name) }));
+}
+
+export async function loadAreas(workspaceId: string, keyOf: (tag: string) => string = (n) => n): Promise<Area[]> {
   const now = Date.now();
   const [rows, tagRows, iniRows, vendorReplied] = await Promise.all([
     db.select({
@@ -87,7 +108,7 @@ export async function loadAreas(workspaceId: string): Promise<Area[]> {
     let a = byArea.get(name);
     if (!a) {
       a = {
-        name, open: 0, byType: {}, arrCents: 0, accounts: 0, coverage: 0, unplannedArrCents: 0,
+        name, ...splitArea(name), open: 0, byType: {}, arrCents: 0, accounts: 0, coverage: 0, unplannedArrCents: 0,
         unanswered: 0, newRecent: 0, shipped90: 0, trend: Array(WEEKS).fill(0),
         stages: Object.fromEntries(STAGES.map((s) => [s, { n: 0, arrCents: 0 }])) as Area["stages"],
         initiatives: [], unplanned: [],
@@ -103,7 +124,7 @@ export async function loadAreas(workspaceId: string): Promise<Area[]> {
     const stage = stageOf(r.status, i);
     const arr = r.arrCents ?? 0;
     const ageDays = (now - r.createdAt.getTime()) / DAY;
-    for (const name of tagsOf.get(r.id) ?? [NO_AREA]) {
+    for (const name of new Set((tagsOf.get(r.id) ?? [NO_AREA]).map(keyOf))) {
       const a = area(name);
       const week = WEEKS - 1 - Math.floor(ageDays / 7);
       if (week >= 0) a.trend[week]! += 1;

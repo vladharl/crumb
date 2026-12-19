@@ -41,48 +41,81 @@
 .leaf:hover { background: var(--hover); color: var(--text); }
 .leafGap { color: var(--rust-deep); border-color: var(--rust-soft) !important; background: var(--rust-soft) !important; }
 
-/* 2. Matrix + 5. Pulse tables */
-.matrixWrap { overflow-x: auto; }
-.matrix, .pulse { width: 100%; border-collapse: collapse; font-size: var(--fs-body); }
-.matrix th, .matrix td, .pulse th, .pulse td { padding: 8px 12px; border-bottom: 1px solid var(--hair); text-align: left; }
-.matrix thead th, .pulse thead th { font-size: var(--fs-xs); font-weight: 500; color: var(--mute); }
-.matrix tbody th a, .pulse tbody th a { font-weight: 600; color: var(--text); text-decoration: none; }
-.matrix tr[aria-current] th, .pulse tr[aria-current] th { box-shadow: inset 3px 0 0 var(--accent); }
-.matrix td { padding: 3px; width: 15%; }
-.cell {
-  display: flex; flex-direction: column; padding: 6px 10px; border-radius: var(--r-sm); text-decoration: none; color: var(--text);
-  background: color-mix(in srgb, var(--cell) calc(var(--heat) * 100%), transparent);
-}
-.cell strong { font-size: var(--fs-md); }
-.cell span { font-size: var(--fs-xs); color: var(--mute); }
-.cell_unplanned { --cell: var(--rust-soft); }
-.cell_later, .cell_next { --cell: var(--ember-soft); }
-.cell_now { --cell: color-mix(in srgb, var(--ember) 30%, white); }
-.cell_shipped { --cell: var(--green-soft); }
-.num { text-align: right !important; font-variant-numeric: tabular-nums; }
-.newBadge { margin-left: 6px; font-size: var(--fs-2xs); color: var(--accent-deep); font-weight: 600; }
-
-/* 3. Gaps */
+.num { text-align: right; font-variant-numeric: tabular-nums; }
 .gaps { display: block; height: auto; }
-.gapAxis { stroke: var(--hair-strong); }
-.gapZone { fill: var(--rust-soft); opacity: 0.6; }
-.gapZoneLabel { font-size: 12px; font-weight: 600; fill: var(--rust-deep); }
-.gapCorner { font-size: 11px; fill: var(--mute); }
 .gapTick { font-size: 11px; fill: var(--mute); }
 .bubble { fill-opacity: 0.85; fill: var(--tone-soft); stroke: var(--tone); stroke-width: 1.5; }
 .bubble[data-picked] { stroke-width: 3; }
 .bubbleLabel { font-size: 12px; font-weight: 600; fill: var(--text); pointer-events: none; }
 
-/* 4. Tiles */
-.tiles { position: relative; width: 100%; }
-.tile {
-  position: absolute; box-sizing: border-box; border: 2px solid var(--bg); border-radius: var(--r-sm);
-  background: var(--tone-soft); overflow: hidden; text-decoration: none; color: var(--text);
+/* Round 2 · Nested */
+.themeNode { background: var(--surface-2); }
+.themeNode .nodeName { font-family: var(--font-display); font-size: var(--fs-lg); }
+.themeBranch { align-items: start; }
+.themeBranch > .treeNode { margin-top: 6px; }
+.subRow { display: flex; flex-direction: column; gap: 8px; padding-left: 24px; border-left: 1px solid var(--hair-strong); position: relative; }
+.subRow > .treeBranch { grid-template-columns: 190px minmax(0, 1fr); }
+
+/* Round 2 · Org chart */
+.org { overflow-x: auto; padding-bottom: 12px; }
+.orgTop { display: flex; justify-content: center; }
+.orgRow { display: flex; gap: 14px; width: max-content; min-width: 100%; justify-content: center; padding-top: 28px; position: relative; }
+.orgRow::before { content: ""; position: absolute; left: 50%; top: 0; height: 14px; border-left: 1px solid var(--hair-strong); }
+.orgCol { position: relative; width: 210px; display: flex; flex-direction: column; gap: 10px; }
+.orgCol::before { content: ""; position: absolute; left: 50%; top: -14px; height: 14px; border-left: 1px solid var(--hair-strong); }
+.orgCol::after { content: ""; position: absolute; top: -14px; left: -7px; right: -7px; border-top: 1px solid var(--hair-strong); }
+.orgCol:first-child::after { left: 50%; }
+.orgCol:last-child::after { right: 50%; }
+.orgCol > .treeNode::after { display: none; }
+.orgStack { display: flex; flex-direction: column; gap: 8px; padding-left: 14px; margin-left: 14px; border-left: 1px solid var(--hair-strong); }
+.orgCard {
+  position: relative; display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; background: var(--surface);
+  border: 1px solid var(--hair); border-left: 3px solid var(--tone); border-radius: var(--r-sm); text-decoration: none; color: inherit;
 }
-.tile:hover, .tile[aria-current] { outline: 2px solid var(--tone); outline-offset: -2px; }
-.tileFill { position: absolute; left: 0; right: 0; bottom: 0; background: color-mix(in srgb, var(--tone) 12%, transparent); border-top: 1px dashed color-mix(in srgb, var(--tone) 45%, transparent); }
-.tileText { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; color: var(--tone-deep); }
-.tileText .nodeName { color: var(--text); }
+.orgCard::before { content: ""; position: absolute; left: -15px; top: 18px; width: 14px; border-top: 1px solid var(--hair-strong); }
+.orgCard:hover, .orgCard[aria-current] { border-color: var(--tone); box-shadow: 0 0 0 3px var(--tone-soft); }
+.orgLine { display: flex; align-items: center; gap: 6px; font-size: var(--fs-sm); color: var(--text-2); min-width: 0; }
+
+/* Round 2 · Outline */
+.outline { font-size: var(--fs-body); }
+.outline details > summary { list-style: none; cursor: pointer; }
+.outline details > summary::-webkit-details-marker { display: none; }
+.outRow {
+  display: grid; grid-template-columns: minmax(0, 1fr) 60px 80px 150px 100px; gap: 12px; align-items: center;
+  padding: 8px 16px 8px calc(16px + var(--depth, 0) * 24px); border-bottom: 1px solid var(--hair);
+}
+.outRow[aria-current] { box-shadow: inset 3px 0 0 var(--accent); }
+.outHead { font-size: var(--fs-xs); color: var(--mute); }
+.outName { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.outName a { color: var(--text); text-decoration: none; }
+.outName a:hover { text-decoration: underline; }
+summary .outName::before { content: "▸"; display: inline-block; width: 16px; color: var(--mute); transition: transform 0.15s; }
+details[open] > summary .outName::before { transform: rotate(90deg); }
+.outBar { display: grid; grid-template-columns: 1fr 34px; gap: 8px; align-items: center; }
+
+/* Round 2 · Radial */
+.radLink { fill: none; stroke: var(--hair-strong); stroke-width: 1.2; }
+.radRoot { font-size: 12px; font-weight: 600; fill: var(--surface); }
+.radTheme { font-size: 13px; font-weight: 700; fill: var(--text); pointer-events: none; }
+
+/* Round 2 · Icicle */
+.icicle { display: flex; flex-direction: column; gap: 3px; }
+.icRow { display: grid; grid-template-columns: 1fr 3fr; gap: 3px; }
+.icRow:first-child { grid-template-columns: 1fr 1.2fr 1.8fr; padding-bottom: 6px; }
+.icRow2 { display: grid; grid-template-columns: 1.2fr 1.8fr; gap: 3px; }
+.icNest { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.icBlock {
+  box-sizing: border-box; min-height: 46px; display: flex; flex-direction: column; justify-content: center; gap: 1px; padding: 4px 10px;
+  border-radius: var(--r-sm); background: var(--tone-soft, var(--surface-2)); border-left: 3px solid var(--tone, var(--hair-strong));
+  text-decoration: none; color: var(--text); overflow: hidden;
+}
+.icBlock:hover, .icBlock[aria-current] { outline: 2px solid var(--tone, var(--accent)); outline-offset: -2px; }
+.icLabel { font-weight: 600; font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.icSub { font-size: var(--fs-xs); color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.icNow { --tone: var(--ember); --tone-soft: color-mix(in srgb, var(--ember) 18%, white); }
+.icPlanned { --tone: var(--ember); --tone-soft: var(--ember-soft); }
+.icGap { --tone: var(--rust); --tone-soft: var(--rust-soft); }
+.icShipped { --tone: var(--green); --tone-soft: var(--green-soft); }
 
 /* Detail */
 .detail { position: sticky; top: 16px; }
@@ -92,3 +125,9 @@
 .detailRow { display: flex; align-items: center; gap: 8px; font-size: var(--fs-sm); color: var(--text); text-decoration: none; padding: 4px 6px; margin: 0 -6px; border-radius: var(--r-sm); }
 .detailRow:hover { background: var(--hover); }
 .detailAsk { flex-direction: column; align-items: flex-start; gap: 2px; }
+.themeBranch::before { top: 36px; }
+.themeBranch:last-child::after { top: 37px; }
+.radBubble { fill-opacity: 1; }
+.orgLine { align-items: flex-start; }
+.orgLine > :global(.pill) { flex-shrink: 0; }
+summary .outName::before { text-align: center; transform-origin: 50% 50%; }

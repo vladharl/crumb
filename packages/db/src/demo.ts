@@ -178,13 +178,17 @@ export async function seedDemo(slug: string): Promise<string> {
       "Searching for a policy number finds nothing when it is only in the attached PDF."],
   ];
   // Each request's product area, by title prefix. Areas are tags.
+  // Tags named "Theme / Area" group areas under a theme.
   const AREA_BY_INI: Record<string, string> = {
-    undo: "Mail", pageless: "Docs", captions: "Meet", storage: "Drive", ev: "Maps",
-    focus: "Calendar", audit: "Admin console", xlookup: "Sheets", photos: "Photos",
+    undo: "Communication / Mail", pageless: "Documents / Docs", captions: "Communication / Meet",
+    storage: "Files / Drive", ev: "Maps / Routes", focus: "Communication / Calendar",
+    audit: "Admin / Audit and compliance", xlookup: "Documents / Sheets", photos: "Files / Photos",
   };
   const AREA_BY_TITLE: Array<[RegExp, string]> = [
-    [/^Calendar /, "Calendar"], [/^Bulk change owner/, "Drive"], [/^Dark mode/, "Docs"],
-    [/^Meet recording/, "Meet"], [/Chat/, "Chat"], [/^Mail search/, "Mail"],
+    [/^Calendar /, "Communication / Calendar"], [/^Bulk change owner/, "Admin / User lifecycle"],
+    [/^Dark mode/, "Documents / Docs"], [/^Meet recording/, "Communication / Meet"],
+    [/Chat/, "Communication / Chat"], [/^Mail search/, "Communication / Mail"],
+    [/^Charger status/, "Maps / Charging data"],
   ];
 
   const itemRows: Array<typeof items.$inferSelect> = [];
@@ -231,7 +235,7 @@ export async function seedDemo(slug: string): Promise<string> {
   const tagRows = await db.insert(tags).values(areaNames.map((name) => ({ workspaceId: ws.id, name }))).returning();
   const tagId = Object.fromEntries(tagRows.map((t) => [t.name, t.id]));
   const itemTagRows = seeds.flatMap(([title, , , , , iniKey], i) => {
-    const area = iniKey ? AREA_BY_INI[iniKey] : AREA_BY_TITLE.find(([re]) => re.test(title))?.[1];
+    const area = AREA_BY_TITLE.find(([re]) => re.test(title))?.[1] ?? (iniKey ? AREA_BY_INI[iniKey] : undefined);
     return area ? [{ itemId: itemRows[i]!.id, tagId: tagId[area]!, source: "human" }] : [];
   });
   await db.insert(itemTags).values(itemTagRows);
