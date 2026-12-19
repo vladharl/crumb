@@ -5,6 +5,7 @@ import { headers } from "next/headers";
 import { originFromHeaders } from "@/lib/origin";
 import { publicWorkspace } from "@/lib/public-follows";
 import { formatDate } from "@/lib/timefmt";
+import { poweredByUrl, showPoweredBy } from "@/lib/growth";
 
 // The public roadmap and changelog (/<slug>/roadmap, /<slug>/changelog): the
 // vendor's pages for anyone with the link, no session and no dashboard chrome.
@@ -65,6 +66,11 @@ export function PublicShell({ ws, page, title, lede, width, children }: {
           </div>
         </header>
         {children}
+        {showPoweredBy(ws) && (
+          <footer className="text-xs muted" style={{ textAlign: "center", paddingTop: 24 }}>
+            <a href={poweredByUrl(ws.slug, page)} style={{ color: "inherit" }}>Powered by Crumb</a>
+          </footer>
+        )}
       </div>
       {/* The Follow disclosure's summary reads as a button, without the marker. */}
       <style dangerouslySetInnerHTML={{ __html: `

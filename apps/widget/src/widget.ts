@@ -214,7 +214,7 @@ export type NewsEntry = { id: string; title: string; body: string; published_at:
 type NotifPrefs = { replies: boolean; status: boolean; roadmap: boolean; unsubscribed_all: boolean };
 type Me = {
   user: { id: string; name: string; email: string; initials: string; role: string };
-  workspace: { slug: string; name: string; accent?: string; launcher_bg?: string; launcher_edge?: string; session_record_enabled?: boolean; usage_tracking_enabled?: boolean; launcher_visibility?: LauncherVisibility; launcher_offset_y?: number };
+  workspace: { slug: string; name: string; powered_by?: string | null; accent?: string; launcher_bg?: string; launcher_edge?: string; session_record_enabled?: boolean; usage_tracking_enabled?: boolean; launcher_visibility?: LauncherVisibility; launcher_offset_y?: number };
   account: { id: string; name: string; member_count: number };
   is_account_admin: boolean;
   has_roadmap?: boolean;
@@ -1750,6 +1750,19 @@ function init(config: Config) {
     else if (view.kind === "confirm") renderConfirm(view);
     const bodyEl = panel.querySelector(".body");
     if (bodyEl && scrollTop) bodyEl.scrollTop = scrollTop;
+    // Free Cloud workspaces carry a small "Powered by Crumb" link (the server
+    // decides, lib/growth). It sits after the view, outside the tab order's
+    // main path, and only an https link the server sent is ever used.
+    const pb = me?.workspace.powered_by;
+    if (pb && /^https:\/\//.test(pb) && !panel.querySelector(".powered")) {
+      const a = document.createElement("a");
+      a.className = "powered";
+      a.href = pb;
+      a.target = "_blank";
+      a.rel = "noopener";
+      a.textContent = "Powered by Crumb";
+      panel.appendChild(a);
+    }
 
     // Errors and confirmations (marked data-live) are announced once, when they appear.
     // Each part ends in a stop, so a heading and its line read as two sentences.

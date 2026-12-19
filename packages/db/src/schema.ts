@@ -198,6 +198,10 @@ export const workspaces = pgTable("workspaces", {
     // null | trialing | active | past_due | canceled | incomplete | …
   currentPeriodEnd:     timestamp("current_period_end", { withTimezone: true }),
   planId:               varchar("plan_id", { length: 32 }).notNull().default("free"),
+  // Where the self-serve signup came from: "ref=<slug>;utm_source=badge;…" or
+  // "referer=<host>". Copied from pending_signups when the link is confirmed.
+  // Feeds the weekly growth scoreboard; null for operator-made workspaces.
+  signupSource:         text("signup_source"),
 
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
@@ -927,6 +931,9 @@ export const pendingSignups = pgTable("pending_signups", {
   adminName: text("admin_name").notNull(),
   adminEmail: text("admin_email").notNull(),
   ip: text("ip"),
+  // Attribution for the growth scoreboard (lib/signup-source). Copied onto the
+  // workspace when the link is confirmed.
+  source: text("source"),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   consumedAt: timestamp("consumed_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

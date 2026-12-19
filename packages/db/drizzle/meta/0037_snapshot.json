@@ -1,5 +1,5 @@
 {
-  "id": "bfd29185-b599-438f-8f56-8a63c94edd50",
+  "id": "eb18948d-f710-4081-a87d-162788e8e545",
   "prevId": "0ea05399-1084-4ad4-84aa-9709d8a00355",
   "version": "7",
   "dialect": "postgresql",
@@ -2651,6 +2651,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "expires_at": {
           "name": "expires_at",
           "type": "timestamp with time zone",
@@ -4790,18 +4796,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "trial_ends_at": {
-          "name": "trial_ends_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "lifecycle_sent": {
-          "name": "lifecycle_sent",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": false
-        },
         "account_digest": {
           "name": "account_digest",
           "type": "varchar(8)",
@@ -5102,6 +5096,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'free'"
+        },
+        "signup_source": {
+          "name": "signup_source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "created_at": {
           "name": "created_at",

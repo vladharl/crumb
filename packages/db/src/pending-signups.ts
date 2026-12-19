@@ -13,6 +13,7 @@ export type PendingSignupInput = {
   adminName: string;
   adminEmail: string;
   ip?: string | null;
+  source?: string | null;
   ttlMs?: number;
 };
 
@@ -28,6 +29,7 @@ export async function createPendingSignup(input: PendingSignupInput): Promise<st
     adminName: input.adminName,
     adminEmail: input.adminEmail,
     ip: input.ip ?? null,
+    source: input.source ?? null,
     expiresAt: new Date(Date.now() + (input.ttlMs ?? DEFAULT_TTL_MS)),
   });
   return token;
