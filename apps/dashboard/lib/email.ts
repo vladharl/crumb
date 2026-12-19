@@ -22,6 +22,7 @@ import {
   renderPublicFollowConfirmHtml, renderPublicFollowConfirmText,
   renderPublicFollowUpdateHtml, renderPublicFollowUpdateText,
   renderCheckinHtml, renderCheckinText, renderCheckinAnswerHtml, renderCheckinAnswerText,
+  renderLifecycleHtml, renderLifecycleText, type LifecycleVars,
   renderAccountDigestHtml, renderAccountDigestText, accountDigestSubject, type AccountDigestVars,
   type CheckinVars, type CheckinAnswerVars,
   type DigestVars, type PublicFollowConfirmVars, type PublicFollowUpdateVars,
@@ -804,6 +805,23 @@ export async function sendCheckin(m: Checkin): Promise<SendResult> {
     html: renderCheckinHtml(m),
     text: renderCheckinText(m),
     previewLine: `check-in to ${m.to} (${m.workspaceName})`,
+  });
+}
+
+// ─── Lifecycle notes (lib/lifecycle) ─────────────────────────
+
+export type Lifecycle = LifecycleVars & { to: string; replyTo: string; subject: string; step: string };
+
+export async function sendLifecycle(m: Lifecycle): Promise<SendResult> {
+  const { from } = selectProvider();
+  return deliver("lifecycle", {
+    to: m.to,
+    from: `"Vlad from Crumb" <${senderAddress(from)}>`,
+    replyTo: m.replyTo,
+    subject: m.subject,
+    html: renderLifecycleHtml(m),
+    text: renderLifecycleText(m),
+    previewLine: `lifecycle ${m.step} to ${m.to}`,
   });
 }
 

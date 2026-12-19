@@ -1186,6 +1186,52 @@ Vlad
 Crumb`;
 }
 
+// ─── Lifecycle notes (lib/lifecycle) ─────────────────────────
+// Plain personal notes from Vlad to a new admin: a few paragraphs and one
+// button. The copy lives in lib/lifecycle so it can be tuned in one place.
+
+export type LifecycleVars = {
+  firstName: string;
+  paragraphs: string[];
+  button: { label: string; url: string };
+};
+
+export function renderLifecycleHtml(v: LifecycleVars): string {
+  const paras = v.paragraphs.map((p) => `<p style="margin:0 0 16px">${escapeHtml(p)}</p>`).join("\n            ");
+  return `<!doctype html>
+<html lang="en">
+  <body style="margin:0;background:#FAFAF7;font-family:-apple-system,BlinkMacSystemFont,Inter,Segoe UI,Roboto,sans-serif;color:#1C1B22;line-height:1.55">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FAFAF7">
+      <tr><td align="center" style="padding:48px 16px">
+        <table role="presentation" width="480" cellpadding="0" cellspacing="0" style="max-width:480px;width:100%">
+          <tr><td style="padding:0 8px;font-size:15px;color:#1C1B22">
+            <p style="margin:0 0 16px">Hi ${escapeHtml(v.firstName)},</p>
+            ${paras}
+            <p style="margin:0 0 20px"><a href="${escapeHtml(v.button.url)}" style="display:inline-block;padding:12px 18px;border-radius:8px;background:#1C1B22;color:#FAFAF7;font-size:14px;font-weight:500;text-decoration:none">${escapeHtml(v.button.label)}</a></p>
+            <p style="margin:0 0 16px">If something is in the way, just reply. It comes straight to me.</p>
+            <p style="margin:0">Vlad<br><span style="color:#5C5B66">Crumb</span></p>
+          </td></tr>
+        </table>
+      </td></tr>
+    </table>
+  </body>
+</html>`;
+}
+
+export function renderLifecycleText(v: LifecycleVars): string {
+  return `Hi ${v.firstName},
+
+${v.paragraphs.join("\n\n")}
+
+${v.button.label}:
+${v.button.url}
+
+If something is in the way, just reply. It comes straight to me.
+
+Vlad
+Crumb`;
+}
+
 // ─── Check-in answer (to the operator) ───────────────────────
 
 export type CheckinAnswerVars = {

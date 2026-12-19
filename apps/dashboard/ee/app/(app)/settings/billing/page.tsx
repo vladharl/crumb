@@ -5,7 +5,7 @@ import {
   stripeConfigured, stripeKeyMisconfigured, isActiveStatus, planPrices,
   type BillingInterval, type PaidPlan,
 } from "@/lib/stripe";
-import { PLAN_FEATURES, planDisplayName, workspacePlan, type Plan } from "@/lib/entitlements";
+import { PLAN_FEATURES, inTrial, planDisplayName, workspacePlan, type Plan } from "@/lib/entitlements";
 import { getUsageSummary, type UsageMetric } from "@/lib/usage";
 import { formatDate } from "@/lib/timefmt";
 import { log } from "@/lib/log";
@@ -174,6 +174,18 @@ export default async function BillingPage({ searchParams }: {
                 ? `It ${left === 0 ? "ends today" : `ends in ${left} day${left === 1 ? "" : "s"}`} (${formatDate(workspace.currentPeriodEnd)}).`
                 : "Add a payment method to keep your plan after the trial."}{" "}
               {isAdmin ? "Manage your card in the portal below." : ""}
+            </div>
+          );
+        })()}
+
+        {inTrial(workspace) && workspace.trialEndsAt && (() => {
+          const left = daysUntil(workspace.trialEndsAt);
+          return (
+            <div className="text-sm" style={NOTICE}>
+              <strong style={{ fontWeight: 600 }}>You&apos;re trying Team for free.</strong>{" "}
+              AI, integrations and CRM sync are on until {formatDate(workspace.trialEndsAt)}
+              {left != null && left >= 0 ? ` (${left === 0 ? "today" : `${left} day${left === 1 ? "" : "s"} left`})` : ""}.
+              {" "}No card was needed. Pick a plan below to keep them, or this workspace moves to Free.
             </div>
           );
         })()}
