@@ -1,0 +1,91 @@
+{
+ "model": "qwen3.5:9b",
+ "base": "http://localhost:11435/v1",
+ "effort": "none",
+ "runs": [
+  {
+   "text": "{\n  \"themes\": [\n    {\n      \"name\": \"Feedback Inbox\",\n      \"areas\": [\n        {\n          \"name\": \"Inbox\",\n          \"evidence\": [\n            \"apps/dashboard/app/(app)/inbox/page.tsx\"\n          ]\n        },\n        {\n          \"name\": \"Threads\",\n          \"evidence\": [\n            \"apps/dashboard/app/(app)/thread/page.tsx\",\n            \"apps/dashboard/app/(app)/thread/[shortId]/page.tsx\"\n          ]\n        },\n        {\n          \"name\": \"Widget\",\n          \"evidence\": [\n            \"apps/widget/src/\",\n            \"apps/dashboard/app/api/v1/captures/route.ts\"\n          ]\n        }\n      ]\n    },\n    {\n      \"name\": \"Roadmap & Initiatives\",\n      \"areas\": [\n        {\n          \"name\": \"Initiatives\",\n          \"evidence\": [\n            \"apps/dashboard/app/(app)/initiatives/page.tsx\",\n            \"apps/dashboard/app/(app)/initiatives/[id]/page.tsx\"\n          ]\n        },\n        {\n          \"name\": \"Roadmap\",\n          \"evidence\": [\n            \"apps/dashboard/app/(app)/roadmap/page.tsx\",\n            \"apps/dashboard/app/[slug]/roadmap/page.tsx\"\n          ]\n        }\n      ]\n    },\n    {\n      \"name\": \"Prioritization & Insights\",\n      \"areas\": [\n        {\n          \"name\": \"Insights\",\n          \"evidence\": [\n            \"apps/dashboard/app/(app)/insights/page.tsx\"\n          ]\n        },\n        {\n          \"name\": \"Areas\",\n          \"evidence\": [\n            \"apps/dashboard/app/(app)/areas/page.tsx\",\n            \"apps/dashboard/app/(app)/areas/edit/page.tsx\"\n          ]\n        }\n      ]\n    },\n    {\n      \"name\": \"Integrations\",\n      \"areas\": [\n        {\n          \"name\": \"CRM Sync\",\n          \"evidence\": [\n            \"apps/dashboard/app/api/v1/internal/crm-sync/route.ts\"\n          ]\n        },\n        {\n          \"name\": \"External Tools\",\n          \"evidence\": [\n            \"apps/dashboard/app/api/integrations/linear/webhook/route.ts\",\n            \"apps/dashboard/app/api/integrations/jira/webhook/route.ts\",\n            \"apps/dashboard/app/api/integrations/slack/commands/route.ts\"\n          ]\n        }\n      ]\n    },\n    {\n      \"name\": \"AI Assistant\",\n      \"areas\": [\n        {\n          \"name\": \"Ask\",\n          \"evidence\": [\n            \"apps/dashboard/app/(app)/ask/page.tsx\",\n            \"apps/dashboard/ee/app/api/v1/ask/route.ts\"\n          ]\n        }\n      ]\n    },\n    {\n      \"name\": \"Settings & Administration\",\n      \"areas\": [\n        {\n          \"name\": \"Team Settings\",\n          \"evidence\": [\n            \"apps/dashboard/app/(app)/settings/team/page.tsx\"\n          ]\n        },\n        {\n          \"name\": \"Account Mapping\",\n          \"evidence\": [\n            \"apps/dashboard/app/(app)/settings/account-mapping/page.tsx\"\n          ]\n        },\n        {\n          \"name\": \"Integrations Config\",\n          \"evidence\": [\n            \"apps/dashboard/app/(app)/settings/integrations/page.tsx\"\n          ]\n        }\n      ]\n    }\n  ]\n}",
+   "seconds": 23.2,
+   "usage": {
+    "prompt_tokens": 3134,
+    "prompt_tokens_details": {
+     "cached_tokens": 3133
+    },
+    "completion_tokens": 815,
+    "total_tokens": 3949
+   },
+   "finish": "stop",
+   "kind": "scan_3k"
+  },
+  {
+   "text": "{\n  \"themes\": [\n    {\n      \"name\": \"Feedback Inbox\",\n      \"areas\": [\n        {\n          \"name\": \"Inbox\",\n          \"evidence\": [\n            \"apps/dashboard/app/(app)/inbox/page.tsx\",\n            \"apps/dashboard/app/api/v1/inbound/email/route.ts\",\n            \"apps/dashboard/app/api/v1/inbound/reply/route.ts\"\n          ]\n        },\n        {\n          \"name\": \"Threads\",\n          \"evidence\": [\n            \"apps/dashboard/app/(app)/thread/page.tsx\",\n            \"apps/dashboard/app/(app)/thread/[shortId]/page.tsx\",\n            \"apps/dashboard/app/api/v1/items/[shortId]/route.ts\"\n          ]\n        },\n        {\n          \"name\": \"Widget\",\n          \"evidence\": [\n            \"apps/widget/src/\",\n            \"apps/dashboard/app/(app)/ask/page.tsx\",\n            \"apps/dashboard/app/api/v1/captures/route.ts\"\n          ]\n        }\n      ]\n    },\n    {\n      \"name\": \"Roadmap & Initiatives\",\n      \"areas\": [\n        {\n          \"name\": \"Initiatives\",\n          \"evidence\": [\n            \"apps/dashboard/app/(app)/initiatives/page.tsx\",\n            \"apps/dashboard/app/(app)/initiatives/[id]/page.tsx\",\n            \"apps/dashboard/app/api/v1/roadmap/route.ts\"\n          ]\n        },\n        {\n          \"name\": \"Roadmap\",\n          \"evidence\": [\n            \"apps/dashboard/app/(app)/roadmap/page.tsx\",\n            \"apps/dashboard/app/[slug]/roadmap/page.tsx\",\n            \"apps/dashboard/app/api/v1/roadmap/route.ts\"\n          ]\n        },\n        {\n          \"name\": \"Areas\",\n          \"evidence\": [\n            \"apps/dashboard/app/(app)/areas/page.tsx\",\n            \"apps/dashboard/app/(app)/areas/edit/page.tsx\",\n            \"apps/dashboard/app/(app)/areas/views.tsx\"\n          ]\n        }\n      ]\n    },\n    {\n      \"name\": \"Integrations\",\n      \"areas\": [\n        {\n          \"name\": \"External Tools\",\n          \"evidence\": [\n            \"apps/dashboard/app/api/integrations/linear/callback/route.ts\",\n            \"apps/dashboard/app/api/integrations/jira/webhook/route.ts\",\n            \"apps/dashboard/lib/integrations/crm/index.ts\"\n          ]\n        },\n        {\n          \"name\": \"Slack\",\n          \"evidence\": [\n            \"apps/dashboard/app/api/integrations/slack/commands/route.ts\",\n            \"apps/dashboard/lib/slack/\",\n            \"apps/dashboard/app/api/integrations/slack/events/route.ts\"\n          ]\n        },\n        {\n          \"name\": \"CRM Sync\",\n          \"evidence\": [\n            \"apps/dashboard/app/api/v1/internal/crm-sync/route.ts\",\n            \"apps/dashboard/app/api/v1/account/integrations/webhook/route.ts\",\n            \"apps/dashboard/lib/integrations/feedback/index.ts\"\n          ]\n        }\n      ]\n    },\n    {\n      \"name\": \"Customer Accounts\",\n      \"areas\": [\n        {\n          \"name\": \"Accounts\",\n          \"evidence\": [\n            \"apps/dashboard/app/(app)/accounts/page.tsx\",\n            \"apps/dashboard/app/(app)/accounts/[id]/page.tsx\",\n            \"apps/dashboard/app/api/v1/members/route.ts\"\n          ]\n        },\n        {\n          \"name\": \"Public Pages\",\n          \"evidence\": [\n            \"apps/dashboard/app/[slug]/roadmap/page.tsx\",\n            \"apps/dashboard/app/[slug]/changelog/page.tsx\",\n            \"apps/dashboard/app/api/v1/changelog/route.ts\"\n          ]\n        },\n        {\n          \"name\": \"Unsubscribe\",\n          \"evidence\": [\n            \"apps/dashboard/app/[slug]/unsubscribe/route.ts\",\n            \"apps/dashboard/app/api/v1/unsubscribe/route.ts\",\n            \"apps/dashboard/app/api/v1/internal/digest/route.ts\"\n          ]\n        }\n      ]\n    },\n    {\n      \"name\": \"Insights & Analytics\",\n      \"areas\": [\n        {\n          \"name\": \"Insights\",\n          \"evidence\": [\n            \"apps/dashboard/app/(app)/insights/page.tsx\",\n            \"apps/dashboard/app/(app)/insights/export/route.ts\",\n            \"apps/dashboard/lib/insights/\"\n          ]\n        },\n        {\n          \"name\": \"Usage Events\",\n          \"evidence\": [\n            \"apps/dashboard/app/api/v1/usage-events/route.ts\",\n            \"apps/dashboard/lib/usage/\",\n            \"apps/dashboard/app/api/v1/internal/replay-sweep/route.ts\"\n          ]\n        },\n        {\n          \"name\": \"QBR Reports\",\n          \"evidence\": [\n            \"apps/dashboard/app/qbr/page.tsx\",\n            \"apps/dashboard/lib/replay/\",\n            \"apps/dashboard/ee/app/api/v1/replay-sessions/[id]/summary/route.ts\"\n          ]\n        }\n      ]\n    },\n    {\n      \"name\": \"Settings & Configuration\",\n      \"areas\": [\n        {\n          \"name\": \"Team Settings\",\n          \"evidence\": [\n            \"apps/dashboard/app/(app)/settings/team/page.tsx\",\n            \"apps/dashboard/app/(app)/settings/account-mapping/page.tsx\",\n            \"apps/dashboard/app/(app)/settings/api-keys/page.tsx\"\n          ]\n        },\n        {\n          \"name\": \"Notifications\",\n          \"evidence\": [\n            \"apps/dashboard/app/(app)/settings/notifications/page.tsx\",\n            \"apps/dashboard/app/(app)/notifications/\",\n            \"apps/dashboard/app/api/v1/notifications/route.ts\"\n          ]\n        },\n        {\n          \"name\": \"Branding\",\n          \"evidence\": [\n            \"apps/dashboard/app/(app)/settings/branding/page.tsx\",\n            \"apps/dashboard/app/api/v1/palette/route.ts\",\n            \"apps/dashboard/lib/email/\"\n          ]\n        }\n      ]\n    },\n    {\n      \"name\": \"AI Assistant\",\n      \"areas\": [\n        {\n          \"name\": \"Ask Feature\",\n          \"evidence\": [\n            \"apps/dashboard/ee/app/api/v1/ask/route.ts\",\n            \"apps/dashboard/lib/ai/\",\n            \"apps/dashboard/app/(app)/ask/page.tsx\"\n          ]\n        },\n        {\n          \"name\": \"MCP Server\",\n          \"evidence\": [\n            \"apps/dashboard/app/api/mcp/route.ts\",\n            \"docs/docs/mcp.md\",\n            \"apps/dashboard/lib/ai/\"\n          ]\n        }\n      ]\n    }\n  ]\n}",
+   "seconds": 43.9,
+   "usage": {
+    "prompt_tokens": 3134,
+    "prompt_tokens_details": {
+     "cached_tokens": 3133
+    },
+    "completion_tokens": 1564,
+    "total_tokens": 4698
+   },
+   "finish": "stop",
+   "kind": "scan_3k"
+  },
+  {
+   "text": "{\"r1\":\"a6\",\"r2\":\"a6\",\"r3\":\"a7\",\"r4\":\"a7\",\"r5\":\"a9\",\"r6\":\"a1\",\"r7\":\"a5\",\"r8\":\"a5\",\"r9\":\"a1\",\"r10\":\"a2\",\"r11\":\"a11\",\"r12\":\"a5\",\"r13\":\"a7\",\"r14\":\"a3\",\"r15\":\"a4\",\"r16\":\"a2\",\"r17\":\"a7\",\"r18\":\"a4\",\"r19\":\"a11\",\"r20\":\"a1\",\"r21\":\"a3\",\"r22\":\"a4\",\"r23\":\"a5\",\"r24\":\"a1\",\"r25\":\"a2\",\"r26\":\"a10\",\"r27\":\"a12\",\"r28\":\"a3\"}",
+   "seconds": 7.5,
+   "usage": {
+    "prompt_tokens": 495,
+    "prompt_tokens_details": {
+     "cached_tokens": 2
+    },
+    "completion_tokens": 192,
+    "total_tokens": 687
+   },
+   "finish": "stop",
+   "kind": "place_ids"
+  },
+  {
+   "text": "{\"r1\":\"a6\",\"r2\":\"a6\",\"r3\":\"a7\",\"r4\":\"a7\",\"r5\":\"a9\",\"r6\":\"a1\",\"r7\":\"a5\",\"r8\":\"a5\",\"r9\":\"a1\",\"r10\":\"a2\",\"r11\":\"a11\",\"r12\":\"a5\",\"r13\":\"a7\",\"r14\":\"a3\",\"r15\":\"a4\",\"r16\":\"a2\",\"r17\":\"a7\",\"r18\":\"a4\",\"r19\":\"a11\",\"r20\":\"a1\",\"r21\":\"a3\",\"r22\":\"a4\",\"r23\":\"a5\",\"r24\":\"a1\",\"r25\":\"a2\",\"r26\":\"a10\",\"r27\":\"a12\",\"r28\":\"a3\"}",
+   "seconds": 5.4,
+   "usage": {
+    "prompt_tokens": 495,
+    "prompt_tokens_details": {
+     "cached_tokens": 490
+    },
+    "completion_tokens": 192,
+    "total_tokens": 687
+   },
+   "finish": "stop",
+   "kind": "place_ids"
+  },
+  {
+   "text": "{\"r1\":\"Documents / Sheets\",\"r2\":\"Documents / Sheets\",\"r3\":\"Files / Drive\",\"r4\":\"Files / Drive\",\"r5\":\"Maps / Routes\",\"r6\":\"Communication / Mail\",\"r7\":\"Documents / Docs\",\"r8\":\"Documents / Docs\",\"r9\":\"Communication / Mail\",\"r10\":\"Communication / Meet\",\"r11\":\"Admin / Audit and compliance\",\"r12\":\"Documents / Docs\",\"r13\":\"Files / Drive\",\"r14\":\"Communication / Calendar\",\"r15\":\"Communication / Chat\",\"r16\":\"Communication / Meet\",\"r17\":\"Files / Drive\",\"r18\":\"Communication / Chat\",\"r19\":\"Admin / Audit and compliance\",\"r20\":\"Communication / Mail\",\"r21\":\"Communication / Calendar\",\"r22\":\"Communication / Chat\",\"r23\":\"Documents / Docs\",\"r24\":\"Communication / Mail\",\"r25\":\"Communication / Meet\",\"r26\":\"Maps / Charging data\",\"r27\":\"Admin / User lifecycle\",\"r28\":\"Communication / Calendar\"}",
+   "seconds": 8.9,
+   "usage": {
+    "prompt_tokens": 474,
+    "prompt_tokens_details": {
+     "cached_tokens": 2
+    },
+    "completion_tokens": 222,
+    "total_tokens": 696
+   },
+   "finish": "stop",
+   "kind": "place_names"
+  },
+  {
+   "text": "{\"r1\":\"Documents / Sheets\",\"r2\":\"Documents / Sheets\",\"r3\":\"Files / Drive\",\"r4\":\"Files / Drive\",\"r5\":\"Maps / Routes\",\"r6\":\"Communication / Mail\",\"r7\":\"Documents / Docs\",\"r8\":\"Documents / Docs\",\"r9\":\"Communication / Mail\",\"r10\":\"Communication / Meet\",\"r11\":\"Admin / Audit and compliance\",\"r12\":\"Documents / Docs\",\"r13\":\"Files / Drive\",\"r14\":\"Communication / Calendar\",\"r15\":\"Communication / Chat\",\"r16\":\"Communication / Meet\",\"r17\":\"Files / Drive\",\"r18\":\"Communication / Chat\",\"r19\":\"Admin / Audit and compliance\",\"r20\":\"Communication / Mail\",\"r21\":\"Communication / Calendar\",\"r22\":\"Communication / Chat\",\"r23\":\"Documents / Docs\",\"r24\":\"Communication / Mail\",\"r25\":\"Communication / Meet\",\"r26\":\"Maps / Charging data\",\"r27\":\"Admin / User lifecycle\",\"r28\":\"Communication / Calendar\"}",
+   "seconds": 6.7,
+   "usage": {
+    "prompt_tokens": 474,
+    "prompt_tokens_details": {
+     "cached_tokens": 469
+    },
+    "completion_tokens": 222,
+    "total_tokens": 696
+   },
+   "finish": "stop",
+   "kind": "place_names"
+  }
+ ]
+}
