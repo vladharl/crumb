@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { secretMatches } from "@/lib/secret-match";
 import { sendCheckins } from "@/lib/checkin";
+import { sendLifecycleNotes } from "@/lib/lifecycle";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -24,5 +25,8 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
   const dryRun = new URL(req.url).searchParams.get("dry") === "1";
-  return NextResponse.json(await sendCheckins({ dryRun }));
+  // The check-in first, then the lifecycle notes (lib/lifecycle), same switch.
+  const checkins = await sendCheckins({ dryRun });
+  const lifecycle = await sendLifecycleNotes({ dryRun });
+  return NextResponse.json({ ...checkins, lifecycle });
 }

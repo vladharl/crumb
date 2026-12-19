@@ -10,6 +10,8 @@ import { log } from "@/lib/log";
 // (/onboard) and self-serve signup (/signup) create a workspace + its first
 // admin the same way; keeping it here means the two paths can't drift.
 
+export const TRIAL_DAYS = 14;
+
 export type ProvisionInput = {
   name: string;
   slug: string;
@@ -67,6 +69,8 @@ export async function createWorkspaceWithAdmin(
     const [ws] = await tx.insert(workspaces).values({
       slug: input.slug,
       name: input.name,
+      // Cloud self-serve starts on a 14-day Team trial (lib/entitlements inTrial).
+      trialEndsAt: isCloud() ? new Date(Date.now() + TRIAL_DAYS * 86_400_000) : null,
     }).returning();
     if (!ws) return null;
 

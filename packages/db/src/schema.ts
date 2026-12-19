@@ -71,6 +71,12 @@ export const workspaces = pgTable("workspaces", {
   // When the 24-hour check-in email went to the admin (lib/checkin.ts); set
   // once, so a workspace never gets it twice.
   checkinSentAt: timestamp("checkin_sent_at", { withTimezone: true }),
+  // Reverse trial (Cloud): new self-serve workspaces get Team until this time,
+  // then fall back to Free unless they subscribe. Null = no trial.
+  trialEndsAt: timestamp("trial_ends_at", { withTimezone: true }),
+  // Lifecycle emails already sent to this workspace's admin (lib/lifecycle):
+  // "install", "trial_ending", "trial_ended". Each goes at most once.
+  lifecycleSent: text("lifecycle_sent").array(),
   // Account digests: a recap email to each customer account of what shipped,
   // what's in progress and what's planned. null = off (the default);
   // "weekly" | "monthly". newsOnly skips an account none of whose requests

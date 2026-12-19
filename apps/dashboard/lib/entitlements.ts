@@ -97,11 +97,18 @@ export function planDisplayName(planId: string | null | undefined): string {
 // health. Self-host has no Cloud plan concept (always "free" here — its
 // features come from the tier/creds gates, not this map). On Cloud, a
 // lapsed/canceled/missing subscription collapses to "free".
-export function workspacePlan(
-  ws: Pick<Workspace, "planId" | "subscriptionStatus">,
-): Plan {
+// A workspace in its reverse trial (no paid subscription yet, trial_ends_at in
+// the future) counts as Team, AI included. Callers that pass only planId and
+// subscriptionStatus see no trial; pass the whole row to include it.
+export type PlanFields = Pick<Workspace, "planId" | "subscriptionStatus"> & { trialEndsAt?: Date | null };
+
+export function inTrial(ws: PlanFields, now: Date = new Date()): boolean {
+  return isCloud() && !isActiveStatus(ws.subscriptionStatus) && !!ws.trialEndsAt && ws.trialEndsAt > now;
+}
+
+export function workspacePlan(ws: PlanFields): Plan {
   if (!isCloud()) return "free";
-  if (!isActiveStatus(ws.subscriptionStatus)) return "free";
+  if (!isActiveStatus(ws.subscriptionStatus)) return inTrial(ws) ? "team" : "free";
   return normalizePlan(ws.planId);
 }
 

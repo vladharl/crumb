@@ -1,7 +1,7 @@
 import "server-only";
 import { and, eq, sql } from "drizzle-orm";
 import { db, usageCounters, type Workspace } from "@crumb/db";
-import { workspacePlan, type Plan } from "./entitlements";
+import { inTrial, workspacePlan, type Plan, type PlanFields } from "./entitlements";
 
 // Per-workspace monthly usage metering + caps — the cost-control layer for
 // the metered Cloud features. Three metrics:
@@ -19,6 +19,7 @@ export type UsageMetric = "ai" | "replay_bytes" | "usage_events";
 // Per-plan monthly caps. 0 = the feature isn't on this plan (so a cap check
 // fails closed). Tune as pricing evolves; env overrides below.
 const AI_CAP_BY_PLAN: Record<Plan, number> = { free: 0, team: 2_000, growth: 10_000 };
+export const TRIAL_AI_CAP = 300;
 const REPLAY_MB_CAP_BY_PLAN: Record<Plan, number> = { free: 0, team: 0, growth: 5_120 }; // 5 GB
 // Usage-event ingestion is the highest-volume metric. Generous monthly caps;
 // self-host doesn't meter (see checkUsageEventsCap).
@@ -31,9 +32,11 @@ function envInt(name: string): number | null {
 
 // The AI-ops cap for a workspace this month. Env CRUMB_AI_MONTHLY_CAP
 // overrides the per-plan default (for any plan that already includes AI).
-export function aiCap(ws: Pick<Workspace, "planId" | "subscriptionStatus">): number {
+export function aiCap(ws: PlanFields): number {
   const base = AI_CAP_BY_PLAN[workspacePlan(ws)];
   if (base === 0) return 0;
+  // Trial AI runs on shared in-house capacity, so it gets a smaller allowance.
+  if (inTrial(ws)) return TRIAL_AI_CAP;
   return envInt("CRUMB_AI_MONTHLY_CAP") ?? base;
 }
 
