@@ -15,8 +15,10 @@ const ERROR_BOX = {
 
 type Details = { workspaceName: string; adminName: string; adminEmail: string };
 
-export function SignupForm({ turnstileSiteKey, billing, expired }: {
+export function SignupForm({ turnstileSiteKey, billing, source, expired }: {
   turnstileSiteKey?: string | null;
+  // Where the visitor came from (lib/growth signupSource), re-checked on the server.
+  source?: string | null;
   // A pricing CTA's ?plan=&interval= (vetted by the page), carried into the emailed link.
   billing: Record<string, string>;
   // A signup whose link expired: it prefills the form, and one click sends a fresh link.
@@ -164,6 +166,7 @@ export function SignupForm({ turnstileSiteKey, billing, expired }: {
           {Object.entries(billing).map(([name, value]) => (
             <input key={name} type="hidden" name={name} value={value} />
           ))}
+          {source && <input type="hidden" name="source" value={source} />}
 
           <TurnstileWidget siteKey={turnstileSiteKey} resetKey={attempt} />
 

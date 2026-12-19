@@ -1,6 +1,7 @@
 import "server-only";
 import { statusLabel } from "@crumb/ui";
 import { originFromHeaders } from "@/lib/origin";
+import { isCloud } from "@/lib/tier";
 
 export type MagicLinkVars = {
   workspaceName?: string;
@@ -219,6 +220,14 @@ export function renderInviteText(v: InviteVars): string {
 
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 
+// Where the footer's "Crumb" points. Cloud emails link the public site with a
+// tag the growth scoreboard counts (lib/growth). Self-host keeps its own app
+// link, or no link when CRUMB_APP_URL is unset.
+function viaUrl(app: string | null | undefined): string | null {
+  if (isCloud()) return "https://crumb.localhostlabs.net/?utm_source=badge&utm_medium=email";
+  return app || null;
+}
+
 // Footer fragment: appends a one-click unsubscribe link to the standard
 // "you're getting this because…" line. Empty when no URL is provided.
 function unsubLinkHtml(url?: string | null): string {
@@ -283,7 +292,7 @@ function customerShell(v: {
 }): string {
   const mark = v.accent && HEX_COLOR.test(v.accent) ? `<span style="color:${v.accent};margin-right:8px">&#9679;</span>` : "";
   const app = appOrigin();
-  const via = app ? `Sent via <a href="${escapeHtml(app)}" style="color:#85848F">Crumb</a>.` : "Sent via Crumb.";
+  const via = viaUrl(app) ? `Sent via <a href="${escapeHtml(viaUrl(app)!)}" style="color:#85848F">Crumb</a>.` : "Sent via Crumb.";
   return `<!doctype html>
 <html lang="en">
   <head><meta charset="utf-8"></head>
@@ -305,7 +314,8 @@ ${v.rows}
 
 function customerFooterText(reason: string, unsubscribeUrl?: string | null): string {
   const app = appOrigin();
-  return `${reason} ${app ? `Sent via Crumb: ${app}` : "Sent via Crumb."}${unsubLineText(unsubscribeUrl)}`;
+  const via = viaUrl(app);
+  return `${reason} ${via ? `Sent via Crumb: ${via}` : "Sent via Crumb."}${unsubLineText(unsubscribeUrl)}`;
 }
 
 // Where the customer goes from an item email. Never a dead end: the product's

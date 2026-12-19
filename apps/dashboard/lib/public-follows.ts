@@ -29,7 +29,10 @@ const HOUR = 3600;
 export async function publicWorkspace(slug: string) {
   if (!SLUG_RE.test(slug)) return null;
   const [ws] = await db
-    .select({ id: workspaces.id, slug: workspaces.slug, name: workspaces.name, accent: workspaces.accent })
+    .select({
+      id: workspaces.id, slug: workspaces.slug, name: workspaces.name, accent: workspaces.accent,
+      planId: workspaces.planId, subscriptionStatus: workspaces.subscriptionStatus,
+    })
     .from(workspaces)
     .where(and(eq(workspaces.slug, slug), eq(workspaces.publicPagesEnabled, true)))
     .limit(1);

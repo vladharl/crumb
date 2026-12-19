@@ -1,6 +1,8 @@
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { BrandMark } from "@crumb/ui";
 import { isCloud } from "@/lib/tier";
+import { signupSource } from "@/lib/growth";
 import { ConfirmSignup, SignupForm } from "./SignupForm";
 import { billingParams, findOpenPendingSignup } from "./pending";
 
@@ -16,7 +18,10 @@ const ERROR_BOX = {
   lineHeight: 1.55,
 };
 
-type SearchParams = { e?: string; token?: string; plan?: string; interval?: string };
+type SearchParams = {
+  e?: string; token?: string; plan?: string; interval?: string;
+  ref?: string; utm_source?: string; utm_medium?: string; utm_campaign?: string;
+};
 
 export default async function SignupPage({ searchParams }: { searchParams: SearchParams }) {
   // Self-serve signup is a Cloud-only path. Self-host provisions its first
@@ -25,6 +30,8 @@ export default async function SignupPage({ searchParams }: { searchParams: Searc
 
   // A pricing CTA's ?plan=&interval= ride along to billing (see billingParams).
   const billing = billingParams(searchParams.plan, searchParams.interval);
+  // Where this visitor came from, for the growth scoreboard (lib/growth).
+  const source = signupSource(searchParams, headers().get("referer"));
   // The emailed link lands here with its token. Looking it up changes nothing
   // (mail scanners open links too); only the Create button's POST spends it.
   const token = typeof searchParams.token === "string" ? searchParams.token : "";
@@ -79,6 +86,7 @@ export default async function SignupPage({ searchParams }: { searchParams: Searc
               <SignupForm
                 turnstileSiteKey={turnstileSiteKey}
                 billing={billing}
+                source={source}
                 expired={signup ? {
                   workspaceName: signup.workspaceName,
                   adminName: signup.adminName,

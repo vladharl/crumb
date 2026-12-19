@@ -250,6 +250,8 @@ export const css =
   flex: 1;
 }
 .tabpanel { display: flex; flex-direction: column; gap: 14px; flex: 1 0 auto; }
+.powered { display: block; text-align: center; font-size: 11px; color: var(--c-ink-2); text-decoration: none; padding: 6px 0 8px; }
+.powered:hover, .powered:focus-visible { text-decoration: underline; }
 .lede { font-size: 13.5px; line-height: 1.55; color: var(--c-ink-2); margin: 0 0 2px; }
 
 .foot {

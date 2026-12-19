@@ -53,6 +53,7 @@ export async function POST(req: Request) {
       slug: await ensureUniqueSlug(pending.slug),
       adminName: pending.adminName,
       adminEmail: pending.adminEmail,
+      signupSource: pending.source,
     });
   } catch (err) {
     log.error("signup verify provisioning failed", { scope: "crumb/signup", err });
