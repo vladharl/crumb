@@ -1,0 +1,295 @@
+/* Sort & filter: one button, its active-filter chips, and the panel. */
+
+.root {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+/* ── Trigger ─────────────────────────────────────────────── */
+.trigger {
+  width: auto;
+  flex: 0 0 auto;
+  gap: 7px;
+  padding-inline: 10px;
+}
+.triggerOpen { border-color: var(--text); }
+.triggerIcon { width: 13px; height: 13px; flex-shrink: 0; }
+.triggerText { white-space: nowrap; }
+.badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--text);
+  color: var(--cream);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+/* ── Active-filter chips ─────────────────────────────────── */
+.chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.chip {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 220px;
+  padding: 4px 6px 4px 9px;
+  border: var(--border);
+  border-radius: 999px;
+  background: var(--hover);
+  font: inherit;
+  font-size: var(--fs-sm);
+  color: var(--text);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background var(--dur-fast) var(--ease-out-quart), border-color var(--dur-fast) var(--ease-out-quart);
+  animation: chip-in var(--dur-base) var(--ease-out-quint);
+}
+.chip:hover { border-color: rgba(28, 27, 34, 0.3); }
+.chipKey { color: var(--mute); }
+.chipVal { overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+.chipX { width: 10px; height: 10px; flex-shrink: 0; opacity: .6; }
+.chip:hover .chipX { opacity: 1; }
+@keyframes chip-in {
+  from { opacity: 0; transform: scale(0.94); }
+}
+
+/* ── Panel (a popover on a wide screen) ──────────────────── */
+.popHost, .sheetHost { display: contents; }
+.scrim { display: none; }
+.grab { display: none; }
+
+.panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 60;
+  width: 340px;
+  max-height: min(560px, calc(100dvh - 140px));
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper, var(--surface));
+  border: 1px solid var(--line, var(--hair));
+  border-radius: var(--r-lg);
+  box-shadow: var(--sh-soft);
+  transform-origin: top left;
+  animation: pop-in var(--dur-base) var(--ease-out-quint);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px 4px;
+}
+.title { font-weight: 600; font-size: var(--fs-body); }
+.reset {
+  appearance: none;
+  border: 0;
+  background: none;
+  padding: 4px 6px;
+  margin: -4px -6px;
+  border-radius: var(--r-sm);
+  font: inherit;
+  font-size: var(--fs-sm);
+  color: var(--accent-deep);
+  cursor: pointer;
+}
+.reset:hover:not(:disabled) { background: var(--hover); }
+.reset:disabled { color: var(--mute-2); cursor: default; }
+
+.section { padding: 10px 14px 4px; }
+.sectionLabel {
+  margin-bottom: 6px;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: var(--mute);
+}
+.sortSeg { display: flex; width: 100%; }
+.sortSeg button { flex: 1 1 0; padding: 7px 10px; font-size: var(--fs-sm); }
+
+/* Filter rows: a hairline list, each row names its value and opens in place. */
+.rows {
+  display: flex;
+  flex-direction: column;
+  border: var(--border);
+  border-radius: var(--r-md);
+  overflow: hidden;
+}
+.row + .row { border-top: var(--border); }
+.rowHead {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--fs-body);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out-quart);
+}
+.rowHead:hover { background: var(--hover); }
+.rowHead:focus-visible { outline-offset: -2px; }
+.rowLabel { flex: 1 1 auto; font-weight: 500; }
+.rowValue {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--mute);
+  font-size: var(--fs-sm);
+}
+.rowValueOn { color: var(--accent-deep); font-weight: 500; }
+.rowChev {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+  opacity: .5;
+  transition: transform var(--dur-base) var(--ease-out-quint);
+}
+.rowOpen .rowChev { transform: rotate(180deg); }
+.rowOpen > .rowHead { background: var(--hover); }
+
+.options {
+  padding: 4px;
+  background: var(--cream);
+  border-top: var(--border);
+  animation: options-in var(--dur-base) var(--ease-out-quint);
+}
+@keyframes options-in {
+  from { opacity: 0; transform: translateY(-3px); }
+}
+.search { width: 100%; margin-bottom: 4px; padding: 6px 8px; font-size: var(--fs-sm); }
+.optList {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  max-height: 220px;
+  overflow: auto;
+}
+.opt {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  font: inherit;
+  font-size: var(--fs-sm);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.opt:hover, .opt:focus-visible { background: var(--hover); }
+.opt:focus-visible { outline: 0; box-shadow: inset 2px 0 0 var(--focus-ring); }
+.opt[aria-checked="true"] { font-weight: 500; }
+.optLabel { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tick { width: 12px; height: 12px; flex-shrink: 0; color: var(--accent-deep); }
+.empty { padding: 8px; color: var(--mute); font-size: var(--fs-xs); }
+
+.toggleRow { cursor: pointer; }
+
+/* The "Show N" button only earns its place on the phone sheet. */
+.foot { display: none; }
+
+/* ── Phone: the panel is a sheet from the bottom edge ────── */
+@media (max-width: 640px) {
+  /* Chips share the button's line and scroll sideways, fading at the edge. */
+  .chips {
+    flex: 1 1 0;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    padding-right: 16px;
+    mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent);
+  }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip { flex: 0 0 auto; }
+
+  .scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 200;
+    background: rgba(28, 27, 34, 0.28);
+    animation: scrim-in var(--dur-slow) var(--ease-out-quart);
+  }
+  .panel {
+    position: fixed;
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 201;
+    width: auto;
+    max-height: 82dvh;
+    border-radius: 20px 20px 0 0;
+    border-bottom: 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    animation: sheet-in var(--dur-slow) var(--ease-out-expo);
+  }
+  .grab {
+    display: block;
+    width: 36px;
+    height: 4px;
+    margin: 8px auto 0;
+    border-radius: 999px;
+    background: var(--hair-strong, rgba(28, 27, 34, 0.18));
+  }
+  .head { padding: 10px 18px 4px; }
+  .title { font-size: 1rem; }
+  .section { padding: 12px 18px 4px; }
+  .rowHead { min-height: 48px; font-size: 0.9375rem; }
+  .rowValue { font-size: var(--fs-body); }
+  .opt { min-height: 42px; font-size: var(--fs-body); }
+  .sortSeg button { padding: 10px; font-size: var(--fs-body); }
+  .optList { max-height: 40dvh; }
+  .foot {
+    display: block;
+    position: sticky;
+    bottom: 0;
+    padding: 12px 18px 14px;
+    background: linear-gradient(to bottom, transparent, var(--paper, var(--surface)) 12px);
+  }
+  .done { width: 100%; justify-content: center; padding: 12px; font-size: var(--fs-body); }
+}
+@keyframes scrim-in { from { opacity: 0; } }
+@keyframes sheet-in { from { transform: translateY(100%); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .panel, .scrim, .chip, .options { animation: none; }
+  .rowChev { transition: none; }
+}

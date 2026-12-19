@@ -8,17 +8,6 @@ import css from "./inbox.module.css";
 // and the "Showing" line below. Controls show disabled, at their real size.
 
 // A Dropdown size="sm" showing `label`, as the filters and sort render it.
-function Trigger({ label, minWidth }: { label: string; minWidth?: number }) {
-  return (
-    <span className="dd" style={{ position: "relative", display: "inline-block" }}>
-      <button type="button" className="dd-trigger sm" disabled style={{ minWidth }}>
-        <span className="dd-value">{label}</span>
-        <Ic.chevD className="dd-chev" />
-      </button>
-    </span>
-  );
-}
-
 export function InboxTableSkeleton() {
   return (
     <div className="inbox-board" aria-hidden>
@@ -47,18 +36,15 @@ export function InboxTableSkeleton() {
               style={{ border: 0, padding: 0, background: "transparent" }}
             />
           </div>
-          <div className="inbox-tools">
-            <div className="inbox-sort">
-              <span className="text-sm muted">Sort</span>
-              <Trigger label="Longest waiting" minWidth={124} />
-            </div>
-          </div>
         </div>
         <div className={css.filters}>
-          <Trigger label="Any status" />
-          <Trigger label="Any type" />
-          <Trigger label="Anyone" />
-          <Trigger label="Any account" />
+          <span className="dd" style={{ position: "relative", display: "inline-block" }}>
+            <button type="button" className="dd-trigger sm" disabled style={{ width: "auto", gap: 7, paddingInline: 10 }}>
+              <Ic.filter style={{ width: 13, height: 13 }} />
+              <span>Sort & filter</span>
+              <Ic.chevD className="dd-chev" />
+            </button>
+          </span>
         </div>
       </div>
 

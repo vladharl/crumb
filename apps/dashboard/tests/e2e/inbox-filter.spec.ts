@@ -41,9 +41,12 @@ test("initiative filter scopes the tab counts, not just the rows", async ({ page
     parseInt((await tab.innerText()).match(/\d+/)?.[0] ?? "0", 10);
   const unfilteredAll = await count(allTab);
 
-  // Pick the first real initiative from the filter dropdown.
-  await page.getByRole("button", { name: "Filter by initiative" }).click();
-  await page.getByRole("option").nth(2).click(); // 0 = all, 1 = no initiative
+  // Pick the first real initiative from the Sort & filter panel.
+  await page.getByRole("button", { name: /^Sort and filter/ }).click();
+  await page.getByRole("dialog", { name: "Sort and filter" }).getByRole("button", { name: /^Initiative/ }).click();
+  await page.getByRole("radiogroup", { name: "Initiative" }).getByRole("radio").nth(2).click(); // 0 = any, 1 = no initiative
+  // The active filter shows as a chip beside the button.
+  await expect(page.getByRole("button", { name: /^Remove filter Initiative/ })).toBeVisible();
 
   // Counts re-scope: the turn buckets still partition All, and All matches
   // the visible rows on the All tab (i.e. counts respect the filter).

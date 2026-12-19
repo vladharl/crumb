@@ -1779,12 +1779,11 @@ details > summary::-webkit-details-marker { display: none; }
   gap: 12px;
 }
 
-/* ── Toolbar: two governed groups ─────────────────────────────────
-   The loop-turn tabs lead (the primary scope); search sits beside them and
-   flex-grows to push the secondary tools (sort + filters) to the right edge.
-   When the row can't hold all three, the tools wrap as one block to a second
-   line rather than scattering control-by-control — the wrap stays legible.
-   The sort-basis caption gets its own quiet line beneath (.inbox-sort-note). */
+/* ── Toolbar ─────────────────────────────────────────────────
+   The loop-turn tabs lead (the primary scope) and search flex-grows beside
+   them. Sort and filters live behind one button on the line below
+   (inbox/sort-filter.module.css). The sort-basis caption gets its own quiet
+   line beneath (.inbox-sort-note). */
 .inbox-toolbar { display: flex; flex-direction: column; gap: 8px; }
 .inbox-toolbar-main {
   display: flex;
@@ -1805,14 +1804,6 @@ details > summary::-webkit-details-marker { display: none; }
 }
 /* The whole field lights as one input on focus: the box wears the focus ring
    and the inner input hands its own over (see :focus-visible up top). */
-.inbox-tools {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-.inbox-sort { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
 .inbox-sort-note { margin: 0; font-size: var(--fs-xs); color: var(--mute); }
 
 /* Horizontal scroll is the floor: columns drop first (below); only the
@@ -2302,7 +2293,6 @@ details > summary::-webkit-details-marker { display: none; }
   }
   .inbox-toolbar-main .seg::-webkit-scrollbar { display: none; }
   .inbox-toolbar-main .seg button { flex: 0 0 auto; white-space: nowrap; }
-  .inbox-tools { width: 100%; }
   .inbox-bulkbar { gap: 10px 12px; }
 }
 
