@@ -2929,3 +2929,102 @@ button.kpi-tile:focus-visible { outline: 2px solid var(--focus-ring); outline-of
   background: var(--tint-butter); color: var(--amber-deep, #6E5410);
   border-radius: 12px; font-size: 14px;
 }
+
+/* ── Transitions (2026-12-19) ─────────────────────────────────
+   Five refinements from the transitions audit. Each one carries
+   state; the reduced-motion backstop above stills them all, and
+   each adds its own fallback where the backstop is not enough. */
+
+/* Tab pill glide. components/SegGlide measures the chosen item and marks
+   the group data-glide; one pill then slides between items. The edge in
+   the direction of travel leads (fast) and the back edge catches up
+   (slower), so the pill stretches and settles. Without data-glide the
+   per-item fill above still marks the selection. */
+.seg, .topnav { position: relative; isolation: isolate; }
+.seg[data-glide]::before,
+.topnav[data-glide]::before {
+  content: "";
+  position: absolute;
+  top: 0; bottom: 0;
+  left: calc(var(--glide-l, 0) * 1px);
+  right: calc(var(--glide-r, 0) * 1px);
+  z-index: -1;
+  pointer-events: none;
+  background: var(--text);
+  transition: left 280ms var(--ease-out-quint), right 280ms var(--ease-out-quint);
+}
+.topnav[data-glide]::before {
+  background: var(--accent-soft);
+  border-radius: var(--r-sm);
+}
+/* Moving right: the right edge leads. Moving left: the left edge leads. */
+.seg[data-glide-dir="right"]::before,
+.topnav[data-glide-dir="right"]::before { transition-duration: 380ms, 200ms; }
+.seg[data-glide-dir="left"]::before,
+.topnav[data-glide-dir="left"]::before { transition-duration: 200ms, 380ms; }
+/* The pill now carries the fill, so the chosen item goes clear. */
+.seg[data-glide] > button[aria-selected="true"],
+.seg[data-glide] > button[aria-pressed="true"],
+.seg[data-glide] > button[aria-checked="true"],
+.seg[data-glide] > a[aria-current="page"],
+.topnav[data-glide] > .topnav-item[aria-current="page"] { background: transparent; }
+
+/* Toggle squash. Pressing stretches the knob toward where it will go;
+   on release it slides over and lands round. 14px wide, it keeps the
+   same far edge, so an on switch's knob shifts 10px, not 14. */
+.switch::after {
+  transition: transform 240ms var(--ease-out-quint),
+              width 140ms var(--ease-out-quart),
+              background .15s;
+}
+.switch:not(:disabled):active::after { width: 14px; }
+.switch.on:not(:disabled):active::after { transform: translateX(10px); }
+
+/* Skeleton handoff. What a Suspense boundary streams in (components/Reveal)
+   is uncovered left to right, the way the shimmer travels, instead of
+   swapping in. The mask lives only in the keyframes (fill: backwards), so
+   once the sweep ends nothing is clipped: menus and shadows stay whole. */
+.reveal { display: contents; }
+@keyframes skel-handoff {
+  from {
+    opacity: 0.5;
+    mask-image: linear-gradient(90deg, #000 40%, transparent 60%);
+    mask-size: 250% 100%; mask-repeat: no-repeat; mask-position: 100% 0;
+  }
+  to {
+    opacity: 1;
+    mask-image: linear-gradient(90deg, #000 40%, transparent 60%);
+    mask-size: 250% 100%; mask-repeat: no-repeat; mask-position: 0 0;
+  }
+}
+.reveal > * { animation: skel-handoff 380ms var(--ease-out-quart) backwards; }
+/* A thread-opening morph owns the navigation; the sweep stands down. */
+:root[data-vt-active] .reveal > * { animation: none; }
+@media (prefers-reduced-motion: reduce) { .reveal > * { animation: none; } }
+
+/* Button to progress. A button whose work runs long (an import, a CRM
+   sync, an AI draft) sets aria-busy, and a band runs through it like an
+   indeterminate bar. The server gives no percent, so the band never
+   claims one. When the work ends the band goes and the button is a
+   button again. */
+@keyframes btn-busy {
+  from { transform: translateX(-100%); }
+  to   { transform: translateX(250%); }
+}
+.btn[aria-busy="true"] { position: relative; overflow: hidden; cursor: progress; }
+.btn[aria-busy="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 40%;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--accent) 28%, transparent), transparent);
+  animation: btn-busy 1.1s var(--ease-out-quart) infinite;
+}
+.btn.primary[aria-busy="true"]::after {
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  /* Still, the band would read as a stuck highlight; a tint says busy. */
+  .btn[aria-busy="true"]::after { animation: none; inset: 0; width: auto; background: color-mix(in oklab, var(--accent) 12%, transparent); }
+}

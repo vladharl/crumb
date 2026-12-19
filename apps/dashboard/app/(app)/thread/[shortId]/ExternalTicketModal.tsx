@@ -180,6 +180,7 @@ export function ExternalTicketModal({
               icon={<Ic.sparkle style={{ width: 11, height: 11 }} />}
               onClick={suggest}
               disabled={aiPending || pending || targetsLoading}
+              aria-busy={aiPending || undefined}
             >
               {aiPending ? "Drafting…" : "Suggest with AI"}
             </Btn>

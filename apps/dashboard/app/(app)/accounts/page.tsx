@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { Ic, PageHead } from "@crumb/ui";
 import { AccountsTableTile } from "./AccountsTableTile";
 import { AccountsTableSkeleton } from "./AccountsTableSkeleton";
+import { Reveal } from "@/components/Reveal";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Accounts" };
@@ -22,7 +23,7 @@ export default function AccountsListPage() {
         }
       />
       <Suspense fallback={<AccountsTableSkeleton />}>
-        <AccountsTableTile />
+        <Reveal><AccountsTableTile /></Reveal>
       </Suspense>
     </>
   );

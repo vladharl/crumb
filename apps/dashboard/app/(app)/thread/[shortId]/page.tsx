@@ -4,6 +4,7 @@ import { db, items } from "@crumb/db";
 import { getSession } from "@/lib/auth";
 import { ThreadViewTile } from "./ThreadViewTile";
 import { ThreadSkeleton } from "./ThreadSkeleton";
+import { Reveal } from "@/components/Reveal";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +26,7 @@ export async function generateMetadata({ params }: { params: { shortId: string }
 export default function ThreadPage({ params }: { params: { shortId: string } }) {
   return (
     <Suspense fallback={<ThreadSkeleton shortId={params.shortId} />}>
-      <ThreadViewTile shortId={params.shortId} />
+      <Reveal><ThreadViewTile shortId={params.shortId} /></Reveal>
     </Suspense>
   );
 }

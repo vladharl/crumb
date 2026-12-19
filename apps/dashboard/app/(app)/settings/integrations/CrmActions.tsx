@@ -142,6 +142,7 @@ export function SyncCrmButton({ provider }: { provider: CrmProvider }) {
           sm
           icon={<Ic.chevR style={{ width: 11, height: 11 }} />}
           disabled={running || paused}
+          aria-busy={running || undefined}
           onClick={() => startTransition(async () => {
             setError(null);
             const r = await syncCrmNow(provider);

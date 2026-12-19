@@ -183,7 +183,7 @@ export function RowActionMenu({
   // The menu is portaled to <body> (see render) so it escapes the row's
   // `row-interactive` stacking context and the inbox's overflow clip — hence it
   // needs viewport coords. null until first placed, to avoid a flash at 0,0.
-  const [coords, setCoords] = useState<{ top: number; right: number } | null>(null);
+  const [coords, setCoords] = useState<{ top: number; right: number; up: boolean } | null>(null);
 
   function close() {
     // Choosing or leaving puts focus back on the ⋯ button, as a menu button does.
@@ -207,6 +207,7 @@ export function RowActionMenu({
     setCoords({
       top: flipUp ? b.top - menuH - 4 : below,
       right: Math.max(8, window.innerWidth - b.right),
+      up: flipUp,
     });
   }, []);
 
@@ -387,7 +388,8 @@ export function RowActionMenu({
       {open && typeof document !== "undefined" && createPortal(
         <div
           ref={menuRef}
-          className="dd-menu"
+          // Above the row it rises from its bottom edge, like Dropdown's .up.
+          className={`dd-menu ${coords?.up ? "up" : ""}`}
           // The reason pane holds a form, which a menu can't.
           role={pane === "reason" ? "dialog" : "menu"}
           aria-label={`Actions for ${shortId}`}
@@ -402,7 +404,7 @@ export function RowActionMenu({
             zIndex: 80,
             visibility: coords ? "visible" : "hidden",
             overflowX: "hidden",
-            transformOrigin: "top right",
+            transformOrigin: coords?.up ? "bottom right" : "top right",
           }}
         >
           <div

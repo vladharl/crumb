@@ -4,6 +4,7 @@ import { getActiveSession } from "@/lib/server";
 import { NewInitiativeForm } from "./NewInitiativeForm";
 import { InitiativesBoardTile } from "./InitiativesBoardTile";
 import { InitiativesBoardSkeleton } from "./InitiativesBoard";
+import { Reveal } from "@/components/Reveal";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Initiatives" };
@@ -24,7 +25,7 @@ export default async function InitiativesListPage() {
         actions={canManage ? <NewInitiativeForm /> : null}
       />
       <Suspense fallback={<InitiativesBoardSkeleton />}>
-        <InitiativesBoardTile />
+        <Reveal><InitiativesBoardTile /></Reveal>
       </Suspense>
     </>
   );
