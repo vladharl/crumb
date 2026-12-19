@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Btn, Ic } from "@crumb/ui";
+import { Btn, Dropdown, Ic } from "@crumb/ui";
 import type { BillingInterval, PaidPlan, PlanPrice } from "@/lib/stripe";
 import { createCheckoutSession, createPortalSession } from "./actions";
 
@@ -83,19 +83,19 @@ export function PlanPicker({ plans, initialPlan, initialInterval, canBuy, upgrad
   return (
     <div className="col gap-3">
       <div className="row gap-3" style={{ flexWrap: "wrap" }}>
-        <div className="seg" role="group" aria-label="Billing interval">
-          {(["month", "year"] as const).map(i => (
-            <button
-              key={i}
-              type="button"
-              aria-pressed={interval === i}
-              disabled={pending}
-              onClick={() => pickInterval(i)}
-            >
-              {i === "month" ? "Monthly" : "Annual"}
-            </button>
-          ))}
-        </div>
+        <Dropdown
+          size="sm"
+          ariaLabel="Billing interval"
+          value={interval}
+          onChange={v => pickInterval(v as typeof interval)}
+          disabled={pending}
+          buttonStyle={{ width: "auto", minWidth: 120 }}
+          className="dd-inline"
+          options={[
+            { value: "month", label: "Monthly" },
+            { value: "year", label: "Annual" },
+          ]}
+        />
         {savePct > 0 && <span className="text-xs muted">Save {savePct}% with annual billing</span>}
       </div>
 
