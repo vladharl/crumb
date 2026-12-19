@@ -2448,6 +2448,10 @@ details > summary::-webkit-details-marker { display: none; }
   .hero-stats { display: grid !important; align-items: start !important; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 12px !important; width: 100%; }
   .hero-stats .kpi { align-items: flex-start !important; min-width: 0; padding: 0; }
   .hero-stats .kpi .num { font-size: 32px; }
+  /* Form fields fill the phone's width, also when two share a row. */
+  .row > .field { flex: 1 1 100%; min-width: 0; }
+  .field > .input { width: 100%; }
+  .card-head > .invite-panel { flex: 1 1 100%; }
 }
 
 /* ═══════════════════════════════════════════════════════════
