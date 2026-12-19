@@ -11,7 +11,8 @@ export const metadata = { title: "Ask" };
 
 // "Ask your feedback" (feature 5). Semantic Q&A over the corpus with cited
 // answers. AI-gated (Cloud + plan); self-host sees an upsell/disabled state.
-export default async function AskPage() {
+export default async function AskPage({ searchParams }: { searchParams?: { q?: string | string[] } }) {
+  const q = (Array.isArray(searchParams?.q) ? searchParams?.q[0] : searchParams?.q)?.slice(0, 300);
   const { workspace, user } = await getActiveSession();
   const isAdmin = user.role === "admin";
   const aiEnabled = hasFeature(workspace, "ai");
@@ -32,6 +33,7 @@ export default async function AskPage() {
 
       {aiEnabled ? (
         <AskBox
+          initialQuestion={q}
           usageEnabled={usageEnabled}
           notice={usage && <AiUsageNotice percent={usage.percent} resetsAt={usage.resetsAt} isAdmin={isAdmin} plan={plan} />}
           capNotice={usage && <AiUsageNotice percent={100} resetsAt={usage.resetsAt} isAdmin={isAdmin} plan={plan} />}

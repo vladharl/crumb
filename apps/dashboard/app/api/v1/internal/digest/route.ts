@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { secretMatches } from "@/lib/secret-match";
 import { sendDigests } from "@/lib/vendor-notify";
 import { sendAccountDigests } from "@/lib/account-digest";
+import { sendInsightAlerts } from "@/lib/insights/notify";
 import { backfillAllEmbeddings } from "@/lib/ai/backfill-embeddings";
 
 export const dynamic = "force-dynamic";
@@ -32,7 +33,8 @@ export async function POST(req: Request) {
   // An overlapping run (a double-fired cron) leaves the backfill to the first.
   if ("busy" in digests) return NextResponse.json(digests);
   const accountDigests = await sendAccountDigests();
+  const insightAlerts = await sendInsightAlerts().catch(() => null);
   // Last, as the slowest.
   const embeddings = await backfillAllEmbeddings();
-  return NextResponse.json({ ...digests, accountDigests, embeddings });
+  return NextResponse.json({ ...digests, accountDigests, insightAlerts, embeddings });
 }

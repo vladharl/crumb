@@ -320,6 +320,33 @@ export async function updateItemStatus(
   return { ok: true, emailed, mergedEmailed };
 }
 
+// Tell the customer the outcome they never heard: for a request already
+// shipped or declined whose submitter got no status email about it (it was
+// closed by a bulk move, the tracker sync, or before email was set up). Sends
+// the same email a status change would, under the same plan, and writes the
+// loop ledger when a provider accepts it. Insights' "Shipped but not told".
+export async function notifyOutcome(
+  actor: VendorActor,
+  input: { itemShortId: string; origin?: string | null },
+): Promise<{ ok: true; emailed: boolean; reason?: string } | { ok: false; error: string }> {
+  if (!canManage(actor.role)) return { ok: false, error: "forbidden" };
+  const { workspace, user } = await loadActor(actor);
+  if (!workspace || !user) return { ok: false, error: "not_found" };
+  const row = await loadItem(workspace.id, input.itemShortId);
+  if (!row) return { ok: false, error: "not_found" };
+  if (row.status !== "shipped" && row.status !== "declined") return { ok: false, error: "not_closed" };
+  const [told] = await db
+    .select({ id: customerNotifications.id })
+    .from(customerNotifications)
+    .where(and(eq(customerNotifications.itemId, row.id), eq(customerNotifications.kind, "status"), eq(customerNotifications.toStatus, row.status)))
+    .limit(1);
+  if (told) return { ok: true, emailed: false, reason: "already_told" };
+  const plan = notifyPlanFor(row).status;
+  if (!shouldSend(plan)) return { ok: true, emailed: false, reason: "reason" in plan ? plan.reason : "no_email" };
+  const emailed = await emailStatus(workspace, user.name, row, { fromStatus: null, toStatus: row.status, reason: null, origin: input.origin ?? null });
+  return { ok: true, emailed, reason: emailed ? undefined : "not_delivered" };
+}
+
 // How many more customers an outcome email on this item reaches: the people
 // whose requests were merged into it (and still follow it) and whose own plan
 // emails them, each once, besides its own submitter when they're emailed. The

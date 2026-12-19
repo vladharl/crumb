@@ -17,6 +17,7 @@ import { loopTurn, waitingDays, waitingSince } from "./loop";
 import { byPriorityDesc, formatArr, priority } from "./priority";
 import { SAMPLE_ACCOUNT_EXTERNAL_ID } from "./samples";
 import { log } from "./log";
+import { weeklyInsightSection } from "./insights/notify";
 
 // A member who was invited but never accepted: an unused sign-in link, no
 // used one, and no session. Nudges and digests skip them, so a mistyped or
@@ -38,7 +39,7 @@ const acceptedMemberSql = sql`NOT (
 // notification_preferences), where (email, a Slack DM, or nowhere), Slack with
 // an email fallback, and dropping a Slack install that stopped working.
 
-export type NudgePref = "replyRealtime" | "mentionRealtime" | "newSubmissionRealtime" | "assignedRealtime";
+export type NudgePref = "replyRealtime" | "mentionRealtime" | "newSubmissionRealtime" | "assignedRealtime" | "insightAlertsRealtime";
 
 type SlackBlock = Record<string, unknown>;
 
@@ -573,8 +574,11 @@ export async function sendDigests(now = Date.now(), scope?: SQL): Promise<
       counts.due += group.length;
       try {
         const data = await loadDigestData(workspaceId, new Date(Math.min(...group.map(m => m.since.getTime()))), now);
+        // Weekly digests close with the week in numbers, only when there's other news.
+        const insights = group.some(m => m.cadence === "weekly") ? await weeklyInsightSection(workspaceId, now, origin) : null;
         for (const m of group) {
           const sections = digestSections(data, m, origin);
+          if (insights && m.cadence === "weekly" && sections.length > 0) sections.push(insights);
           if (sections.length === 0) {
             await markDigested(m, at);
             counts.empty++;

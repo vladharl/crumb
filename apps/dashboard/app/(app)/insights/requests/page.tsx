@@ -1,0 +1,81 @@
+import Link from "next/link";
+import { sql, type SQL } from "drizzle-orm";
+import { Card, PageHead, StatusPill, STATUS_LABELS, type Status } from "@crumb/ui";
+import { db } from "@crumb/db";
+import { getActiveSession } from "@/lib/server";
+import { formatArr } from "@/lib/priority";
+import { formatDate } from "@/lib/timefmt";
+import { parseScope, insightsHref, rangeLabel, type Metric } from "@/lib/insights/scope";
+import { filtersSql, inRange, isOpenSql, GROUP_ARR } from "@/lib/insights/scope-sql";
+import { AGE_BUCKETS } from "@/lib/insights/data";
+import s from "../insights.module.css";
+
+export const dynamic = "force-dynamic";
+export const metadata = { title: "Insights requests" };
+
+const LIMIT = 200;
+const TITLES: Record<Metric, string> = {
+  new: "New requests", open: "Open loops", awaiting: "Waiting on a first reply", untold: "Shipped, customer not told",
+  shipped: "Shipped", decided: "Decided", status: "By status", aged: "Open loops by age", told: "Loops closed",
+};
+
+/** The requests behind an Insights number: the same scope, as a list. */
+export default async function InsightsRequests({ searchParams }: { searchParams?: Record<string, string | string[] | undefined> }) {
+  const sp = searchParams ?? {};
+  const one = (k: string) => (Array.isArray(sp[k]) ? (sp[k] as string[])[0] : (sp[k] as string | undefined));
+  const { workspace, user } = await getActiveSession();
+  const scope = parseScope(sp);
+  const m = ((one("m") ?? "new") in TITLES ? one("m") : "new") as Metric;
+  const r = scope.range;
+  const created = inRange(sql`i.created_at`, r.since, r.until);
+  const statuses = (one("status") ?? "").split(",").filter(x => x in STATUS_LABELS);
+  const age = AGE_BUCKETS.find(b => b.key === one("age"));
+  const shippedIn = sql`exists (select 1 from status_events e where e.item_id = i.id and e.to_status = 'shipped' and ${inRange(sql`e.at`, r.since, r.until)}
+    and e.at = (select min(e2.at) from status_events e2 where e2.item_id = i.id and e2.to_status = 'shipped'))`;
+  const WHERE: Record<Metric, SQL> = {
+    new: created,
+    open: isOpenSql,
+    awaiting: sql`${isOpenSql} and not exists (select 1 from replies x where x.item_id = i.id and x.workspace_user_id is not null and x.internal = false)`,
+    untold: sql`i.status = 'shipped' and ${shippedIn} and not exists (select 1 from customer_notifications c where c.item_id = i.id and c.kind = 'status' and c.to_status = 'shipped')`,
+    shipped: sql`i.status = 'shipped' and ${shippedIn}`,
+    decided: sql`${created} and i.status in ('planned','progress','shipped','declined','deferred','resolved')`,
+    told: sql`${created} and exists (select 1 from status_events e where e.item_id = i.id and e.to_status in ('shipped','declined'))`,
+    status: statuses.length ? sql`${created} and i.status in (${sql.join(statuses.map(x => sql`${x}`), sql`, `)})` : created,
+    aged: age ? sql`${isOpenSql} and i.created_at <= now() - make_interval(days => ${age.from}) and i.created_at > now() - make_interval(days => ${Math.min(age.to, 36500)})` : isOpenSql,
+  };
+  const rows = (await db.execute(sql`
+    select i.short_id, i.title, i.status, i.type, a.name as account, ${GROUP_ARR} as arr, i.created_at
+    from items i join accounts a on a.id = i.account_id
+    where ${filtersSql(workspace.id, scope, user.id)} and ${WHERE[m]}
+    order by ${m === "open" || m === "aged" || m === "awaiting" ? sql`i.created_at asc` : sql`arr desc, i.created_at desc`}
+    limit ${LIMIT + 1}`)) as unknown as Array<{ short_id: string; title: string; status: string; type: string; account: string; arr: string | number; created_at: string | Date }>;
+  const more = rows.length > LIMIT;
+  const list = rows.slice(0, LIMIT);
+  const snapshot = m === "open" || m === "aged" || m === "awaiting";
+  const title = m === "status" && statuses.length ? statuses.map(x => STATUS_LABELS[x as Status]).join(", ") : m === "aged" && age ? `Open for ${age.label.toLowerCase()}` : TITLES[m];
+
+  return (
+    <div className={s.page}>
+      <PageHead crumb={<Link href={insightsHref(scope)}>Insights</Link>} title={title} />
+      <div className={s.reqHead}>
+        <Link href={insightsHref(scope)} className={s.linkBtn}>← Back to Insights</Link>
+        <span className="text-sm muted">{list.length}{more ? "+" : ""} {list.length === 1 ? "request" : "requests"} · {snapshot ? "right now" : rangeLabel(r)}</span>
+      </div>
+      <Card>
+        {list.length === 0 ? <div className="card-body"><p className="text-sm muted" style={{ margin: 0 }}>No requests match.</p></div> : (
+          <div className={s.reqList}>
+            {list.map(x => (
+              <Link key={x.short_id} href={`/thread/${x.short_id}`} className={s.reqRow}>
+                <span className="mono text-xs muted">{x.short_id}</span>
+                <span className="fw-med truncate">{x.title}</span>
+                <StatusPill status={x.status as Status} />
+                <span className={s.reqMeta}>{x.account} · {formatArr(Number(x.arr), " ARR", "ARR not set")} · {formatDate(new Date(x.created_at))}</span>
+              </Link>
+            ))}
+          </div>
+        )}
+      </Card>
+      {more && <p className={s.note}>Showing the first {LIMIT}. Narrow the filters to see the rest.</p>}
+    </div>
+  );
+}

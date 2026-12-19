@@ -11,6 +11,7 @@ export type PrefsInput = {
   assignedRealtime?: boolean;
   replyRealtime?: boolean;
   mentionRealtime?: boolean;
+  insightAlertsRealtime?: boolean;
   delivery?: "email" | "slack" | "none";
 };
 
@@ -47,6 +48,7 @@ export async function savePreferences(input: PrefsInput): Promise<Result> {
   if (input.assignedRealtime !== undefined)      set.assignedRealtime = input.assignedRealtime;
   if (input.replyRealtime !== undefined)         set.replyRealtime = input.replyRealtime;
   if (input.mentionRealtime !== undefined)       set.mentionRealtime = input.mentionRealtime;
+  if (input.insightAlertsRealtime !== undefined) set.insightAlertsRealtime = input.insightAlertsRealtime;
   if (input.delivery !== undefined)              set.delivery = input.delivery;
 
   await db

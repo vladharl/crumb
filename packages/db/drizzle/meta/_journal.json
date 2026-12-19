@@ -288,6 +288,13 @@
       "when": 1797711046645,
       "tag": "0040_product_map",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1797713833826,
+      "tag": "0041_insights",
+      "breakpoints": true
     }
   ]
 }

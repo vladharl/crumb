@@ -11,6 +11,7 @@ export type PrefsState = {
   assignedRealtime: boolean;
   replyRealtime: boolean;
   mentionRealtime: boolean;
+  insightAlertsRealtime: boolean;
   delivery: "email" | "slack" | "none";
 };
 
@@ -28,6 +29,7 @@ const ROWS: ToggleRow[] = [
   { key: "assignedRealtime",      label: "Assigned to me", hint: "Also when a linked ticket is marked done and the customer needs telling." },
   { key: "replyRealtime",         label: "Customer reply" },
   { key: "mentionRealtime",       label: "Mention" },
+  { key: "insightAlertsRealtime", label: "Feedback spike", hint: "Admins only. At most once a week, when new requests run at twice the usual rate." },
 ];
 
 export function PreferencesCard({
