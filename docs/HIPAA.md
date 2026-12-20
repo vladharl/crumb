@@ -2,7 +2,7 @@
 
 This guide is for teams that handle protected health information (PHI) and run Crumb in their own environment. Crumb Cloud does not take PHI. A healthcare buyer runs Crumb on its own servers or in its own cloud account, under its own HIPAA program.
 
-Crumb gives you controls that support HIPAA work. Crumb alone does not make a deployment HIPAA compliant: that depends on your environment, your policies and your agreements. Crumb has no HITRUST certification and no SOC 2 report today.
+Crumb gives you controls that support HIPAA work. Crumb alone does not make a deployment HIPAA compliant: that depends on your environment, your policies and your agreements.
 
 ## What Crumb does with PHI
 
@@ -50,7 +50,7 @@ These are not things Crumb can do for you. Put them in your own HIPAA risk analy
 
 ## Business Associate Agreement
 
-Crumb is putting in place a BAA for self-host Enterprise customers. It will cover the cases where Crumb staff could see PHI, such as a support session or a copy of data you send us to debug. Ask hello@localhostlabs.net about its status.
+Crumb signs a BAA with self-host Enterprise customers. It covers the cases where Crumb staff could see PHI, such as a support session or a copy of data you send us to debug. Email hello@localhostlabs.net for a copy.
 
 ## Checking it works
 
