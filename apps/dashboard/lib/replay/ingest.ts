@@ -1,5 +1,6 @@
 import "server-only";
 import { and, eq, isNull, or, sql } from "drizzle-orm";
+import { phiOn } from "@/lib/privacy/phi-gate";
 import { db, replaySessions, replayChunks, workspaces, type Item, type Workspace } from "@crumb/db";
 import { deleteBytes, newStorageKey, putBytes } from "@/lib/storage";
 import { hasFeature } from "@/lib/entitlements";
@@ -52,6 +53,8 @@ export async function recordChunk(input: ChunkInput): Promise<ChunkResult> {
     .select({
       id: workspaces.id,
       sessionRecordEnabled: workspaces.sessionRecordEnabled,
+      enterprise: workspaces.enterprise,
+      redactKinds: workspaces.redactKinds,
       planId: workspaces.planId,
       subscriptionStatus: workspaces.subscriptionStatus,
     })
@@ -62,6 +65,9 @@ export async function recordChunk(input: ChunkInput): Promise<ChunkResult> {
   // Plan entitlement first (cloud + paid plan), then the per-workspace toggle.
   if (!hasFeature(ws, "session_record")) return { ok: false, status: 403, error: "session_record_not_entitled" };
   if (!ws.sessionRecordEnabled) return { ok: false, status: 403, error: "session_record_disabled" };
+  // A replay records the screen as the customer saw it, PHI included, and
+  // OCR doesn't run on it: health information protection turns replays off.
+  if (phiOn(ws)) return { ok: false, status: 403, error: "session_record_off_for_phi" };
 
   // Serialize the chunk early so we know the byte size for cap accounting.
   const json = Buffer.from(JSON.stringify(input.events));

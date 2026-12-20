@@ -419,6 +419,8 @@ Response `201`:
 
 Errors: `400 bad_multipart`, `400 missing_file`, `400 empty_file`, `413 file_too_large`, `415 unsupported_type`, the token errors, `429 rate_limited`.
 
+When the workspace has health information protection on (Enterprise), the response also carries `"phi": "redacted"` (a PNG or JPEG had PHI covered with black boxes, or a text file had it removed) or `"phi": "held"` (a file that can't be read, such as a PDF, is kept for a reviewer and can't be downloaded).
+
 ### `GET /api/v1/uploads/{id}`
 
 Download an attachment. Any one of these grants access:
@@ -429,7 +431,7 @@ Download an attachment. Any one of these grants access:
 
 Raster images (PNG, JPEG, GIF, WebP, AVIF, BMP) and PDFs open in the browser; everything else downloads. Responses are `Cache-Control: private, max-age=300`.
 
-Errors: `400 bad_id`, `403 forbidden`, `404 not_found`, `404 bytes_not_found`.
+Errors: `400 bad_id`, `403 forbidden`, `404 not_found`, `404 bytes_not_found`, `423 held_for_phi_review` (the file is held for a PHI reviewer), `423 quarantined_for_phi_review` (its request was reported for PHI).
 
 ### `GET /api/v1/roadmap`
 
@@ -1072,6 +1074,8 @@ app.post("/crumb-webhook", express.raw({ type: "application/json" }), (req, res)
 | [`changelog.published`](#changelogpublished) | A changelog entry was published. |
 | [`capture.created`](#capturecreated) | Feedback was captured from email, Slack, the extension or a connector, ready for triage. |
 | [`audit.event`](#auditevent) | A new security log entry: a sign-in, a role change, an API key, an export and the like. Point a SIEM here. |
+| [`phi.quarantined`](#phiquarantined) | A teammate reported health information that redaction missed, and the request is quarantined. |
+| [`phi.resolved`](#phiresolved) | A reviewer confirmed a PHI report or released it as a false alarm. |
 
 Many payloads share an item reference, `"item": { "short_id": "FB-42", "title": "…", "type": "bug" }`, and a ticket reference, `"ticket": { "provider": "linear", "id": "ENG-128", "url": "https://…" }` (`provider` is `linear`, `jira` or `github`; `url` can be `null`). The samples below leave out `id`, `workspace` and `at`.
 
@@ -1192,6 +1196,22 @@ It fires once when an initiative moves into Shipped, not on later saves. `reques
 ```
 
 `audit` is one security log entry, in the same shape as [`GET /api/v1/audit-events`](#get-apiv1audit-events) returns. Delivery is retried twice. If your receiver misses entries, fill the gap from that endpoint with `after_seq`.
+
+#### `phi.quarantined`
+
+```json
+{ "type": "phi.quarantined", "item": { "short_id": "FB-128" }, "incident": { "id": "9c2e4b1a-…", "reported_by": "Lina Ruiz" } }
+```
+
+Enterprise, with health information protection on. The payload never carries the request's text or the reporter's note. Use it to open an incident record in your own system.
+
+#### `phi.resolved`
+
+```json
+{ "type": "phi.resolved", "item": { "short_id": "FB-128" }, "incident": { "id": "9c2e4b1a-…", "outcome": "confirmed", "removed": 2 } }
+```
+
+`outcome` is `confirmed` (the missed terms were removed) or `released` (a false alarm, the text came back as it was). `removed` counts what was taken out.
 
 ---
 

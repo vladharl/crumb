@@ -2,11 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 import { and, eq } from "drizzle-orm";
-import { db, workspaces, retentionRules } from "@crumb/db";
+import { db, workspaces, retentionRules, workspaceUsers } from "@crumb/db";
 import { requireSession } from "@/lib/auth";
 import { auditAs } from "@/lib/audit-server";
 import { isRedactKind } from "@/lib/privacy/redact";
 import { AI_SOURCES } from "@/lib/privacy/policy";
+import { phiEntitled } from "@/lib/privacy/phi-gate";
+import { vaultReady } from "@/lib/privacy/vault";
 import { MAX_RETENTION_DAYS, MIN_RETENTION_DAYS, RETENTION_KINDS } from "@/lib/privacy/retention";
 import { deleteSubject, exportSubject, findSubject, normalizeSubject, subjectHash, type SubjectSummary } from "@/lib/privacy/subject";
 
@@ -37,7 +39,9 @@ export async function saveAiSettings(input: { aiDisabled: boolean; aiFallbackDis
 export async function saveRedaction(kinds: string[]): Promise<Result> {
   const s = await admin();
   if (!s) return ADMIN_ONLY;
-  const clean = [...new Set((kinds ?? []).filter(isRedactKind))];
+  // "phi" is set on the Health information card: keep it as it is.
+  const clean: string[] = [...new Set((kinds ?? []).filter(k => isRedactKind(k) && k !== "phi"))];
+  if (s.workspace.redactKinds.includes("phi")) clean.push("phi");
   await db.update(workspaces).set({ redactKinds: clean }).where(eq(workspaces.id, s.workspace.id));
   await auditAs(s.workspace.id, s.user, { action: "privacy.updated", meta: { redact_kinds: clean } });
   revalidatePath("/settings/privacy");
@@ -98,4 +102,32 @@ export async function deletePerson(email: string): Promise<Result<{ counts: Reco
   await auditAs(s.workspace.id, s.user, { action: "data_request.erased", target: { type: "person", label: subjectHash(e).slice(0, 12) }, meta: { counts: r.counts } });
   revalidatePath("/settings/privacy");
   return { ok: true, value: r };
+}
+
+const VAULT_DAYS = [7, 30, 90, 365];
+
+export async function savePhi(input: { on: boolean; scanFiles: boolean; vault: boolean; vaultDays: number; reviewerIds: string[] }): Promise<Result> {
+  const s = await admin();
+  if (!s) return ADMIN_ONLY;
+  if (!phiEntitled(s.workspace)) return { ok: false, error: "Health information protection is part of Crumb Enterprise." };
+  if (!VAULT_DAYS.includes(Number(input.vaultDays))) return { ok: false, error: "Pick how long to keep originals." };
+  if (input.vault && !vaultReady()) return { ok: false, error: "The vault needs CRUMB_ENCRYPTION_KEY on the server." };
+  const members = await db.select({ id: workspaceUsers.id }).from(workspaceUsers).where(eq(workspaceUsers.workspaceId, s.workspace.id));
+  const known = new Set(members.map(m => m.id));
+  const reviewerIds = [...new Set((input.reviewerIds ?? []).filter(id => known.has(id)))];
+  const kinds = s.workspace.redactKinds.filter(k => k !== "phi");
+  if (input.on) kinds.push("phi");
+  await db.update(workspaces).set({
+    redactKinds: kinds,
+    phiScanFiles: input.scanFiles === true,
+    phiVault: input.vault === true,
+    phiVaultDays: Number(input.vaultDays),
+    phiReviewerIds: reviewerIds,
+  }).where(eq(workspaces.id, s.workspace.id));
+  await auditAs(s.workspace.id, s.user, {
+    action: "privacy.updated",
+    meta: { phi: input.on === true, phi_scan_files: input.scanFiles === true, phi_vault: input.vault === true, phi_vault_days: Number(input.vaultDays), phi_reviewers: reviewerIds.length },
+  });
+  revalidatePath("/settings/privacy");
+  return { ok: true };
 }

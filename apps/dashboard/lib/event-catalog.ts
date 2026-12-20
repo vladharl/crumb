@@ -20,6 +20,8 @@ export const EVENT_TYPES = [
   "changelog.published",
   "capture.created",
   "audit.event",
+  "phi.quarantined",
+  "phi.resolved",
 ] as const;
 
 export type EventType = (typeof EVENT_TYPES)[number];
@@ -40,6 +42,8 @@ export const EVENT_LABELS: Record<EventType, string> = {
   "changelog.published": "Changelog published",
   "capture.created": "Capture created",
   "audit.event": "Security log entry",
+  "phi.quarantined": "Request quarantined for PHI",
+  "phi.resolved": "PHI report resolved",
 };
 
 export function isEventType(s: string): s is EventType {

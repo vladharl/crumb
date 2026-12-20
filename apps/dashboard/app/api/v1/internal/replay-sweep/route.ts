@@ -1,3 +1,4 @@
+import { sweepVault } from "@/lib/privacy/vault";
 import { NextResponse } from "next/server";
 import { secretMatches } from "@/lib/secret-match";
 import { sweepOrphanSessions, sweepAgedSessions } from "@/lib/replay/sweep";
@@ -63,5 +64,7 @@ export async function POST(req: Request) {
   const privacyRetention = await sweepRetention({ limit: opts.limit });
   // The evidence comments on linked tickets, unless a workspace turned them off.
   const ticketEvidence = await sweepEvidence();
-  return NextResponse.json({ ...result, retention, attachments, usageEvents, publicFollows, jiraWebhooks, privacyRetention, ticketEvidence });
+  // Health information originals past the workspace's vault days.
+  const phiVault = await sweepVault({ limit: opts.limit });
+  return NextResponse.json({ ...result, retention, attachments, usageEvents, publicFollows, jiraWebhooks, privacyRetention, ticketEvidence, phiVault });
 }

@@ -15,7 +15,8 @@ import { suggestTriage, triageConfigured, TRIAGE_MODEL } from "@/lib/ai/triage";
 import { embedText, embeddingsConfigured, EMBEDDINGS_MODEL, EMBEDDINGS_DIM } from "@/lib/ai/embeddings";
 import { findDuplicateCandidates } from "@/lib/ai/dedup";
 import { withAiBudget } from "@/lib/ai/run";
-import { aiAllowedFor, privacyFields, redactFor } from "@/lib/privacy/policy";
+import { aiAllowedFor, privacyFields, redactFor, stripUrlQuery } from "@/lib/privacy/policy";
+import { keepOriginals } from "@/lib/privacy/vault";
 import { log } from "@/lib/log";
 import { routeItem } from "@/lib/routing-db";
 
@@ -75,8 +76,13 @@ export class SubmitterBlockedError extends Error {
 export async function createItem(input: CreateItemInput): Promise<Item> {
   // Redaction first, so neither the row nor any AI call sees what it removes.
   const privacy = await privacyFields(input.workspaceId);
-  const title = redactFor(privacy, input.title.trim());
-  const body = redactFor(privacy, (input.body ?? "").trim());
+  const rawTitle = input.title.trim();
+  const rawBody = (input.body ?? "").trim();
+  const title = redactFor(privacy, rawTitle);
+  const body = redactFor(privacy, rawBody);
+  // Health information on: the page URL can carry a patient id in its query
+  // or hash, so only the origin and path are kept.
+  const sourceUrl = privacy.redactKinds.includes("phi") ? stripUrlQuery(input.sourceUrl ?? null) : input.sourceUrl ?? null;
   const attachmentIds = input.attachmentIds ?? [];
 
   // Before anything is written, so a refusal uses no FB number.
@@ -111,9 +117,11 @@ export async function createItem(input: CreateItemInput): Promise<Item> {
     type: input.type,
     status: "open",
     source: input.source ?? null,
-    sourceUrl: input.sourceUrl ?? null,
+    sourceUrl,
     context: input.context ?? null,
   }).returning();
+  // The originals of what redaction removed, if the PHI vault is on.
+  await keepOriginals(input.workspaceId, { itemId: created.id }, [["title", rawTitle, title], ["body", rawBody, body]]);
 
   // The timeline always starts with "Submitted".
   await db.insert(statusEvents).values({

@@ -1,3 +1,4 @@
+import { loadPhiPanel } from "@/lib/privacy/phi-panel";
 import { notFound } from "next/navigation";
 import { db, items, accounts, accountUsers, workspaceUsers, replies, statusEvents, attachments, initiatives, initiativeSuggestions, dedupeSuggestions, replaySummaries, customerNotifications, productAreas, queues, type ItemContext } from "@crumb/db";
 import { and, asc, desc, eq, inArray, isNotNull, ne, sql } from "drizzle-orm";
@@ -594,7 +595,7 @@ export async function ThreadViewTile({ shortId }: { shortId: string }) {
   const { workspace, user } = await getActiveSession();
   const sessionAt = perf ? performance.now() : 0;
   const canManageInitiatives = user.role === "admin" || user.role === "pm";
-  const [loaded, perms] = await Promise.all([loadThread(workspace, shortId, canManageInitiatives), getPerms()]);
+  const [loaded, perms, phi] = await Promise.all([loadThread(workspace, shortId, canManageInitiatives), getPerms(), loadPhiPanel(workspace, user, shortId)]);
   // A role without "See ARR" gets stand-ins (lib/arr-mask).
   const arrHidden = !can(perms, "arr.view");
   const data = loaded && arrHidden
@@ -616,7 +617,7 @@ export async function ThreadViewTile({ shortId }: { shortId: string }) {
   const upgrade = <UpgradeNotice feature="ai" isAdmin={isAdmin} />;
   return (
     <ThreadView
-      data={isDemo(workspace) ? { ...data, aiTicketAvailable: true } : data}
+      data={isDemo(workspace) ? { ...data, aiTicketAvailable: true, phi } : { ...data, phi }}
       demo={isDemo(workspace)}
       canWrite={canWrite}
       isAdmin={isAdmin}

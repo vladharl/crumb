@@ -18,7 +18,7 @@ export const LICENSE_PUBLIC_KEY = "";
 export const GRACE_DAYS = 14;
 const DAY = 24 * 60 * 60 * 1000;
 
-export type LicenseFeature = "sso" | "scim";
+export type LicenseFeature = "sso" | "scim" | "phi";
 export type LicensePayload = { sub: string; features: LicenseFeature[]; exp: string };
 export type License =
   | { ok: true; payload: LicensePayload; expired: boolean; graceEnds: Date }

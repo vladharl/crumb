@@ -1,5 +1,5 @@
 import "server-only";
-import { db, items, accounts, accountUsers, replies, replyMentions, workspaceUsers, billingCustomers, type Workspace, type WorkspaceUser } from "@crumb/db";
+import { db, items, accounts, accountUsers, replies, replyMentions, workspaceUsers, billingCustomers, phiIncidents, type Workspace, type WorkspaceUser } from "@crumb/db";
 import { and, desc, eq, gt, isNotNull, isNull, notInArray, or, sql } from "drizzle-orm";
 import { CLOSED_STATUSES } from "@crumb/ui";
 import { lastTurnSideSql } from "./loop-sql";
@@ -7,6 +7,7 @@ import { engDoneUntold } from "./loop";
 import { disconnectNotice } from "./integrations/revoke";
 import type { Provider } from "./integrations/state";
 import { permsFor } from "./permissions-db";
+import { isPhiReviewer } from "./privacy/phi-gate";
 
 // "Needs you": the things that wait on this teammate to act, in place of the
 // old notification bell. Each one says what to do and links to where it's
@@ -22,7 +23,7 @@ export type NeedsSection = "inbox" | "settings";
 
 export type NeedsItem = {
   key: string;
-  kind: "reply" | "mention" | "shipped" | "portal" | "integration" | "billing";
+  kind: "reply" | "mention" | "shipped" | "portal" | "integration" | "billing" | "phi";
   section: NeedsSection;
   title: string;
   sub: string;
@@ -214,6 +215,27 @@ export async function loadNeedsYou(ws: Workspace, user: WorkspaceUser): Promise<
         href: "/settings/integrations#stripe",
         action: "Match",
         at: iso(ws.billingStripeSyncedAt),
+      });
+    }
+  }
+
+  // Reported health information waits on a PHI reviewer.
+  if (isPhiReviewer(ws, { id: user.id, role })) {
+    const open = await db.select({ id: phiIncidents.id, shortId: phiIncidents.itemShortId, at: phiIncidents.createdAt, who: workspaceUsers.name })
+      .from(phiIncidents)
+      .leftJoin(workspaceUsers, eq(workspaceUsers.id, phiIncidents.reportedById))
+      .where(and(eq(phiIncidents.workspaceId, ws.id), eq(phiIncidents.status, "open")))
+      .orderBy(desc(phiIncidents.createdAt))
+      .limit(MAX_PER_KIND);
+    for (const p of open) {
+      out.push({
+        key: `phi:${p.id}`,
+        kind: "phi", section: "inbox",
+        title: `${p.shortId} was reported for health information`,
+        sub: p.who ? `Quarantined · reported by ${p.who}` : "Quarantined",
+        href: `/thread/${p.shortId}`,
+        action: "Review",
+        at: iso(p.at),
       });
     }
   }

@@ -4,6 +4,11 @@ import { db, attachments } from "@crumb/db";
 import { cors, fail, preflight, resolveCustomer } from "@/lib/public-api";
 import { getSession } from "@/lib/auth";
 import { newStorageKey, putBytes } from "@/lib/storage";
+import type { Workspace } from "@crumb/db";
+import { phiOn } from "@/lib/privacy/phi-gate";
+import { scanFile } from "@/lib/privacy/ocr";
+import { keepFile } from "@/lib/privacy/vault";
+import { seal } from "@/lib/crypto-at-rest";
 import { callerIpFromRequest, checkRateLimitAsync, tooManyRequests } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
@@ -51,9 +56,11 @@ export async function POST(req: Request) {
   if (session && isDemo(session.workspace)) return NextResponse.json({ error: "demo_read_only" }, { status: 403 });
   let uploaderWorkspaceUserId: string | null = null;
   let uploaderAccountUserId: string | null = null;
+  let ws: Workspace;
 
   if (session) {
     uploaderWorkspaceUserId = session.user.id;
+    ws = session.workspace;
   } else {
     // Customer side. resolveCustomer reads the JWT from the request headers;
     // the workspace_slug + email come from the already-parsed form for the
@@ -66,6 +73,7 @@ export async function POST(req: Request) {
     });
     if (!r.ok) return fail(r.status, r.error);
     uploaderAccountUserId = r.ctx.user.id;
+    ws = r.ctx.workspace;
   }
 
   const file = form.get("file");
@@ -78,8 +86,15 @@ export async function POST(req: Request) {
 
   const filename = (file.name || "upload").slice(0, 255);
   const key = newStorageKey(filename);
-  const bytes = Buffer.from(await file.arrayBuffer());
-  await putBytes({ key, bytes, contentType });
+  const original = Buffer.from(await file.arrayBuffer());
+
+  // Health information on: OCR covers PHI in screenshots, text files are
+  // redacted, and files it can't read are held for a reviewer (stored
+  // sealed, opened only from the vault). lib/privacy/ocr.
+  const scan = phiOn(ws) && ws.phiScanFiles ? await scanFile(original, contentType) : null;
+  const held = scan?.action === "hold";
+  const bytes = scan?.action === "redacted" ? scan.bytes : original;
+  await putBytes({ key, bytes: held ? Buffer.from(seal(original.toString("base64")), "utf8") : bytes, contentType });
 
   const [row] = await db.insert(attachments).values({
     filename,
@@ -90,10 +105,15 @@ export async function POST(req: Request) {
     uploadedByAccountUserId: uploaderAccountUserId,
   }).returning();
 
+  if (scan?.action === "redacted") await keepFile(ws.id, row!.id, "redacted", original, contentType, scan.kinds);
+  if (held) await keepFile(ws.id, row!.id, "held", original, contentType, []);
+
   return cors(NextResponse.json({
     id: row!.id,
     filename: row!.filename,
     content_type: row!.contentType,
     size_bytes: row!.sizeBytes,
+    // "redacted": PHI was covered; "held": a reviewer must open it.
+    ...(scan && scan.action !== "clean" ? { phi: scan.action === "hold" ? "held" : "redacted" } : {}),
   }, { status: 201 }));
 }

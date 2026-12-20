@@ -169,7 +169,15 @@ export type CrumbEvent =
       capture: { id: string; source: string; subject: string | null; status: string };
     })
   // One row of the security log (lib/audit.ts auditJson), for a SIEM.
-  | (CrumbEventBase & { type: "audit.event"; audit: AuditJson });
+  | (CrumbEventBase & { type: "audit.event"; audit: AuditJson })
+  // A teammate reported health information that redaction missed. The
+  // request's text is in the vault; the payload never carries it.
+  | (CrumbEventBase & { type: "phi.quarantined"; item: { short_id: string }; incident: { id: string; reported_by: string } })
+  | (CrumbEventBase & {
+      type: "phi.resolved";
+      item: { short_id: string };
+      incident: { id: string; outcome: "confirmed" | "released"; removed: number };
+    });
 
 // Compile-time guard: the runtime EVENT_TYPES catalog and the CrumbEvent union
 // must name exactly the same set of types. If they drift, this stops building.
@@ -476,4 +484,13 @@ export const EVENT_DOCS: { [K in EventType]: { when: string; sample: Extract<Cru
       },
     },
   },
+  "phi.quarantined": {
+    when: "A teammate reported health information that redaction missed. The request is quarantined until a reviewer resolves it. Open an incident record here.",
+    sample: { type: "phi.quarantined", workspace: "acme", at: AT, item: { short_id: "FB-128" }, incident: { id: "9c2e4b1a-7d3f-4e60-a8b5-1f6c3d2e9a70", reported_by: "Lina Ruiz" } },
+  },
+  "phi.resolved": {
+    when: "A reviewer confirmed a PHI report (the missed terms are removed) or released it as a false alarm.",
+    sample: { type: "phi.resolved", workspace: "acme", at: AT, item: { short_id: "FB-128" }, incident: { id: "9c2e4b1a-7d3f-4e60-a8b5-1f6c3d2e9a70", outcome: "confirmed", removed: 2 } },
+  },
+
 };

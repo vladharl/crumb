@@ -4,6 +4,7 @@ import { CORS_HEADERS, fail, preflight, resolveCustomer } from "@/lib/public-api
 import { getSession } from "@/lib/auth";
 import { getBytes } from "@/lib/storage";
 import { verifyAttachmentLink } from "@/lib/attachments/signed-url";
+import { heldAttachment } from "@/lib/privacy/vault";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -42,6 +43,7 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
       uploadedByAccountUserId: attachments.uploadedByAccountUserId,
       itemWorkspaceId: items.workspaceId,
       itemSubmitterId: items.submitterId,
+      itemQuarantinedAt: items.quarantinedAt,
       signingSecret: workspaces.signingSecret,
     })
     .from(attachments)
@@ -81,6 +83,11 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
   }
 
   if (!allowed) return fail(403, "forbidden");
+
+  // Health information: a request under a PHI report, or a file OCR could not
+  // read, opens only from the vault (Settings > Privacy and AI), with a reason.
+  if (row.itemQuarantinedAt) return fail(423, "quarantined_for_phi_review");
+  if (await heldAttachment(row.id)) return fail(423, "held_for_phi_review");
 
   const bytes = await getBytes(row.storageKey);
   if (!bytes) return fail(404, "bytes_not_found");
