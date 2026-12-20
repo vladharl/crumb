@@ -1544,7 +1544,7 @@ export function InboxTable({
                         </span>
                       )}
                     </span>
-                    {it.arrAtStakeCents > 0 && (
+                    {it.arrAtStakeCents > 0 && !arrHidden && (
                       <ArrMeter cents={it.arrAtStakeCents} max={maxArrAtStake} reach={it.reachAccounts} />
                     )}
                   </span>
