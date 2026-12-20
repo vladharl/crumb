@@ -86,6 +86,10 @@ const nextConfig = {
           resolve(__dirname, "lib/ai/reply.community.ts"),
         ),
         new webpack.NormalModuleReplacementPlugin(
+          /^@\/lib\/ai\/summarize$/,
+          resolve(__dirname, "lib/ai/summarize.community.ts"),
+        ),
+        new webpack.NormalModuleReplacementPlugin(
           /^@\/lib\/ai\/replay-summary$/,
           resolve(__dirname, "lib/ai/replay-summary.community.ts"),
         ),
