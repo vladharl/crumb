@@ -31,7 +31,7 @@ describe("pure helpers", () => {
 
   it("keeps only plain API names in the config, and writes back by default", () => {
     const c = resolveCrmSync({ renewalField: "x FROM User--", fieldMap: { a: "Segment__c", b: "1bad" } });
-    expect(c).toEqual({ writeBack: true, renewalField: null, fieldMap: { a: "Segment__c" } });
+    expect(c).toEqual({ writeBack: true, renewalField: null, fieldMap: { a: "Segment__c" }, contactLanguageField: null });
   });
 
   it("escapes SOQL strings", () => {

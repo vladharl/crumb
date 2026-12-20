@@ -29,13 +29,13 @@ export type SfField = { name: string; label: string; type: string };
 
 // Account fields from Salesforce's describe, for the renewal date and the
 // field mapping pickers.
-export async function listSalesforceAccountFields(): Promise<Result<{ fields: SfField[] }>> {
+export async function listSalesforceAccountFields(object: "Account" | "Contact" = "Account"): Promise<Result<{ fields: SfField[] }>> {
   const a = await admin();
   if ("error" in a) return { ok: false, error: a.error! };
   const client = sfClient(a.workspace);
   if (!client) return { ok: false, error: "salesforce_not_connected" };
   try {
-    const d = await client.get<{ fields?: Array<{ name: string; label?: string; type?: string }> }>("/sobjects/Account/describe");
+    const d = await client.get<{ fields?: Array<{ name: string; label?: string; type?: string }> }>(`/sobjects/${object === "Contact" ? "Contact" : "Account"}/describe`);
     const fields = (d.fields ?? [])
       .filter((f) => safeFieldName(f.name) && f.type !== "address" && f.type !== "location" && f.type !== "base64")
       .map((f) => ({ name: f.name, label: f.label || f.name, type: f.type ?? "string" }))
@@ -52,13 +52,22 @@ export async function listSalesforceAccountFields(): Promise<Result<{ fields: Sf
 export async function saveSalesforceSync(patch: {
   writeBack?: boolean;
   renewalField?: string | null;
+  contactLanguageField?: string | null;
   map?: { fieldId: string; sfField: string | null };
 }): Promise<Result> {
   const a = await admin();
   if ("error" in a) return { ok: false, error: a.error! };
   const ws = a.workspace;
   const cur = resolveCrmSync(ws.crmSync);
-  const next: CrmSyncConfig = { writeBack: cur.writeBack, renewalField: cur.renewalField, fieldMap: { ...cur.fieldMap } };
+  const next: CrmSyncConfig = { writeBack: cur.writeBack, renewalField: cur.renewalField, fieldMap: { ...cur.fieldMap }, contactLanguageField: cur.contactLanguageField };
+  if (patch.contactLanguageField !== undefined) {
+    if (patch.contactLanguageField === null) next.contactLanguageField = null;
+    else {
+      const name = safeFieldName(patch.contactLanguageField);
+      if (!name) return { ok: false, error: "invalid_field" };
+      next.contactLanguageField = name;
+    }
+  }
 
   if (typeof patch.writeBack === "boolean") next.writeBack = patch.writeBack;
   if (patch.renewalField !== undefined) {

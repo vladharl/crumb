@@ -1,11 +1,11 @@
 import "server-only";
 import { pushTicketStatus } from "@/lib/ticket-sync";
-import { and, desc, eq, inArray, isNull, or } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import {
   db, items, replies, replyMentions, attachments, statusEvents,
   accounts, accountUsers, workspaceUsers, workspaces, customerNotifications, type Workspace,
 } from "@crumb/db";
-import { statusLabel, CLOSED_STATUSES, REASON_REQUIRED, VENDOR_STATUSES, type Status } from "@crumb/ui";
+import { CLOSED_STATUSES, REASON_REQUIRED, VENDOR_STATUSES, type Status } from "@crumb/ui";
 import { emitEvent } from "@/lib/webhooks";
 import { notifyWorkspaceChannel } from "@/lib/notify/chat";
 import { notifyAccountChannels } from "@/lib/notify/account-channel";
@@ -16,6 +16,8 @@ import { notifyAssigned } from "@/lib/vendor-notify";
 import { buildReplyAddress } from "@/lib/reply-token";
 import { hostedThreadPath } from "@/lib/hosted-thread";
 import { log } from "@/lib/log";
+import { customerStatusLabel, pickCustomerLang } from "@/lib/email/customer-i18n";
+import { createNotice } from "@/lib/notices/db";
 import { decisionLogOn, needsOwner, needsReason } from "@/lib/workflow";
 
 // Session-free cores of the vendor-side item mutations (status / reply /
@@ -97,6 +99,9 @@ function selectItemsWithSubmitter() {
       submitterNotifyStatus: accountUsers.notifyStatus,
       submitterUnsub: accountUsers.unsubscribedAll,
       submitterUnsubToken: accountUsers.unsubToken,
+      submitterLocale: accountUsers.locale,
+      browserLocale: sql<string | null>`${items.context}->>'locale'`,
+      detectedLang: items.detectedLang,
     })
     .from(items)
     .innerJoin(accountUsers, eq(accountUsers.id, items.submitterId))
@@ -111,7 +116,17 @@ async function loadItem(workspaceId: string, itemShortId: string) {
   return row ?? null;
 }
 
-type ItemRow = NonNullable<Awaited<ReturnType<typeof loadItem>>>;
+export type ItemRow = NonNullable<Awaited<ReturnType<typeof loadItem>>>;
+
+// Requests by id, for the notices sender (lib/notices/db.ts).
+export async function loadItemsByIds(workspaceId: string, ids: string[]): Promise<ItemRow[]> {
+  if (!ids.length) return [];
+  return selectItemsWithSubmitter().where(and(eq(items.workspaceId, workspaceId), inArray(items.id, ids)));
+}
+
+// The language this request's customer reads their emails in.
+export const langOf = (r: Pick<ItemRow, "submitterLocale" | "browserLocale" | "detectedLang">) =>
+  pickCustomerLang(r.submitterLocale, r.browserLocale, r.detectedLang);
 
 // The same plan the thread renders its "will be emailed" copy from.
 function notifyPlanFor(row: ItemRow) {
@@ -136,7 +151,7 @@ function shouldSend(plan: NotifyPlan): boolean {
 // submitter's unsubscribe link. True only when a real provider accepted it,
 // which is when the loop ledger gets its row and customer.notified fires.
 // Never throws, so a flaky provider can't undo the write that led here.
-async function emailStatus(
+export async function emailStatus(
   workspace: Workspace,
   vendorName: string,
   row: ItemRow,
@@ -158,6 +173,7 @@ async function emailStatus(
       accent: workspace.accent,
       inboundReplyAddress: inboundReplyAddressFor(row.shortId, workspace.signingSecret),
       unsubscribeUrl: m.origin ? `${m.origin}/api/v1/unsubscribe?u=${row.submitterId}&t=${row.submitterUnsubToken}&scope=status` : null,
+      lang: langOf(row),
     });
     // Loop ledger: a status notification for a terminal status is the loop
     // actually closing — the customer heard the outcome (see Insights).
@@ -187,6 +203,9 @@ const addressOf = (email: string) => email.trim().toLowerCase();
 // The requests merged into `itemId` that still follow it: those reading
 // Duplicate. One a teammate moved on its own (its thread, the bulk bar) has its
 // own status, and got its own email for it.
+// More followers than this and the fan-out becomes a queued notice.
+const FANOUT_INLINE = 25;
+
 const followersOf = (itemId: string) => and(eq(items.mergedIntoId, itemId), eq(items.status, "duplicate"));
 
 // Whether moving a merged request to `status` would only repeat what its
@@ -217,7 +236,7 @@ export async function updateItemStatus(
   actor: VendorActor,
   input: { itemShortId: string; status: Status; reason?: string; ownerId?: string | null; origin?: string | null },
   opts: { customerEmail?: boolean; customerMessage?: string; alreadyTold?: ReadonlySet<string> } = {},
-): Promise<{ ok: true; emailed: boolean; mergedEmailed: number } | { ok: false; error: string }> {
+): Promise<{ ok: true; emailed: boolean; mergedEmailed: number; mergedQueued?: number } | { ok: false; error: string }> {
   if (!ALLOWED_STATUSES.includes(input.status)) return { ok: false, error: "bad_status" };
   const reason = input.reason?.trim() || null;
   if (REASON_REQUIRED.has(input.status) && !reason) return { ok: false, error: "reason_required" };
@@ -321,11 +340,21 @@ export async function updateItemStatus(
     // typed reason or a reply-and-close message: those were written while
     // looking at this item's customer and can name them or their account.
     // mergedReach (below) previews this set.
-    // ponytail: sequential sends in the request; move them to the sweep cron
-    // if canonicals start gathering dozens of widget duplicates.
+    // Past FANOUT_INLINE followers the sends go to a queued notice instead
+    // (lib/notices), which the notices cron sends at the workspace's rate.
     const told = new Set(emailed ? [row.submitterId] : []);
     const merged = await selectItemsWithSubmitter()
       .where(and(eq(items.workspaceId, workspace.id), followersOf(row.id)));
+    if (merged.length > FANOUT_INLINE) {
+      const exclude = new Set(told);
+      for (const dup of merged) if (toldElsewhere(dup)) exclude.add(dup.submitterId);
+      if (!emailed) exclude.add(row.submitterId);
+      const q = await createNotice({
+        workspace, itemId: row.id, toStatus: input.status, message: null,
+        audience: "requesters", channel: "email", createdBy: actor.actorWorkspaceUserId, exclude,
+      }).catch((err) => { log.error("fan-out notice failed", { scope: "crumb/status", err }); return null; });
+      return { ok: true, emailed, mergedEmailed: 0, mergedQueued: q?.ok ? q.notice.total - q.notice.skipped : 0 };
+    }
     for (const dup of merged) {
       if (told.has(dup.submitterId) || toldElsewhere(dup) || !shouldSend(notifyPlanFor(dup).status)) continue;
       if (await emailStatus(workspace, user.name, dup, {
@@ -477,12 +506,13 @@ export async function createItemReply(
         itemShortId: input.itemShortId,
         itemTitle: row.title,
         replyBody: body,
-        statusLabel: statusLabel(opts.shownStatus ?? row.status),
+        statusLabel: customerStatusLabel(opts.shownStatus ?? row.status, langOf(row)),
         productUrl: workspace.productUrl,
         viewUrl: origin ? origin + hostedThreadPath(input.itemShortId, workspace.signingSecret) : null,
         accent: workspace.accent,
         inboundReplyAddress: inboundReplyAddressFor(input.itemShortId, workspace.signingSecret),
         unsubscribeUrl: origin ? `${origin}/api/v1/unsubscribe?u=${row.submitterId}&t=${row.submitterUnsubToken}&scope=replies` : null,
+        lang: langOf(row),
       });
       if (emailed) {
         await db.insert(customerNotifications).values({

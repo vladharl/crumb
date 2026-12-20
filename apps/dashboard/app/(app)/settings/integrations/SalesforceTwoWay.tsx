@@ -16,6 +16,7 @@ import { listSalesforceAccountFields, saveSalesforceSync, type SfField } from ".
 export type SalesforceCounts = { contacts: number; opportunities: number; openPipelineCents: number; renewals: number; parents: number; written: number };
 
 const DATE_TYPES = new Set(["date", "datetime"]);
+const LANG_TYPES = new Set(["string", "picklist"]);
 
 export function SalesforceTwoWay({ config, counts, accountFields, packageFound, isAdmin, money }: {
   config: ResolvedCrmSync;
@@ -30,15 +31,17 @@ export function SalesforceTwoWay({ config, counts, accountFields, packageFound, 
   const router = useRouter();
   const [writeBack, setWriteBack] = useState(config.writeBack);
   const [sfFields, setSfFields] = useState<SfField[] | null>(null);
+  const [contactFields, setContactFields] = useState<SfField[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
   function load() {
     if (sfFields) return;
     start(async () => {
-      const r = await listSalesforceAccountFields();
+      const [r, c] = await Promise.all([listSalesforceAccountFields(), listSalesforceAccountFields("Contact")]);
       if (r.ok) setSfFields(r.fields);
       else setError(r.error === "list_failed" ? "Couldn't load fields from Salesforce. Try again in a few minutes." : errorMessage(r.error));
+      if (c.ok) setContactFields(c.fields);
     });
   }
 
@@ -63,6 +66,14 @@ export function SalesforceTwoWay({ config, counts, accountFields, packageFound, 
   // Until the list loads, show the saved choice by its API name.
   if (config.renewalField && !renewalOptions.some(o => o.value === config.renewalField)) {
     renewalOptions.push({ value: config.renewalField, label: config.renewalField });
+  }
+  // Text or picklist Contact fields can hold a language ("fr-CA", "Spanish").
+  const langOptions = [
+    { value: "", label: "Not synced" },
+    ...(contactFields ?? []).filter(f => LANG_TYPES.has(f.type)).map(f => ({ value: f.name, label: `${f.label} (${f.name})` })),
+  ];
+  if (config.contactLanguageField && !langOptions.some(o => o.value === config.contactLanguageField)) {
+    langOptions.push({ value: config.contactLanguageField, label: config.contactLanguageField });
   }
   const fieldOptions = (current: string | undefined) => {
     const opts = [{ value: "", label: "Not synced" }, ...(sfFields ?? []).map(f => ({ value: f.name, label: `${f.label} (${f.name})` }))];
@@ -111,6 +122,20 @@ export function SalesforceTwoWay({ config, counts, accountFields, packageFound, 
                 searchable={renewalOptions.length > 8}
                 onChange={(v) => save({ renewalField: v || null })}
                 options={renewalOptions}
+              />
+            </div>
+          </div>
+
+          <div className="row gap-2 center" style={{ flexWrap: "wrap" }}>
+            <span className="eyebrow" style={{ minWidth: 104 }}>Email language</span>
+            <div onPointerDown={load} onFocus={load}>
+              <Dropdown
+                ariaLabel="Email language from Contact field"
+                value={config.contactLanguageField ?? ""}
+                disabled={pending}
+                searchable={langOptions.length > 8}
+                onChange={(v) => save({ contactLanguageField: v || null })}
+                options={langOptions}
               />
             </div>
           </div>

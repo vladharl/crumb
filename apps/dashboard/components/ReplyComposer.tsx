@@ -139,9 +139,11 @@ export function reasonNote(first: string, submitter: boolean, others: number): s
     : `${othersWhoAsked(others)} ${verb} the status email without your reason.`;
 }
 
-export function statusMovedMessage(status: string, first: string, emailed: boolean, othersEmailed = 0): string {
+export function statusMovedMessage(status: string, first: string, emailed: boolean, othersEmailed = 0, queued = 0): string {
   const done = `Marked ${statusLabel(status)}.`;
   if (!statusEmailsCustomer(status)) return done;
+  // A big merged group goes out as a notice (Notices page) at the workspace's rate.
+  if (queued > 0) return `${done} ${first} ${emailed ? "was" : "wasn't"} emailed. ${queued.toLocaleString("en-US")} others who asked are queued under Notices.`;
   if (othersEmailed === 0) return `${done} ${first} ${emailed ? "was" : "wasn't"} emailed.`;
   return emailed
     ? `${done} ${statusEmailees(first, true, othersEmailed)} were emailed.`
@@ -279,7 +281,7 @@ export function useStatusMove({ itemShortId, status, first, source, plan, merged
     setSaving(false);
     if (!res) { setOptimistic(null); return; }
     router.refresh();
-    toast.show({ message: statusMovedMessage(next, first, res.emailed, res.mergedEmailed) });
+    toast.show({ message: statusMovedMessage(next, first, res.emailed, res.mergedEmailed, res.mergedQueued ?? 0) });
     movedRef.current?.(next);
   }
 

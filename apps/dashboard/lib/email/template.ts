@@ -1,5 +1,5 @@
 import "server-only";
-import { statusLabel } from "@crumb/ui";
+import { customerStrings, customerStatusLabel, type CustomerLang } from "./customer-i18n";
 import { originFromHeaders } from "@/lib/origin";
 import { isCloud } from "@/lib/tier";
 
@@ -230,13 +230,13 @@ function viaUrl(app: string | null | undefined): string | null {
 
 // Footer fragment: appends a one-click unsubscribe link to the standard
 // "you're getting this because…" line. Empty when no URL is provided.
-function unsubLinkHtml(url?: string | null): string {
+function unsubLinkHtml(url?: string | null, label = "Unsubscribe"): string {
   return url
-    ? ` · <a href="${escapeHtml(url)}" style="color:#85848F;text-decoration:underline">Unsubscribe</a>`
+    ? ` · <a href="${escapeHtml(url)}" style="color:#85848F;text-decoration:underline">${escapeHtml(label)}</a>`
     : "";
 }
-function unsubLineText(url?: string | null): string {
-  return url ? `\n\nUnsubscribe: ${url}` : "";
+function unsubLineText(url?: string | null, label = "Unsubscribe"): string {
+  return url ? `\n\n${label}: ${url}` : "";
 }
 
 // Never cut text short without a link to the whole of it.
@@ -289,12 +289,14 @@ function customerShell(v: {
   /** Why they got it, plain text (escaped here). */
   reason: string;
   unsubscribeUrl?: string | null;
+  lang?: CustomerLang | null;
 }): string {
   const mark = v.accent && HEX_COLOR.test(v.accent) ? `<span style="color:${v.accent};margin-right:8px">&#9679;</span>` : "";
   const app = appOrigin();
-  const via = viaUrl(app) ? `Sent via <a href="${escapeHtml(viaUrl(app)!)}" style="color:#85848F">Crumb</a>.` : "Sent via Crumb.";
+  const t = customerStrings(v.lang);
+  const via = viaUrl(app) ? `${t.via} <a href="${escapeHtml(viaUrl(app)!)}" style="color:#85848F">Crumb</a>.` : `${t.via} Crumb.`;
   return `<!doctype html>
-<html lang="en">
+<html lang="${v.lang ?? "en"}">
   <head><meta charset="utf-8"></head>
   <body style="margin:0;background:#FAFAF7;font-family:-apple-system,BlinkMacSystemFont,Inter,Segoe UI,Roboto,sans-serif;color:#1C1B22;line-height:1.55">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FAFAF7">
@@ -303,7 +305,7 @@ function customerShell(v: {
           <tr><td style="padding:0 8px 20px;font-size:17px;font-weight:600;letter-spacing:-0.01em">${mark}${escapeHtml(v.workspaceName)}</td></tr>
 ${v.rows}
           <tr><td style="padding:32px 8px 0">
-            <p style="margin:0;padding-top:20px;border-top:1px solid rgba(28,27,34,0.08);font-size:11px;color:#85848F">${escapeHtml(v.reason)} ${via}${unsubLinkHtml(v.unsubscribeUrl)}</p>
+            <p style="margin:0;padding-top:20px;border-top:1px solid rgba(28,27,34,0.08);font-size:11px;color:#85848F">${escapeHtml(v.reason)} ${via}${unsubLinkHtml(v.unsubscribeUrl, t.unsubscribe)}</p>
           </td></tr>
         </table>
       </td></tr>
@@ -312,37 +314,40 @@ ${v.rows}
 </html>`;
 }
 
-function customerFooterText(reason: string, unsubscribeUrl?: string | null): string {
+function customerFooterText(reason: string, unsubscribeUrl?: string | null, lang?: CustomerLang | null): string {
   const app = appOrigin();
   const via = viaUrl(app);
-  return `${reason} ${via ? `Sent via Crumb: ${via}` : "Sent via Crumb."}${unsubLineText(unsubscribeUrl)}`;
+  const t = customerStrings(lang);
+  return `${reason} ${via ? `${t.via} Crumb: ${via}` : `${t.via} Crumb.`}${unsubLineText(unsubscribeUrl, t.unsubscribe)}`;
 }
 
 // Where the customer goes from an item email. Never a dead end: the product's
 // Feedback tab when Branding has a Product URL, else the hosted read-only copy
 // of the thread (viewUrl, app/t), else directions to the Feedback tab; plus
 // reply-by-email when inbound mail is wired.
-type NextStep = { workspaceName: string; threadUrl?: string | null; viewUrl?: string | null; replyByEmail?: boolean };
+type NextStep = { workspaceName: string; threadUrl?: string | null; viewUrl?: string | null; replyByEmail?: boolean; lang?: CustomerLang | null };
 
 function nextStepHtml(v: NextStep): string {
+  const t = customerStrings(v.lang);
   const go = v.threadUrl
-    ? buttonHtml(v.threadUrl, "Open the Feedback tab")
+    ? buttonHtml(v.threadUrl, t.openTab)
     : v.viewUrl
-      ? buttonHtml(v.viewUrl, "View the conversation")
-      : noteHtml(`Open ${v.workspaceName}'s Feedback tab to read and reply.`);
+      ? buttonHtml(v.viewUrl, t.viewConversation)
+      : noteHtml(t.openWs(v.workspaceName));
   return `
           <tr><td style="padding:24px 8px 0">
-            ${go}${v.replyByEmail ? noteHtml("Reply to this email to answer.", 12) : ""}
+            ${go}${v.replyByEmail ? noteHtml(t.replyToAnswer, 12) : ""}
           </td></tr>`;
 }
 
 function nextStepText(v: NextStep): string {
+  const t = customerStrings(v.lang);
   const go = v.threadUrl
-    ? `Open the Feedback tab: ${v.threadUrl}`
+    ? `${t.openTab}: ${v.threadUrl}`
     : v.viewUrl
-      ? `View the conversation: ${v.viewUrl}`
-      : `Open ${v.workspaceName}'s Feedback tab to read and reply.`;
-  return v.replyByEmail ? `${go}\nReply to this email to answer.` : go;
+      ? `${t.viewConversation}: ${v.viewUrl}`
+      : t.openWs(v.workspaceName);
+  return v.replyByEmail ? `${go}\n${t.replyToAnswer}` : go;
 }
 
 // ─── Reply notification ─────────────────────────────────────
@@ -363,27 +368,30 @@ export type ReplyNotificationVars = NextStep & {
 };
 
 export function renderReplyNotificationHtml(v: ReplyNotificationVars): string {
+  const t = customerStrings(v.lang);
   const status = v.statusLabel ? `<span style="margin-left:8px;padding:2px 8px;border:1px solid rgba(28,27,34,0.18);border-radius:999px;font-size:11px;color:#3A3946">${escapeHtml(v.statusLabel)}</span>` : "";
   return customerShell({
     workspaceName: v.workspaceName,
     accent: v.accent,
-    reason: sentFor.item(v.workspaceName),
+    reason: t.sentFor(v.workspaceName),
     unsubscribeUrl: v.unsubscribeUrl,
+    lang: v.lang,
     rows: `
           <tr><td style="padding:0 8px 16px">
-            <h1 style="margin:0 0 6px;font-size:18px;font-weight:600;letter-spacing:-0.01em">${escapeHtml(v.vendorName)} replied to your feedback</h1>
-            <p style="margin:0;font-size:14px;color:#3A3946">On <strong style="font-weight:500">${escapeHtml(v.itemTitle)}</strong>${status}</p>
+            <h1 style="margin:0 0 6px;font-size:18px;font-weight:600;letter-spacing:-0.01em">${escapeHtml(t.replied(v.vendorName))}</h1>
+            <p style="margin:0;font-size:14px;color:#3A3946">${t.on} <strong style="font-weight:500">${escapeHtml(v.itemTitle)}</strong>${status}</p>
           </td></tr>${v.replyBody.trim() ? cardHtml(v.replyBody) : ""}${nextStepHtml(v)}`,
   });
 }
 
 export function renderReplyNotificationText(v: ReplyNotificationVars): string {
+  const t = customerStrings(v.lang);
   const status = v.statusLabel ? ` (${v.statusLabel})` : "";
   return [
-    `${v.vendorName} replied to your feedback on "${v.itemTitle}"${status}${v.replyBody.trim() ? ":" : "."}`,
+    `${t.repliedOn(v.vendorName, v.itemTitle)}${status}${v.replyBody.trim() ? ":" : "."}`,
     v.replyBody.trim(),
     nextStepText(v),
-    customerFooterText(sentFor.item(v.workspaceName), v.unsubscribeUrl),
+    customerFooterText(t.sentFor(v.workspaceName), v.unsubscribeUrl, v.lang),
   ].filter(Boolean).join("\n\n");
 }
 
@@ -405,27 +413,20 @@ export type StatusChangeVars = NextStep & {
   accent?: string | null;
 };
 
-const STATUS_BLURBS: Record<string, string> = {
-  review:    "Nothing is decided yet.",
-  planned:   "Work hasn't started yet.",
-  progress:  "Work on it has started.",
-  shipped:   "It's live now.",
-  declined:  "The team decided not to take this on.",
-  deferred:  "It's on hold, with no decision yet.",
-  duplicate: "It's tracked under another request.",
-};
-
 // The subject and heading. A merge notice is the one status email that reads
 // Duplicate, and to its customer the request isn't one: it was combined.
-export function statusHeadline(toStatus: string, itemTitle: string): string {
-  return `${toStatus === "duplicate" ? "Combined" : statusLabel(toStatus)}: ${itemTitle}`;
+export function statusHeadline(toStatus: string, itemTitle: string, lang?: CustomerLang | null): string {
+  return `${toStatus === "duplicate" ? customerStrings(lang).combined : customerStatusLabel(toStatus, lang)}: ${itemTitle}`;
 }
 
+// The blurbs state what the status means and never promise anything the
+// vendor didn't say.
 function statusLine(v: StatusChangeVars): string {
   // The merge notice's card already says what happened, in the customer's words.
   if (v.toStatus === "duplicate" && v.reason?.trim()) return "";
-  const from = v.fromStatus ? ` from ${statusLabel(v.fromStatus)}` : "";
-  return `${v.vendorName} moved this${from} to ${statusLabel(v.toStatus)}. ${STATUS_BLURBS[v.toStatus] ?? ""}`.trim();
+  const t = customerStrings(v.lang);
+  const from = v.fromStatus ? customerStatusLabel(v.fromStatus, v.lang) : null;
+  return `${t.moved(v.vendorName, from, customerStatusLabel(v.toStatus, v.lang))} ${t.blurb[v.toStatus] ?? ""}`.trim();
 }
 
 export function renderStatusChangeHtml(v: StatusChangeVars): string {
@@ -433,11 +434,12 @@ export function renderStatusChangeHtml(v: StatusChangeVars): string {
   return customerShell({
     workspaceName: v.workspaceName,
     accent: v.accent,
-    reason: sentFor.item(v.workspaceName),
+    reason: customerStrings(v.lang).sentFor(v.workspaceName),
     unsubscribeUrl: v.unsubscribeUrl,
+    lang: v.lang,
     rows: `
           <tr><td style="padding:0 8px 16px">
-            <h1 style="margin:0 0 6px;font-size:18px;font-weight:600;letter-spacing:-0.01em">${escapeHtml(statusHeadline(v.toStatus, v.itemTitle))}</h1>${line ? `
+            <h1 style="margin:0 0 6px;font-size:18px;font-weight:600;letter-spacing:-0.01em">${escapeHtml(statusHeadline(v.toStatus, v.itemTitle, v.lang))}</h1>${line ? `
             <p style="margin:0;font-size:14px;color:#3A3946">${escapeHtml(line)}</p>` : ""}
           </td></tr>${v.reason?.trim() ? cardHtml(v.reason) : ""}${nextStepHtml(v)}`,
   });
@@ -445,11 +447,11 @@ export function renderStatusChangeHtml(v: StatusChangeVars): string {
 
 export function renderStatusChangeText(v: StatusChangeVars): string {
   return [
-    statusHeadline(v.toStatus, v.itemTitle),
+    statusHeadline(v.toStatus, v.itemTitle, v.lang),
     statusLine(v),
     v.reason?.trim() ?? "",
     nextStepText(v),
-    customerFooterText(sentFor.item(v.workspaceName), v.unsubscribeUrl),
+    customerFooterText(customerStrings(v.lang).sentFor(v.workspaceName), v.unsubscribeUrl, v.lang),
   ].filter(Boolean).join("\n\n");
 }
 

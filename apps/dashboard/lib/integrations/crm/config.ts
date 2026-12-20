@@ -6,6 +6,7 @@ export type ResolvedCrmSync = {
   writeBack: boolean;
   renewalField: string | null;
   fieldMap: Record<string, string>;
+  contactLanguageField: string | null;
 };
 
 const API_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,99}$/;
@@ -18,10 +19,12 @@ export function resolveCrmSync(c: CrmSyncConfig | null | undefined): ResolvedCrm
     if (typeof name === "string" && API_NAME.test(name)) fieldMap[id] = name;
   }
   const renewal = c?.renewalField;
+  const lang = c?.contactLanguageField;
   return {
     writeBack: c?.writeBack ?? true,
     renewalField: typeof renewal === "string" && API_NAME.test(renewal) ? renewal : null,
     fieldMap,
+    contactLanguageField: typeof lang === "string" && API_NAME.test(lang) ? lang : null,
   };
 }
 

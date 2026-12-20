@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { db, accountUsers } from "@crumb/db";
 import { getActiveSession } from "@/lib/server";
 import { log } from "@/lib/log";
+import { normalizeLang } from "@/lib/email/customer-i18n";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -25,6 +26,24 @@ export async function unblockPerson(accountUserId: string): Promise<{ ok: true }
   if (!row) return { ok: false, error: "not_found" };
 
   log.info("submitter unblocked", { scope: "crumb/items", workspaceId: workspace.id, byWorkspaceUserId: user.id, accountUserId });
+  revalidatePath(`/accounts/${row.accountId}`);
+  return { ok: true };
+}
+
+// The language this person's customer emails go out in. "" clears it (back
+// to the widget's browser language, then detection). Admins and PMs.
+export async function setPersonLang(accountUserId: string, lang: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const { workspace, user } = await getActiveSession();
+  if (user.role !== "admin" && user.role !== "pm") return { ok: false, error: "forbidden" };
+  if (typeof accountUserId !== "string" || !UUID_RE.test(accountUserId)) return { ok: false, error: "not_found" };
+  const locale = lang === "" ? null : normalizeLang(lang);
+  if (lang !== "" && !locale) return { ok: false, error: "bad_locale" };
+  const [row] = await db
+    .update(accountUsers)
+    .set({ locale })
+    .where(and(eq(accountUsers.workspaceId, workspace.id), eq(accountUsers.id, accountUserId)))
+    .returning({ accountId: accountUsers.accountId });
+  if (!row) return { ok: false, error: "not_found" };
   revalidatePath(`/accounts/${row.accountId}`);
   return { ok: true };
 }
