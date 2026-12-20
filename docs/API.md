@@ -100,7 +100,8 @@ API keys let an AI assistant read and triage your workspace over [MCP](#mcp-serv
 - The full key (`crumb_sk_…`) is shown once, with a Copy button. Crumb stores only a SHA-256 hash.
 - A key acts as the teammate who created it, with that person's **current** role: admins and PMs can read and write, viewers can read and post internal notes. Status changes and replies made with the key are attributed to its creator. Demoting the creator narrows the key at once.
 - Revoking a key takes effect on the next request. Removing the creator from the team deletes their keys, and the remove dialog lists them first.
-- Keys work on `/api/mcp`, [`POST /api/v1/accounts/attributes`](#post-apiv1accountsattributes) and [`GET /api/v1/audit-events`](#get-apiv1audit-events). The customer API does not accept them.
+- Each key has scopes, picked when it is made: **Read only** (`read`), **Read and write** (`read`, `write`) or **Full admin** (`read`, `write`, `admin`). Keys made before scopes existed have `read` and `write`. A scope never gives more than the creator's role allows, and a custom role that hides ARR also hides it from the key.
+- Keys work on the [REST API v2](#rest-api-v2), `/api/mcp`, [`POST /api/v1/accounts/attributes`](#post-apiv1accountsattributes) (`write`) and [`GET /api/v1/audit-events`](#get-apiv1audit-events) (`admin`). The customer API does not accept them.
 
 ```
 Authorization: Bearer crumb_sk_…
@@ -673,6 +674,32 @@ The security log, oldest first, for a SIEM that pulls. Auth: a [workspace API ke
 Actions: `auth.signed_in`, `auth.signed_out`, `member.invited`, `member.role_changed`, `member.removed`, `api_key.created`, `api_key.revoked`, `webhook.created`, `webhook.updated`, `webhook.deleted`, `field.created`, `field.updated`, `field.deleted`, `accounts.imported`, `data.exported`, `audit.exported`. `actor.type` is `user`, `api_key` or `system`.
 
 Each entry's `hash` is SHA-256 over the previous entry's hash and the entry's own fields, so a changed, missing or reordered entry breaks every hash after it. The database refuses edits and deletes. Entries are kept for at least 6 years. For push delivery, subscribe a webhook to `audit.event`. Errors: `401 unauthorized`, `403 forbidden` (not an admin's key), `429 rate_limited`.
+
+---
+
+## REST API v2
+
+The same operations as the [MCP tools](#tools), as plain HTTP under `/api/v2`. A call runs the matching tool, so the checks, webhooks and emails are the same. The OpenAPI 3.1 spec is at `GET /api/v2/openapi.json` and needs no key.
+
+| Method | Path | Tool | Scope |
+| --- | --- | --- | --- |
+| GET | `/items` | `list_items` | read |
+| GET | `/items/search?q=` | `search_items` | read |
+| POST | `/items` | `create_item` | write |
+| GET | `/items/{short_id}` | `get_item` | read |
+| PATCH | `/items/{short_id}/status` | `update_item_status` | write |
+| PATCH | `/items/{short_id}/assignee` | `assign_item` | write |
+| POST | `/items/{short_id}/replies` | `reply_to_item` | write |
+| GET | `/roadmap` | `list_roadmap` | read |
+| GET | `/accounts` | `list_accounts` | read |
+
+GET arguments go in the query string (`q` is the search text). POST and PATCH take a JSON object with the tool's arguments, without `short_id`. Errors are `{"error": "<code>"}` with 400, 401, 403 (`forbidden`, also when the key lacks the scope), 404, 405 or 429. A missing argument is `{"error": "bad_request", "message": "status is required"}`. Each key gets 120 calls in a burst, then 2 a second.
+
+```
+curl -H "Authorization: Bearer crumb_sk_…" "https://crumb.example/api/v2/items?status=open&limit=20"
+curl -X PATCH -H "Authorization: Bearer crumb_sk_…" -H "content-type: application/json" \
+  -d '{"status":"planned"}' https://crumb.example/api/v2/items/FB-42/status
+```
 
 ---
 

@@ -91,6 +91,10 @@ const itemsAfter = (c: { key: string; id: string }) =>
 
 const CURSOR_PROP = { type: "string", description: "next_cursor from the previous call, to fetch the next page." };
 
+/** The scope a tool needs: the read tools need read, the rest write. */
+const WRITE_TOOLS = new Set(["update_item_status", "reply_to_item", "create_item", "assign_item"]);
+export const toolScope = (name: string): "read" | "write" => (WRITE_TOOLS.has(name) ? "write" : "read");
+
 export const TOOLS: ToolDef[] = [
   // ─── read ──────────────────────────────────────────────────
   {

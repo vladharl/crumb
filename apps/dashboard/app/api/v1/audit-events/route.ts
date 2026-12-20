@@ -2,18 +2,19 @@ import { NextResponse } from "next/server";
 import { bearerFromRequest, resolveApiKey } from "@/lib/api-keys";
 import { checkRateLimitAsync, tooManyRequests } from "@/lib/rate-limit";
 import { auditJson, listAudit } from "@/lib/audit";
+import { hasScope } from "@/lib/api-scopes";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 // GET /api/v1/audit-events?after_seq=N&limit=500
 // The security log in order, for a SIEM that pulls. Keep the last `seq` you
-// saw and pass it back as after_seq. Auth: an API key whose creator is an
-// admin.
+// saw and pass it back as after_seq. Auth: an API key with the admin scope
+// whose creator is an admin.
 export async function GET(req: Request) {
   const key = await resolveApiKey(bearerFromRequest(req));
   if (!key) return NextResponse.json({ error: "unauthorized" }, { status: 401, headers: { "WWW-Authenticate": "Bearer" } });
-  if (key.role !== "admin") return NextResponse.json({ error: "forbidden" }, { status: 403 });
+  if (key.role !== "admin" || !hasScope(key, "admin")) return NextResponse.json({ error: "forbidden" }, { status: 403 });
   const rl = await checkRateLimitAsync(`audit:${key.apiKeyId}`, { capacity: 60, refillPerSec: 1 });
   if (!rl.ok) return tooManyRequests(rl.retryAfterSeconds);
 

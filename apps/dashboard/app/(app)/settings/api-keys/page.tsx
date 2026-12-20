@@ -16,6 +16,7 @@ export default async function ApiKeysPage() {
       id: apiKeys.id,
       name: apiKeys.name,
       prefix: apiKeys.prefix,
+      scopes: apiKeys.scopes,
       creator: workspaceUsers.name,
       lastUsedAt: apiKeys.lastUsedAt,
       createdAt: apiKeys.createdAt,
@@ -31,12 +32,14 @@ export default async function ApiKeysPage() {
     name: r.name,
     prefix: r.prefix,
     creator: r.creator,
+    scopes: r.scopes,
     lastUsedAt: r.lastUsedAt ? r.lastUsedAt.toISOString() : null,
     createdAt: r.createdAt.toISOString(),
   }));
 
   const origin = originFromHeaders(headers());
   const mcpUrl = `${origin ?? "https://your-crumb-host"}/api/mcp`;
+  const apiBase = `${origin ?? "https://your-crumb-host"}/api/v2`;
 
   return (
     <>
@@ -47,6 +50,16 @@ export default async function ApiKeysPage() {
             A key acts as the teammate who created it. Treat it like a password.
           </p>
           <ApiKeysPanel initial={initial} isAdmin={user.role === "admin"} />
+        </div>
+      </Card>
+
+      <Card>
+        <CardHead title="REST API" />
+        <div className="card-body col gap-3">
+          <div className="code">{`curl -H "Authorization: Bearer crumb_sk_…" ${apiBase}/items?status=open`}</div>
+          <p className="text-xs muted" style={{ margin: 0 }}>
+            <a href={`${apiBase}/openapi.json`} target="_blank" rel="noreferrer">OpenAPI spec</a>
+          </p>
         </div>
       </Card>
 
