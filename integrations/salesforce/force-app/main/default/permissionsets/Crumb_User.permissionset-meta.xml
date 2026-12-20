@@ -9,7 +9,7 @@
     </classAccesses>
     <externalCredentialPrincipalAccesses>
         <enabled>true</enabled>
-        <externalCredentialPrincipal>Crumb-Crumb_Key</externalCredentialPrincipal>
+        <externalCredentialPrincipal>Crumb__Crumb-Crumb_Key</externalCredentialPrincipal>
     </externalCredentialPrincipalAccesses>
     <objectPermissions>
         <allowCreate>false</allowCreate>
