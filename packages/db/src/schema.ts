@@ -368,6 +368,8 @@ export type DashboardSchedule = {
   tz?: string;
   /** workspace_users ids. */
   recipients?: string[];
+  /** A Slack channel the Crumb bot is in. Posted without ARR (anyone in the channel can read it). */
+  slack?: { id: string; name: string } | null;
 };
 
 export const dashboards = pgTable("dashboards", {
