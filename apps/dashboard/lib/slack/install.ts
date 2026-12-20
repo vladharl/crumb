@@ -18,7 +18,12 @@ import { log } from "../log";
 // workspaces to re-connect (the callback overwrites the token + scopes).
 // The one list: the install URL asks for these, and the self-host setup helper
 // (settings/integrations/SelfHostSetup.tsx) shows operators the same ones.
-export const SLACK_BOT_SCOPES = ["chat:write", "im:write", "users:read", "users:read.email", "app_mentions:read", "commands"];
+// reactions:read and channels/groups:history: a :crumb: reaction files the
+// message (lib/slack/message-capture). Installs from before need a reconnect.
+export const SLACK_BOT_SCOPES = [
+  "chat:write", "im:write", "users:read", "users:read.email", "app_mentions:read", "commands",
+  "reactions:read", "channels:history", "groups:history", "channels:read", "groups:read",
+];
 
 export function slackConfigured(): boolean {
   return !!process.env.SLACK_CLIENT_ID?.trim() && !!process.env.SLACK_CLIENT_SECRET?.trim();
