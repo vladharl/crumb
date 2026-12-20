@@ -117,7 +117,10 @@ jobs:
           pnpm db:migrate
           pnpm db:seed
       - name: install Playwright browsers
-        run: pnpm --filter dashboard exec playwright install --with-deps chromium
+        # The runner's packages.microsoft.com source can 403 and fail apt; Playwright doesn't need it.
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
+          pnpm --filter dashboard exec playwright install --with-deps chromium
       - name: build + start dashboard
         run: |
           pnpm --filter dashboard build:cloud
@@ -172,7 +175,10 @@ jobs:
           pnpm db:migrate
           pnpm db:seed
       - name: install Playwright browsers
-        run: pnpm --filter dashboard exec playwright install --with-deps chromium
+        # The runner's packages.microsoft.com source can 403 and fail apt; Playwright doesn't need it.
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
+          pnpm --filter dashboard exec playwright install --with-deps chromium
       - name: run e2e (AI, cloud tier + stub)
         run: pnpm --filter dashboard test:e2e:ai
       - uses: actions/upload-artifact@v4
