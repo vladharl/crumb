@@ -3284,6 +3284,27 @@ html:has(.sheet-scrim, .cmdk-scrim, .mobile-nav.open) { overflow: hidden; }
   border-left: 2px solid var(--accent-soft);
 }
 .side-sub-group { display: flex; flex-direction: column; gap: 1px; }
+.side-sub.flat { margin: 0; padding-left: 0; border-left: 0; gap: 10px; }
+.side-sub.flat .side-sub-item { padding: 0 10px; }
+.side-group { display: flex; flex-direction: column; gap: 2px; }
+.side-group-title,
+.nav-group-title {
+  padding: 10px 10px 2px;
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+  letter-spacing: var(--ls-cap);
+  text-transform: uppercase;
+  color: var(--mute);
+}
+.side-group-links { display: flex; flex-direction: column; }
+.side-group-links > .side-sub { gap: 1px; margin: 2px 0 4px 17px; }
+.side-group-links > .side-sub .side-sub-item { min-height: 30px; }
+.side-back { color: var(--accent-deep); font-weight: 600; }
+.ic.flip { transform: scaleX(-1); }
+.nav-ext { margin-left: auto; font-size: var(--fs-sm); color: var(--mute); }
+.nav-group { display: flex; flex-direction: column; gap: 2px; }
+.mobile-nav .nav-item { text-decoration: none; }
+.mobile-nav .nav-group-title { padding: 10px 6px 2px; }
 .side-sub-title {
   padding: 2px 8px;
   font-size: var(--fs-2xs);

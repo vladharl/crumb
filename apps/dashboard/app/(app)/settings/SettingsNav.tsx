@@ -10,8 +10,8 @@ export type SettingsGroup = { title: string; items: SettingsLink[] };
 
 // Grouped by job, in the order a workspace meets them: the workspace itself,
 // what customers see, what it connects to, the data it keeps, who may get in,
-// and the one personal page. On a wide screen these sit in the app sidebar
-// under Settings (AppShell); on a narrow one, in a dropdown above the page.
+// and the one personal page. On a wide screen these take the app sidebar over
+// while Settings is open (AppShell); on a narrow one, a dropdown above the page.
 // Billing is Cloud-only (Stripe), hidden on the community edition.
 export const SETTINGS_GROUPS: SettingsGroup[] = [
   { title: "Workspace", items: [
@@ -29,7 +29,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
     { href: "/settings/webhooks",     label: "Webhooks" },
     { href: "/settings/api-keys",     label: "API keys" },
   ] },
-  { title: "Data", items: [
+  { title: "How you work", items: [
     { href: "/settings/fields",          label: "Custom fields" },
     { href: "/settings/scoring",         label: "Scoring" },
     { href: "/settings/workflow",        label: "Workflow" },
@@ -56,11 +56,11 @@ export function settingsGroups(): SettingsGroup[] {
     .filter((g) => g.items.length > 0);
 }
 
-/** The settings sections as a nested list, for the app sidebar. */
-export function SettingsSideList() {
+/** The settings sections as a list, for the app sidebar. */
+export function SettingsSideList({ flat = false }: { flat?: boolean }) {
   const pathname = usePathname();
   return (
-    <div className="side-sub">
+    <div className={flat ? "side-sub flat" : "side-sub"}>
       {settingsGroups().map((g) => (
         <div key={g.title} className="side-sub-group">
           <span className="side-sub-title">{g.title}</span>

@@ -35,8 +35,8 @@ test("settings overview shows the setup checklist with derived states", async ({
   // The email delivery card moved here from Audit (admin sees the guidance).
   await expect(page.getByText("Email delivery", { exact: true })).toBeVisible();
 
-  // Settings opens inside the app sidebar, grouped by job (desktop width).
-  for (const group of ["Workspace", "Customers see", "Connect", "Data", "Security", "You"]) {
+  // Settings takes the app sidebar over, grouped by job (desktop width).
+  for (const group of ["Workspace", "Customers see", "Connect", "How you work", "Security", "You"]) {
     await expect(page.locator(".side-sub-title", { hasText: group }).first()).toBeVisible();
   }
 
