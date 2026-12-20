@@ -2,7 +2,7 @@
 
 This guide is for teams that handle protected health information (PHI) and run Crumb in their own environment. Crumb Cloud does not take PHI. A healthcare buyer runs Crumb on its own servers or in its own cloud account, under its own HIPAA program.
 
-Crumb gives you controls that support HIPAA work. Crumb alone does not make a deployment HIPAA compliant: that depends on your environment, your policies and your agreements. Crumb has no SOC 2 report today.
+Crumb gives you controls that support HIPAA work. Crumb alone does not make a deployment HIPAA compliant: that depends on your environment, your policies and your agreements.
 
 ## What Crumb does with PHI
 
