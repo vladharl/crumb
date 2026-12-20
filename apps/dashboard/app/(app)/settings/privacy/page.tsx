@@ -3,6 +3,7 @@ import { and, desc, eq, isNull } from "drizzle-orm";
 import { db, retentionRules, deletionLog, workspaceUsers, phiIncidents, phiVault, items, attachments } from "@crumb/db";
 import { isPhiReviewer, phiEntitled, phiOn } from "@/lib/privacy/phi-gate";
 import { vaultReady } from "@/lib/privacy/vault";
+import { listSpotChecks } from "@/lib/privacy/spot-check";
 import { getActiveSession } from "@/lib/server";
 import { backupWindowDays } from "@/lib/privacy/subject";
 import { AiCard, PhiCard, PhiReviewCard, RedactionCard, RetentionCard, SubjectCard } from "./PrivacyCards";
@@ -50,6 +51,8 @@ export default async function PrivacySettings() {
       : Promise.resolve([]),
   ]);
 
+  const checks = reviewer ? await listSpotChecks(workspace.id, new Map(members.map(m => [m.id, m.name]))) : [];
+
   return (
     <>
       <AiCard
@@ -73,6 +76,7 @@ export default async function PrivacySettings() {
           vault={vault.map(({ v, shortId, filename }) => ({
             id: v.id, shortId, filename, field: v.field, why: v.why, at: v.createdAt.toISOString(), expiresAt: v.expiresAt ? v.expiresAt.toISOString() : null,
           }))}
+          checks={checks}
         />
       )}
       <RetentionCard

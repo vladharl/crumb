@@ -16,6 +16,8 @@ import { notifyAssigned } from "@/lib/vendor-notify";
 import { buildReplyAddress } from "@/lib/reply-token";
 import { hostedThreadPath } from "@/lib/hosted-thread";
 import { log } from "@/lib/log";
+import { redactTeamText } from "@/lib/privacy/policy";
+import { keepOriginals } from "@/lib/privacy/vault";
 import { customerStatusLabel, pickCustomerLang } from "@/lib/email/customer-i18n";
 import { createNotice } from "@/lib/notices/db";
 import { decisionLogOn, needsOwner, needsReason } from "@/lib/workflow";
@@ -238,13 +240,15 @@ export async function updateItemStatus(
   opts: { customerEmail?: boolean; customerMessage?: string; alreadyTold?: ReadonlySet<string> } = {},
 ): Promise<{ ok: true; emailed: boolean; mergedEmailed: number; mergedQueued?: number } | { ok: false; error: string }> {
   if (!ALLOWED_STATUSES.includes(input.status)) return { ok: false, error: "bad_status" };
-  const reason = input.reason?.trim() || null;
-  if (REASON_REQUIRED.has(input.status) && !reason) return { ok: false, error: "reason_required" };
+  const typedReason = input.reason?.trim() || null;
+  if (REASON_REQUIRED.has(input.status) && !typedReason) return { ok: false, error: "reason_required" };
   // Status changes are a manage action — viewers can't.
   if (!canManage(actor.role)) return { ok: false, error: "forbidden" };
 
   const { workspace, user } = await loadActor(actor);
   if (!workspace || !user) return { ok: false, error: "not_found" };
+  // The reason is stored, logged and emailed: redacted like a team reply.
+  const reason = typedReason && redactTeamText(workspace, typedReason);
   // The decision log: Planned, Set aside and Won't ship each need a reason
   // and an owner (the person moving it unless they name a teammate).
   const decisionLog = decisionLogOn(workspace.workflow);
@@ -324,7 +328,7 @@ export async function updateItemStatus(
   let mergedEmailed = 0;
   const toldElsewhere = (r: ItemRow) => !!opts.alreadyTold?.has(addressOf(r.submitterEmail));
   if (statusEmailsCustomer(input.status)) {
-    const message = opts.customerMessage || reason;
+    const message = (opts.customerMessage && redactTeamText(workspace, opts.customerMessage)) || reason;
     if (
       opts.customerEmail !== false && !toldElsewhere(row) && shouldSend(notifyPlanFor(row).status)
       && !(await repeatsFanOut(row, input.status, message))
@@ -418,10 +422,10 @@ export async function createItemReply(
   input: { itemShortId: string; body: string; internal: boolean; attachmentIds?: string[]; origin?: string | null },
   opts: { customerEmail?: boolean; shownStatus?: string } = {},
 ): Promise<{ ok: true; replyId: string; emailed: boolean } | { ok: false; error: string }> {
-  const body = input.body.trim();
+  const typed = input.body.trim();
   const attachmentIds = (input.attachmentIds ?? []).filter(Boolean);
   // A reply can be just an attachment with no body — accept that.
-  if (!body && attachmentIds.length === 0) return { ok: false, error: "empty" };
+  if (!typed && attachmentIds.length === 0) return { ok: false, error: "empty" };
 
   // Viewers are read-only EXCEPT internal notes: a customer-facing reply
   // requires admin/pm. (Internal notes + @mentions stay open to all roles.)
@@ -432,6 +436,10 @@ export async function createItemReply(
 
   const row = await loadItem(workspace.id, input.itemShortId);
   if (!row) return { ok: false, error: "not_found" };
+
+  // With health information protection on, what is stored, emailed and posted
+  // is the redacted text. The original goes to the sealed vault, if it is on.
+  const body = redactTeamText(workspace, typed);
 
   const [created] = await db.insert(replies).values({
     itemId: row.id,
@@ -452,6 +460,8 @@ export async function createItemReply(
         eq(attachments.uploadedByWorkspaceUserId, actor.actorWorkspaceUserId),
       ));
   }
+
+  if (created) await keepOriginals(workspace.id, { itemId: row.id, replyId: created.id }, [["reply", typed, body]]);
 
   await db.update(items).set({ updatedAt: new Date() }).where(eq(items.id, row.id));
 

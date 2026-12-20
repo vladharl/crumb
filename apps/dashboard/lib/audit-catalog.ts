@@ -52,6 +52,8 @@ export const AUDIT_ACTIONS = {
   "phi.confirmed":           "Confirmed a health information report",
   "phi.released":            "Released a quarantined request",
   "phi.originals_expired":   "Deleted expired originals",
+  "phi.spot_check_started":  "Started a PHI spot check",
+  "phi.spot_check_finished": "Finished a PHI spot check",
 } as const;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;

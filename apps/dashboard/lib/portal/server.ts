@@ -10,6 +10,8 @@ import { readPortal, type Portal, type PortalSort } from "./config";
 import { FLAG_AT, moderate } from "./moderation";
 import { titleCase } from "@/lib/feedback/decision";
 import { log } from "@/lib/log";
+import { privacyFields, redactFor } from "@/lib/privacy/policy";
+import { keepOriginals } from "@/lib/privacy/vault";
 
 // The public idea portal (/<slug>/ideas): posts are requests (items) with a
 // portal_state, votes are portal_votes rows, comments are public replies.
@@ -395,15 +397,18 @@ export async function addComment(ws: Pick<PortalWs, "id">, userId: string, itemI
   const [user] = await db.select({ blockedAt: accountUsers.blockedAt }).from(accountUsers)
     .where(and(eq(accountUsers.id, userId), eq(accountUsers.workspaceId, ws.id))).limit(1);
   if (!user || user.blockedAt) return { ok: false, error: "Commenting is turned off for this account." };
-  const body = text.trim().slice(0, 3000);
-  if (!body) return { ok: false, error: "Write a comment first." };
+  const typed = text.trim().slice(0, 3000);
+  if (!typed) return { ok: false, error: "Write a comment first." };
+  // Redacted like any customer text, before moderation and before it is shown.
+  const body = redactFor(await privacyFields(ws.id), typed);
   const mod = moderate({ title: body.slice(0, 80), body });
   // A flagged comment is kept as an internal note for the team, never shown.
   const held = mod.score >= FLAG_AT;
-  await db.insert(replies).values({
+  const [created] = await db.insert(replies).values({
     itemId, accountUserId: userId, internal: held,
     body: held ? `Held portal comment (${mod.flags.join(", ")}): ${mod.body}` : mod.body,
-  });
+  }).returning({ id: replies.id });
+  if (created) await keepOriginals(ws.id, { itemId, replyId: created.id }, [["reply", typed, body]]);
   await db.update(items).set({ updatedAt: new Date() }).where(eq(items.id, itemId));
   return { ok: true, held };
 }

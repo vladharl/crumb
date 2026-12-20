@@ -8,6 +8,7 @@ import { BASIC_REDACT_KINDS, redactText, type RedactKind } from "@/lib/privacy/r
 import { FIELD_LABEL, PhiOriginal, WHY_LABEL } from "@/components/PhiOriginal";
 import {
   addRetentionRule, deletePerson, exportPerson, findPerson, removeRetentionRule, saveAiSettings, savePhi, saveRedaction,
+  startSpotCheckAction,
 } from "./actions";
 
 // Same list as lib/privacy/policy AI_SOURCES (server-only module).
@@ -418,18 +419,59 @@ type ReportRow = { id: string; shortId: string; status: string; by: string | nul
 type VaultRow = { id: string; shortId: string | null; filename: string | null; field: string; why: string; at: string; expiresAt: string | null };
 const STATUS_LABEL: Record<string, string> = { open: "Quarantined", confirmed: "PHI removed", released: "Released" };
 
-export function PhiReviewCard({ reports, vault }: { reports: ReportRow[]; vault: VaultRow[] }) {
+type SpotRow = { id: string; at: string; by: string | null; size: number; checked: number; missed: number; finished: boolean };
+
+const pct = (n: number, d: number) => `${(Math.floor((1000 * n) / d) / 10).toFixed(1)}%`;
+
+function SpotChecks({ checks }: { checks: SpotRow[] }) {
+  const [size, setSize] = useState("1000");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const begin = () => start(async () => {
+    setError(null);
+    const r = await startSpotCheckAction(Number(size));
+    if (!r.ok) { setError(r.error); return; }
+    window.location.href = `/settings/privacy/spot-check/${r.value}`;
+  });
+  return (
+    <div className="col gap-2">
+      <div className="row gap-2 center">
+        <Dropdown size="sm" ariaLabel="Sample size" value={size} onChange={setSize}
+          options={[{ value: "100", label: "100 requests" }, { value: "500", label: "500 requests" }, { value: "1000", label: "1,000 requests" }]} />
+        <Btn sm onClick={begin} disabled={pending}>{pending ? "Drawing sample…" : "Start a spot check"}</Btn>
+      </div>
+      {error && <p className="text-sm" style={{ color: "var(--rust-deep)", margin: 0 }}>{error}</p>}
+      {checks.length ? (
+        <ul className="col gap-1" style={{ listStyle: "none", margin: 0, padding: 0 }}>
+          {checks.map(c => (
+            <li key={c.id} className="row gap-3 center" style={{ justifyContent: "space-between", padding: "6px 0", borderBottom: "var(--border)" }}>
+              <a className="text-sm" href={`/settings/privacy/spot-check/${c.id}`} style={{ color: "inherit", textDecoration: "none" }}>
+                {new Date(c.at).toLocaleDateString()}
+                <span className="muted"> · {c.checked.toLocaleString()} of {c.size.toLocaleString()} checked{c.by ? ` by ${c.by}` : ""}</span>
+              </a>
+              {c.checked ? (
+                <Pill variant={c.missed ? "rust" : "green"}>{pct(c.checked - c.missed, c.checked)} clean{c.missed ? ` · ${c.missed} missed` : ""}</Pill>
+              ) : <Pill>Not started</Pill>}
+            </li>
+          ))}
+        </ul>
+      ) : <p className="text-sm muted" style={{ margin: 0 }}>Read a random sample of requests from the last 90 days and mark any PHI that redaction missed.</p>}
+    </div>
+  );
+}
+
+export function PhiReviewCard({ reports, vault, checks }: { reports: ReportRow[]; vault: VaultRow[]; checks: SpotRow[] }) {
   const [show, setShow] = useState("reports");
   const open = reports.filter(r => r.status === "open").length;
   return (
     <Card id="phi-review">
-      <CardHead title="PHI reports and vault" after={<Pill variant={open ? "rust" : undefined}>{open ? `${open} open` : "None open"}</Pill>} />
+      <CardHead title="PHI reports, vault and spot checks" after={<Pill variant={open ? "rust" : undefined}>{open ? `${open} open` : "None open"}</Pill>} />
       <div className="card-body col gap-3">
         <Row label="Show">
           <Dropdown size="sm" ariaLabel="Show" value={show} onChange={setShow}
-            options={[{ value: "reports", label: `Reports (${reports.length})` }, { value: "vault", label: `Vault (${vault.length})` }]} />
+            options={[{ value: "reports", label: `Reports (${reports.length})` }, { value: "vault", label: `Vault (${vault.length})` }, { value: "spot", label: `Spot checks (${checks.length})` }]} />
         </Row>
-        {show === "reports" ? (
+        {show === "spot" ? <SpotChecks checks={checks} /> : show === "reports" ? (
           reports.length ? (
             <ul className="col gap-1" style={{ listStyle: "none", margin: 0, padding: 0 }}>
               {reports.map(r => (
