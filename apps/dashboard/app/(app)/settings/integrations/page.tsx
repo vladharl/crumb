@@ -33,6 +33,14 @@ import { listConnections } from "@/lib/integrations/feedback/connections";
 import { disconnectNotice } from "@/lib/integrations/revoke";
 import { UpgradeNotice } from "@/components/UpgradeNotice";
 import { TwoWaySync } from "./TwoWaySync";
+import { SalesforceTwoWay, type SalesforceCounts } from "./SalesforceTwoWay";
+import { resolveCrmSync } from "@/lib/integrations/crm/config";
+import { crmSyncState } from "@/lib/integrations/crm/sync";
+import { listFields } from "@/lib/custom-fields-db";
+import { getPerms } from "@/lib/permissions-server";
+import { can } from "@/lib/permissions";
+import { formatArr } from "@/lib/priority";
+import { HIDDEN_ARR } from "@/lib/arr-mask";
 import { resolveSyncConfig } from "@/lib/ticket-sync-config";
 
 export const dynamic = "force-dynamic";
@@ -223,6 +231,8 @@ export default async function IntegrationsPage({
   const salesforceCanInstall = crmConfigured("salesforce");
   const salesforceArrField = getCrmAdapter("salesforce").arrField(ws);
   const salesforceBanner = bannerFor(CRM_BANNER, searchParams.salesforce, "Salesforce", cloud);
+  const salesforceTwoWay = salesforceInstalled ? await loadSalesforceTwoWay(ws.id) : null;
+  const showArr = can(await getPerms(), "arr.view");
 
   // Inbound feedback connectors (Autopilot). Creds-gated like the rest; the AI
   // new-and-relevant filter additionally needs the "ai" feature (Cloud). On a
@@ -529,12 +539,22 @@ export default async function IntegrationsPage({
                   ? <DisconnectSalesforceButton />
                   : <span className="text-xs muted">Only workspace admins can disconnect.</span>}
               </div>
+              {salesforceTwoWay && integrationsEntitled && (
+                <SalesforceTwoWay
+                  config={resolveCrmSync(ws.crmSync)}
+                  counts={salesforceTwoWay.counts}
+                  accountFields={salesforceTwoWay.accountFields}
+                  packageFound={salesforceTwoWay.packageFound}
+                  isAdmin={isAdmin}
+                  money={showArr ? formatArr(salesforceTwoWay.counts.openPipelineCents, "", "$0") : HIDDEN_ARR}
+                />
+              )}
             </>
           ) : (
             <>
               {notice("salesforce")}
               <p className="text-sm muted note">
-                Read-only. Syncs accounts and ARR into Accounts.
+                Two-way. Brings in accounts, ARR, contacts, opportunities and renewals, and sends request status back.
               </p>
               <ConnectNote name="Salesforce" provider="salesforce" canInstall={salesforceCanInstall} isAdmin={isAdmin} cloud={cloud} origin={origin} />
               <div className="row gap-2">
@@ -670,4 +690,35 @@ export default async function IntegrationsPage({
       )}
     </>
   );
+}
+
+// The Salesforce card's two-way numbers: what the last syncs brought in and
+// how many requests went back.
+async function loadSalesforceTwoWay(workspaceId: string): Promise<{
+  counts: SalesforceCounts;
+  accountFields: Array<{ id: string; label: string }>;
+  packageFound: boolean | null;
+}> {
+  const [row] = (await db.execute(sql`
+    SELECT
+      (SELECT COUNT(*)::int FROM account_users WHERE workspace_id = ${workspaceId} AND external_crm_id IS NOT NULL) AS contacts,
+      (SELECT COUNT(*)::int FROM crm_opportunities WHERE workspace_id = ${workspaceId} AND provider = 'salesforce') AS opportunities,
+      (SELECT COALESCE(SUM(amount_cents), 0)::bigint FROM crm_opportunities WHERE workspace_id = ${workspaceId} AND provider = 'salesforce' AND stage_kind = 'open') AS open_pipeline,
+      (SELECT COUNT(*)::int FROM accounts WHERE workspace_id = ${workspaceId} AND renewal_date IS NOT NULL) AS renewals,
+      (SELECT COUNT(*)::int FROM accounts WHERE workspace_id = ${workspaceId} AND parent_account_id IS NOT NULL) AS parents,
+      (SELECT COUNT(*)::int FROM crm_writebacks WHERE workspace_id = ${workspaceId} AND provider = 'salesforce') AS written
+  `)) as unknown as Array<Record<string, number | string>>;
+  const wb = crmSyncState(workspaceId, "salesforce").last?.twoWay?.writeBack;
+  return {
+    counts: {
+      contacts: Number(row?.contacts ?? 0),
+      opportunities: Number(row?.opportunities ?? 0),
+      openPipelineCents: Number(row?.open_pipeline ?? 0),
+      renewals: Number(row?.renewals ?? 0),
+      parents: Number(row?.parents ?? 0),
+      written: Number(row?.written ?? 0),
+    },
+    accountFields: (await listFields(workspaceId, "account")).map(f => ({ id: f.id, label: f.label })),
+    packageFound: wb === "ok" ? true : wb === "no_package" ? false : null,
+  };
 }

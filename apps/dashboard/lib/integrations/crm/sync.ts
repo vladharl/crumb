@@ -1,10 +1,11 @@
 import "server-only";
 import { and, eq, isNull, sql } from "drizzle-orm";
-import { db, accounts, type Workspace } from "@crumb/db";
+import { db, accounts, workspaces, type Workspace } from "@crumb/db";
 import { integrationsAllowed } from "@/lib/entitlements";
 import { IntegrationAuthError } from "../revoke";
 import { getCrmAdapter } from "./index";
 import type { CrmCompany, CrmProvider } from "./types";
+import { syncSalesforceTwoWay, type TwoWayResult } from "./salesforce-two-way";
 import { log } from "@/lib/log";
 
 // Why a sync didn't complete. The settings card maps each to a sentence.
@@ -16,10 +17,10 @@ import { log } from "@/lib/log";
 export type SyncError = "plan_required" | "not_configured" | "disconnected" | "partial" | "failed";
 
 export type SyncResult =
-  | { ok: true; upserted: number; arrSynced: boolean }
+  | { ok: true; upserted: number; arrSynced: boolean; twoWay?: TwoWayResult }
   | { ok: false; error: SyncError; upserted: number };
 
-type LastRun = { ok: boolean; error: SyncError | null; at: Date };
+type LastRun = { ok: boolean; error: SyncError | null; at: Date; twoWay?: TwoWayResult };
 
 // ponytail: in-process run state: one sync per workspace + CRM at a time, and
 // the last outcome for the settings card. One dashboard process is the
@@ -54,7 +55,7 @@ export function syncCrmAccounts(workspace: Workspace, provider: CrmProvider): Pr
   if (inFlight) return inFlight;
   const run = sweep(workspace, provider)
     .then((r) => {
-      runs.last.set(key, { ok: r.ok, error: r.ok ? null : r.error, at: new Date() });
+      runs.last.set(key, { ok: r.ok, error: r.ok ? null : r.error, at: new Date(), twoWay: r.ok ? r.twoWay : undefined });
       return r;
     })
     .finally(() => runs.running.delete(key));
@@ -82,12 +83,18 @@ async function sweep(workspace: Workspace, provider: CrmProvider): Promise<SyncR
     for await (const page of adapter.companyPages(workspace, arrField)) {
       upserted += await upsertPage(workspace.id, provider, page, arrField !== null, seen, unlinkedByName);
     }
+    // Salesforce is two-way: contacts, opportunities, renewals, parent
+    // accounts and mapped fields come in, request links and status go out.
+    // Re-read the workspace: the sweep may have refreshed the token.
+    const twoWay = provider === "salesforce"
+      ? await syncSalesforceTwoWay((await db.select().from(workspaces).where(eq(workspaces.id, workspace.id)))[0] ?? workspace)
+      : undefined;
+    return { ok: true, upserted, arrSynced: arrField !== null, twoWay };
   } catch (err) {
     if (err instanceof IntegrationAuthError) return { ok: false, error: "disconnected", upserted };
     log.error("crm sync failed", { scope: `crumb/${provider}`, workspaceId: workspace.id, upserted, err });
     return { ok: false, error: upserted > 0 ? "partial" : "failed", upserted };
   }
-  return { ok: true, upserted, arrSynced: arrField !== null };
 }
 
 // Links the page's name matches, then writes the whole page as one upsert on

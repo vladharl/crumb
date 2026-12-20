@@ -168,7 +168,7 @@ describe.skipIf(!reachable && !process.env.CI)("CRM sync", () => {
     const ws = await salesforceWs();
     expiredSalesforce([json({ error: "server_error" }, 503), json({ access_token: "sf-new", instance_url: ws.salesforceInstanceUrl })]);
 
-    expect(await syncCrmAccounts(ws, "salesforce")).toEqual({ ok: true, upserted: 1, arrSynced: false });
+    expect(await syncCrmAccounts(ws, "salesforce")).toMatchObject({ ok: true, upserted: 1, arrSynced: false });
     const [after] = await db.select().from(workspaces).where(eq(workspaces.id, ws.id));
     expect(after.salesforceAccessToken).toBe("sf-new");
     expect(after.integrationAlerts).toBeNull();

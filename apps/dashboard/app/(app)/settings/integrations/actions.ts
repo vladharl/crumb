@@ -277,6 +277,7 @@ export async function disconnectSalesforce(): Promise<{ ok: true } | { ok: false
       salesforceTokenExpiresAt: null,
       salesforceInstalledAt: null,
       salesforceArrField: null,
+      crmSync: null,
       integrationAlerts: withoutAlert("salesforce"),
     })
     .where(eq(workspaces.id, workspace.id));
