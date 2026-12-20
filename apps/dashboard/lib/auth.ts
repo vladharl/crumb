@@ -15,6 +15,7 @@ import {
 } from "@crumb/db";
 import { sendMagicLink } from "./email";
 import { isDemo } from "./demo";
+import { ssoRouteFor } from "./sso-gate";
 
 export const SESSION_COOKIE = "crumb_session";
 const SESSION_TTL_DAYS = 7;
@@ -57,6 +58,8 @@ export const getSession = cache(async function getSession(): Promise<Session | n
     .where(and(
       eq(sessions.tokenHash, tokenHash),
       gt(sessions.expiresAt, new Date()),
+      // Turned off by the identity provider (SCIM): no session works.
+      isNull(workspaceUsers.deactivatedAt),
     ))
     .limit(1);
 
@@ -106,7 +109,12 @@ export async function issueMagicLink(
     .limit(1);
 
   // No-account-found: still return "delivered" so we don't leak existence.
-  if (!user) return { delivered: true };
+  // The same for someone the identity provider turned off, and for a
+  // non-admin whose workspace requires SSO (admins keep the magic link, so a
+  // broken identity provider can't lock the workspace out).
+  if (!user || user.deactivatedAt) return { delivered: true };
+  const sso = await ssoRouteFor(user.email);
+  if (sso?.enforced && sso.workspaceId === user.workspaceId && user.role !== "admin") return { delivered: true };
 
   const [ws] = await db
     .select({ name: workspaces.name })

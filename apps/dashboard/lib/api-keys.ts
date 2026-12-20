@@ -70,6 +70,7 @@ export async function resolveApiKey(raw: string | null | undefined): Promise<Res
     .where(and(
       eq(apiKeys.tokenHash, hashKey(token)),
       isNull(apiKeys.revokedAt),
+      isNull(workspaceUsers.deactivatedAt),
       // OAuth access tokens expire; keys made on the API keys page don't.
       or(isNull(apiKeys.expiresAt), gt(apiKeys.expiresAt, sql`now()`)),
     ))
