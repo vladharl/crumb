@@ -1,0 +1,50 @@
+name: Status check
+
+# Feeds the public status page (crumb.localhostlabs.net/status). Every 5
+# minutes it checks the app and the website from GitHub's runners and writes
+# status.json to the `status` branch, which holds that one file in one commit
+# (amended and force-pushed each run, so the branch never grows). GitHub can
+# run a scheduled job late or skip it when busy, so the page shows the time
+# of the last check.
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: status-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/status
+          path: main
+      - name: Fetch the status branch
+        run: |
+          git init -q data && cd data
+          git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          if git fetch -q --depth 1 origin status; then git checkout -q FETCH_HEAD -- status.json; fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check
+        working-directory: data
+        run: node ../main/.github/status/check.mjs
+      - name: Publish
+        working-directory: data
+        run: |
+          git config user.name "crumb-status"
+          git config user.email "status@localhostlabs.net"
+          git checkout -q --orphan status
+          git add status.json
+          git commit -qm "Status check"
+          git push -qf origin status
