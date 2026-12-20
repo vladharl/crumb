@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Btn, Dropdown, Switch } from "@crumb/ui";
 import type { DashboardSchedule } from "@crumb/db";
@@ -117,6 +118,9 @@ export function DashboardEditor({ initial, startQuery, filters, members, channel
             <MultiPick ariaLabel="Send to" none="Pick people" options={members} value={recipients} onChange={setRecipients} /></>
         )}
         {freq !== "off" && !canManage && <><label className="text-xs muted">To</label><span className="text-sm">You</span></>}
+        {freq !== "off" && canManage && !channels && (
+          <><label className="text-xs muted">Slack</label><Link href="/settings/integrations" className="text-sm">Connect Slack to post to a channel</Link></>
+        )}
         {freq !== "off" && canManage && channels && (
           <><label className="text-xs muted">Slack</label>
             <div className="col gap-1">

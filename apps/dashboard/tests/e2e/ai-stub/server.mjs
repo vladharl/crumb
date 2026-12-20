@@ -77,6 +77,18 @@ function chatContent(prompt) {
   if (p.includes("Translate the following text into")) {
     return "Translated text (e2e stub).";
   }
+  // Feedback summary with citations (lib/ai/summarize.ts): cites the first ids
+  // in the list, plus one the list doesn't have (it must be dropped).
+  if (p.includes("You summarize customer feedback about")) {
+    const ids = [...new Set([...p.matchAll(/\[(FB-\d+)\]/g)].map(m => m[1]))];
+    return JSON.stringify({
+      summary: "Customers mostly ask for exports.",
+      points: [
+        { text: "Export to CSV.", cites: [...ids.slice(0, 2), "FB-999999"] },
+        { text: "Invented point.", cites: ["FB-888888"] },
+      ],
+    });
+  }
   // Replay summary (lib/ai/replay-summary.ts)
   if (p.includes("summarizing a customer's screen session")) {
     return JSON.stringify({ summary: "The user navigated to Reports and hunted for an export option before leaving.", highlights: ["hunted for Export for 40s"] });
