@@ -157,6 +157,11 @@ export const workspaces = pgTable("workspaces", {
   // back to them. Shape and defaults in apps/dashboard/lib/integrations/github-ingest-config.ts.
   githubIngest: jsonb("github_ingest").$type<GithubIngestConfig>(),
 
+  // ── Discord (community ingest) ───────────────────────────────
+  // The server the Crumb bot was added to, and what it reads. Shape and
+  // defaults in apps/dashboard/lib/integrations/discord-config.ts.
+  discord: jsonb("discord").$type<DiscordConfig>(),
+
   // ── HubSpot CRM install (OAuth) ──────────────────────────────
   // One-way sync of Companies → accounts + ARR. Tokens are sealed at rest
   // (lib/crypto-at-rest). portal_id identifies the connected HubSpot account.
@@ -459,6 +464,19 @@ export type GithubIngestConfig = {
   // Label and comment on linked issues when a request's status moves.
   writeBack?: boolean;
   // Per repo: the newest created_at already read (ISO), for the hourly pull.
+  cursors?: Record<string, string>;
+};
+
+export type DiscordConfig = {
+  guildId?: string;
+  guildName?: string;
+  installedAt?: string;
+  // Forum channels: every new post comes in. Text channels: messages that get
+  // the capture reaction come in.
+  forums?: string[];
+  channels?: string[];
+  emoji?: string;
+  // Per channel: the newest message or thread id already read (snowflake).
   cursors?: Record<string, string>;
 };
 

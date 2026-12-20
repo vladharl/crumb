@@ -78,12 +78,22 @@ function setupFor(provider: Provider, origin: string): { rows: Row[]; env: strin
         env: ["SALESFORCE_CLIENT_ID", "SALESFORCE_CLIENT_SECRET"],
         docs: "https://help.salesforce.com/s/articleView?id=sf.connected_app_create.htm",
       };
+    case "discord":
+      return {
+        rows: [
+          { label: "OAuth2 redirect", value: cb("discord"), mono: true },
+          { label: "Interactions Endpoint URL", value: `${origin}/api/integrations/discord/interactions`, mono: true },
+          { label: "Bot, Privileged Gateway Intents", value: "Message Content Intent: on (to read forum posts and reacted messages)", mono: false },
+        ],
+        env: ["DISCORD_APPLICATION_ID", "DISCORD_PUBLIC_KEY", "DISCORD_CLIENT_SECRET", "DISCORD_BOT_TOKEN"],
+        docs: "https://discord.com/developers/applications",
+      };
   }
 }
 
 export function SelfHostSetup({ provider, origin }: { provider: Provider; origin: string | null }) {
   const { rows, env, docs } = setupFor(provider, origin ?? "https://your-dashboard.example.com");
-  const label = provider === "github" ? "GitHub App" : "OAuth app";
+  const label = provider === "github" ? "GitHub App" : provider === "discord" ? "Discord app" : "OAuth app";
   return (
     <details style={{ borderTop: "var(--border)", paddingTop: 10 }}>
       <summary className="text-xs" style={{ cursor: "pointer", color: "var(--ink)" }}>

@@ -3,7 +3,7 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypt
 
 // HMAC-signed OAuth state, keyed by provider so a leaked state value for
 // one provider can't be replayed against another. Used by all integration
-// OAuth flows (Slack, Linear, Jira, GitHub, HubSpot, Salesforce).
+// OAuth flows (Slack, Linear, Jira, GitHub, HubSpot, Salesforce, Discord).
 //
 // Format: `{provider}.{workspaceId}.{issuedAt}.{nonce}[.{data}].{sig}` where
 //   issuedAt = Date.now() when the Connect action built the consent link
@@ -23,7 +23,7 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypt
 // provider client secrets — guarantees a non-empty key in dev when the
 // admin has configured at least one OAuth app.
 
-export type Provider = "slack" | "linear" | "jira" | "github" | "hubspot" | "salesforce";
+export type Provider = "slack" | "linear" | "jira" | "github" | "hubspot" | "salesforce" | "discord";
 
 const STATE_TTL_MS = 10 * 60 * 1000;
 
@@ -37,6 +37,7 @@ function stateSecret(): string {
     process.env.GITHUB_APP_PRIVATE_KEY?.trim() ||
     process.env.HUBSPOT_CLIENT_SECRET?.trim() ||
     process.env.SALESFORCE_CLIENT_SECRET?.trim() ||
+    process.env.DISCORD_CLIENT_SECRET?.trim() ||
     ""
   );
 }

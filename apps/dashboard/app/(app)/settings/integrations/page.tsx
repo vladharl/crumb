@@ -16,6 +16,9 @@ import { jiraConfigured, statusSyncReady as jiraStatusSyncReady } from "@/lib/in
 import { githubConfigured } from "@/lib/integrations/github";
 import { readGithubIngest } from "@/lib/integrations/github-ingest-config";
 import { GithubIngestCard } from "./GithubIngestCard";
+import { discordConfigured } from "@/lib/integrations/discord";
+import { readDiscord } from "@/lib/integrations/discord-config";
+import { ConnectDiscordButton, DiscordSettings } from "./DiscordActions";
 import { crmConfigured, getCrmAdapter } from "@/lib/integrations/crm";
 import { ConnectSlackButton, DisconnectSlackButton } from "./SlackActions";
 import { ConnectLinearButton, DisconnectLinearButton } from "./LinearActions";
@@ -100,6 +103,14 @@ const GITHUB_BANNER: Record<string, BannerCopy> = {
   error_request:       { kind: "ok",  text: "GitHub sent your install request to an organization owner. Once they approve it, connect again from this page." },
 };
 
+const DISCORD_BANNER: Record<string, BannerCopy> = {
+  ...SESSION_BANNER,
+  connected:            { kind: "ok",  text: "Discord connected. Choose the forums and channels Crumb reads below." },
+  error_missing_params: { kind: "err", text: "Discord didn't send back everything Crumb needs. Please try again." },
+  error_exchange_failed:{ kind: "err", text: "Crumb couldn't finish connecting to Discord. Please try again.", operator: "If it keeps failing, check DISCORD_CLIENT_SECRET and that the redirect URL is listed on the Discord app's OAuth2 page." },
+  error_install_taken:  { kind: "err", text: "That Discord server is already connected to another Crumb workspace." },
+};
+
 const CRM_BANNER: Record<string, BannerCopy> = {
   ...SESSION_BANNER,
   connected:             { kind: "ok",  text: "CRM connected. Accounts are syncing to the Accounts page. ARR syncs from the field chosen below, and manually set ARR is never overwritten." },
@@ -179,7 +190,7 @@ function Banner({ kind, text }: { kind: "ok" | "err"; text: string }) {
 export default async function IntegrationsPage({
   searchParams,
 }: {
-  searchParams: { slack?: string; linear?: string; jira?: string; github?: string; hubspot?: string; salesforce?: string };
+  searchParams: { slack?: string; linear?: string; jira?: string; github?: string; hubspot?: string; salesforce?: string; discord?: string };
 }) {
   const { workspace: ws, user } = await getActiveSession();
   const cloud = isCloud();
@@ -211,6 +222,11 @@ export default async function IntegrationsPage({
   const githubInstalled = !!ws.githubAppInstallId;
   const githubCanInstall = githubConfigured();
   const githubBanner = bannerFor(GITHUB_BANNER, searchParams.github, "GitHub", cloud);
+
+  const discord = readDiscord(ws.discord);
+  const discordInstalled = !!discord.guildId;
+  const discordCanInstall = discordConfigured();
+  const discordBanner = bannerFor(DISCORD_BANNER, searchParams.discord, "Discord", cloud);
 
   // CRM: account count + last sync per provider, for the connected-state copy.
   const crmStatRows = await db
@@ -465,6 +481,34 @@ export default async function IntegrationsPage({
       {githubInstalled && isAdmin && integrationsEntitled && (
         <GithubIngestCard initial={readGithubIngest(ws.githubIngest)} account={ws.githubAppInstallAccount} />
       )}
+
+      {/* ─── Discord (community ingest) ─────────────────────── */}
+      <Card>
+        <CardHead title="Discord" after={connectionPill(discordInstalled, discordCanInstall, !integrationsEntitled)} />
+        <div className="card-body col gap-3">
+          {discordBanner && <Banner kind={discordBanner.kind} text={discordBanner.text} />}
+          {discordInstalled ? (
+            <>
+              <p className="text-sm note">
+                Added to <strong style={{ fontWeight: 500 }}>{discord.guildName ?? "your server"}</strong>
+                {discord.installedAt && <> since {formatDate(new Date(discord.installedAt))}</>}.
+                New posts in the forums below, and channel messages that get the reaction, come into the inbox.
+              </p>
+              {!integrationsEntitled && <PausedNote>nothing comes in from Discord</PausedNote>}
+              {isAdmin
+                ? <DiscordSettings initial={discord} />
+                : <p className="text-xs muted" style={{ margin: 0 }}>Only workspace admins can change this.</p>}
+            </>
+          ) : (
+            <>
+              {notice("discord")}
+              <p className="text-sm note">Bring ideas from your community server into the inbox.</p>
+              <ConnectNote name="Discord" provider="discord" canInstall={discordCanInstall} isAdmin={isAdmin} cloud={cloud} origin={origin} />
+              {isAdmin && discordCanInstall && integrationsEntitled && <div className="row gap-2"><ConnectDiscordButton /></div>}
+            </>
+          )}
+        </div>
+      </Card>
 
       {/* ─── HubSpot (CRM: accounts + ARR) ──────────────────── */}
       <Card>
