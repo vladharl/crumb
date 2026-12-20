@@ -23,6 +23,8 @@ export const AI_SOURCES = [
   { key: "intercom", label: "Intercom" },
   { key: "freshdesk", label: "Freshdesk" },
   { key: "freshchat", label: "Freshchat" },
+  { key: "github", label: "GitHub community" },
+  { key: "discord", label: "Discord" },
 ] as const;
 export type AiSourceKey = (typeof AI_SOURCES)[number]["key"];
 

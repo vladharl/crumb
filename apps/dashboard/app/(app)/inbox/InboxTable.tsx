@@ -2021,6 +2021,8 @@ const SOURCE_LABEL: Record<string, string> = {
   freshdesk: "Freshdesk",
   freshchat: "Freshchat",
   portal: "Portal",
+  github: "GitHub",
+  discord: "Discord",
 };
 const CONNECTOR_SOURCES = new Set(Object.keys(SOURCE_LABEL));
 

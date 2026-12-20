@@ -235,6 +235,21 @@ async function ghFetch(installationId: string, path: string, init?: RequestInit)
   });
 }
 
+// For callers outside this module (community ingest, status write-back).
+export const githubApi = ghFetch;
+
+export async function githubGraphql<T>(installationId: string, query: string, variables: Record<string, unknown>): Promise<T> {
+  const resp = await ghFetch(installationId, "/graphql", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ query, variables }),
+  });
+  if (!resp.ok) throw new Error(`github_graphql_failed: ${resp.status}`);
+  const data = (await resp.json()) as { data?: T; errors?: Array<{ message: string }> };
+  if (!data.data) throw new Error(`github_graphql_failed: ${data.errors?.[0]?.message ?? "no data"}`);
+  return data.data;
+}
+
 export type GithubRepo = { fullName: string };
 
 // Every repository the installation can reach, 100 (GitHub's maximum) a page.

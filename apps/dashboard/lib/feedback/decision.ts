@@ -71,6 +71,7 @@ export function modeForSource(source: CaptureSource): ExtractMode {
       return "call";
     case "intercom":
     case "freshchat":
+    case "discord":
       return "chat";
     default:
       return "ticket"; // zendesk | freshdesk (+ any future ticketing source)

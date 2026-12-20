@@ -16,7 +16,9 @@ export type CaptureSource =
   | "zendesk"
   | "intercom"
   | "freshdesk"
-  | "freshchat";
+  | "freshchat"
+  | "github"
+  | "discord";
 
 export type CaptureInput = {
   source: CaptureSource;

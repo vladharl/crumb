@@ -9,12 +9,14 @@ import { resolveSyncConfig } from "./ticket-sync-config";
 import { evidenceText, type Evidence } from "./ticket-evidence";
 import { originFromHeaders } from "./origin";
 import { log } from "./log";
+import { writeBackStatus } from "./integrations/github-ingest";
 
 // Crumb → tracker: move linked Linear and Jira tickets when a request's status
 // changes, and keep the evidence comment on each ticket current. Status push is
 // opt-in, evidence is on unless turned off (Settings, Integrations, Two-way sync), and both are
 // fire-and-forget: a tracker that is down never fails the Crumb write.
-// GitHub links are left alone (its issues have no workflow to map).
+// GitHub issues have no workflow to map: they get a status label and comment
+// instead, when community ingest write-back is on (writeBackGithub).
 
 type Ws = Pick<Workspace,
   | "id" | "ticketSync" | "linearAccessToken" | "linearRefreshToken" | "linearTokenExpiresAt"
@@ -47,6 +49,7 @@ const jiraProject = (key: string) => key.replace(/-\d+$/, "");
 export async function pushTicketStatus(workspaceId: string, itemId: string, status: string): Promise<void> {
   const ws = await loadWs(workspaceId);
   if (!ws) return;
+  await writeBackGithub(workspaceId, itemId, status);
   const cfg = resolveSyncConfig(ws.ticketSync);
   if (!cfg.pushStatus) return;
   const tickets = await db.select().from(itemTickets).where(eq(itemTickets.itemId, itemId));
@@ -67,6 +70,23 @@ export async function pushTicketStatus(workspaceId: string, itemId: string, stat
       }
     } catch (err) {
       await onError(ws, err, `push ${t.provider} ${t.ticketKey}`);
+    }
+  }
+}
+
+// GitHub issues and discussions a request came from (community ingest) get a
+// status label and comment, when the workspace turned write-back on.
+async function writeBackGithub(workspaceId: string, itemId: string, status: string): Promise<void> {
+  const [ws] = await db.select({
+    id: workspaces.id, name: workspaces.name, githubAppInstallId: workspaces.githubAppInstallId, githubIngest: workspaces.githubIngest,
+  }).from(workspaces).where(eq(workspaces.id, workspaceId)).limit(1);
+  if (!ws?.githubAppInstallId || !ws.githubIngest?.writeBack) return;
+  const tickets = await db.select().from(itemTickets).where(and(eq(itemTickets.itemId, itemId), eq(itemTickets.provider, "github")));
+  for (const t of tickets) {
+    try {
+      await writeBackStatus(ws, t, status);
+    } catch (err) {
+      log.warn("ticket sync: github write-back failed", { scope: "crumb/ticket-sync", workspaceId, key: t.ticketKey, err: String(err) });
     }
   }
 }

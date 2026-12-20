@@ -66,7 +66,7 @@ export default async function IdeaPage({ params, searchParams }: {
             <SignedInAs slug={ws.slug} name={me.name} />
           </>
         ) : (
-          <SignIn slug={ws.slug} next={`/${ws.slug}/ideas/${post.shortId}`} expired={searchParams.signin === "expired"} />
+          <SignIn slug={ws.slug} next={`/${ws.slug}/ideas/${post.shortId}`} expired={searchParams.signin === "expired"} github={!!process.env.GITHUB_APP_CLIENT_ID?.trim()} />
         )}
       </section>
       <style dangerouslySetInnerHTML={{ __html: PORTAL_CSS }} />

@@ -14,6 +14,8 @@ import { slackConfigured } from "@/lib/slack/install";
 import { linearConfigured } from "@/lib/integrations/linear";
 import { jiraConfigured, statusSyncReady as jiraStatusSyncReady } from "@/lib/integrations/jira";
 import { githubConfigured } from "@/lib/integrations/github";
+import { readGithubIngest } from "@/lib/integrations/github-ingest-config";
+import { GithubIngestCard } from "./GithubIngestCard";
 import { crmConfigured, getCrmAdapter } from "@/lib/integrations/crm";
 import { ConnectSlackButton, DisconnectSlackButton } from "./SlackActions";
 import { ConnectLinearButton, DisconnectLinearButton } from "./LinearActions";
@@ -459,6 +461,10 @@ export default async function IntegrationsPage({
           )}
         </div>
       </Card>
+
+      {githubInstalled && isAdmin && integrationsEntitled && (
+        <GithubIngestCard initial={readGithubIngest(ws.githubIngest)} account={ws.githubAppInstallAccount} />
+      )}
 
       {/* ─── HubSpot (CRM: accounts + ARR) ──────────────────── */}
       <Card>
