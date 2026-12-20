@@ -39,6 +39,11 @@ const INSIGHTS_SUBS = [
   { href: "/insights/portfolio",  label: "Portfolio" },
   { href: "/insights/decisions",  label: "Decision log" },
 ];
+// Signals' own pages: feedback analytics at volume.
+const SIGNALS_SUBS = [
+  { href: "/signals/releases", label: "Release compare" },
+];
+const onSignalsSub = (p: string) => SIGNALS_SUBS.some(s => p === s.href || p.startsWith(`${s.href}/`));
 const onSub = (p: string) => INSIGHTS_SUBS.some(s => p === s.href || p.startsWith(`${s.href}/`));
 
 // Destinations, grouped by the job they do. Wide screens list them in the
@@ -62,6 +67,8 @@ function navGroups(showAsk: boolean, portalHref: string | null): NavGroup[] {
     { title: "Learn", links: [
       { id: "insights", href: "/insights", label: "Insights", icon: Ic.chart,
         match: p => p === "/insights" || (p.startsWith("/insights/") && !onSub(p)), subs: INSIGHTS_SUBS },
+      { id: "signals", href: "/signals", label: "Signals", icon: Ic.pulse,
+        match: p => p === "/signals" || (p.startsWith("/signals/") && !onSignalsSub(p)), subs: SIGNALS_SUBS },
       // "Ask your feedback" (feature 5), on Cloud. Workspaces without the AI
       // plan see it too and land on its upgrade notice. Self-host hides it.
       ...(showAsk ? [{ id: "ask", href: "/ask", label: "Ask", icon: Ic.sparkle, match: (p: string) => p === "/ask" }] : []),

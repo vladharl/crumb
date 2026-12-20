@@ -309,6 +309,11 @@ export default async function IntegrationsPage({
       { name: "Freshdesk", href: "#freshdesk", state: state(feedbackOn.has("freshdesk") || feedbackOn.has("freshchat")) },
       { name: "Gong", href: "#gong", state: state(feedbackOn.has("gong")) },
     ] },
+    { id: "reviews", title: "Reviews", tint: "lilac", apps: [
+      { name: "App Store and TestFlight", href: "/settings/signals", state: "link" },
+      { name: "Google Play", href: "/settings/signals", state: "link" },
+      { name: "File upload", href: "/settings/signals", state: "link" },
+    ] },
     { id: "ship", title: "Ship", tint: "peach", apps: [
       { name: "Linear", href: "#linear", state: state(linearInstalled, "linear") },
       { name: "Jira", href: "#jira", state: state(jiraInstalled, "jira") },

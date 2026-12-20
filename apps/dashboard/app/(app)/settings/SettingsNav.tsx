@@ -42,6 +42,8 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
         { href: "/settings/webhooks", label: "Webhooks" },
         { href: "/settings/api-keys", label: "API keys" },
       ] },
+    { href: "/settings/signals", label: "Signal sources",
+      keywords: "app store google play testflight reviews ratings reddit x twitter discourse upload csv survey analytics" },
   ] },
   { title: "Requests", items: [
     { href: "/settings/fields",        label: "Fields", keywords: "custom fields properties" },
