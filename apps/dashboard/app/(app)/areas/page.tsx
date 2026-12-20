@@ -11,7 +11,7 @@ import { AreaDetail, VIEWS } from "./views";
 import { NestedView, OrgView, RadialView } from "./trees";
 import { MapControls } from "./MapControls";
 import { MapSetup } from "./MapSetup";
-import { PlaceButton } from "./PlaceButton";
+import { UnplacedBar } from "./UnplacedBar";
 import { DetailReveal } from "./DetailReveal";
 import { FlipStage } from "./MapMotion";
 import s from "./areas.module.css";
@@ -97,13 +97,7 @@ export default async function AreasPage({ searchParams }: { searchParams: Promis
         ) : null}
       />
       <MapControls state={state} statusCounts={tree.statusCounts} areaCount={areas.length} fields={filterFields} arrHidden={arrHidden} />
-      {unplaced > 0 && (
-        <div className={s.unplaced}>
-          <span className="text-sm">{unplaced} open request{unplaced === 1 ? " isn't" : "s aren't"} on the map.</span>
-          {canEdit && ai && <PlaceButton />}
-          <Link href="/inbox" className="text-sm">Place by hand</Link>
-        </div>
-      )}
+      {unplaced > 0 && <UnplacedBar count={unplaced} requests={tree.unplacedItems} ai={canEdit && ai} />}
       <div className={picked ? s.withDetail : undefined}>
         <div className={s.stage} key={view} data-view={view}>{themes.length ? <FlipStage>{body}</FlipStage> : <p className="muted">No requests on the map match these filters.</p>}</div>
         {picked && <DetailReveal id={picked.name}><AreaDetail area={picked} close={mapHref({ ...state, area: null })} filtered={narrowed} owners={canEdit ? members : undefined} /></DetailReveal>}

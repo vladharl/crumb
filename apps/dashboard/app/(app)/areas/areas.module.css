@@ -229,3 +229,6 @@ summary .outName::before { text-align: center; transform-origin: 50% 50%; }
   .zoomContent[data-glide], .coverBar > span, .treeNode, .orgCard { transition: none; }
   .treeNode:hover, .orgCard:hover { transform: none; }
 }
+/* What "Place with AI" did, on its own line under the bar's controls. */
+.placeNote { flex-basis: 100%; color: var(--ink); }
+.placeNote[data-error] { color: var(--err-text); }
