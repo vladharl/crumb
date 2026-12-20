@@ -143,7 +143,7 @@ done) | docker compose exec -T postgres psql -U crumb -d crumb -q
 If you already keep `local` storage on a mounted volume, set
 `CRUMB_STORAGE_PROVIDER=local` in `.env` instead, before upgrading.
 
-**Maintenance cron.** Eight internal endpoints do scheduled work. Each takes a
+**Maintenance cron.** Nine internal endpoints do scheduled work. Each takes a
 `POST` with `CRUMB_INTERNAL_SWEEP_SECRET` in the `X-Crumb-Sweep-Secret` header,
 and returns 503 until that secret is set. Cron doesn't load `.env`, so each line
 reads the secret from it (adjust the path if you cloned somewhere other than
@@ -169,6 +169,8 @@ reads the secret from it (adjust the path if you cloned somewhere other than
 5 * * * * curl -fsS -X POST -H "X-Crumb-Sweep-Secret: $(sed -n 's/^CRUMB_INTERNAL_SWEEP_SECRET=//p' $HOME/crumb/.env)" http://127.0.0.1:3000/api/v1/internal/dashboards
 # Every minute: send the next batch of each mass notice (Tell > Notices) under the workspace's per-minute rate; no-op when none is open
 * * * * * curl -fsS -X POST -H "X-Crumb-Sweep-Secret: $(sed -n 's/^CRUMB_INTERNAL_SWEEP_SECRET=//p' $HOME/crumb/.env)" http://127.0.0.1:3000/api/v1/internal/notices
+# Every 15 minutes, at :07: read linked Azure DevOps and ServiceNow tickets and move requests whose ticket changed state; no-op until one is connected
+7-59/15 * * * * curl -fsS -X POST -H "X-Crumb-Sweep-Secret: $(sed -n 's/^CRUMB_INTERNAL_SWEEP_SECRET=//p' $HOME/crumb/.env)" http://127.0.0.1:3000/api/v1/internal/tracker-sync
 # Hourly, at :30: email new admins whose workspace has gone quiet for 24 hours in its first 3 days (only lists who's due until CRUMB_CHECKIN_EMAILS=1)
 30 * * * * curl -fsS -X POST -H "X-Crumb-Sweep-Secret: $(sed -n 's/^CRUMB_INTERNAL_SWEEP_SECRET=//p' $HOME/crumb/.env)" http://127.0.0.1:3000/api/v1/internal/checkins
 ```

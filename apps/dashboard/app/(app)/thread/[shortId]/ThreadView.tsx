@@ -34,6 +34,7 @@ import { PortalPanel, type PortalPanelData } from "./PortalPanel";
 import type { ThreadPipeline } from "@/lib/pipeline-db";
 import type { ItemScore } from "@/lib/scoring-db";
 import { ScoreCard } from "./ScoreCard";
+import type { TicketProvider } from "@/lib/ticket-providers";
 
 const reEscape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -142,7 +143,7 @@ export type ThreadData = {
     body: string;
     type: string;
     status: string;
-    externalProvider: "linear" | "jira" | "github" | null;
+    externalProvider: TicketProvider | null;
     externalTicketId: string | null;
     externalTicketUrl: string | null;
     externalStatus: string | null;
@@ -198,6 +199,7 @@ export type ThreadData = {
     jiraInstalledAt: string | null;
     githubInstalledAt: string | null;
     integrationsAllowed: boolean;
+    trackers?: Array<"azure_devops" | "servicenow">;
   };
   aiTicketAvailable: boolean;
   aiReplyAvailable: boolean;

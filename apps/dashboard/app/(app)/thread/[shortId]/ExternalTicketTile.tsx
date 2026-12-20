@@ -11,6 +11,7 @@ import { gmailTime } from "@/lib/timefmt";
 import { externalStatusSetup, linkExistingTicket, unlinkExternalTicket } from "./actions";
 import { demoTicketApi } from "./demo-tickets";
 import { ExternalTicketModal } from "./ExternalTicketModal";
+import { PROVIDER_NAMES, type TicketProvider } from "@/lib/ticket-providers";
 
 // Single sidebar tile that handles all three states for the engineering
 // link, across all three providers. Derives state internally so we don't
@@ -43,9 +44,11 @@ export type ExternalTicketTileProps = {
     /** integrationsAllowed(): false on a Cloud plan without integrations,
      *  where a downgrade keeps trackers connected but creating tickets is off. */
     integrationsAllowed: boolean;
+    /** Azure DevOps and ServiceNow, when connected (lib/tracker-sync). */
+    trackers?: Array<"azure_devops" | "servicenow">;
   };
   item: {
-    externalProvider: "linear" | "jira" | "github" | null;
+    externalProvider: TicketProvider | null;
     externalTicketId: string | null;
     externalTicketUrl: string | null;
     externalStatus: string | null;
@@ -57,7 +60,7 @@ export type ExternalTicketTileProps = {
 /** One linked ticket, as the thread page loads it from item_tickets. */
 export type TicketView = {
   id: string;
-  provider: "linear" | "jira" | "github";
+  provider: TicketProvider;
   key: string;
   url: string | null;
   status: string | null;
@@ -67,17 +70,13 @@ export type TicketView = {
   syncedAt: string | null;
 };
 
-const PROVIDER_LABEL: Record<"linear" | "jira" | "github", string> = {
-  linear: "Linear",
-  jira: "Jira",
-  github: "GitHub",
-};
+const PROVIDER_LABEL = PROVIDER_NAMES;
 
 // What to do when `provider` can't push status updates here. On Cloud, Jira
 // registers a webhook per install, which reconnecting retries; the rest need
 // the deployment's own webhook secret, which only an admin can act on (and
 // only admins see the setup steps in Settings, Integrations).
-function syncFix(provider: "linear" | "jira" | "github", cloud: boolean, isAdmin: boolean): ReactNode {
+function syncFix(provider: TicketProvider, cloud: boolean, isAdmin: boolean): ReactNode {
   const settings = <Link href="/settings/integrations" style={{ color: "var(--ink)" }}>Settings, Integrations</Link>;
   if (provider === "jira" && cloud) return <>An admin can reconnect Jira in {settings} to set them up.</>;
   if (cloud) return <>This deployment hasn&apos;t configured its {PROVIDER_LABEL[provider]} webhook.</>;
@@ -109,7 +108,8 @@ export function ExternalTicketTile({
   const linearReady = !!workspace.linearInstalledAt;
   const jiraReady = !!workspace.jiraInstalledAt;
   const githubReady = !!workspace.githubInstalledAt;
-  const anyConnected = linearReady || jiraReady || githubReady;
+  const trackers = workspace.trackers ?? [];
+  const anyConnected = linearReady || jiraReady || githubReady || trackers.length > 0;
   const linked = tickets.length > 0;
 
   // Whether the linked tickets' tracker can push status updates here (the
@@ -131,9 +131,9 @@ export function ExternalTicketTile({
     linearReady ? "linear" : null,
     jiraReady ? "jira" : null,
     githubReady ? "github" : null,
-  ] as const).filter((p): p is "linear" | "jira" | "github" => p !== null);
-  const defaultProvider: "linear" | "jira" | "github" =
-    linearReady ? "linear" : jiraReady ? "jira" : "github";
+    ...trackers,
+  ] as const).filter((p): p is TicketProvider => p !== null);
+  const defaultProvider: TicketProvider = connectedProviders[0] ?? "linear";
 
   const modal = modalOpen !== null && (
     <ExternalTicketModal
@@ -313,7 +313,7 @@ export function ExternalTicketTile({
         <CardHead title="Engineering" />
         <div className="card-body col gap-2">
           <p className="text-sm muted" style={{ margin: 0, lineHeight: 1.55 }}>
-            Connect Linear, Jira, or GitHub.
+            Connect Linear, Jira, GitHub, Azure DevOps or ServiceNow.
           </p>
           <Link href="/settings/integrations" className="link-back" style={{ alignSelf: "flex-start" }}>
             Settings → Integrations →

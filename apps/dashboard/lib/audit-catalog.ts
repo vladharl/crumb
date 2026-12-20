@@ -25,6 +25,8 @@ export const AUDIT_ACTIONS = {
   "accounts.imported":       "Imported account data",
   "billing.connected":       "Connected Stripe for ARR",
   "billing.disconnected":    "Disconnected Stripe",
+  "tracker.connected":       "Connected a tracker",
+  "tracker.disconnected":    "Disconnected a tracker",
   "roadmap_link.created":    "Shared a private roadmap link",
   "roadmap_link.revoked":    "Revoked a private roadmap link",
   "data.exported":           "Exported data",

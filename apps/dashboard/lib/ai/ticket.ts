@@ -1,4 +1,5 @@
 import "server-only";
+import { PROVIDER_NAMES, type TicketProvider } from "@/lib/ticket-providers";
 import { isCloud } from "@/lib/tier";
 import { log } from "@/lib/log";
 import { formatArr } from "@/lib/priority";
@@ -24,7 +25,7 @@ export type TicketImpact = {
 };
 
 export type SuggestTicketInput = {
-  provider: "linear" | "jira" | "github";
+  provider: TicketProvider;
   item: { title: string; body: string; type: string };
   // Up to 10 recent ticket titles from the target — gives the model the
   // team's voice without paying for full bodies.
@@ -91,7 +92,7 @@ export async function suggestTicket(input: SuggestTicketInput): Promise<SuggestT
       ].filter(Boolean).join("\n")
     : "";
 
-  const providerLabel = input.provider === "linear" ? "Linear" : input.provider === "jira" ? "Jira" : "GitHub";
+  const providerLabel = PROVIDER_NAMES[input.provider];
 
   const prompt = `You draft engineering tickets for a vendor's ${providerLabel} workspace based on customer feedback received through Crumb.
 

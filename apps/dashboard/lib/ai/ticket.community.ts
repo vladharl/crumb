@@ -1,4 +1,5 @@
 import "server-only";
+import type { TicketProvider } from "@/lib/ticket-providers";
 
 // Community-edition stub for lib/ai/ticket.ts — aliased in when CRUMB_EDITION
 // != cloud so the aistack client never enters the bundle. Mirrors the self-host
@@ -16,7 +17,7 @@ export type TicketImpact = {
 };
 
 export type SuggestTicketInput = {
-  provider: "linear" | "jira" | "github";
+  provider: TicketProvider;
   item: { title: string; body: string; type: string };
   recentTickets: Array<{ identifier: string; title: string; stateName: string }>;
   repoContext?: {

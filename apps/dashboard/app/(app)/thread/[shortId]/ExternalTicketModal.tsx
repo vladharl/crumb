@@ -7,14 +7,11 @@ import { Dialog } from "@/components/Dialog";
 import { DRAFT_TIMEOUT_MS, settle } from "@/components/ReplyComposer";
 import { errorMessage } from "@/lib/action-error";
 import { createExternalTicket, listProviderTargets, suggestExternalTicket } from "./actions";
+import { PROVIDER_NAMES, TARGET_NAMES, type TicketProvider } from "@/lib/ticket-providers";
 
-type Provider = "linear" | "jira" | "github";
+type Provider = TicketProvider;
 
-const PROVIDER_LABEL: Record<Provider, string> = {
-  linear: "Linear",
-  jira: "Jira",
-  github: "GitHub",
-};
+const PROVIDER_LABEL = PROVIDER_NAMES;
 
 // How long the modal waits on a tracker's targets before it stops spinning and
 // says so: they list in a second or two. (An AI draft gets DRAFT_TIMEOUT_MS.)
@@ -334,7 +331,7 @@ export function ExternalTicketModal({
 
         <div className="col gap-1">
           <label className="eyebrow" htmlFor="ext-target">
-            {provider === "linear" ? "Team" : provider === "jira" ? "Project" : "Repository"}
+            {TARGET_NAMES[provider]}
           </label>
           {targetsLoading ? (
             <span className="text-sm muted">Loading targets…</span>
@@ -347,7 +344,7 @@ export function ExternalTicketModal({
             </div>
           ) : (
             <Dropdown
-              ariaLabel={provider === "linear" ? "Team" : provider === "jira" ? "Project" : "Repository"}
+              ariaLabel={TARGET_NAMES[provider]}
               value={target}
               onChange={setTarget}
               disabled={pending}

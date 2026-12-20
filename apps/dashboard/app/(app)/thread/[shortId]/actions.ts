@@ -19,6 +19,11 @@ import * as Jira from "@/lib/integrations/jira";
 import * as Github from "@/lib/integrations/github";
 import { linkTicket, listTickets, unlinkTicket, type TicketInput } from "@/lib/item-tickets";
 import { parseTicketRef } from "@/lib/ticket-ref";
+import type { TicketProvider } from "@/lib/ticket-providers";
+import {
+  isTracker, createTrackerTicket, fetchTrackerRef, trackerTargets, recentTrackerTickets, setTrackerDefault,
+} from "@/lib/tracker-sync";
+import { TrackerAuthError } from "@/lib/integrations/trackers";
 import { refreshEvidence } from "@/lib/ticket-sync";
 import { suggestTicket, ticketSuggestionConfigured, TICKET_MODEL } from "@/lib/ai/ticket";
 import { IntegrationAuthError, clearProviderInstall } from "@/lib/integrations/revoke";
@@ -36,6 +41,8 @@ import { setItemQueue } from "@/lib/routing-db";
 // error. Returns null for any other error so the caller's normal handling
 // runs. (Jira also self-clears in its refresh path; clearing again is a no-op.)
 async function handleRevoke(err: unknown, workspaceId: string): Promise<{ ok: false; error: string } | null> {
+  // Azure DevOps and ServiceNow mark their own connection broken (lib/tracker-sync).
+  if (err instanceof TrackerAuthError) return { ok: false, error: `${err.tracker}_revoked` };
   if (err instanceof IntegrationAuthError) {
     await clearProviderInstall(workspaceId, err.provider);
     return { ok: false, error: `${err.provider}_revoked` };
@@ -151,7 +158,7 @@ export async function updateType(
 
 // ─── external ticket linking ─────────────────────────────────
 
-type Provider = "linear" | "jira" | "github";
+type Provider = TicketProvider;
 
 export type CreateExternalTicketInput = {
   itemShortId: string;
@@ -205,8 +212,13 @@ export async function createExternalTicket(input: CreateExternalTicketInput): Pr
   // id is the key people see (ENG-42); uid the tracker's own id, which the
   // status webhooks match on so a moved or renamed issue keeps syncing.
   let ticket: { id: string; uid: string; url: string; status: string };
+  let trackerTicket: TicketInput | null = null;
   try {
-    if (input.provider === "linear") {
+    if (isTracker(input.provider)) {
+      trackerTicket = await createTrackerTicket(workspace.id, workspace.trackers, input.provider, input.target, title, description);
+      if (!trackerTicket) return { ok: false, error: `${input.provider}_not_connected` };
+      ticket = { id: trackerTicket.key, uid: trackerTicket.uid ?? "", url: trackerTicket.url ?? "", status: trackerTicket.status ?? "" };
+    } else if (input.provider === "linear") {
       const token = workspace.linearAccessToken;
       if (!token) return { ok: false, error: "linear_not_connected" };
       const teamId = input.target ?? workspace.linearTeamId;
@@ -242,7 +254,7 @@ export async function createExternalTicket(input: CreateExternalTicketInput): Pr
   }
 
   // An item can hold many tickets; the same ticket twice is a double submit.
-  if (!(await linkTicket(workspace.id, row.id, { provider: input.provider, key: ticket.id, uid: ticket.uid, url: ticket.url, status: ticket.status }))) {
+  if (!(await linkTicket(workspace.id, row.id, trackerTicket ?? { provider: input.provider, key: ticket.id, uid: ticket.uid, url: ticket.url, status: ticket.status }))) {
     return { ok: false, error: "already_linked" };
   }
   void refreshEvidence(workspace.id, [row.id]).catch(() => {});
@@ -299,11 +311,23 @@ export async function linkExistingTicket(itemShortId: string, ref: string): Prom
   const { workspace, user } = await getActiveSession();
   if (user.role !== "admin" && user.role !== "pm") return { ok: false, error: "forbidden" };
   if (!integrationsAllowed(workspace)) return { ok: false, error: "plan_required" };
-  const parsed = parseTicketRef(ref, {
+  // Azure DevOps or ServiceNow first: their links and keys never look like
+  // the others' (AB#12, INC0010001).
+  let tracked: TicketInput | "not_found" | null;
+  try {
+    tracked = await fetchTrackerRef(workspace.id, workspace.trackers, ref);
+  } catch (err) {
+    const rv = await handleRevoke(err, workspace.id);
+    if (rv) return rv;
+    log.error("tracker fetch failed", { scope: "crumb/trackers", err });
+    return { ok: false, error: "provider_fetch_failed" };
+  }
+  if (tracked === "not_found") return { ok: false, error: "ticket_not_found" };
+  const parsed = tracked ? null : parseTicketRef(ref, {
     linear: !!workspace.linearAccessToken,
     jira: !!workspace.jiraAccessToken,
   });
-  if (!parsed) return { ok: false, error: "ticket_ref_invalid" };
+  if (!tracked && !parsed) return { ok: false, error: "ticket_ref_invalid" };
 
   const [row] = await db
     .select({ id: items.id, shortId: items.shortId, title: items.title, type: items.type })
@@ -312,8 +336,8 @@ export async function linkExistingTicket(itemShortId: string, ref: string): Prom
     .limit(1);
   if (!row) return { ok: false, error: "not_found" };
 
-  let t: TicketInput | null = null;
-  try {
+  let t: TicketInput | null = tracked;
+  if (parsed) try {
     if (parsed.provider === "linear") {
       const token = await Linear.liveToken(workspace);
       if (!token) return { ok: false, error: "linear_not_connected" };
@@ -338,7 +362,7 @@ export async function linkExistingTicket(itemShortId: string, ref: string): Prom
   } catch (err) {
     const rv = await handleRevoke(err, workspace.id);
     if (rv) return rv;
-    log.error(`${parsed.provider} fetch issue failed`, { scope: `crumb/${parsed.provider}`, err });
+    log.error(`${parsed!.provider} fetch issue failed`, { scope: `crumb/${parsed.provider}`, err });
     return { ok: false, error: "provider_fetch_failed" };
   }
   if (!t) return { ok: false, error: "ticket_not_found" };
@@ -364,7 +388,9 @@ export async function linkExistingTicket(itemShortId: string, ref: string): Prom
 // workspaceIntegrations and save the round trip.
 export async function externalStatusSetup(provider: Provider): Promise<{ setUp: boolean; cloud: boolean }> {
   const { workspace } = await getActiveSession();
-  const setUp = provider === "linear" ? !!Linear.LINEAR_WEBHOOK_SECRET()
+  // Azure DevOps and ServiceNow are polled every 15 minutes: nothing to set up.
+  const setUp = isTracker(provider) ? true
+    : provider === "linear" ? !!Linear.LINEAR_WEBHOOK_SECRET()
     : provider === "github" ? !!Github.GITHUB_WEBHOOK_SECRET()
     : provider === "jira" && Jira.statusSyncReady(workspace);
   return { setUp, cloud: isCloud() };
@@ -381,6 +407,18 @@ export async function listProviderTargets(provider: Provider): Promise<
   if (user.role !== "admin" && user.role !== "pm") return { ok: false, error: "forbidden" };
   // Checked here too so the modal says why as soon as it opens.
   if (!integrationsAllowed(workspace)) return { ok: false, error: "plan_required" };
+
+  if (isTracker(provider)) {
+    try {
+      const r = await trackerTargets(workspace.id, workspace.trackers, provider);
+      return r ? { ok: true, ...r } : { ok: false, error: `${provider}_not_connected` };
+    } catch (err) {
+      const rv = await handleRevoke(err, workspace.id);
+      if (rv) return rv;
+      log.error("tracker list targets failed", { scope: "crumb/trackers", err });
+      return { ok: false, error: "provider_list_failed" };
+    }
+  }
 
   if (provider === "linear") {
     const token = workspace.linearAccessToken;
@@ -454,6 +492,7 @@ async function recentTickets(
   target: string,
 ): Promise<Array<{ identifier: string; title: string; stateName: string }>> {
   try {
+    if (isTracker(provider)) return (await recentTrackerTickets(workspace.trackers, provider, target)).slice(0, 10);
     if (provider === "linear") return await Linear.listRecentIssues((await Linear.liveToken(workspace))!, target, 10);
     if (provider === "jira") return await Jira.listRecentIssues(workspace, target, 10);
     return await Github.listRecentIssues(workspace.githubAppInstallId!, target, 10);
@@ -492,6 +531,8 @@ export async function suggestExternalTicket(
     linear: { connected: !!workspace.linearAccessToken, target: target ?? workspace.linearTeamId, missing: "no_team" },
     jira: { connected: !!workspace.jiraAccessToken, target: target ?? workspace.jiraDefaultProjectKey, missing: "no_project" },
     github: { connected: !!workspace.githubAppInstallId, target: target ?? workspace.githubDefaultRepo, missing: "no_repo" },
+    azure_devops: { connected: !!workspace.trackers?.azureDevops, target: target ?? workspace.trackers?.azureDevops?.project ?? null, missing: "no_project" },
+    servicenow: { connected: !!workspace.trackers?.servicenow, target: target ?? workspace.trackers?.servicenow?.table ?? null, missing: "no_project" },
   }[provider];
   if (!conn) return { ok: false, error: "provider_not_supported" };
   if (!conn.connected) return { ok: false, error: `${provider}_not_connected` };
@@ -581,6 +622,12 @@ export async function suggestExternalTicket(
 export async function updateProviderDefault(provider: Provider, target: string): Promise<{ ok: true } | { ok: false; error: string }> {
   const { workspace, user } = await getActiveSession();
   if (user.role !== "admin") return { ok: false, error: "forbidden" };
+
+  if (isTracker(provider)) {
+    const r = await setTrackerDefault(workspace.id, workspace.trackers, provider, target);
+    if (r.ok) revalidatePath("/settings/integrations");
+    return r;
+  }
 
   if (provider === "linear") {
     if (!workspace.linearAccessToken) return { ok: false, error: "linear_not_connected" };

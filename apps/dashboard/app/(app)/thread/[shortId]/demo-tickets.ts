@@ -3,8 +3,9 @@
 // an "AI" draft written ahead of time, and a ticket that exists only in this
 // page. Nothing leaves the browser and nothing is saved.
 import type { CreateExternalTicketInput, CreateExternalTicketResult, SuggestExternalTicketResult } from "./actions";
+import type { TicketProvider } from "@/lib/ticket-providers";
 
-type Provider = "linear" | "jira" | "github";
+type Provider = TicketProvider;
 
 const PRODUCTS: Array<[key: RegExp, jira: string, repo: string, label: string]> = [
   [/mail|send|email/i, "GMAIL", "googol/mail-web", "Googol Mail"],

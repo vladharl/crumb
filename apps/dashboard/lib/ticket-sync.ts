@@ -10,6 +10,7 @@ import { evidenceText, type Evidence } from "./ticket-evidence";
 import { originFromHeaders } from "./origin";
 import { log } from "./log";
 import { writeBackStatus } from "./integrations/github-ingest";
+import { TRACKERS, isTracker, pushTrackerStatus, upsertTrackerEvidence } from "./tracker-sync";
 
 // Crumb → tracker: move linked Linear and Jira tickets when a request's status
 // changes, and keep the evidence comment on each ticket current. Status push is
@@ -20,7 +21,7 @@ import { writeBackStatus } from "./integrations/github-ingest";
 
 type Ws = Pick<Workspace,
   | "id" | "ticketSync" | "linearAccessToken" | "linearRefreshToken" | "linearTokenExpiresAt"
-  | "jiraAccessToken" | "jiraRefreshToken" | "jiraTokenExpiresAt" | "jiraSiteUrl">;
+  | "jiraAccessToken" | "jiraRefreshToken" | "jiraTokenExpiresAt" | "jiraSiteUrl" | "trackers">;
 
 async function loadWs(workspaceId: string): Promise<Ws | null> {
   const [ws] = await db.select({
@@ -29,6 +30,7 @@ async function loadWs(workspaceId: string): Promise<Ws | null> {
     linearTokenExpiresAt: workspaces.linearTokenExpiresAt,
     jiraAccessToken: workspaces.jiraAccessToken, jiraRefreshToken: workspaces.jiraRefreshToken,
     jiraTokenExpiresAt: workspaces.jiraTokenExpiresAt, jiraSiteUrl: workspaces.jiraSiteUrl,
+    trackers: workspaces.trackers,
   }).from(workspaces).where(eq(workspaces.id, workspaceId)).limit(1);
   return ws ?? null;
 }
@@ -52,6 +54,7 @@ export async function pushTicketStatus(workspaceId: string, itemId: string, stat
   await writeBackGithub(workspaceId, itemId, status);
   const cfg = resolveSyncConfig(ws.ticketSync);
   if (!cfg.pushStatus) return;
+  if (ws.trackers) await pushTrackerStatus(ws.id, ws.trackers, itemId, status);
   const tickets = await db.select().from(itemTickets).where(eq(itemTickets.itemId, itemId));
   for (const t of tickets) {
     try {
@@ -132,7 +135,7 @@ export async function refreshEvidence(workspaceId: string, itemIds: string[]): P
   const cfg = resolveSyncConfig(ws.ticketSync);
   if (!cfg.evidence.enabled || cfg.evidence.fields.length === 0) return 0;
   const rows = await db.select().from(itemTickets)
-    .where(and(eq(itemTickets.workspaceId, workspaceId), inArray(itemTickets.itemId, itemIds), inArray(itemTickets.provider, ["linear", "jira"])));
+    .where(and(eq(itemTickets.workspaceId, workspaceId), inArray(itemTickets.itemId, itemIds), inArray(itemTickets.provider, ["linear", "jira", ...TRACKERS])));
   // One comment per ticket, however many requests link to it.
   const tickets = new Map<string, typeof rows>();
   for (const r of rows) {
@@ -148,7 +151,11 @@ export async function refreshEvidence(workspaceId: string, itemIds: string[]): P
       const commentId = group.find(g => g.evidenceCommentId)?.evidenceCommentId ?? null;
       if (commentId && group.every(g => g.evidenceHash === hash)) continue;
       let id: string;
-      if (t.provider === "linear") {
+      if (isTracker(t.provider)) {
+        const got = await upsertTrackerEvidence(ws.trackers, t, commentId, text);
+        if (!got) continue;
+        id = got;
+      } else if (t.provider === "linear") {
         const token = await Linear.liveToken(ws);
         if (!token) continue;
         id = await Linear.upsertComment(token, t.ticketUid ?? t.ticketKey, commentId, text);
