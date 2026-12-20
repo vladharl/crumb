@@ -45,7 +45,7 @@ export default async function InstallPage() {
           <WidgetStatus initial={workspace.widgetFirstPingAt?.toISOString() ?? null} />
 
           <p className="text-sm muted note">
-            Sign the token with HS256: <span className="mono">iss</span> is your workspace slug (<span className="mono">{workspace.slug}</span>), <span className="mono">sub</span> the customer&apos;s email, <span className="mono">account_name</span> their company, and <span className="mono">exp</span> about an hour out.
+            Sign the token with HS256: <span className="mono">iss</span> is your workspace slug (<span className="mono">{workspace.slug}</span>), <span className="mono">sub</span> the customer&apos;s email, <span className="mono">account_name</span> their company, and <span className="mono">exp</span> about an hour out. Add <span className="mono">arr</span>, what that company pays you a year in dollars, to fill its ARR.
           </p>
           <SigningExamples examples={s.signing} />
 

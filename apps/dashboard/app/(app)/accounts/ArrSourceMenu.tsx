@@ -9,6 +9,7 @@ const SOURCES = [
   { value: "/settings/integrations#stripe", label: "Stripe" },
   { value: "/settings/integrations#hubspot", label: "HubSpot" },
   { value: "/settings/integrations#salesforce", label: "Salesforce" },
+  { value: "/settings/install", label: "Your app's sign-in token" },
   { value: "/accounts/import", label: "Spreadsheet" },
 ];
 
