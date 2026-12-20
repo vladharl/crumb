@@ -1,0 +1,14 @@
+.crumb-list { list-style: none; margin: 0; padding: 0; }
+.crumb-row { display: flex; align-items: flex-start; gap: 0.75rem; padding: 0.625rem 0; border-top: 1px solid #e5e5e5; }
+.crumb-row:first-child { border-top: 0; }
+.crumb-main { flex: 1; min-width: 0; }
+.crumb-title { font-weight: 600; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crumb-meta { font-size: 0.75rem; color: #5c5c5c; display: flex; flex-wrap: wrap; gap: 0.375rem; margin-top: 0.125rem; }
+.crumb-id { font-family: ui-monospace, Menlo, monospace; }
+.crumb-tag { background: #e7eeff; color: #1e44d8; border-radius: 999px; padding: 0 0.5rem; }
+.crumb-status { flex-shrink: 0; font-size: 0.75rem; font-weight: 600; border-radius: 999px; padding: 0.125rem 0.625rem; }
+.crumb-green { background: #e5f5ec; color: #245c3d; }
+.crumb-blue { background: #e7eeff; color: #1e44d8; }
+.crumb-gray { background: #f2f1ec; color: #5c5c5c; }
+.crumb-amber { background: #fff6d6; color: #6e5410; }
+.crumb-form lightning-input, .crumb-form lightning-textarea, .crumb-form lightning-combobox { display: block; margin-top: 0.5rem; }

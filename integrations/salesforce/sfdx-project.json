@@ -1,0 +1,7 @@
+{
+  "packageDirectories": [{ "path": "force-app", "default": true, "package": "Crumb", "versionName": "Spring 2027", "versionNumber": "1.0.0.NEXT" }],
+  "name": "crumb-salesforce",
+  "namespace": "",
+  "sfdcLoginUrl": "https://login.salesforce.com",
+  "sourceApiVersion": "59.0"
+}

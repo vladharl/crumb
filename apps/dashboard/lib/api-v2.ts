@@ -30,6 +30,8 @@ export const V2_ROUTES: V2Route[] = [
   { method: "POST",  path: "/items/{short_id}/replies", tool: "reply_to_item",      from: "body",  summary: "Reply to a request, or add a team note", status: 201 },
   { method: "GET",   path: "/roadmap",                  tool: "list_roadmap",       from: "query", summary: "List the roadmap" },
   { method: "GET",   path: "/accounts",                 tool: "list_accounts",      from: "query", summary: "List customer accounts" },
+  { method: "GET",   path: "/salesforce/requests",      tool: "salesforce_record_requests", from: "query", summary: "Requests behind a Salesforce Account or Opportunity" },
+  { method: "POST",  path: "/salesforce/feedback",      tool: "salesforce_log_feedback",    from: "body",  summary: "Log a request from a Salesforce record", status: 201 },
 ];
 
 /** The route for a method and path segments, and the short id it names. */
