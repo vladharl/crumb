@@ -4,13 +4,14 @@ import { isNotNull, or } from "drizzle-orm";
 import { db, workspaces } from "@crumb/db";
 import type { CrmProvider } from "@/lib/integrations/crm";
 import { syncCrmAccounts, type SyncResult } from "@/lib/integrations/crm/sync";
+import { syncStripeArr, type BillingSyncResult } from "@/lib/integrations/billing/sync";
 import { log } from "@/lib/log";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 // Operator-facing CRM refresh (feature 1). Pulls accounts + ARR for every
-// workspace with a connected CRM. Shares the CRUMB_INTERNAL_SWEEP_SECRET auth
+// workspace with a connected CRM, and ARR from each connected Stripe. Shares the CRUMB_INTERNAL_SWEEP_SECRET auth
 // with the replay-sweep cron — no vendor-user context for a cron job.
 //
 //   curl -X POST -H "X-Crumb-Sweep-Secret: $CRUMB_INTERNAL_SWEEP_SECRET" \
@@ -45,12 +46,26 @@ export async function POST(req: Request) {
   const rows = await db
     .select()
     .from(workspaces)
-    .where(or(isNotNull(workspaces.hubspotAccessToken), isNotNull(workspaces.salesforceAccessToken)));
+    .where(or(
+      isNotNull(workspaces.hubspotAccessToken),
+      isNotNull(workspaces.salesforceAccessToken),
+      isNotNull(workspaces.billingStripeKey),
+    ));
 
   const results: Array<{ workspace: string; provider: CrmProvider } & SyncResult> = [];
+  const billing: Array<{ workspace: string } & BillingSyncResult> = [];
   for (const ws of rows) {
     if (ws.hubspotAccessToken) results.push({ workspace: ws.slug, provider: "hubspot", ...(await syncCrmAccounts(ws, "hubspot")) });
     if (ws.salesforceAccessToken) results.push({ workspace: ws.slug, provider: "salesforce", ...(await syncCrmAccounts(ws, "salesforce")) });
+    // After the CRM, so a CRM that fills ARR first keeps it.
+    if (ws.billingStripeKey) billing.push({ workspace: ws.slug, ...(await syncStripeArr(ws)) });
+  }
+  const billingFailed = billing.filter((b) => !b.ok && b.error !== "plan_required");
+  if (billingFailed.length) {
+    log.warn("crm-sync cron: some Stripe syncs didn't complete", {
+      scope: "crumb/stripe",
+      failed: billingFailed.map((b) => ({ workspace: b.workspace, error: b.ok ? null : b.error })),
+    });
   }
 
   const upserted = results.reduce((n, r) => n + r.upserted, 0);
@@ -63,5 +78,5 @@ export async function POST(req: Request) {
     });
   }
   log.info("crm-sync cron ran", { scope: "crumb/crm", workspaces: rows.length, upserted, failed: failed.length, paused });
-  return NextResponse.json({ workspaces: rows.length, upserted, failed: failed.length, paused, results });
+  return NextResponse.json({ workspaces: rows.length, upserted, failed: failed.length, paused, results, billing });
 }

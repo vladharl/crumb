@@ -185,6 +185,14 @@ export const workspaces = pgTable("workspaces", {
   salesforceInstalledAt:    timestamp("salesforce_installed_at", { withTimezone: true }),
   // The Account field ARR syncs from; same rules as hubspot_arr_field.
   salesforceArrField:       text("salesforce_arr_field"),
+
+  // ── The workspace's own Stripe, for ARR (lib/integrations/billing) ──
+  // Not Crumb's billing (stripe_customer_id below). A pasted read-only key
+  // (rk_… or sk_…) to the workspace's Stripe account, sealed at rest. ARR
+  // comes from its active subscriptions.
+  billingStripeKey:         text("billing_stripe_key"),
+  billingStripeConnectedAt: timestamp("billing_stripe_connected_at", { withTimezone: true }),
+  billingStripeSyncedAt:    timestamp("billing_stripe_synced_at", { withTimezone: true }),
   // Two-way Salesforce settings (renewal field, mapped account fields,
   // write-back). Shape and defaults live in lib/integrations/crm/config.ts;
   // null means every default.
@@ -385,8 +393,10 @@ export const accounts = pgTable("accounts", {
   arrCents: bigint("arr_cents", { mode: "number" }).notNull().default(0),
   // Where arrCents came from. "manual" (a PM typed it) is never overwritten by
   // a CRM sync unless the workspace opts into letting the CRM win; "crm" rows
-  // are kept fresh on each sync. Surfaced in the UI as a "from HubSpot" badge.
-  arrSource: varchar("arr_source", { length: 16 }).notNull().default("manual"), // manual | crm
+  // are kept fresh on each sync. Billing and identity sources rank below both
+  // (lib/arr-sources.ts): stripe, then the widget token, then intercom. Shown
+  // as "from Stripe" and the like beside the ARR pill.
+  arrSource: varchar("arr_source", { length: 16 }).notNull().default("manual"), // manual | crm | stripe | token | intercom
   // Last account digest sent to this account's people (workspaces.accountDigest).
   digestSentAt: timestamp("digest_sent_at", { withTimezone: true }),
   // CRM linkage (feature 1). Set when an account is matched to / created from a
@@ -523,6 +533,32 @@ export const crmOpportunities = pgTable("crm_opportunities", {
   uniqExt: unique("crm_opportunities_ext_uniq").on(t.workspaceId, t.provider, t.externalId),
   byAccount: index("crm_opportunities_account_idx").on(t.accountId),
 }));
+
+// ─── billing customers (ARR from a billing system) ───────────
+// One row per customer in the workspace's billing system (Stripe) with an
+// active subscription. arr_cents is that customer's annualized recurring
+// revenue. account_id is the Crumb account it counts toward: matched by email,
+// email domain or name (match), or linked by hand (match = 'manual'). Null
+// while unmatched; ignored rows stay out of the "Not matched" list.
+export const billingCustomers = pgTable("billing_customers", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  provider: varchar("provider", { length: 16 }).notNull(), // stripe
+  externalId: text("external_id").notNull(),
+  name: text("name"),
+  email: text("email"),
+  arrCents: bigint("arr_cents", { mode: "number" }).notNull().default(0),
+  currency: varchar("currency", { length: 3 }),
+  accountId: uuid("account_id").references(() => accounts.id, { onDelete: "set null" }),
+  match: varchar("match", { length: 8 }), // email | domain | name | manual
+  ignored: boolean("ignored").notNull().default(false),
+  syncedAt: timestamp("synced_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  uniqExt: unique("billing_customers_ext_uniq").on(t.workspaceId, t.provider, t.externalId),
+  byAccount: index("billing_customers_account_idx").on(t.accountId),
+}));
+
+export type BillingCustomer = typeof billingCustomers.$inferSelect;
 
 // Which deals a request matters to. A link is made by a teammate, or by the
 // Salesforce app when feedback is logged from an Opportunity record.

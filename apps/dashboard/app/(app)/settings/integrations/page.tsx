@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { headers } from "next/headers";
 import { and, eq, isNotNull, sql } from "drizzle-orm";
-import { db, accounts } from "@crumb/db";
+import { db, accounts, billingCustomers } from "@crumb/db";
 import { Card, CardHead, Pill } from "@crumb/ui";
 import { getActiveSession } from "@/lib/server";
 import { isCloud } from "@/lib/tier";
@@ -48,6 +48,9 @@ import { can } from "@/lib/permissions";
 import { formatArr } from "@/lib/priority";
 import { HIDDEN_ARR } from "@/lib/arr-mask";
 import { resolveSyncConfig } from "@/lib/ticket-sync-config";
+import { open as openSealed } from "@/lib/crypto-at-rest";
+import { describeKey } from "@/lib/integrations/billing/stripe";
+import { StripeConnectForm, StripeSyncButton, DisconnectStripeButton, StripeUnmatched } from "./StripeCard";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Integrations · Settings" };
@@ -252,6 +255,9 @@ export default async function IntegrationsPage({
   const salesforceBanner = bannerFor(CRM_BANNER, searchParams.salesforce, "Salesforce", cloud);
   const salesforceTwoWay = salesforceInstalled ? await loadSalesforceTwoWay(ws.id) : null;
   const showArr = can(await getPerms(), "arr.view");
+  const stripe = ws.billingStripeKey ? await stripeCardData(ws.id) : null;
+  let stripeKeyLabel = "key";
+  try { if (ws.billingStripeKey) stripeKeyLabel = describeKey(openSealed(ws.billingStripeKey)); } catch { /* unreadable key: the sync says so */ }
 
   // Inbound feedback connectors (Autopilot). Creds-gated like the rest; the AI
   // new-and-relevant filter additionally needs the "ai" feature (Cloud). On a
@@ -511,7 +517,7 @@ export default async function IntegrationsPage({
       </Card>
 
       {/* ─── HubSpot (CRM: accounts + ARR) ──────────────────── */}
-      <Card>
+      <Card id="hubspot">
         <CardHead
           title="HubSpot"
           after={
@@ -559,7 +565,7 @@ export default async function IntegrationsPage({
       </Card>
 
       {/* ─── Salesforce (CRM: accounts + ARR) ───────────────── */}
-      <Card>
+      <Card id="salesforce">
         <CardHead
           title="Salesforce"
           after={
@@ -616,6 +622,42 @@ export default async function IntegrationsPage({
               <div className="row gap-2">
                 {isAdmin && salesforceCanInstall && integrationsEntitled ? <ConnectSalesforceButton /> : null}
               </div>
+            </>
+          )}
+        </div>
+      </Card>
+
+      {/* ─── Stripe (billing: ARR from active subscriptions) ──── */}
+      <Card id="stripe">
+        <CardHead title="Stripe" after={connectionPill(!!stripe, true, !integrationsEntitled)} />
+        <div className="card-body col gap-3">
+          {stripe ? (
+            <>
+              <p className="text-sm note">
+                Connected with a {stripeKeyLabel}.{" "}
+                {stripe.customers > 0
+                  ? <>{stripe.customers} paying {stripe.customers === 1 ? "customer" : "customers"}, {stripe.matched} matched to accounts{showArr ? <> · {formatArr(stripe.matchedCents, " ARR")}</> : null}.</>
+                  : ws.billingStripeSyncedAt ? "No active subscriptions yet." : "First sync running."}
+                {ws.billingStripeSyncedAt && <> Last synced {fmtSync(ws.billingStripeSyncedAt)}.</>}
+              </p>
+              <div className="row gap-3 center" style={{ flexWrap: "wrap" }}>
+                {(isAdmin || user.role === "pm") && <StripeSyncButton />}
+                {isAdmin
+                  ? <DisconnectStripeButton />
+                  : <span className="text-xs muted">Only workspace admins can disconnect.</span>}
+              </div>
+              <StripeUnmatched
+                customers={stripe.unmatched.map((c) => ({ id: c.id, name: c.name, email: c.email, arr: showArr ? formatArr(c.arrCents, "", "$0") : HIDDEN_ARR }))}
+                accounts={stripe.accounts}
+                canEdit={(isAdmin || user.role === "pm") && integrationsEntitled}
+              />
+            </>
+          ) : (
+            <>
+              <p className="text-sm muted note">Read-only. Fills ARR from active subscriptions.</p>
+              {isAdmin && integrationsEntitled
+                ? <StripeConnectForm />
+                : !isAdmin ? <p className="text-xs muted note">Ask a workspace admin to connect Stripe.</p> : null}
             </>
           )}
         </div>
@@ -776,5 +818,35 @@ async function loadSalesforceTwoWay(workspaceId: string): Promise<{
     },
     accountFields: (await listFields(workspaceId, "account")).map(f => ({ id: f.id, label: f.label })),
     packageFound: wb === "ok" ? true : wb === "no_package" ? false : null,
+  };
+}
+
+// The Stripe card's numbers: paying customers, how many Crumb placed, their
+// ARR, and the ones it couldn't place (largest first).
+async function stripeCardData(workspaceId: string) {
+  const where = and(eq(billingCustomers.workspaceId, workspaceId), eq(billingCustomers.provider, "stripe"), sql`${billingCustomers.arrCents} > 0`);
+  const [totals] = await db
+    .select({
+      customers: sql<number>`COUNT(*)::int`,
+      matched: sql<number>`COUNT(${billingCustomers.accountId})::int`,
+      matchedCents: sql<string>`COALESCE(SUM(${billingCustomers.arrCents}) FILTER (WHERE ${billingCustomers.accountId} IS NOT NULL), 0)`,
+    })
+    .from(billingCustomers)
+    .where(where);
+  const unmatched = await db
+    .select({ id: billingCustomers.id, name: billingCustomers.name, email: billingCustomers.email, arrCents: billingCustomers.arrCents })
+    .from(billingCustomers)
+    .where(and(where, sql`${billingCustomers.accountId} IS NULL`, eq(billingCustomers.ignored, false)))
+    .orderBy(sql`${billingCustomers.arrCents} DESC`)
+    .limit(50);
+  const accountRows = unmatched.length
+    ? await db.select({ id: accounts.id, name: accounts.name }).from(accounts).where(eq(accounts.workspaceId, workspaceId)).orderBy(accounts.name)
+    : [];
+  return {
+    customers: totals?.customers ?? 0,
+    matched: totals?.matched ?? 0,
+    matchedCents: Number(totals?.matchedCents ?? 0),
+    unmatched: unmatched.map((u) => ({ ...u, arrCents: Number(u.arrCents) })),
+    accounts: accountRows,
   };
 }

@@ -11,6 +11,7 @@ import { AccountArrEdit } from "./AccountArrEdit";
 import { getPerms } from "@/lib/permissions-server";
 import { can } from "@/lib/permissions";
 import { maskOne } from "@/lib/arr-mask";
+import { arrSourceLabel } from "@/lib/arr-sources";
 
 async function loadHero(workspaceId: string, accountId: string) {
   const [account] = await db
@@ -43,6 +44,8 @@ export async function AccountHeroTile({ accountId }: { accountId: string }) {
   const arrHidden = !can(await getPerms(), "arr.view");
   const canEdit = (user.role === "admin" || user.role === "pm") && !arrHidden;
   const sinceLabel = account.since ? formatMonth(account.since) : "—";
+  // "from Stripe" and the like; nothing for typed-in ARR or none yet.
+  const arrFrom = !arrHidden && account.arrCents > 0 ? arrSourceLabel(account.arrSource, account.externalCrmProvider) : null;
 
   return (
     <>
@@ -58,6 +61,7 @@ export async function AccountHeroTile({ accountId }: { accountId: string }) {
             <div className="row gap-3 center" style={{ flexWrap: "wrap" }}>
               <span className="serif" style={{ fontSize: 32, lineHeight: 1.1 }}>{account.name}</span>
               <AccountArrEdit accountId={account.id} arrCents={arrHidden ? maskOne(account.arrCents) : account.arrCents} canEdit={canEdit} />
+              {arrFrom && <span className="text-xs muted">{arrFrom}</span>}
               {account.since && <Pill>since {sinceLabel}</Pill>}
             </div>
             <div className="text-sm muted">

@@ -43,7 +43,7 @@ export function crmSyncState(workspaceId: string, provider: CrmProvider): { runn
 //   1. already linked (same provider + external id) → refresh name + ARR
 //   2. an unlinked account with the same name → link it (no duplicate)
 //   3. otherwise → insert a new CRM-sourced account
-// Manually curated ARR (arr_source='manual') is never overwritten, and ARR is
+// Manually curated ARR (arr_source='manual', above 0) is never overwritten, and ARR is
 // left alone entirely while no ARR field is chosen. A second call while a sync
 // runs joins it instead of starting another. Never rejects.
 export function syncCrmAccounts(workspace: Workspace, provider: CrmProvider): Promise<SyncResult> {
@@ -140,8 +140,15 @@ async function upsertPage(
         crmSyncedAt: now,
         ...(syncArr
           ? {
-              arrCents: sql`CASE WHEN ${accounts.arrSource} = 'manual' THEN ${accounts.arrCents} ELSE excluded.arr_cents END`,
-              arrSource: sql`CASE WHEN ${accounts.arrSource} = 'manual' THEN 'manual' ELSE 'crm' END`,
+              // A CRM with no amount for this company doesn't erase ARR that
+              // billing or the widget token filled in (lib/arr-sources.ts).
+              // Manual ARR of 0 is "none yet": a new account starts that way.
+              arrCents: sql`CASE WHEN ${accounts.arrSource} = 'manual' AND ${accounts.arrCents} > 0 THEN ${accounts.arrCents}
+                WHEN ${accounts.arrSource} <> 'crm' AND excluded.arr_cents = 0 THEN ${accounts.arrCents}
+                ELSE excluded.arr_cents END`,
+              arrSource: sql`CASE WHEN ${accounts.arrSource} = 'manual' AND ${accounts.arrCents} > 0 THEN 'manual'
+                WHEN ${accounts.arrSource} <> 'crm' AND excluded.arr_cents = 0 THEN ${accounts.arrSource}
+                ELSE 'crm' END`,
             }
           : {}),
       },

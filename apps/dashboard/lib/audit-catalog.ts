@@ -23,6 +23,8 @@ export const AUDIT_ACTIONS = {
   "field.updated":           "Changed a custom field",
   "field.deleted":           "Deleted a custom field",
   "accounts.imported":       "Imported account data",
+  "billing.connected":       "Connected Stripe for ARR",
+  "billing.disconnected":    "Disconnected Stripe",
   "data.exported":           "Exported data",
   "audit.exported":          "Exported the security log",
   "sso.configured":          "Set up single sign-on",
