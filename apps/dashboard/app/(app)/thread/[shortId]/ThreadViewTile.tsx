@@ -468,10 +468,13 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
     area: {
       current: head.productAreaId,
       byAi: head.productAreaSource === "ai",
-      // "Theme / Area" paths, themes first then their areas, in map order.
+      // "Theme / Area / Sub-area" paths, each node followed by what sits under it, in map order.
       options: areaNodes.filter((n) => !n.parentId).flatMap((t) => [
         { id: t.id, label: t.name },
-        ...areaNodes.filter((n) => n.parentId === t.id).map((a) => ({ id: a.id, label: `${t.name} / ${a.name}` })),
+        ...areaNodes.filter((n) => n.parentId === t.id).flatMap((a) => [
+          { id: a.id, label: `${t.name} / ${a.name}` },
+          ...areaNodes.filter((n) => n.parentId === a.id).map((x) => ({ id: x.id, label: `${t.name} / ${a.name} / ${x.name}` })),
+        ]),
       ]),
     },
     fields: { defs: itemFields, values: pruneValues(itemFields, head.customValues as CustomValues) },

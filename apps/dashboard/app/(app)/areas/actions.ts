@@ -15,6 +15,8 @@ import { log } from "@/lib/log";
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
 const MAX_NODES = 400;
+/** Themes are depth 0, areas 1, sub-areas 2. */
+const MAX_DEPTH = 2;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const canEdit = (role: string) => role === "admin" || role === "pm";
 
@@ -32,18 +34,23 @@ function done() {
 // ─── The editor saves the whole map ───────────────────────────
 // The client holds the map and sends all of it after each edit (debounced).
 // Ids are made in the browser, so a node keeps its id from the first keystroke.
-export type MapNodeInput = { id: string; parentId: string | null; name: string; position: number };
+import type { MapNodeInput } from "@/lib/map-outline";
+export type { MapNodeInput };
 
 export async function saveProductMap(nodes: MapNodeInput[]): Promise<Result> {
   let workspace;
   try { workspace = await editor(); } catch { return { ok: false, error: "forbidden" }; }
   if (!Array.isArray(nodes) || nodes.length > MAX_NODES) return { ok: false, error: "too_many" };
   const ids = new Set(nodes.map((n) => n.id));
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  // Depth by walking up: 0 theme, 1 area, 2 sub-area. A cycle or a fourth level is refused.
+  const depth = new Map<string, number>();
   for (const n of nodes) {
     if (!UUID.test(n.id) || (n.parentId && !UUID.test(n.parentId))) return { ok: false, error: "bad_id" };
     if (n.parentId && !ids.has(n.parentId)) return { ok: false, error: "bad_parent" };
-    // Two levels: a parent must itself be a theme.
-    if (n.parentId && nodes.find((p) => p.id === n.parentId)?.parentId) return { ok: false, error: "too_deep" };
+    let d = 0;
+    for (let p = n.parentId; p; p = byId.get(p)?.parentId ?? null) if (++d > MAX_DEPTH) return { ok: false, error: "too_deep" };
+    depth.set(n.id, d);
   }
   const clean = nodes.map((n) => ({ ...n, name: cleanName(n.name) || "Untitled" }));
 
@@ -51,8 +58,8 @@ export async function saveProductMap(nodes: MapNodeInput[]): Promise<Result> {
     const existing = await tx.select({ id: productAreas.id }).from(productAreas).where(eq(productAreas.workspaceId, workspace.id));
     const gone = existing.map((e) => e.id).filter((id) => !ids.has(id));
     if (gone.length) await tx.delete(productAreas).where(and(eq(productAreas.workspaceId, workspace.id), inArray(productAreas.id, gone)));
-    // Themes first, so an area's parent exists when it is written.
-    const ordered = [...clean.filter((n) => !n.parentId), ...clean.filter((n) => n.parentId)];
+    // Top down, so a node's parent exists when it is written.
+    const ordered = [...clean].sort((a, b) => depth.get(a.id)! - depth.get(b.id)!);
     for (const n of ordered) {
       await tx.insert(productAreas)
         .values({ id: n.id, workspaceId: workspace.id, parentId: n.parentId, name: n.name, position: n.position })
@@ -72,10 +79,16 @@ export async function importProductMap(themes: DraftTheme[], mode: "replace" | "
   let workspace;
   try { workspace = await editor(); } catch { return { ok: false, error: "forbidden" }; }
   const draft = (Array.isArray(themes) ? themes : [])
-    .map((t) => ({ name: cleanName(t.name), areas: (t.areas ?? []).map((a) => ({ name: cleanName(a.name), evidence: a.evidence?.slice(0, 3) })).filter((a) => a.name) }))
+    .map((t) => ({
+      name: cleanName(t.name),
+      areas: (t.areas ?? []).map((a) => ({
+        name: cleanName(a.name), evidence: a.evidence?.slice(0, 3),
+        subs: (a.subs ?? []).map((x) => ({ name: cleanName(x.name), evidence: x.evidence?.slice(0, 3) })).filter((x) => x.name),
+      })).filter((a) => a.name),
+    }))
     .filter((t) => t.name);
   if (!draft.length) return { ok: false, error: "empty" };
-  if (draft.reduce((n, t) => n + 1 + t.areas.length, 0) > MAX_NODES) return { ok: false, error: "too_many" };
+  if (draft.reduce((n, t) => n + 1 + t.areas.reduce((m, a) => m + 1 + a.subs.length, 0), 0) > MAX_NODES) return { ok: false, error: "too_many" };
 
   await db.transaction(async (tx) => {
     if (mode === "replace") await tx.delete(productAreas).where(eq(productAreas.workspaceId, workspace.id));
@@ -89,8 +102,14 @@ export async function importProductMap(themes: DraftTheme[], mode: "replace" | "
         [theme] = await tx.insert(productAreas).values({ workspaceId: workspace.id, name: t.name, position: pos++, source }).returning();
       }
       for (const a of t.areas) {
-        if (current.some((c) => c.parentId === theme!.id && c.name.toLowerCase() === a.name.toLowerCase())) continue;
-        await tx.insert(productAreas).values({ workspaceId: workspace.id, parentId: theme!.id, name: a.name, position: pos++, source, evidence: a.evidence?.length ? a.evidence : null });
+        let area = current.find((c) => c.parentId === theme!.id && c.name.toLowerCase() === a.name.toLowerCase());
+        if (!area) {
+          [area] = await tx.insert(productAreas).values({ workspaceId: workspace.id, parentId: theme!.id, name: a.name, position: pos++, source, evidence: a.evidence?.length ? a.evidence : null }).returning();
+        }
+        for (const x of a.subs) {
+          if (current.some((c) => c.parentId === area!.id && c.name.toLowerCase() === x.name.toLowerCase())) continue;
+          await tx.insert(productAreas).values({ workspaceId: workspace.id, parentId: area!.id, name: x.name, position: pos++, source, evidence: x.evidence?.length ? x.evidence : null });
+        }
       }
     }
   });
@@ -141,7 +160,13 @@ async function placeOpenRequests(workspace: Awaited<ReturnType<typeof editor>>):
   if (!productMapAiConfigured()) return 0;
   const nodes = await db.select().from(productAreas).where(eq(productAreas.workspaceId, workspace.id));
   const byId = new Map(nodes.map((n) => [n.id, n]));
-  const targets = nodes.filter((n) => n.parentId).map((n) => ({ id: n.id, path: `${byId.get(n.parentId!)?.name ?? ""} / ${n.name}` }));
+  // Every area and sub-area, by its full path ("Theme / Area / Sub-area").
+  const pathOf = (n: typeof nodes[number]): string => {
+    const parts = [n.name];
+    for (let p = byId.get(n.parentId ?? ""), k = 0; p && k < MAX_DEPTH; p = byId.get(p.parentId ?? ""), k++) parts.unshift(p.name);
+    return parts.join(" / ");
+  };
+  const targets = nodes.filter((n) => n.parentId).map((n) => ({ id: n.id, path: pathOf(n) }));
   if (!targets.length) return 0;
   const open = await db.select({ id: items.id, title: items.title, summary: items.aiSummary }).from(items)
     .where(and(eq(items.workspaceId, workspace.id), isNull(items.productAreaId), isNull(items.mergedIntoId), notInArray(items.status, [...CLOSED_STATUSES])))

@@ -53,13 +53,15 @@ export default async function AreasPage({ searchParams }: { searchParams: Promis
   // A role without ARR gets the open asks oldest first, not biggest ARR first.
   const byAge = <T extends { unplanned: Array<{ ageDays: number }> }>(a: T): T => (arrHidden ? { ...a, unplanned: [...a.unplanned].sort((x, y) => y.ageDays - x.ageDays) } : a);
   const pick = <T extends { coverage: number; coverageCount: number; unplanned: Array<{ ageDays: number }> }>(a: T): T => byAge(by === "count" ? { ...a, coverage: a.coverageCount } : a);
-  const all = tree.themes.map((t) => ({ ...pick(t), areas: t.areas.map(pick) }));
+  const all = tree.themes.map((t) => ({ ...pick(t), areas: t.areas.map((a) => ({ ...pick(a), subs: a.subs.map(pick) })) }));
   // Under a status filter, show only the parts of the map that have matches.
+  const live = <T extends { open: number }>(x: T) => x.open > 0;
   const themes = statuses || range.key !== "all" || acctOn
-    ? all.filter((t) => t.open > 0).map((t) => ({ ...t, areas: t.areas.filter((a) => a.open > 0) }))
+    ? all.filter(live).map((t) => ({ ...t, areas: t.areas.filter(live).map((a) => ({ ...a, subs: a.subs.filter(live) })) }))
     : all;
   const unplaced = tree.unplaced;
-  const areas = themes.flatMap((t) => t.areas);
+  // Areas and sub-areas, for the picked node and the count.
+  const areas = themes.flatMap((t) => t.areas.flatMap((a) => [a, ...a.subs]));
   const ai = productMapAiConfigured();
   const view: MapView = VIEWS.some((v) => v.key === sp.v) ? (sp.v as MapView) : "nested";
   const picked = areas.find((a) => a.name === sp.area) ?? themes.find((t) => t.name === sp.area) ?? null;
