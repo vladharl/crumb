@@ -209,7 +209,18 @@ type RoadmapEntry = { id: string; short_id: string; name: string; description: s
 type RoadmapData = { columns: Partial<Record<Lane, RoadmapEntry[]>> };
 
 // A published changelog entry ("What's new"), newest first from the API.
-export type NewsEntry = { id: string; title: string; body: string; published_at: string | null };
+export type NewsEntry = {
+  id: string; title: string; body: string; published_at: string | null;
+  version?: string | null; links?: Array<{ label: string; url: string }>;
+};
+
+// An entry's version and links. Only http(s) links are shown.
+export function newsMetaHtml(e: Pick<NewsEntry, "version" | "links">): string {
+  const links = (e.links ?? []).filter(l => /^https?:\/\//i.test(l.url));
+  if (!e.version && links.length === 0) return "";
+  return `<div class="news-meta">${e.version ? `<span class="news-version">${escapeHtml(e.version)}</span>` : ""}${links
+    .map(l => `<a href="${escapeHtml(l.url)}" target="_blank" rel="noopener nofollow">${escapeHtml(l.label)}</a>`).join("")}</div>`;
+}
 
 type NotifPrefs = { replies: boolean; status: boolean; roadmap: boolean; unsubscribed_all: boolean };
 type Me = {
@@ -2173,6 +2184,7 @@ function init(config: Config) {
         </div>
         <h2 class="news-title">${escapeHtml(e.title)}</h2>
         ${e.body.trim() ? `<p class="news-body">${escapeHtml(e.body.trim())}</p>` : ""}
+        ${newsMetaHtml(e)}
       </article>`).join("");
     panel.innerHTML = `
       ${header(t.whatsNew, accountName())}

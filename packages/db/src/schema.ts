@@ -1071,6 +1071,10 @@ export const changelogEntries = pgTable("changelog_entries", {
   title: text("title").notNull(),
   body: text("body").notNull().default(""),
   isPublic: boolean("is_public").notNull().default(true),
+  // Release metadata: an optional version ("2.4.0") and links shown under the
+  // entry, in its feeds and the widget (the PR, the docs page, ...).
+  version: varchar("version", { length: 40 }),
+  links: jsonb("links").$type<ChangelogLink[]>().notNull().default(sql`'[]'::jsonb`),
   publishedAt: timestamp("published_at", { withTimezone: true }),
   createdByWorkspaceUserId: uuid("created_by_workspace_user_id").references(() => workspaceUsers.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -1079,6 +1083,7 @@ export const changelogEntries = pgTable("changelog_entries", {
   byWorkspace: index("changelog_entries_workspace_idx").on(t.workspaceId, t.publishedAt),
 }));
 
+export type ChangelogLink = { label: string; url: string };
 export type ChangelogEntry = typeof changelogEntries.$inferSelect;
 export type NewChangelogEntry = typeof changelogEntries.$inferInsert;
 

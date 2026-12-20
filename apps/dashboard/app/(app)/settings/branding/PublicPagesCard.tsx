@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Card, CardHead, Switch } from "@crumb/ui";
+import { Card, CardHead, Dropdown, Switch } from "@crumb/ui";
 import { errorMessage } from "@/lib/action-error";
 import { CopySnippetButton } from "../install/CopySnippetButton";
 import { setPublicPagesEnabled } from "./actions";
@@ -16,6 +16,8 @@ export function PublicPagesCard({ enabled, isAdmin, addressTaken, roadmapUrl, ch
   changelogUrl: string;
 }) {
   const [on, setOn] = useState(enabled);
+  const [embed, setEmbed] = useState<"roadmap" | "changelog">("roadmap");
+  const embedUrl = embed === "roadmap" ? roadmapUrl : changelogUrl;
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -57,9 +59,17 @@ export function PublicPagesCard({ enabled, isAdmin, addressTaken, roadmapUrl, ch
               </div>
             ))}
             <div className="row gap-3 center">
+              <span className="eyebrow" style={{ width: 72, flexShrink: 0 }}>Feed</span>
+              <a href={`${changelogUrl}/rss.xml`} target="_blank" rel="noreferrer" className="mono text-xs truncate grow" style={{ color: "var(--text)" }}>{changelogUrl}/rss.xml</a>
+              <CopySnippetButton snippet={`${changelogUrl}/rss.xml`} label="Copy the changelog feed link" />
+            </div>
+            <div className="row gap-3 center">
               <span className="eyebrow" style={{ width: 72, flexShrink: 0 }}>Embed</span>
-              <code className="mono text-xs truncate grow">{embedSnippet(roadmapUrl)}</code>
-              <CopySnippetButton snippet={embedSnippet(roadmapUrl)} label="Copy the roadmap embed code" />
+              <Dropdown ariaLabel="Page to embed" value={embed} size="sm"
+                options={[{ value: "roadmap", label: "Roadmap" }, { value: "changelog", label: "Changelog" }]}
+                onChange={v => setEmbed(v as typeof embed)} />
+              <code className="mono text-xs truncate grow">{embedSnippet(embedUrl, embed)}</code>
+              <CopySnippetButton snippet={embedSnippet(embedUrl, embed)} label={`Copy the ${embed} embed code`} />
             </div>
           </div>
         )}
@@ -77,6 +87,6 @@ export function PublicPagesCard({ enabled, isAdmin, addressTaken, roadmapUrl, ch
   );
 }
 
-// An iframe of the read-only roadmap (app/[slug]/roadmap/embed).
-const embedSnippet = (roadmapUrl: string) =>
-  `<iframe src="${roadmapUrl}/embed" title="Roadmap" style="width:100%;height:560px;border:0" loading="lazy"></iframe>`;
+// An iframe of the read-only roadmap or changelog (app/[slug]/*/embed).
+const embedSnippet = (pageUrl: string, page: "roadmap" | "changelog") =>
+  `<iframe src="${pageUrl}/embed" title="${page === "roadmap" ? "Roadmap" : "Changelog"}" style="width:100%;height:560px;border:0" loading="lazy"></iframe>`;

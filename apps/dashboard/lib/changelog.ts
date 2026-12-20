@@ -11,6 +11,7 @@ import {
   publicFollows,
   workspaces,
   type ChangelogEntry,
+  type ChangelogLink,
   type Workspace,
 } from "@crumb/db";
 import { emailConfigured, sendShippedAnnouncement } from "@/lib/email";
@@ -459,6 +460,8 @@ export type ChangelogListEntry = {
   publishedAt: Date | null;
   initiativeId: string | null;
   createdAt: Date;
+  version: string | null;
+  links: ChangelogLink[];
 };
 
 // All entries for the dashboard, newest first: drafts by when they were
@@ -473,6 +476,8 @@ export async function listChangelogEntries(workspaceId: string): Promise<Changel
       publishedAt: changelogEntries.publishedAt,
       initiativeId: changelogEntries.initiativeId,
       createdAt: changelogEntries.createdAt,
+      version: changelogEntries.version,
+      links: changelogEntries.links,
     })
     .from(changelogEntries)
     .where(eq(changelogEntries.workspaceId, workspaceId))
@@ -491,6 +496,8 @@ export async function listPublicChangelog(workspaceId: string): Promise<Changelo
       publishedAt: changelogEntries.publishedAt,
       initiativeId: changelogEntries.initiativeId,
       createdAt: changelogEntries.createdAt,
+      version: changelogEntries.version,
+      links: changelogEntries.links,
     })
     .from(changelogEntries)
     .where(
@@ -501,4 +508,23 @@ export async function listPublicChangelog(workspaceId: string): Promise<Changelo
       ),
     )
     .orderBy(desc(changelogEntries.publishedAt), desc(changelogEntries.createdAt));
+}
+
+// Requests moved to Shipped since the last published entry (or the last 30
+// days), newest first: what a release note for "everything since last time"
+// covers. Titles only. Duplicates folded into another request are left out.
+export async function shippedSinceLastEntry(workspaceId: string): Promise<{ since: Date; titles: string[] }> {
+  const [last] = await db
+    .select({ at: sql<Date | null>`MAX(${changelogEntries.publishedAt})` })
+    .from(changelogEntries)
+    .where(eq(changelogEntries.workspaceId, workspaceId));
+  const floor = new Date(Date.now() - 30 * 86400_000);
+  const since = last?.at ? new Date(last.at) : floor;
+  const rows = await db.execute<{ title: string }>(sql`
+    SELECT i.title, MAX(se.at) AS at
+    FROM status_events se JOIN items i ON i.id = se.item_id
+    WHERE i.workspace_id = ${workspaceId} AND se.to_status = 'shipped' AND se.at > ${since.toISOString()}::timestamptz
+      AND i.status = 'shipped' AND i.merged_into_id IS NULL
+    GROUP BY i.id, i.title ORDER BY at DESC LIMIT 60`);
+  return { since, titles: [...rows].map(r => r.title) };
 }
