@@ -10,10 +10,17 @@
 //          "account number", "acct #" or "routing"
 //   email  email addresses
 //   phone  phone numbers with 10 to 15 digits
+//   phi    the 18 HIPAA Safe Harbor identifiers (lib/privacy/phi): names,
+//          dates, addresses, record numbers and the rest. Enterprise only
+//          (lib/privacy/phi-gate); set from the Health information card.
 // ponytail: patterns, not a model. A number written in words, or a bank
 // account number with no label, stays.
 
-export const REDACT_KINDS = ["card", "ssn", "bank", "email", "phone"] as const;
+import { redactPhi } from "./phi";
+
+export const REDACT_KINDS = ["card", "ssn", "bank", "email", "phone", "phi"] as const;
+// The kinds the Redaction card lists. "phi" has a card of its own.
+export const BASIC_REDACT_KINDS = ["card", "ssn", "bank", "email", "phone"] as const;
 export type RedactKind = (typeof REDACT_KINDS)[number];
 
 export const REDACT_MARKERS: Record<RedactKind, string> = {
@@ -22,6 +29,7 @@ export const REDACT_MARKERS: Record<RedactKind, string> = {
   bank: "[bank number removed]",
   email: "[email removed]",
   phone: "[phone removed]",
+  phi: "[PHI removed]",
 };
 
 export function isRedactKind(k: unknown): k is RedactKind {
@@ -100,6 +108,11 @@ export function redactText(text: string, kinds: readonly string[] | null | undef
       count++; hit.add("phone");
       return REDACT_MARKERS.phone;
     });
+  }
+  // Last, so a card number is still called a card number.
+  if (on.has("phi")) {
+    const p = redactPhi(out);
+    if (p.count) { out = p.text; count += p.count; hit.add("phi"); }
   }
   return { text: out, count, kinds: [...hit] };
 }

@@ -4,9 +4,10 @@ import { useState, useTransition } from "react";
 import { Btn, Card, CardHead, Dropdown, Pill, Switch } from "@crumb/ui";
 import { MultiPick } from "@/components/MultiPick";
 import { useConfirm } from "@/components/confirm";
-import { REDACT_KINDS, redactText, type RedactKind } from "@/lib/privacy/redact";
+import { BASIC_REDACT_KINDS, redactText, type RedactKind } from "@/lib/privacy/redact";
+import { FIELD_LABEL, PhiOriginal, WHY_LABEL } from "@/components/PhiOriginal";
 import {
-  addRetentionRule, deletePerson, exportPerson, findPerson, removeRetentionRule, saveAiSettings, saveRedaction,
+  addRetentionRule, deletePerson, exportPerson, findPerson, removeRetentionRule, saveAiSettings, savePhi, saveRedaction,
 } from "./actions";
 
 // Same list as lib/privacy/policy AI_SOURCES (server-only module).
@@ -97,11 +98,13 @@ export function AiCard({ initial, isAdmin }: { initial: AiState; isAdmin: boolea
 // ─── Redaction ─────────────────────────────────────────────
 const KIND_LABEL: Record<RedactKind, string> = {
   card: "Card numbers", ssn: "Social security numbers", bank: "Bank account numbers", email: "Email addresses", phone: "Phone numbers",
+  phi: "Health information",
 };
 const SAMPLE = "My card 4242 4242 4242 4242 was charged twice. Call me at (415) 555-0132 or jo@acme.com.";
 
 export function RedactionCard({ initial, isAdmin }: { initial: string[]; isAdmin: boolean }) {
-  const [kinds, setKinds] = useState<string[]>(initial);
+  // "phi" has its own card; this one keeps it as it is.
+  const [kinds, setKinds] = useState<string[]>(initial.filter(k => k !== "phi"));
   const [sample, setSample] = useState(SAMPLE);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -130,7 +133,7 @@ export function RedactionCard({ initial, isAdmin }: { initial: string[]; isAdmin
               ariaLabel="Remove"
               none="Nothing"
               disabled={pending}
-              options={REDACT_KINDS.map(k => ({ value: k, label: KIND_LABEL[k] }))}
+              options={BASIC_REDACT_KINDS.map(k => ({ value: k, label: KIND_LABEL[k] }))}
               value={kinds}
               onChange={save}
             />
@@ -319,6 +322,137 @@ export function SubjectCard({ isAdmin, backupDays }: { isAdmin: boolean; backupD
         )}
         {done && <p className="text-sm" style={{ margin: 0 }}>{done}</p>}
         <Err e={error} />
+      </div>
+    </Card>
+  );
+}
+
+// ─── Health information (Enterprise) ────────────────────────
+export type PhiSettings = { on: boolean; scanFiles: boolean; vault: boolean; vaultDays: number; reviewerIds: string[] };
+type Member = { value: string; label: string };
+const VAULT_DAYS = [
+  { value: "7", label: "7 days" }, { value: "30", label: "30 days" }, { value: "90", label: "90 days" }, { value: "365", label: "1 year" },
+];
+const PHI_SAMPLE = "Patient: Maria Gonzalez, DOB 03/14/1957, MRN 00482913. The labs tab freezes when I open her chart.";
+
+export function PhiCard({ initial, isAdmin, entitled, vaultReady, members }: {
+  initial: PhiSettings; isAdmin: boolean; entitled: boolean; vaultReady: boolean; members: Member[];
+}) {
+  const [s, setS] = useState(initial);
+  const [sample, setSample] = useState(PHI_SAMPLE);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+
+  function save(next: PhiSettings) {
+    const prev = s;
+    setS(next); setError(null);
+    start(async () => {
+      const r = await savePhi(next);
+      if (!r.ok) { setError(r.error); setS(prev); }
+    });
+  }
+
+  if (!entitled) {
+    return (
+      <Card id="phi">
+        <CardHead title="Health information" after={<Pill>Enterprise</Pill>} />
+        <div className="card-body">
+          <p className="text-sm muted" style={{ margin: 0, maxWidth: "62ch" }}>
+            Removes the 18 HIPAA identifiers from text and screenshots. Part of Crumb Enterprise.
+          </p>
+        </div>
+      </Card>
+    );
+  }
+
+  return (
+    <Card id="phi">
+      <CardHead title="Health information" after={<Pill variant={s.on ? "green" : undefined}>{s.on ? "On" : "Off"}</Pill>} />
+      <div className="card-body col gap-3">
+        <p className="text-sm muted" style={{ margin: 0, maxWidth: "62ch" }}>
+          Removes the 18 HIPAA identifiers before anyone, or any AI, sees them.
+        </p>
+        {isAdmin ? (
+          <>
+            <Row label="Remove health information">
+              <Switch on={s.on} disabled={pending} label="Remove health information" onClick={() => save({ ...s, on: !s.on })} />
+            </Row>
+            <Row label="Scan uploaded files and screenshots">
+              <Switch on={s.scanFiles} disabled={pending || !s.on} label="Scan uploaded files" onClick={() => save({ ...s, scanFiles: !s.scanFiles })} />
+            </Row>
+            <Row label="Keep originals in a sealed vault">
+              <Switch on={s.vault && vaultReady} disabled={pending || !s.on || !vaultReady} label="Keep originals" onClick={() => save({ ...s, vault: !s.vault })} />
+            </Row>
+            {!vaultReady && <p className="text-xs muted" style={{ margin: 0 }}>The vault needs CRUMB_ENCRYPTION_KEY on the server.</p>}
+            {s.vault && vaultReady && (
+              <Row label="Delete originals after">
+                <Dropdown size="sm" ariaLabel="Delete originals after" value={String(s.vaultDays)} options={VAULT_DAYS}
+                  disabled={pending} onChange={v => save({ ...s, vaultDays: Number(v) })} />
+              </Row>
+            )}
+            <Row label="Reviewers">
+              <MultiPick size="sm" ariaLabel="Reviewers" none="Admins" disabled={pending || !s.on} options={members}
+                value={s.reviewerIds} onChange={v => save({ ...s, reviewerIds: v })} />
+            </Row>
+          </>
+        ) : ADMIN_NOTE}
+        {s.on && (
+          <>
+            <label className="col gap-1">
+              <span className="eyebrow">Try it</span>
+              <textarea className="input" rows={2} value={sample} onChange={e => setSample(e.target.value)} />
+            </label>
+            <div className="text-sm" aria-live="polite" style={{ background: "var(--cream-soft)", borderRadius: "var(--r-sm)", padding: "8px 10px" }}>
+              {redactText(sample, ["phi"]).text}
+            </div>
+          </>
+        )}
+        <Err e={error} />
+      </div>
+    </Card>
+  );
+}
+
+// Reviewers only: open PHI reports and what the vault holds.
+type ReportRow = { id: string; shortId: string; status: string; by: string | null; at: string; removed: number; resolvedBy: string | null };
+type VaultRow = { id: string; shortId: string | null; filename: string | null; field: string; why: string; at: string; expiresAt: string | null };
+const STATUS_LABEL: Record<string, string> = { open: "Quarantined", confirmed: "PHI removed", released: "Released" };
+
+export function PhiReviewCard({ reports, vault }: { reports: ReportRow[]; vault: VaultRow[] }) {
+  const [show, setShow] = useState("reports");
+  const open = reports.filter(r => r.status === "open").length;
+  return (
+    <Card id="phi-review">
+      <CardHead title="PHI reports and vault" after={<Pill variant={open ? "rust" : undefined}>{open ? `${open} open` : "None open"}</Pill>} />
+      <div className="card-body col gap-3">
+        <Row label="Show">
+          <Dropdown size="sm" ariaLabel="Show" value={show} onChange={setShow}
+            options={[{ value: "reports", label: `Reports (${reports.length})` }, { value: "vault", label: `Vault (${vault.length})` }]} />
+        </Row>
+        {show === "reports" ? (
+          reports.length ? (
+            <ul className="col gap-1" style={{ listStyle: "none", margin: 0, padding: 0 }}>
+              {reports.map(r => (
+                <li key={r.id} className="row gap-3 center" style={{ justifyContent: "space-between", padding: "6px 0", borderBottom: "var(--border)" }}>
+                  <a className="text-sm" href={`/thread/${r.shortId}`} style={{ color: "inherit", textDecoration: "none" }}>
+                    <span className="mono">{r.shortId}</span>
+                    <span className="muted"> · reported {r.by ? `by ${r.by} ` : ""}{new Date(r.at).toLocaleDateString()}</span>
+                  </a>
+                  <Pill variant={r.status === "open" ? "rust" : undefined}>
+                    {STATUS_LABEL[r.status] ?? r.status}{r.status === "confirmed" && r.removed ? ` (${r.removed})` : ""}
+                  </Pill>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="text-sm muted" style={{ margin: 0 }}>Nobody has reported missed PHI.</p>
+        ) : vault.length ? (
+          <div className="col gap-1">
+            {vault.map(v => (
+              <PhiOriginal key={v.id} id={v.id}
+                label={`${v.shortId ?? v.filename ?? "File"} · ${v.field === "file" && v.filename ? v.filename : FIELD_LABEL[v.field] ?? v.field} · ${WHY_LABEL[v.why] ?? v.why}${v.expiresAt ? ` · deleted ${new Date(v.expiresAt).toLocaleDateString()}` : ""}`} />
+            ))}
+          </div>
+        ) : <p className="text-sm muted" style={{ margin: 0 }}>The vault is empty.</p>}
       </div>
     </Card>
   );

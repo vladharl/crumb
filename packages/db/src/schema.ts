@@ -266,6 +266,18 @@ export const workspaces = pgTable("workspaces", {
   // SCIM (ee/lib/sso). Self-host gets them with a license instead.
   enterprise: boolean("enterprise").notNull().default(false),
   redactKinds: text("redact_kinds").array().notNull().default(sql`'{card,ssn,bank}'::text[]`),
+  // ── Health information (lib/privacy/phi, Enterprise) ──────────
+  // Health information is on when redact_kinds holds "phi". Then:
+  // phi_scan_files: OCR reads uploaded screenshots and blacks out PHI;
+  //   files it can't read (PDFs, Office) are held for a reviewer.
+  // phi_vault: keep the original of what redaction changed, sealed
+  //   (lib/crypto-at-rest), for phi_vault_days, in phi_vault.
+  // phi_reviewer_ids: the teammates who may open originals and review
+  //   reported PHI. Empty = workspace admins.
+  phiScanFiles:   boolean("phi_scan_files").notNull().default(true),
+  phiVault:       boolean("phi_vault").notNull().default(false),
+  phiVaultDays:   integer("phi_vault_days").notNull().default(30),
+  phiReviewerIds: uuid("phi_reviewer_ids").array().notNull().default(sql`'{}'::uuid[]`),
 
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
@@ -778,6 +790,9 @@ export const items = pgTable("items", {
   // Moderation score at posting, 0 to 1 (lib/portal/moderation.ts), and why.
   portalFlags: jsonb("portal_flags").$type<string[]>(),
 
+  // Set while a PHI report is open (phi_incidents): title, body and replies
+  // are in phi_vault and show a placeholder, and the files can't be opened.
+  quarantinedAt: timestamp("quarantined_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({
@@ -1862,6 +1877,59 @@ export const retentionRules = pgTable("retention_rules", {
   uniq: unique("retention_rules_uniq").on(t.workspaceId, t.kind, t.source),
 }));
 export type RetentionRule = typeof retentionRules.$inferSelect;
+
+// ─── health information vault and reports (lib/privacy/vault) ───
+// The original of text or a file that PHI protection changed, sealed with
+// lib/crypto-at-rest. Only the workspace's PHI reviewers open it, with a
+// reason; each opening is a phi.original_viewed security log entry.
+// why: "redacted" (redaction removed PHI at intake; kept phi_vault_days,
+// then the hourly sweep deletes it), "held" (a file OCR could not read),
+// "quarantine" (the request's text while a PHI report is open).
+// field: title | body | reply | file. For a file, sealed holds the storage
+// key of the sealed bytes.
+export const phiVault = pgTable("phi_vault", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  itemId: uuid("item_id").references(() => items.id, { onDelete: "cascade" }),
+  replyId: uuid("reply_id").references(() => replies.id, { onDelete: "cascade" }),
+  attachmentId: uuid("attachment_id").references(() => attachments.id, { onDelete: "cascade" }),
+  incidentId: uuid("incident_id").references((): AnyPgColumn => phiIncidents.id, { onDelete: "cascade" }),
+  why: varchar("why", { length: 12 }).notNull(),
+  field: varchar("field", { length: 8 }).notNull(),
+  sealed: text("sealed").notNull(),
+  kinds: text("kinds").array().notNull().default(sql`'{}'::text[]`),
+  expiresAt: timestamp("expires_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  byWs: index("phi_vault_ws_idx").on(t.workspaceId, t.createdAt),
+  byItem: index("phi_vault_item_idx").on(t.itemId),
+  byAttachment: index("phi_vault_attachment_idx").on(t.attachmentId),
+  byExpiry: index("phi_vault_expiry_idx").on(t.expiresAt),
+}));
+export type PhiVaultEntry = typeof phiVault.$inferSelect;
+
+// A teammate reported PHI that redaction missed. The request is quarantined
+// at once (items.quarantined_at): its text moves to phi_vault and every view
+// shows a placeholder. A reviewer then confirms (removes the terms, keeps the
+// incident record) or releases it (false alarm, text restored).
+// status: open | confirmed | released.
+export const phiIncidents = pgTable("phi_incidents", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  itemId: uuid("item_id").references(() => items.id, { onDelete: "set null" }),
+  itemShortId: varchar("item_short_id", { length: 32 }).notNull(),
+  reportedById: uuid("reported_by_id").references(() => workspaceUsers.id, { onDelete: "set null" }),
+  note: text("note").notNull().default(""),
+  status: varchar("status", { length: 12 }).notNull().default("open"),
+  resolvedById: uuid("resolved_by_id").references(() => workspaceUsers.id, { onDelete: "set null" }),
+  resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+  resolution: text("resolution"),
+  removedCount: integer("removed_count").notNull().default(0),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  byWs: index("phi_incidents_ws_idx").on(t.workspaceId, t.status, t.createdAt),
+}));
+export type PhiIncident = typeof phiIncidents.$inferSelect;
 
 // Proof that data was deleted: one row per deletion run, never the deleted
 // content. reason: retention | subject_request. subject is a SHA-256 of the
