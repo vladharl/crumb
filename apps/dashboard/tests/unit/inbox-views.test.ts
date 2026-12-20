@@ -12,7 +12,7 @@ import { EMPTY_ACCOUNT_FILTERS, NOT_SET } from "@/lib/account-filters";
 // string a saved view is stored and matched by, and the row filters behind the
 // tab counts.
 
-const NONE: InboxFilters = { tab: "yours", sort: "newest", status: null, type: null, assignee: null, account: null, initiative: null, queue: null, acct: EMPTY_ACCOUNT_FILTERS, pipe: null, closes: null, renews: null };
+const NONE: InboxFilters = { tab: "yours", sort: "newest", status: null, type: null, assignee: null, account: null, initiative: null, queue: null, line: null, acct: EMPTY_ACCOUNT_FILTERS, pipe: null, closes: null, renews: null };
 
 function row(over: Partial<InboxRow>): InboxRow {
   return {
@@ -65,6 +65,15 @@ describe("inbox row filters", () => {
     expect(f({ assignee: "someone-else" })).toBe(false);
     expect(f({ initiative: INITIATIVE_NONE })).toBe(false);
     expect(matchesFilters(row({}), { ...NONE, assignee: ASSIGNEE_NONE, initiative: INITIATIVE_NONE }, "me-id")).toBe(true);
+  });
+
+  it("narrows by product line, or to requests with none", () => {
+    const f = (r: InboxRow, line: string) => matchesFilters(r, { ...NONE, line }, "me-id");
+    expect(f(row({ lineId: "l1" }), "l1")).toBe(true);
+    expect(f(row({ lineId: "l2" }), "l1")).toBe(false);
+    expect(f(row({ lineId: null }), INITIATIVE_NONE)).toBe(true);
+    expect(f(row({ lineId: "l1" }), INITIATIVE_NONE)).toBe(false);
+    expect(readFilters(new URLSearchParams("line=l1")).line).toBe("l1");
   });
 
   it("keeps closed loops out of Mine; they live under Closed", () => {
