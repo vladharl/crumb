@@ -10,13 +10,19 @@ Health information protection is an Enterprise feature. On self-host, it needs a
 
 When it is on:
 
-1. **Text is redacted before it is stored.** Every intake path (widget, API, email replies, connectors) removes the 18 identifiers of the HIPAA Safe Harbor method ([45 CFR 164.514(b)(2)](https://www.ecfr.gov/current/title-45/subtitle-A/subchapter-C/part-164/subpart-E/section-164.514)) before the row is written and before any AI call. Names are found after a label ("Patient:", "Mr", "daughter") or from a list of common first names. Dates, addresses, ZIP codes, record numbers, phone numbers, emails, URLs, IP addresses and long ID numbers are found by pattern.
+1. **Text is redacted before it is stored.** Every intake path (widget, API, email replies, connectors, portal comments, and replies and notes your team writes) removes the 18 identifiers of the HIPAA Safe Harbor method ([45 CFR 164.514(b)(2)](https://www.ecfr.gov/current/title-45/subtitle-A/subchapter-C/part-164/subpart-E/section-164.514)) before the row is written and before any AI call. Names are found after a label ("Patient:", "Mr", "daughter") from a list of common first names, or from a list of common surnames. Dates, addresses, ZIP codes, record numbers, phone numbers, emails, URLs, IP addresses and long ID numbers are found by pattern.
 2. **Screenshots are scanned on your server.** PNG and JPEG uploads go through OCR (tesseract.js, English) inside the Crumb process. PHI words are covered with black boxes, and only the covered image is stored. The OCR engine and its language model ship in the image, so no file leaves your server.
 3. **Files that can't be read are held.** PDFs, Office files, WebP and other formats are stored sealed. Only a PHI reviewer can open them, from the vault.
 4. **Session replays are off.** A replay records the screen as the customer saw it, so the replay endpoint refuses recordings while health information protection is on.
 5. **Page URLs lose their query string.** A widget submission keeps the page's origin and path only.
 
-What it does not catch: a name with no label and an uncommon first name, handwriting, faces in photos, and text in languages other than English. For those, any teammate can **Report missed PHI** on the request.
+What it does not catch: a name with no label whose first name and surname are both uncommon, handwriting, faces in photos, and text in languages other than English. For those, any teammate can **Report missed PHI** on the request.
+
+On a benchmark of 2,000 synthetic support tickets (`tests/unit/privacy-phi-recall.test.ts`), Crumb removed 100% of planted dates, record numbers, phone numbers, emails, addresses and SSNs, and 98.7% of full names. A first name alone ("Maria's chart") was removed 82% of the time. Six names on neither list were missed every time they had no label. The name lists were widened with this benchmark in view, so run a spot check on your own data before you rely on these numbers.
+
+## Spot checks
+
+A PHI reviewer can measure what redaction misses on your own data. In **Settings > Privacy and AI > PHI reports, vault and spot checks**, pick **Show: Spot checks**, choose 100, 500 or 1,000 requests and start. Crumb draws a random sample from the last 90 days and shows each request as your team sees it. The reviewer marks it **No PHI**, or **Missed PHI** with a note, which files a report and quarantines the request. The result ("99.6% clean, 4 missed") stays in the list, and the security log records the start and the result (`phi.spot_check_started`, `phi.spot_check_finished`).
 
 ## The vault
 
@@ -33,7 +39,7 @@ Only PHI reviewers open originals: the people listed under **Reviewers**, or the
 - Its search embedding is deleted.
 - A `phi.quarantined` webhook fires, and PHI reviewers see it under **Needs you**.
 
-A reviewer then names the missed terms and picks **Remove and restore** (the terms are removed, and Safe Harbor redaction runs again), or **False alarm, release** (the text comes back as it was). Both write the security log and fire `phi.resolved`. Past reports are listed in **Settings > Privacy and AI > PHI reports and vault**.
+A reviewer then names the missed terms and picks **Remove and restore** (the terms are removed, and Safe Harbor redaction runs again), or **False alarm, release** (the text comes back as it was). Both write the security log and fire `phi.resolved`. Past reports are listed in **Settings > Privacy and AI > PHI reports, vault and spot checks**.
 
 ## Your side of the deployment
 

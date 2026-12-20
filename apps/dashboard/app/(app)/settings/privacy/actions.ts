@@ -9,6 +9,7 @@ import { isRedactKind } from "@/lib/privacy/redact";
 import { AI_SOURCES } from "@/lib/privacy/policy";
 import { phiEntitled } from "@/lib/privacy/phi-gate";
 import { vaultReady } from "@/lib/privacy/vault";
+import { finishSpotCheck, markSpotItem, startSpotCheck } from "@/lib/privacy/spot-check";
 import { MAX_RETENTION_DAYS, MIN_RETENTION_DAYS, RETENTION_KINDS } from "@/lib/privacy/retention";
 import { deleteSubject, exportSubject, findSubject, normalizeSubject, subjectHash, type SubjectSummary } from "@/lib/privacy/subject";
 
@@ -129,5 +130,31 @@ export async function savePhi(input: { on: boolean; scanFiles: boolean; vault: b
     meta: { phi: input.on === true, phi_scan_files: input.scanFiles === true, phi_vault: input.vault === true, phi_vault_days: Number(input.vaultDays), phi_reviewers: reviewerIds.length },
   });
   revalidatePath("/settings/privacy");
+  return { ok: true };
+}
+
+// ─── PHI spot checks (reviewers; lib/privacy/spot-check checks who) ──────────
+export async function startSpotCheckAction(size: number): Promise<Result<string>> {
+  const s = await requireSession();
+  const r = await startSpotCheck(s.workspace.id, s.user, size);
+  if (!r.ok) return r;
+  revalidatePath("/settings/privacy");
+  return { ok: true, value: r.id };
+}
+
+export async function markSpotItemAction(id: string, itemId: string, mark: "clean" | "missed", note: string): Promise<Result> {
+  const s = await requireSession();
+  const r = await markSpotItem(s.workspace.id, s.user, id, itemId, mark === "missed" ? "missed" : "clean", note);
+  if (!r.ok) return r;
+  revalidatePath(`/settings/privacy/spot-check/${id}`);
+  return { ok: true };
+}
+
+export async function finishSpotCheckAction(id: string): Promise<Result> {
+  const s = await requireSession();
+  const r = await finishSpotCheck(s.workspace.id, s.user, id);
+  if (!r.ok) return r;
+  revalidatePath("/settings/privacy");
+  revalidatePath(`/settings/privacy/spot-check/${id}`);
   return { ok: true };
 }

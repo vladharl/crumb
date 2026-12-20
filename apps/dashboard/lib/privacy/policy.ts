@@ -65,6 +65,15 @@ export function redactRecord<T extends { subject: string | null; text: string }>
   return { ...record, subject: redactNullable(ws, record.subject), text: redactFor(ws, record.text) };
 }
 
+/**
+ * Text a team member writes (a reply or a note). Only a workspace with health
+ * information protection on redacts it: there, nothing typed into Crumb may
+ * hold PHI, whoever typed it. Other workspaces keep team text as written.
+ */
+export function redactTeamText(ws: Pick<Workspace, "redactKinds">, text: string): string {
+  return (ws.redactKinds ?? []).includes("phi") ? redactFor(ws, text) : text;
+}
+
 /** A URL with its query and hash dropped (they can carry a patient id). */
 export function stripUrlQuery(url: string | null): string | null {
   if (!url) return url;

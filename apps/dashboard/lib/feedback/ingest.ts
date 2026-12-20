@@ -23,7 +23,7 @@ import { hasFeature } from "@/lib/entitlements";
 import { isBlockedSender } from "@/lib/items/delete";
 import { aiCap, consumeAiMetric } from "@/lib/usage";
 import { runAiScoped } from "@/lib/ai/scope";
-import { aiAllowedFor, redactRecord } from "@/lib/privacy/policy";
+import { aiAllowedFor, redactFor, redactRecord } from "@/lib/privacy/policy";
 import { log } from "@/lib/log";
 import type { FeedbackRecord } from "@/lib/integrations/feedback/types";
 import { classifyUnit, getThresholds, compositeType, modeForSource, unitExternalId, titleCase } from "@/lib/feedback/decision";
@@ -202,7 +202,8 @@ async function attachToCanonical(
 ): Promise<string | null> {
   const email = record.authorEmail?.trim().toLowerCase();
   const link = record.url ? ` (${record.url})` : "";
-  const note = `Also raised via ${titleCase(source)}${link}: "${unit.title}"`;
+  // The unit is the raw pulled text: redact it like the item it corroborates.
+  const note = `Also raised via ${titleCase(source)}${link}: "${redactFor(ws, unit.title)}"`;
 
   if (email && EMAIL_RE.test(email) && account.accountName) {
     const r = await composeItem({
