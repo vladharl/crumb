@@ -1072,6 +1072,16 @@ Find, export or erase everything a workspace holds about one end user, by email 
 
 Errors: `401 unauthorized`, `403 admin_only`, `400 invalid_email`, `429` with `Retry-After`.
 
+## SSO and SCIM (Enterprise, Crumb Cloud)
+
+Set up in **Settings > SSO and SCIM**. Crumb supports SAML 2.0 and OpenID Connect sign-in, and SCIM 2.0 provisioning.
+
+- **SAML**: give your IdP the ACS URL `/api/v1/sso/<workspace>/saml/acs` and the entity ID `/api/v1/sso/<workspace>/saml/metadata`. Assertions must be signed. Crumb rejects a replayed assertion.
+- **OIDC**: the redirect URI is `/api/v1/sso/<workspace>/oidc/callback`. Crumb uses PKCE and checks `email_verified`.
+- **Domains**: an IdP may sign in only addresses on a domain the workspace verified with a DNS TXT record `crumb-verify=<token>`.
+- **Require SSO**: teammates must use the IdP. Admins can still use an email link.
+- **SCIM**: base URL `/api/scim/v2`, bearer token from the settings page. Supports `Users` (GET with `eq` filters on `userName`, `externalId`, `emails.value`; POST; PUT; PATCH; DELETE) and `Groups` (GET, POST, PUT, PATCH, DELETE), plus `ServiceProviderConfig`, `ResourceTypes` and `Schemas`. DELETE or `active: false` turns a teammate off: their sessions end and their API keys stop working. SCIM can't turn off the last admin. Groups are stored with their members. Group-to-role mapping is not built yet.
+
 ## Operator endpoints
 
 For whoever runs the Crumb install. None of these take a customer token or an API key.

@@ -58,7 +58,7 @@ export async function resolveApiKey(raw: string | null | undefined): Promise<Res
     .from(apiKeys)
     .innerJoin(workspaces, eq(workspaces.id, apiKeys.workspaceId))
     .innerJoin(workspaceUsers, eq(workspaceUsers.id, apiKeys.createdByWorkspaceUserId))
-    .where(and(eq(apiKeys.tokenHash, hashKey(token)), isNull(apiKeys.revokedAt)))
+    .where(and(eq(apiKeys.tokenHash, hashKey(token)), isNull(apiKeys.revokedAt), isNull(workspaceUsers.deactivatedAt)))
     .limit(1);
   if (!row) return null;
 

@@ -22,6 +22,9 @@ apps/dashboard/app/api/v1/replay-sessions/
 apps/dashboard/app/api/v1/ask/
 apps/dashboard/app/(app)/settings/billing/
 apps/dashboard/app/signup/
+apps/dashboard/app/api/v1/sso/
+apps/dashboard/app/api/scim/
+apps/dashboard/app/(app)/settings/sso/
 # Local file-storage backend (replay chunks, attachments) — the default
 # CRUMB_STORAGE_DIR when CRUMB_STORAGE_PROVIDER=local (dev / single-instance).
 apps/dashboard/.crumb-uploads/

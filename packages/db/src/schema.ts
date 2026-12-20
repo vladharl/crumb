@@ -219,6 +219,9 @@ export const workspaces = pgTable("workspaces", {
   aiFallbackDisabled: boolean("ai_fallback_disabled").notNull().default(false),
   // What lib/privacy/redact removes from customer text before it is stored
   // or sent to AI: card | ssn | bank | email | phone. Empty = redaction off.
+  // Enterprise contract (set by the operator, not Stripe): unlocks SSO and
+  // SCIM (ee/lib/sso). Self-host gets them with a license instead.
+  enterprise: boolean("enterprise").notNull().default(false),
   redactKinds: text("redact_kinds").array().notNull().default(sql`'{card,ssn,bank}'::text[]`),
 
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -243,6 +246,14 @@ export const workspaceUsers = pgTable("workspace_users", {
   // Failed lookups stamp slack_lookup_failed_at so we don't retry constantly.
   slackUserId:           text("slack_user_id"),
   slackLookupFailedAt:   timestamp("slack_lookup_failed_at", { withTimezone: true }),
+  // ── Identity provider (ee/lib/sso) ───────────────────────────
+  // scim_external_id: the IdP's id for this person (SCIM externalId). Set on
+  // users the IdP provisioned; null for everyone invited by hand.
+  // deactivated_at: the IdP turned the person off (SCIM active=false or
+  // DELETE). They can't sign in and their sessions are gone; their history
+  // stays attributed. Null = active.
+  scimExternalId: text("scim_external_id"),
+  deactivatedAt:  timestamp("deactivated_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({
   uniqEmail: unique().on(t.workspaceId, t.email),
@@ -1322,5 +1333,74 @@ export const deletionLog = pgTable("deletion_log", {
   byWs: index("deletion_log_ws_idx").on(t.workspaceId, t.at),
 }));
 export type DeletionLogEntry = typeof deletionLog.$inferSelect;
+
+// ─── single sign-on and provisioning (ee/lib/sso) ───────────
+// One identity provider per workspace, SAML 2.0 or OIDC. SAML keeps the
+// IdP's entity id, sign-in URL and signing certificate (PEM); OIDC keeps the
+// issuer, client id and the client secret sealed at rest (lib/crypto-at-rest).
+// enforced: people on the workspace's verified domains must sign in through
+// the IdP; magic links still work for admins, so a broken IdP can't lock the
+// workspace out. jitRole: the role a person gets on their first SSO sign-in
+// when nobody provisioned them (null = refuse unknown people).
+export const ssoConnections = pgTable("sso_connections", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().unique().references(() => workspaces.id, { onDelete: "cascade" }),
+  protocol: varchar("protocol", { length: 8 }).notNull(), // saml | oidc
+  samlEntityId: text("saml_entity_id"),
+  samlSsoUrl: text("saml_sso_url"),
+  samlCert: text("saml_cert"),
+  oidcIssuer: text("oidc_issuer"),
+  oidcClientId: text("oidc_client_id"),
+  oidcClientSecret: text("oidc_client_secret"),
+  enforced: boolean("enforced").notNull().default(false),
+  jitRole: varchar("jit_role", { length: 16 }).default("viewer"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+export type SsoConnection = typeof ssoConnections.$inferSelect;
+
+// Email domains a workspace has proved it owns, by a DNS TXT record
+// "crumb-verify=<token>" on the domain. A verified domain sends its people to
+// the workspace's IdP from the sign-in page, and the IdP may only sign in
+// addresses on these domains. A domain verifies for one workspace at most.
+export const ssoDomains = pgTable("sso_domains", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  domain: text("domain").notNull(),
+  token: varchar("token", { length: 64 }).notNull().default(sql`encode(gen_random_bytes(16), 'hex')`),
+  verifiedAt: timestamp("verified_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  uniq: unique("sso_domains_ws_domain_uniq").on(t.workspaceId, t.domain),
+  // At most one workspace holds a domain verified.
+  oneVerified: uniqueIndex("sso_domains_verified_uniq").on(t.domain).where(sql`verified_at is not null`),
+}));
+export type SsoDomain = typeof ssoDomains.$inferSelect;
+
+// SCIM bearer tokens, shown once and stored as a SHA-256 (like api_keys).
+export const scimTokens = pgTable("scim_tokens", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  tokenHash: varchar("token_hash", { length: 64 }).notNull().unique(),
+  prefix: varchar("prefix", { length: 24 }).notNull(),
+  createdByWorkspaceUserId: uuid("created_by_workspace_user_id").references(() => workspaceUsers.id, { onDelete: "set null" }),
+  lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+// SCIM groups pushed by the IdP, with their members. Stored so the IdP's
+// view round-trips; mapping a group to a role waits for custom roles.
+export const scimGroups = pgTable("scim_groups", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  displayName: text("display_name").notNull(),
+  externalId: text("external_id"),
+  memberIds: uuid("member_ids").array().notNull().default(sql`'{}'::uuid[]`),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  byWs: index("scim_groups_ws_idx").on(t.workspaceId),
+}));
 
 export const __sql = sql; // re-export for convenience

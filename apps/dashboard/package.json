@@ -22,9 +22,11 @@
   "dependencies": {
     "@crumb/db": "workspace:*",
     "@crumb/ui": "workspace:*",
+    "@node-saml/node-saml": "5.2.0",
     "drizzle-orm": "^0.36.4",
     "next": "14.2.15",
     "nodemailer": "^8.0.8",
+    "openid-client": "6.9.1",
     "postgres": "^3.4.5",
     "react": "18.3.1",
     "react-dom": "18.3.1",

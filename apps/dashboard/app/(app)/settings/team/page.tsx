@@ -20,6 +20,7 @@ export default async function SettingsTeamPage() {
         role: workspaceUsers.role,
         initials: workspaceUsers.initials,
         createdAt: workspaceUsers.createdAt,
+        deactivatedAt: workspaceUsers.deactivatedAt,
       })
       .from(workspaceUsers)
       .where(eq(workspaceUsers.workspaceId, workspace.id))
@@ -93,7 +94,9 @@ export default async function SettingsTeamPage() {
                   : <span className="text-sm">{m.role === "admin" ? "Admin" : m.role === "viewer" ? "Viewer" : "PM"}</span>}
               </span>
               <span>
-                {isPending
+                {m.deactivatedAt
+                  ? <Pill>Turned off</Pill>
+                  : isPending
                   ? <Pill ring>Pending</Pill>
                   : hasEverSignedIn
                     ? <Pill ring ringFill>Active</Pill>
