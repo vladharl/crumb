@@ -1,7 +1,7 @@
 import "server-only";
 import { eq } from "drizzle-orm";
 import { db, workspaces } from "@crumb/db";
-import { signState } from "../state";
+import { pkceChallenge, pkceVerifier, signState } from "../state";
 import { seal, open } from "../../crypto-at-rest";
 import { clearProviderInstall, IntegrationAuthError } from "../revoke";
 import type { CrmAdapter, CrmField, CrmTokens } from "./types";
@@ -45,17 +45,21 @@ export const salesforce: CrmAdapter = {
   buildAuthUrl(workspaceId, redirectUrl) {
     const id = clientId();
     if (!id) throw new Error("SALESFORCE_CLIENT_ID is not configured");
+    const state = signState("salesforce", workspaceId);
     const params = new URLSearchParams({
       response_type: "code",
       client_id: id,
       redirect_uri: redirectUrl,
       scope: SCOPES,
-      state: signState("salesforce", workspaceId),
+      state,
+      // External Client Apps require PKCE, and connected apps accept it.
+      code_challenge: pkceChallenge(pkceVerifier(state)),
+      code_challenge_method: "S256",
     });
     return `${loginUrl()}/services/oauth2/authorize?${params.toString()}`;
   },
 
-  async exchangeCode(code, redirectUrl): Promise<CrmTokens> {
+  async exchangeCode(code, redirectUrl, state): Promise<CrmTokens> {
     const id = clientId();
     const secret = clientSecret();
     if (!id || !secret) throw new Error("SALESFORCE creds not configured");
@@ -68,6 +72,7 @@ export const salesforce: CrmAdapter = {
         client_secret: secret,
         redirect_uri: redirectUrl,
         code,
+        code_verifier: pkceVerifier(state),
       }),
     });
     if (!resp.ok) {

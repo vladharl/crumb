@@ -37,7 +37,7 @@ export async function GET(req: Request) {
 
   let tokens;
   try {
-    tokens = await salesforce.exchangeCode(code, callbackUrlFromRequest("salesforce", salesforce.redirectOverride(), req));
+    tokens = await salesforce.exchangeCode(code, callbackUrlFromRequest("salesforce", salesforce.redirectOverride(), req), state);
   } catch (err) {
     log.error("salesforce code exchange failed", { scope: "crumb/salesforce", err });
     return redirectBack(req, "error_exchange_failed");

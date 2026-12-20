@@ -37,7 +37,7 @@ export async function GET(req: Request) {
 
   let tokens;
   try {
-    tokens = await hubspot.exchangeCode(code, callbackUrlFromRequest("hubspot", hubspot.redirectOverride(), req));
+    tokens = await hubspot.exchangeCode(code, callbackUrlFromRequest("hubspot", hubspot.redirectOverride(), req), state);
   } catch (err) {
     log.error("hubspot code exchange failed", { scope: "crumb/hubspot", err });
     return redirectBack(req, "error_exchange_failed");

@@ -38,8 +38,9 @@ export interface CrmAdapter {
   redirectOverride(): string | null;
   // Build the provider's consent URL (HMAC-signed state via lib/integrations/state).
   buildAuthUrl(workspaceId: string, redirectUrl: string): string;
-  // Exchange the auth code for tokens at the callback.
-  exchangeCode(code: string, redirectUrl: string): Promise<CrmTokens>;
+  // Exchange the auth code for tokens at the callback. `state` is the signed
+  // state the provider sent back (Salesforce rebuilds its PKCE verifier from it).
+  exchangeCode(code: string, redirectUrl: string, state: string): Promise<CrmTokens>;
   // The CRM field that holds ARR, already passed through safeFieldName, or
   // null when none is chosen. Never a guess: the stock annual-revenue fields
   // hold the customer company's own revenue, not what it pays you. An admin
