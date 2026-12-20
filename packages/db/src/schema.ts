@@ -355,6 +355,39 @@ export const insightViews = pgTable("insight_views", {
 
 export type InsightView = typeof insightViews.$inferSelect;
 
+// ─── dashboards ──────────────────────────────────────────────
+// A named set of Insights cards over one filter (an Insights query string),
+// optionally emailed on a schedule to chosen teammates.
+export type DashboardSchedule = {
+  freq: "off" | "daily" | "weekly";
+  /** 0 = Sunday. Weekly only. */
+  weekday?: number;
+  /** Local hour, 0-23, in tz. */
+  hour?: number;
+  /** IANA time zone of whoever set the schedule. */
+  tz?: string;
+  /** workspace_users ids. */
+  recipients?: string[];
+};
+
+export const dashboards = pgTable("dashboards", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  workspaceUserId: uuid("workspace_user_id").notNull().references(() => workspaceUsers.id, { onDelete: "cascade" }),
+  name: varchar("name", { length: 80 }).notNull(),
+  query: text("query").notNull().default(""),
+  cards: text("cards").array().notNull().default(sql`'{}'::text[]`),
+  shared: boolean("shared").notNull().default(false),
+  schedule: jsonb("schedule").$type<DashboardSchedule>().notNull().default({ freq: "off" }),
+  lastSentAt: timestamp("last_sent_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  byWs: index("dashboards_workspace_idx").on(t.workspaceId),
+}));
+
+export type Dashboard = typeof dashboards.$inferSelect;
+
 // ─── accounts (customer side) ────────────────────────────────
 // ─── custom fields ───────────────────────────────────────────
 // Fields a workspace adds to its requests (items) or accounts: segment, plan,

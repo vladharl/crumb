@@ -224,6 +224,8 @@ function MoreMenu({ scope, views, canManage, isAdmin, showQbr, canExport }: { sc
                 setOpen(false);
               }}>Copy link to this view</button>
               {!current && <button type="button" role="menuitem" onClick={() => setSaving(true)}>Save this view…</button>}
+              <a role="menuitem" href={`/insights/dashboards?from=${encodeURIComponent(scopeQuery(scope))}`}>New dashboard from this view…</a>
+              <a role="menuitem" href="/insights/dashboards">Dashboards</a>
               {current && (current.mine || (current.shared && isAdmin)) && (
                 <button type="button" role="menuitem" onClick={() => start(async () => { await deleteInsightView(current.id); setOpen(false); router.refresh(); })}>
                   Delete view "{current.name}"
