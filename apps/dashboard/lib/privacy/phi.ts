@@ -66,7 +66,26 @@ const FIRST_NAMES = new Set((
   "charlotte marie kayla alexis lori ava mia harper amelia ella chloe zoe lily layla aria riley nora camila " +
   "elena sofia valentina lucia carmen rosa ana gabriela fernanda mariana daniela ximena guadalupe " +
   "mohammed muhammad ahmed ali omar fatima aisha wei li ming hui yan jun priya raj anil sunita deepak " +
+  "marcus tyrone darnell jamal andre malik deshawn mei xin yuki " +
   "ivan dmitri sergei olga natasha svetlana vladimir yuki hiroshi kenji akira"
+).split(" "));
+
+// Common US surnames (Census 2010 top list), lower case, for "Zebulon
+// Okafor"-style names whose first name is not on the list above. Surnames that
+// are also ordinary words (brown, white, green, young, king, hill, wood, long,
+// stone, price, park, hunter, bell, gray, cook, banks, rose) are left out.
+const SURNAMES = new Set((
+  "smith johnson williams jones garcia miller davis rodriguez martinez hernandez lopez gonzalez wilson anderson " +
+  "thomas taylor moore jackson martin lee perez thompson harris sanchez clark ramirez lewis robinson walker " +
+  "allen scott torres nguyen flores adams nelson baker rivera campbell mitchell carter roberts gomez phillips " +
+  "evans turner diaz parker cruz edwards collins reyes stewart morris morales murphy cook rogers gutierrez ortiz " +
+  "morgan cooper peterson bailey reed kelly howard ramos kim cox richardson watson brooks chavez bennett " +
+  "mendoza ruiz hughes alvarez castillo sanders patel myers jimenez foster powell jenkins perry russell sullivan " +
+  "fisher henderson coleman simmons patterson jordan reynolds hamilton graham wallace gonzales griffin " +
+  "west hayes bryant herrera gibson ellis tran medina aguilar marshall vasquez castro wagner fernandez " +
+  "chen wang li zhang liu yang huang zhao wu zhou nguyen pham hoang vu kowalski nowak okafor okonkwo adeyemi " +
+  "haddad khan ahmed hussain singh kumar shah das gupta mehta fitzgerald obrien o'brien mcdonald kennedy " +
+  "schmidt schneider weber becker hoffmann schulz rossi russo romano ferrari esposito ivanov petrov silva santos"
 ).split(" "));
 
 // Words that start a sentence in feedback and are never part of a name.
@@ -94,6 +113,7 @@ const NAME_LABELED = [
   new RegExp(String.raw`\b(?:Mr|Mrs|Ms|Miss|Mx|Dr|MR|MRS|MS|DR)\b\.?\s+` + NAME_TAIL, "g"),
   new RegExp(String.raw`\bname\s*(?:is|:)\s*` + NAME_TAIL, "gi"),
 ];
+const FIRST_POSSESSIVE = /\b([A-Z][a-z]+)['’]s\s+(?:chart|record|records|file|labs?|results?|visit|appointment|meds|medications?|prescriptions?|insurance|claim|bill|diagnosis|scan|x-ray|mri|referral)\b/g;
 const NAME_PAIR = new RegExp(`\\b(${CAP})\\s+(?:[A-Z]\\.\\s+)?(${CAP})\\b`, "g");
 
 const MONTHS = "jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?";
@@ -205,8 +225,13 @@ export function findPhi(text: string): PhiSpan[] {
     if (keep) add(s.start, s.start + keep.length, "name");
   });
   each(NAME_PAIR, text, m => {
-    const first = m[1]!.toLowerCase();
+    const first = m[1]!.toLowerCase(), last = m[2]!.toLowerCase().replace(/['’]s$/, "");
     if (FIRST_NAMES.has(first) && isNameWord(m[2]!)) add(m.index, m.index + m[0].length, "name");
+    else if (SURNAMES.has(last) && isNameWord(m[1]!) && !FIRST_NAMES.has(last)) add(m.index, m.index + m[0].length, "name");
+  });
+  // A known first name on its own before a clinical noun: "Maria's chart".
+  each(FIRST_POSSESSIVE, text, m => {
+    if (FIRST_NAMES.has(m[1]!.toLowerCase())) add(m.index, m.index + m[1]!.length, "name");
   });
 
   addWhole(LONG_DIGITS, "id");

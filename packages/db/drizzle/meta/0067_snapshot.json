@@ -1,5 +1,5 @@
 {
-  "id": "0536ad81-f0c2-483c-87fb-7b22e01d0ae5",
+  "id": "a3b02b2b-0029-4ab2-b9f3-902bfd5e31c6",
   "prevId": "07cde6bc-4eff-419b-a25b-d0931fd4be73",
   "version": "7",
   "dialect": "postgresql",
@@ -5362,6 +5362,113 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.phi_spot_checks": {
+      "name": "phi_spot_checks",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "started_by_id": {
+          "name": "started_by_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "item_ids": {
+          "name": "item_ids",
+          "type": "uuid[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "marks": {
+          "name": "marks",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "finished_at": {
+          "name": "finished_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "phi_spot_checks_ws_idx": {
+          "name": "phi_spot_checks_ws_idx",
+          "columns": [
+            {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "phi_spot_checks_workspace_id_workspaces_id_fk": {
+          "name": "phi_spot_checks_workspace_id_workspaces_id_fk",
+          "tableFrom": "phi_spot_checks",
+          "tableTo": "workspaces",
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "phi_spot_checks_started_by_id_workspace_users_id_fk": {
+          "name": "phi_spot_checks_started_by_id_workspace_users_id_fk",
+          "tableFrom": "phi_spot_checks",
+          "tableTo": "workspace_users",
+          "columnsFrom": [
+            "started_by_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.phi_vault": {
       "name": "phi_vault",
       "schema": "",
@@ -9239,12 +9346,6 @@
         },
         "notices": {
           "name": "notices",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "trackers": {
-          "name": "trackers",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false

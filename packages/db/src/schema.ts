@@ -1949,6 +1949,23 @@ export const phiIncidents = pgTable("phi_incidents", {
 }));
 export type PhiIncident = typeof phiIncidents.$inferSelect;
 
+// A PHI spot check: a reviewer reads a random sample of stored requests and
+// marks each one clean or missed, to measure what redaction lets through.
+// marks maps an item id to "clean" | "missed". A miss also files a report
+// (phi_incidents), which quarantines the request.
+export const phiSpotChecks = pgTable("phi_spot_checks", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  startedById: uuid("started_by_id").references(() => workspaceUsers.id, { onDelete: "set null" }),
+  itemIds: uuid("item_ids").array().notNull(),
+  marks: jsonb("marks").$type<Record<string, "clean" | "missed">>().notNull().default({}),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  finishedAt: timestamp("finished_at", { withTimezone: true }),
+}, (t) => ({
+  byWs: index("phi_spot_checks_ws_idx").on(t.workspaceId, t.createdAt),
+}));
+export type PhiSpotCheck = typeof phiSpotChecks.$inferSelect;
+
 // Proof that data was deleted: one row per deletion run, never the deleted
 // content. reason: retention | subject_request. subject is a SHA-256 of the
 // lowercased email or external id for a subject request (so the log itself
