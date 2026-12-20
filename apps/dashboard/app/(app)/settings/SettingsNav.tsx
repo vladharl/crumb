@@ -1,102 +1,96 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { Ic } from "@crumb/ui";
+import { usePathname, useRouter } from "next/navigation";
+import { Dropdown } from "@crumb/ui";
+import { NeedsCount } from "@/components/NeedsYou";
 
-type NavItem = { href: string; label: string; icon: (typeof Ic)[keyof typeof Ic]; cloudOnly?: boolean };
-type NavGroup = { title: string | null; items: NavItem[] };
+export type SettingsLink = { href: string; label: string; cloudOnly?: boolean };
+export type SettingsGroup = { title: string; items: SettingsLink[] };
 
-// Grouped by job, in journey order: first you set Crumb up, then you connect
-// it to your tools, then you run the workspace; "You" holds the only per-user
-// page so personal prefs read as personal. (Billing is cloud-only — Stripe;
-// hidden on the community edition, where the page isn't wired and Stripe is
-// stubbed at build.)
-const GROUPS: NavGroup[] = [
-  {
-    title: null,
-    items: [
-      { href: "/settings", label: "Overview", icon: Ic.settings },
-    ],
-  },
-  {
-    title: "Set up",
-    items: [
-      { href: "/settings/install",  label: "Install widget", icon: Ic.doc },
-      { href: "/settings/branding", label: "Branding",       icon: Ic.globe },
-      { href: "/settings/portal",   label: "Ideas portal",   icon: Ic.users },
-    ],
-  },
-  {
-    title: "Connections",
-    items: [
-      { href: "/settings/integrations", label: "Integrations", icon: Ic.plug },
-      { href: "/settings/webhooks",     label: "Webhooks",     icon: Ic.send },
-      { href: "/settings/api-keys",     label: "API keys",     icon: Ic.lock },
-    ],
-  },
-  {
-    title: "Workspace",
-    items: [
-      { href: "/settings/team",            label: "Team & roles",    icon: Ic.users },
-      { href: "/settings/account-mapping", label: "Account mapping", icon: Ic.building },
-      { href: "/settings/fields",          label: "Custom fields",   icon: Ic.doc },
-      { href: "/settings/scoring",         label: "Scoring",         icon: Ic.chart },
-      { href: "/settings/workflow",        label: "Workflow",        icon: Ic.inbox },
-      { href: "/settings/privacy",         label: "Privacy and AI",  icon: Ic.lock },
-      { href: "/settings/sso",             label: "SSO and SCIM",    icon: Ic.lock },
-      { href: "/settings/audit",           label: "Activity log",    icon: Ic.lock },
-      { href: "/settings/security-log",    label: "Security log",    icon: Ic.lock },
-      { href: "/settings/billing",         label: "Billing",         icon: Ic.settings, cloudOnly: true },
-    ],
-  },
-  {
-    title: "You",
-    items: [
-      { href: "/settings/notifications", label: "Notifications", icon: Ic.bell },
-    ],
-  },
+// Grouped by job, in the order a workspace meets them: the workspace itself,
+// what customers see, what it connects to, the data it keeps, who may get in,
+// and the one personal page. On a wide screen these sit in the app sidebar
+// under Settings (AppShell); on a narrow one, in a dropdown above the page.
+// Billing is Cloud-only (Stripe), hidden on the community edition.
+export const SETTINGS_GROUPS: SettingsGroup[] = [
+  { title: "Workspace", items: [
+    { href: "/settings",         label: "General" },
+    { href: "/settings/team",    label: "Team & roles" },
+    { href: "/settings/billing", label: "Billing", cloudOnly: true },
+  ] },
+  { title: "Customers see", items: [
+    { href: "/settings/install",  label: "Install widget" },
+    { href: "/settings/branding", label: "Branding" },
+    { href: "/settings/portal",   label: "Ideas portal" },
+  ] },
+  { title: "Connect", items: [
+    { href: "/settings/integrations", label: "Integrations" },
+    { href: "/settings/webhooks",     label: "Webhooks" },
+    { href: "/settings/api-keys",     label: "API keys" },
+  ] },
+  { title: "Data", items: [
+    { href: "/settings/fields",          label: "Custom fields" },
+    { href: "/settings/scoring",         label: "Scoring" },
+    { href: "/settings/workflow",        label: "Workflow" },
+    { href: "/settings/account-mapping", label: "Account mapping" },
+  ] },
+  { title: "Security", items: [
+    { href: "/settings/sso",          label: "SSO and SCIM" },
+    { href: "/settings/privacy",      label: "Privacy and AI" },
+    { href: "/settings/audit",        label: "Activity log" },
+    { href: "/settings/security-log", label: "Security log" },
+  ] },
+  { title: "You", items: [
+    { href: "/settings/notifications", label: "Notifications" },
+  ] },
 ];
 
 const IS_CLOUD = process.env.NEXT_PUBLIC_CRUMB_EDITION === "cloud";
-const DOCS_URL = "https://crumb.localhostlabs.net/docs";
+export const DOCS_URL = "https://crumb.localhostlabs.net/docs";
 
-export function SettingsNav() {
+export function settingsGroups(): SettingsGroup[] {
+  return SETTINGS_GROUPS
+    .map((g) => ({ ...g, items: g.items.filter((n) => !n.cloudOnly || IS_CLOUD) }))
+    .filter((g) => g.items.length > 0);
+}
+
+/** The settings sections as a nested list, for the app sidebar. */
+export function SettingsSideList() {
   const pathname = usePathname();
   return (
-    <div className="settings-nav col gap-1">
-      {GROUPS.map((g, gi) => {
-        const items = g.items.filter(n => !n.cloudOnly || IS_CLOUD);
-        if (items.length === 0) return null;
-        return (
-          <div key={g.title ?? gi} className="col gap-1">
-            {g.title && (
-              <span className="eyebrow" style={{ marginTop: 12, padding: "0 10px" }}>{g.title}</span>
-            )}
-            {items.map(n => {
-              const Icon = n.icon;
-              const active = pathname === n.href;
-              return (
-                <Link key={n.href} href={n.href} className="nav-item" aria-current={active ? "page" : undefined}>
-                  <Icon className="ic" />
-                  <span>{n.label}</span>
-                </Link>
-              );
-            })}
-          </div>
-        );
-      })}
-      {/* Outbound link to the docs — kept distinct from the in-app routes. */}
-      <a
-        href={DOCS_URL}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="nav-item"
-        style={{ marginTop: 8, paddingTop: 12, borderTop: "var(--border)", color: "var(--mute)" }}
-      >
-        <Ic.doc className="ic" />
-        <span>Documentation ↗</span>
-      </a>
+    <div className="side-sub">
+      {settingsGroups().map((g) => (
+        <div key={g.title} className="side-sub-group">
+          <span className="side-sub-title">{g.title}</span>
+          {g.items.map((n) => (
+            <Link key={n.href} href={n.href} className="side-sub-item" aria-current={pathname === n.href ? "page" : undefined}>
+              <span>{n.label}</span>
+              {n.href === "/settings/integrations" && <NeedsCount section="settings" />}
+            </Link>
+          ))}
+        </div>
+      ))}
+      <a href={DOCS_URL} target="_blank" rel="noopener noreferrer" className="side-sub-item muted">Documentation ↗</a>
+    </div>
+  );
+}
+
+/** Below the wide layout: the same sections as one dropdown above the page. */
+export function SettingsNav() {
+  const pathname = usePathname();
+  const router = useRouter();
+  const options = settingsGroups().flatMap((g) => g.items.map((n) => ({ value: n.href, label: n.label, hint: g.title })));
+  return (
+    <div className="settings-pick">
+      <Dropdown
+        ariaLabel="Settings section"
+        value={options.some((o) => o.value === pathname) ? pathname : null}
+        placeholder="Choose a section"
+        onChange={(v) => router.push(v)}
+        options={options}
+        searchable
+      />
     </div>
   );
 }

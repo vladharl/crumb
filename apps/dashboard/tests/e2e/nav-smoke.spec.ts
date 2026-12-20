@@ -9,7 +9,8 @@ const PAGES = [
   "/accounts",
   "/initiatives",
   "/insights",
-  "/notifications",
+  "/needs-you",
+  "/needs-you?show=activity",
   "/settings",
   "/settings/team",
   "/settings/integrations",
@@ -30,9 +31,9 @@ for (const path of PAGES) {
 
     // Not bounced to login (auth/session intact).
     await expect(page).not.toHaveURL(/\/login/);
-    // App shell present — the top-bar nav renders its Inbox link on every page
-    // (Settings moved into the avatar menu with the top-bar redesign).
-    await expect(page.getByRole("navigation").getByRole("link", { name: /Inbox/i })).toBeVisible({ timeout: 10_000 });
+    // App shell present: the sidebar (desktop) or tab bar (phone) renders its
+    // Inbox link on every page.
+    await expect(page.getByRole("navigation").getByRole("link", { name: /Inbox/i }).first()).toBeVisible({ timeout: 10_000 });
     // No uncaught client exceptions.
     expect(pageErrors, `uncaught errors on ${path}: ${pageErrors.join(" | ")}`).toEqual([]);
   });

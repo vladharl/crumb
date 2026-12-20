@@ -3,10 +3,14 @@ import { requireSession } from "@/lib/auth";
 import { isCloud } from "@/lib/tier";
 import { supportContactEnabled } from "@/lib/email";
 import { isDemo } from "@/lib/demo";
+import { loadNeedsYou } from "@/lib/needs-you";
 import { AppShell } from "./AppShell";
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const { workspace, user } = await requireSession();
+  // What waits on this teammate: the sidebar counts and the page strips start
+  // from it, and the shell keeps it fresh after that.
+  const needs = await loadNeedsYou(workspace, user).catch(() => []);
   return (
     <AppShell
       user={{
@@ -19,6 +23,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       demo={isDemo(workspace)}
       tourDone={user.guideCompletedAt != null || isDemo(workspace)}
       supportEnabled={supportContactEnabled()}
+      needs={needs}
     >
       {children}
     </AppShell>

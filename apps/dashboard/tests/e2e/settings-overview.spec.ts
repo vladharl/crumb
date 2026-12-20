@@ -7,7 +7,7 @@ import { test, expect } from "@playwright/test";
 test("settings overview shows the setup checklist with derived states", async ({ page }) => {
   await page.goto("/settings");
 
-  // No redirect — the Overview renders in place.
+  // No redirect: General renders in place.
   await expect(page).toHaveURL(/\/settings$/);
   await expect(page.getByText("Setup", { exact: true })).toBeVisible({ timeout: 10_000 });
 
@@ -35,9 +35,9 @@ test("settings overview shows the setup checklist with derived states", async ({
   // The email delivery card moved here from Audit (admin sees the guidance).
   await expect(page.getByText("Email delivery", { exact: true })).toBeVisible();
 
-  // The grouped nav renders its job-ordered sections.
-  for (const group of ["Set up", "Connections", "Workspace", "You"]) {
-    await expect(page.locator(".eyebrow", { hasText: group }).first()).toBeVisible();
+  // Settings opens inside the app sidebar, grouped by job (desktop width).
+  for (const group of ["Workspace", "Customers see", "Connect", "Data", "Security", "You"]) {
+    await expect(page.locator(".side-sub-title", { hasText: group }).first()).toBeVisible();
   }
 
   // Checklist rows link onward: Invite opens the team page's invite form,

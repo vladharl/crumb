@@ -16,6 +16,7 @@ import { jiraConfigured, statusSyncReady as jiraStatusSyncReady } from "@/lib/in
 import { githubConfigured } from "@/lib/integrations/github";
 import { readGithubIngest } from "@/lib/integrations/github-ingest-config";
 import { GithubIngestCard } from "./GithubIngestCard";
+import { IntegrationTiles, type Tile, type TileApp } from "./IntegrationTiles";
 import { discordConfigured } from "@/lib/integrations/discord";
 import { readDiscord } from "@/lib/integrations/discord-config";
 import { ConnectDiscordButton, DiscordSettings } from "./DiscordActions";
@@ -275,12 +276,180 @@ export default async function IntegrationsPage({
 
   const teamsConnected = !!ws.teamsWebhookUrl;
 
+  // The overview at the top: every integration by the job it does, with its
+  // state, each linking down to its card. Slack shows twice because it both
+  // captures feedback and carries alerts.
+  const state = (installed: boolean, provider?: Provider): TileApp["state"] =>
+    provider && disconnectNotice(ws, provider) ? "fix" : installed ? "on" : "off";
+  const feedbackOn = new Set(feedbackConnections.map((c) => c.provider));
+  const tiles: Tile[] = [
+    { id: "capture", title: "Capture", tint: "blue", apps: [
+      { name: "Slack", href: "#slack", state: state(slackInstalled, "slack") },
+      { name: "Intercom", href: "#intercom", state: state(feedbackOn.has("intercom")) },
+      { name: "Discord", href: "#discord", state: state(discordInstalled, "discord") },
+      { name: "GitHub community", href: githubInstalled ? "#github-community" : "#github", state: state(githubInstalled && !!readGithubIngest(ws.githubIngest).repos.length, "github") },
+      { name: "Zendesk", href: "#zendesk", state: state(feedbackOn.has("zendesk")) },
+      { name: "Freshdesk", href: "#freshdesk", state: state(feedbackOn.has("freshdesk") || feedbackOn.has("freshchat")) },
+      { name: "Gong", href: "#gong", state: state(feedbackOn.has("gong")) },
+    ] },
+    { id: "ship", title: "Ship", tint: "peach", apps: [
+      { name: "Linear", href: "#linear", state: state(linearInstalled, "linear") },
+      { name: "Jira", href: "#jira", state: state(jiraInstalled, "jira") },
+      { name: "GitHub issues", href: "#github", state: state(githubInstalled, "github") },
+    ] },
+    { id: "revenue", title: "Revenue", tint: "mint", apps: [
+      { name: "Salesforce", href: "#salesforce", state: state(salesforceInstalled, "salesforce") },
+      { name: "Stripe", href: "#stripe", state: state(!!stripe) },
+      { name: "HubSpot", href: "#hubspot", state: state(hubspotInstalled, "hubspot") },
+    ] },
+    { id: "alerts", title: "Alerts", tint: "butter", apps: [
+      { name: "Slack", href: "#slack", state: state(slackInstalled, "slack") },
+      { name: "Microsoft Teams", href: "#teams", state: state(teamsConnected) },
+    ] },
+    { id: "build", title: "Build your own", tint: "lilac", apps: [
+      { name: "Webhooks", href: "/settings/webhooks", state: "link" },
+      { name: "API keys", href: "/settings/api-keys", state: "link" },
+    ] },
+  ];
+
   return (
     <>
       {integrationsPlanLocked && <UpgradeNotice feature="integrations" isAdmin={isAdmin} />}
 
+      <IntegrationTiles tiles={tiles} />
+
+      <section className="int-group" aria-labelledby="g-capture">
+        <h2 id="g-capture" className="int-group-title">Capture</h2>
+      {/* ─── Slack (your team's alerts, /crumb, @mention sizing) ─ */}
+      <Card id="slack">
+        <CardHead
+          title="Slack"
+          after={
+            connectionPill(slackInstalled, slackCanInstall, !integrationsEntitled)
+          }
+        />
+        <div className="card-body col gap-3">
+          {slackBanner && <Banner kind={slackBanner.kind} text={slackBanner.text} />}
+
+          {slackInstalled ? (
+            <>
+              <p className="text-sm note">
+                Connected to <strong style={{ fontWeight: 500 }}>{ws.slackTeamName ?? "Slack"}</strong>
+                {ws.slackInstalledAt && (
+                  <> since {formatDate(ws.slackInstalledAt)}</>
+                )}.
+              </p>
+              {integrationsEntitled ? (
+                <p className="text-xs muted note">
+                  Teammates who pick Slack in <a href="/settings/notifications" style={{ color: "var(--ink)" }}>notifications</a> get alerts as DMs. Type <span className="mono">/crumb</span> in Slack to capture feedback.
+                </p>
+              ) : (
+                <PausedNote><span className="mono">/crumb</span> doesn&apos;t work and alerts go by email instead of Slack DMs</PausedNote>
+              )}
+              {isAdmin
+                ? <DisconnectSlackButton teamName={ws.slackTeamName} />
+                : <p className="text-xs muted" style={{ margin: 0 }}>Only workspace admins can disconnect.</p>}
+            </>
+          ) : (
+            <>
+              {notice("slack")}
+              <ConnectNote name="Slack" provider="slack" canInstall={slackCanInstall} isAdmin={isAdmin} cloud={cloud} origin={origin} />
+              <div className="row gap-2">
+                {isAdmin && slackCanInstall && integrationsEntitled
+                  ? <ConnectSlackButton />
+                  : null}
+              </div>
+            </>
+          )}
+        </div>
+      </Card>
+      {/* ─── Discord (community ingest) ─────────────────────── */}
+      <Card id="discord">
+        <CardHead title="Discord" after={connectionPill(discordInstalled, discordCanInstall, !integrationsEntitled)} />
+        <div className="card-body col gap-3">
+          {discordBanner && <Banner kind={discordBanner.kind} text={discordBanner.text} />}
+          {discordInstalled ? (
+            <>
+              <p className="text-sm note">
+                Added to <strong style={{ fontWeight: 500 }}>{discord.guildName ?? "your server"}</strong>
+                {discord.installedAt && <> since {formatDate(new Date(discord.installedAt))}</>}.
+                New posts in the forums below, and channel messages that get the reaction, come into the inbox.
+              </p>
+              {!integrationsEntitled && <PausedNote>nothing comes in from Discord</PausedNote>}
+              {isAdmin
+                ? <DiscordSettings initial={discord} />
+                : <p className="text-xs muted" style={{ margin: 0 }}>Only workspace admins can change this.</p>}
+            </>
+          ) : (
+            <>
+              {notice("discord")}
+              <p className="text-sm note">Bring ideas from your community server into the inbox.</p>
+              <ConnectNote name="Discord" provider="discord" canInstall={discordCanInstall} isAdmin={isAdmin} cloud={cloud} origin={origin} />
+              {isAdmin && discordCanInstall && integrationsEntitled && <div className="row gap-2"><ConnectDiscordButton /></div>}
+            </>
+          )}
+        </div>
+      </Card>
+      {githubInstalled && isAdmin && integrationsEntitled && (
+        <GithubIngestCard initial={readGithubIngest(ws.githubIngest)} account={ws.githubAppInstallAccount} />
+      )}
+      {/* ─── Inbound feedback connectors (Autopilot) ─────────── */}
+      {(integrationsEntitled || feedbackConnections.length > 0) && (
+        <FeedbackConnectors
+          connections={feedbackConnections}
+          canManage={isAdmin}
+          aiEnabled={aiEnabled}
+          paused={!integrationsEntitled}
+        />
+      )}
+      {/* ─── Session record (Cloud) ────────────────────────── */}
+      <Card id="session-record">
+        <CardHead
+          title="Session record"
+          after={
+            sessionRecordEntitled
+              ? (ws.sessionRecordEnabled ? <Pill ring ringFill>On</Pill> : <Pill>Off</Pill>)
+              : <Pill variant="muted">{cloud ? "Growth plan" : "Cloud only"}</Pill>
+          }
+        />
+        <div className="card-body col gap-3">
+          <details>
+          <summary className="text-xs" style={{ cursor: "pointer", color: "var(--ink)" }}>What&apos;s recorded</summary>
+          <p className="text-xs muted" style={{ margin: "8px 0 0", lineHeight: 1.55, maxWidth: "62ch" }}>
+            <strong style={{ fontWeight: 500 }}>When:</strong> while this is on, the widget keeps the last 2 minutes of each identified visitor's session in their browser's memory, from page load. Nothing is sent or stored until they tick "Record my session"; then those minutes go along, so the replay shows what happened before they opened the form. Unticking stops it and drops what was in memory.{" "}
+            <strong style={{ fontWeight: 500 }}>What's recorded:</strong> the page as the customer sees it, their clicks and scrolling, and each network request's method, URL, status and timing, with secret-looking query values (tokens, passwords, keys) redacted. Request and response bodies are left out unless your embed sets <span className="mono">data-record-network-bodies="true"</span>; then they're kept, with secret-looking form, query and JSON values redacted. Text typed into form fields, password and email fields included, is masked; rich-text editors and hidden inputs record as-is unless you mark them (below). Sessions cap at 10 MB / 5,000 events / 30 minutes and {replayRetentionDays > 0 ? `are deleted after ${replayRetentionDays} days by the cleanup job` : "are kept indefinitely"}.
+          </p>
+          <p className="text-xs muted" style={{ margin: "8px 0 0", lineHeight: 1.55, maxWidth: "62ch" }}>
+            <strong style={{ fontWeight: 500 }}>Heads up:</strong> if your site uses a strict Content-Security-Policy (<span className="mono">script-src 'self'</span>), the recorder bundle won't load. Allow this dashboard's origin in <span className="mono">script-src</span>. To opt out specific UI from recording, add <span className="mono">class="crumb-block"</span> (skip the whole subtree) or <span className="mono">class="crumb-mask"</span> (mask text).
+          </p>
+          </details>
+          {sessionRecordEntitled ? (
+            <div className="row gap-3 center">
+              <SessionRecordToggle enabled={ws.sessionRecordEnabled} disabled={!isAdmin} />
+              <span className="text-sm">
+                {ws.sessionRecordEnabled
+                  ? "On"
+                  : "Off"}
+              </span>
+            </div>
+          ) : cloud ? (
+            <UpgradeNotice feature="session_record" isAdmin={isAdmin} />
+          ) : (
+            <p className="text-xs muted" style={{ margin: 0, lineHeight: 1.55, maxWidth: "62ch" }}>
+              Session record is available on Crumb Cloud&apos;s Growth plan. Self-hosted Crumb doesn&apos;t include it.
+            </p>
+          )}
+          {!isAdmin && sessionRecordEntitled && (
+            <p className="text-xs muted" style={{ margin: 0 }}>Only workspace admins can change this setting.</p>
+          )}
+        </div>
+      </Card>
+      </section>
+
+      <section className="int-group" aria-labelledby="g-ship">
+        <h2 id="g-ship" className="int-group-title">Ship</h2>
       {/* ─── Linear ─────────────────────────────────────────── */}
-      <Card>
+      <Card id="linear">
         <CardHead
           title="Linear"
           after={
@@ -339,9 +508,8 @@ export default async function IntegrationsPage({
           )}
         </div>
       </Card>
-
       {/* ─── Jira ───────────────────────────────────────────── */}
-      <Card>
+      <Card id="jira">
         <CardHead
           title="Jira"
           after={
@@ -427,14 +595,12 @@ export default async function IntegrationsPage({
           )}
         </div>
       </Card>
-
       {/* ─── Two-way sync (Crumb → Linear / Jira) ────────────── */}
       {isAdmin && integrationsEntitled && (linearInstalled || (jiraInstalled && !!ws.jiraCloudId)) && (
         <TwoWaySync linear={linearInstalled} jira={jiraInstalled && !!ws.jiraCloudId} config={resolveSyncConfig(ws.ticketSync)} />
       )}
-
       {/* ─── GitHub ─────────────────────────────────────────── */}
-      <Card>
+      <Card id="github">
         <CardHead
           title="GitHub"
           after={
@@ -483,87 +649,10 @@ export default async function IntegrationsPage({
           )}
         </div>
       </Card>
+      </section>
 
-      {githubInstalled && isAdmin && integrationsEntitled && (
-        <GithubIngestCard initial={readGithubIngest(ws.githubIngest)} account={ws.githubAppInstallAccount} />
-      )}
-
-      {/* ─── Discord (community ingest) ─────────────────────── */}
-      <Card>
-        <CardHead title="Discord" after={connectionPill(discordInstalled, discordCanInstall, !integrationsEntitled)} />
-        <div className="card-body col gap-3">
-          {discordBanner && <Banner kind={discordBanner.kind} text={discordBanner.text} />}
-          {discordInstalled ? (
-            <>
-              <p className="text-sm note">
-                Added to <strong style={{ fontWeight: 500 }}>{discord.guildName ?? "your server"}</strong>
-                {discord.installedAt && <> since {formatDate(new Date(discord.installedAt))}</>}.
-                New posts in the forums below, and channel messages that get the reaction, come into the inbox.
-              </p>
-              {!integrationsEntitled && <PausedNote>nothing comes in from Discord</PausedNote>}
-              {isAdmin
-                ? <DiscordSettings initial={discord} />
-                : <p className="text-xs muted" style={{ margin: 0 }}>Only workspace admins can change this.</p>}
-            </>
-          ) : (
-            <>
-              {notice("discord")}
-              <p className="text-sm note">Bring ideas from your community server into the inbox.</p>
-              <ConnectNote name="Discord" provider="discord" canInstall={discordCanInstall} isAdmin={isAdmin} cloud={cloud} origin={origin} />
-              {isAdmin && discordCanInstall && integrationsEntitled && <div className="row gap-2"><ConnectDiscordButton /></div>}
-            </>
-          )}
-        </div>
-      </Card>
-
-      {/* ─── HubSpot (CRM: accounts + ARR) ──────────────────── */}
-      <Card id="hubspot">
-        <CardHead
-          title="HubSpot"
-          after={
-            connectionPill(hubspotInstalled, hubspotCanInstall, !integrationsEntitled)
-          }
-        />
-        <div className="card-body col gap-3">
-          {hubspotBanner && <Banner kind={hubspotBanner.kind} text={hubspotBanner.text} />}
-
-          {hubspotInstalled ? (
-            <>
-              <p className="text-sm note">
-                Connected{ws.hubspotPortalId ? <> to portal <span className="mono">{ws.hubspotPortalId}</span></> : ""}
-                {ws.hubspotInstalledAt && (
-                  <> since {formatDate(ws.hubspotInstalledAt)}</>
-                )}.{" "}
-                {crmStats["hubspot"] ? <>{crmStats["hubspot"].count} accounts synced{fmtSync(crmStats["hubspot"].lastSync) ? <> · last {fmtSync(crmStats["hubspot"].lastSync)}</> : null}.</> : "Run a sync to pull accounts."}
-              </p>
-              <p className="text-xs muted note">
-                {hubspotArrField
-                  ? <>ARR from <span className="mono">{hubspotArrField}</span>. Manual ARR is never overwritten.</>
-                  : <>Pick the property that holds what each company pays you to sync ARR.</>}
-              </p>
-              <div className="row gap-3 center" style={{ flexWrap: "wrap" }}>
-                <SyncCrmButton provider="hubspot" />
-                {isAdmin && integrationsEntitled && <CrmArrFieldPicker provider="hubspot" current={hubspotArrField} />}
-                {isAdmin
-                  ? <DisconnectHubspotButton />
-                  : <span className="text-xs muted">Only workspace admins can disconnect.</span>}
-              </div>
-            </>
-          ) : (
-            <>
-              {notice("hubspot")}
-              <p className="text-sm muted note">
-                Read-only. Syncs companies and ARR into Accounts.
-              </p>
-              <ConnectNote name="HubSpot" provider="hubspot" canInstall={hubspotCanInstall} isAdmin={isAdmin} cloud={cloud} origin={origin} />
-              <div className="row gap-2">
-                {isAdmin && hubspotCanInstall && integrationsEntitled ? <ConnectHubspotButton /> : null}
-              </div>
-            </>
-          )}
-        </div>
-      </Card>
-
+      <section className="int-group" aria-labelledby="g-revenue">
+        <h2 id="g-revenue" className="int-group-title">Revenue</h2>
       {/* ─── Salesforce (CRM: accounts + ARR) ───────────────── */}
       <Card id="salesforce">
         <CardHead
@@ -626,7 +715,53 @@ export default async function IntegrationsPage({
           )}
         </div>
       </Card>
+      {/* ─── HubSpot (CRM: accounts + ARR) ──────────────────── */}
+      <Card id="hubspot">
+        <CardHead
+          title="HubSpot"
+          after={
+            connectionPill(hubspotInstalled, hubspotCanInstall, !integrationsEntitled)
+          }
+        />
+        <div className="card-body col gap-3">
+          {hubspotBanner && <Banner kind={hubspotBanner.kind} text={hubspotBanner.text} />}
 
+          {hubspotInstalled ? (
+            <>
+              <p className="text-sm note">
+                Connected{ws.hubspotPortalId ? <> to portal <span className="mono">{ws.hubspotPortalId}</span></> : ""}
+                {ws.hubspotInstalledAt && (
+                  <> since {formatDate(ws.hubspotInstalledAt)}</>
+                )}.{" "}
+                {crmStats["hubspot"] ? <>{crmStats["hubspot"].count} accounts synced{fmtSync(crmStats["hubspot"].lastSync) ? <> · last {fmtSync(crmStats["hubspot"].lastSync)}</> : null}.</> : "Run a sync to pull accounts."}
+              </p>
+              <p className="text-xs muted note">
+                {hubspotArrField
+                  ? <>ARR from <span className="mono">{hubspotArrField}</span>. Manual ARR is never overwritten.</>
+                  : <>Pick the property that holds what each company pays you to sync ARR.</>}
+              </p>
+              <div className="row gap-3 center" style={{ flexWrap: "wrap" }}>
+                <SyncCrmButton provider="hubspot" />
+                {isAdmin && integrationsEntitled && <CrmArrFieldPicker provider="hubspot" current={hubspotArrField} />}
+                {isAdmin
+                  ? <DisconnectHubspotButton />
+                  : <span className="text-xs muted">Only workspace admins can disconnect.</span>}
+              </div>
+            </>
+          ) : (
+            <>
+              {notice("hubspot")}
+              <p className="text-sm muted note">
+                Read-only. Syncs companies and ARR into Accounts.
+              </p>
+              <ConnectNote name="HubSpot" provider="hubspot" canInstall={hubspotCanInstall} isAdmin={isAdmin} cloud={cloud} origin={origin} />
+              <div className="row gap-2">
+                {isAdmin && hubspotCanInstall && integrationsEntitled ? <ConnectHubspotButton /> : null}
+              </div>
+            </>
+          )}
+        </div>
+      </Card>
       {/* ─── Stripe (billing: ARR from active subscriptions) ──── */}
       <Card id="stripe">
         <CardHead title="Stripe" after={connectionPill(!!stripe, true, !integrationsEntitled)} />
@@ -662,53 +797,12 @@ export default async function IntegrationsPage({
           )}
         </div>
       </Card>
+      </section>
 
-      {/* ─── Slack (your team's alerts, /crumb, @mention sizing) ─ */}
-      <Card>
-        <CardHead
-          title="Slack"
-          after={
-            connectionPill(slackInstalled, slackCanInstall, !integrationsEntitled)
-          }
-        />
-        <div className="card-body col gap-3">
-          {slackBanner && <Banner kind={slackBanner.kind} text={slackBanner.text} />}
-
-          {slackInstalled ? (
-            <>
-              <p className="text-sm note">
-                Connected to <strong style={{ fontWeight: 500 }}>{ws.slackTeamName ?? "Slack"}</strong>
-                {ws.slackInstalledAt && (
-                  <> since {formatDate(ws.slackInstalledAt)}</>
-                )}.
-              </p>
-              {integrationsEntitled ? (
-                <p className="text-xs muted note">
-                  Teammates who pick Slack in <a href="/settings/notifications" style={{ color: "var(--ink)" }}>notifications</a> get alerts as DMs. Type <span className="mono">/crumb</span> in Slack to capture feedback.
-                </p>
-              ) : (
-                <PausedNote><span className="mono">/crumb</span> doesn&apos;t work and alerts go by email instead of Slack DMs</PausedNote>
-              )}
-              {isAdmin
-                ? <DisconnectSlackButton teamName={ws.slackTeamName} />
-                : <p className="text-xs muted" style={{ margin: 0 }}>Only workspace admins can disconnect.</p>}
-            </>
-          ) : (
-            <>
-              {notice("slack")}
-              <ConnectNote name="Slack" provider="slack" canInstall={slackCanInstall} isAdmin={isAdmin} cloud={cloud} origin={origin} />
-              <div className="row gap-2">
-                {isAdmin && slackCanInstall && integrationsEntitled
-                  ? <ConnectSlackButton />
-                  : null}
-              </div>
-            </>
-          )}
-        </div>
-      </Card>
-
+      <section className="int-group" aria-labelledby="g-alerts">
+        <h2 id="g-alerts" className="int-group-title">Alerts</h2>
       {/* ─── MS Teams (channel notifications) ───────────────── */}
-      <Card>
+      <Card id="teams">
         <CardHead
           title="Microsoft Teams"
           after={teamsConnected ? <Pill ring ringFill>Connected</Pill> : <Pill>Not connected</Pill>}
@@ -733,59 +827,8 @@ export default async function IntegrationsPage({
           )}
         </div>
       </Card>
+      </section>
 
-      {/* ─── Session record (Cloud) ────────────────────────── */}
-      <Card>
-        <CardHead
-          title="Session record"
-          after={
-            sessionRecordEntitled
-              ? (ws.sessionRecordEnabled ? <Pill ring ringFill>On</Pill> : <Pill>Off</Pill>)
-              : <Pill variant="muted">{cloud ? "Growth plan" : "Cloud only"}</Pill>
-          }
-        />
-        <div className="card-body col gap-3">
-          <details>
-          <summary className="text-xs" style={{ cursor: "pointer", color: "var(--ink)" }}>What&apos;s recorded</summary>
-          <p className="text-xs muted" style={{ margin: "8px 0 0", lineHeight: 1.55, maxWidth: "62ch" }}>
-            <strong style={{ fontWeight: 500 }}>When:</strong> while this is on, the widget keeps the last 2 minutes of each identified visitor's session in their browser's memory, from page load. Nothing is sent or stored until they tick "Record my session"; then those minutes go along, so the replay shows what happened before they opened the form. Unticking stops it and drops what was in memory.{" "}
-            <strong style={{ fontWeight: 500 }}>What's recorded:</strong> the page as the customer sees it, their clicks and scrolling, and each network request's method, URL, status and timing, with secret-looking query values (tokens, passwords, keys) redacted. Request and response bodies are left out unless your embed sets <span className="mono">data-record-network-bodies="true"</span>; then they're kept, with secret-looking form, query and JSON values redacted. Text typed into form fields, password and email fields included, is masked; rich-text editors and hidden inputs record as-is unless you mark them (below). Sessions cap at 10 MB / 5,000 events / 30 minutes and {replayRetentionDays > 0 ? `are deleted after ${replayRetentionDays} days by the cleanup job` : "are kept indefinitely"}.
-          </p>
-          <p className="text-xs muted" style={{ margin: "8px 0 0", lineHeight: 1.55, maxWidth: "62ch" }}>
-            <strong style={{ fontWeight: 500 }}>Heads up:</strong> if your site uses a strict Content-Security-Policy (<span className="mono">script-src 'self'</span>), the recorder bundle won't load. Allow this dashboard's origin in <span className="mono">script-src</span>. To opt out specific UI from recording, add <span className="mono">class="crumb-block"</span> (skip the whole subtree) or <span className="mono">class="crumb-mask"</span> (mask text).
-          </p>
-          </details>
-          {sessionRecordEntitled ? (
-            <div className="row gap-3 center">
-              <SessionRecordToggle enabled={ws.sessionRecordEnabled} disabled={!isAdmin} />
-              <span className="text-sm">
-                {ws.sessionRecordEnabled
-                  ? "On"
-                  : "Off"}
-              </span>
-            </div>
-          ) : cloud ? (
-            <UpgradeNotice feature="session_record" isAdmin={isAdmin} />
-          ) : (
-            <p className="text-xs muted" style={{ margin: 0, lineHeight: 1.55, maxWidth: "62ch" }}>
-              Session record is available on Crumb Cloud&apos;s Growth plan. Self-hosted Crumb doesn&apos;t include it.
-            </p>
-          )}
-          {!isAdmin && sessionRecordEntitled && (
-            <p className="text-xs muted" style={{ margin: 0 }}>Only workspace admins can change this setting.</p>
-          )}
-        </div>
-      </Card>
-
-      {/* ─── Inbound feedback connectors (Autopilot) ─────────── */}
-      {(integrationsEntitled || feedbackConnections.length > 0) && (
-        <FeedbackConnectors
-          connections={feedbackConnections}
-          canManage={isAdmin}
-          aiEnabled={aiEnabled}
-          paused={!integrationsEntitled}
-        />
-      )}
     </>
   );
 }
