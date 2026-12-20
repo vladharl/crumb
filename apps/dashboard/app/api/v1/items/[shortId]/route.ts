@@ -10,6 +10,7 @@ import { log } from "@/lib/log";
 import { signedAttachmentPath } from "@/lib/attachments/signed-url";
 import { customerStatusSql, mergedSql } from "@/lib/customer-status";
 import { redactFor } from "@/lib/privacy/policy";
+import { keepOriginals } from "@/lib/privacy/vault";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -208,12 +209,14 @@ export async function POST(req: Request, { params }: { params: { shortId: string
   if (!item) return fail(404, "item_not_found");
   if (item.submitterId !== r.ctx.user.id) return fail(403, "not_your_item");
 
+  const storedBody = redactFor(r.ctx.workspace, body);
   const [created] = await db.insert(replies).values({
     itemId: item.id,
     accountUserId: r.ctx.user.id,
-    body: redactFor(r.ctx.workspace, body),
+    body: storedBody,
     internal: false,
   }).returning();
+  if (created) await keepOriginals(r.ctx.workspace.id, { itemId: item.id, replyId: created.id }, [["reply", body, storedBody]]);
 
   // Link any attachments the same customer uploaded (and haven't yet
   // attached to a reply). Restricting by account_user_id prevents a

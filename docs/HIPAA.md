@@ -1,0 +1,62 @@
+# Running Crumb for health information (self-host)
+
+This guide is for teams that handle protected health information (PHI) and run Crumb in their own environment. Crumb Cloud does not take PHI. A healthcare buyer runs Crumb on its own servers or in its own cloud account, under its own HIPAA program.
+
+Crumb gives you controls that support HIPAA work. Crumb alone does not make a deployment HIPAA compliant: that depends on your environment, your policies and your agreements. Crumb has no HITRUST certification and no SOC 2 report today.
+
+## What Crumb does with PHI
+
+Health information protection is an Enterprise feature. On self-host, it needs a license key that lists `phi` (`CRUMB_LICENSE_KEY`). An admin turns it on in **Settings > Privacy and AI > Health information**.
+
+When it is on:
+
+1. **Text is redacted before it is stored.** Every intake path (widget, API, email replies, connectors) removes the 18 identifiers of the HIPAA Safe Harbor method ([45 CFR 164.514(b)(2)](https://www.ecfr.gov/current/title-45/subtitle-A/subchapter-C/part-164/subpart-E/section-164.514)) before the row is written and before any AI call. Names are found after a label ("Patient:", "Mr", "daughter") or from a list of common first names. Dates, addresses, ZIP codes, record numbers, phone numbers, emails, URLs, IP addresses and long ID numbers are found by pattern.
+2. **Screenshots are scanned on your server.** PNG and JPEG uploads go through OCR (tesseract.js, English) inside the Crumb process. PHI words are covered with black boxes, and only the covered image is stored. The OCR engine and its language model ship in the image, so no file leaves your server.
+3. **Files that can't be read are held.** PDFs, Office files, WebP and other formats are stored sealed. Only a PHI reviewer can open them, from the vault.
+4. **Session replays are off.** A replay records the screen as the customer saw it, so the replay endpoint refuses recordings while health information protection is on.
+5. **Page URLs lose their query string.** A widget submission keeps the page's origin and path only.
+
+What it does not catch: a name with no label and an uncommon first name, handwriting, faces in photos, and text in languages other than English. For those, any teammate can **Report missed PHI** on the request.
+
+## The vault
+
+With **Keep originals in a sealed vault** on, Crumb keeps the original of every text or file that redaction changed. Originals are sealed with AES-256-GCM under `CRUMB_ENCRYPTION_KEY` and deleted by the hourly sweep after the days you pick (7, 30, 90 or 365). Without that key, the vault can't be turned on.
+
+Only PHI reviewers open originals: the people listed under **Reviewers**, or the workspace admins if nobody is listed. Opening one asks for a reason. Each opening is a `phi.original_viewed` entry in the security log, with the reason, the reviewer and the request.
+
+## Reporting missed PHI
+
+**Report missed PHI** on a request quarantines it at once:
+
+- Its title, description and messages move into the vault, and every view shows "Quarantined for PHI review".
+- Its files can't be downloaded (`423 quarantined_for_phi_review`).
+- Its search embedding is deleted.
+- A `phi.quarantined` webhook fires, and PHI reviewers see it under **Needs you**.
+
+A reviewer then names the missed terms and picks **Remove and restore** (the terms are removed, and Safe Harbor redaction runs again), or **False alarm, release** (the text comes back as it was). Both write the security log and fire `phi.resolved`. Past reports are listed in **Settings > Privacy and AI > PHI reports and vault**.
+
+## Your side of the deployment
+
+These are not things Crumb can do for you. Put them in your own HIPAA risk analysis.
+
+- **Encryption at rest.** Run Postgres and the file store on encrypted disks. Set `CRUMB_ENCRYPTION_KEY` (32 bytes, 64 hex characters), and keep it in a secrets manager (see [Secrets from files](../README.md#secrets-from-files)).
+- **Encryption in transit.** Serve Crumb over HTTPS only. Use TLS between Crumb and Postgres if they run on separate hosts.
+- **Access.** Use SSO with MFA (Settings > SSO and SCIM) and SCIM deprovisioning. Give the PHI reviewer list as few people as you can.
+- **Audit.** Send the security log to your SIEM with the `audit.event` webhook or `GET /api/v1/audit-events`. Entries are hash-chained and kept for at least 6 years.
+- **Backups.** Encrypt backups and test a restore. Set a retention that matches your policy.
+- **Email.** Notification emails carry request text after redaction. Send them through a mail provider that has signed a BAA with you, or turn email delivery off.
+- **AI.** Self-host has no AI features. Nothing is sent to a model.
+- **Retention.** Add retention rules in Settings > Privacy and AI so old requests are deleted on schedule.
+
+## Business Associate Agreement
+
+Crumb is putting in place a BAA for self-host Enterprise customers. It will cover the cases where Crumb staff could see PHI, such as a support session or a copy of data you send us to debug. Ask hello@localhostlabs.net about its status.
+
+## Checking it works
+
+1. Turn health information protection on, and paste a sample into **Try it** on the card.
+2. Send a request with a fake patient name, date of birth and MRN through the widget. The request shows `[name removed]`, `[date removed]` and `[record number removed]`.
+3. Upload a screenshot with the same details. The stored file has black boxes over them.
+4. Open the original from the request's Health information card. The security log shows the opening with your reason.
+
+Use synthetic data for these checks, never real patient records.

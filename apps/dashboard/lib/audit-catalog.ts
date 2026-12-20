@@ -47,6 +47,11 @@ export const AUDIT_ACTIONS = {
   "retention.rule_removed":  "Removed a retention rule",
   "data_request.exported":   "Exported a person's data",
   "data_request.erased":     "Erased a person's data",
+  "phi.original_viewed":     "Opened an original with health information",
+  "phi.reported":            "Reported missed health information",
+  "phi.confirmed":           "Confirmed a health information report",
+  "phi.released":            "Released a quarantined request",
+  "phi.originals_expired":   "Deleted expired originals",
 } as const;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;

@@ -65,4 +65,10 @@ export function redactRecord<T extends { subject: string | null; text: string }>
   return { ...record, subject: redactNullable(ws, record.subject), text: redactFor(ws, record.text) };
 }
 
+/** A URL with its query and hash dropped (they can carry a patient id). */
+export function stripUrlQuery(url: string | null): string | null {
+  if (!url) return url;
+  try { const u = new URL(url); return `${u.origin}${u.pathname}`; } catch { return null; }
+}
+
 export type { RedactResult };

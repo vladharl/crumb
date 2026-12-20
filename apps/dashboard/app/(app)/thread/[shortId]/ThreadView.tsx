@@ -27,6 +27,8 @@ import { ExternalTicketTile, type TicketView } from "./ExternalTicketTile";
 import { ReplaySessionCard, type ReplayCardData } from "./ReplaySessionCard";
 import { UsageBreadcrumbCard, type UsageBreadcrumbEntry } from "./UsageBreadcrumbCard";
 import { MergePanel, type ThreadMergeData } from "./MergePanel";
+import { PhiPanel } from "./PhiPanel";
+import type { PhiPanelData } from "@/lib/privacy/phi-panel";
 import { PipelinePanel } from "./PipelinePanel";
 import { PortalPanel, type PortalPanelData } from "./PortalPanel";
 import type { ThreadPipeline } from "@/lib/pipeline-db";
@@ -208,6 +210,8 @@ export type ThreadData = {
   score: ItemScore | null;
   // Posted on the public ideas portal; null for every other request.
   portal: PortalPanelData | null;
+  // Health information card; null when PHI protection is off (lib/privacy/phi-panel).
+  phi?: PhiPanelData | null;
 };
 
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
@@ -881,6 +885,8 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
           {!initiative && suggestion && canManageInitiatives && (
             <ThreadSuggestionCard suggestion={suggestion} itemShortId={item.shortId} />
           )}
+
+          {data.phi && <PhiPanel shortId={item.shortId} data={data.phi} demo={demo} />}
 
           {canManageInitiatives && (
             <MergePanel itemShortId={item.shortId} canManage={canWrite} merge={merge} />

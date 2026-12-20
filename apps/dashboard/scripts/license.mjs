@@ -6,7 +6,7 @@
 //     (LICENSE_PUBLIC_KEY) and keep the private key in a password manager.
 //
 //   CRUMB_LICENSE_PRIVATE_KEY=<base64> node scripts/license.mjs sign "<customer>" <YYYY-MM-DD> [features]
-//     Prints a license key. Features default to sso,scim.
+//     Prints a license key. Features default to sso,scim. Add phi for health information protection.
 import { createPrivateKey, generateKeyPairSync, sign } from "node:crypto";
 
 const [cmd, sub, exp, features = "sso,scim"] = process.argv.slice(2);
@@ -22,6 +22,6 @@ if (cmd === "keygen") {
   const head = `crumb1.${payload}`;
   console.log(`${head}.${sign(null, Buffer.from(head), key).toString("base64url")}`);
 } else {
-  console.error('usage: license.mjs keygen | license.mjs sign "<customer>" <YYYY-MM-DD> [sso,scim]');
+  console.error('usage: license.mjs keygen | license.mjs sign "<customer>" <YYYY-MM-DD> [sso,scim,phi]');
   process.exit(1);
 }

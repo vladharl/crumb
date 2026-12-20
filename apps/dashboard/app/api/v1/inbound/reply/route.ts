@@ -12,6 +12,7 @@ import { LIMITS } from "@/lib/validation";
 import { emitEvent } from "@/lib/webhooks";
 import { log } from "@/lib/log";
 import { privacyFields, redactFor } from "@/lib/privacy/policy";
+import { keepOriginals } from "@/lib/privacy/vault";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -199,10 +200,11 @@ export async function POST(req: Request) {
       : { ok: true, accepted: false, reason: "duplicate" });
   }
 
+  const storedBody = redactFor(await privacyFields(row.itemWorkspaceId), body);
   const [created] = await db.insert(replies).values({
     itemId: row.itemId,
     accountUserId: author.id,
-    body: redactFor(await privacyFields(row.itemWorkspaceId), body),
+    body: storedBody,
     internal: false,
     inboundMessageId: messageId,
   })
@@ -210,6 +212,7 @@ export async function POST(req: Request) {
     .returning({ id: replies.id });
   // A retry of a message that already landed: nothing new to post or tell anyone.
   if (!created) return NextResponse.json({ ok: true, accepted: false, reason: "duplicate" });
+  await keepOriginals(row.itemWorkspaceId, { itemId: row.itemId, replyId: created.id }, [["reply", body, storedBody]]);
 
   await db.update(items).set({ updatedAt: new Date() }).where(eq(items.id, row.itemId));
 

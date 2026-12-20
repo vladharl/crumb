@@ -498,6 +498,10 @@ To use your own managed Postgres (it needs the `vector` extension), replace `DAT
 
 The hosted tier is live at [crumb-app.localhostlabs.net](https://crumb-app.localhostlabs.net), running the same code with auth, billing, and the AI features layered on top.
 
+### Health information (HIPAA)
+
+Teams that handle protected health information run Crumb on their own infrastructure. Enterprise adds Safe Harbor redaction, OCR on screenshots, a sealed vault and PHI reports. Setup and your side of the deployment: [docs/HIPAA.md](docs/HIPAA.md).
+
 ### Health checks
 
 Two probes for load balancers / orchestrators:
