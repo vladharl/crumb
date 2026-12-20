@@ -14,7 +14,8 @@ import { parseCsv } from "./csv";
 import { coerceValue, withValue, type FieldDef } from "./custom-fields";
 
 export const MAX_RECORDS = 5000;
-const RESERVED = new Set(["id", "crm_id", "name", "arr", "arr_cents", "fields"]);
+const RESERVED = new Set(["id", "crm_id", "name", "arr", "arr_cents", "fields", "parent", "level"]);
+export const LEVELS = ["parent", "account", "location"] as const;
 
 export type AttrRecord = {
   /** 1-based line (CSV: data row after the header; JSON: array index + 1). */
@@ -25,6 +26,10 @@ export type AttrRecord = {
   /** Dollars as given, or null to set ARR to 0. Undefined keeps it. */
   arr?: unknown;
   arrCents?: unknown;
+  /** The parent account's name, id or crm_id; "" clears it. Undefined keeps it. */
+  parent?: string;
+  /** parent | account | location. Undefined keeps it. */
+  level?: string;
   /** Field key (label or id) -> raw value. */
   fields: Record<string, unknown>;
 };
@@ -42,6 +47,8 @@ function fromObject(o: Record<string, unknown>, line: number): AttrRecord {
     else if (key === "name") rec.name = str(v) || undefined;
     else if (key === "arr") rec.arr = v;
     else if (key === "arr_cents") rec.arrCents = v;
+    else if (key === "parent") rec.parent = str(v);
+    else if (key === "level") rec.level = str(v).toLowerCase() || undefined;
     else if (key === "fields" && v && typeof v === "object" && !Array.isArray(v)) {
       for (const [fk, fv] of Object.entries(v as Record<string, unknown>)) rec.fields[fk] = fv;
     } else if (!RESERVED.has(key)) rec.fields[k.trim()] = v;

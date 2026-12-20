@@ -46,7 +46,7 @@ export const SOURCE_LABELS: Record<string, string> = {
 export const sourceLabel = (k: string) => SOURCE_LABELS[k] ?? k.charAt(0).toUpperCase() + k.slice(1);
 
 export type Split = "none" | "type" | "status";
-export type RankBy = "arr" | "accounts";
+export type RankBy = "arr" | "accounts" | "locations";
 
 /** Date ranges, the same set as the product map plus the default 3 months. */
 export const RANGE_OPTIONS = MAP_RANGES;
@@ -105,7 +105,7 @@ export function parseScope(sp: Params, now = new Date()): Scope {
     initiative: id(g("initiative"), "none"),
     area: id(g("area")),
     split: pick(g("split"), ["none", "type", "status"] as const) ?? "none",
-    rank: pick(g("rank"), ["arr", "accounts"] as const) ?? "arr",
+    rank: pick(g("rank"), ["arr", "accounts", "locations"] as const) ?? "arr",
     cmp: cmp && CMP_RE.test(cmp) ? cmp : null,
     fields: readAccountFilters(paramsOf(sp)).fields,
   };

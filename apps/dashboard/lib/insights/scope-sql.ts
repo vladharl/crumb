@@ -62,11 +62,16 @@ export const FIRST_TOLD = sql`(
   where kind = 'status' and to_status in ('shipped','declined') group by item_id
 )`;
 
-/** Each item's group ARR: its account and those of duplicates merged into it, each account once. */
-export const GROUP_ARR = sql`(
-  select coalesce(sum(ga.arr_cents), 0)::bigint from accounts ga
-  where ga.id in (select g.account_id from items g where g.id = i.id or g.merged_into_id = i.id)
-)`;
+/**
+ * Each item's group ARR: its account and those of duplicates merged into it,
+ * rolled up through the account hierarchy so a location, its account and its
+ * parent group count once (crumb_item_impact, migration 0060).
+ */
+export const GROUP_ARR = sql`(select arr from crumb_item_impact(i.id))`;
+/** Locations behind each item (asking, or under an account or parent that asks). */
+export const GROUP_LOCATIONS = sql`(select locations from crumb_item_impact(i.id))`;
+/** Accounts behind each item; a location counts as its billing account. */
 export const GROUP_REACH = sql`(
-  select count(distinct g.account_id)::int from items g where g.id = i.id or g.merged_into_id = i.id
+  select count(distinct case when ga.level = 'location' and ga.parent_account_id is not null then ga.parent_account_id else ga.id end)::int
+  from items g join accounts ga on ga.id = g.account_id where g.id = i.id or g.merged_into_id = i.id
 )`;

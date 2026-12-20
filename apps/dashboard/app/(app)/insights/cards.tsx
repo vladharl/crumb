@@ -11,6 +11,7 @@ import * as Raw from "@/lib/insights/data";
 import { HIDDEN_ARR, maskArrDeep } from "@/lib/arr-mask";
 import { ChartOrTable, Info, LineChart, Spark, TrendBars, type TrendPoint } from "./charts";
 import { MakeInitiative, NotifyAllButton, NotifyButton, TargetPicker } from "./Actions";
+import { SegmentPick } from "./SegmentPick";
 import s from "./insights.module.css";
 
 // Every Insights card. Each is an async server component that loads its own
@@ -31,7 +32,7 @@ const D = new Proxy(Raw, {
     };
   },
 }) as typeof Raw;
-declare namespace D { type Ctx = Raw.Ctx; type Pair = Raw.Pair; type Kpis = Raw.Kpis; type ThemeRow = Raw.ThemeRow }
+declare namespace D { type Ctx = Raw.Ctx; type Pair = Raw.Pair; type Kpis = Raw.Kpis; type ThemeRow = Raw.ThemeRow; type RequestRowT = Raw.RequestRow; type SegmentSplit = Raw.SegmentSplit }
 
 /** The churn signals, masked like the loaders when ARR is hidden. */
 const riskSignals = async (ctx: Raw.Ctx)=> {
@@ -301,17 +302,18 @@ function SplitMenu({ scope }: { scope: Scope }) {
 /** What to build next: requests still to be built, by ARR or by accounts. */
 export async function TopRequestsCard({ ctx }: CardProps) {
   const [t, conc] = await Promise.all([D.loadTopRequests(ctx), ctx.s.rank === "arr" ? D.loadConcentration(ctx) : null]);
-  const max = Math.max(1, ...t.rows.map(r => (ctx.s.rank === "arr" ? r.arr : r.reach)));
+  const measure = (r: D.RequestRowT) => (ctx.s.rank === "arr" ? r.arr : ctx.s.rank === "locations" ? r.locations : r.reach);
+  const max = Math.max(1, ...t.rows.map(measure));
   return (
     <Card>
-      <CardHead title={<>Top requests to build <Info>Requests that are open, planned or in progress, ranked by the ARR behind them (merged duplicates included, each account once) or by how many accounts asked. Change it in Sort &amp; filter.</Info></>} after={<Pill ring>{ctx.s.rank === "arr" ? "by ARR" : "by accounts"}</Pill>} />
+      <CardHead title={<>Top requests to build <Info>Requests that are open, planned or in progress, ranked by the ARR behind them (merged duplicates included, each account once) or by how many accounts asked. Change it in Sort &amp; filter.</Info></>} after={<Pill ring>{ctx.s.rank === "arr" ? "by ARR" : ctx.s.rank === "locations" ? "by locations" : "by accounts"}</Pill>} />
       <div className="card-body col gap-1">
         {t.rows.length === 0 ? <Empty>Nothing open in this view.</Empty> : t.rows.map(r => (
           <Link key={r.shortId} href={`/thread/${r.shortId}`} className={s.barRow}>
             <span className={s.barLabel}><span className="mono text-xs muted">{r.shortId}</span> {r.title}</span>
-            <Bar pct={((ctx.s.rank === "arr" ? r.arr : r.reach) / max) * 100} color="var(--accent)" />
-            <span className={s.num}>{ctx.s.rank === "arr" ? formatArr(r.arr, "", "$0") : r.reach}</span>
-            <span className={s.barSub}>{r.reach} {r.reach === 1 ? "account" : "accounts"} · {STATUS_LABELS[r.status as Status] ?? r.status}</span>
+            <Bar pct={(measure(r) / max) * 100} color="var(--accent)" />
+            <span className={s.num}>{ctx.s.rank === "arr" ? formatArr(r.arr, "", "$0") : measure(r)}</span>
+            <span className={s.barSub}>{r.reach} {r.reach === 1 ? "account" : "accounts"}{r.locations > 0 ? ` · ${r.locations} ${r.locations === 1 ? "location" : "locations"}` : ""} · {STATUS_LABELS[r.status as Status] ?? r.status}</span>
           </Link>
         ))}
         {conc && conc.share > 0 && (
@@ -488,6 +490,41 @@ export async function TeamCard({ ctx }: CardProps) {
             ))}
           </tbody>
         </table>
+      </div>
+    </Card>
+  );
+}
+
+const TIER_NAMES: Record<string, string> = { enterprise: "Enterprise ($100k+)", mid: "Mid-market ($10k+)", smb: "SMB", none: "No ARR" };
+
+export async function SegmentCard({ ctx, seg, fields }: CardProps & { seg: string; fields: Array<{ id: string; label: string }> }) {
+  const options = [
+    ...(ctx.hideArr ? [] : [{ value: "tier", label: "By account tier" }]),
+    { value: "queue", label: "By queue" },
+    ...fields.map(f => ({ value: `field:${f.id}`, label: `By ${f.label}` })),
+  ];
+  const pick = options.find(o => o.value === seg)?.value ?? options[0].value;
+  const rows = await D.loadLoopBySegment(ctx, pick as D.SegmentSplit);
+  const name = (k: string) => !k ? (pick === "queue" ? "No queue" : "Not set") : pick === "tier" ? (TIER_NAMES[k] ?? k) : k;
+  const pct = (a: number, b: number) => b ? `${Math.round((a / b) * 100)}%` : "\u2014";
+  return (
+    <Card>
+      <CardHead title={<>Loop health by segment <Info>For requests from the range: median time to the first team reply, median time to a decision, and how many closed loops told the customer.</Info></>} after={<SegmentPick value={pick} options={options} />} />
+      <div className={`card-body ${s.tableWrap}`}>
+        {!rows.length ? <Empty>No requests in this range.</Empty> : (
+          <table className={s.table}>
+            <thead><tr><th scope="col">Segment</th><th scope="col">Requests</th><th scope="col">First reply</th><th scope="col">Decision</th><th scope="col">Customer told</th></tr></thead>
+            <tbody>
+              {rows.map(r => (
+                <tr key={r.key || "none"}>
+                  <th scope="row">{name(r.key)}</th>
+                  <td>{r.n}</td><td>{r.respN ? dur(r.resp) : "\u2014"}</td><td>{r.decideN ? dur(r.decide) : "\u2014"}</td>
+                  <td>{r.closed ? `${pct(r.told, r.closed)} of ${r.closed}` : "\u2014"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
       </div>
     </Card>
   );

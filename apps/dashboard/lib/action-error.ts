@@ -26,6 +26,8 @@ export function errorMessage(code: string | undefined | null): string {
     case "no_suggestion":         return "There's no suggestion to accept.";
     case "reason_required":       return "Add a short reason first.";
     case "bad_owner":             return "Pick a teammate in this workspace as the owner.";
+    case "parent_loop":           return "That parent sits under this account already. Pick another.";
+    case "bad_level":             return "Pick parent group, billing account or location.";
     case "empty":                 return "Write a message first.";
     case "title_required":
     case "missing_title":         return "Add a title first.";

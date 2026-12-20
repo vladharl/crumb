@@ -74,6 +74,10 @@ async function loadAccounts(workspaceId: string) {
       id: accounts.id,
       name: accounts.name,
       arrCents: accounts.arrCents,
+      level: accounts.level,
+      parentId: accounts.parentAccountId,
+      // Its ARR with everything under it, counted once (migration 0060).
+      rollupCents: sql<string>`crumb_account_rollup(${accounts.id})`.mapWith(Number),
       since: accounts.since,
       userCount,
       openCount,
@@ -102,7 +106,28 @@ function Kpi({ label, value }: { label: string; value: string }) {
   );
 }
 
-export async function AccountsTableTile() {
+const LEVEL_LABEL: Record<string, string> = { parent: "Parent group", location: "Location" };
+
+/** Rows in tree order (roots by rolled-up ARR, each followed by what's under it), with their depth. */
+function treeOrder<R extends { id: string; parentId: string | null; rollupCents: number; name: string }>(rows: R[]): Array<R & { depth: number }> {
+  const ids = new Set(rows.map(r => r.id));
+  const kids = new Map<string, R[]>();
+  for (const r of rows) if (r.parentId && ids.has(r.parentId) && r.parentId !== r.id) kids.set(r.parentId, [...(kids.get(r.parentId) ?? []), r]);
+  const byValue = (a: R, b: R) => b.rollupCents - a.rollupCents || a.name.localeCompare(b.name);
+  const out: Array<R & { depth: number }> = [];
+  const seen = new Set<string>();
+  const walk = (r: R, depth: number) => {
+    if (seen.has(r.id) || depth > 6) return;
+    seen.add(r.id);
+    out.push({ ...r, depth });
+    for (const c of (kids.get(r.id) ?? []).sort(byValue)) walk(c, depth + 1);
+  };
+  for (const r of rows.filter(r => !r.parentId || !ids.has(r.parentId)).sort(byValue)) walk(r, 0);
+  for (const r of rows) if (!seen.has(r.id)) walk(r, 0);
+  return out;
+}
+
+export async function AccountsTableTile({ view = "flat" }: { view?: "flat" | "tree" }) {
   const ws = await getActiveWorkspace();
   const aiEntitled = hasFeature(ws, "ai");
   const showUsage = usageAnalyticsAllowed(ws);
@@ -145,13 +170,17 @@ export async function AccountsTableTile() {
   const hasUsage = showUsage && usageByAccount.size > 0;
   const usageClass = hasUsage ? " accounts-row--usage" : "";
 
-  const totalArr = rows.reduce((n, r) => n + r.arrCents, 0);
+  // Roots' rolled-up ARR: a parent that carries its chain's total and the
+  // accounts under it count once.
+  const totalArr = rows.reduce((n, r) => n + (r.parentId ? 0 : r.rollupCents), 0);
+  const hasTree = rows.some(r => r.parentId);
+  const shown = view === "tree" && hasTree ? treeOrder(rows) : rows.map(r => ({ ...r, depth: 0 }));
   const openArr = rows.reduce((n, r) => n + (r.openCount > 0 ? r.arrCents : 0), 0);
   const atRiskArr = rows.reduce((n, r) => n + (r.awaitingCount > 0 ? r.arrCents : 0), 0);
   // Sentiment-based at-risk ARR (feature 6) — only meaningful when AI sentiment
   // is populated (Cloud + AI); hidden on self-host where it'd always be $0.
   const sentimentRiskArr = arrHidden ? maskOne(0) : atRiskArrCents(signals);
-  const maxArr = rows.reduce((n, r) => Math.max(n, r.arrCents), 0) || 1;
+  const maxArr = rows.reduce((n, r) => Math.max(n, view === "tree" ? r.rollupCents : r.arrCents), 0) || 1;
 
   return (
     <>
@@ -177,9 +206,10 @@ export async function AccountsTableTile() {
             {hasUsage && <span>Active</span>}
             <span>Since</span>
           </div>
-          {rows.map(r => {
+          {shown.map(r => {
             const h = health(r.openCount, r.awaitingCount);
-            const pct = Math.max(2, Math.round((r.arrCents / maxArr) * 100));
+            const rolled = view === "tree" && r.rollupCents !== r.arrCents;
+            const arrShown = rolled ? r.rollupCents : r.arrCents;
             const risk = riskByAccount.get(r.id);
             const showRisk = aiEntitled && risk && risk.riskLevel !== "low";
             return (
@@ -188,11 +218,12 @@ export async function AccountsTableTile() {
                 href={`/accounts/${r.id}`}
                 className={`list-row accounts-row${usageClass}`}
               >
-                <div className="acct-name row gap-3 center" style={{ minWidth: 0 }}>
+                <div className="acct-name row gap-3 center" style={{ minWidth: 0, paddingLeft: r.depth * 20 }}>
                   <Avatar kind="ink">{r.name[0]}</Avatar>
                   <div className="col" style={{ minWidth: 0 }}>
                     <span className="row gap-2 center" style={{ minWidth: 0 }}>
                       <span className="fw-med text-md truncate">{r.name}</span>
+                      {LEVEL_LABEL[r.level] && <span className="text-2xs muted" style={{ flexShrink: 0 }}>{LEVEL_LABEL[r.level]}</span>}
                       {showRisk && (
                         <span
                           className="text-2xs fw-med"
@@ -214,9 +245,10 @@ export async function AccountsTableTile() {
                   {/* No bar without ARR: equal bars would only say "hidden" twice. */}
                   {arrHidden ? <div style={{ flex: 1 }} /> : (
                   <div style={{ flex: 1, height: 6, background: "var(--surface-2)", borderRadius: 999, overflow: "hidden", minWidth: 40 }}>
-                    <div style={{ width: `${r.arrCents > 0 ? pct : 0}%`, height: "100%", background: "var(--brown-65)", borderRadius: 999 }} />
+                    <div style={{ width: `${arrShown > 0 ? Math.max(2, Math.round((Math.min(arrShown, maxArr) / maxArr) * 100)) : 0}%`, height: "100%", background: "var(--brown-65)", borderRadius: 999 }} />
                   </div>)}
-                  <span className={r.arrCents > 0 ? "mono text-sm" : "text-xs muted"} style={{ minWidth: 48, textAlign: "right", flexShrink: 0 }}>{formatArr(r.arrCents)}</span>
+                  <span className={arrShown > 0 ? "mono text-sm" : "text-xs muted"} style={{ minWidth: 48, textAlign: "right", flexShrink: 0 }}
+                    title={rolled ? "Rolled up: its own ARR or what's under it, whichever is larger" : undefined}>{formatArr(arrShown)}{rolled ? " Σ" : ""}</span>
                 </div>
                 <span className="acct-open text-sm">{r.openCount > 0 ? <Pill ring ringFill>{r.openCount}</Pill> : <span className="muted-2">—</span>}</span>
                 <span className="acct-shipped text-sm muted">{r.shippedCount}</span>

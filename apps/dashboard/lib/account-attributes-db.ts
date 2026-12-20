@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { db, accounts, type CustomValues } from "@crumb/db";
 import { listFields } from "./custom-fields-db";
 import { displayValue } from "./custom-fields";
-import { parseAttributeRecords, planRecord, unknownKeys, type AttrRecord } from "./account-attributes";
+import { LEVELS, parseAttributeRecords, planRecord, unknownKeys, type AttrRecord } from "./account-attributes";
 
 export type AttrChange = { field: string; from: string; to: string };
 export type AttrResult = {
@@ -26,7 +26,7 @@ const PREVIEW_ROWS = 50;
 const ERROR_ROWS = 100;
 const dollars = (c: number) => `$${Math.round(c / 100).toLocaleString("en-US")}`;
 
-type Acct = { id: string | null; name: string; crmId: string | null; arrCents: number; values: CustomValues };
+type Acct = { id: string | null; name: string; crmId: string | null; arrCents: number; values: CustomValues; parentId: string | null; level: string };
 
 /**
  * Read `text`, match each record to an account and set its ARR and custom
@@ -44,7 +44,7 @@ export async function importAccountAttributes(
   if (parsed.error) return { ...base, error: parsed.error };
 
   const [rows, fields] = await Promise.all([
-    db.select({ id: accounts.id, name: accounts.name, crmId: accounts.externalCrmId, arrCents: accounts.arrCents, values: accounts.customValues })
+    db.select({ id: accounts.id, name: accounts.name, crmId: accounts.externalCrmId, arrCents: accounts.arrCents, values: accounts.customValues, parentId: accounts.parentAccountId, level: accounts.level })
       .from(accounts).where(eq(accounts.workspaceId, workspaceId)),
     listFields(workspaceId, "account"),
   ]);
@@ -57,6 +57,10 @@ export async function importAccountAttributes(
   const out: AttrResult = { ...base, ok: true, ignored: unknownKeys(parsed.records, fields) };
   const fieldById = new Map(fields.map((f) => [f.id, f]));
   const writes = new Map<Acct, { arr: boolean }>();
+  // Hierarchy: the parent record each account should point at (null clears),
+  // and its level. Resolved after new accounts exist.
+  const parents = new Map<Acct, Acct | null>();
+  const levels = new Map<Acct, string>();
   const fresh = new Set<Acct>();
 
   const find = (r: AttrRecord): Acct | undefined =>
@@ -72,15 +76,30 @@ export async function importAccountAttributes(
       if (r.id || r.crmId || !r.name) { fail(r.line, r.name || r.id || r.crmId ? "No account matches this id or name." : "Give each record a name, id or crm_id."); continue; }
       if (!opts.create) { fail(r.line, `No account is named "${r.name}".`); continue; }
       if (r.name.length > 120) { fail(r.line, "Account names can be 120 characters at most."); continue; }
-      acct = { id: null, name: r.name, crmId: null, arrCents: 0, values: {} };
+      acct = { id: null, name: r.name, crmId: null, arrCents: 0, values: {}, parentId: null, level: "account" };
       byName.set(r.name.toLowerCase(), acct);
       fresh.add(acct);
     }
     const plan = planRecord(r, fields, { arrCents: acct.arrCents, values: acct.values });
     if (!plan.ok) { fail(plan.line, plan.error); continue; }
-    if (!plan.changed.length && !fresh.has(acct)) { out.unchanged++; continue; }
+    const hier: AttrChange[] = [];
+    if (r.level !== undefined && r.level !== acct.level) {
+      if (!(LEVELS as readonly string[]).includes(r.level)) { fail(r.line, "Level must be parent, account or location."); continue; }
+      hier.push({ field: "Level", from: fresh.has(acct) ? "" : acct.level, to: r.level });
+    }
+    let parent: Acct | null | undefined;
+    if (r.parent !== undefined) {
+      parent = r.parent ? (byId.get(r.parent) ?? byCrm.get(r.parent) ?? byName.get(r.parent.toLowerCase())) : null;
+      if (parent === undefined) { fail(r.line, `No account "${r.parent}" to use as the parent.`); continue; }
+      if (parent === acct) { fail(r.line, "An account can't be its own parent."); continue; }
+      const was = acct.parentId ? byId.get(acct.parentId)?.name ?? "" : "";
+      if ((parent?.name ?? "") !== was || (parent && parent.id === null)) hier.push({ field: "Parent", from: was, to: parent?.name ?? "" });
+    }
+    if (!plan.changed.length && !hier.length && !fresh.has(acct)) { out.unchanged++; continue; }
+    if (r.level !== undefined && hier.some(h => h.field === "Level")) levels.set(acct, r.level);
+    if (parent !== undefined && hier.some(h => h.field === "Parent")) parents.set(acct, parent);
 
-    const changes: AttrChange[] = [];
+    const changes: AttrChange[] = [...hier];
     if (plan.arrCents !== null) changes.push({ field: "ARR", from: fresh.has(acct) ? "" : dollars(acct.arrCents), to: dollars(plan.arrCents) });
     for (const [id, f] of fieldById) {
       const was = displayValue(f, acct.values[id]);
@@ -97,11 +116,21 @@ export async function importAccountAttributes(
   out.created = fresh.size;
   out.updated = [...writes.keys()].filter((a) => !fresh.has(a)).length;
 
-  if (opts.dryRun || writes.size === 0) return out;
+  // A parent chain must end: no account may sit under itself.
+  const parentOf = (a: Acct): Acct | null | undefined => (parents.has(a) ? parents.get(a) : (a.parentId ? byId.get(a.parentId) : null));
+  for (const a of parents.keys()) {
+    let p = parentOf(a);
+    for (let k = 0; p && k < 10; k++, p = parentOf(p)) {
+      if (p === a) { parents.delete(a); fail(0, `${a.name}: that parent would make a loop.`); break; }
+    }
+  }
+
+  if (opts.dryRun || (writes.size === 0 && parents.size === 0 && levels.size === 0)) return out;
   await db.transaction(async (tx) => {
     for (const [a, w] of writes) {
       if (a.id === null) {
-        await tx.insert(accounts).values({ workspaceId, name: a.name, arrCents: a.arrCents, customValues: a.values });
+        const [made] = await tx.insert(accounts).values({ workspaceId, name: a.name, arrCents: a.arrCents, customValues: a.values }).returning({ id: accounts.id });
+        a.id = made.id;
       } else {
         // Imported ARR counts as typed in: a CRM sync won't overwrite it
         // unless the workspace lets the CRM win.
@@ -109,6 +138,14 @@ export async function importAccountAttributes(
           .set({ customValues: a.values, ...(w.arr ? { arrCents: a.arrCents, arrSource: "manual" } : {}) })
           .where(and(eq(accounts.id, a.id), eq(accounts.workspaceId, workspaceId)));
       }
+    }
+    for (const a of new Set([...parents.keys(), ...levels.keys()])) {
+      if (!a.id) continue;
+      const p = parents.get(a);
+      await tx.update(accounts).set({
+        ...(parents.has(a) ? { parentAccountId: p?.id ?? null } : {}),
+        ...(levels.has(a) ? { level: levels.get(a)! } : {}),
+      }).where(and(eq(accounts.id, a.id), eq(accounts.workspaceId, workspaceId)));
     }
   });
   return out;

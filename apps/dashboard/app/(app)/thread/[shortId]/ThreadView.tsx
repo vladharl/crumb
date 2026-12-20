@@ -181,6 +181,8 @@ export type ThreadData = {
   teammates: { id: string; name: string; initials: string }[];
   // Planned, Set aside and Won't ship ask for a reason and an owner.
   decisionLog?: boolean;
+  // Revenue impact over a location > account > parent hierarchy, counted once.
+  impact?: { arrCents: number; locations: number; accounts: number; parents: number } | null;
   // Its queue (Settings > Workflow), first-reply due time and the choices.
   queue?: { id: string | null; replyDueAt: string | null; options: Array<{ value: string; label: string }> };
   initiative: ThreadInitiativeOption | null;
@@ -207,6 +209,8 @@ export type ThreadData = {
   // Posted on the public ideas portal; null for every other request.
   portal: PortalPanelData | null;
 };
+
+const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
 // "First reply due in 3h" or "First reply 2h overdue".
 function dueText(iso: string): string {
@@ -684,6 +688,19 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
                 </div>
                 <Ic.chevR style={{ width: 12, height: 12, color: "var(--mute-2)" }} />
               </Link>
+              {data.impact && (
+                <>
+                  <span className="eyebrow">Revenue impact</span>
+                  <span className="text-sm">
+                    {formatArr(data.impact.arrCents, " ARR")}
+                    <span className="muted"> · {[
+                      data.impact.locations > 0 && plural(data.impact.locations, "location"),
+                      data.impact.accounts > 0 && plural(data.impact.accounts, "account"),
+                      data.impact.parents > 0 && plural(data.impact.parents, "parent group"),
+                    ].filter(Boolean).join(" · ")}</span>
+                  </span>
+                </>
+              )}
               <span className="eyebrow">Submitter</span>
               <div className="row gap-2 center" style={{ flexWrap: "wrap" }}>
                 <Avatar size="sm">{submitter.initials}</Avatar>
