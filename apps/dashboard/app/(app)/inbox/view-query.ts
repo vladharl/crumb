@@ -10,7 +10,7 @@ import { matchesAccountFilters, readAccountFilters, withAccountFilters, type Acc
 // the parsing and the row filters are unit-tested.
 
 export type Tab = "yours" | "waiting" | "closed" | "mine" | "all" | "eng-done";
-export type SortMode = "newest" | "revenue" | "pipeline";
+export type SortMode = "newest" | "revenue" | "pipeline" | "score";
 
 export const INITIATIVE_NONE = "__none";
 export const ASSIGNEE_ME = "me";
@@ -34,7 +34,7 @@ export type InboxFilters = {
 };
 
 const TABS: ReadonlySet<string> = new Set<Tab>(["yours", "waiting", "closed", "mine", "all", "eng-done"]);
-const SORTS: ReadonlySet<string> = new Set<SortMode>(["newest", "revenue", "pipeline"]);
+const SORTS: ReadonlySet<string> = new Set<SortMode>(["newest", "revenue", "pipeline", "score"]);
 const PIPES: ReadonlySet<string> = new Set(PIPELINE_FILTERS.map(f => f.value));
 const CLOSES: ReadonlySet<string> = new Set(CLOSE_WINDOWS.map(f => f.value));
 const RENEWS: ReadonlySet<string> = new Set(RENEW_WINDOWS.map(f => f.value));

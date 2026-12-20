@@ -7,6 +7,8 @@ import { getPerms } from "@/lib/permissions-server";
 import { can } from "@/lib/permissions";
 import { maskArrDeep } from "@/lib/arr-mask";
 import { loadThreadPipeline } from "@/lib/pipeline-db";
+import { loadItemScore } from "@/lib/scoring-db";
+import type { ScoringConfig } from "@crumb/db";
 import { ticketSuggestionConfigured } from "@/lib/ai/ticket";
 import { isDemo } from "@/lib/demo";
 import { embeddingsConfigured } from "@/lib/ai/embeddings";
@@ -95,6 +97,7 @@ function contextView(c: ItemContext | null): ThreadData["item"]["context"] {
 
 type WorkspaceForThread = {
   id: string;
+  scoring: ScoringConfig | null;
   linearInstalledAt: Date | null;
   jiraInstalledAt: Date | null;
   githubInstalledAt: Date | null;
@@ -193,6 +196,7 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
     mergedCount,
     mergeGroup,
     pipeline,
+    score,
     dupSuggestion,
     wsAuthor,
     rows,
@@ -222,6 +226,8 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
       .then((r) => r[0]?.count ?? 0),
     loadMergeGroup(head.id),
     loadThreadPipeline(workspace.id, head.id),
+    // ARR is always read here; the tile drops a dollar formula for a role without it.
+    loadItemScore(workspace, head.id, false),
     db
       .select({
         candidateShortId: sugItem.shortId,
@@ -536,6 +542,7 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
       dedupAvailable: embeddingsConfigured() && hasFeature(workspace, "ai"),
     },
     pipeline: pipeline ? { ...pipeline, nowMs: Date.now() } : null,
+    score,
   };
 }
 
@@ -551,7 +558,10 @@ export async function ThreadViewTile({ shortId }: { shortId: string }) {
   const canManageInitiatives = user.role === "admin" || user.role === "pm";
   const [loaded, perms] = await Promise.all([loadThread(workspace, shortId, canManageInitiatives), getPerms()]);
   // A role without "See ARR" gets stand-ins (lib/arr-mask).
-  const data = loaded && !can(perms, "arr.view") ? maskArrDeep(loaded) : loaded;
+  const arrHidden = !can(perms, "arr.view");
+  const data = loaded && arrHidden
+    ? maskArrDeep({ ...loaded, score: loaded.score?.usesRevenue ? null : loaded.score })
+    : loaded;
   if (perf) {
     const now = performance.now();
     console.log(

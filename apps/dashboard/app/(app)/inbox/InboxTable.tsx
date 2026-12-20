@@ -36,6 +36,8 @@ import {
 } from "./view-query";
 import { triageAction } from "./triage-keys";
 import { SortFilter } from "./SortFilter";
+import { byScoreDesc, compileFormula, evaluate, formatScore, scoreInputs } from "@/lib/scoring";
+import type { ClientScoring } from "@/lib/scoring-config";
 import { CLOSE_WINDOWS, PIPELINE_FILTERS, RENEW_WINDOWS, renewalLabel, type RequestPipeline } from "@/lib/pipeline";
 import { useDeleteItems } from "@/components/useDeleteItems";
 import { useRowSwipe } from "@/lib/useRowSwipe";
@@ -241,8 +243,10 @@ const RENDER_WINDOW = 60;
 
 export function InboxTable({
   rows, assignees, meId, canWrite, isAdmin, views, aiEntitled, initiatives, canManageInitiatives, clusterEnabled, emailConfigured,
-  nowMs: serverNowMs, aiUpgrade, filterFields = { account: [], item: [] }, arrHidden = false, pipelineOn = false,
+  nowMs: serverNowMs, aiUpgrade, filterFields = { account: [], item: [] }, arrHidden = false, pipelineOn = false, scoring = null,
 }: {
+  // The workspace's own score (Settings > Scoring), or null for revenue only.
+  scoring?: ClientScoring | null;
   // The role can't see ARR: amounts are stand-ins and the ARR filter is off.
   arrHidden?: boolean;
   // The workspace has CRM deals or renewal dates: offer the pipeline sort and filters.
@@ -311,7 +315,10 @@ export function InboxTable({
   const { tab } = filters;
   // A role that can't see ARR can't rank by it either.
   // A role without ARR can't rank by revenue or pipeline.
-  const sort = arrHidden || (filters.sort === "pipeline" && !pipelineOn) ? "newest" : filters.sort;
+  // A role without ARR can't rank by revenue or pipeline, and "By score" needs a formula.
+  const sort =
+    filters.sort === "score" ? (scoring ? "score" : "newest")
+    : arrHidden || (filters.sort === "pipeline" && !pipelineOn) ? "newest" : filters.sort;
   const [query, setQuery] = useState(() => searchParams.get("q") ?? "");
 
   // Read the live URL, not `filters`: Next applies a push a frame later, and a
@@ -474,6 +481,19 @@ export function InboxTable({
     return m;
   }, [rowsView, nowMs]);
 
+  // The workspace's own score per row (lib/scoring), when one is set.
+  const scoreById = useMemo(() => {
+    const m = new Map<string, number>();
+    if (!scoring) return m;
+    const compiled = compileFormula(scoring.formula);
+    if (!compiled.ok) return m;
+    for (const r of rowsView) {
+      const wait = loopTurn(r) === "yours" ? waitingDays(waitingSince(r), nowMs) : 0;
+      m.set(r.id, evaluate(compiled.tree, scoreInputs(r, wait, scoring.fields, nowMs)));
+    }
+    return m;
+  }, [rowsView, nowMs, scoring]);
+
   // Meter scale: every magnitude bar is sized against the single largest
   // ARR-at-stake in the workspace, so the same item reads the same width in
   // every tab (the reference never shifts as you filter). `|| 1` avoids /0.
@@ -536,6 +556,12 @@ export function InboxTable({
         ),
       );
     }
+    if (sort === "score") {
+      return [...filtered].sort((a, b) =>
+        byScoreDesc(scoreById.get(a.id) ?? NaN, scoreById.get(b.id) ?? NaN) ||
+        b.createdAtIso.localeCompare(a.createdAtIso),
+      );
+    }
     if (sort === "revenue") {
       return [...filtered].sort((a, b) =>
         byPriorityDesc(
@@ -550,7 +576,7 @@ export function InboxTable({
       return [...filtered].sort((a, b) => waitingSince(a).localeCompare(waitingSince(b)));
     }
     return filtered;
-  }, [scopedRows, tab, meId, sort, priorityById]);
+  }, [scopedRows, tab, meId, sort, priorityById, scoreById]);
 
   // ── Windowed rendering ───────────────────────────────────────────────────
   // Mount only a slice of the active tab into the DOM and grow it as the user
@@ -1171,6 +1197,7 @@ export function InboxTable({
                 { value: "newest", label: tab === "yours" ? "Longest waiting" : "Newest" },
                 ...(arrHidden ? [] : [{ value: "revenue", label: "By revenue" }]),
                 ...(arrHidden || !pipelineOn ? [] : [{ value: "pipeline", label: "By pipeline" }]),
+                ...(scoring ? [{ value: "score", label: `By ${scoring.name}` }] : []),
               ],
             }}
             groups={[
@@ -1299,6 +1326,9 @@ export function InboxTable({
             not --mute-2 (warm gray ~3.5:1): the caption is load-bearing. */}
         {sort === "pipeline" && (
           <p className="inbox-sort-note">Ranked by open pipeline on linked deals, then won</p>
+        )}
+        {sort === "score" && scoring && (
+          <p className="inbox-sort-note">Ranked by {scoring.name}: <span className="mono">{scoring.formula}</span></p>
         )}
         {sort === "revenue" && (
           <p className="inbox-sort-note">
@@ -1583,8 +1613,13 @@ export function InboxTable({
                         </span>
                       )}
                     </span>
-                    {(it.pipeline.pipelineOpenArrCents > 0 || renewalLabel(it.pipeline.nextRenewalMs, nowMs)) && (
+                    {(sort === "score" || it.pipeline.pipelineOpenArrCents > 0 || renewalLabel(it.pipeline.nextRenewalMs, nowMs)) && (
                       <span className="row gap-2 center text-2xs" style={{ minWidth: 0, flexWrap: "wrap" }}>
+                        {sort === "score" && scoring && (
+                          <span className="inbox-score" title={`${scoring.name}: ${scoring.formula}`}>
+                            {scoring.name} <span className="mono">{formatScore(scoreById.get(it.id) ?? NaN)}</span>
+                          </span>
+                        )}
                         {it.pipeline.pipelineOpenArrCents > 0 && (
                           <span className="inbox-pipe" title="Open pipeline on linked deals">
                             <span className="mono">{formatArr(it.pipeline.pipelineOpenArrCents)}</span> pipeline

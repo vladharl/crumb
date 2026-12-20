@@ -181,6 +181,9 @@ export const workspaces = pgTable("workspaces", {
   // write-back). Shape and defaults live in lib/integrations/crm/config.ts;
   // null means every default.
   crmSync: jsonb("crm_sync").$type<CrmSyncConfig>(),
+  // How the inbox "By score" sort ranks requests (apps/dashboard/lib/scoring.ts).
+  // null is the built-in revenue priority.
+  scoring: jsonb("scoring").$type<ScoringConfig>(),
 
   // ── MS Teams incoming webhook (vendor channel firehose; sealed) ──────
   // A Teams "Workflows"/incoming-webhook URL the workspace pastes; key events
@@ -440,6 +443,8 @@ export const accountUsers = pgTable("account_users", {
 // amount in integer cents; stage_kind folds the CRM's stages into open, won
 // and lost (IsClosed / IsWon on Salesforce) so pipeline sums never depend on
 // stage names.
+export type ScoringConfig = { preset: "revenue" | "rice" | "custom"; name?: string; formula?: string };
+
 export type CrmSyncConfig = {
   // Write request links and status back to Salesforce (needs the Crumb
   // package's Crumb_Request__c object). Default on.
