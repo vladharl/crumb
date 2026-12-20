@@ -2,6 +2,7 @@ import "server-only";
 import { sql, type SQL } from "drizzle-orm";
 import { db, initiatives } from "@crumb/db";
 import { shippedAtSql } from "@/lib/roadmap";
+import { loopOpenSql } from "@/lib/loop-sql";
 import { adoptionAround } from "@/lib/usage/signals";
 import { bucketUnit, priorWindow, type Scope, type ScopePatch } from "./scope";
 import {
@@ -597,7 +598,7 @@ export async function hasAnyFeedback(ws: string): Promise<boolean> {
 
 /** The choices the filter menus offer. */
 export async function loadFilterOptions(ws: string) {
-  const [accounts, tags, members, inis, areas, sources, fields] = await Promise.all([
+  const [accounts, tags, members, inis, areas, sources, fields, lines] = await Promise.all([
     rows<{ id: string; name: string; arr: unknown }>(sql`select id, name, arr_cents as arr from accounts where workspace_id = ${ws}::uuid order by arr_cents desc, name limit 500`),
     rows<{ id: string; name: string }>(sql`select id, name from tags where workspace_id = ${ws}::uuid order by name`),
     rows<{ id: string; name: string }>(sql`select id, name from workspace_users where workspace_id = ${ws}::uuid order by name`),
@@ -611,10 +612,11 @@ export async function loadFilterOptions(ws: string) {
       select id, label, options from custom_fields
       where workspace_id = ${ws}::uuid and type in ('select', 'multi_select')
       order by case entity when 'account' then 0 else 1 end, position, created_at`),
+    rows<{ id: string; name: string }>(sql`select id, name from product_lines where workspace_id = ${ws}::uuid order by position, name`),
   ]);
   return {
     accounts: accounts.map(a => ({ id: a.id, name: a.name, arr: num(a.arr) })),
-    tags, members, initiatives: inis, areas, sources: sources.map(s => s.k), fields,
+    tags, members, initiatives: inis, areas, sources: sources.map(s => s.k), fields, lines,
   };
 }
 
@@ -712,5 +714,74 @@ export async function loadLoopBySegment(ctx: Ctx, split: SegmentSplit): Promise<
   return data.map(r => ({
     key: String(r.k ?? ""), n: num(r.n), resp: num(r.resp), respN: num(r.resp_n),
     decide: num(r.decide), decideN: num(r.decide_n), closed: num(r.closed), told: num(r.told),
+  }));
+}
+
+// ─── Portfolio (product lines side by side) ──────────────────
+
+export type LineRow = {
+  id: string | null; name: string; owner: string | null;
+  n: number; open: number; awaiting: number; resp: number; respN: number; shipped: number;
+  arr: number; accounts: number;
+  top: { shortId: string; title: string } | null;
+};
+
+/**
+ * One row per product line, plus "No product line" when any request has
+ * none. Uses every filter but the line itself. ARR at stake counts each
+ * account once per line (open requests, merged duplicates included).
+ */
+export async function loadPortfolio(ctx: Ctx): Promise<LineRow[]> {
+  const f = F(withScope(ctx, { line: null }));
+  const cur = inRange(sql`b.created_at`, ctx.s.range.since, ctx.s.range.until);
+  const data = await rows<Record<string, unknown>>(sql`
+    with base as (
+      select i.id, i.status, i.created_at, crumb_area_line(i.product_area_id) as line from items i where ${f}
+    ),
+    open_accts as (
+      select distinct b.line, g.account_id from base b
+      join items g on (g.id = b.id or g.merged_into_id = b.id)
+      where ${loopOpenSql(sql`b.status`)}
+    ),
+    agg as (
+      select b.line,
+        count(*) filter (where ${cur})::int as n,
+        count(*) filter (where ${loopOpenSql(sql`b.status`)})::int as open,
+        count(*) filter (where ${loopOpenSql(sql`b.status`)} and fr.at is null)::int as awaiting,
+        coalesce(percentile_cont(0.5) within group (order by extract(epoch from (fr.at - b.created_at))) filter (where ${cur} and fr.at is not null), 0)::float as resp,
+        count(fr.at) filter (where ${cur})::int as resp_n,
+        count(*) filter (where b.status = 'shipped' and exists (
+          select 1 from status_events e where e.item_id = b.id and e.to_status = 'shipped' and ${inRange(sql`e.at`, ctx.s.range.since, ctx.s.range.until)}))::int as shipped
+      from base b left join ${FIRST_REPLY} fr on fr.item_id = b.id
+      group by b.line
+    ),
+    arr as (
+      select o.line, coalesce(sum(a.arr_cents), 0)::bigint as arr, count(*)::int as accounts
+      from open_accts o join accounts a on a.id = o.account_id group by o.line
+    ),
+    top as (
+      select distinct on (b.line) b.line, i.short_id, i.title from base b join items i on i.id = b.id
+      where ${loopOpenSql(sql`b.status`)}
+      order by b.line, ${ctx.hideArr ? sql`(select count(distinct g.account_id) from items g where g.id = b.id or g.merged_into_id = b.id)` : sql`(select arr from crumb_item_impact(b.id))`} desc nulls last, i.created_at desc
+    )
+    select l.id, l.name, u.name as owner, l.position,
+      coalesce(g.n, 0) as n, coalesce(g.open, 0) as open, coalesce(g.awaiting, 0) as awaiting, coalesce(g.resp, 0) as resp,
+      coalesce(g.resp_n, 0) as resp_n, coalesce(g.shipped, 0) as shipped, coalesce(r.arr, 0) as arr, coalesce(r.accounts, 0) as accounts,
+      t.short_id, t.title
+    from product_lines l
+    left join workspace_users u on u.id = l.owner_workspace_user_id
+    left join agg g on g.line = l.id left join arr r on r.line = l.id left join top t on t.line = l.id
+    where l.workspace_id = ${ctx.ws}::uuid
+    union all
+    select null, 'No product line', null, 2147483647, g.n, g.open, g.awaiting, g.resp, g.resp_n, g.shipped,
+      coalesce(r.arr, 0), coalesce(r.accounts, 0), t.short_id, t.title
+    from agg g left join arr r on r.line is null left join top t on t.line is null
+    where g.line is null and (g.n > 0 or g.open > 0)
+    order by 4, 2`);
+  return data.map(r => ({
+    id: (r.id as string | null) ?? null, name: String(r.name), owner: (r.owner as string | null) ?? null,
+    n: num(r.n), open: num(r.open), awaiting: num(r.awaiting), resp: num(r.resp), respN: num(r.resp_n), shipped: num(r.shipped),
+    arr: num(r.arr), accounts: num(r.accounts),
+    top: r.short_id ? { shortId: String(r.short_id), title: String(r.title) } : null,
   }));
 }

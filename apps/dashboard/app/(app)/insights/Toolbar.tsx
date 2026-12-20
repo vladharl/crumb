@@ -20,6 +20,7 @@ export type FilterOptions = {
   members: Array<{ id: string; name: string }>;
   initiatives: Array<{ id: string; name: string }>;
   areas: Array<{ id: string; name: string }>;
+  lines: Array<{ id: string; name: string }>;
   sources: string[];
   /** Pick-one and pick-several custom fields, on accounts or requests. */
   fields: Array<{ id: string; label: string; options: string[] }>;
@@ -70,6 +71,10 @@ export function Toolbar({ query, options, views, canManage, isAdmin, arrHidden =
       key: "initiative", label: "Initiative", value: scope.initiative ?? ANY, any: ANY, searchable: options.initiatives.length > 8, onChange: set("initiative"),
       options: [{ value: ANY, label: "Any initiative" }, { value: "none", label: "No initiative" }, ...options.initiatives.map(i => ({ value: i.id, label: i.name }))],
     }] : []),
+    ...(options.lines.length ? [{
+      key: "line", label: "Product line", value: scope.line ?? ANY, any: ANY, onChange: set("line"),
+      options: [{ value: ANY, label: "Any product line" }, ...options.lines.map(l => ({ value: l.id, label: l.name })), { value: "none", label: "No product line" }],
+    }] : []),
     ...(options.areas.length ? [{
       key: "area", label: "Product area", value: scope.area ?? ANY, any: ANY, searchable: options.areas.length > 8, onChange: set("area"),
       options: [{ value: ANY, label: "Any area" }, ...options.areas.map(a => ({ value: a.id, label: a.name }))],
@@ -95,7 +100,7 @@ export function Toolbar({ query, options, views, canManage, isAdmin, arrHidden =
   ];
 
   const reset = () => start(() => router.push(insightsHref(scope, {
-    account: null, tier: null, type: null, source: null, tag: null, assignee: null, initiative: null, area: null, cmp: null, rank: "arr", fields: {},
+    account: null, tier: null, type: null, source: null, tag: null, assignee: null, initiative: null, area: null, line: null, cmp: null, rank: "arr", fields: {},
   }), { scroll: false }));
 
   // The range: presets, or "Custom range" with two dates.
@@ -226,6 +231,7 @@ function MoreMenu({ scope, views, canManage, isAdmin, showQbr, canExport }: { sc
               {!current && <button type="button" role="menuitem" onClick={() => setSaving(true)}>Save this view…</button>}
               <a role="menuitem" href={`/insights/dashboards?from=${encodeURIComponent(scopeQuery(scope))}`}>New dashboard from this view…</a>
               <a role="menuitem" href="/insights/dashboards">Dashboards</a>
+              <a role="menuitem" href="/insights/portfolio">Portfolio of product lines</a>
               {current && (current.mine || (current.shared && isAdmin)) && (
                 <button type="button" role="menuitem" onClick={() => start(async () => { await deleteInsightView(current.id); setOpen(false); router.refresh(); })}>
                   Delete view "{current.name}"

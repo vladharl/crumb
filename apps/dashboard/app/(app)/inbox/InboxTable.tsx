@@ -79,6 +79,8 @@ export type InboxRow = {
   assigneeId: string | null;
   // Its queue (routing rules) and when its first reply falls due.
   queueId?: string | null;
+  // Its product line (through its product area), for the line filter.
+  lineId?: string | null;
   replyDueAtIso?: string | null;
   createdAtIso: string;
   accountId: string;
@@ -256,10 +258,12 @@ function dueLabel(r: InboxRow, now: number): { text: string; over: boolean } | n
 export function InboxTable({
   rows, assignees, meId, canWrite, isAdmin, views, aiEntitled, initiatives, canManageInitiatives, clusterEnabled, emailConfigured,
   nowMs: serverNowMs, aiUpgrade, filterFields = { account: [], item: [] }, arrHidden = false, pipelineOn = false, scoring = null,
-  decisionLog = false, queues = [],
+  decisionLog = false, queues = [], lines = [],
 }: {
   // The workspace's queues, offered as a filter (Settings > Workflow).
   queues?: Array<{ id: string; name: string }>;
+  // The workspace's product lines, offered as a filter (Settings > Product lines).
+  lines?: Array<{ id: string; name: string }>;
   // Planned, Set aside and Won't ship ask for a reason (decision log).
   decisionLog?: boolean;
   // The workspace's own score (Settings > Scoring), or null for revenue only.
@@ -722,7 +726,7 @@ export function InboxTable({
   const pageSelected = renderedRows.length > 0 && renderedRows.every(r => selected.has(r.id));
   const someSelected = selected.size > 0 && !pageSelected;
   const filtersActive = query.trim() !== "" || filters.status !== null || filters.type !== null
-    || filters.assignee !== null || filters.account !== null || filters.initiative !== null || filters.queue !== null
+    || filters.assignee !== null || filters.account !== null || filters.initiative !== null || filters.queue !== null || filters.line !== null
     || hasAccountFilters(filters.acct);
 
   function toggle(id: string) {
@@ -748,7 +752,7 @@ export function InboxTable({
 
   function clearFilters() {
     setQuery("");
-    setFilters({ status: null, type: null, assignee: null, account: null, initiative: null, queue: null, acct: EMPTY_ACCOUNT_FILTERS });
+    setFilters({ status: null, type: null, assignee: null, account: null, initiative: null, queue: null, line: null, acct: EMPTY_ACCOUNT_FILTERS });
   }
 
   // ── Saved views: the current filters + search under a name, per member. ──
@@ -1255,6 +1259,11 @@ export function InboxTable({
                   ...initiatives.map(i => ({ value: i.id, label: i.name })),
                 ],
               }] : []),
+              ...(lines.length > 0 ? [{
+                key: "line", label: "Product line", any: ANY, value: filters.line ?? ANY,
+                onChange: (v: string) => setFilters({ line: v === ANY ? null : v }),
+                options: [{ value: ANY, label: "Any product line" }, ...lines.map(l => ({ value: l.id, label: l.name })), { value: INITIATIVE_NONE, label: "No product line" }],
+              }] : []),
               ...(queues.length > 0 ? [{
                 key: "queue", label: "Queue", any: ANY, value: filters.queue ?? ANY,
                 onChange: (v: string) => setFilters({ queue: v === ANY ? null : v }),
@@ -1299,7 +1308,7 @@ export function InboxTable({
             resultCount={visibleRows.length}
             onReset={() => {
               setShowMerged(false);
-              setFilters({ sort: "newest", status: null, type: null, assignee: null, account: null, initiative: null, queue: null, acct: EMPTY_ACCOUNT_FILTERS, pipe: null, closes: null, renews: null });
+              setFilters({ sort: "newest", status: null, type: null, assignee: null, account: null, initiative: null, queue: null, line: null, acct: EMPTY_ACCOUNT_FILTERS, pipe: null, closes: null, renews: null });
             }}
           />
           <div ref={viewTools} className={css.filtersEnd}>

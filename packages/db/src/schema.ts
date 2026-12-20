@@ -1121,11 +1121,30 @@ export const productAreas = pgTable("product_areas", {
   evidence: text("evidence").array(),
   // The teammate who answers for this theme or area. Unset when they leave.
   ownerWorkspaceUserId: uuid("owner_workspace_user_id").references((): AnyPgColumn => workspaceUsers.id, { onDelete: "set null" }),
+  // The product line this node belongs to. Usually set on a theme; an area
+  // without its own line takes its theme's (SQL: crumb_area_line).
+  productLineId: uuid("product_line_id").references((): AnyPgColumn => productLines.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({
   byWs: index("product_areas_workspace_idx").on(t.workspaceId, t.parentId),
 }));
+
+// ─── product lines ───────────────────────────────────────────
+// A workspace that sells several products groups its product map themes
+// into lines ("Payments", "Mobile POS"). Requests belong to a line through
+// their product area. The portfolio view compares lines side by side.
+export const productLines = pgTable("product_lines", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  name: varchar("name", { length: 60 }).notNull(),
+  ownerWorkspaceUserId: uuid("owner_workspace_user_id").references((): AnyPgColumn => workspaceUsers.id, { onDelete: "set null" }),
+  position: integer("position").notNull().default(0),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  uniqName: unique("product_lines_ws_name_uniq").on(t.workspaceId, t.name),
+}));
+export type ProductLine = typeof productLines.$inferSelect;
 
 export type ProductArea = typeof productAreas.$inferSelect;
 

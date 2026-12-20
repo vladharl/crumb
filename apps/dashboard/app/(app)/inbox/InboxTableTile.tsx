@@ -5,7 +5,7 @@ import { can } from "@/lib/permissions";
 import { maskArrDeep } from "@/lib/arr-mask";
 import { filterable } from "@/lib/account-filters";
 import {
-  db, items, accounts, accountUsers, workspaceUsers, initiatives, initiativeSuggestions, inboundCaptures, inboxViews, queues,
+  db, items, accounts, accountUsers, workspaceUsers, initiatives, initiativeSuggestions, inboundCaptures, inboxViews, queues, productLines,
 } from "@crumb/db";
 import { and, asc, desc, eq, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
@@ -115,9 +115,11 @@ export async function loadItems(workspaceId: string): Promise<InboxRow[]> {
   const arrAtStake = sql<string>`(SELECT arr FROM crumb_item_impact(items.id))`.as("arr_at_stake");
 
   // Reach: how many distinct accounts are asking (the merge group's account
-  // count). Drives the "N accounts" signal and the reach multiplier.
+  // count; a location counts as its billing account, as in Insights). Drives
+  // the "N accounts" signal and the reach multiplier.
   const reachAccounts = sql<number>`(
-    SELECT COUNT(DISTINCT g.account_id)::int FROM items g
+    SELECT COUNT(DISTINCT CASE WHEN ga.level = 'location' AND ga.parent_account_id IS NOT NULL THEN ga.parent_account_id ELSE ga.id END)::int
+    FROM items g JOIN accounts ga ON ga.id = g.account_id
     WHERE g.id = items.id OR g.merged_into_id = items.id
   )`.as("reach_accounts");
 
@@ -135,6 +137,7 @@ export async function loadItems(workspaceId: string): Promise<InboxRow[]> {
       tags: tagNames,
       assigneeId: items.assigneeId,
       queueId: items.queueId,
+      lineId: sql<string | null>`crumb_area_line(${items.productAreaId})`,
       replyDueAt: items.replyDueAt,
       createdAt: items.createdAt,
       accountId: items.accountId,
@@ -209,6 +212,7 @@ export async function loadItems(workspaceId: string): Promise<InboxRow[]> {
     tags: r.tags ?? [],
     assigneeId: r.assigneeId,
     queueId: r.queueId,
+    lineId: r.lineId,
     replyDueAtIso: r.replyDueAt?.toISOString() ?? null,
     createdAtIso: r.createdAt.toISOString(),
     accountId: r.accountId,
@@ -331,7 +335,7 @@ async function loadAssignees(workspaceId: string): Promise<Assignee[]> {
 
 export async function InboxTableTile() {
   const { workspace, user: me } = await getActiveSession();
-  const [rawRows, assignees, initiativeOptions, captureData, samples, aiUsage, views, accountFieldDefs, itemFieldDefs, perms, pipelineOn, queueOptions] = await Promise.all([
+  const [rawRows, assignees, initiativeOptions, captureData, samples, aiUsage, views, accountFieldDefs, itemFieldDefs, perms, pipelineOn, queueOptions, lineOptions] = await Promise.all([
     loadItems(workspace.id),
     loadAssignees(workspace.id),
     loadInitiativeOptions(workspace.id),
@@ -344,6 +348,7 @@ export async function InboxTableTile() {
     getPerms(),
     workspaceHasPipeline(workspace.id),
     db.select({ id: queues.id, name: queues.name }).from(queues).where(eq(queues.workspaceId, workspace.id)).orderBy(asc(queues.name)),
+    db.select({ id: productLines.id, name: productLines.name }).from(productLines).where(eq(productLines.workspaceId, workspace.id)).orderBy(asc(productLines.position), asc(productLines.name)),
   ]);
   // A role without "See ARR" gets ranked stand-ins (lib/arr-mask).
   const arrHidden = !can(perms, "arr.view");
@@ -381,6 +386,7 @@ export async function InboxTableTile() {
         pipelineOn={pipelineOn}
         decisionLog={decisionLogOn(workspace.workflow)}
         queues={queueOptions}
+        lines={lineOptions}
         scoring={clientScoring(workspace.scoring, scoreFields(itemFieldDefs, accountFieldDefs), arrHidden)}
         filterFields={{ account: accountFieldDefs.filter(filterable), item: itemFieldDefs.filter(filterable) }}
         canManageInitiatives={canManageInitiatives}
