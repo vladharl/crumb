@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
 import { and, eq, isNull, or, sql } from "drizzle-orm";
-import { db, items, workspaces } from "@crumb/db";
-import { issueUid, verifyWebhook, verifyWebhookToken } from "@/lib/integrations/jira";
+import { db, itemTickets, workspaces } from "@crumb/db";
+import { fixVersionsLabel, issueUid, statusCategory, verifyWebhook, verifyWebhookToken } from "@/lib/integrations/jira";
 import { isCloud } from "@/lib/tier";
 import { callerIpFromRequest, checkRateLimitAsync, tooManyRequests } from "@/lib/rate-limit";
 import { log } from "@/lib/log";
-import { byTicket, syncExternalStatus } from "@/lib/webhooks";
+import { byTicket, syncExternalStatus } from "@/lib/item-tickets";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -43,7 +43,11 @@ type JiraWebhookEvent = {
     id?: string;
     key: string;
     self?: string; // "https://<site>.atlassian.net/rest/api/2/issue/10002"
-    fields?: { status?: { name?: string } };
+    fields?: {
+      status?: { name?: string; statusCategory?: { key?: string } };
+      project?: { key?: string };
+      fixVersions?: Array<{ name: string; released?: boolean }>;
+    };
   };
   changelog?: {
     items: Array<{ field: string; toString?: string | null }>;
@@ -84,11 +88,12 @@ export async function POST(req: Request) {
 
   // Pull the new status either from the changelog (preferred — it has the
   // actual transition) or fall back to issue.fields.status.name.
+  const fields = event.issue?.fields;
   const statusChange = event.changelog?.items.find(i => i.field === "status");
   const newStatus = statusChange?.toString ?? event.issue?.fields?.status?.name ?? null;
 
   // A link made on this site (or one that never had a URL).
-  const onSite = or(isNull(items.externalTicketUrl), sql`starts_with(${items.externalTicketUrl}, ${`${site}/`})`)!;
+  const onSite = or(isNull(itemTickets.url), sql`starts_with(${itemTickets.url}, ${`${site}/`})`)!;
   try {
     const connected = await db
       .select({ id: workspaces.id, site: workspaces.jiraSiteUrl, cloudId: workspaces.jiraCloudId })
@@ -98,13 +103,18 @@ export async function POST(req: Request) {
       if (!ws.site || !URL.canParse(ws.site) || new URL(ws.site).origin !== site) continue;
       const uid = issueId && ws.cloudId ? issueUid(ws.cloudId, issueId) : null;
       await syncExternalStatus(and(
-        eq(items.workspaceId, ws.id),
-        eq(items.externalProvider, "jira"),
+        eq(itemTickets.workspaceId, ws.id),
+        eq(itemTickets.provider, "jira"),
         or(
-          byTicket(uid, and(eq(items.externalTicketId, key), onSite)!),
-          issueId ? and(eq(items.externalTicketUid, issueId), onSite) : undefined,
+          byTicket(uid, and(eq(itemTickets.ticketKey, key), onSite)!),
+          issueId ? and(eq(itemTickets.ticketUid, issueId), onSite) : undefined,
         ),
-      ), newStatus, { uid, key, url: `${site}/browse/${key}` });
+      ), newStatus, {
+        uid, key, url: `${site}/browse/${key}`,
+        ...(fields?.status ? { statusCategory: statusCategory(fields.status.statusCategory?.key) } : {}),
+        ...(fields?.project?.key ? { project: fields.project.key } : {}),
+        ...(fields && "fixVersions" in fields ? { release: fixVersionsLabel(fields.fixVersions).release } : {}),
+      });
     }
   } catch (err) {
     log.error("jira webhook DB update failed", { scope: "crumb/jira", key, err });

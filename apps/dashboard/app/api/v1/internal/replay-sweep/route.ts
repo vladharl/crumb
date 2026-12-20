@@ -5,6 +5,7 @@ import { sweepOrphanAttachments } from "@/lib/attachments/sweep";
 import { sweepAgedUsageEvents } from "@/lib/usage/sweep";
 import { sweepUnconfirmedFollows } from "@/lib/public-follows";
 import { refreshWebhooks as refreshJiraWebhooks } from "@/lib/integrations/jira";
+import { sweepEvidence } from "@/lib/ticket-sync";
 import { sweepRetention } from "@/lib/privacy/retention";
 
 export const dynamic = "force-dynamic";
@@ -60,5 +61,7 @@ export async function POST(req: Request) {
   const jiraWebhooks = await refreshJiraWebhooks();
   // Each workspace's own retention rules (Settings > Privacy and AI).
   const privacyRetention = await sweepRetention({ limit: opts.limit });
-  return NextResponse.json({ ...result, retention, attachments, usageEvents, publicFollows, jiraWebhooks, privacyRetention });
+  // The evidence comments on linked tickets, unless a workspace turned them off.
+  const ticketEvidence = await sweepEvidence();
+  return NextResponse.json({ ...result, retention, attachments, usageEvents, publicFollows, jiraWebhooks, privacyRetention, ticketEvidence });
 }

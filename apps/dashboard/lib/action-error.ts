@@ -36,6 +36,11 @@ export function errorMessage(code: string | undefined | null): string {
     case "same_item":             return "A request can't be merged into itself.";
     case "target_is_duplicate":   return "That request is already merged into another one. Merge into that one instead.";
     case "not_merged":            return "This request isn't merged into anything.";
+    case "ticket_ref_invalid":    return "Paste a Linear, Jira or GitHub issue URL. A bare key like ENG-42 works when only one of Linear and Jira is connected.";
+    case "ticket_not_found":      return "The tracker couldn't find that ticket, or Crumb can't see it.";
+    case "jira_other_site":       return "That ticket is on another Jira site than the one connected.";
+    case "already_linked":        return "That ticket is already linked to this request.";
+    case "provider_fetch_failed": return "The tracker didn't answer. Try again in a moment.";
     case "rate_limited":          return "Too many attempts at once. Wait a moment and try again.";
     // Cloud only (the cap is a plan's). "Check", not "raise": Growth, the top
     // plan, has nothing bigger to move to in Billing.

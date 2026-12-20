@@ -44,7 +44,7 @@ export function buildCaptureModal(accounts: AccountChoice[]): unknown {
       },
       { type: "input", block_id: "title", label: { type: "plain_text", text: "Title" }, element: { type: "plain_text_input", action_id: "v" } },
       { type: "input", block_id: "body", optional: true, label: { type: "plain_text", text: "Details" }, element: { type: "plain_text_input", action_id: "v", multiline: true } },
-      { type: "input", block_id: "email", optional: true, label: { type: "plain_text", text: "Customer email (optional)" }, element: { type: "plain_text_input", action_id: "v" } },
+      { type: "input", block_id: "email", optional: true, label: { type: "plain_text", text: "Customer email" }, element: { type: "plain_text_input", action_id: "v" } },
     ],
   };
 }

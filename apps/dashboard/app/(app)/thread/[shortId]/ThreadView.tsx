@@ -22,7 +22,7 @@ import { CustomFieldsCard } from "@/components/CustomFieldsCard";
 import type { FieldDef } from "@/lib/custom-fields";
 import type { CustomValues } from "@crumb/db";
 import { ThreadSuggestionCard, type ThreadSuggestion } from "./ThreadSuggestionCard";
-import { ExternalTicketTile } from "./ExternalTicketTile";
+import { ExternalTicketTile, type TicketView } from "./ExternalTicketTile";
 import { ReplaySessionCard, type ReplayCardData } from "./ReplaySessionCard";
 import { UsageBreadcrumbCard, type UsageBreadcrumbEntry } from "./UsageBreadcrumbCard";
 import { MergePanel, type ThreadMergeData } from "./MergePanel";
@@ -137,6 +137,8 @@ export type ThreadData = {
     externalTicketUrl: string | null;
     externalStatus: string | null;
     externalSyncedAt: string | null;
+    /** Every linked ticket, oldest first (the external* fields above are their rollup). */
+    tickets: TicketView[];
     createdAt: string;
     detectedLang: string | null;
     titleTranslated: string | null;
@@ -795,7 +797,7 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
               starts the tile afresh: an unlink doesn't bring back the closed
               create modal (and its tracker call) from before the link. */}
           <ExternalTicketTile
-            key={item.externalTicketId ? "linked" : "unlinked"}
+            key={item.tickets.length ? "linked" : "unlinked"}
             itemShortId={item.shortId}
             itemTitle={item.title}
             itemBody={item.body}
@@ -811,6 +813,7 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
               externalTicketUrl: item.externalTicketUrl,
               externalStatus:    item.externalStatus,
               externalSyncedAt:  item.externalSyncedAt,
+              tickets:           item.tickets,
             }}
           />
 

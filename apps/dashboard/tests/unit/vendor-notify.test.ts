@@ -14,10 +14,11 @@ vi.mock("@/lib/email/stdout", () => ({
 }));
 
 import {
-  db, accounts, accountUsers, items, notificationPreferences, replies, statusEvents, workspaceUsers, workspaces, magicTokens
+  db, accounts, accountUsers, items, itemTickets, notificationPreferences, replies, statusEvents, workspaceUsers, workspaces, magicTokens
 } from "@crumb/db";
 import { sendMagicLink } from "@/lib/email";
-import { syncExternalStatus } from "@/lib/webhooks";
+import { syncExternalStatus } from "@/lib/item-tickets";
+import { mirrorTickets } from "./shims/item-tickets";
 import { notifyVendorsOfCustomerReply } from "@/lib/customer-reply-notify";
 import { SAMPLE_ACCOUNT_EXTERNAL_ID } from "@/lib/samples";
 import {
@@ -136,6 +137,7 @@ describe.skipIf(!reachable && !process.env.CI)("vendor notifications", () => {
         seq: n, shortId: `FB-${n}`, title: `Item ${n}`, type: "bug", ...spec,
       }).returning({ id: items.id });
       fb[n] = row.id;
+      await mirrorTickets(row.id);
       await db.insert(statusEvents).values({ itemId: row.id, fromStatus: null, toStatus: "open", byWorkspaceUserId: by ?? null });
       if (spec.status === "shipped") await db.insert(statusEvents).values({ itemId: row.id, fromStatus: "open", toStatus: "shipped" });
       await db.insert(replies).values(vendorLast
@@ -226,15 +228,15 @@ describe.skipIf(!reachable && !process.env.CI)("vendor notifications", () => {
 
   it("a tracker reaching done on an open loop tells someone to close it", async () => {
     // Quin muted assignment alerts, so FB-7's goes to the admins.
-    await syncExternalStatus(eq(items.id, fb[7]), "Done");
+    await syncExternalStatus(eq(itemTickets.itemId, fb[7]), "Done");
     await vi.waitFor(() => expect(sent).toHaveLength(2));
     const [mail] = sent;
     expect(recipients()).toEqual(["ada@vendor.test", "bo@vendor.test"]);
     expect(mail.subject).toBe("Linear marked FB-7 done. Tell the customer.");
 
-    await syncExternalStatus(eq(items.id, fb[7]), "Closed");    // done to done, like Jira's Resolved to Closed
-    await syncExternalStatus(eq(items.id, fb[7]), "In Review"); // not a done state
-    await syncExternalStatus(eq(items.id, fb[8]), "Done");      // the loop is already closed
+    await syncExternalStatus(eq(itemTickets.itemId, fb[7]), "Closed");    // done to done, like Jira's Resolved to Closed
+    await syncExternalStatus(eq(itemTickets.itemId, fb[7]), "In Review"); // not a done state
+    await syncExternalStatus(eq(itemTickets.itemId, fb[8]), "Done");      // the loop is already closed
     await settle();
     expect(recipients()).toEqual([]);
   });
@@ -245,9 +247,9 @@ describe.skipIf(!reachable && !process.env.CI)("vendor notifications", () => {
     const stamp = async () => (await db.select({ at: items.externalSyncedAt }).from(items).where(eq(items.id, fb[7])))[0].at;
     const moved = await stamp(); // In Review, from the test above
     expect(moved).not.toBeNull();
-    await syncExternalStatus(eq(items.id, fb[7]), "In Review");
+    await syncExternalStatus(eq(itemTickets.itemId, fb[7]), "In Review");
     expect(await stamp()).toEqual(moved);
-    await syncExternalStatus(eq(items.id, fb[7]), "In QA");
+    await syncExternalStatus(eq(itemTickets.itemId, fb[7]), "In QA");
     expect((await stamp())!.getTime()).toBeGreaterThan(moved!.getTime());
   });
 
