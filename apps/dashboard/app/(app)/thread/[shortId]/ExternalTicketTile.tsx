@@ -266,7 +266,11 @@ export function ExternalTicketTile({
               Status last changed in {providerLabel}: {gmailTime(lastSync)}
             </span>
           ) : sync ? (
-            <span className="text-xs muted">No updates from {providerLabel} yet. Its status changes show up here.</span>
+            <span className="text-xs muted">
+              {linkedProvider === "azure_devops" || linkedProvider === "servicenow"
+                ? `Crumb checks ${providerLabel} every 15 minutes. Its status changes show up here.`
+                : `No updates from ${providerLabel} yet. Its status changes show up here.`}
+            </span>
           ) : null}
           {linkField}
           {workspace.integrationsAllowed && !linking && (

@@ -98,7 +98,10 @@ function toItem(cfg: AdoConfig, w: Raw): AdoItem {
 }
 
 const escapeHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-const toHtml = (text: string) => text.split(/\n{2,}/).map(p => `<p>${escapeHtml(p).replace(/\n/g, "<br>")}</p>`).join("");
+// Plain text (with **bold**, as Crumb's evidence note writes it) to the HTML
+// Azure DevOps fields and comments take.
+const toHtml = (text: string) => text.split(/\n{2,}/).filter(p => p.trim())
+  .map(p => `<p>${escapeHtml(p).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\n/g, "<br>")}</p>`).join("");
 
 export async function createWorkItem(cfg: AdoConfig, project: string, type: string, title: string, description: string): Promise<AdoItem> {
   const w = await call<Raw>(cfg, "POST", `/${enc(project)}/_apis/wit/workitems/$${enc(type)}?api-version=${API}`, [

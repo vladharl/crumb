@@ -152,7 +152,8 @@ export async function upsertTrackerEvidence(
   }
   const p = snParts(t.ticketUid);
   if (t.provider === "servicenow" && l.sn && p) {
-    await Sn.addWorkNote(l.sn, p.table, p.sysId, text);
+    // Work notes are plain text: no Markdown bold.
+    await Sn.addWorkNote(l.sn, p.table, p.sysId, text.replace(/\*\*(.+?)\*\*/g, "$1"));
     return "work_notes";
   }
   return null;
