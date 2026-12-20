@@ -10,7 +10,9 @@ import { ToastProvider } from "@/components/toast";
 import { TourProvider, TourLauncher, useTour } from "@/components/tour";
 import { CommandProvider, CommandButton, type CommandGroup, type CommandItem } from "@/components/CommandPalette";
 import { HelpProvider, HelpButton, useHelp } from "@/components/HelpPanel";
-import { NotificationBell } from "@/components/NotificationBell";
+import { NeedsYouProvider, NeedsCount } from "@/components/NeedsYou";
+import type { NeedsItem, NeedsSection } from "@/lib/needs-you";
+import { SettingsSideList } from "./settings/SettingsNav";
 import { DemoContext } from "@/components/demo-context";
 
 type NavLink = {
@@ -19,13 +21,16 @@ type NavLink = {
   label: string;
   icon: (typeof Ic)[keyof typeof Ic];
   match?: (path: string) => boolean;
+  /** Which "Needs you" items this link counts. */
+  needs?: NeedsSection;
 };
 
-// Primary destinations as top-bar tabs. Captures merged into Inbox; Notifications
-// moved to the bell — both removed here. Settings lives in the avatar menu.
+// Primary destinations. Wide screens list them in the sidebar, under "Needs
+// you" (which replaced the notification bell); narrow ones keep the first few
+// in a bottom tab bar and the rest under More. Settings closes the list.
 const PRIMARY: NavLink[] = [
   { id: "inbox",    href: "/inbox",          label: "Inbox",       icon: Ic.inbox,
-    match: p => p === "/inbox" || p.startsWith("/thread") },
+    match: p => p === "/inbox" || p.startsWith("/thread"), needs: "inbox" },
   { id: "accounts", href: "/accounts",       label: "Accounts",    icon: Ic.building,
     match: p => p.startsWith("/accounts") },
   { id: "initiatives", href: "/initiatives", label: "Initiatives", icon: Ic.road,
@@ -59,7 +64,8 @@ const ACTIONS: CommandItem[] = [
 // SettingsNav). Billing is Cloud-only, as there: the community build has no
 // such route.
 const SETTINGS_ITEMS: CommandItem[] = [
-  { label: "Settings → Overview", href: "/settings", keywords: "workspace setup checklist status" },
+  { label: "Needs you", href: "/needs-you", keywords: "notifications bell activity mentions replies todo" },
+  { label: "Settings → General", href: "/settings", keywords: "overview workspace setup checklist status" },
   { label: "Settings → Install widget", href: "/settings/install", keywords: "embed snippet" },
   { label: "Settings → Branding", href: "/settings/branding", keywords: "widget theme" },
   { label: "Settings → Integrations", href: "/settings/integrations", keywords: "slack github jira linear salesforce hubspot" },
@@ -102,7 +108,10 @@ function greetTheConsole() {
   );
 }
 
-export function AppShell({ user, showAsk = false, tourDone = true, supportEnabled = false, demo = false, children }: { user: ShellUser; showAsk?: boolean; tourDone?: boolean; supportEnabled?: boolean; demo?: boolean; children: ReactNode }) {
+// Tabs the phone bar shows; the rest wait under More.
+const BAR_IDS = new Set(["inbox", "accounts", "insights"]);
+
+export function AppShell({ user, showAsk = false, tourDone = true, supportEnabled = false, demo = false, needs = [], children }: { user: ShellUser; showAsk?: boolean; tourDone?: boolean; supportEnabled?: boolean; demo?: boolean; needs?: NeedsItem[]; children: ReactNode }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const burgerRef = useRef<HTMLButtonElement>(null);
@@ -110,9 +119,9 @@ export function AppShell({ user, showAsk = false, tourDone = true, supportEnable
   // Greet anyone who opens the console — once, on first mount.
   useEffect(() => { greetTheConsole(); }, []);
 
-  // Close the mobile sheet when we grow back to desktop.
+  // Close the More sheet when we grow back to the wide layout.
   useEffect(() => {
-    const onResize = () => { if (window.innerWidth >= 768) setOpen(false); };
+    const onResize = () => { if (window.innerWidth > 1024) setOpen(false); };
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, []);
@@ -121,7 +130,11 @@ export function AppShell({ user, showAsk = false, tourDone = true, supportEnable
 
   const tabs = showAsk ? [...PRIMARY, ASK_LINK] : PRIMARY;
   const active = tabs.find(n => (n.match ?? (p => p === n.href))(pathname));
-  const label = active?.label ?? "";
+  const onSettings = pathname.startsWith("/settings");
+  const onNeeds = pathname === "/needs-you";
+  const label = active?.label ?? (onNeeds ? "Needs you" : onSettings ? "Settings" : "");
+  const moreTabs = tabs.filter(n => !BAR_IDS.has(n.id));
+  const moreActive = open || onSettings || moreTabs.includes(active as NavLink);
   // The current section's link says so (aria-current); globals.css styles
   // the active link on it.
   const current = (on: boolean) => ({ "aria-current": on ? ("page" as const) : undefined });
@@ -137,73 +150,83 @@ export function AppShell({ user, showAsk = false, tourDone = true, supportEnable
     <TourProvider autoStart={!tourDone}>
     <CommandProvider groups={paletteGroups}>
     <HelpProvider supportEnabled={supportEnabled} userEmail={user.email}>
+    <NeedsYouProvider initial={needs}>
     <div className="app">
       <SkipLink />
-      <header className="topbar">
-        <button
-          ref={burgerRef}
-          type="button"
-          className="topbar-burger"
-          onClick={() => setOpen(o => !o)}
-          aria-label="Menu"
-          aria-expanded={open}
-          aria-controls="mobile-nav"
-        >
-          <Ic.menu style={{ width: 16, height: 16 }} />
-        </button>
 
+      {/* Wide screens: one sidebar. Settings opens into its sections. */}
+      <aside className="side" aria-label="App">
+        <Link href="/inbox" className="side-brand">
+          <BrandMark width={24} height={24} />
+          <span className="side-brand-text">
+            <span className="topbar-name">Crumb</span>
+            <span className="side-ws">{user.workspaceName}</span>
+          </span>
+        </Link>
+        <CommandButton />
+        <nav className="side-nav" aria-label="Sections">
+          <Link href="/needs-you" className="side-item needs" data-tour="notifs" {...current(onNeeds)}>
+            <Ic.check className="ic" />
+            <span>Needs you</span>
+            <NeedsCount strong />
+          </Link>
+          {tabs.map(n => {
+            const Icon = n.icon;
+            return (
+              <Link key={n.id} href={n.href} data-tour={n.id} className="side-item" {...current(n === active)}>
+                <Icon className="ic" />
+                <span>{n.label}</span>
+                {n.needs && <NeedsCount section={n.needs} />}
+              </Link>
+            );
+          })}
+          <div className="side-rule" />
+          <Link href="/settings" className="side-item" data-tour="settings" {...current(onSettings && pathname === "/settings")} aria-expanded={onSettings}>
+            <Ic.settings className="ic" />
+            <span>Settings</span>
+            {!onSettings && <NeedsCount section="settings" />}
+          </Link>
+          {onSettings && <SettingsSideList />}
+        </nav>
+        <div className="side-foot">
+          <UserMenu user={user} up />
+          <HelpButton />
+        </div>
+      </aside>
+
+      {/* Narrow screens: a slim top bar, and a tab bar at the bottom. */}
+      <header className="topbar">
         <Link href="/inbox" className="topbar-brand">
           <BrandMark width={24} height={24} />
           <span className="topbar-name">Crumb</span>
           <span className="topbar-ws">{user.workspaceName}</span>
         </Link>
-
-        <nav className="topnav">
-          {tabs.map(n => (
-            <Link
-              key={n.id}
-              href={n.href}
-              data-tour={n.id}
-              className="topnav-item"
-              {...current(n === active)}
-            >
-              {n.label}
-            </Link>
-          ))}
-        </nav>
-
         <div className="topbar-right">
           <CommandButton />
           <HelpButton />
-          <NotificationBell />
           <UserMenu user={user} />
         </div>
       </header>
 
-      {/* Mobile nav sheet. Closed, it waits off-canvas: inert, so Tab and
+      {/* The More sheet. Closed, it waits off-canvas: inert, so Tab and
           screen readers skip it. */}
       <div className={`scrim ${open ? "show" : ""}`} onClick={() => setOpen(false)} />
-      <nav id="mobile-nav" className={`mobile-nav ${open ? "open" : ""}`} aria-label="Sections" {...inert(!open)}>
-        {tabs.map(n => {
+      <nav id="mobile-nav" className={`mobile-nav ${open ? "open" : ""}`} aria-label="More" {...inert(!open)}>
+        {moreTabs.map(n => {
           const Icon = n.icon;
           return (
-            <Link
-              key={n.id}
-              href={n.href}
-              className="nav-item"
-              {...current(n === active)}
-              onClick={() => setOpen(false)}
-            >
+            <Link key={n.id} href={n.href} className="nav-item" {...current(n === active)} onClick={() => setOpen(false)}>
               <Icon className="ic" />
               <span>{n.label}</span>
             </Link>
           );
         })}
-        <Link href="/settings" className="nav-item" {...current(pathname.startsWith("/settings"))} onClick={() => setOpen(false)}>
+        <Link href="/settings" className="nav-item" {...current(onSettings)} onClick={() => setOpen(false)}>
           <Ic.settings className="ic" />
           <span>Settings</span>
+          <NeedsCount section="settings" />
         </Link>
-        {/* Focus goes to the burger first: Help returns focus to what had it
+        {/* Focus goes to the More tab first: Help returns focus to what had it
             when it opened, and this item is about to go inert. */}
         <MobileHelpButton onSelect={() => { setOpen(false); burgerRef.current?.focus(); }} />
         <div className="row between" style={{ padding: "8px 6px", marginTop: 8, borderTop: "var(--border)" }}>
@@ -222,7 +245,37 @@ export function AppShell({ user, showAsk = false, tourDone = true, supportEnable
         )}
         <DemoContext.Provider value={demo}>{children}</DemoContext.Provider>
       </main>
+
+      <nav className="tabbar" aria-label="Sections">
+        <Link href="/needs-you" className="tab needs" data-tour="notifs" {...current(onNeeds)}>
+          <span className="tab-pill"><Ic.check className="ic" /><NeedsCount strong /></span>
+          <span>Needs you</span>
+        </Link>
+        {tabs.filter(n => BAR_IDS.has(n.id)).map(n => {
+          const Icon = n.icon;
+          return (
+            <Link key={n.id} href={n.href} className="tab" data-tour={n.id} {...current(n === active)}>
+              <span className="tab-pill"><Icon className="ic" />{n.needs && <NeedsCount section={n.needs} />}</span>
+              <span>{n.label}</span>
+            </Link>
+          );
+        })}
+        <button
+          ref={burgerRef}
+          type="button"
+          className="tab"
+          data-tour="settings"
+          onClick={() => setOpen(o => !o)}
+          aria-expanded={open}
+          aria-controls="mobile-nav"
+          aria-current={moreActive && !open ? "page" : undefined}
+        >
+          <span className="tab-pill"><Ic.more className="ic" /><NeedsCount section="settings" /></span>
+          <span>More</span>
+        </button>
+      </nav>
     </div>
+    </NeedsYouProvider>
     </HelpProvider>
     </CommandProvider>
     </TourProvider>
@@ -278,7 +331,7 @@ function SkipLink() {
 // Avatar dropdown: identity + Getting started (relaunch tour) + Help + Settings
 // + Sign out. A disclosure, not an ARIA menu: the trigger says whether it's
 // open, and the buttons and links inside are plain Tab stops.
-function UserMenu({ user }: { user: ShellUser }) {
+function UserMenu({ user, up = false }: { user: ShellUser; up?: boolean }) {
   const { start } = useTour();
   const { open: openHelp } = useHelp();
   const [open, setOpen] = useState(false);
@@ -305,15 +358,15 @@ function UserMenu({ user }: { user: ShellUser }) {
         ref={triggerRef}
         type="button"
         className="topbar-icon-btn"
-        data-tour="settings"
         aria-label="Account menu"
         aria-expanded={open}
         onClick={() => setOpen(o => !o)}
       >
         <span className="avatar sm ink">{user.initials}</span>
+        {up && <span className="side-user">{user.name}</span>}
       </button>
       {open && (
-        <div className="usermenu-pop">
+        <div className={up ? "usermenu-pop up" : "usermenu-pop"}>
           <div className="usermenu-id">
             <span className="text-sm fw-med truncate" style={{ display: "block" }}>{user.name}</span>
             <span className="text-xs muted truncate" style={{ display: "block" }}>{user.email}</span>
