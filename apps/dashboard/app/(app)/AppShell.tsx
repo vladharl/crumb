@@ -23,32 +23,57 @@ type NavLink = {
   match?: (path: string) => boolean;
   /** Which "Needs you" items this link counts. */
   needs?: NeedsSection;
+  /** Pages that sit under this one, always listed beneath it. */
+  subs?: { href: string; label: string }[];
+  /** Opens a public page in a new tab. */
+  external?: boolean;
 };
+type NavGroup = { title: string; links: NavLink[] };
 
-// Primary destinations. Wide screens list them in the sidebar, under "Needs
-// you" (which replaced the notification bell); narrow ones keep the first few
-// in a bottom tab bar and the rest under More. Settings closes the list.
-const PRIMARY: NavLink[] = [
-  { id: "inbox",    href: "/inbox",          label: "Inbox",       icon: Ic.inbox,
-    match: p => p === "/inbox" || p.startsWith("/thread"), needs: "inbox" },
-  { id: "accounts", href: "/accounts",       label: "Accounts",    icon: Ic.building,
-    match: p => p.startsWith("/accounts") },
-  { id: "initiatives", href: "/initiatives", label: "Initiatives", icon: Ic.road,
-    match: p => p.startsWith("/initiatives") },
-  { id: "areas", href: "/areas",             label: "Map",         icon: Ic.globe,
-    match: p => p.startsWith("/areas") },
-  { id: "changelog", href: "/changelog",     label: "Changelog",   icon: Ic.doc,
-    match: p => p.startsWith("/changelog") },
-  { id: "insights", href: "/insights",       label: "Insights",    icon: Ic.chart,
-    match: p => p === "/insights" || p.startsWith("/insights/") },
+// Insights' own pages. Each used to hide in the Insights "More" menu or a
+// card link; now they sit under Insights in the sidebar and the More sheet.
+const INSIGHTS_SUBS = [
+  { href: "/insights/dashboards", label: "Dashboards" },
+  { href: "/insights/portfolio",  label: "Portfolio" },
+  { href: "/insights/decisions",  label: "Decision log" },
 ];
+const onSub = (p: string) => INSIGHTS_SUBS.some(s => p === s.href || p.startsWith(`${s.href}/`));
 
-// "Ask your feedback" (feature 5), after Insights on Cloud. Workspaces without
-// the AI plan see it too and land on its upgrade notice. Self-host hides it.
-const ASK_LINK: NavLink = {
-  id: "ask", href: "/ask", label: "Ask", icon: Ic.sparkle,
-  match: p => p === "/ask",
-};
+// Destinations, grouped by the job they do. Wide screens list them in the
+// sidebar under "Needs you" (which replaced the notification bell); narrow ones
+// keep the first few in a bottom tab bar and the rest, same groups, under More.
+// Settings closes the list and, once open, takes the sidebar over.
+function navGroups(showAsk: boolean, portalHref: string | null): NavGroup[] {
+  return [
+    { title: "Listen", links: [
+      { id: "inbox", href: "/inbox", label: "Inbox", icon: Ic.inbox,
+        match: p => p === "/inbox" || p.startsWith("/thread"), needs: "inbox" },
+      { id: "accounts", href: "/accounts", label: "Accounts", icon: Ic.building,
+        match: p => p.startsWith("/accounts") },
+    ] },
+    { title: "Plan", links: [
+      { id: "initiatives", href: "/initiatives", label: "Initiatives", icon: Ic.road,
+        match: p => p.startsWith("/initiatives") },
+      { id: "areas", href: "/areas", label: "Map", icon: Ic.globe,
+        match: p => p.startsWith("/areas") },
+    ] },
+    { title: "Learn", links: [
+      { id: "insights", href: "/insights", label: "Insights", icon: Ic.chart,
+        match: p => p === "/insights" || (p.startsWith("/insights/") && !onSub(p)), subs: INSIGHTS_SUBS },
+      // "Ask your feedback" (feature 5), on Cloud. Workspaces without the AI
+      // plan see it too and land on its upgrade notice. Self-host hides it.
+      ...(showAsk ? [{ id: "ask", href: "/ask", label: "Ask", icon: Ic.sparkle, match: (p: string) => p === "/ask" }] : []),
+    ] },
+    { title: "Tell", links: [
+      { id: "changelog", href: "/changelog", label: "Changelog", icon: Ic.doc,
+        match: p => p.startsWith("/changelog") },
+      // The live portal when it's published, else its settings page.
+      portalHref
+        ? { id: "portal", href: portalHref, label: "Ideas portal", icon: Ic.idea, external: true, match: () => false }
+        : { id: "portal", href: "/settings/portal", label: "Ideas portal", icon: Ic.idea, match: () => false },
+    ] },
+  ];
+}
 
 // ⌘K actions. `roles` hides what a role can't do: viewers can't compose or
 // create initiatives, and only admins invite. /inbox, /initiatives and
@@ -73,9 +98,7 @@ const SETTINGS_ITEMS: CommandItem[] = [
   { label: "Settings → API keys", href: "/settings/api-keys", keywords: "mcp token claude cursor" },
   { label: "Settings → Team & roles", href: "/settings/team", keywords: "members invite roles" },
   { label: "Settings → Account mapping", href: "/settings/account-mapping", keywords: "crm" },
-  { label: "Portfolio", href: "/insights/portfolio", keywords: "product lines compare products" },
   { label: "Settings → Product lines", href: "/settings/product-lines", keywords: "portfolio products lines themes" },
-  { label: "Dashboards", href: "/insights/dashboards", keywords: "insights report schedule email weekly" },
   { label: "Settings → Workflow", href: "/settings/workflow", keywords: "routing rules queues sla reply target decision log" },
   { label: "Settings → Audit log", href: "/settings/audit", keywords: "history activity" },
   ...(process.env.NEXT_PUBLIC_CRUMB_EDITION === "cloud"
@@ -111,9 +134,9 @@ function greetTheConsole() {
 }
 
 // Tabs the phone bar shows; the rest wait under More.
-const BAR_IDS = new Set(["inbox", "accounts", "insights"]);
+const BAR_IDS = new Set(["inbox", "initiatives", "insights"]);
 
-export function AppShell({ user, showAsk = false, tourDone = true, supportEnabled = false, demo = false, needs = [], children }: { user: ShellUser; showAsk?: boolean; tourDone?: boolean; supportEnabled?: boolean; demo?: boolean; needs?: NeedsItem[]; children: ReactNode }) {
+export function AppShell({ user, showAsk = false, portalHref = null, tourDone = true, supportEnabled = false, demo = false, needs = [], children }: { user: ShellUser; showAsk?: boolean; portalHref?: string | null; tourDone?: boolean; supportEnabled?: boolean; demo?: boolean; needs?: NeedsItem[]; children: ReactNode }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const burgerRef = useRef<HTMLButtonElement>(null);
@@ -129,21 +152,35 @@ export function AppShell({ user, showAsk = false, tourDone = true, supportEnable
   }, []);
   // Close it on navigation.
   useEffect(() => { setOpen(false); }, [pathname]);
+  // Where "Back to Crumb" in Settings goes: the last app page before Settings.
+  const [backHref, setBackHref] = useState("/inbox");
+  useEffect(() => { if (!pathname.startsWith("/settings")) setBackHref(pathname); }, [pathname]);
 
-  const tabs = showAsk ? [...PRIMARY, ASK_LINK] : PRIMARY;
+  const groups = navGroups(showAsk, portalHref);
+  const tabs = groups.flatMap(g => g.links);
   const active = tabs.find(n => (n.match ?? (p => p === n.href))(pathname));
+  const activeSub = INSIGHTS_SUBS.find(s => pathname === s.href || pathname.startsWith(`${s.href}/`));
   const onSettings = pathname.startsWith("/settings");
   const onNeeds = pathname === "/needs-you";
-  const label = active?.label ?? (onNeeds ? "Needs you" : onSettings ? "Settings" : "");
-  const moreTabs = tabs.filter(n => !BAR_IDS.has(n.id));
-  const moreActive = open || onSettings || moreTabs.includes(active as NavLink);
+  const label = active?.label ?? activeSub?.label ?? (onNeeds ? "Needs you" : onSettings ? "Settings" : "");
+  // The More sheet: the same groups, less what the tab bar shows. Insights'
+  // own pages come along even though Insights itself is a tab.
+  const moreGroups = groups
+    .map(g => ({ ...g, links: g.links.flatMap<NavLink>(n => BAR_IDS.has(n.id)
+      ? (n.subs ?? []).map(s => ({ id: s.href, href: s.href, label: s.label, icon: n.icon, match: (p: string) => p === s.href || p.startsWith(`${s.href}/`) }))
+      : [n]) }))
+    .filter(g => g.links.length > 0);
+  const moreActive = open || onSettings || moreGroups.some(g => g.links.some(n => (n.match ?? (p => p === n.href))(pathname)));
   // The current section's link says so (aria-current); globals.css styles
   // the active link on it.
   const current = (on: boolean) => ({ "aria-current": on ? ("page" as const) : undefined });
 
   const paletteGroups: CommandGroup[] = [
     { label: "Actions", items: ACTIONS },
-    { label: "Go to", items: [...tabs.map(n => ({ label: n.label, href: n.href })), ...SETTINGS_ITEMS] },
+    { label: "Go to", items: [
+      ...tabs.filter(n => !n.external).flatMap(n => [{ label: n.label, href: n.href }, ...(n.subs ?? []).map(s => ({ label: s.label, href: s.href }))]),
+      ...SETTINGS_ITEMS,
+    ] },
   ];
 
   return (
@@ -166,30 +203,47 @@ export function AppShell({ user, showAsk = false, tourDone = true, supportEnable
           </span>
         </Link>
         <CommandButton />
-        <nav className="side-nav" aria-label="Sections">
-          <Link href="/needs-you" className="side-item needs" data-tour="notifs" {...current(onNeeds)}>
-            <Ic.check className="ic" />
-            <span>Needs you</span>
-            <NeedsCount strong />
-          </Link>
-          {tabs.map(n => {
-            const Icon = n.icon;
-            return (
-              <Link key={n.id} href={n.href} data-tour={n.id} className="side-item" {...current(n === active)}>
-                <Icon className="ic" />
-                <span>{n.label}</span>
-                {n.needs && <NeedsCount section={n.needs} />}
-              </Link>
-            );
-          })}
-          <div className="side-rule" />
-          <Link href="/settings" className="side-item" data-tour="settings" {...current(onSettings && pathname === "/settings")} aria-expanded={onSettings}>
-            <Ic.settings className="ic" />
-            <span>Settings</span>
-            {!onSettings && <NeedsCount section="settings" />}
-          </Link>
-          {onSettings && <SettingsSideList />}
-        </nav>
+        {onSettings ? (
+          // In Settings the sidebar lists its sections, with one way back.
+          <nav className="side-nav" aria-label="Settings">
+            <Link href={backHref} className="side-item side-back">
+              <Ic.chevR className="ic flip" />
+              <span>Back to Crumb</span>
+            </Link>
+            <SettingsSideList flat />
+          </nav>
+        ) : (
+          <nav className="side-nav" aria-label="Sections">
+            <Link href="/needs-you" className="side-item needs" data-tour="notifs" {...current(onNeeds)}>
+              <Ic.check className="ic" />
+              <span>Needs you</span>
+              <NeedsCount strong />
+            </Link>
+            {groups.map(g => (
+              <div key={g.title} className="side-group" role="group" aria-label={g.title}>
+                <span className="side-group-title" aria-hidden="true">{g.title}</span>
+                {g.links.map(n => (
+                  <div key={n.id} className="side-group-links">
+                    <NavItem n={n} className="side-item" on={n === active} />
+                    {n.subs && (
+                      <div className="side-sub">
+                        {n.subs.map(sub => (
+                          <Link key={sub.href} href={sub.href} className="side-sub-item" {...current(sub === activeSub)}>{sub.label}</Link>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            ))}
+            <div className="side-rule" />
+            <Link href="/settings" className="side-item" data-tour="settings">
+              <Ic.settings className="ic" />
+              <span>Settings</span>
+              <NeedsCount section="settings" />
+            </Link>
+          </nav>
+        )}
         <div className="side-foot">
           <UserMenu user={user} up />
           <HelpButton />
@@ -214,15 +268,15 @@ export function AppShell({ user, showAsk = false, tourDone = true, supportEnable
           screen readers skip it. */}
       <div className={`scrim ${open ? "show" : ""}`} onClick={() => setOpen(false)} />
       <nav id="mobile-nav" className={`mobile-nav ${open ? "open" : ""}`} aria-label="More" {...inert(!open)}>
-        {moreTabs.map(n => {
-          const Icon = n.icon;
-          return (
-            <Link key={n.id} href={n.href} className="nav-item" {...current(n === active)} onClick={() => setOpen(false)}>
-              <Icon className="ic" />
-              <span>{n.label}</span>
-            </Link>
-          );
-        })}
+        {moreGroups.map(g => (
+          <div key={g.title} className="nav-group" role="group" aria-label={g.title}>
+            <span className="nav-group-title" aria-hidden="true">{g.title}</span>
+            {g.links.map(n => (
+              <NavItem key={n.id} n={n} className="nav-item" on={(n.match ?? (p => p === n.href))(pathname)} onClick={() => setOpen(false)} tour={false} />
+            ))}
+          </div>
+        ))}
+        <div className="side-rule" />
         <Link href="/settings" className="nav-item" {...current(onSettings)} onClick={() => setOpen(false)}>
           <Ic.settings className="ic" />
           <span>Settings</span>
@@ -256,7 +310,7 @@ export function AppShell({ user, showAsk = false, tourDone = true, supportEnable
         {tabs.filter(n => BAR_IDS.has(n.id)).map(n => {
           const Icon = n.icon;
           return (
-            <Link key={n.id} href={n.href} className="tab" data-tour={n.id} {...current(n === active)}>
+            <Link key={n.id} href={n.href} className="tab" data-tour={n.id} {...current(n === active || (n.subs != null && activeSub != null && !open))}>
               <span className="tab-pill"><Icon className="ic" />{n.needs && <NeedsCount section={n.needs} />}</span>
               <span>{n.label}</span>
             </Link>
@@ -283,6 +337,31 @@ export function AppShell({ user, showAsk = false, tourDone = true, supportEnable
     </TourProvider>
     </ToastProvider>
     </ConfirmProvider>
+  );
+}
+
+// One destination: a link in the app, or a public page in a new tab.
+function NavItem({ n, className, on, onClick, tour = true }: { n: NavLink; className: string; on: boolean; onClick?: () => void; tour?: boolean }) {
+  const Icon = n.icon;
+  const inner = (
+    <>
+      <Icon className="ic" />
+      <span>{n.label}</span>
+      {n.needs && <NeedsCount section={n.needs} />}
+      {n.external && <span className="nav-ext" aria-hidden="true">↗</span>}
+    </>
+  );
+  if (n.external) {
+    return (
+      <a href={n.href} target="_blank" rel="noopener noreferrer" className={className} onClick={onClick} aria-label={`${n.label} (opens in a new tab)`}>
+        {inner}
+      </a>
+    );
+  }
+  return (
+    <Link href={n.href} className={className} data-tour={tour ? n.id : undefined} aria-current={on ? "page" : undefined} onClick={onClick}>
+      {inner}
+    </Link>
   );
 }
 
@@ -330,8 +409,8 @@ function SkipLink() {
   );
 }
 
-// Avatar dropdown: identity + Getting started (relaunch tour) + Help + Settings
-// + Sign out. A disclosure, not an ARIA menu: the trigger says whether it's
+// Avatar dropdown: identity + Getting started (relaunch tour) + Help + Sign
+// out. Settings lives in the sidebar and the More sheet, not here too. A disclosure, not an ARIA menu: the trigger says whether it's
 // open, and the buttons and links inside are plain Tab stops.
 function UserMenu({ user, up = false }: { user: ShellUser; up?: boolean }) {
   const { start } = useTour();
@@ -382,9 +461,6 @@ function UserMenu({ user, up = false }: { user: ShellUser; up?: boolean }) {
           <button type="button" className="usermenu-item" onClick={() => { setOpen(false); triggerRef.current?.focus(); openHelp(); }}>
             Help &amp; support
           </button>
-          <Link href="/settings" className="usermenu-item" onClick={() => setOpen(false)}>
-            Settings
-          </Link>
           <a href="/logout" className="usermenu-item">Sign out</a>
           <div className="text-xs muted" style={{ display: "flex", gap: 10, padding: "8px 12px", borderTop: "var(--border)" }}>
             <a href="https://crumb.localhostlabs.net/terms" target="_blank" rel="noopener noreferrer" style={{ color: "inherit" }}>Terms</a>
