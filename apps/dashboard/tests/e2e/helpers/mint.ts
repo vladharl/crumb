@@ -14,14 +14,15 @@ import { resolve } from "node:path";
 //   mintUnsubscribeLink lib/items/mutations.ts unsubscribeUrl (also roadmap-notify, changelog)
 // and stdoutEmails reads back what lib/email/stdout.ts printed.
 
-// SQL against the e2e Postgres (docker container crumb-postgres, as setup.ts).
+// SQL against the e2e Postgres (DATABASE_URL in CI, else docker container crumb-postgres, as setup.ts).
 // Sent over stdin, so no shell quoting; still, interpolate trusted test values
 // only. Returns the rows unaligned (`a|b`, one per line); throws on any error.
 export function psql(sql: string): string {
-  return execFileSync(
-    "docker",
-    ["exec", "-i", "crumb-postgres", "psql", "-qtA", "-v", "ON_ERROR_STOP=1", "-U", "crumb", "-d", "crumb"],
-    { input: sql, encoding: "utf8" },
+  const args = ["-qtA", "-v", "ON_ERROR_STOP=1"];
+  // CI has Postgres as a service (DATABASE_URL); locally it's the compose container.
+  return (process.env.DATABASE_URL
+    ? execFileSync("psql", [process.env.DATABASE_URL, ...args], { input: sql, encoding: "utf8" })
+    : execFileSync("docker", ["exec", "-i", "crumb-postgres", "psql", ...args, "-U", "crumb", "-d", "crumb"], { input: sql, encoding: "utf8" })
   ).trim();
 }
 
