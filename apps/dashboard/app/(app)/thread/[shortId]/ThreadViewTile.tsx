@@ -3,6 +3,9 @@ import { db, items, accounts, accountUsers, workspaceUsers, replies, statusEvent
 import { and, asc, desc, eq, inArray, isNotNull, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { getActiveSession } from "@/lib/server";
+import { getPerms } from "@/lib/permissions-server";
+import { can } from "@/lib/permissions";
+import { maskArrDeep } from "@/lib/arr-mask";
 import { ticketSuggestionConfigured } from "@/lib/ai/ticket";
 import { isDemo } from "@/lib/demo";
 import { embeddingsConfigured } from "@/lib/ai/embeddings";
@@ -16,6 +19,9 @@ import { emailConfigured } from "@/lib/email";
 import { customerNotifyPlan } from "@/lib/notify/customer-plan";
 import { mergedReach } from "@/lib/items/mutations";
 import { UpgradeNotice } from "@/components/UpgradeNotice";
+import { listFields } from "@/lib/custom-fields-db";
+import { pruneValues } from "@/lib/custom-fields";
+import type { CustomValues } from "@crumb/db";
 import { ThreadView, type ThreadData } from "./ThreadView";
 
 // Combined ARR + follower count over a merge group {canonical} ∪ {its
@@ -151,6 +157,7 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
       initiativeColor: initiatives.color,
       productAreaId: items.productAreaId,
       productAreaSource: items.productAreaSource,
+      customValues: items.customValues,
       mergedIntoId: items.mergedIntoId,
       detectedLang: items.detectedLang,
       titleTranslated: items.titleTranslated,
@@ -191,6 +198,7 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
     usageBreadcrumb,
     reach,
     areaNodes,
+    itemFields,
   ] = await Promise.all([
     head.mergedIntoId
       ? db
@@ -278,6 +286,7 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
     db.select({ id: productAreas.id, parentId: productAreas.parentId, name: productAreas.name })
       .from(productAreas).where(eq(productAreas.workspaceId, workspaceId))
       .orderBy(asc(productAreas.position)),
+    listFields(workspaceId, "item"),
   ]);
 
   const { combinedArrCents, accountCount, followerCount } = mergeGroup;
@@ -459,12 +468,16 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
     area: {
       current: head.productAreaId,
       byAi: head.productAreaSource === "ai",
-      // "Theme / Area" paths, themes first then their areas, in map order.
+      // "Theme / Area / Sub-area" paths, each node followed by what sits under it, in map order.
       options: areaNodes.filter((n) => !n.parentId).flatMap((t) => [
         { id: t.id, label: t.name },
-        ...areaNodes.filter((n) => n.parentId === t.id).map((a) => ({ id: a.id, label: `${t.name} / ${a.name}` })),
+        ...areaNodes.filter((n) => n.parentId === t.id).flatMap((a) => [
+          { id: a.id, label: `${t.name} / ${a.name}` },
+          ...areaNodes.filter((n) => n.parentId === a.id).map((x) => ({ id: x.id, label: `${t.name} / ${a.name} / ${x.name}` })),
+        ]),
       ]),
     },
+    fields: { defs: itemFields, values: pruneValues(itemFields, head.customValues as CustomValues) },
     suggestion: suggestionRow
       ? {
           id: suggestionRow.id,
@@ -516,7 +529,9 @@ export async function ThreadViewTile({ shortId }: { shortId: string }) {
   const { workspace, user } = await getActiveSession();
   const sessionAt = perf ? performance.now() : 0;
   const canManageInitiatives = user.role === "admin" || user.role === "pm";
-  const data = await loadThread(workspace, shortId, canManageInitiatives);
+  const [loaded, perms] = await Promise.all([loadThread(workspace, shortId, canManageInitiatives), getPerms()]);
+  // A role without "See ARR" gets stand-ins (lib/arr-mask).
+  const data = loaded && !can(perms, "arr.view") ? maskArrDeep(loaded) : loaded;
   if (perf) {
     const now = performance.now();
     console.log(

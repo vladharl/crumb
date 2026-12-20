@@ -9,7 +9,7 @@ import { createAccount, renameAccount, deleteAccount, reassignUser, importAccoun
 export type UserView = { id: string; email: string; name: string };
 export type AccountView = { id: string; name: string; users: UserView[] };
 
-export function AccountMappingPanel({ initial, isManager }: { initial: AccountView[]; isManager: boolean }) {
+export function AccountMappingPanel({ initial, isManager, canImport = true, canExport = true }: { initial: AccountView[]; isManager: boolean; canImport?: boolean; canExport?: boolean }) {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
   const requestsRef = useRef<HTMLInputElement>(null);
@@ -86,13 +86,15 @@ export function AccountMappingPanel({ initial, isManager }: { initial: AccountVi
             style={{ flex: 1, minWidth: 200 }}
           />
           <Btn variant="primary" icon={<Ic.plus style={{ width: 11, height: 11 }} />} onClick={add} disabled={pending || !newName.trim()}>Add account</Btn>
+          {canImport && <>
           <input ref={fileRef} type="file" accept=".csv,text/csv" onChange={onImportFile} style={{ display: "none" }} />
           <Btn variant="ghost" onClick={() => fileRef.current?.click()} disabled={pending || !!importing} aria-busy={importing === "accounts" || undefined} data-done={importedAccounts || undefined} icon={importedAccounts ? <Ic.check style={{ width: 12, height: 12 }} /> : undefined}>{importing === "accounts" ? "Importing…" : importedAccounts ? "Imported" : "Import CSV"}</Btn>
           <input ref={requestsRef} type="file" accept=".csv,text/csv" onChange={onImportRequests} style={{ display: "none" }} />
           <Btn variant="ghost" onClick={() => requestsRef.current?.click()} disabled={pending || !!importing} aria-busy={importing === "requests" || undefined} data-done={importedRequests || undefined} icon={importedRequests ? <Ic.check style={{ width: 12, height: 12 }} /> : undefined} title="A CSV export from Canny, Featurebase, UserVoice or similar">{importing === "requests" ? "Importing…" : importedRequests ? "Imported" : "Import requests"}</Btn>
-          <a href="/settings/account-mapping/export" className="btn ghost" style={{ textDecoration: "none" }}>
+          </>}
+          {canExport && <a href="/settings/account-mapping/export" className="btn ghost" style={{ textDecoration: "none" }}>
             <Ic.doc style={{ width: 12, height: 12 }} />Export
-          </a>
+          </a>}
         </div>
       )}
       {error && <span className="text-xs" style={{ color: "var(--err-text)" }}>{error}</span>}

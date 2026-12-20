@@ -323,6 +323,19 @@ export async function publishChangelogEntry(
   }
   const origin = opts.origin ?? null;
   const initiativeId = entry.initiativeId;
+  void (async () => {
+    const [ini] = initiativeId
+      ? await db.select({ shortId: initiatives.shortId, name: initiatives.name }).from(initiatives)
+        .where(and(eq(initiatives.workspaceId, ws.id), eq(initiatives.id, initiativeId))).limit(1)
+      : [];
+    await emitEvent(ws.id, {
+      type: "changelog.published",
+      workspace: ws.slug,
+      entry: { id: entry.id, title: entry.title, is_public: entry.isPublic },
+      initiative: ini ? { short_id: ini.shortId, name: ini.name } : null,
+      at: new Date().toISOString(),
+    });
+  })().catch(() => {});
   if (!initiativeId) return { ok: true, announced: false, followers: await tellPublicFollowers(ws, entry, origin) };
 
   const emailOn = emailConfigured();

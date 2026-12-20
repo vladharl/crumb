@@ -7,7 +7,7 @@ import { desc, eq } from "drizzle-orm";
 import { ageFrom, getActiveSession } from "@/lib/server";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Audit log · Settings" };
+export const metadata = { title: "Activity log · Settings" };
 
 type FeedEntry = {
   id: string;
@@ -99,11 +99,11 @@ export default async function AuditPage() {
   return (
     <>
       <Card>
-        <CardHead title={`Audit log · last ${feed.length}`} after={<Pill>workspace-wide</Pill>} />
+        <CardHead title={`Activity log · last ${feed.length}`} after={<Pill>workspace-wide</Pill>} />
         <div className="card-body col gap-3" style={{ padding: 0 }}>
           {!isAdmin ? (
             <div style={{ padding: "16px 18px" }}>
-              <p className="text-sm muted" style={{ margin: 0 }}>Only admins can read the audit log.</p>
+              <p className="text-sm muted" style={{ margin: 0 }}>Only admins can read the activity log.</p>
             </div>
           ) : feed.length === 0 ? (
             <div style={{ padding: "16px 18px" }}>

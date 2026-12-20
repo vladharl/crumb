@@ -12,6 +12,7 @@ import { InitiativeStatusPill } from "./InitiativeChip";
 import { reorderInitiatives, setInitiativePublic, updateInitiative } from "./actions";
 import { MOVE_UNDONE, moveEmailsFollowers, movedMessage, placeInLane } from "./useColumnMove";
 import { formatArr } from "@/lib/priority";
+import { isMaskedArr } from "@/lib/arr-mask";
 import { formatDate } from "@/lib/timefmt";
 import { sendAfterDelay, STATUS_EMAIL_DELAY_MS } from "@/components/ReplyComposer";
 import { useToast } from "@/components/toast";
@@ -367,7 +368,7 @@ export function InitiativesBoard({ initial, canManage }: { initial: BoardItem[];
                   {it.accountCount} {it.accountCount === 1 ? "acct" : "accts"}
                 </span>
               </div>
-              {it.arrAtStakeCents > 0 && (
+              {it.arrAtStakeCents > 0 && !isMaskedArr(it.arrAtStakeCents) && (
                 <span className="arr-meter" aria-hidden>
                   <span
                     className="arr-meter-fill"

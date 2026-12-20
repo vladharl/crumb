@@ -15,7 +15,11 @@ export const EVENT_TYPES = [
   "ticket.unlinked",
   "customer.notified",
   "initiative.updated",
+  "initiative.voted",
+  "initiative.shipped",
+  "changelog.published",
   "capture.created",
+  "audit.event",
 ] as const;
 
 export type EventType = (typeof EVENT_TYPES)[number];
@@ -31,7 +35,11 @@ export const EVENT_LABELS: Record<EventType, string> = {
   "ticket.unlinked": "Ticket unlinked",
   "customer.notified": "Customer notified",
   "initiative.updated": "Initiative updated",
+  "initiative.voted": "Roadmap vote",
+  "initiative.shipped": "Initiative shipped",
+  "changelog.published": "Changelog published",
   "capture.created": "Capture created",
+  "audit.event": "Security log entry",
 };
 
 export function isEventType(s: string): s is EventType {

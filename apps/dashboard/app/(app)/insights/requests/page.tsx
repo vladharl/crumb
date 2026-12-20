@@ -4,6 +4,9 @@ import { Card, PageHead, StatusPill, STATUS_LABELS, type Status } from "@crumb/u
 import { db } from "@crumb/db";
 import { getActiveSession } from "@/lib/server";
 import { formatArr } from "@/lib/priority";
+import { HIDDEN_ARR } from "@/lib/arr-mask";
+import { can } from "@/lib/permissions";
+import { getPerms } from "@/lib/permissions-server";
 import { formatDate } from "@/lib/timefmt";
 import { parseScope, insightsHref, rangeLabel, type Metric } from "@/lib/insights/scope";
 import { filtersSql, inRange, isOpenSql, GROUP_ARR } from "@/lib/insights/scope-sql";
@@ -24,7 +27,9 @@ export default async function InsightsRequests({ searchParams }: { searchParams?
   const sp = searchParams ?? {};
   const one = (k: string) => (Array.isArray(sp[k]) ? (sp[k] as string[])[0] : (sp[k] as string | undefined));
   const { workspace, user } = await getActiveSession();
+  const hideArr = !can(await getPerms(), "arr.view");
   const scope = parseScope(sp);
+  if (hideArr) scope.tier = null;
   const m = ((one("m") ?? "new") in TITLES ? one("m") : "new") as Metric;
   const r = scope.range;
   const created = inRange(sql`i.created_at`, r.since, r.until);
@@ -47,7 +52,7 @@ export default async function InsightsRequests({ searchParams }: { searchParams?
     select i.short_id, i.title, i.status, i.type, a.name as account, ${GROUP_ARR} as arr, i.created_at
     from items i join accounts a on a.id = i.account_id
     where ${filtersSql(workspace.id, scope, user.id)} and ${WHERE[m]}
-    order by ${m === "open" || m === "aged" || m === "awaiting" ? sql`i.created_at asc` : sql`arr desc, i.created_at desc`}
+    order by ${m === "open" || m === "aged" || m === "awaiting" ? sql`i.created_at asc` : (hideArr ? sql`i.created_at desc` : sql`arr desc, i.created_at desc`)}
     limit ${LIMIT + 1}`)) as unknown as Array<{ short_id: string; title: string; status: string; type: string; account: string; arr: string | number; created_at: string | Date }>;
   const more = rows.length > LIMIT;
   const list = rows.slice(0, LIMIT);
@@ -69,7 +74,7 @@ export default async function InsightsRequests({ searchParams }: { searchParams?
                 <span className="mono text-xs muted">{x.short_id}</span>
                 <span className="fw-med truncate">{x.title}</span>
                 <StatusPill status={x.status as Status} />
-                <span className={s.reqMeta}>{x.account} · {formatArr(Number(x.arr), " ARR", "ARR not set")} · {formatDate(new Date(x.created_at))}</span>
+                <span className={s.reqMeta}>{x.account} · {hideArr ? `${HIDDEN_ARR} ARR` : formatArr(Number(x.arr), " ARR", "ARR not set")} · {formatDate(new Date(x.created_at))}</span>
               </Link>
             ))}
           </div>

@@ -230,6 +230,9 @@ export const workspaceUsers = pgTable("workspace_users", {
   email: text("email").notNull(),
   name: text("name").notNull(),
   role: varchar("role", { length: 16 }).notNull().default("pm"), // admin | pm | viewer
+  // A custom role narrows the built-in `role` (lib/permissions.ts). Null: the
+  // built-in role as is.
+  customRoleId: uuid("custom_role_id").references((): AnyPgColumn => customRoles.id, { onDelete: "set null" }),
   initials: varchar("initials", { length: 4 }).notNull(),
   // Watermark used to compute the unread count on /notifications. NULL ⇒
   // never marked read, treat as epoch (everything is unread).
@@ -302,6 +305,36 @@ export const insightViews = pgTable("insight_views", {
 export type InsightView = typeof insightViews.$inferSelect;
 
 // ─── accounts (customer side) ────────────────────────────────
+// ─── custom fields ───────────────────────────────────────────
+// Fields a workspace adds to its requests (items) or accounts: segment, plan,
+// region, "deal blocker", competitor. The values live on the row itself, in a
+// custom_values jsonb keyed by the field's id, so a field rename never touches
+// the values and a filter is one jsonb lookup. Shapes per type:
+//   text: string · number: number · date: "YYYY-MM-DD" · select: string
+//   (one of options) · multi_select: string[] (each one of options).
+export type CustomFieldType = "text" | "number" | "date" | "select" | "multi_select";
+export type CustomFieldEntity = "item" | "account";
+export type CustomValue = string | number | string[];
+export type CustomValues = Record<string, CustomValue>;
+
+export const customFields = pgTable("custom_fields", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  entity: varchar("entity", { length: 16 }).notNull().$type<CustomFieldEntity>(),
+  label: varchar("label", { length: 60 }).notNull(),
+  type: varchar("type", { length: 16 }).notNull().$type<CustomFieldType>(),
+  // Choices for select and multi_select, in display order. Empty otherwise.
+  options: text("options").array().notNull().default(sql`'{}'::text[]`),
+  // Order among the entity's fields, lower first.
+  position: integer("position").notNull().default(0),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  byWs: index("custom_fields_workspace_idx").on(t.workspaceId, t.entity, t.position),
+  uniqLabel: unique("custom_fields_label_uniq").on(t.workspaceId, t.entity, t.label),
+}));
+
+export type CustomField = typeof customFields.$inferSelect;
+
 export const accounts = pgTable("accounts", {
   id: uuid("id").primaryKey().defaultRandom(),
   workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
@@ -333,6 +366,8 @@ export const accounts = pgTable("accounts", {
   notifyChatStatus:  boolean("notify_chat_status").notNull().default(true),
   notifyChatRoadmap: boolean("notify_chat_roadmap").notNull().default(true),
   since: timestamp("since", { withTimezone: true, mode: "date" }),
+  // Values of the workspace's account custom fields, keyed by custom_fields.id.
+  customValues: jsonb("custom_values").$type<CustomValues>().notNull().default({}),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({
   byWs: index("accounts_workspace_idx").on(t.workspaceId),
@@ -459,6 +494,9 @@ export const items = pgTable("items", {
   // Where a widget submission was written: page, browser, app build. Null for
   // every other path. Capped and secret-redacted in lib/validation.ts.
   context: jsonb("context").$type<ItemContext>(),
+
+  // Values of the workspace's request custom fields, keyed by custom_fields.id.
+  customValues: jsonb("custom_values").$type<CustomValues>().notNull().default({}),
 
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -765,6 +803,8 @@ export const productAreas = pgTable("product_areas", {
   source: varchar("source", { length: 8 }).notNull().default("manual"),
   // Repo paths the scan used as evidence, so a human can check the AI.
   evidence: text("evidence").array(),
+  // The teammate who answers for this theme or area. Unset when they leave.
+  ownerWorkspaceUserId: uuid("owner_workspace_user_id").references((): AnyPgColumn => workspaceUsers.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({
@@ -1203,6 +1243,13 @@ export const apiKeys = pgTable("api_keys", {
   name: text("name").notNull(),                         // human label
   tokenHash: varchar("token_hash", { length: 128 }).notNull().unique(), // sha256 hex of the raw key
   prefix: varchar("prefix", { length: 24 }).notNull(),  // first visible chars, for display
+  // What the key may do: read, write, admin (lib/api-scopes). Keys made
+  // before scopes existed get read + write, which is what they could do then.
+  scopes: text("scopes").array().notNull().default(sql`'{read,write}'::text[]`),
+  // Set on an access token issued to an OAuth app (lib/oauth). It expires;
+  // a key made on the API keys page has neither.
+  oauthClientId: uuid("oauth_client_id").references((): AnyPgColumn => oauthClients.id, { onDelete: "cascade" }),
+  expiresAt: timestamp("expires_at", { withTimezone: true }),
   lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
   // Soft-revoke (keeps the row for the audit/list). A revoked key fails resolution.
   revokedAt: timestamp("revoked_at", { withTimezone: true }),
@@ -1212,6 +1259,49 @@ export const apiKeys = pgTable("api_keys", {
 }));
 
 export type ApiKey = typeof apiKeys.$inferSelect;
+
+// ─── OAuth apps (lib/oauth) ─────────────────────────────────
+// A third-party app an admin registers. People in the workspace then grant
+// it access through /oauth/authorize (authorization code + PKCE). The app
+// gets short access tokens (api_keys rows with oauth_client_id) and a
+// rotating refresh token.
+export const oauthClients = pgTable("oauth_clients", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  name: varchar("name", { length: 80 }).notNull(),
+  clientId: varchar("client_id", { length: 64 }).notNull().unique(),
+  secretHash: varchar("secret_hash", { length: 128 }).notNull(),
+  redirectUris: text("redirect_uris").array().notNull(),
+  createdByWorkspaceUserId: uuid("created_by_workspace_user_id").references(() => workspaceUsers.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+}, (t) => ({
+  byWorkspace: index("oauth_clients_workspace_idx").on(t.workspaceId),
+}));
+
+export const oauthCodes = pgTable("oauth_codes", {
+  codeHash: varchar("code_hash", { length: 128 }).primaryKey(),
+  clientId: uuid("client_id").notNull().references(() => oauthClients.id, { onDelete: "cascade" }),
+  workspaceUserId: uuid("workspace_user_id").notNull().references(() => workspaceUsers.id, { onDelete: "cascade" }),
+  scopes: text("scopes").array().notNull(),
+  redirectUri: text("redirect_uri").notNull(),
+  codeChallenge: varchar("code_challenge", { length: 128 }),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  usedAt: timestamp("used_at", { withTimezone: true }),
+});
+
+export const oauthRefreshTokens = pgTable("oauth_refresh_tokens", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tokenHash: varchar("token_hash", { length: 128 }).notNull().unique(),
+  clientId: uuid("client_id").notNull().references(() => oauthClients.id, { onDelete: "cascade" }),
+  workspaceUserId: uuid("workspace_user_id").notNull().references(() => workspaceUsers.id, { onDelete: "cascade" }),
+  scopes: text("scopes").array().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+}, (t) => ({
+  byGrant: index("oauth_refresh_grant_idx").on(t.clientId, t.workspaceUserId),
+}));
 
 // ─── roadmap follows (customer subscribes to a public initiative) ────
 // One row per (account_user, initiative). When a vendor moves a followed
@@ -1324,3 +1414,56 @@ export const deletionLog = pgTable("deletion_log", {
 export type DeletionLogEntry = typeof deletionLog.$inferSelect;
 
 export const __sql = sql; // re-export for convenience
+
+// ─── audit events (security audit log) ──────────────────────
+// Who did what to the workspace's security and admin settings: sign-ins,
+// members and roles, API keys, fields, imports, exports. Append-only: rows
+// are never updated or deleted by the app (kept at least 6 years; the
+// workspace's cascade delete is the only way out). Each row carries the hash
+// of the one before it in the same workspace, so a changed or missing row
+// breaks the chain (lib/audit.ts verifyChain). Streamed to a SIEM as the
+// "audit.event" webhook.
+export const auditEvents = pgTable("audit_events", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  // Position in the workspace's chain, from 1.
+  seq: integer("seq").notNull(),
+  at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+  // "member.role_changed", "api_key.created", … (lib/audit-catalog.ts)
+  action: varchar("action", { length: 64 }).notNull(),
+  actorType: varchar("actor_type", { length: 16 }).notNull(), // user | api_key | system
+  actorId: uuid("actor_id"),
+  actorLabel: text("actor_label").notNull(),
+  targetType: varchar("target_type", { length: 32 }),
+  targetId: text("target_id"),
+  targetLabel: text("target_label"),
+  meta: jsonb("meta").$type<Record<string, unknown>>().notNull().default({}),
+  ip: varchar("ip", { length: 64 }),
+  userAgent: text("user_agent"),
+  prevHash: varchar("prev_hash", { length: 64 }).notNull(),
+  hash: varchar("hash", { length: 64 }).notNull(),
+}, (t) => ({
+  byWsAt: index("audit_events_ws_at_idx").on(t.workspaceId, t.at),
+  uniqSeq: unique("audit_events_ws_seq_uniq").on(t.workspaceId, t.seq),
+}));
+
+export type AuditEvent = typeof auditEvents.$inferSelect;
+
+// ─── custom roles ────────────────────────────────────────────
+// A workspace's own roles. Each one starts from a built-in role (admin, pm,
+// viewer: what the person can do) and takes permissions away (`deny`, from
+// lib/permissions.ts: "arr.view", "data.export", …). `areaIds` is kept for
+// scoping by product line (empty: the whole product).
+export const customRoles = pgTable("custom_roles", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  name: varchar("name", { length: 60 }).notNull(),
+  baseRole: varchar("base_role", { length: 16 }).notNull(),
+  deny: text("deny").array().notNull().default(sql`'{}'::text[]`),
+  areaIds: uuid("area_ids").array().notNull().default(sql`'{}'::uuid[]`),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  uniqName: unique("custom_roles_ws_name_uniq").on(t.workspaceId, t.name),
+}));
+
+export type CustomRole = typeof customRoles.$inferSelect;

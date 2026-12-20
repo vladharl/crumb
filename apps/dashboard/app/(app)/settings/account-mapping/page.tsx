@@ -2,6 +2,8 @@ import { Card, CardHead, Pill } from "@crumb/ui";
 import { db, accounts, accountUsers } from "@crumb/db";
 import { asc, eq } from "drizzle-orm";
 import { getActiveSession } from "@/lib/server";
+import { can } from "@/lib/permissions";
+import { getPerms } from "@/lib/permissions-server";
 import { AccountMappingPanel, type AccountView } from "./AccountMappingPanel";
 
 export const dynamic = "force-dynamic";
@@ -9,6 +11,7 @@ export const metadata = { title: "Account mapping · Settings" };
 
 export default async function AccountMappingPage() {
   const { workspace: ws, user } = await getActiveSession();
+  const perms = await getPerms();
 
   const accountRows = await db
     .select({ id: accounts.id, name: accounts.name })
@@ -40,7 +43,7 @@ export default async function AccountMappingPage() {
         <p className="text-sm muted" style={{ margin: 0, maxWidth: "62ch" }}>
           CSV columns: <span className="mono">account_name,email,name</span>
         </p>
-        <AccountMappingPanel initial={initial} isManager={user.role === "admin" || user.role === "pm"} />
+        <AccountMappingPanel initial={initial} isManager={user.role === "admin" || user.role === "pm"} canImport={can(perms, "accounts.import")} canExport={can(perms, "data.export")} />
       </div>
     </Card>
   );
