@@ -7,7 +7,7 @@ import { readPortal, readSort } from "@/lib/portal/config";
 import {
   accountNameForEmail, addComment, approvalQueue, createPost, getPost, listPosts, moderatePost,
   portalWorkspace, postComments, readSessionValue, readSignInToken, sessionValue, signInToken,
-  toggleVote, upsertPortalUser, COMMUNITY_ACCOUNT,
+  teamBoardAccount, toggleVote, upsertPortalUser, COMMUNITY_ACCOUNT, TEAM_BOARD,
 } from "@/lib/portal/server";
 
 describe("portal moderation", () => {
@@ -41,7 +41,7 @@ describe("portal moderation", () => {
 
 describe("portal config", () => {
   it("holds every post unless an admin picks flagged", () => {
-    expect(readPortal(null)).toEqual({ enabled: false, approval: "all", boards: [] });
+    expect(readPortal(null)).toEqual({ enabled: false, approval: "all", boards: [], privateAccounts: [] });
     expect(readPortal({ enabled: true, approval: "flagged" }).approval).toBe("flagged");
     expect(readPortal({ approval: "bogus" as never }).approval).toBe("all");
   });
@@ -158,5 +158,38 @@ describe("portal posts (db)", () => {
     await createPost(ws, me, { title: "Off board post", body: "", boardId: null });
     const onBoard = await listPosts(ws, { viewerId: null, sort: "new", board: theme!.id });
     expect(onBoard.map(p => p.title).sort()).toEqual(["Board post here", "Other post here"]);
+  });
+
+  it("keeps a private board's posts inside the account", async () => {
+    const ws0 = await makeWs("flagged");
+    const ann = await upsertPortalUser(ws0, "ann@globex.io", "Ann");
+    const ann2 = await upsertPortalUser(ws0, "lee@globex.io", "Lee");
+    const out = await upsertPortalUser(ws0, "zed@gmail.com", "Zed");
+    const [u] = await db.select({ accountId: accountUsers.accountId }).from(accountUsers).where(eq(accountUsers.id, ann));
+    await db.update(workspaces).set({ portal: { enabled: true, approval: "flagged", privateAccounts: [u!.accountId] } }).where(eq(workspaces.id, ws0.id));
+    const ws = (await portalWorkspace(ws0.slug))!;
+    expect(await teamBoardAccount(ws, ann)).toBe(u!.accountId);
+    expect(await teamBoardAccount(ws, out)).toBeNull();
+
+    const r = await createPost(ws, ann, { title: "Our SSO request", body: "", boardId: TEAM_BOARD });
+    if (!r.ok) throw new Error(r.error);
+    await createPost(ws, ann, { title: "Public idea here", body: "", boardId: null });
+    // Someone outside can't post to it: the post lands public.
+    const o = await createPost(ws, out, { title: "Sneaky post here", body: "", boardId: TEAM_BOARD });
+    if (!o.ok) throw new Error(o.error);
+
+    const titles = async (viewerId: string | null, board?: string) =>
+      (await listPosts(ws, { viewerId, sort: "new", board })).map(p => p.title).sort();
+    expect(await titles(ann2)).toEqual(["Our SSO request", "Public idea here", "Sneaky post here"]);
+    expect(await titles(ann2, TEAM_BOARD)).toEqual(["Our SSO request"]);
+    expect(await titles(out)).toEqual(["Public idea here", "Sneaky post here"]);
+    expect(await titles(null)).toEqual(["Public idea here", "Sneaky post here"]);
+    expect(await getPost(ws, r.shortId, out)).toBeNull();
+    expect(await getPost(ws, r.shortId, null)).toBeNull();
+    const post = (await getPost(ws, r.shortId, ann2))!;
+    expect(post.private).toBe(true);
+    expect(await toggleVote(ws, out, post.id)).toBeNull();
+    expect(await addComment(ws, out, post.id, "hi")).toMatchObject({ ok: false });
+    expect(await toggleVote(ws, ann2, post.id)).toEqual({ voted: true, votes: 2 });
   });
 });

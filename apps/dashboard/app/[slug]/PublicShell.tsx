@@ -36,7 +36,7 @@ export function publicMetadata(ws: PublicWs, page: PageKey, description: string)
 const HEX = /^#[0-9a-f]{6}$/i;
 const ACTIVE = { background: "var(--text)", color: "var(--cream)" };
 
-export function PublicShell({ ws, page, title, lede, width, children, actions }: {
+export function PublicShell({ ws, page, title, lede, width, children, actions, privateLink }: {
   ws: Pick<PublicWs, "slug" | "name" | "accent" | "planId" | "subscriptionStatus" | "portal">;
   page: PageKey;
   title: string;
@@ -45,6 +45,8 @@ export function PublicShell({ ws, page, title, lede, width, children, actions }:
   children: ReactNode;
   // Beside the title (the ideas page's "Post an idea").
   actions?: ReactNode;
+  // A private roadmap link: no nav to the public pages, which may be off.
+  privateLink?: boolean;
 }) {
   // Ideas shows first when the portal is on: it's where visitors act.
   const pages: PageKey[] = readPortal(ws.portal).enabled ? ["ideas", "roadmap", "changelog"] : ["roadmap", "changelog"];
@@ -58,13 +60,13 @@ export function PublicShell({ ws, page, title, lede, width, children, actions }:
               {accent && <span aria-hidden style={{ color: accent }}>&#9679;</span>}
               {ws.name}
             </span>
-            <nav aria-label={`${ws.name} updates`} className="seg">
+            {!privateLink && <nav aria-label={`${ws.name} updates`} className="seg">
               {pages.map(p => (
                 <Link key={p} href={`/${ws.slug}/${p}`} aria-current={p === page ? "page" : undefined} style={p === page ? ACTIVE : undefined}>
                   {PAGE_LABEL[p]}
                 </Link>
               ))}
-            </nav>
+            </nav>}
           </div>
           <div className="row gap-3" style={{ justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap" }}>
             <div className="col gap-2" style={{ minWidth: 0 }}>

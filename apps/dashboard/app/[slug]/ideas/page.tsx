@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { readSort } from "@/lib/portal/config";
-import { listPosts, portalBoards, portalWorkspace } from "@/lib/portal/server";
+import { TEAM_BOARD, TEAM_BOARD_NAME, listPosts, portalBoards, portalWorkspace, teamBoardAccount } from "@/lib/portal/server";
 import { PublicShell, dayLabel, publicMetadata } from "../PublicShell";
 import { IdeasControls, PostIdea, SignIn, SignedInAs, VoteButton } from "./IdeasClient";
 import { PostStatus } from "./PostStatus";
@@ -25,7 +25,9 @@ export default async function IdeasPage({ params, searchParams }: {
   const ws = await portalWorkspace(params.slug);
   if (!ws) notFound();
   const me = await viewer(ws);
-  const boards = await portalBoards(ws);
+  const [themeBoards, team] = await Promise.all([portalBoards(ws), teamBoardAccount(ws, me?.id ?? null)]);
+  // People at an account with a private board see it first.
+  const boards = team ? [{ id: TEAM_BOARD, name: TEAM_BOARD_NAME }, ...themeBoards] : themeBoards;
   const board = boards.some(b => b.id === searchParams.board) ? searchParams.board! : null;
   const sort = readSort(searchParams.sort);
   const q = (searchParams.q ?? "").slice(0, 100);
@@ -70,6 +72,7 @@ export default async function IdeasPage({ params, searchParams }: {
                 {p.body.trim() && <p className="text-sm note" style={{ margin: 0 }}>{snippet(p.body.trim())}</p>}
                 <div className="portal-meta">
                   <PostStatus status={p.status} />
+                  {p.private && <span>Private to your team</span>}
                   {p.boardId && boardName.has(p.boardId) && <span>{boardName.get(p.boardId)}</span>}
                   <span>{p.comments} {p.comments === 1 ? "comment" : "comments"}</span>
                   <time dateTime={p.createdAt.toISOString()}>{dayLabel(p.createdAt)}</time>

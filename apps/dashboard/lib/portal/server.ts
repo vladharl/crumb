@@ -208,6 +208,24 @@ export async function portalBoards(ws: Pick<PortalWs, "id" | "portal">): Promise
     .orderBy(asc(productAreas.position), asc(productAreas.name));
 }
 
+// The private board for the viewer's own account, when an admin gave that
+// account one. Its posts show only to people at the same account.
+export const TEAM_BOARD = "team";
+export const TEAM_BOARD_NAME = "Your team (private)";
+export async function teamBoardAccount(ws: Pick<PortalWs, "id" | "portal">, viewerId: string | null): Promise<string | null> {
+  if (!viewerId || ws.portal.privateAccounts.length === 0) return null;
+  const [u] = await db.select({ accountId: accountUsers.accountId }).from(accountUsers)
+    .where(and(eq(accountUsers.id, viewerId), eq(accountUsers.workspaceId, ws.id))).limit(1);
+  return u && ws.portal.privateAccounts.includes(u.accountId) ? u.accountId : null;
+}
+
+// A private post shows only to people at the account it came from.
+function visibleTo(viewerId: string | null): SQL {
+  return viewerId
+    ? sql`(NOT ${items.portalPrivate} OR ${items.accountId} = (SELECT au.account_id FROM account_users au WHERE au.id = ${viewerId}))`
+    : sql`NOT ${items.portalPrivate}`;
+}
+
 // A board holds posts filed on its theme or on any area below it.
 function onBoardSql(boardId: string): SQL {
   return sql`${items.productAreaId} IN (
@@ -232,6 +250,7 @@ export type PortalPost = {
   voted: boolean;
   locked: boolean;
   boardId: string | null;
+  private: boolean;
 };
 
 const voteCount = sql<number>`(SELECT COUNT(*)::int FROM portal_votes v WHERE v.item_id = ${items.id})`;
@@ -248,15 +267,16 @@ function postColumns(viewerId: string | null) {
     voted: viewerId
       ? sql<boolean>`EXISTS (SELECT 1 FROM portal_votes v WHERE v.item_id = ${items.id} AND v.account_user_id = ${viewerId})`
       : sql<boolean>`false`,
-    locked: items.portalLocked, boardId: items.productAreaId,
+    locked: items.portalLocked, boardId: items.productAreaId, private: items.portalPrivate,
   };
 }
 
 export async function listPosts(ws: Pick<PortalWs, "id">, opts: {
   viewerId: string | null; board?: string | null; sort: PortalSort; q?: string; limit?: number;
 }): Promise<PortalPost[]> {
-  const where: SQL[] = [eq(items.workspaceId, ws.id), eq(items.portalState, "public"), isNull(items.mergedIntoId)];
-  if (opts.board) where.push(onBoardSql(opts.board));
+  const where: SQL[] = [eq(items.workspaceId, ws.id), eq(items.portalState, "public"), isNull(items.mergedIntoId), visibleTo(opts.viewerId)];
+  if (opts.board === TEAM_BOARD) where.push(eq(items.portalPrivate, true));
+  else if (opts.board) where.push(onBoardSql(opts.board));
   const q = opts.q?.trim();
   if (q) where.push(sql`(${items.title} ILIKE ${`%${q.replace(/[%_\\]/g, "\\$&")}%`} OR ${items.body} ILIKE ${`%${q.replace(/[%_\\]/g, "\\$&")}%`})`);
   const order = opts.sort === "new"
@@ -278,7 +298,7 @@ export async function getPost(ws: Pick<PortalWs, "id">, shortId: string, viewerI
     .select(postColumns(viewerId))
     .from(items)
     .innerJoin(accountUsers, eq(accountUsers.id, items.submitterId))
-    .where(and(eq(items.workspaceId, ws.id), eq(items.shortId, shortId), eq(items.portalState, "public")))
+    .where(and(eq(items.workspaceId, ws.id), eq(items.shortId, shortId), eq(items.portalState, "public"), visibleTo(viewerId)))
     .limit(1);
   return row ? { ...row, voted: !!row.voted } : null;
 }
@@ -311,7 +331,7 @@ export type PostResult = { ok: true; shortId: string; held: boolean } | { ok: fa
 
 export async function createPost(ws: PortalWs, userId: string, input: { title: string; body: string; boardId: string | null }): Promise<PostResult> {
   const [user] = await db
-    .select({ email: accountUsers.email, name: accountUsers.name, blockedAt: accountUsers.blockedAt, accountName: accounts.name, createdAt: accountUsers.createdAt })
+    .select({ email: accountUsers.email, name: accountUsers.name, blockedAt: accountUsers.blockedAt, accountId: accountUsers.accountId, accountName: accounts.name, createdAt: accountUsers.createdAt })
     .from(accountUsers)
     .innerJoin(accounts, eq(accounts.id, accountUsers.accountId))
     .where(and(eq(accountUsers.id, userId), eq(accountUsers.workspaceId, ws.id)))
@@ -332,6 +352,8 @@ export async function createPost(ws: PortalWs, userId: string, input: { title: s
 
   const boards = await portalBoards(ws);
   const boardId = input.boardId && boards.some(b => b.id === input.boardId) ? input.boardId : null;
+  // Only an account an admin listed can post to its private board.
+  const isPrivate = input.boardId === TEAM_BOARD && ws.portal.privateAccounts.includes(user.accountId);
 
   const r = await composeItem({
     workspaceId: ws.id, workspace: ws,
@@ -342,6 +364,8 @@ export async function createPost(ws: PortalWs, userId: string, input: { title: s
   await db.update(items).set({
     portalState: held ? "pending" : "public",
     portalFlags: mod.flags.length ? mod.flags : null,
+    portalPrivate: isPrivate,
+    ...(isPrivate ? { accountId: user.accountId } : {}),
     ...(boardId ? { productAreaId: boardId, productAreaSource: "human" } : {}),
   }).where(eq(items.id, r.itemId));
   // The poster's own vote, as on every portal.
@@ -351,7 +375,7 @@ export async function createPost(ws: PortalWs, userId: string, input: { title: s
 
 export async function toggleVote(ws: Pick<PortalWs, "id">, userId: string, itemId: string): Promise<{ voted: boolean; votes: number } | null> {
   const [post] = await db.select({ id: items.id }).from(items)
-    .where(and(eq(items.id, itemId), eq(items.workspaceId, ws.id), eq(items.portalState, "public"))).limit(1);
+    .where(and(eq(items.id, itemId), eq(items.workspaceId, ws.id), eq(items.portalState, "public"), visibleTo(userId))).limit(1);
   if (!post) return null;
   const removed = await db.delete(portalVotes)
     .where(and(eq(portalVotes.itemId, itemId), eq(portalVotes.accountUserId, userId)))
@@ -365,7 +389,7 @@ export async function toggleVote(ws: Pick<PortalWs, "id">, userId: string, itemI
 
 export async function addComment(ws: Pick<PortalWs, "id">, userId: string, itemId: string, text: string): Promise<{ ok: true; held: boolean } | { ok: false; error: string }> {
   const [post] = await db.select({ id: items.id, locked: items.portalLocked }).from(items)
-    .where(and(eq(items.id, itemId), eq(items.workspaceId, ws.id), eq(items.portalState, "public"))).limit(1);
+    .where(and(eq(items.id, itemId), eq(items.workspaceId, ws.id), eq(items.portalState, "public"), visibleTo(userId))).limit(1);
   if (!post) return { ok: false, error: "This idea isn't on the portal anymore." };
   if (post.locked) return { ok: false, error: "Comments are closed on this idea." };
   const [user] = await db.select({ blockedAt: accountUsers.blockedAt }).from(accountUsers)
