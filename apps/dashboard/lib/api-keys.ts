@@ -1,6 +1,7 @@
 import "server-only";
+import { normalizeScopes, type Scope } from "./api-scopes";
 import { createHash, randomBytes } from "node:crypto";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, gt, isNull, or, sql } from "drizzle-orm";
 import { db, apiKeys, workspaces, workspaceUsers } from "@crumb/db";
 import type { VendorRole } from "@/lib/items/mutations";
 
@@ -20,7 +21,7 @@ const PREFIX_DISPLAY_LEN = 16; // chars of the raw key kept for the settings lis
 
 export type NewApiKey = { raw: string; hash: string; prefix: string };
 
-function hashKey(raw: string): string {
+export function hashKey(raw: string): string {
   return createHash("sha256").update(raw).digest("hex");
 }
 
@@ -35,8 +36,13 @@ export type ResolvedApiKey = {
   apiKeyId: string;
   workspaceId: string;
   workspaceSlug: string;
+  name: string;
   actorWorkspaceUserId: string;
   role: VendorRole;
+  /** The creator's custom role, which narrows what the key may do (lib/permissions). */
+  customRoleId: string | null;
+  /** What the key may do (lib/api-scopes). */
+  scopes: Scope[];
 };
 
 // Resolve a raw bearer token to its workspace + actor, or null if it's not a
@@ -52,13 +58,22 @@ export async function resolveApiKey(raw: string | null | undefined): Promise<Res
       apiKeyId: apiKeys.id,
       workspaceId: apiKeys.workspaceId,
       workspaceSlug: workspaces.slug,
+      name: apiKeys.name,
       actorWorkspaceUserId: workspaceUsers.id,
       role: workspaceUsers.role,
+      customRoleId: workspaceUsers.customRoleId,
+      scopes: apiKeys.scopes,
     })
     .from(apiKeys)
     .innerJoin(workspaces, eq(workspaces.id, apiKeys.workspaceId))
     .innerJoin(workspaceUsers, eq(workspaceUsers.id, apiKeys.createdByWorkspaceUserId))
-    .where(and(eq(apiKeys.tokenHash, hashKey(token)), isNull(apiKeys.revokedAt), isNull(workspaceUsers.deactivatedAt)))
+    .where(and(
+      eq(apiKeys.tokenHash, hashKey(token)),
+      isNull(apiKeys.revokedAt),
+      isNull(workspaceUsers.deactivatedAt),
+      // OAuth access tokens expire; keys made on the API keys page don't.
+      or(isNull(apiKeys.expiresAt), gt(apiKeys.expiresAt, sql`now()`)),
+    ))
     .limit(1);
   if (!row) return null;
 
@@ -74,8 +89,11 @@ export async function resolveApiKey(raw: string | null | undefined): Promise<Res
     apiKeyId: row.apiKeyId,
     workspaceId: row.workspaceId,
     workspaceSlug: row.workspaceSlug,
+    name: row.name,
     actorWorkspaceUserId: row.actorWorkspaceUserId,
     role,
+    customRoleId: row.customRoleId,
+    scopes: normalizeScopes(row.scopes),
   };
 }
 

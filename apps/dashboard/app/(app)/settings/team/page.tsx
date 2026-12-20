@@ -1,5 +1,7 @@
 import { Avatar, Card, CardHead, Ic, Pill } from "@crumb/ui";
-import { db, workspaceUsers, magicTokens, sessions, apiKeys } from "@crumb/db";
+import { db, workspaceUsers, magicTokens, sessions, apiKeys, customRoles } from "@crumb/db";
+import { RolesPanel } from "./RolesPanel";
+import { isDemo } from "@/lib/demo";
 import { and, asc, eq, gt, isNull, sql } from "drizzle-orm";
 import { getActiveSession } from "@/lib/server";
 import { formatDate } from "@/lib/timefmt";
@@ -12,12 +14,13 @@ export default async function SettingsTeamPage() {
   const { workspace, user: me } = await getActiveSession();
   const canInvite = me.role === "admin";
 
-  const [team, sessionRows, pendingRows, keyRows] = await Promise.all([
+  const [team, sessionRows, pendingRows, keyRows, roles] = await Promise.all([
     db.select({
         id: workspaceUsers.id,
         name: workspaceUsers.name,
         email: workspaceUsers.email,
         role: workspaceUsers.role,
+        customRoleId: workspaceUsers.customRoleId,
         initials: workspaceUsers.initials,
         createdAt: workspaceUsers.createdAt,
         deactivatedAt: workspaceUsers.deactivatedAt,
@@ -46,7 +49,12 @@ export default async function SettingsTeamPage() {
       .from(apiKeys)
       .where(and(eq(apiKeys.workspaceId, workspace.id), isNull(apiKeys.revokedAt)))
       .orderBy(asc(apiKeys.name)),
+
+    db.select().from(customRoles).where(eq(customRoles.workspaceId, workspace.id)).orderBy(asc(customRoles.name)),
   ]);
+  const roleName = new Map(roles.map(r => [r.id, r.name]));
+  const memberCount = new Map<string, number>();
+  for (const m of team) if (m.customRoleId) memberCount.set(m.customRoleId, (memberCount.get(m.customRoleId) ?? 0) + 1);
 
   const sessionByUser = new Map(sessionRows.map(r => [r.userId, r.c]));
   const pendingByUser = new Map(pendingRows.map(r => [r.userId, r.c]));
@@ -54,6 +62,7 @@ export default async function SettingsTeamPage() {
   for (const k of keyRows) keysByUser.set(k.userId, [...(keysByUser.get(k.userId) ?? []), k.name]);
 
   return (
+    <>
     <Card>
       <CardHead
         title={`Team & roles · ${team.length}`}
@@ -90,8 +99,9 @@ export default async function SettingsTeamPage() {
               <span className="text-sm muted truncate">{m.email}</span>
               <span>
                 {canInvite
-                  ? <RoleSelect id={m.id} role={m.role} isMe={isMe} />
-                  : <span className="text-sm">{m.role === "admin" ? "Admin" : m.role === "viewer" ? "Viewer" : "PM"}</span>}
+                  ? <RoleSelect id={m.id} role={m.customRoleId ? `custom:${m.customRoleId}` : m.role} isMe={isMe}
+                      roles={roles.map(r => ({ id: r.id, name: r.name }))} label={m.customRoleId ? roleName.get(m.customRoleId) : undefined} />
+                  : <span className="text-sm">{m.customRoleId ? roleName.get(m.customRoleId) : m.role === "admin" ? "Admin" : m.role === "viewer" ? "Viewer" : "PM"}</span>}
               </span>
               <span>
                 {m.deactivatedAt
@@ -111,5 +121,15 @@ export default async function SettingsTeamPage() {
         })}
       </div>
     </Card>
+    <Card>
+      <CardHead title="Custom roles" after={<Pill ring>{roles.length}</Pill>} />
+      <div className="card-body">
+        <RolesPanel
+          roles={roles.map(r => ({ id: r.id, name: r.name, baseRole: r.baseRole, deny: r.deny, members: memberCount.get(r.id) ?? 0 }))}
+          canEdit={canInvite && !isDemo(workspace)}
+        />
+      </div>
+    </Card>
+    </>
   );
 }

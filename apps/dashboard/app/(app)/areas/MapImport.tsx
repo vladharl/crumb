@@ -31,7 +31,7 @@ function Preview({ themes, warnings }: { themes: DraftTheme[]; warnings: string[
       {themes.map((t) => (
         <div key={t.name} className={s.pTheme}>
           <strong>{t.name}</strong>
-          <div className={s.chips}>{t.areas.map((a) => <span key={a.name} className={s.chip} title={a.evidence?.join("\n")}>{a.name}</span>)}</div>
+          <div className={s.chips}>{t.areas.map((a) => <span key={a.name} className={s.chip} title={a.evidence?.join("\n")}>{a.name}{a.subs?.length ? <span className="muted"> · {a.subs.map((x) => x.name).join(", ")}</span> : null}</span>)}</div>
         </div>
       ))}
       {!themes.length && !warnings.length && <span className="text-sm muted">The map shows here.</span>}

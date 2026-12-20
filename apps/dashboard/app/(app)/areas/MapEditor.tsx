@@ -1,53 +1,34 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { saveProductMap, type MapNodeInput } from "./actions";
+import { saveProductMap } from "./actions";
+import { dropRows, flatten, indentRows, MAX_DEPTH, moveRows, outdentRows, subtreeEnd, type EditorRow } from "@/lib/map-outline";
+export type { EditorRow } from "@/lib/map-outline";
 import { useToast } from "@/components/toast";
 import { tick } from "@/lib/haptics";
 import s from "./editor.module.css";
 
-// The map as an outline you type into. Themes hold areas; two levels only.
+// The map as an outline you type into: themes hold areas, areas hold
+// sub-areas (three levels at most).
 //   Enter        new row below          Tab / Shift+Tab   indent / outdent
 //   Backspace    on an empty row, remove it
 //   Alt+↑ / ↓    move                   ⌘Z / ⌘⇧Z          undo / redo
-// Rows also drag by their handle (mouse, pen or touch): the row lifts into a
-// ghost under the pointer, the rows part where it will land, and on release it
-// glides into place. Escape puts it back. Every change saves itself after a beat.
+// A row moves with everything under it. Rows also drag by their handle
+// (mouse, pen or touch): the row lifts into a ghost under the pointer, the
+// rows part where it will land, and on release it glides into place. Escape
+// puts it back. Every change saves itself after a beat.
 
-export type EditorArea = { id: string; name: string; count: number };
-export type EditorTheme = { id: string; name: string; count: number; areas: EditorArea[] };
 type Focus = { id: string; at: "start" | "end" } | null;
 type Save = "saved" | "saving" | "error";
-
+const KIND = ["Theme", "Area", "Sub-area"] as const;
 const uid = () => crypto.randomUUID();
-const clone = (t: EditorTheme[]) => t.map((x) => ({ ...x, areas: x.areas.map((a) => ({ ...a })) }));
+const clone = (r: EditorRow[]) => r.map((x) => ({ ...x }));
 
-function flatten(themes: EditorTheme[]): MapNodeInput[] {
-  let pos = 0;
-  return themes.flatMap((t) => [
-    { id: t.id, parentId: null, name: t.name, position: pos++ },
-    ...t.areas.map((a) => ({ id: a.id, parentId: t.id, name: a.name, position: pos++ })),
-  ]);
-}
-
-// Where a node sits: theme index, and area index (-1 for the theme row).
-function locate(themes: EditorTheme[], id: string): [number, number] {
-  for (let ti = 0; ti < themes.length; ti++) {
-    if (themes[ti]!.id === id) return [ti, -1];
-    const ai = themes[ti]!.areas.findIndex((a) => a.id === id);
-    if (ai >= 0) return [ti, ai];
-  }
-  return [-1, -1];
-}
-
-// Rows in reading order, for focus moves.
-const order = (themes: EditorTheme[]) => themes.flatMap((t) => [t.id, ...t.areas.map((a) => a.id)]);
-
-export function MapEditor({ initial }: { initial: EditorTheme[] }) {
+export function MapEditor({ initial }: { initial: EditorRow[] }) {
   const toast = useToast();
-  const [themes, setThemes] = useState<EditorTheme[]>(() => initial.length ? initial : [{ id: uid(), name: "", count: 0, areas: [] }]);
-  const past = useRef<EditorTheme[][]>([]);
-  const future = useRef<EditorTheme[][]>([]);
+  const [themes, setThemes] = useState<EditorRow[]>(() => initial.length ? initial : [{ id: uid(), name: "", count: 0, depth: 0 }]);
+  const past = useRef<EditorRow[][]>([]);
+  const future = useRef<EditorRow[][]>([]);
   const typingIn = useRef<string | null>(null);
   const inputs = useRef(new Map<string, HTMLInputElement>());
   const [focus, setFocus] = useState<Focus>(null);
@@ -59,7 +40,7 @@ export function MapEditor({ initial }: { initial: EditorTheme[] }) {
   const first = useRef(true);
 
   // Structural edits snapshot first, so ⌘Z steps back one action.
-  const commit = useCallback((next: EditorTheme[], f?: Focus) => {
+  const commit = useCallback((next: EditorRow[], f?: Focus) => {
     setThemes((prev) => { past.current.push(clone(prev)); future.current = []; return next; });
     typingIn.current = null;
     if (f !== undefined) setFocus(f);
@@ -100,30 +81,18 @@ export function MapEditor({ initial }: { initial: EditorTheme[] }) {
   const rename = (id: string, name: string) => {
     // One undo step per field you type in, not per keystroke.
     if (typingIn.current !== id) { past.current.push(clone(themes)); future.current = []; typingIn.current = id; }
-    const next = clone(themes);
-    const [ti, ai] = locate(next, id);
-    if (ti < 0) return;
-    if (ai < 0) next[ti]!.name = name; else next[ti]!.areas[ai]!.name = name;
-    setThemes(next);
+    setThemes(themes.map((r) => (r.id === id ? { ...r, name } : r)));
   };
 
   const remove = (id: string) => {
-    const next = clone(themes);
-    const [ti, ai] = locate(next, id);
-    if (ti < 0) return;
-    const rows = order(themes);
-    const prevId = rows[rows.indexOf(id) - 1] ?? null;
-    let label = "", count = 0;
-    if (ai < 0) {
-      const t = next[ti]!;
-      label = t.name; count = t.count + t.areas.reduce((n, a) => n + a.count, 0);
-      next.splice(ti, 1);
-    } else {
-      const a = next[ti]!.areas[ai]!;
-      label = a.name; count = a.count;
-      next[ti]!.areas.splice(ai, 1);
-    }
-    if (!next.length) next.push({ id: uid(), name: "", count: 0, areas: [] });
+    const i = themes.findIndex((r) => r.id === id);
+    if (i < 0) return;
+    const end = subtreeEnd(themes, i);
+    const label = themes[i]!.name;
+    const count = themes.slice(i, end).reduce((n, r) => n + r.count, 0);
+    const prevId = themes[i - 1]?.id ?? null;
+    const next = [...themes.slice(0, i), ...themes.slice(end)];
+    if (!next.length) next.push({ id: uid(), name: "", count: 0, depth: 0 });
     commit(next, prevId ? { id: prevId, at: "end" } : { id: next[0]!.id, at: "end" });
     if (label.trim()) {
       toast.show({
@@ -133,47 +102,10 @@ export function MapEditor({ initial }: { initial: EditorTheme[] }) {
     }
   };
 
-  // Indent a theme: it becomes the last area of the theme above, with its areas after it.
-  const indent = (id: string) => {
-    const next = clone(themes);
-    const [ti, ai] = locate(next, id);
-    if (ti <= 0 || ai >= 0) return;
-    const t = next[ti]!;
-    next[ti - 1]!.areas.push({ id: t.id, name: t.name, count: t.count }, ...t.areas);
-    next.splice(ti, 1);
-    commit(next, { id, at: "end" });
-  };
-  // Outdent an area: it becomes a theme, taking the areas below it.
-  const outdent = (id: string) => {
-    const next = clone(themes);
-    const [ti, ai] = locate(next, id);
-    if (ti < 0 || ai < 0) return;
-    const t = next[ti]!;
-    const a = t.areas[ai]!;
-    const below = t.areas.splice(ai + 1);
-    t.areas.splice(ai, 1);
-    next.splice(ti + 1, 0, { id: a.id, name: a.name, count: a.count, areas: below });
-    commit(next, { id, at: "end" });
-  };
-  // Move a row up or down; an area crosses into the next theme at the edge.
-  const move = (id: string, dir: -1 | 1) => {
-    const next = clone(themes);
-    const [ti, ai] = locate(next, id);
-    if (ti < 0) return;
-    const t = next[ti]!;
-    if (ai < 0) {
-      const to = ti + dir;
-      if (to < 0 || to >= next.length) return;
-      [next[ti], next[to]] = [next[to]!, next[ti]!];
-    } else {
-      const to = ai + dir;
-      if (to >= 0 && to < t.areas.length) [t.areas[ai], t.areas[to]] = [t.areas[to]!, t.areas[ai]!];
-      else if (dir < 0 && ti > 0) next[ti - 1]!.areas.push(t.areas.splice(ai, 1)[0]!);
-      else if (dir > 0 && ti < next.length - 1) next[ti + 1]!.areas.unshift(t.areas.splice(ai, 1)[0]!);
-      else return;
-    }
-    commit(next, { id, at: "end" });
-  };
+  const apply = (next: EditorRow[] | null, id: string) => { if (next) commit(next, { id, at: "end" }); };
+  const indent = (id: string) => apply(indentRows(themes, id), id);
+  const outdent = (id: string) => apply(outdentRows(themes, id), id);
+  const move = (id: string, dir: -1 | 1) => apply(moveRows(themes, id, dir), id);
 
   // The row being edited, for the touch toolbar.
   const [editing, setEditing] = useState<string | null>(null);
@@ -182,20 +114,19 @@ export function MapEditor({ initial }: { initial: EditorTheme[] }) {
     const mod = e.metaKey || e.ctrlKey;
     if (mod && e.key.toLowerCase() === "z") { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
     if (mod && e.key.toLowerCase() === "y") { e.preventDefault(); redo(); return; }
-    const next = clone(themes);
-    const [ti, ai] = locate(next, id);
-    if (ti < 0) return;
-    const t = next[ti]!;
-    const rows = order(themes);
-    const at = rows.indexOf(id);
+    const i = themes.findIndex((r) => r.id === id);
+    if (i < 0) return;
+    const r = themes[i]!;
+    const hasKids = (themes[i + 1]?.depth ?? -1) > r.depth;
+    const rows = themes.map((x) => x.id);
+    const at = i;
 
     if (e.key === "Enter") {
       e.preventDefault();
-      const fresh = { id: uid(), name: "", count: 0 };
-      // A theme with areas opens a new first area; otherwise a sibling below.
-      if (ai < 0 && t.areas.length) t.areas.unshift(fresh);
-      else if (ai < 0) next.splice(ti + 1, 0, { ...fresh, areas: [] });
-      else t.areas.splice(ai + 1, 0, fresh);
+      // A row with children opens a new first child; otherwise a sibling below.
+      const fresh = { id: uid(), name: "", count: 0, depth: hasKids ? r.depth + 1 : r.depth };
+      const next = [...themes];
+      next.splice(i + 1, 0, fresh);
       commit(next, { id: fresh.id, at: "start" });
     } else if (e.key === "Tab" && !e.shiftKey) {
       e.preventDefault();
@@ -204,7 +135,7 @@ export function MapEditor({ initial }: { initial: EditorTheme[] }) {
       e.preventDefault();
       outdent(id);
     } else if (e.key === "Backspace" && e.currentTarget.value === "") {
-      if (ai >= 0 || !t.areas.length) { e.preventDefault(); remove(id); }
+      if (!hasKids) { e.preventDefault(); remove(id); }
     } else if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
       e.preventDefault();
       move(id, e.key === "ArrowUp" ? -1 : 1);
@@ -215,25 +146,9 @@ export function MapEditor({ initial }: { initial: EditorTheme[] }) {
     }
   };
 
-  // Drop `dragId` before `overId` (or into a theme, when an area lands on its row).
   const drop = (dragId: string, overId: string) => {
-    if (dragId === overId) return;
-    const next = clone(themes);
-    const [dti, dai] = locate(next, dragId);
-    const [oti, oai] = locate(next, overId);
-    if (dti < 0 || oti < 0) return;
-    if (dai < 0) {
-      // A theme moves among themes, before the theme of whatever it landed on.
-      const [moved] = next.splice(dti, 1);
-      const to = next.findIndex((x) => x.id === themes[oti]!.id);
-      next.splice(to < 0 ? next.length : to, 0, moved!);
-    } else {
-      const [moved] = next[dti]!.areas.splice(dai, 1);
-      const [ti2, ai2] = locate(next, overId);
-      if (ai2 < 0) next[ti2]!.areas.unshift(moved!);
-      else next[ti2]!.areas.splice(ai2, 0, moved!);
-    }
-    commit(next);
+    const next = dropRows(themes, dragId, overId);
+    if (next) commit(next);
   };
 
   // Pointer drag by the handle. Touch starts at once: the handle is only for
@@ -246,10 +161,12 @@ export function MapEditor({ initial }: { initial: EditorTheme[] }) {
     const x0 = e.clientX;
     const y0 = e.clientY;
     const r0 = row.getBoundingClientRect();
-    const rows = order(themes);
-    const first = rows[rows.indexOf(id) + 1] ?? null;
+    // The first row after the dragged block: dropping there changes nothing.
+    const first = themes[subtreeEnd(themes, themes.findIndex((r) => r.id === id))]?.id ?? null;
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
     let ghost: HTMLElement | null = null;
+    const di = themes.findIndex((r) => r.id === id);
+    const moving = new Set(themes.slice(di, subtreeEnd(themes, di)).map((r) => r.id));
     let over: string | null = first;
 
     const lift = () => {
@@ -275,7 +192,7 @@ export function MapEditor({ initial }: { initial: EditorTheme[] }) {
       ghost!.style.transform = `translate(${ev.clientX - x0}px, ${ev.clientY - y0}px)`;
       // Between rows (in the gap) the last target holds, so the gap doesn't flicker.
       const hit = document.elementFromPoint(ev.clientX, ev.clientY)?.closest<HTMLElement>("[data-row-id]");
-      const next = hit && listRef.current?.contains(hit) && hit.dataset.rowId !== id ? hit.dataset.rowId! : over;
+      const next = hit && listRef.current?.contains(hit) && !moving.has(hit.dataset.rowId!) ? hit.dataset.rowId! : over;
       if (next !== over) { over = next; setDrag((d) => (d ? { ...d, over: next } : d)); }
     };
     const finish = (commitIt: boolean) => {
@@ -315,23 +232,35 @@ export function MapEditor({ initial }: { initial: EditorTheme[] }) {
   };
 
   const addTheme = () => {
-    const fresh = { id: uid(), name: "", count: 0, areas: [] };
+    const fresh = { id: uid(), name: "", count: 0, depth: 0 };
     commit([...clone(themes), fresh], { id: fresh.id, at: "start" });
   };
-  const addArea = (themeId: string) => {
-    const next = clone(themes);
-    const fresh = { id: uid(), name: "", count: 0 };
-    next[locate(next, themeId)[0]]!.areas.push(fresh);
+  // Add a child at the end of a row's block.
+  const addChild = (parentId: string) => {
+    const i = themes.findIndex((r) => r.id === parentId);
+    if (i < 0 || themes[i]!.depth >= MAX_DEPTH) return;
+    const fresh = { id: uid(), name: "", count: 0, depth: themes[i]!.depth + 1 };
+    const next = [...themes];
+    next.splice(subtreeEnd(themes, i), 0, fresh);
     commit(next, { id: fresh.id, at: "start" });
   };
 
-  const total = useMemo(() => themes.reduce((n, t) => n + t.areas.length, 0), [themes]);
+  const tally = useMemo(() => [0, 1, 2].map((d) => themes.filter((r) => r.depth === d).length), [themes]);
+  // The rows that hide while their parent's block is dragged.
+  const hidden = useMemo(() => {
+    if (!drag) return new Set<string>();
+    const i = themes.findIndex((r) => r.id === drag.id);
+    return new Set(themes.slice(i, subtreeEnd(themes, i)).map((r) => r.id));
+  }, [drag, themes]);
 
-  const row = (id: string, name: string, count: number, kind: "theme" | "area", themeId: string) => (
+  const row = (r: EditorRow) => {
+    const { id, name, count, depth } = r;
+    const kind = KIND[depth]!;
+    return (
     <div
       key={id}
       data-row-id={id}
-      className={`${s.row} ${kind === "theme" ? s.theme : s.area} ${drag?.id === id ? s.dragging : ""}`}
+      className={`${s.row} ${depth === 0 ? s.theme : depth === 1 ? s.area : s.sub} ${hidden.has(id) ? s.dragging : ""}`}
       style={drag && drag.over === id ? { marginTop: drag.h } : undefined}
     >
       <span
@@ -343,8 +272,8 @@ export function MapEditor({ initial }: { initial: EditorTheme[] }) {
         ref={(el) => { if (el) inputs.current.set(id, el); else inputs.current.delete(id); }}
         className={s.input}
         value={name}
-        placeholder={kind === "theme" ? "Theme" : "Area"}
-        aria-label={kind === "theme" ? "Theme name" : "Area name"}
+        placeholder={kind}
+        aria-label={`${kind} name`}
         maxLength={80}
         onChange={(e) => rename(id, e.target.value)}
         onKeyDown={(e) => onKey(e, id)}
@@ -352,15 +281,25 @@ export function MapEditor({ initial }: { initial: EditorTheme[] }) {
         onBlur={() => setEditing((cur) => (cur === id ? null : cur))}
       />
       {count > 0 && <span className={s.count} title={`${count} open request${count === 1 ? "" : "s"}`}>{count}</span>}
-      {kind === "theme" && <button type="button" className={s.ghost} onClick={() => addArea(themeId)} aria-label={`Add an area to ${name || "this theme"}`}>+ Area</button>}
+      {depth < MAX_DEPTH && <button type="button" className={s.ghost} onClick={() => addChild(id)} aria-label={`Add ${depth === 0 ? "an area" : "a sub-area"} to ${name || `this ${kind.toLowerCase()}`}`}>+ {KIND[depth + 1]}</button>}
+      {/* A sub-area has no add button; this keeps its count in line with the rows above. */}
+      {depth >= MAX_DEPTH && <span className={s.ghost} aria-hidden style={{ visibility: "hidden" }}>+ Sub-area</span>}
       <button type="button" className={s.ghost} onClick={() => remove(id)} aria-label={`Remove ${name || "this row"}`}>✕</button>
     </div>
-  );
+    );
+  };
+
+  // Rows grouped under their theme, for spacing.
+  const groups = useMemo(() => {
+    const out: EditorRow[][] = [];
+    for (const r of themes) { if (r.depth === 0 || !out.length) out.push([]); out[out.length - 1]!.push(r); }
+    return out;
+  }, [themes]);
 
   return (
     <div className={s.editor}>
       <div className={s.bar}>
-        <span className="text-xs muted">{themes.length} theme{themes.length === 1 ? "" : "s"} · {total} area{total === 1 ? "" : "s"}</span>
+        <span className="text-xs muted">{tally[0]} theme{tally[0] === 1 ? "" : "s"} · {tally[1]} area{tally[1] === 1 ? "" : "s"}{tally[2] ? ` · ${tally[2]} sub-area${tally[2] === 1 ? "" : "s"}` : ""}</span>
         <span className={`${s.status} ${save === "error" ? s.err : ""}`} role="status">
           {save === "saving" ? "Saving…" : save === "error" ? "Not saved. Retrying on the next change." : "Saved"}
         </span>
@@ -368,13 +307,13 @@ export function MapEditor({ initial }: { initial: EditorTheme[] }) {
       {/* Touch screens have no Tab or Alt keys: the same moves sit above the keyboard.
           pointerdown keeps focus in the row being edited. */}
       {editing && (() => {
-        const [ti, ai] = locate(themes, editing);
-        if (ti < 0) return null;
+        const r = themes.find((x) => x.id === editing);
+        if (!r) return null;
         const keep = (e: { preventDefault(): void }) => e.preventDefault();
         return (
           <div className={s.touchBar} role="toolbar" aria-label="Row">
-            <button type="button" onPointerDown={keep} onClick={() => outdent(editing)} disabled={ai < 0} aria-label="Make it a theme">⇤</button>
-            <button type="button" onPointerDown={keep} onClick={() => indent(editing)} disabled={ai >= 0 || ti === 0} aria-label="Put under the theme above">⇥</button>
+            <button type="button" onPointerDown={keep} onClick={() => outdent(editing)} disabled={!outdentRows(themes, editing)} aria-label="Move it out one level">⇤</button>
+            <button type="button" onPointerDown={keep} onClick={() => indent(editing)} disabled={!indentRows(themes, editing)} aria-label="Put it under the row above">⇥</button>
             <button type="button" onPointerDown={keep} onClick={() => move(editing, -1)} aria-label="Move up">↑</button>
             <button type="button" onPointerDown={keep} onClick={() => move(editing, 1)} aria-label="Move down">↓</button>
             <button type="button" onPointerDown={keep} onClick={undo} aria-label="Undo">↶</button>
@@ -383,11 +322,8 @@ export function MapEditor({ initial }: { initial: EditorTheme[] }) {
         );
       })()}
       <div className={s.list} ref={listRef}>
-        {themes.map((t) => (
-          <div key={t.id} className={s.group}>
-            {row(t.id, t.name, t.count, "theme", t.id)}
-            {t.areas.map((a) => row(a.id, a.name, a.count, "area", t.id))}
-          </div>
+        {groups.map((g) => (
+          <div key={g[0]!.id} className={s.group}>{g.map(row)}</div>
         ))}
       </div>
       <div className={s.foot}>

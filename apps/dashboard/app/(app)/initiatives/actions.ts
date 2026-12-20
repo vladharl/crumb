@@ -246,6 +246,24 @@ export async function updateInitiative(
     });
   }
 
+  if (shippedNow) {
+    // How many requests (and accounts behind them) this ship answers.
+    void (async () => {
+      const [c] = await db
+        .select({ requests: sql<number>`count(*)::int`, accounts: sql<number>`count(distinct ${items.accountId})::int` })
+        .from(items)
+        .where(and(eq(items.workspaceId, workspace.id), eq(items.initiativeId, id), isNull(items.mergedIntoId)));
+      await emitEvent(workspace.id, {
+        type: "initiative.shipped",
+        workspace: workspace.slug,
+        initiative: { short_id: row.shortId, name: row.name, roadmap_column: row.roadmapColumn },
+        requests: c?.requests ?? 0,
+        accounts: c?.accounts ?? 0,
+        at: new Date().toISOString(),
+      });
+    })().catch(() => {});
+  }
+
   // Just shipped → draft the announcement (idempotent) and hand back what the
   // ship prompt shows: the entry as customers will read it and who it would
   // email. Nothing is sent until someone publishes it (here or in /changelog).

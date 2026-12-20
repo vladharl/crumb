@@ -1,3 +1,4 @@
+import { withAccountFilters, type AccountFilters } from "./account-filters";
 // The product map's URL state, shared by the server page and the client
 // controls so both build the same links. Pure.
 
@@ -20,6 +21,8 @@ export type MapState = {
   from?: string;
   to?: string;
   area?: string | null;
+  /** ARR band and custom-field filters (lib/account-filters). */
+  acct?: AccountFilters;
 };
 
 export const isDefaultStatuses = (s: readonly string[]) =>
@@ -35,5 +38,6 @@ export function mapHref(st: MapState): string {
     if (st.to) p.push(`to=${st.to}`);
   } else if (st.t !== "all") p.push(`t=${st.t}`);
   if (st.area) p.push(`area=${encodeURIComponent(st.area)}`);
+  if (st.acct) { const q = withAccountFilters(new URLSearchParams(), st.acct).toString(); if (q) p.push(q); }
   return p.length ? `/areas?${p.join("&")}` : "/areas";
 }

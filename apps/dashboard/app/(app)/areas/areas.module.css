@@ -55,6 +55,11 @@
 .themeBranch > .treeNode { margin-top: 6px; }
 .subRow { display: flex; flex-direction: column; gap: 8px; padding-left: 24px; border-left: 1px solid var(--hair-strong); position: relative; }
 .subRow > .treeBranch { grid-template-columns: 190px minmax(0, 1fr); }
+/* An area with sub-areas: its own leaves, then the sub-areas, one level in. */
+.subStack { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.subStack > .subRow > .treeBranch { grid-template-columns: 170px minmax(0, 1fr); }
+.subNode { padding-top: 6px; padding-bottom: 6px; }
+.subNode .nodeName { font-size: var(--fs-sm); }
 
 /* Round 2 · Org chart */
 .org { overflow-x: auto; padding-bottom: 12px; }
@@ -73,6 +78,9 @@
   border: 1px solid var(--hair); border-left: 3px solid var(--tone); border-radius: var(--r-sm); text-decoration: none; color: inherit;
 }
 .orgCard::before { content: ""; position: absolute; left: -15px; top: 18px; width: 14px; border-top: 1px solid var(--hair-strong); }
+.orgGroup { display: flex; flex-direction: column; gap: 8px; }
+.orgGroup > .orgStack { margin-top: 0; }
+.orgSub { padding-top: 8px; padding-bottom: 8px; font-size: var(--fs-sm); }
 .orgCard:hover, .orgCard[aria-current] { border-color: var(--tone); box-shadow: 0 0 0 3px var(--tone-soft); }
 .orgLine { display: flex; align-items: center; gap: 6px; font-size: var(--fs-sm); color: var(--text-2); min-width: 0; }
 
@@ -198,6 +206,7 @@ summary .outName::before { text-align: center; transform-origin: 50% 50%; }
 /* Nodes settle in when a view opens; bars and bubbles ease to new values. */
 .treeNode, .orgCard, .leaf { animation: node-in 360ms var(--ease-out-quint) backwards; }
 .subRow .treeNode, .orgStack .orgCard { animation-delay: 40ms; }
+.subStack .subRow .treeNode, .orgGroup .orgStack .orgCard { animation-delay: 60ms; }
 .treeLeaves .leaf { animation-delay: 80ms; }
 .treeNode, .orgCard { transition: transform var(--dur-base) var(--ease-out-quint), box-shadow var(--dur-base), border-color var(--dur-base); }
 .treeNode:hover, .orgCard:hover { transform: translateY(-1px); }

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Card, Pill } from "@crumb/ui";
 import { formatArr } from "@/lib/priority";
+import { OwnerPicker } from "./OwnerPicker";
 import type { Area } from "@/lib/areas";
 import s from "./areas.module.css";
 
@@ -36,13 +37,18 @@ export function tone(a: Area): "gap" | "partial" | "covered" | "quiet" {
 }
 
 // ─── Shared: the picked area's detail ──────────────────────────
-export function AreaDetail({ area: a, close, filtered }: { area: Area; close: string; filtered?: boolean }) {
+/** owners: the teammates to pick from, when the viewer may set the owner. */
+export function AreaDetail({ area: a, close, filtered, owners }: { area: Area; close: string; filtered?: boolean; owners?: Array<{ id: string; name: string }> }) {
   return (
     <Card className={s.detail}>
       <div className="card-body col gap-4">
         <div className="row" style={{ justifyContent: "space-between", alignItems: "baseline" }}>
-          <h2 className="serif" style={{ fontSize: "var(--fs-xl)", margin: 0 }}>{a.label}{a.theme !== a.label && <span className="text-xs muted" style={{ marginLeft: 8, fontFamily: "var(--font-body)", fontWeight: 400 }}>{a.theme}</span>}</h2>
+          <h2 className="serif" style={{ fontSize: "var(--fs-xl)", margin: 0 }}>{a.label}{a.depth > 0 && <span className="text-xs muted" style={{ marginLeft: 8, fontFamily: "var(--font-body)", fontWeight: 400 }}>{a.path.split(" / ").slice(0, -1).join(" / ")}</span>}</h2>
           <Link href={close} scroll={false} className="text-xs muted" aria-label="Close">Close</Link>
+        </div>
+        <div className="row gap-2 center text-sm">
+          <span className="muted">Owner</span>
+          {owners ? <OwnerPicker areaId={a.name} ownerId={a.ownerId} members={owners} /> : <span>{a.owner ?? "No owner"}</span>}
         </div>
         <dl className={s.stats}>
           <div><dt>{filtered ? "Requests" : "Open"}</dt><dd>{a.open}</dd></div>
