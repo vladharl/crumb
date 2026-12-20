@@ -211,9 +211,11 @@ export async function AccountsTableTile() {
                   </div>
                 </div>
                 <div className="acct-arr row gap-2 center" style={{ minWidth: 0 }}>
+                  {/* No bar without ARR: equal bars would only say "hidden" twice. */}
+                  {arrHidden ? <div style={{ flex: 1 }} /> : (
                   <div style={{ flex: 1, height: 6, background: "var(--surface-2)", borderRadius: 999, overflow: "hidden", minWidth: 40 }}>
                     <div style={{ width: `${r.arrCents > 0 ? pct : 0}%`, height: "100%", background: "var(--brown-65)", borderRadius: 999 }} />
-                  </div>
+                  </div>)}
                   <span className={r.arrCents > 0 ? "mono text-sm" : "text-xs muted"} style={{ minWidth: 48, textAlign: "right", flexShrink: 0 }}>{formatArr(r.arrCents)}</span>
                 </div>
                 <span className="acct-open text-sm">{r.openCount > 0 ? <Pill ring ringFill>{r.openCount}</Pill> : <span className="muted-2">—</span>}</span>
