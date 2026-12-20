@@ -13,6 +13,8 @@ export type CrmCardStatus = {
   // How the latest sync in this process failed, if it did.
   lastError: SyncError | null;
   lastAt: string | null;
+  // Salesforce: whether the last sync found the Crumb package to write to.
+  writeBack: "off" | "no_package" | "ok" | null;
 };
 
 // What the CRM settings card shows beyond the server-rendered counts. The card
@@ -26,5 +28,6 @@ export async function getCrmCardStatus(provider: CrmProvider): Promise<CrmCardSt
     paused: !integrationsAllowed(workspace),
     lastError: last && !last.ok ? last.error : null,
     lastAt: last ? last.at.toISOString() : null,
+    writeBack: last?.twoWay?.writeBack ?? null,
   };
 }

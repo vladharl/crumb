@@ -45,7 +45,7 @@ const COLUMNS_BY_PROVIDER: Record<Provider, Partial<typeof workspaces.$inferInse
   },
   salesforce: {
     salesforceAccessToken: null, salesforceRefreshToken: null, salesforceInstanceUrl: null,
-    salesforceTokenExpiresAt: null, salesforceInstalledAt: null, salesforceArrField: null,
+    salesforceTokenExpiresAt: null, salesforceInstalledAt: null, salesforceArrField: null, crmSync: null,
   },
 };
 
@@ -70,7 +70,7 @@ const IMPACT: Record<Provider, string> = {
   jira: "Crumb can't create Jira issues or keep linked ones in sync.",
   github: "Crumb can't create GitHub issues or keep linked ones in sync.",
   hubspot: "Account names and ARR stop refreshing from HubSpot.",
-  salesforce: "Account names and ARR stop refreshing from Salesforce.",
+  salesforce: "Accounts, ARR, contacts and opportunities stop refreshing from Salesforce, and request status stops reaching it.",
 };
 
 export async function clearProviderInstall(workspaceId: string, provider: Provider): Promise<void> {

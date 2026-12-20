@@ -152,8 +152,8 @@ reads the secret from it (adjust the path if you cloned somewhere other than
 ```bash
 # Hourly: prune orphaned uploads and replay sessions, enforce replay retention, drop aged usage events
 0 * * * * curl -fsS -X POST -H "X-Crumb-Sweep-Secret: $(sed -n 's/^CRUMB_INTERNAL_SWEEP_SECRET=//p' $HOME/crumb/.env)" http://127.0.0.1:3000/api/v1/internal/replay-sweep
-# Every 6 hours: refresh accounts + ARR from HubSpot / Salesforce (no-op until a CRM is connected)
-0 */6 * * * curl -fsS -X POST -H "X-Crumb-Sweep-Secret: $(sed -n 's/^CRUMB_INTERNAL_SWEEP_SECRET=//p' $HOME/crumb/.env)" http://127.0.0.1:3000/api/v1/internal/crm-sync
+# Hourly: refresh accounts + ARR from HubSpot; two-way Salesforce sync (contacts, opportunities, renewals in; request status out). No-op until a CRM is connected
+0 * * * * curl -fsS -X POST -H "X-Crumb-Sweep-Secret: $(sed -n 's/^CRUMB_INTERNAL_SWEEP_SECRET=//p' $HOME/crumb/.env)" http://127.0.0.1:3000/api/v1/internal/crm-sync
 # Every 20 minutes: pull new tickets and calls from connected feedback sources into the Inbox (no-op until one is connected)
 */20 * * * * curl -fsS -X POST -H "X-Crumb-Sweep-Secret: $(sed -n 's/^CRUMB_INTERNAL_SWEEP_SECRET=//p' $HOME/crumb/.env)" http://127.0.0.1:3000/api/v1/internal/feedback-sync
 # Daily at 9:00 (server time): email each teammate's daily or weekly digest (each gets at most one per period), then embed items AI-entitled workspaces still lack (Cloud)

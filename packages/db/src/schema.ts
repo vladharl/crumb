@@ -177,6 +177,10 @@ export const workspaces = pgTable("workspaces", {
   salesforceInstalledAt:    timestamp("salesforce_installed_at", { withTimezone: true }),
   // The Account field ARR syncs from; same rules as hubspot_arr_field.
   salesforceArrField:       text("salesforce_arr_field"),
+  // Two-way Salesforce settings (renewal field, mapped account fields,
+  // write-back). Shape and defaults live in lib/integrations/crm/config.ts;
+  // null means every default.
+  crmSync: jsonb("crm_sync").$type<CrmSyncConfig>(),
 
   // ── MS Teams incoming webhook (vendor channel firehose; sealed) ──────
   // A Teams "Workflows"/incoming-webhook URL the workspace pastes; key events
@@ -390,6 +394,11 @@ export const accounts = pgTable("accounts", {
   since: timestamp("since", { withTimezone: true, mode: "date" }),
   // Values of the workspace's account custom fields, keyed by custom_fields.id.
   customValues: jsonb("custom_values").$type<CustomValues>().notNull().default({}),
+  // Salesforce ParentId, resolved to the parent's Crumb account on sync.
+  parentAccountId: uuid("parent_account_id").references((): AnyPgColumn => accounts.id, { onDelete: "set null" }),
+  // Next renewal: the mapped Account date field, else the earliest open
+  // renewal opportunity's close date. Null when the CRM has neither.
+  renewalDate: timestamp("renewal_date", { withTimezone: true, mode: "date" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({
   byWs: index("accounts_workspace_idx").on(t.workspaceId),
@@ -419,9 +428,75 @@ export const accountUsers = pgTable("account_users", {
   // submissions and email replies from a blocked submitter are refused.
   // NULL = not blocked.
   blockedAt: timestamp("blocked_at", { withTimezone: true }),
+  // The CRM contact this person matched by email (sync links, never creates).
+  externalCrmId: text("external_crm_id"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({
   uniqEmail: unique().on(t.workspaceId, t.email),
+}));
+
+// ─── CRM opportunities (pipeline revenue) ────────────────────
+// Deals synced from the CRM, renewals included. amount_cents is the deal's
+// amount in integer cents; stage_kind folds the CRM's stages into open, won
+// and lost (IsClosed / IsWon on Salesforce) so pipeline sums never depend on
+// stage names.
+export type CrmSyncConfig = {
+  // Write request links and status back to Salesforce (needs the Crumb
+  // package's Crumb_Request__c object). Default on.
+  writeBack?: boolean;
+  // Account date field that holds the renewal date. Unset: use the earliest
+  // open renewal opportunity.
+  renewalField?: string | null;
+  // Crumb account custom field id → Salesforce Account field API name.
+  fieldMap?: Record<string, string>;
+};
+
+export const crmOpportunities = pgTable("crm_opportunities", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  // Null while the opportunity's account isn't in Crumb yet.
+  accountId: uuid("account_id").references(() => accounts.id, { onDelete: "set null" }),
+  provider: varchar("provider", { length: 16 }).notNull(), // salesforce
+  externalId: text("external_id").notNull(),
+  name: text("name").notNull(),
+  stage: text("stage"),
+  stageKind: varchar("stage_kind", { length: 8 }).notNull().default("open"), // open | won | lost
+  amountCents: bigint("amount_cents", { mode: "number" }).notNull().default(0),
+  closeDate: timestamp("close_date", { withTimezone: true, mode: "date" }),
+  // Type = Renewal (or Existing Business - Renewal).
+  isRenewal: boolean("is_renewal").notNull().default(false),
+  url: text("url"),
+  syncedAt: timestamp("synced_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  uniqExt: unique("crm_opportunities_ext_uniq").on(t.workspaceId, t.provider, t.externalId),
+  byAccount: index("crm_opportunities_account_idx").on(t.accountId),
+}));
+
+// Which deals a request matters to. A link is made by a teammate, or by the
+// Salesforce app when feedback is logged from an Opportunity record.
+export const itemOpportunities = pgTable("item_opportunities", {
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  itemId: uuid("item_id").notNull().references(() => items.id, { onDelete: "cascade" }),
+  opportunityId: uuid("opportunity_id").notNull().references(() => crmOpportunities.id, { onDelete: "cascade" }),
+  linkedBy: uuid("linked_by").references(() => workspaceUsers.id, { onDelete: "set null" }),
+  source: varchar("source", { length: 16 }).notNull().default("manual"), // manual | salesforce
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  pk: primaryKey({ columns: [t.itemId, t.opportunityId] }),
+  byOpp: index("item_opportunities_opp_idx").on(t.opportunityId),
+}));
+
+// What Crumb last wrote to the CRM for an item, so an unchanged request is
+// never written again (write-back of request links and status).
+export const crmWritebacks = pgTable("crm_writebacks", {
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  itemId: uuid("item_id").notNull().references(() => items.id, { onDelete: "cascade" }),
+  provider: varchar("provider", { length: 16 }).notNull(),
+  externalId: text("external_id"),
+  hash: varchar("hash", { length: 64 }).notNull(),
+  writtenAt: timestamp("written_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  pk: primaryKey({ columns: [t.itemId, t.provider] }),
 }));
 
 // ─── items (feedback) ────────────────────────────────────────

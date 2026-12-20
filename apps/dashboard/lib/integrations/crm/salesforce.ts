@@ -13,7 +13,7 @@ import { dollarsToArrCents, fetchWithRetry, safeFieldName } from "./types";
 // subsequent REST call. Sandboxes use test.salesforce.com — override the login
 // host with SALESFORCE_LOGIN_URL.
 
-const API_VERSION = "v59.0";
+export const API_VERSION = "v59.0";
 const SCOPES = "api refresh_token";
 // Account field types the ARR picker offers.
 const NUMBER_TYPES = new Set(["currency", "double", "int", "long"]);
@@ -142,6 +142,61 @@ export const salesforce: CrmAdapter = {
     }
   },
 };
+
+// An authenticated REST client for one org, for the two-way sync and the
+// write-back. Paths are under /services/data/<version>; a 401 refreshes the
+// token once and retries. Throws IntegrationAuthError when the org revoked
+// Crumb, and a plain error on any other failure. `send` returns the response
+// for the caller to judge (404 on a missing object is not an error there).
+export type SfClient = {
+  instanceUrl: string;
+  get<T>(path: string): Promise<T>;
+  send(method: "POST" | "PATCH" | "DELETE", path: string, body?: unknown): Promise<Response>;
+  // Every record of a SOQL query, one page at a time.
+  query<T>(soql: string): AsyncGenerator<T[]>;
+};
+
+export function sfClient(workspace: { id: string; salesforceAccessToken: string | null; salesforceRefreshToken: string | null; salesforceInstanceUrl: string | null }): SfClient | null {
+  if (!workspace.salesforceAccessToken || !workspace.salesforceInstanceUrl) return null;
+  const instanceUrl = workspace.salesforceInstanceUrl.replace(/\/+$/, "");
+  let accessToken = open(workspace.salesforceAccessToken);
+  let refreshToken = workspace.salesforceRefreshToken;
+  const url = (path: string) => path.startsWith("/services/") ? `${instanceUrl}${path}` : `${instanceUrl}/services/data/${API_VERSION}${path}`;
+  async function call(method: string, path: string, body?: unknown): Promise<Response> {
+    const once = () => fetchWithRetry(url(path), {
+      method,
+      headers: {
+        authorization: `Bearer ${accessToken}`,
+        accept: "application/json",
+        ...(body === undefined ? {} : { "content-type": "application/json" }),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    let resp = await once();
+    if (resp.status === 401) {
+      ({ accessToken, refreshToken } = await refreshAccessToken(workspace.id, refreshToken));
+      resp = await once();
+    }
+    return resp;
+  }
+  return {
+    instanceUrl,
+    async get<T>(path: string) {
+      const resp = await call("GET", path);
+      if (!resp.ok) throw new Error(`salesforce_get_failed: ${resp.status} ${path.split("?")[0]}`);
+      return (await resp.json()) as T;
+    },
+    send: (method, path, body) => call(method, path, body),
+    async *query<T>(soql: string) {
+      let next: string | null = `/query?q=${encodeURIComponent(soql)}`;
+      while (next) {
+        const data: { records?: T[]; nextRecordsUrl?: string } = await this.get(next);
+        yield data.records ?? [];
+        next = data.nextRecordsUrl ?? null;
+      }
+    },
+  };
+}
 
 // Reactive refresh (Salesforce tokens have no expiry we can read). Persists the
 // new access token, and the refresh token too when the org rotates them (the
