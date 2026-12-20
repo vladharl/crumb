@@ -21,6 +21,7 @@ import {
   renderDigestHtml, renderDigestText,
   renderPublicFollowConfirmHtml, renderPublicFollowConfirmText,
   renderPublicFollowUpdateHtml, renderPublicFollowUpdateText,
+  renderPortalSignInHtml, renderPortalSignInText, type PortalSignInVars,
   renderCheckinHtml, renderCheckinText, renderCheckinAnswerHtml, renderCheckinAnswerText,
   renderLifecycleHtml, renderLifecycleText, type LifecycleVars,
   renderAccountDigestHtml, renderAccountDigestText, accountDigestSubject, type AccountDigestVars,
@@ -761,6 +762,22 @@ export async function sendPublicFollowConfirm(m: PublicFollowConfirm): Promise<v
     html: renderPublicFollowConfirmHtml(m),
     text: renderPublicFollowConfirmText(m),
     previewLine: `confirm a public follow, expires in ${ttlText(m.ttlDays * 1440)}`,
+    link: m.link,
+  });
+}
+
+export type PortalSignIn = PortalSignInVars & { to: string };
+
+// The ideas portal's sign-in link (lib/portal/server).
+export async function sendPortalSignIn(m: PortalSignIn): Promise<void> {
+  const { from } = selectProvider();
+  await deliver("portal-sign-in", {
+    to: m.to,
+    from: customerFrom(m.workspaceName, noreplyFrom(from)),
+    subject: `Sign in to ${m.workspaceName} ideas`,
+    html: renderPortalSignInHtml(m),
+    text: renderPortalSignInText(m),
+    previewLine: `portal sign-in, expires in ${ttlText(m.ttlMinutes)}`,
     link: m.link,
   });
 }

@@ -184,6 +184,9 @@ export const workspaces = pgTable("workspaces", {
   // How the inbox "By score" sort ranks requests (apps/dashboard/lib/scoring.ts).
   // null is the built-in revenue priority.
   scoring: jsonb("scoring").$type<ScoringConfig>(),
+  // The public idea portal (/<slug>/ideas). Shape and defaults live in
+  // apps/dashboard/lib/portal/config.ts; null means off.
+  portal: jsonb("portal").$type<PortalConfig>(),
 
   // ── MS Teams incoming webhook (vendor channel firehose; sealed) ──────
   // A Teams "Workflows"/incoming-webhook URL the workspace pastes; key events
@@ -443,6 +446,16 @@ export const accountUsers = pgTable("account_users", {
 // amount in integer cents; stage_kind folds the CRM's stages into open, won
 // and lost (IsClosed / IsWon on Salesforce) so pipeline sums never depend on
 // stage names.
+export type PortalConfig = {
+  // Show the Ideas tab on the public pages (they must be on too).
+  enabled?: boolean;
+  // "flagged": new posts show at once, flagged ones wait for a teammate.
+  // "all": every new post waits for a teammate.
+  approval?: "flagged" | "all";
+  // Product map themes offered as boards. Empty: one board for everything.
+  boards?: string[];
+};
+
 export type ScoringConfig = { preset: "revenue" | "rice" | "custom"; name?: string; formula?: string };
 
 export type CrmSyncConfig = {
@@ -616,6 +629,16 @@ export const items = pgTable("items", {
   // Values of the workspace's request custom fields, keyed by custom_fields.id.
   customValues: jsonb("custom_values").$type<CustomValues>().notNull().default({}),
 
+  // ── Public idea portal ───────────────────────────────────────
+  // null: not on the portal (every request that wasn't posted there).
+  // public: shown on /<slug>/ideas. pending: waits for a teammate's approval.
+  // rejected: a teammate turned it down; it stays in the inbox only.
+  portalState: varchar("portal_state", { length: 12 }),
+  // No new comments on the portal while set.
+  portalLocked: boolean("portal_locked").notNull().default(false),
+  // Moderation score at posting, 0 to 1 (lib/portal/moderation.ts), and why.
+  portalFlags: jsonb("portal_flags").$type<string[]>(),
+
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({
@@ -626,6 +649,7 @@ export const items = pgTable("items", {
   byMergedInto: index("items_merged_into_idx").on(t.mergedIntoId),
   // Tracker webhooks find the linked item by its stable id.
   byExternalTicketUid: index("items_external_ticket_uid_idx").on(t.workspaceId, t.externalProvider, t.externalTicketUid),
+  byPortal: index("items_portal_idx").on(t.workspaceId, t.portalState),
 }));
 
 // ─── replies ─────────────────────────────────────────────────
@@ -1477,6 +1501,22 @@ export const roadmapFollows = pgTable("roadmap_follows", {
 }));
 
 export type RoadmapFollow = typeof roadmapFollows.$inferSelect;
+
+// ─── portal votes (one per person per idea on the public portal) ──
+// The voter is an account_user, so a vote carries its account (for the team's
+// own revenue view, never shown on the portal).
+export const portalVotes = pgTable("portal_votes", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  itemId: uuid("item_id").notNull().references(() => items.id, { onDelete: "cascade" }),
+  accountUserId: uuid("account_user_id").notNull().references(() => accountUsers.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  uniq: unique().on(t.itemId, t.accountUserId),
+  byItem: index("portal_votes_item_idx").on(t.itemId),
+}));
+
+export type PortalVote = typeof portalVotes.$inferSelect;
 
 // ─── public follows (anonymous email follows from the public pages) ────
 // A visitor follows one public initiative from /<slug>/roadmap, or all

@@ -32,6 +32,7 @@ export async function publicWorkspace(slug: string) {
     .select({
       id: workspaces.id, slug: workspaces.slug, name: workspaces.name, accent: workspaces.accent,
       planId: workspaces.planId, subscriptionStatus: workspaces.subscriptionStatus,
+      portal: workspaces.portal,
     })
     .from(workspaces)
     .where(and(eq(workspaces.slug, slug), eq(workspaces.publicPagesEnabled, true)))

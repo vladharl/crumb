@@ -1330,3 +1330,42 @@ export function renderAccountDigestText(v: AccountDigestVars): string {
     customerFooterText(accountDigestReason(v.workspaceName), v.unsubscribeUrl),
   ].filter(Boolean).join("\n\n");
 }
+
+// ─── Public idea portal sign-in ──────────────────────────────
+export type PortalSignInVars = {
+  workspaceName: string;
+  link: string;
+  ttlMinutes: number;
+  /** The workspace's Branding dot color (#RRGGBB). */
+  accent?: string | null;
+};
+
+const portalSignInAsk = (v: PortalSignInVars) =>
+  `Use this link to sign in to ${v.workspaceName}'s ideas page, where you can post, vote and comment. It expires in ${ttlPhrase(v.ttlMinutes)}.`;
+const portalSignInReason = (ws: string) =>
+  `You're getting this because someone entered this address on ${ws}'s ideas page. Not you? Ignore it and nothing happens.`;
+
+export function renderPortalSignInHtml(v: PortalSignInVars): string {
+  return customerShell({
+    workspaceName: v.workspaceName,
+    accent: v.accent,
+    reason: portalSignInReason(v.workspaceName),
+    rows: `
+          <tr><td style="padding:0 8px">
+            <h1 style="margin:0 0 12px;font-size:18px;font-weight:600;letter-spacing:-0.01em">Sign in to vote and post</h1>
+            <p style="margin:0;font-size:14px;color:#3A3946">${escapeHtml(portalSignInAsk(v))}</p>
+          </td></tr>
+          <tr><td style="padding:24px 8px 0">
+            ${buttonHtml(v.link, "Sign in")}
+          </td></tr>`,
+  });
+}
+
+export function renderPortalSignInText(v: PortalSignInVars): string {
+  return [
+    "Sign in to vote and post",
+    portalSignInAsk(v),
+    `Sign in: ${v.link}`,
+    customerFooterText(portalSignInReason(v.workspaceName)),
+  ].join("\n\n");
+}

@@ -27,6 +27,7 @@ import { ReplaySessionCard, type ReplayCardData } from "./ReplaySessionCard";
 import { UsageBreadcrumbCard, type UsageBreadcrumbEntry } from "./UsageBreadcrumbCard";
 import { MergePanel, type ThreadMergeData } from "./MergePanel";
 import { PipelinePanel } from "./PipelinePanel";
+import { PortalPanel, type PortalPanelData } from "./PortalPanel";
 import type { ThreadPipeline } from "@/lib/pipeline-db";
 import type { ItemScore } from "@/lib/scoring-db";
 import { ScoreCard } from "./ScoreCard";
@@ -196,6 +197,8 @@ export type ThreadData = {
   pipeline: (ThreadPipeline & { nowMs: number }) | null;
   // The workspace's own score (Settings > Scoring); null for the revenue default.
   score: ItemScore | null;
+  // Posted on the public ideas portal; null for every other request.
+  portal: PortalPanelData | null;
 };
 
 function relAge(iso: string): string {
@@ -774,6 +777,8 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
               })}
             </div>
           </Card>
+
+          {data.portal && <PortalPanel itemShortId={item.shortId} data={data.portal} canModerate={canWrite && !demo} />}
 
           {data.score && <ScoreCard score={data.score} />}
 
