@@ -1,17 +1,19 @@
 import { NextResponse } from "next/server";
 import { timingSafeEqual } from "node:crypto";
-import { isNotNull, or } from "drizzle-orm";
-import { db, workspaces } from "@crumb/db";
+import { and, eq, inArray, isNotNull, or } from "drizzle-orm";
+import { db, integrationConnections, workspaces } from "@crumb/db";
 import type { CrmProvider } from "@/lib/integrations/crm";
 import { syncCrmAccounts, type SyncResult } from "@/lib/integrations/crm/sync";
 import { syncStripeArr, type BillingSyncResult } from "@/lib/integrations/billing/sync";
+import { syncIntercomArr, type IntercomArrResult } from "@/lib/integrations/feedback/intercom-revenue";
 import { log } from "@/lib/log";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 // Operator-facing CRM refresh (feature 1). Pulls accounts + ARR for every
-// workspace with a connected CRM, and ARR from each connected Stripe. Shares the CRUMB_INTERNAL_SWEEP_SECRET auth
+// workspace with a connected CRM, and ARR from each connected Stripe and
+// from Intercom's company monthly spend where Intercom is connected. Shares the CRUMB_INTERNAL_SWEEP_SECRET auth
 // with the replay-sweep cron — no vendor-user context for a cron job.
 //
 //   curl -X POST -H "X-Crumb-Sweep-Secret: $CRUMB_INTERNAL_SWEEP_SECRET" \
@@ -60,6 +62,17 @@ export async function POST(req: Request) {
     // After the CRM, so a CRM that fills ARR first keeps it.
     if (ws.billingStripeKey) billing.push({ workspace: ws.slug, ...(await syncStripeArr(ws)) });
   }
+  // Intercom last: it ranks lowest, so it only fills what nothing else did.
+  const intercomRows = await db
+    .select({ id: integrationConnections.workspaceId })
+    .from(integrationConnections)
+    .where(and(eq(integrationConnections.provider, "intercom"), eq(integrationConnections.status, "active")));
+  const intercomWs = intercomRows.length
+    ? await db.select().from(workspaces).where(inArray(workspaces.id, intercomRows.map((r) => r.id)))
+    : [];
+  const intercom: Array<{ workspace: string } & IntercomArrResult> = [];
+  for (const ws of intercomWs) intercom.push({ workspace: ws.slug, ...(await syncIntercomArr(ws)) });
+
   const billingFailed = billing.filter((b) => !b.ok && b.error !== "plan_required");
   if (billingFailed.length) {
     log.warn("crm-sync cron: some Stripe syncs didn't complete", {
@@ -78,5 +91,5 @@ export async function POST(req: Request) {
     });
   }
   log.info("crm-sync cron ran", { scope: "crumb/crm", workspaces: rows.length, upserted, failed: failed.length, paused });
-  return NextResponse.json({ workspaces: rows.length, upserted, failed: failed.length, paused, results, billing });
+  return NextResponse.json({ workspaces: rows.length, upserted, failed: failed.length, paused, results, billing, intercom });
 }

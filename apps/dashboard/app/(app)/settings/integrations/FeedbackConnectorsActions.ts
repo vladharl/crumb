@@ -13,6 +13,7 @@ import {
   type ConnectionConfig, type FeedbackProvider,
 } from "@/lib/integrations/feedback/types";
 import type { IngestOutcome } from "@/lib/feedback/ingest";
+import { syncIntercomArr } from "@/lib/integrations/feedback/intercom-revenue";
 
 // Errors are codes (FeedbackConnectors.tsx words them): unknown_provider,
 // forbidden, not_entitled, missing_fields, invalid_host, not_connected,
@@ -82,6 +83,9 @@ export async function connectFeedbackSource(
 
   // The start only applies to a new connection; a reconnect keeps its cursor.
   await upsertConnection(g.workspace.id, provider, mapped, firstSyncStart(lookbackDays).toISOString());
+  // Intercom also fills ARR from company monthly spend; start it now rather
+  // than at the next hourly run. Never rejects.
+  if (provider === "intercom") void syncIntercomArr(g.workspace);
   revalidatePath("/settings/integrations");
   return { ok: true, message: "Connected. Feedback will sync on the next pull." };
 }
