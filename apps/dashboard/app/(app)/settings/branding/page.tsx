@@ -4,13 +4,25 @@ import { originFromHeaders } from "@/lib/origin";
 import { RESERVED_SLUGS } from "@/lib/provision";
 import { BrandingCard } from "./BrandingCard";
 import { PublicPagesCard } from "./PublicPagesCard";
+import { RoadmapLinksCard } from "./RoadmapLinksCard";
+import { asc, eq } from "drizzle-orm";
+import { db, accounts } from "@crumb/db";
+import { listViews } from "@/lib/roadmap-views";
+import { formatDate } from "@/lib/timefmt";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Branding · Settings" };
 
 export default async function BrandingPage() {
   const { workspace: ws, user } = await getActiveSession();
-  const pages = `${originFromHeaders(headers()) ?? ""}/${ws.slug}`;
+  const origin = originFromHeaders(headers()) ?? "";
+  const pages = `${origin}/${ws.slug}`;
+  const [links, accountRows] = await Promise.all([
+    user.role === "admin" ? listViews(ws.id) : Promise.resolve([]),
+    user.role === "admin"
+      ? db.select({ id: accounts.id, name: accounts.name }).from(accounts).where(eq(accounts.workspaceId, ws.id)).orderBy(asc(accounts.name)).limit(2000)
+      : Promise.resolve([]),
+  ]);
   return (
     <>
       <BrandingCard
@@ -31,6 +43,14 @@ export default async function BrandingPage() {
         addressTaken={RESERVED_SLUGS.has(ws.slug)}
         roadmapUrl={`${pages}/roadmap`}
         changelogUrl={`${pages}/changelog`}
+      />
+      <RoadmapLinksCard
+        isAdmin={user.role === "admin"}
+        accounts={accountRows}
+        links={links.map(l => ({
+          id: l.id, name: l.name, url: `${origin}/r/${l.token}`, accountName: l.accountName,
+          includeUnpublished: l.includeUnpublished, lastViewed: l.lastViewedAt ? formatDate(l.lastViewedAt) : null,
+        }))}
       />
     </>
   );

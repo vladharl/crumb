@@ -91,7 +91,7 @@ describe.skipIf(!reachable && !process.env.CI)("the public roadmap", () => {
     expect(lane("shipped")).toEqual(["IN-8", "IN-7", "IN-6"]);
     expect(all.find(e => e.shortId === "IN-3")).toEqual({
       id: id["IN-3"], shortId: "IN-3", name: "Audit log", description: "Who did what.",
-      lane: "next", status: "open", shippedAt: null,
+      lane: "next", status: "open", shippedAt: null, targetQuarter: null, confidence: null,
     });
     expect(Object.fromEntries(all.filter(e => e.lane === "shipped").map(e => [e.shortId, e.shippedAt]))).toEqual({
       "IN-8": day("09-20").toISOString(),
@@ -107,6 +107,28 @@ describe.skipIf(!reachable && !process.env.CI)("the public roadmap", () => {
     const [visible] = await db.select({ n: sql<number>`count(*)::int` }).from(initiatives)
       .where(and(eq(initiatives.workspaceId, ws!.id), onPublicRoadmapSql()));
     expect(visible!.n).toBe(6);
+  });
+
+  it("shows an audience link's extra initiatives and what its account asked for", async () => {
+    const [ws] = await db.insert(workspaces)
+      .values({ slug: `roadmap-${randomUUID().slice(0, 8)}`, name: "Acme" })
+      .returning();
+    created.push(ws!.id);
+    const [acct] = await db.insert(accounts).values({ workspaceId: ws!.id, name: "Globex" }).returning();
+    const rows = await db.insert(initiatives).values([
+      { seq: 1, shortId: "IN-1", name: "Exports", roadmapColumn: "now", isPublic: true, targetQuarter: "2027-Q1", confidence: "high" },
+      { seq: 2, shortId: "IN-2", name: "SSO", roadmapColumn: "next" },
+      { seq: 3, shortId: "IN-3", name: "Parked", roadmapColumn: "later", status: "parked" },
+    ].map(r => ({ ...r, workspaceId: ws!.id }))).returning({ id: initiatives.id, shortId: initiatives.shortId });
+    const sso = rows.find(r => r.shortId === "IN-2")!.id;
+    const [who] = await db.insert(accountUsers).values({ workspaceId: ws!.id, accountId: acct!.id, email: "a@globex.io", name: "A", initials: "A" }).returning();
+    await db.execute(sql`INSERT INTO items (workspace_id, account_id, submitter_id, initiative_id, title, body, type, source, short_id, seq)
+      VALUES (${ws!.id}, ${acct!.id}, ${who!.id}, ${sso}, 'Need SSO', '', 'idea', 'manual', 'FB-1', 1)`);
+
+    expect((await listPublicRoadmap(ws!.id)).map(e => e.shortId)).toEqual(["IN-1"]);
+    const audience = await listPublicRoadmap(ws!.id, { includeUnpublished: true, askedByAccountId: acct!.id });
+    expect(audience.map(e => [e.shortId, e.asked])).toEqual([["IN-1", false], ["IN-2", true]]);
+    expect(audience[0]).toMatchObject({ targetQuarter: "2027-Q1", confidence: "high" });
   });
 
   it("counts widget followers and confirmed public followers, not pending or unsubscribed ones", async () => {
