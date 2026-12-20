@@ -73,9 +73,14 @@ function stageOf(status: string, ini: { status: string; column: string | null } 
   return "later";
 }
 
+/** How many unplaced requests the map lists for placing by hand. */
+const UNPLACED_LIST = 50;
+
 export type Theme = Area & { areas: Area[] };
 export type AreaTree = {
   themes: Theme[]; unplaced: number; nodes: ProductArea[];
+  /** The open requests not on the map, newest first (at most UNPLACED_LIST). */
+  unplacedItems: Array<{ shortId: string; title: string }>;
   /** Requests on the map per status, before the status filter. */
   statusCounts: Record<string, number>;
 };
@@ -167,6 +172,7 @@ export async function loadAreaTree(
   };
 
   let unplaced = 0;
+  const unplacedRows: Array<{ shortId: string; title: string; at: number }> = [];
   const statusCounts: Record<string, number> = {};
   for (const n of nodes) area(n.id);
   for (const r of rows) {
@@ -175,7 +181,10 @@ export async function loadAreaTree(
     const arr = r.arrCents ?? 0;
     const ageDays = (now - r.createdAt.getTime()) / DAY;
     const keys = keysOf(r);
-    if (!keys.length && stage && stage !== "shipped") unplaced += 1;
+    if (!keys.length && stage && stage !== "shipped") {
+      unplaced += 1;
+      unplacedRows.push({ shortId: r.shortId, title: r.title, at: r.createdAt.getTime() });
+    }
     if (since || until) {
       const at = (statusAt.get(r.id) ?? r.createdAt).getTime();
       if ((since && at < since.getTime()) || (until && at >= until.getTime())) continue;
@@ -237,5 +246,7 @@ export async function loadAreaTree(
       subs: nodes.filter((c) => c.parentId === n.id).map((c) => rolled.get(c.id)!),
     })),
   }));
-  return { themes, unplaced, nodes, statusCounts };
+  const unplacedItems = unplacedRows
+    .sort((a, b) => b.at - a.at).slice(0, UNPLACED_LIST).map(({ shortId, title }) => ({ shortId, title }));
+  return { themes, unplaced, unplacedItems, nodes, statusCounts };
 }
