@@ -83,25 +83,22 @@ test("the selection pill slides to the picked item", async ({ page }) => {
   await expect.poll(async () => Math.round((await box(pill)).height)).toBe(Math.round(map.height));
 });
 
-test("Settings: find a setting, and pages that share an entry", async ({ page }) => {
-  await page.goto("/settings");
-  const side = page.locator("aside.side");
-  const find = side.getByRole("searchbox", { name: "Find a setting" });
-  // Old names still find their page.
-  await find.fill("webhooks");
-  await expect(side.locator(".side-sub-group .side-sub-item")).toHaveText(["Integrations"]);
-  await find.fill("audit");
-  await expect(side.locator(".side-sub-group .side-sub-item")).toHaveText(["Logs"]);
-  await find.press("Enter");
+test("Settings: global search finds settings, and pages that share an entry", async ({ page }) => {
+  await page.goto("/inbox");
+  await expect(page.locator("aside.side").getByRole("searchbox", { name: "Find a setting" })).toHaveCount(0);
+  // ⌘K finds a setting by an old name.
+  await page.keyboard.press("ControlOrMeta+k");
+  const palette = page.getByRole("dialog");
+  await palette.getByRole("combobox").fill("audit");
+  await palette.getByRole("option", { name: /Settings → Logs$/ }).click();
   await expect(page).toHaveURL(/\/settings\/audit$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Logs");
   // The Logs entry holds two pages: a dropdown switches between them.
+  const side = page.locator("aside.side");
   await page.getByRole("button", { name: /Logs: show/ }).click();
   await page.getByRole("option", { name: "Security" }).click();
   await expect(page).toHaveURL(/\/settings\/security-log$/);
   await expect(side.getByRole("link", { name: "Logs" })).toHaveAttribute("aria-current", "page");
-  await find.fill("zzzz");
-  await expect(side.getByText("No setting matches")).toBeVisible();
 });
 
 test("the sidebar folds to its icons and remembers it", async ({ page }) => {
@@ -125,4 +122,21 @@ test("the sidebar folds to its icons and remembers it", async ({ page }) => {
   await expect(app).toHaveAttribute("data-side", "mini");
   await side.getByRole("button", { name: "Expand sidebar" }).click();
   await expect(app).not.toHaveAttribute("data-side", "mini");
+});
+
+test("the avatar menu opens beside the folded sidebar, not clipped", async ({ page }) => {
+  await page.goto("/inbox");
+  const side = page.locator("aside.side");
+  await side.getByRole("button", { name: "Collapse sidebar" }).click();
+  await expect(page.locator(".app")).toHaveAttribute("data-side", "mini");
+  await page.waitForTimeout(600);
+  await side.getByRole("button", { name: "Account menu" }).click();
+  const pop = page.locator(".usermenu-pop");
+  const signOut = pop.getByText("Sign out");
+  await expect(signOut).toBeVisible();
+  // Its left edge clears the bar, so nothing in it is cut off.
+  const bar = (await side.boundingBox())!;
+  const box = (await pop.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(bar.x + bar.width);
+  await signOut.hover();
 });
