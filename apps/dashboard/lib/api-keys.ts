@@ -1,4 +1,5 @@
 import "server-only";
+import { normalizeScopes, type Scope } from "./api-scopes";
 import { createHash, randomBytes } from "node:crypto";
 import { and, eq, isNull } from "drizzle-orm";
 import { db, apiKeys, workspaces, workspaceUsers } from "@crumb/db";
@@ -40,6 +41,8 @@ export type ResolvedApiKey = {
   role: VendorRole;
   /** The creator's custom role, which narrows what the key may do (lib/permissions). */
   customRoleId: string | null;
+  /** What the key may do (lib/api-scopes). */
+  scopes: Scope[];
 };
 
 // Resolve a raw bearer token to its workspace + actor, or null if it's not a
@@ -59,6 +62,7 @@ export async function resolveApiKey(raw: string | null | undefined): Promise<Res
       actorWorkspaceUserId: workspaceUsers.id,
       role: workspaceUsers.role,
       customRoleId: workspaceUsers.customRoleId,
+      scopes: apiKeys.scopes,
     })
     .from(apiKeys)
     .innerJoin(workspaces, eq(workspaces.id, apiKeys.workspaceId))
@@ -83,6 +87,7 @@ export async function resolveApiKey(raw: string | null | undefined): Promise<Res
     actorWorkspaceUserId: row.actorWorkspaceUserId,
     role,
     customRoleId: row.customRoleId,
+    scopes: normalizeScopes(row.scopes),
   };
 }
 

@@ -1227,6 +1227,9 @@ export const apiKeys = pgTable("api_keys", {
   name: text("name").notNull(),                         // human label
   tokenHash: varchar("token_hash", { length: 128 }).notNull().unique(), // sha256 hex of the raw key
   prefix: varchar("prefix", { length: 24 }).notNull(),  // first visible chars, for display
+  // What the key may do: read, write, admin (lib/api-scopes). Keys made
+  // before scopes existed get read + write, which is what they could do then.
+  scopes: text("scopes").array().notNull().default(sql`'{read,write}'::text[]`),
   lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
   // Soft-revoke (keeps the row for the audit/list). A revoked key fails resolution.
   revokedAt: timestamp("revoked_at", { withTimezone: true }),

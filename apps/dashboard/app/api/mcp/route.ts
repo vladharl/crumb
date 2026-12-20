@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { resolveApiKey, bearerFromRequest } from "@/lib/api-keys";
 import { checkRateLimitAsync } from "@/lib/rate-limit";
 import { originFromHeaders } from "@/lib/origin";
-import { TOOLS, type ToolCtx } from "@/lib/mcp/tools";
+import { TOOLS, type ToolCtx, toolScope } from "@/lib/mcp/tools";
+import { hasScope } from "@/lib/api-scopes";
 import { log } from "@/lib/log";
 
 export const dynamic = "force-dynamic";
@@ -102,13 +103,17 @@ export async function POST(req: Request) {
 
       case "tools/list":
         return result(id, {
-          tools: TOOLS.map(t => ({ name: t.name, description: t.description, inputSchema: t.inputSchema })),
+          // Only the tools this key's scopes allow.
+          tools: TOOLS.filter(t => hasScope(key, toolScope(t.name))).map(t => ({ name: t.name, description: t.description, inputSchema: t.inputSchema })),
         });
 
       case "tools/call": {
         const name = typeof params.name === "string" ? params.name : "";
         const tool = TOOLS.find(t => t.name === name);
         if (!tool) return error(id, INVALID_PARAMS, `unknown tool: ${name || "(none)"}`);
+        if (!hasScope(key, toolScope(tool.name))) {
+          return result(id, { content: [{ type: "text", text: `forbidden: this key lacks the ${toolScope(tool.name)} scope` }], isError: true });
+        }
         const args = (params.arguments ?? {}) as Record<string, unknown>;
         try {
           const out = await tool.handler(args, ctx);

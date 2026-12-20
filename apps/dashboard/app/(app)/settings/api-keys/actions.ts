@@ -1,5 +1,6 @@
 "use server";
 
+import { SCOPE_PRESETS } from "@/lib/api-scopes";
 import { auditAs } from "@/lib/audit-server";
 import { and, eq, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
@@ -20,6 +21,9 @@ export async function createApiKey(formData: FormData): Promise<CreateResult> {
   const name = String(formData.get("name") ?? "").trim();
   if (!name) return { ok: false, error: "Give the key a name." };
   if (name.length > 80) return { ok: false, error: "Name is too long (80 chars max)." };
+  const preset = SCOPE_PRESETS.find((p) => p.value === String(formData.get("scopes") ?? "read,write"));
+  if (!preset) return { ok: false, error: "Pick what the key may do." };
+  const scopes = [...preset.scopes];
 
   const active = await db
     .select({ id: apiKeys.id })
@@ -36,10 +40,11 @@ export async function createApiKey(formData: FormData): Promise<CreateResult> {
       name,
       tokenHash: k.hash,
       prefix: k.prefix,
+      scopes,
     })
     .returning({ id: apiKeys.id });
 
-  await auditAs(workspace.id, user, { action: "api_key.created", target: { type: "api_key", id: created!.id, label: `${name} (${k.prefix}…)` } });
+  await auditAs(workspace.id, user, { action: "api_key.created", target: { type: "api_key", id: created!.id, label: `${name} (${k.prefix}…)` }, meta: { scopes } });
   revalidatePath("/settings/api-keys");
   // Return the raw key once — it's never recoverable after this.
   return { ok: true, id: created!.id, name, raw: k.raw, prefix: k.prefix };

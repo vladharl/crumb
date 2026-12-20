@@ -6,6 +6,7 @@ import { importAccountAttributes } from "@/lib/account-attributes-db";
 import { isDemo } from "@/lib/demo";
 import { can } from "@/lib/permissions";
 import { keyPerms } from "@/lib/permissions-db";
+import { hasScope } from "@/lib/api-scopes";
 import { log } from "@/lib/log";
 
 export const dynamic = "force-dynamic";
@@ -29,7 +30,7 @@ const MAX_BYTES = 5 * 1024 * 1024;
 export async function POST(req: Request) {
   const key = await resolveApiKey(bearerFromRequest(req));
   if (!key) return NextResponse.json({ error: "unauthorized" }, { status: 401, headers: { "WWW-Authenticate": "Bearer" } });
-  if (key.role === "viewer") return NextResponse.json({ error: "forbidden" }, { status: 403 });
+  if (key.role === "viewer" || !hasScope(key, "write")) return NextResponse.json({ error: "forbidden" }, { status: 403 });
   if (isDemo({ slug: key.workspaceSlug })) return NextResponse.json({ error: "demo_read_only" }, { status: 403 });
   if (!can(await keyPerms(key), "accounts.import")) return NextResponse.json({ error: "forbidden" }, { status: 403 });
 
