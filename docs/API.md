@@ -1072,9 +1072,9 @@ Find, export or erase everything a workspace holds about one end user, by email 
 
 Errors: `401 unauthorized`, `403 admin_only`, `400 invalid_email`, `429` with `Retry-After`.
 
-## SSO and SCIM (Enterprise, Crumb Cloud)
+## SSO and SCIM (Enterprise)
 
-Set up in **Settings > SSO and SCIM**. Crumb supports SAML 2.0 and OpenID Connect sign-in, and SCIM 2.0 provisioning.
+Set up in **Settings > SSO and SCIM**. On Crumb Cloud they come with an Enterprise contract. Self-hosted, set `CRUMB_LICENSE_KEY` to your Enterprise key. Crumb supports SAML 2.0 and OpenID Connect sign-in, and SCIM 2.0 provisioning.
 
 - **SAML**: give your IdP the ACS URL `/api/v1/sso/<workspace>/saml/acs` and the entity ID `/api/v1/sso/<workspace>/saml/metadata`. Assertions must be signed. Crumb rejects a replayed assertion.
 - **OIDC**: the redirect URI is `/api/v1/sso/<workspace>/oidc/callback`. Crumb uses PKCE and checks `email_verified`.

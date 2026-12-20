@@ -2,7 +2,7 @@ import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { db, apiKeys, scimGroups, scimTokens, sessions, workspaces, workspaceUsers, type WorkspaceUser, type Workspace } from "@crumb/db";
-import { ssoEntitled } from "@/lib/sso-gate";
+import { scimEntitled } from "@/lib/sso-gate";
 import { spUrls } from "./connection";
 
 // Licensed under the Business Source License 1.1 (see ee/LICENSE).
@@ -35,7 +35,7 @@ export async function resolveScimToken(header: string | null): Promise<Workspace
     .innerJoin(workspaces, eq(workspaces.id, scimTokens.workspaceId))
     .where(and(eq(scimTokens.tokenHash, hash(raw)), isNull(scimTokens.revokedAt)))
     .limit(1);
-  if (!row || !ssoEntitled(row.ws)) return null;
+  if (!row || !scimEntitled(row.ws)) return null;
   void db.update(scimTokens).set({ lastUsedAt: new Date() }).where(eq(scimTokens.id, row.id)).catch(() => {});
   return row.ws;
 }

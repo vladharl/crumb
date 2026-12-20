@@ -5,7 +5,7 @@ import { resolveTxt } from "node:dns/promises";
 import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import { db, scimTokens, ssoConnections, ssoDomains } from "@crumb/db";
 import { requireSession } from "@/lib/auth";
-import { ssoEntitled } from "@/lib/sso-gate";
+import { scimEntitled, ssoEntitled } from "@/lib/sso-gate";
 import { seal } from "@/lib/crypto-at-rest";
 import { newScimToken } from "@/ee/lib/sso/scim";
 import { cleanCert, normalizeDomain } from "@/ee/lib/sso/settings";
@@ -15,9 +15,10 @@ import { cleanCert, normalizeDomain } from "@/ee/lib/sso/settings";
 type Result<T = undefined> = { ok: true; value?: T } | { ok: false; error: string };
 const NOPE = { ok: false as const, error: "Only workspace admins on Enterprise can change SSO." };
 
-async function admin() {
+async function admin(feature: "sso" | "scim" = "sso") {
   const s = await requireSession();
-  if (s.user.role !== "admin" || !ssoEntitled(s.workspace)) return null;
+  if (s.user.role !== "admin") return null;
+  if (!(feature === "sso" ? ssoEntitled : scimEntitled)(s.workspace)) return null;
   return s;
 }
 const done = () => revalidatePath("/settings/sso");
@@ -129,7 +130,7 @@ export async function removeDomain(id: string): Promise<Result> {
 }
 
 export async function createScimToken(): Promise<Result<string>> {
-  const s = await admin();
+  const s = await admin("scim");
   if (!s) return NOPE;
   const t = newScimToken();
   await db.insert(scimTokens).values({ workspaceId: s.workspace.id, tokenHash: t.hash, prefix: t.prefix, createdByWorkspaceUserId: s.user.id });
@@ -138,7 +139,7 @@ export async function createScimToken(): Promise<Result<string>> {
 }
 
 export async function revokeScimToken(id: string): Promise<Result> {
-  const s = await admin();
+  const s = await admin("scim");
   if (!s) return NOPE;
   await db.update(scimTokens).set({ revokedAt: new Date() })
     .where(and(eq(scimTokens.id, id), eq(scimTokens.workspaceId, s.workspace.id), isNull(scimTokens.revokedAt)));
