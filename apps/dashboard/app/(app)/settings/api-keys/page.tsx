@@ -1,9 +1,11 @@
 import { Card, CardHead, Pill } from "@crumb/ui";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { headers } from "next/headers";
-import { db, apiKeys, workspaceUsers } from "@crumb/db";
+import { db, apiKeys, workspaceUsers, oauthClients } from "@crumb/db";
 import { getActiveSession } from "@/lib/server";
 import { originFromHeaders } from "@/lib/origin";
+import { listGrants } from "@/lib/oauth";
+import { OAuthAppsPanel } from "./OAuthAppsPanel";
 import { ApiKeysPanel, type KeyView } from "./ApiKeysPanel";
 
 export const dynamic = "force-dynamic";
@@ -24,7 +26,8 @@ export default async function ApiKeysPage() {
     .from(apiKeys)
     // Inner join is safe: a key's creator FK cascades, so every key has one.
     .innerJoin(workspaceUsers, eq(workspaceUsers.id, apiKeys.createdByWorkspaceUserId))
-    .where(and(eq(apiKeys.workspaceId, workspace.id), isNull(apiKeys.revokedAt)))
+    // OAuth access tokens are listed under the app, not here.
+    .where(and(eq(apiKeys.workspaceId, workspace.id), isNull(apiKeys.revokedAt), isNull(apiKeys.oauthClientId)))
     .orderBy(desc(apiKeys.createdAt));
 
   const initial: KeyView[] = rows.map(r => ({
@@ -37,6 +40,10 @@ export default async function ApiKeysPage() {
     createdAt: r.createdAt.toISOString(),
   }));
 
+  const [apps, grants] = await Promise.all([
+    db.select().from(oauthClients).where(and(eq(oauthClients.workspaceId, workspace.id), isNull(oauthClients.revokedAt))).orderBy(desc(oauthClients.createdAt)),
+    listGrants(workspace.id),
+  ]);
   const origin = originFromHeaders(headers());
   const mcpUrl = `${origin ?? "https://your-crumb-host"}/api/mcp`;
   const apiBase = `${origin ?? "https://your-crumb-host"}/api/v2`;
@@ -50,6 +57,21 @@ export default async function ApiKeysPage() {
             A key acts as the teammate who created it. Treat it like a password.
           </p>
           <ApiKeysPanel initial={initial} isAdmin={user.role === "admin"} />
+        </div>
+      </Card>
+
+      <Card>
+        <CardHead title="OAuth apps" />
+        <div className="card-body col gap-4">
+          <OAuthAppsPanel
+            apps={apps.map(a => ({ id: a.id, name: a.name, clientId: a.clientId, redirectUris: a.redirectUris }))}
+            grants={grants.map(g => ({ clientId: g.clientId, app: g.app, userId: g.userId, user: g.user, scopes: g.scopes }))}
+            isAdmin={user.role === "admin"}
+            meId={user.id}
+          />
+          <p className="text-xs muted" style={{ margin: 0 }}>
+            Authorize at <span className="mono">{origin ?? ""}/oauth/authorize</span> (code + PKCE), tokens at <span className="mono">{origin ?? ""}/oauth/token</span>.
+          </p>
         </div>
       </Card>
 

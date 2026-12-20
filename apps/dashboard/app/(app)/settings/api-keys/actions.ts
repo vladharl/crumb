@@ -28,7 +28,7 @@ export async function createApiKey(formData: FormData): Promise<CreateResult> {
   const active = await db
     .select({ id: apiKeys.id })
     .from(apiKeys)
-    .where(and(eq(apiKeys.workspaceId, workspace.id), isNull(apiKeys.revokedAt)));
+    .where(and(eq(apiKeys.workspaceId, workspace.id), isNull(apiKeys.revokedAt), isNull(apiKeys.oauthClientId)));
   if (active.length >= MAX_KEYS) return { ok: false, error: `Limit of ${MAX_KEYS} active keys reached.` };
 
   const k = newApiKey();

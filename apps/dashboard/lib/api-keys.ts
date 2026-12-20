@@ -1,7 +1,7 @@
 import "server-only";
 import { normalizeScopes, type Scope } from "./api-scopes";
 import { createHash, randomBytes } from "node:crypto";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, gt, isNull, or, sql } from "drizzle-orm";
 import { db, apiKeys, workspaces, workspaceUsers } from "@crumb/db";
 import type { VendorRole } from "@/lib/items/mutations";
 
@@ -21,7 +21,7 @@ const PREFIX_DISPLAY_LEN = 16; // chars of the raw key kept for the settings lis
 
 export type NewApiKey = { raw: string; hash: string; prefix: string };
 
-function hashKey(raw: string): string {
+export function hashKey(raw: string): string {
   return createHash("sha256").update(raw).digest("hex");
 }
 
@@ -67,7 +67,12 @@ export async function resolveApiKey(raw: string | null | undefined): Promise<Res
     .from(apiKeys)
     .innerJoin(workspaces, eq(workspaces.id, apiKeys.workspaceId))
     .innerJoin(workspaceUsers, eq(workspaceUsers.id, apiKeys.createdByWorkspaceUserId))
-    .where(and(eq(apiKeys.tokenHash, hashKey(token)), isNull(apiKeys.revokedAt)))
+    .where(and(
+      eq(apiKeys.tokenHash, hashKey(token)),
+      isNull(apiKeys.revokedAt),
+      // OAuth access tokens expire; keys made on the API keys page don't.
+      or(isNull(apiKeys.expiresAt), gt(apiKeys.expiresAt, sql`now()`)),
+    ))
     .limit(1);
   if (!row) return null;
 
