@@ -1230,6 +1230,10 @@ export const apiKeys = pgTable("api_keys", {
   // What the key may do: read, write, admin (lib/api-scopes). Keys made
   // before scopes existed get read + write, which is what they could do then.
   scopes: text("scopes").array().notNull().default(sql`'{read,write}'::text[]`),
+  // Set on an access token issued to an OAuth app (lib/oauth). It expires;
+  // a key made on the API keys page has neither.
+  oauthClientId: uuid("oauth_client_id").references((): AnyPgColumn => oauthClients.id, { onDelete: "cascade" }),
+  expiresAt: timestamp("expires_at", { withTimezone: true }),
   lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
   // Soft-revoke (keeps the row for the audit/list). A revoked key fails resolution.
   revokedAt: timestamp("revoked_at", { withTimezone: true }),
@@ -1239,6 +1243,49 @@ export const apiKeys = pgTable("api_keys", {
 }));
 
 export type ApiKey = typeof apiKeys.$inferSelect;
+
+// ─── OAuth apps (lib/oauth) ─────────────────────────────────
+// A third-party app an admin registers. People in the workspace then grant
+// it access through /oauth/authorize (authorization code + PKCE). The app
+// gets short access tokens (api_keys rows with oauth_client_id) and a
+// rotating refresh token.
+export const oauthClients = pgTable("oauth_clients", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  name: varchar("name", { length: 80 }).notNull(),
+  clientId: varchar("client_id", { length: 64 }).notNull().unique(),
+  secretHash: varchar("secret_hash", { length: 128 }).notNull(),
+  redirectUris: text("redirect_uris").array().notNull(),
+  createdByWorkspaceUserId: uuid("created_by_workspace_user_id").references(() => workspaceUsers.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+}, (t) => ({
+  byWorkspace: index("oauth_clients_workspace_idx").on(t.workspaceId),
+}));
+
+export const oauthCodes = pgTable("oauth_codes", {
+  codeHash: varchar("code_hash", { length: 128 }).primaryKey(),
+  clientId: uuid("client_id").notNull().references(() => oauthClients.id, { onDelete: "cascade" }),
+  workspaceUserId: uuid("workspace_user_id").notNull().references(() => workspaceUsers.id, { onDelete: "cascade" }),
+  scopes: text("scopes").array().notNull(),
+  redirectUri: text("redirect_uri").notNull(),
+  codeChallenge: varchar("code_challenge", { length: 128 }),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  usedAt: timestamp("used_at", { withTimezone: true }),
+});
+
+export const oauthRefreshTokens = pgTable("oauth_refresh_tokens", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tokenHash: varchar("token_hash", { length: 128 }).notNull().unique(),
+  clientId: uuid("client_id").notNull().references(() => oauthClients.id, { onDelete: "cascade" }),
+  workspaceUserId: uuid("workspace_user_id").notNull().references(() => workspaceUsers.id, { onDelete: "cascade" }),
+  scopes: text("scopes").array().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+}, (t) => ({
+  byGrant: index("oauth_refresh_grant_idx").on(t.clientId, t.workspaceUserId),
+}));
 
 // ─── roadmap follows (customer subscribes to a public initiative) ────
 // One row per (account_user, initiative). When a vendor moves a followed

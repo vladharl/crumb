@@ -323,6 +323,13 @@
       "when": 1797748482095,
       "tag": "0045_api_key_scopes",
       "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1797773981418,
+      "tag": "0046_oauth_apps",
+      "breakpoints": true
     }
   ]
 }

@@ -703,6 +703,20 @@ curl -X PATCH -H "Authorization: Bearer crumb_sk_…" -H "content-type: applicat
 
 ---
 
+## OAuth apps
+
+For a third-party app that acts for each person who connects it, instead of one shared key. OAuth 2.0 authorization code with PKCE (RFC 6749, RFC 7636). Metadata: `GET /.well-known/oauth-authorization-server` (RFC 8414).
+
+1. An admin registers the app on **Settings → API keys → OAuth apps** with its redirect URLs (https, or http on localhost). Crumb shows the `client_id` and the secret once.
+2. The app sends the person to `GET /oauth/authorize?response_type=code&client_id=…&redirect_uri=…&scope=read%20write&state=…&code_challenge=…&code_challenge_method=S256`. They sign in if needed and choose Allow. Crumb redirects to `redirect_uri?code=…&state=…`. The redirect URL must match a registered one exactly.
+3. The app calls `POST /oauth/token` (form-encoded) with `grant_type=authorization_code`, `code`, `redirect_uri`, `client_id` and either `code_verifier` or the secret (HTTP Basic or `client_secret`). A code works once and lives 10 minutes.
+4. The answer has `access_token` (1 hour, use it like an API key on the REST API and MCP), `refresh_token` (90 days) and `scope`. `grant_type=refresh_token` gives a new pair, and the old refresh token stops working.
+5. `POST /oauth/revoke` with `token` and `client_id` revokes a token (RFC 7009).
+
+Scopes are `read`, `write` and `admin`, as for keys. The token acts as the person who allowed it, with their live role. They can disconnect the app on the API keys page. Deleting the app revokes every token it holds.
+
+---
+
 ## MCP server
 
 Crumb runs a [Model Context Protocol](https://modelcontextprotocol.io) server so an AI assistant can read and triage your feedback with a [workspace API key](#workspace-api-keys-mcp).
