@@ -330,6 +330,13 @@
       "when": 1797773981418,
       "tag": "0046_oauth_apps",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1797774374692,
+      "tag": "0047_area_owners",
+      "breakpoints": true
     }
   ]
 }

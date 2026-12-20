@@ -2,10 +2,10 @@ import "server-only";
 import { and, asc, eq, isNull, isNotNull, max, sql } from "drizzle-orm";
 import { accountFiltersSql } from "./account-filters-sql";
 import type { AccountFilters } from "./account-filters";
-import { db, items, accounts, initiatives, replies, productAreas, statusEvents, type ProductArea } from "@crumb/db";
+import { db, items, accounts, initiatives, replies, productAreas, statusEvents, type ProductArea, workspaceUsers } from "@crumb/db";
 import { CLOSED_STATUSES, OPEN_STATUSES } from "@crumb/ui";
 
-// Rollups over the product map (themes → areas): what's asked (open requests
+// Rollups over the product map (themes → areas → sub-areas): what's asked (open requests
 // and the ARR behind them), what's planned (initiatives and their Now / Next /
 // Later column) and what shipped.
 
@@ -32,6 +32,15 @@ export type Area = {
   theme: string;
   /** The node name. */
   label: string;
+  /** 0 for a theme, 1 for an area, 2 for a sub-area. */
+  depth: number;
+  /** The names from the theme down to this node, joined with " / ". */
+  path: string;
+  /** Sub-areas (areas only; empty otherwise). */
+  subs: Area[];
+  /** The teammate who owns this node (workspace_users.id), and their name. */
+  ownerId: string | null;
+  owner: string | null;
   /** Requests counted: open ones, or those in the status filter when one is set. */
   open: number;
   byType: Record<string, number>;
@@ -75,9 +84,9 @@ export type AreaTree = {
 export const DEFAULT_MAP_STATUSES: ReadonlySet<string> = OPEN_STATUSES;
 
 /**
- * The product map with a rollup on every node. A request placed on an area
- * counts for that area and its theme; one placed on a theme counts for the
- * theme only. `name` is the node id (the stable key for links); `label` and
+ * The product map with a rollup on every node. A request counts for the
+ * node it is placed on and every node above it: a sub-area's request counts
+ * for its area and its theme too. `name` is the node id (the stable key for links); `label` and
  * `theme` are what people read.
  *
  * With no `statuses`, the rollup counts open requests and the stages show the
@@ -94,7 +103,7 @@ export async function loadAreaTree(
   const { since, until } = opts;
   const counted = filter ?? DEFAULT_MAP_STATUSES;
   const now = Date.now();
-  const [nodes, rows, iniRows, vendorReplied, lastStatus] = await Promise.all([
+  const [nodes, rows, iniRows, vendorReplied, lastStatus, members] = await Promise.all([
     db.select().from(productAreas).where(eq(productAreas.workspaceId, workspaceId)).orderBy(asc(productAreas.position), asc(productAreas.createdAt)),
     db.select({
       id: items.id, shortId: items.shortId, title: items.title, type: items.type, status: items.status,
@@ -115,14 +124,26 @@ export async function loadAreaTree(
         .innerJoin(items, eq(items.id, statusEvents.itemId))
         .where(eq(items.workspaceId, workspaceId)).groupBy(statusEvents.itemId)
       : Promise.resolve([]),
+    db.select({ id: workspaceUsers.id, name: workspaceUsers.name }).from(workspaceUsers).where(eq(workspaceUsers.workspaceId, workspaceId)),
   ]);
+  const ownerName = new Map(members.map((m) => [m.id, m.name]));
   const statusAt = new Map(lastStatus.map((r) => [r.itemId, r.at]));
   const nodeById = new Map(nodes.map((n) => [n.id, n]));
-  const themeOf = (n: ProductArea) => (n.parentId ? nodeById.get(n.parentId) ?? n : n);
+  // The node and its ancestors, nearest first (bounded, in case of a cycle).
+  const chain = (n: ProductArea): ProductArea[] => {
+    const out = [n];
+    let cur = n;
+    while (cur.parentId && out.length < 3) {
+      const p = nodeById.get(cur.parentId);
+      if (!p || out.includes(p)) break;
+      out.push(p); cur = p;
+    }
+    return out;
+  };
+  const themeOf = (n: ProductArea) => chain(n).at(-1)!;
   const keysOf = (r: { productAreaId: string | null }): string[] => {
     const n = r.productAreaId ? nodeById.get(r.productAreaId) : undefined;
-    if (!n) return [];
-    return n.parentId ? [n.id, themeOf(n).id] : [n.id];
+    return n ? chain(n).map((x) => x.id) : [];
   };
   const ini = new Map(iniRows.map((r) => [r.id, r]));
   const answered = new Set(vendorReplied.map((r) => r.itemId));
@@ -134,7 +155,7 @@ export async function loadAreaTree(
     if (!a) {
       const n = nodeById.get(name)!;
       a = {
-        name, theme: themeOf(n).name, label: n.name, open: 0, byType: {}, arrCents: 0, accounts: 0, coverage: 0, coverageCount: 0, unplannedArrCents: 0,
+        name, theme: themeOf(n).name, label: n.name, depth: chain(n).length - 1, path: chain(n).reverse().map((x) => x.name).join(" / "), subs: [], ownerId: n.ownerWorkspaceUserId, owner: n.ownerWorkspaceUserId ? ownerName.get(n.ownerWorkspaceUserId) ?? null : null, open: 0, byType: {}, arrCents: 0, accounts: 0, coverage: 0, coverageCount: 0, unplannedArrCents: 0,
         unanswered: 0, newRecent: 0, shipped90: 0, trend: Array(WEEKS).fill(0),
         stages: Object.fromEntries(STAGES.map((s) => [s, { n: 0, arrCents: 0 }])) as Area["stages"],
         initiatives: [], unplanned: [],
@@ -211,7 +232,10 @@ export async function loadAreaTree(
   }).map((a) => [a.name, a] as const));
   const themes: Theme[] = nodes.filter((n) => !n.parentId).map((t) => ({
     ...rolled.get(t.id)!,
-    areas: nodes.filter((n) => n.parentId === t.id).map((n) => rolled.get(n.id)!),
+    areas: nodes.filter((n) => n.parentId === t.id).map((n) => ({
+      ...rolled.get(n.id)!,
+      subs: nodes.filter((c) => c.parentId === n.id).map((c) => rolled.get(c.id)!),
+    })),
   }));
   return { themes, unplaced, nodes, statusCounts };
 }

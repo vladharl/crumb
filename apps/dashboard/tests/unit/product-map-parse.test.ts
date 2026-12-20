@@ -11,10 +11,17 @@ describe("parseMapText", () => {
     expect(r.warnings).toEqual([]);
   });
 
-  it("keeps two levels and says what it left out", () => {
+  it("keeps sub-areas as a third level", () => {
     const r = parseMapText("mindmap\n  Acme\n    Billing\n      Invoices\n        PDF export\n        Tax lines");
     expect(names(r)).toEqual([["Billing", ["Invoices"]]]);
-    expect(r.warnings[0]).toMatch(/^2 items below the area level/);
+    expect(r.themes[0]!.areas[0]!.subs?.map((x) => x.name)).toEqual(["PDF export", "Tax lines"]);
+    expect(r.warnings).toEqual([]);
+  });
+
+  it("keeps three levels and says what it left out", () => {
+    const r = parseMapText("# Billing\n- Invoices\n  - PDF export\n    - Fonts\n    - Margins\n# Reporting\n- Dashboards\n");
+    expect(r.themes[0]!.areas[0]!.subs?.map((x) => x.name)).toEqual(["PDF export"]);
+    expect(r.warnings[0]).toMatch(/^2 items below the sub-area level/);
   });
 
   it("reads a flowchart with labels, chains and edge text", () => {

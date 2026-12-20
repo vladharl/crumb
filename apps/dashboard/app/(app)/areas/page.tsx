@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { PageHead } from "@crumb/ui";
+import { asc, eq } from "drizzle-orm";
+import { db, workspaceUsers } from "@crumb/db";
 import { getActiveSession } from "@/lib/server";
 import { loadAreaTree } from "@/lib/areas";
 import { resolveRange } from "@/lib/areas-range";
@@ -39,9 +41,10 @@ export default async function AreasPage({ searchParams }: { searchParams: Promis
   // A role that can't see ARR can't filter by it either (it would reveal it).
   const acct = arrHidden ? { ...acctRead, arr: null } : acctRead;
   const acctOn = hasAccountFilters(acct);
-  const [treeRaw, fieldDefs] = await Promise.all([
+  const [treeRaw, fieldDefs, members] = await Promise.all([
     loadAreaTree(workspace.id, { ...(statuses ? { statuses } : {}), since: range.since, until: range.until, ...(acctOn ? { acct } : {}) }),
     Promise.all([listFields(workspace.id, "account"), listFields(workspace.id, "item")]),
+    db.select({ id: workspaceUsers.id, name: workspaceUsers.name }).from(workspaceUsers).where(eq(workspaceUsers.workspaceId, workspace.id)).orderBy(asc(workspaceUsers.name)),
   ]);
   const tree = arrHidden ? maskArrDeep(treeRaw) : treeRaw;
   const filterFields = fieldDefs.flat().filter(filterable).map(({ id, label, options }) => ({ id, label, options }));
@@ -50,13 +53,15 @@ export default async function AreasPage({ searchParams }: { searchParams: Promis
   // A role without ARR gets the open asks oldest first, not biggest ARR first.
   const byAge = <T extends { unplanned: Array<{ ageDays: number }> }>(a: T): T => (arrHidden ? { ...a, unplanned: [...a.unplanned].sort((x, y) => y.ageDays - x.ageDays) } : a);
   const pick = <T extends { coverage: number; coverageCount: number; unplanned: Array<{ ageDays: number }> }>(a: T): T => byAge(by === "count" ? { ...a, coverage: a.coverageCount } : a);
-  const all = tree.themes.map((t) => ({ ...pick(t), areas: t.areas.map(pick) }));
+  const all = tree.themes.map((t) => ({ ...pick(t), areas: t.areas.map((a) => ({ ...pick(a), subs: a.subs.map(pick) })) }));
   // Under a status filter, show only the parts of the map that have matches.
+  const live = <T extends { open: number }>(x: T) => x.open > 0;
   const themes = statuses || range.key !== "all" || acctOn
-    ? all.filter((t) => t.open > 0).map((t) => ({ ...t, areas: t.areas.filter((a) => a.open > 0) }))
+    ? all.filter(live).map((t) => ({ ...t, areas: t.areas.filter(live).map((a) => ({ ...a, subs: a.subs.filter(live) })) }))
     : all;
   const unplaced = tree.unplaced;
-  const areas = themes.flatMap((t) => t.areas);
+  // Areas and sub-areas, for the picked node and the count.
+  const areas = themes.flatMap((t) => t.areas.flatMap((a) => [a, ...a.subs]));
   const ai = productMapAiConfigured();
   const view: MapView = VIEWS.some((v) => v.key === sp.v) ? (sp.v as MapView) : "nested";
   const picked = areas.find((a) => a.name === sp.area) ?? themes.find((t) => t.name === sp.area) ?? null;
@@ -101,7 +106,7 @@ export default async function AreasPage({ searchParams }: { searchParams: Promis
       )}
       <div className={picked ? s.withDetail : undefined}>
         <div className={s.stage} key={view} data-view={view}>{themes.length ? <FlipStage>{body}</FlipStage> : <p className="muted">No requests on the map match these filters.</p>}</div>
-        {picked && <DetailReveal id={picked.name}><AreaDetail area={picked} close={mapHref({ ...state, area: null })} filtered={narrowed} /></DetailReveal>}
+        {picked && <DetailReveal id={picked.name}><AreaDetail area={picked} close={mapHref({ ...state, area: null })} filtered={narrowed} owners={canEdit ? members : undefined} /></DetailReveal>}
       </div>
     </>
   );

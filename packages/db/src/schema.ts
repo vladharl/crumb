@@ -789,6 +789,8 @@ export const productAreas = pgTable("product_areas", {
   source: varchar("source", { length: 8 }).notNull().default("manual"),
   // Repo paths the scan used as evidence, so a human can check the AI.
   evidence: text("evidence").array(),
+  // The teammate who answers for this theme or area. Unset when they leave.
+  ownerWorkspaceUserId: uuid("owner_workspace_user_id").references((): AnyPgColumn => workspaceUsers.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({

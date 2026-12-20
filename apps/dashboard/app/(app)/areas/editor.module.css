@@ -13,6 +13,12 @@
 @media (hover: hover) { .row:hover { background: var(--hover); } }
 .area { padding-left: 34px; position: relative; }
 .area::before { content: ""; position: absolute; left: 22px; top: 0; bottom: 0; border-left: 1px solid var(--hair-strong); }
+/* A sub-area sits one step further in, with a second guide line. */
+.sub { padding-left: 62px; position: relative; }
+.sub::before, .sub::after { content: ""; position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--hair-strong); }
+.sub::before { left: 22px; }
+.sub::after { left: 50px; }
+.sub .input { font-size: var(--fs-sm); }
 /* The dragged row's own place closes; its ghost rides the pointer and the
    gap (a margin on the row it will land before) opens where it will land. */
 .dragging { max-height: 0; padding-top: 0; padding-bottom: 0; border-top-width: 0; overflow: hidden; visibility: hidden; }
