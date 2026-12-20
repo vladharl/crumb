@@ -1,3 +1,4 @@
+import { EMPTY_PIPELINE } from "@/lib/pipeline";
 import { describe, expect, it } from "vitest";
 import {
   ASSIGNEE_ME, ASSIGNEE_NONE, INITIATIVE_NONE, inTab, matchesFilters, readFilters, viewQuery, withFilters,
@@ -11,13 +12,13 @@ import { EMPTY_ACCOUNT_FILTERS, NOT_SET } from "@/lib/account-filters";
 // string a saved view is stored and matched by, and the row filters behind the
 // tab counts.
 
-const NONE: InboxFilters = { tab: "yours", sort: "newest", status: null, type: null, assignee: null, account: null, initiative: null, acct: EMPTY_ACCOUNT_FILTERS };
+const NONE: InboxFilters = { tab: "yours", sort: "newest", status: null, type: null, assignee: null, account: null, initiative: null, acct: EMPTY_ACCOUNT_FILTERS, pipe: null, closes: null, renews: null };
 
 function row(over: Partial<InboxRow>): InboxRow {
   return {
     id: "i1", shortId: "FB-1", title: "t", preview: null, searchText: "", type: "idea", status: "open",
     source: null, sourceUrl: null, tags: [], assigneeId: null, createdAtIso: "2026-10-01T00:00:00.000Z",
-    accountId: "acct-1", accountName: "Acme", accountArrCents: 0, accountFields: {}, itemFields: {}, arrAtStakeCents: 0, reachAccounts: 1, submitterName: "Maya", previewSubmitter: false,
+    accountId: "acct-1", accountName: "Acme", accountArrCents: 0, accountFields: {}, itemFields: {}, arrAtStakeCents: 0, reachAccounts: 1, pipeline: EMPTY_PIPELINE, submitterName: "Maya", previewSubmitter: false,
     assigneeInitials: null, replyCount: 0, lastReplySide: null, lastExternalReplyAtIso: null, vendorReplied: false,
     externalProvider: null, externalStatus: null, externalSyncedAtIso: null, lastNotifiedAtIso: null,
     initiativeId: null, initiativeName: null, initiativeColor: null, suggestion: null,

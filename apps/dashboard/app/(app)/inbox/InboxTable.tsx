@@ -36,6 +36,7 @@ import {
 } from "./view-query";
 import { triageAction } from "./triage-keys";
 import { SortFilter } from "./SortFilter";
+import { CLOSE_WINDOWS, PIPELINE_FILTERS, RENEW_WINDOWS, renewalLabel, type RequestPipeline } from "@/lib/pipeline";
 import { useDeleteItems } from "@/components/useDeleteItems";
 import { useRowSwipe } from "@/lib/useRowSwipe";
 import { openRowMenu } from "./RowActionMenu";
@@ -85,6 +86,9 @@ export type InboxRow = {
   // is the visible unit; lib/priority derives the composite sort from it.
   arrAtStakeCents: number;
   reachAccounts: number;
+  // CRM deals linked to it (each counted once over the merge group) and the
+  // soonest renewal among the accounts asking (lib/pipeline).
+  pipeline: RequestPipeline;
   submitterName: string;
   // Sent from the Install page's Try-it preview (the inbox's first-run check).
   previewSubmitter: boolean;
@@ -237,10 +241,12 @@ const RENDER_WINDOW = 60;
 
 export function InboxTable({
   rows, assignees, meId, canWrite, isAdmin, views, aiEntitled, initiatives, canManageInitiatives, clusterEnabled, emailConfigured,
-  nowMs: serverNowMs, aiUpgrade, filterFields = { account: [], item: [] }, arrHidden = false,
+  nowMs: serverNowMs, aiUpgrade, filterFields = { account: [], item: [] }, arrHidden = false, pipelineOn = false,
 }: {
   // The role can't see ARR: amounts are stand-ins and the ARR filter is off.
   arrHidden?: boolean;
+  // The workspace has CRM deals or renewal dates: offer the pipeline sort and filters.
+  pipelineOn?: boolean;
   rows: InboxRow[];
   // The workspace's pick-one and pick-several fields, offered as filters.
   filterFields?: { account: FieldDef[]; item: FieldDef[] };
@@ -304,7 +310,8 @@ export function InboxTable({
   const filters = useMemo(() => readFilters(searchParams), [searchParams]);
   const { tab } = filters;
   // A role that can't see ARR can't rank by it either.
-  const sort = arrHidden ? "newest" : filters.sort;
+  // A role without ARR can't rank by revenue or pipeline.
+  const sort = arrHidden || (filters.sort === "pipeline" && !pipelineOn) ? "newest" : filters.sort;
   const [query, setQuery] = useState(() => searchParams.get("q") ?? "");
 
   // Read the live URL, not `filters`: Next applies a push a frame later, and a
@@ -518,6 +525,17 @@ export function InboxTable({
     // "By revenue" is an explicit choice that overrides every tab's default
     // order: rank by the ARR-at-stake composite (revenue-dominant, ties broken
     // by reach/severity/wait, then newest).
+    // "By pipeline": open pipeline first, then won, then the revenue composite.
+    if (sort === "pipeline") {
+      return [...filtered].sort((a, b) =>
+        b.pipeline.pipelineOpenArrCents - a.pipeline.pipelineOpenArrCents ||
+        b.pipeline.pipelineWonArrCents - a.pipeline.pipelineWonArrCents ||
+        byPriorityDesc(
+          { ...priorityById.get(a.id)!, createdAtIso: a.createdAtIso },
+          { ...priorityById.get(b.id)!, createdAtIso: b.createdAtIso },
+        ),
+      );
+    }
     if (sort === "revenue") {
       return [...filtered].sort((a, b) =>
         byPriorityDesc(
@@ -1152,6 +1170,7 @@ export function InboxTable({
                 // Your turn's default order is the queue: longest wait first.
                 { value: "newest", label: tab === "yours" ? "Longest waiting" : "Newest" },
                 ...(arrHidden ? [] : [{ value: "revenue", label: "By revenue" }]),
+                ...(arrHidden || !pipelineOn ? [] : [{ value: "pipeline", label: "By pipeline" }]),
               ],
             }}
             groups={[
@@ -1197,6 +1216,23 @@ export function InboxTable({
                 onChange: (v: string) => setAcct(a => ({ ...a, arr: v === ANY ? null : (v as ArrBand) })),
                 options: [{ value: ANY, label: "Any ARR" }, ...ARR_BANDS.map(b => ({ value: b.value, label: b.label }))],
               }]),
+              ...(pipelineOn ? [
+                {
+                  key: "pipe", label: "Deals", any: ANY, value: filters.pipe ?? ANY,
+                  onChange: (v: string) => setFilters({ pipe: v === ANY ? null : v }),
+                  options: [{ value: ANY, label: "Any deals" }, ...PIPELINE_FILTERS],
+                },
+                {
+                  key: "closes", label: "Deal closes", any: ANY, value: filters.closes ?? ANY,
+                  onChange: (v: string) => setFilters({ closes: v === ANY ? null : v }),
+                  options: [{ value: ANY, label: "Any time" }, ...CLOSE_WINDOWS],
+                },
+                {
+                  key: "renews", label: "Renews", any: ANY, value: filters.renews ?? ANY,
+                  onChange: (v: string) => setFilters({ renews: v === ANY ? null : v }),
+                  options: [{ value: ANY, label: "Any time" }, ...RENEW_WINDOWS],
+                },
+              ] : []),
               ...[...filterFields.account, ...filterFields.item].map(f => ({
                 key: `cf.${f.id}`, label: f.label, any: ANY, value: filters.acct.fields[f.id] ?? ANY,
                 onChange: (v: string) => setAcct(a => withFieldFilter(a, f.id, v === ANY ? null : v)),
@@ -1214,7 +1250,7 @@ export function InboxTable({
             resultCount={visibleRows.length}
             onReset={() => {
               setShowMerged(false);
-              setFilters({ sort: "newest", status: null, type: null, assignee: null, account: null, initiative: null, acct: EMPTY_ACCOUNT_FILTERS });
+              setFilters({ sort: "newest", status: null, type: null, assignee: null, account: null, initiative: null, acct: EMPTY_ACCOUNT_FILTERS, pipe: null, closes: null, renews: null });
             }}
           />
           <div ref={viewTools} className={css.filtersEnd}>
@@ -1261,6 +1297,9 @@ export function InboxTable({
             black box. The copy degrades on self-host, where AI severity isn't
             part of the composite. Uses --mute (toasted brown 74%, AA on cream),
             not --mute-2 (warm gray ~3.5:1): the caption is load-bearing. */}
+        {sort === "pipeline" && (
+          <p className="inbox-sort-note">Ranked by open pipeline on linked deals, then won</p>
+        )}
         {sort === "revenue" && (
           <p className="inbox-sort-note">
             {aiEntitled
@@ -1544,6 +1583,20 @@ export function InboxTable({
                         </span>
                       )}
                     </span>
+                    {(it.pipeline.pipelineOpenArrCents > 0 || renewalLabel(it.pipeline.nextRenewalMs, nowMs)) && (
+                      <span className="row gap-2 center text-2xs" style={{ minWidth: 0, flexWrap: "wrap" }}>
+                        {it.pipeline.pipelineOpenArrCents > 0 && (
+                          <span className="inbox-pipe" title="Open pipeline on linked deals">
+                            <span className="mono">{formatArr(it.pipeline.pipelineOpenArrCents)}</span> pipeline
+                          </span>
+                        )}
+                        {renewalLabel(it.pipeline.nextRenewalMs, nowMs) && (
+                          <span className="inbox-renew" title="An account asking renews soon">
+                            {renewalLabel(it.pipeline.nextRenewalMs, nowMs)}
+                          </span>
+                        )}
+                      </span>
+                    )}
                     {it.arrAtStakeCents > 0 && !arrHidden && (
                       <ArrMeter cents={it.arrAtStakeCents} max={maxArrAtStake} reach={it.reachAccounts} />
                     )}

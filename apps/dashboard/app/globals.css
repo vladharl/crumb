@@ -1820,6 +1820,12 @@ details > summary::-webkit-details-marker { display: none; }
 /* The whole field lights as one input on focus: the box wears the focus ring
    and the inner input hands its own over (see :focus-visible up top). */
 .inbox-sort-note { margin: 0; font-size: var(--fs-xs); color: var(--mute); }
+/* The account cell's deal line: open pipeline on linked deals, and a renewal
+   coming up for an account asking. Small tinted tags, so they read as facts
+   about the request, not as more ARR. */
+.inbox-pipe, .inbox-renew { padding: 1px 6px; border-radius: 999px; white-space: nowrap; }
+.inbox-pipe { background: var(--tint-blue); color: var(--ember-deep, #1E44D8); }
+.inbox-renew { background: var(--amber-soft); color: var(--amber-deep); }
 
 /* Horizontal scroll is the floor: columns drop first (below); only the
    narrowest viewports fall back to scrolling the remaining columns. */

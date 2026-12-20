@@ -6,6 +6,7 @@ import { getActiveSession } from "@/lib/server";
 import { getPerms } from "@/lib/permissions-server";
 import { can } from "@/lib/permissions";
 import { maskArrDeep } from "@/lib/arr-mask";
+import { loadThreadPipeline } from "@/lib/pipeline-db";
 import { ticketSuggestionConfigured } from "@/lib/ai/ticket";
 import { isDemo } from "@/lib/demo";
 import { embeddingsConfigured } from "@/lib/ai/embeddings";
@@ -191,6 +192,7 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
     mergedIntoRow,
     mergedCount,
     mergeGroup,
+    pipeline,
     dupSuggestion,
     wsAuthor,
     rows,
@@ -219,6 +221,7 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
       .where(eq(items.mergedIntoId, head.id))
       .then((r) => r[0]?.count ?? 0),
     loadMergeGroup(head.id),
+    loadThreadPipeline(workspace.id, head.id),
     db
       .select({
         candidateShortId: sugItem.shortId,
@@ -532,6 +535,7 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
       // "Find similar" is only meaningful where embeddings exist (Cloud + AI).
       dedupAvailable: embeddingsConfigured() && hasFeature(workspace, "ai"),
     },
+    pipeline: pipeline ? { ...pipeline, nowMs: Date.now() } : null,
   };
 }
 
