@@ -29,7 +29,7 @@ test("Settings takes the sidebar over and Back returns", async ({ page }) => {
   await side.getByRole("link", { name: /^Settings/ }).click();
   await expect(page).toHaveURL(/\/settings$/);
   await expect(side.getByRole("group", { name: "Listen" })).toHaveCount(0);
-  await expect(side.locator(".side-sub-title", { hasText: "Connect" })).toBeVisible();
+  await expect(side.locator(".side-sub-title", { hasText: "Connections" })).toBeVisible();
   await side.getByRole("link", { name: "Integrations" }).click();
   await expect(page).toHaveURL(/\/settings\/integrations$/);
   await side.getByRole("link", { name: "Back to Crumb" }).click();
@@ -81,4 +81,48 @@ test("the selection pill slides to the picked item", async ({ page }) => {
   // Once the slide ends, it sits on Map, sized like it.
   await expect.poll(async () => Math.round((await box(pill)).y)).toBe(Math.round(map.y));
   await expect.poll(async () => Math.round((await box(pill)).height)).toBe(Math.round(map.height));
+});
+
+test("Settings: find a setting, and pages that share an entry", async ({ page }) => {
+  await page.goto("/settings");
+  const side = page.locator("aside.side");
+  const find = side.getByRole("searchbox", { name: "Find a setting" });
+  // Old names still find their page.
+  await find.fill("webhooks");
+  await expect(side.locator(".side-sub-group .side-sub-item")).toHaveText(["Integrations"]);
+  await find.fill("audit");
+  await expect(side.locator(".side-sub-group .side-sub-item")).toHaveText(["Logs"]);
+  await find.press("Enter");
+  await expect(page).toHaveURL(/\/settings\/audit$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Logs");
+  // The Logs entry holds two pages: a dropdown switches between them.
+  await page.getByRole("button", { name: /Logs: show/ }).click();
+  await page.getByRole("option", { name: "Security" }).click();
+  await expect(page).toHaveURL(/\/settings\/security-log$/);
+  await expect(side.getByRole("link", { name: "Logs" })).toHaveAttribute("aria-current", "page");
+  await find.fill("zzzz");
+  await expect(side.getByText("No setting matches")).toBeVisible();
+});
+
+test("the sidebar folds to its icons and remembers it", async ({ page }) => {
+  await page.goto("/insights/dashboards");
+  const app = page.locator(".app");
+  const side = page.locator("aside.side");
+  await side.getByRole("button", { name: "Collapse sidebar" }).click();
+  await expect(app).toHaveAttribute("data-side", "mini");
+  await expect.poll(async () => Math.round((await side.boundingBox())!.width)).toBeLessThan(90);
+  // Dashboards is folded away, so its parent Insights carries the pill.
+  const pill = side.locator(".nav-glide");
+  const insights = side.getByRole("link", { name: "Insights", exact: true });
+  const gap = async (a: typeof pill, b: typeof pill) => Math.round((await a.boundingBox())!.y - (await b.boundingBox())!.y);
+  await expect.poll(() => gap(pill, insights)).toBe(0);
+  // The pill still slides when folded.
+  await side.getByRole("link", { name: "Accounts" }).click();
+  await expect(page).toHaveURL(/\/accounts$/);
+  await expect.poll(() => gap(pill, side.getByRole("link", { name: "Accounts" }))).toBe(0);
+  // Remembered on the next load.
+  await page.reload();
+  await expect(app).toHaveAttribute("data-side", "mini");
+  await side.getByRole("button", { name: "Expand sidebar" }).click();
+  await expect(app).not.toHaveAttribute("data-side", "mini");
 });

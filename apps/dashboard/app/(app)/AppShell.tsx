@@ -92,16 +92,16 @@ const ACTIONS: CommandItem[] = [
 const SETTINGS_ITEMS: CommandItem[] = [
   { label: "Needs you", href: "/needs-you", keywords: "notifications bell activity mentions replies todo" },
   { label: "Settings → General", href: "/settings", keywords: "overview workspace setup checklist status" },
-  { label: "Settings → Install widget", href: "/settings/install", keywords: "embed snippet" },
-  { label: "Settings → Branding", href: "/settings/branding", keywords: "widget theme" },
+  { label: "Settings → Widget", href: "/settings/install", keywords: "embed snippet" },
+  { label: "Settings → Widget look and feel", href: "/settings/branding", keywords: "widget theme branding colors" },
   { label: "Settings → Integrations", href: "/settings/integrations", keywords: "slack github jira linear salesforce hubspot" },
   { label: "Settings → Webhooks", href: "/settings/webhooks", keywords: "api events" },
   { label: "Settings → API keys", href: "/settings/api-keys", keywords: "mcp token claude cursor" },
   { label: "Settings → Team & roles", href: "/settings/team", keywords: "members invite roles" },
-  { label: "Settings → Account mapping", href: "/settings/account-mapping", keywords: "crm" },
+  { label: "Settings → Account matching", href: "/settings/account-mapping", keywords: "crm mapping" },
   { label: "Settings → Product lines", href: "/settings/product-lines", keywords: "portfolio products lines themes" },
-  { label: "Settings → Workflow", href: "/settings/workflow", keywords: "routing rules queues sla reply target decision log" },
-  { label: "Settings → Audit log", href: "/settings/audit", keywords: "history activity" },
+  { label: "Settings → Routing", href: "/settings/workflow", keywords: "workflow routing rules queues sla reply target decision log" },
+  { label: "Settings → Logs", href: "/settings/audit", keywords: "audit history activity security" },
   ...(process.env.NEXT_PUBLIC_CRUMB_EDITION === "cloud"
     ? [{ label: "Settings → Billing", href: "/settings/billing", keywords: "plan subscription invoice upgrade" }]
     : []),
@@ -137,9 +137,16 @@ function greetTheConsole() {
 // Tabs the phone bar shows; the rest wait under More.
 const BAR_IDS = new Set(["inbox", "initiatives", "insights"]);
 
-export function AppShell({ user, showAsk = false, portalHref = null, tourDone = true, supportEnabled = false, demo = false, needs = [], children }: { user: ShellUser; showAsk?: boolean; portalHref?: string | null; tourDone?: boolean; supportEnabled?: boolean; demo?: boolean; needs?: NeedsItem[]; children: ReactNode }) {
+export function AppShell({ user, showAsk = false, portalHref = null, tourDone = true, supportEnabled = false, demo = false, needs = [], sideMini = false, children }: { user: ShellUser; showAsk?: boolean; portalHref?: string | null; tourDone?: boolean; supportEnabled?: boolean; demo?: boolean; needs?: NeedsItem[]; sideMini?: boolean; children: ReactNode }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  // Wide screens: the sidebar folds to its icons. Settings always opens wide,
+  // since its sections have no icons.
+  const [mini, setMini] = useState(sideMini);
+  const toggleMini = () => setMini(m => {
+    document.cookie = `crumb_side=${m ? "full" : "mini"}; path=/; max-age=31536000; samesite=lax`;
+    return !m;
+  });
   const burgerRef = useRef<HTMLButtonElement>(null);
 
   // Greet anyone who opens the console — once, on first mount.
@@ -191,18 +198,25 @@ export function AppShell({ user, showAsk = false, portalHref = null, tourDone = 
     <CommandProvider groups={paletteGroups}>
     <HelpProvider supportEnabled={supportEnabled} userEmail={user.email}>
     <NeedsYouProvider initial={needs}>
-    <div className="app">
+    <div className="app" data-side={mini && !onSettings ? "mini" : undefined}>
       <SkipLink />
 
       {/* Wide screens: one sidebar. Settings opens into its sections. */}
       <aside className="side" aria-label="App">
-        <Link href="/inbox" className="side-brand">
-          <BrandMark width={24} height={24} />
-          <span className="side-brand-text">
-            <span className="topbar-name">Crumb</span>
-            <span className="side-ws">{user.workspaceName}</span>
-          </span>
-        </Link>
+        <div className="side-head">
+          <Link href="/inbox" className="side-brand">
+            <BrandMark width={24} height={24} />
+            <span className="side-brand-text">
+              <span className="topbar-name">Crumb</span>
+              <span className="side-ws">{user.workspaceName}</span>
+            </span>
+          </Link>
+          {!onSettings && (
+            <button type="button" className="side-fold" onClick={toggleMini} aria-expanded={!mini} aria-label={mini ? "Expand sidebar" : "Collapse sidebar"} title={mini ? "Expand sidebar" : "Collapse sidebar"}>
+              <Ic.chevR className="ic" />
+            </button>
+          )}
+        </div>
         <CommandButton />
         {onSettings ? (
           // In Settings the sidebar lists its sections, with one way back.
@@ -216,8 +230,8 @@ export function AppShell({ user, showAsk = false, portalHref = null, tourDone = 
           </nav>
         ) : (
           <nav className="side-nav" aria-label="Sections">
-            <NavGlide watch={pathname} />
-            <Link href="/needs-you" className="side-item needs" data-tour="notifs" {...current(onNeeds)}>
+            <NavGlide watch={`${pathname}|${mini}`} />
+            <Link href="/needs-you" className="side-item needs" data-tour="notifs" title={mini ? "Needs you" : undefined} {...current(onNeeds)}>
               <Ic.check className="ic" />
               <span>Needs you</span>
               <NeedsCount strong />
@@ -226,10 +240,10 @@ export function AppShell({ user, showAsk = false, portalHref = null, tourDone = 
               <div key={g.title} className="side-group" role="group" aria-label={g.title}>
                 <span className="side-group-title" aria-hidden="true">{g.title}</span>
                 {g.links.map(n => (
-                  <div key={n.id} className="side-group-links">
-                    <NavItem n={n} className="side-item" on={n === active} />
+                  <div key={n.id} className="side-group-links" data-glide-parent="">
+                    <NavItem n={n} className="side-item" on={n === active} tip={mini} />
                     {n.subs && (
-                      <div className="side-sub">
+                      <div className="side-sub" data-folded={mini ? "" : undefined} {...inert(mini)}>
                         {n.subs.map(sub => (
                           <Link key={sub.href} href={sub.href} className="side-sub-item" {...current(sub === activeSub)}>{sub.label}</Link>
                         ))}
@@ -240,7 +254,7 @@ export function AppShell({ user, showAsk = false, portalHref = null, tourDone = 
               </div>
             ))}
             <div className="side-rule" />
-            <Link href="/settings" className="side-item" data-tour="settings">
+            <Link href="/settings" className="side-item" data-tour="settings" title={mini ? "Settings" : undefined}>
               <Ic.settings className="ic" />
               <span>Settings</span>
               <NeedsCount section="settings" />
@@ -345,7 +359,7 @@ export function AppShell({ user, showAsk = false, portalHref = null, tourDone = 
 }
 
 // One destination: a link in the app, or a public page in a new tab.
-function NavItem({ n, className, on, onClick, tour = true }: { n: NavLink; className: string; on: boolean; onClick?: () => void; tour?: boolean }) {
+function NavItem({ n, className, on, onClick, tour = true, tip = false }: { n: NavLink; className: string; on: boolean; onClick?: () => void; tour?: boolean; tip?: boolean }) {
   const Icon = n.icon;
   const inner = (
     <>
@@ -357,13 +371,13 @@ function NavItem({ n, className, on, onClick, tour = true }: { n: NavLink; class
   );
   if (n.external) {
     return (
-      <a href={n.href} target="_blank" rel="noopener noreferrer" className={className} onClick={onClick} aria-label={`${n.label} (opens in a new tab)`}>
+      <a href={n.href} target="_blank" rel="noopener noreferrer" className={className} onClick={onClick} aria-label={`${n.label} (opens in a new tab)`} title={tip ? n.label : undefined}>
         {inner}
       </a>
     );
   }
   return (
-    <Link href={n.href} className={className} data-tour={tour ? n.id : undefined} aria-current={on ? "page" : undefined} onClick={onClick}>
+    <Link href={n.href} className={className} data-tour={tour ? n.id : undefined} aria-current={on ? "page" : undefined} onClick={onClick} title={tip ? n.label : undefined}>
       {inner}
     </Link>
   );

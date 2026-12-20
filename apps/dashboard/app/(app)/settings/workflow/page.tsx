@@ -6,7 +6,7 @@ import { decisionLogOn } from "@/lib/workflow";
 import { WorkflowPanel } from "./WorkflowPanel";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Workflow · Settings" };
+export const metadata = { title: "Routing · Settings" };
 
 const MAX_DEPTH = 8;
 

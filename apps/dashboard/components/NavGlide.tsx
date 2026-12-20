@@ -23,6 +23,10 @@ export function NavGlide({ inner, watch }: { inner?: string; watch: unknown }) {
     let el = target
       ?? host.querySelector<HTMLElement>('[aria-expanded="true"]')
       ?? host.querySelector<HTMLElement>('[aria-current="page"]');
+    // A hidden sub-page (the folded sidebar) lights its parent instead.
+    if (el && (el.getClientRects().length === 0 || el.closest("[data-folded]"))) {
+      el = el.closest<HTMLElement>("[data-glide-parent]")?.querySelector<HTMLElement>(":scope > a") ?? el;
+    }
     if (el && inner) el = el.querySelector<HTMLElement>(inner) ?? el;
     if (!el || el.getClientRects().length === 0) {
       delete host.dataset.glide;
