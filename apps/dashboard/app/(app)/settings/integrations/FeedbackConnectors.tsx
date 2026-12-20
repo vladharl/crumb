@@ -135,7 +135,7 @@ export function FeedbackConnectors({
   const byProvider = new Map(connections.map((c) => [c.provider, c]));
   const shown = paused ? PROVIDERS.filter((p) => byProvider.has(p.id)) : PROVIDERS;
   return (
-    <Card>
+    <Card id="feedback-sources">
       <CardHead
         title="Feedback sources (Autopilot)"
         after={<Pill>{paused ? "Paused" : connections.length ? `${connections.length} connected` : "None connected"}</Pill>}

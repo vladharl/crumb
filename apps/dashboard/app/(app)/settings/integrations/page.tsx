@@ -16,6 +16,7 @@ import { jiraConfigured, statusSyncReady as jiraStatusSyncReady } from "@/lib/in
 import { githubConfigured } from "@/lib/integrations/github";
 import { readGithubIngest } from "@/lib/integrations/github-ingest-config";
 import { GithubIngestCard } from "./GithubIngestCard";
+import { StatusPicker, type IntegrationShow } from "./StatusPicker";
 import { IntegrationTiles, type Tile, type TileApp } from "./IntegrationTiles";
 import { discordConfigured } from "@/lib/integrations/discord";
 import { readDiscord } from "@/lib/integrations/discord-config";
@@ -194,7 +195,7 @@ function Banner({ kind, text }: { kind: "ok" | "err"; text: string }) {
 export default async function IntegrationsPage({
   searchParams,
 }: {
-  searchParams: { slack?: string; linear?: string; jira?: string; github?: string; hubspot?: string; salesforce?: string; discord?: string };
+  searchParams: { slack?: string; linear?: string; jira?: string; github?: string; hubspot?: string; salesforce?: string; discord?: string; show?: string };
 }) {
   const { workspace: ws, user } = await getActiveSession();
   const cloud = isCloud();
@@ -312,13 +313,70 @@ export default async function IntegrationsPage({
     ] },
   ];
 
+  // Show: one dropdown filters the page by state. Hiding is plain CSS on
+  // ids, so the cards render as usual and keep their own state.
+  const show: IntegrationShow = (["on", "fix", "off"] as const).find((v) => v === searchParams.show) ?? "all";
+  const cardState: Record<string, TileApp["state"]> = {
+    slack: state(slackInstalled, "slack"),
+    discord: state(discordInstalled, "discord"),
+    "github-community": state(readGithubIngest(ws.githubIngest).repos.length > 0, "github"),
+    zendesk: state(feedbackOn.has("zendesk")),
+    freshdesk: state(feedbackOn.has("freshdesk")),
+    freshchat: state(feedbackOn.has("freshchat")),
+    intercom: state(feedbackOn.has("intercom")),
+    gong: state(feedbackOn.has("gong")),
+    linear: state(linearInstalled, "linear"),
+    jira: state(jiraInstalled, "jira"),
+    github: state(githubInstalled, "github"),
+    salesforce: state(salesforceInstalled, "salesforce"),
+    hubspot: state(hubspotInstalled, "hubspot"),
+    stripe: state(!!stripe),
+    teams: state(teamsConnected),
+  };
+  // Cards that render only in some setups count only when they are there.
+  if (isAdmin && integrationsEntitled && (linearInstalled || (jiraInstalled && !!ws.jiraCloudId))) cardState["two-way-sync"] = "on";
+  if (!(githubInstalled && isAdmin && integrationsEntitled)) delete cardState["github-community"];
+  const feedbackIds = ["zendesk", "freshdesk", "freshchat", "intercom", "gong"];
+  const groupIds: Record<string, string[]> = {
+    "grp-capture": ["slack", "discord", "github-community", "feedback-sources", "session-record"],
+    "grp-ship": ["linear", "jira", "two-way-sync", "github"],
+    "grp-revenue": ["salesforce", "hubspot", "stripe"],
+    "grp-alerts": ["teams"],
+  };
+  const keep = (id: string) =>
+    id === "feedback-sources"
+      ? (integrationsEntitled || feedbackConnections.length > 0) && feedbackIds.some((f) => cardState[f] === show)
+      : cardState[id] === show;
+  const hidden = show === "all" ? [] : [
+    ...Object.keys(cardState).filter((id) => cardState[id] !== show),
+    ...["session-record", "feedback-sources"].filter((id) => !keep(id)),
+    ...Object.keys(groupIds).filter((g) => !groupIds[g].some(keep)),
+  ];
+  const tileApps = tiles.flatMap((t) => t.apps).filter((a) => a.state !== "link");
+  const counts: Record<IntegrationShow, number> = {
+    all: tileApps.length,
+    on: tileApps.filter((a) => a.state === "on").length,
+    fix: tileApps.filter((a) => a.state === "fix").length,
+    off: tileApps.filter((a) => a.state === "off").length,
+  };
+  const shownTiles = show === "all" ? tiles : tiles
+    .map((t) => ({ ...t, apps: t.apps.filter((a) => a.state === show) }))
+    .filter((t) => t.apps.length > 0);
+
   return (
     <>
       {integrationsPlanLocked && <UpgradeNotice feature="integrations" isAdmin={isAdmin} />}
+      {hidden.length > 0 && <style>{`${hidden.map((id) => `#${id}`).join(", ")} { display: none !important; }`}</style>}
 
-      <IntegrationTiles tiles={tiles} />
+      <div className="int-show">
+        <StatusPicker show={show} counts={counts} />
+      </div>
 
-      <section className="int-group" aria-labelledby="g-capture">
+      {shownTiles.length > 0
+        ? <IntegrationTiles tiles={shownTiles} />
+        : <p className="text-sm note">Nothing here.</p>}
+
+      <section id="grp-capture" className="int-group" aria-labelledby="g-capture">
         <h2 id="g-capture" className="int-group-title">Capture</h2>
       {/* ─── Slack (your team's alerts, /crumb, @mention sizing) ─ */}
       <Card id="slack">
@@ -446,7 +504,7 @@ export default async function IntegrationsPage({
       </Card>
       </section>
 
-      <section className="int-group" aria-labelledby="g-ship">
+      <section id="grp-ship" className="int-group" aria-labelledby="g-ship">
         <h2 id="g-ship" className="int-group-title">Ship</h2>
       {/* ─── Linear ─────────────────────────────────────────── */}
       <Card id="linear">
@@ -597,7 +655,7 @@ export default async function IntegrationsPage({
       </Card>
       {/* ─── Two-way sync (Crumb → Linear / Jira) ────────────── */}
       {isAdmin && integrationsEntitled && (linearInstalled || (jiraInstalled && !!ws.jiraCloudId)) && (
-        <TwoWaySync linear={linearInstalled} jira={jiraInstalled && !!ws.jiraCloudId} config={resolveSyncConfig(ws.ticketSync)} />
+        <div id="two-way-sync"><TwoWaySync linear={linearInstalled} jira={jiraInstalled && !!ws.jiraCloudId} config={resolveSyncConfig(ws.ticketSync)} /></div>
       )}
       {/* ─── GitHub ─────────────────────────────────────────── */}
       <Card id="github">
@@ -651,7 +709,7 @@ export default async function IntegrationsPage({
       </Card>
       </section>
 
-      <section className="int-group" aria-labelledby="g-revenue">
+      <section id="grp-revenue" className="int-group" aria-labelledby="g-revenue">
         <h2 id="g-revenue" className="int-group-title">Revenue</h2>
       {/* ─── Salesforce (CRM: accounts + ARR) ───────────────── */}
       <Card id="salesforce">
@@ -799,7 +857,7 @@ export default async function IntegrationsPage({
       </Card>
       </section>
 
-      <section className="int-group" aria-labelledby="g-alerts">
+      <section id="grp-alerts" className="int-group" aria-labelledby="g-alerts">
         <h2 id="g-alerts" className="int-group-title">Alerts</h2>
       {/* ─── MS Teams (channel notifications) ───────────────── */}
       <Card id="teams">

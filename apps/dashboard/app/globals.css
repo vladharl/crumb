@@ -3520,3 +3520,5 @@ html:has(.sheet-scrim, .cmdk-scrim, .mobile-nav.open) { overflow: hidden; }
     .inbox-col-id, .inbox-col-type, .inbox-col-asg { display: none; }
   }
 }
+.int-show { display: flex; justify-content: flex-end; margin: -8px 0 12px; }
+@media (max-width: 1024px) { .int-show { justify-content: flex-start; margin-top: 0; } }

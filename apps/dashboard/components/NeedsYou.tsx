@@ -11,7 +11,7 @@ import type { NeedsItem, NeedsSection } from "@/lib/needs-you";
 // the /needs-you page all read from here, so they always agree.
 
 const LATER_KEY = "crumb.needs.later";
-const LATER_MS = 24 * 60 * 60 * 1000;
+const LATER_MS = 7 * 24 * 60 * 60 * 1000; // Later hides an item for a week
 
 type Ctx = {
   items: NeedsItem[];
