@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { cookies } from "next/headers";
 import { requireSession } from "@/lib/auth";
 import { isCloud } from "@/lib/tier";
 import { supportContactEnabled } from "@/lib/email";
@@ -31,6 +32,9 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       tourDone={user.guideCompletedAt != null || isDemo(workspace)}
       supportEnabled={supportContactEnabled()}
       needs={needs}
+      // The wide sidebar remembers being collapsed (a cookie, so the first
+      // paint is already right).
+      sideMini={cookies().get("crumb_side")?.value === "mini"}
     >
       {children}
     </AppShell>

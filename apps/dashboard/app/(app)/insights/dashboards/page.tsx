@@ -16,7 +16,7 @@ export default async function Dashboards({ searchParams }: { searchParams?: Reco
   const { workspace, user } = await getActiveSession();
   const hideArr = !can(await getPerms(), "arr.view");
   const canManage = user.role === "admin" || user.role === "pm";
-  const [list, opts] = await Promise.all([listDashboards(workspace.id, user.id), editorOptions(workspace.id, user.id)]);
+  const [list, opts] = await Promise.all([listDashboards(workspace.id, user.id), editorOptions(workspace.id, user.id, canManage ? workspace : null)]);
   // From Insights' More menu: start from the filter on screen.
   const from = typeof searchParams?.from === "string" ? searchParams.from.slice(0, 2000) : null;
   return (
@@ -24,7 +24,7 @@ export default async function Dashboards({ searchParams }: { searchParams?: Reco
       <PageHead crumb={<Link href="/insights">Insights</Link>} title="Dashboards" />
       <div className={s.reqHead}>
         <NewDashboard open={from !== null} initial={null} startQuery={from}
-          filters={opts.filters} members={opts.members} me={user.id} canManage={canManage} hideArr={hideArr} />
+          filters={opts.filters} members={opts.members} channels={opts.channels} me={user.id} canManage={canManage} hideArr={hideArr} />
       </div>
       <Card>
         {list.length === 0 ? (

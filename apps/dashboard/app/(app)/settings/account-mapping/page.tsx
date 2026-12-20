@@ -7,7 +7,7 @@ import { getPerms } from "@/lib/permissions-server";
 import { AccountMappingPanel, type AccountView } from "./AccountMappingPanel";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Account mapping · Settings" };
+export const metadata = { title: "Account matching · Settings" };
 
 export default async function AccountMappingPage() {
   const { workspace: ws, user } = await getActiveSession();

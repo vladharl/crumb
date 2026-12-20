@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Btn, Dropdown, Switch } from "@crumb/ui";
 import type { DashboardSchedule } from "@crumb/db";
@@ -14,7 +15,7 @@ type Opt = { value: string; label: string };
 export type EditorDashboard = { id: string; name: string; query: string; cards: string[]; shared: boolean; schedule: DashboardSchedule };
 
 const RANGE_OPTS: Opt[] = RANGES.map(r => ({ value: r.key, label: r.label }));
-const FREQ: Opt[] = [{ value: "off", label: "Don't email" }, { value: "daily", label: "Every day" }, { value: "weekly", label: "Every week" }];
+const FREQ: Opt[] = [{ value: "off", label: "Don't send" }, { value: "daily", label: "Every day" }, { value: "weekly", label: "Every week" }];
 const DAYS: Opt[] = WEEKDAYS.map((d, i) => ({ value: String(i), label: d }));
 const HOURS: Opt[] = Array.from({ length: 24 }, (_, h) => ({ value: String(h), label: hourLabel(h) }));
 
@@ -25,13 +26,15 @@ function stripRange(q: string): string {
   return p.toString();
 }
 
-export function DashboardEditor({ initial, startQuery, filters, members, me, canManage, hideArr, onDone }: {
+export function DashboardEditor({ initial, startQuery, filters, members, channels = null, me, canManage, hideArr, onDone }: {
   initial: EditorDashboard | null;
   /** A new dashboard's filter, from the Insights page. */
   startQuery?: string | null;
   /** value = an Insights query without range; the first is "Whole workspace" (""). */
   filters: Opt[];
   members: Opt[];
+  /** Slack channels the bot is in; null when Slack isn't connected or the viewer can't post. */
+  channels?: Opt[] | null;
   me: string;
   canManage: boolean;
   hideArr: boolean;
@@ -51,6 +54,9 @@ export function DashboardEditor({ initial, startQuery, filters, members, me, can
   const [weekday, setWeekday] = useState(String(s?.weekday ?? 1));
   const [hour, setHour] = useState(String(s?.hour ?? 9));
   const [recipients, setRecipients] = useState<string[]>(s?.recipients ?? [me]);
+  const [slack, setSlack] = useState<string>(s?.slack?.id ?? "");
+  const slackOpts: Opt[] = channels ? [{ value: "", label: "No channel" }, ...channels, ...(s?.slack && !channels.some(c => c.value === s.slack!.id) ? [{ value: s.slack.id, label: `#${s.slack.name}` }] : [])] : [];
+  const slackPick = slack ? { id: slack, name: (slackOpts.find(o => o.value === slack)?.label ?? slack).replace(/^#/, "") } : null;
 
   const avail = CARDS.filter(c => !(hideArr && c.arr));
   const addable = avail.filter(c => !cards.includes(c.key)).map(c => ({ value: c.key, label: c.label }));
@@ -67,6 +73,7 @@ export function DashboardEditor({ initial, startQuery, filters, members, me, can
         schedule: {
           freq: freq as DashboardSchedule["freq"], weekday: Number(weekday), hour: Number(hour),
           tz: Intl.DateTimeFormat().resolvedOptions().timeZone, recipients: canManage ? recipients : [me],
+          slack: canManage ? slackPick : (s?.slack ?? null),
         },
       });
       if (!r.ok) { toast.show({ message: r.error, tone: "error" }); return; }
@@ -101,7 +108,7 @@ export function DashboardEditor({ initial, startQuery, filters, members, me, can
             </div>
           )}
         </div>
-        <span className="eyebrow wf-span">Email</span>
+        <span className="eyebrow wf-span">Send</span>
         <label className="text-xs muted">Send</label>
         <Dropdown ariaLabel="Send" value={freq} options={FREQ} onChange={setFreq} />
         {freq === "weekly" && <><label className="text-xs muted">Day</label><Dropdown ariaLabel="Day" value={weekday} options={DAYS} onChange={setWeekday} /></>}
@@ -111,11 +118,21 @@ export function DashboardEditor({ initial, startQuery, filters, members, me, can
             <MultiPick ariaLabel="Send to" none="Pick people" options={members} value={recipients} onChange={setRecipients} /></>
         )}
         {freq !== "off" && !canManage && <><label className="text-xs muted">To</label><span className="text-sm">You</span></>}
+        {freq !== "off" && canManage && !channels && (
+          <><label className="text-xs muted">Slack</label><Link href="/settings/integrations" className="text-sm">Connect Slack to post to a channel</Link></>
+        )}
+        {freq !== "off" && canManage && channels && (
+          <><label className="text-xs muted">Slack</label>
+            <div className="col gap-1">
+              <Dropdown ariaLabel="Slack channel" value={slack} options={slackOpts} onChange={setSlack} searchable={slackOpts.length > 8} />
+              <span className="text-2xs muted">{channels.length ? "Posted without ARR." : "Invite @Crumb to a channel to post there."}</span>
+            </div></>
+        )}
         {canManage && <div className="wf-span row gap-2" style={{ alignItems: "center" }}><Switch on={shared} label="Share with the team" onClick={() => setShared(v => !v)} disabled={busy} /><span className="text-sm">Share with the team</span></div>}
       </div>
       <div className="row gap-2" style={{ justifyContent: "flex-end" }}>
         {onDone && <Btn sm onClick={onDone} disabled={busy}>Cancel</Btn>}
-        <Btn sm variant="primary" disabled={busy || !name.trim() || !cards.length || (freq !== "off" && canManage && !recipients.length)} onClick={save}>{initial ? "Save" : "Create dashboard"}</Btn>
+        <Btn sm variant="primary" disabled={busy || !name.trim() || !cards.length || (freq !== "off" && canManage && !recipients.length && !slack)} onClick={save}>{initial ? "Save" : "Create dashboard"}</Btn>
       </div>
     </div>
   );

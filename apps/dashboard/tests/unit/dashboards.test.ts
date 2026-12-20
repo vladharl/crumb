@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanCards, cleanSchedule, isDue, localParts, scheduleText } from "@/lib/dashboards";
+import { cleanCards, cleanSchedule, cleanSlack, isDue, localParts, scheduleText } from "@/lib/dashboards";
 
 const A = "11111111-1111-1111-1111-111111111111";
 const B = "22222222-2222-2222-2222-222222222222";
@@ -44,5 +44,18 @@ describe("describeQuery", () => {
     expect(describeQuery("")).toBe("All requests");
     expect(describeQuery("type=bug&tier=enterprise&t=6m")).toBe("Bugs from enterprise accounts");
     expect(describeQuery("account=11111111-1111-1111-1111-111111111111")).toBeNull();
+  });
+});
+
+describe("dashboards in Slack", () => {
+  const A = "11111111-1111-1111-1111-111111111111";
+  it("keeps a channel-only schedule and shows it", () => {
+    const s = cleanSchedule({ freq: "weekly", weekday: 1, hour: 9, tz: "UTC", recipients: [], slack: { id: "C0123ABCD", name: "#product" } }, new Set([A]));
+    expect(s).toMatchObject({ freq: "weekly", slack: { id: "C0123ABCD", name: "product" } });
+    expect(scheduleText(s)).toBe("Weekly, Monday 9 AM UTC · #product");
+    expect(isDue(s, null, new Date("2027-01-04T10:00:00Z"))).toBe(true);
+    // A channel id that isn't one turns the schedule off.
+    expect(cleanSchedule({ freq: "daily", slack: { id: "#general", name: "general" } }, new Set([A]))).toEqual({ freq: "off" });
+    expect(cleanSlack({ id: "G12345678", name: "" })).toEqual({ id: "G12345678", name: "G12345678" });
   });
 });

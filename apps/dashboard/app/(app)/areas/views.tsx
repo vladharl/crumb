@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { Card, Pill } from "@crumb/ui";
 import { formatArr } from "@/lib/priority";
@@ -38,7 +39,7 @@ export function tone(a: Area): "gap" | "partial" | "covered" | "quiet" {
 
 // ─── Shared: the picked area's detail ──────────────────────────
 /** owners: the teammates to pick from, when the viewer may set the owner. */
-export function AreaDetail({ area: a, close, filtered, owners }: { area: Area; close: string; filtered?: boolean; owners?: Array<{ id: string; name: string }> }) {
+export function AreaDetail({ area: a, close, filtered, owners, summary }: { area: Area; close: string; filtered?: boolean; owners?: Array<{ id: string; name: string }>; summary?: ReactNode }) {
   return (
     <Card className={s.detail}>
       <div className="card-body col gap-4">
@@ -56,6 +57,7 @@ export function AreaDetail({ area: a, close, filtered, owners }: { area: Area; c
           <div><dt>Planned</dt><dd>{pct(a.coverage)}</dd></div>
           <div><dt>Shipped 90d</dt><dd>{a.shipped90}</dd></div>
         </dl>
+        {summary}
         {a.initiatives.length > 0 && (
           <section className="col gap-2">
             <h3 className="eyebrow">Roadmap</h3>

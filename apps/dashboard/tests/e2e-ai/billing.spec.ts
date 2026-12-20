@@ -24,8 +24,10 @@ test.afterAll(() => {
 const planCard = (page: Page, name: "Team" | "Growth") =>
   page.locator(".card.col", { has: page.locator(".serif.text-md", { hasText: new RegExp(`^${name}$`) }) });
 const picked = (card: Locator) => card.evaluate((el) => (el as HTMLElement).style.borderColor === "var(--accent)");
-const interval = (page: Page, label: "Monthly" | "Annual") =>
-  page.getByRole("group", { name: "Billing interval" }).getByRole("button", { name: label });
+// The interval is a dropdown; its button is named "Billing interval: <picked>".
+const intervalMenu = (page: Page) => page.getByRole("button", { name: /^Billing interval/ });
+const expectInterval = (page: Page, label: "Monthly" | "Annual") =>
+  expect(intervalMenu(page)).toHaveAccessibleName(`Billing interval: ${label}`);
 
 test("a plan link preselects its plan and interval, at the list prices", async ({ page }) => {
   await page.goto("/settings/billing?plan=team&interval=month");
@@ -35,8 +37,7 @@ test("a plan link preselects its plan and interval, at the list prices", async (
 
   const team = planCard(page, "Team");
   const growth = planCard(page, "Growth");
-  await expect(interval(page, "Monthly")).toHaveAttribute("aria-pressed", "true");
-  await expect(interval(page, "Annual")).toHaveAttribute("aria-pressed", "false");
+  await expectInterval(page, "Monthly");
   expect(await picked(team)).toBe(true);
   expect(await picked(growth)).toBe(false);
 
@@ -46,7 +47,8 @@ test("a plan link preselects its plan and interval, at the list prices", async (
   await expect(growth).toContainText("$49/mo");
   await expect(page.getByText("Save 20% with annual billing")).toBeVisible();
 
-  await interval(page, "Annual").click();
+  await intervalMenu(page).click();
+  await page.getByRole("option", { name: "Annual" }).click();
   await expect(team).toContainText("$19/mo");
   await expect(team).toContainText("Billed $228 a year, saving $60.");
   await expect(growth).toContainText("$39/mo");
@@ -57,7 +59,7 @@ test("a canceled Checkout says so and keeps the pick", async ({ page }) => {
   // The cancel_url createCheckoutSession hands Stripe.
   await page.goto("/settings/billing?stripe=cancel&plan=growth&interval=year");
   await expect(page.getByRole("status")).toHaveText("Checkout canceled. You weren't charged.");
-  await expect(interval(page, "Annual")).toHaveAttribute("aria-pressed", "true");
+  await expectInterval(page, "Annual");
   expect(await picked(planCard(page, "Growth"))).toBe(true);
   expect(await picked(planCard(page, "Team"))).toBe(false);
 });
