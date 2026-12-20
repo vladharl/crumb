@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Dropdown, Ic } from "@crumb/ui";
 import { SortFilter, type SortFilterGroup } from "../inbox/SortFilter";
 import { useToast } from "@/components/toast";
+import { NOT_SET } from "@/lib/account-filters";
 import {
   parseScope, scopeQuery, insightsHref, rangeLabel, RANGE_OPTIONS, TIERS, TYPES, sourceLabel, SECTIONS, type Scope, type ScopePatch,
 } from "@/lib/insights/scope";
@@ -20,6 +21,8 @@ export type FilterOptions = {
   initiatives: Array<{ id: string; name: string }>;
   areas: Array<{ id: string; name: string }>;
   sources: string[];
+  /** Pick-one and pick-several custom fields, on accounts or requests. */
+  fields: Array<{ id: string; label: string; options: string[] }>;
 };
 export type SavedView = { id: string; name: string; query: string; shared: boolean; mine: boolean };
 
@@ -65,6 +68,15 @@ export function Toolbar({ query, options, views, canManage, isAdmin, resultCount
       key: "area", label: "Product area", value: scope.area ?? ANY, any: ANY, searchable: options.areas.length > 8, onChange: set("area"),
       options: [{ value: ANY, label: "Any area" }, ...options.areas.map(a => ({ value: a.id, label: a.name }))],
     }] : []),
+    ...options.fields.map(f => ({
+      key: `cf.${f.id}`, label: f.label, value: scope.fields[f.id] ?? ANY, any: ANY, searchable: f.options.length > 8,
+      onChange: (v: string) => {
+        const fields = { ...scope.fields };
+        if (v) fields[f.id] = v; else delete fields[f.id];
+        go({ fields });
+      },
+      options: [{ value: ANY, label: `Any ${f.label.toLowerCase()}` }, ...f.options.map(o => ({ value: o, label: o })), { value: NOT_SET, label: "Not set" }],
+    })),
     {
       key: "cmp", label: "Compare with", value: scope.cmp ?? ANY, any: ANY, onChange: set("cmp"),
       options: [
@@ -77,7 +89,7 @@ export function Toolbar({ query, options, views, canManage, isAdmin, resultCount
   ];
 
   const reset = () => start(() => router.push(insightsHref(scope, {
-    account: null, tier: null, type: null, source: null, tag: null, assignee: null, initiative: null, area: null, cmp: null, rank: "arr",
+    account: null, tier: null, type: null, source: null, tag: null, assignee: null, initiative: null, area: null, cmp: null, rank: "arr", fields: {},
   }), { scroll: false }));
 
   // The range: presets, or "Custom range" with two dates.

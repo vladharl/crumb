@@ -2,6 +2,7 @@ import "server-only";
 import { sql, type SQL } from "drizzle-orm";
 import { loopOpenSql } from "@/lib/loop-sql";
 import type { Scope } from "./scope";
+import { accountFiltersSql } from "@/lib/account-filters-sql";
 
 // SQL fragments for an Insights scope. Every query aliases items as `i`.
 // `filtersSql` narrows by everything but the date range (snapshot metrics such
@@ -28,6 +29,8 @@ export function filtersSql(ws: string, s: Scope, meId: string): SQL {
   if (s.initiative === "none") parts.push(sql`i.initiative_id is null`);
   else if (s.initiative) parts.push(sql`i.initiative_id = ${s.initiative}::uuid`);
   if (s.area) parts.push(sql`i.product_area_id in (select pa.id from product_areas pa where pa.id = ${s.area}::uuid or pa.parent_id = ${s.area}::uuid)`);
+  for (const f of accountFiltersSql({ arr: null, fields: s.fields }, sql`0`,
+    sql`((select a.custom_values from accounts a where a.id = i.account_id) || i.custom_values)`)) parts.push(f);
   return sql.join(parts, sql` and `);
 }
 

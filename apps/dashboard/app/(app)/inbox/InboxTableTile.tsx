@@ -1,3 +1,5 @@
+import { listFields } from "@/lib/custom-fields-db";
+import { filterable } from "@/lib/account-filters";
 import {
   db, items, accounts, accountUsers, workspaceUsers, initiatives, initiativeSuggestions, inboundCaptures, inboxViews,
 } from "@crumb/db";
@@ -133,6 +135,9 @@ export async function loadItems(workspaceId: string): Promise<InboxRow[]> {
       createdAt: items.createdAt,
       accountId: items.accountId,
       accountName: accounts.name,
+      accountArrCents: accounts.arrCents,
+      accountFields: accounts.customValues,
+      itemFields: items.customValues,
       arrAtStake,
       reachAccounts,
       submitterName: accountUsers.name,
@@ -201,6 +206,9 @@ export async function loadItems(workspaceId: string): Promise<InboxRow[]> {
     createdAtIso: r.createdAt.toISOString(),
     accountId: r.accountId,
     accountName: r.accountName,
+    accountArrCents: Number(r.accountArrCents),
+    accountFields: r.accountFields ?? {},
+    itemFields: r.itemFields ?? {},
     arrAtStakeCents: Number(r.arrAtStake),
     reachAccounts: r.reachAccounts,
     submitterName: r.submitterName,
@@ -315,7 +323,7 @@ async function loadAssignees(workspaceId: string): Promise<Assignee[]> {
 
 export async function InboxTableTile() {
   const { workspace, user: me } = await getActiveSession();
-  const [rows, assignees, initiativeOptions, captureData, samples, aiUsage, views] = await Promise.all([
+  const [rows, assignees, initiativeOptions, captureData, samples, aiUsage, views, accountFieldDefs, itemFieldDefs] = await Promise.all([
     loadItems(workspace.id),
     loadAssignees(workspace.id),
     loadInitiativeOptions(workspace.id),
@@ -323,6 +331,8 @@ export async function InboxTableTile() {
     hasSampleData(workspace.id),
     getAiUsage(workspace),
     loadViews(me.id),
+    listFields(workspace.id, "account"),
+    listFields(workspace.id, "item"),
   ]);
   // First run: the samples a new Cloud workspace starts with are still there,
   // or nothing but the Install page's Try-it messages has landed. The setup
@@ -353,6 +363,7 @@ export async function InboxTableTile() {
         views={views}
         aiEntitled={aiEntitled}
         initiatives={initiativeOptions}
+        filterFields={{ account: accountFieldDefs.filter(filterable), item: itemFieldDefs.filter(filterable) }}
         canManageInitiatives={canManageInitiatives}
         clusterEnabled={aiEntitled && clusterConfigured() && initiativeOptions.length > 0}
         // Cloud Free: the cluster control shows locked and opens this. Self-host

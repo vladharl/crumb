@@ -1,5 +1,7 @@
 import "server-only";
-import { and, asc, eq, isNull, isNotNull, max } from "drizzle-orm";
+import { and, asc, eq, isNull, isNotNull, max, sql } from "drizzle-orm";
+import { accountFiltersSql } from "./account-filters-sql";
+import type { AccountFilters } from "./account-filters";
 import { db, items, accounts, initiatives, replies, productAreas, statusEvents, type ProductArea } from "@crumb/db";
 import { CLOSED_STATUSES, OPEN_STATUSES } from "@crumb/ui";
 
@@ -86,7 +88,7 @@ export const DEFAULT_MAP_STATUSES: ReadonlySet<string> = OPEN_STATUSES;
  */
 export async function loadAreaTree(
   workspaceId: string,
-  opts: { statuses?: ReadonlySet<string>; since?: Date; until?: Date } = {},
+  opts: { statuses?: ReadonlySet<string>; since?: Date; until?: Date; acct?: AccountFilters } = {},
 ): Promise<AreaTree> {
   const filter = opts.statuses;
   const { since, until } = opts;
@@ -100,7 +102,8 @@ export async function loadAreaTree(
       accountId: accounts.id, account: accounts.name, arrCents: accounts.arrCents,
     }).from(items)
       .innerJoin(accounts, eq(accounts.id, items.accountId))
-      .where(and(eq(items.workspaceId, workspaceId), isNull(items.mergedIntoId))),
+      .where(and(eq(items.workspaceId, workspaceId), isNull(items.mergedIntoId),
+        ...(opts.acct ? accountFiltersSql(opts.acct, sql`${accounts.arrCents}`, sql`(${accounts.customValues} || ${items.customValues})`) : []))),
     db.select({ id: initiatives.id, shortId: initiatives.shortId, name: initiatives.name, status: initiatives.status, column: initiatives.roadmapColumn })
       .from(initiatives).where(eq(initiatives.workspaceId, workspaceId)),
     db.selectDistinct({ itemId: replies.itemId }).from(replies)

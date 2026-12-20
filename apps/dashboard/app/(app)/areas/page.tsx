@@ -14,6 +14,9 @@ import { DetailReveal } from "./DetailReveal";
 import { FlipStage } from "./MapMotion";
 import s from "./areas.module.css";
 
+import { filterable, hasAccountFilters, readAccountFilters } from "@/lib/account-filters";
+import { listFields } from "@/lib/custom-fields-db";
+
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Product map" };
 
@@ -27,13 +30,20 @@ export default async function AreasPage({ searchParams }: { searchParams: Promis
   const statuses = statusList ? new Set(statusList) : null;
   // Date range on when each request's status last changed.
   const range = resolveRange(sp);
-  const tree = await loadAreaTree(workspace.id, { ...(statuses ? { statuses } : {}), since: range.since, until: range.until });
+  // ARR band and custom-field filters (lib/account-filters).
+  const acct = readAccountFilters(new URLSearchParams(Object.entries(sp).filter((e): e is [string, string] => typeof e[1] === "string")));
+  const acctOn = hasAccountFilters(acct);
+  const [tree, fieldDefs] = await Promise.all([
+    loadAreaTree(workspace.id, { ...(statuses ? { statuses } : {}), since: range.since, until: range.until, ...(acctOn ? { acct } : {}) }),
+    Promise.all([listFields(workspace.id, "account"), listFields(workspace.id, "item")]),
+  ]);
+  const filterFields = fieldDefs.flat().filter(filterable).map(({ id, label, options }) => ({ id, label, options }));
   const by: SizeBy = sp.by === "count" ? "count" : "arr";
   // "Planned" follows the chosen measure: share of ARR, or share of requests.
   const pick = <T extends { coverage: number; coverageCount: number }>(a: T): T => (by === "count" ? { ...a, coverage: a.coverageCount } : a);
   const all = tree.themes.map((t) => ({ ...pick(t), areas: t.areas.map(pick) }));
   // Under a status filter, show only the parts of the map that have matches.
-  const themes = statuses || range.key !== "all"
+  const themes = statuses || range.key !== "all" || acctOn
     ? all.filter((t) => t.open > 0).map((t) => ({ ...t, areas: t.areas.filter((a) => a.open > 0) }))
     : all;
   const unplaced = tree.unplaced;
@@ -41,9 +51,9 @@ export default async function AreasPage({ searchParams }: { searchParams: Promis
   const ai = productMapAiConfigured();
   const view: MapView = VIEWS.some((v) => v.key === sp.v) ? (sp.v as MapView) : "nested";
   const picked = areas.find((a) => a.name === sp.area) ?? themes.find((t) => t.name === sp.area) ?? null;
-  const state: MapState = { v: view, by, s: statusList, t: range.key, from: range.from, to: range.to, area: picked?.name ?? null };
+  const state: MapState = { v: view, by, s: statusList, t: range.key, from: range.from, to: range.to, area: picked?.name ?? null, acct };
   const href = (id: string) => mapHref({ ...state, area: id });
-  const narrowed = !!statuses || range.key !== "all";
+  const narrowed = !!statuses || range.key !== "all" || acctOn;
   const props = { themes, root: workspace.name, href, picked: picked?.name, by, filtered: narrowed };
   const importing = sp.import === "agent" || sp.import === "scan" ? sp.import : null;
 
@@ -72,7 +82,7 @@ export default async function AreasPage({ searchParams }: { searchParams: Promis
           </>
         ) : null}
       />
-      <MapControls state={state} statusCounts={tree.statusCounts} areaCount={areas.length} />
+      <MapControls state={state} statusCounts={tree.statusCounts} areaCount={areas.length} fields={filterFields} />
       {unplaced > 0 && (
         <div className={s.unplaced}>
           <span className="text-sm">{unplaced} open request{unplaced === 1 ? " isn't" : "s aren't"} on the map.</span>
