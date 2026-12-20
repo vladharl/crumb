@@ -8,6 +8,9 @@ import { hasFeature } from "@/lib/entitlements";
 import { Reveal } from "@/components/Reveal";
 import { parseScope, scopeQuery, filterCount, rangeLabel, type Scope } from "@/lib/insights/scope";
 import { hasAnyFeedback, loadFilterOptions, loadKpis, type Ctx } from "@/lib/insights/data";
+import { getPerms } from "@/lib/permissions-server";
+import { can } from "@/lib/permissions";
+import { maskArrDeep } from "@/lib/arr-mask";
 import { Toolbar } from "./Toolbar";
 import * as C from "./cards";
 import s from "./insights.module.css";
@@ -22,15 +25,26 @@ function Slot({ children, lines = 4, title }: { children: ReactNode; lines?: num
 
 export default async function InsightsPage({ searchParams }: { searchParams?: Record<string, string | string[] | undefined> }) {
   const { workspace, user } = await getActiveSession();
+  const perms = await getPerms();
+  const hideArr = !can(perms, "arr.view");
   const scope = parseScope(searchParams ?? {});
-  const ctx: Ctx = { ws: workspace.id, s: scope, me: user.id, now: new Date() };
+  // Tiers are ARR bands, so a viewer who may not see ARR cannot filter,
+  // compare or group by them either.
+  // The same goes for ranking by ARR and the Revenue section.
+  if (hideArr) {
+    scope.tier = null;
+    if (scope.cmp?.startsWith("tier:")) scope.cmp = null;
+    scope.rank = "accounts";
+    if (scope.section === "revenue") scope.section = "overview";
+  }
+  const ctx: Ctx = { ws: workspace.id, s: scope, me: user.id, now: new Date(), hideArr };
   const canManage = user.role === "admin" || user.role === "pm";
   const ai = hasFeature(workspace, "ai");
   const targetHours = workspace.firstReplyTargetHours ?? 24;
 
   const [any, options, views, k] = await Promise.all([
     hasAnyFeedback(workspace.id),
-    loadFilterOptions(workspace.id),
+    loadFilterOptions(workspace.id).then(o => (hideArr ? maskArrDeep({ ...o, accounts: [...o.accounts].sort((a, b) => a.name.localeCompare(b.name)) }) : o)),
     db.select().from(insightViews)
       .where(and(eq(insightViews.workspaceId, workspace.id), or(eq(insightViews.workspaceUserId, user.id), eq(insightViews.shared, true))))
       .orderBy(desc(insightViews.shared), insightViews.name),
@@ -68,6 +82,8 @@ export default async function InsightsPage({ searchParams }: { searchParams?: Re
         views={views.map(v => ({ id: v.id, name: v.name, query: v.query, shared: v.shared, mine: v.workspaceUserId === user.id }))}
         canManage={canManage}
         isAdmin={user.role === "admin"}
+        arrHidden={hideArr}
+        canExport={can(perms, "data.export")}
         resultCount={k.vol.cur}
       />
       {filterCount(scope) > 0 && k.vol.cur === 0 && k.open === 0 && (
@@ -112,7 +128,7 @@ export default async function InsightsPage({ searchParams }: { searchParams?: Re
             {scope.account && <Slot lines={2}><C.AccountHeadCard {...p} /></Slot>}
             <div className={s.grid2}>
               <Slot title="ARR by status"><C.StatusArrCard {...p} /></Slot>
-              <Slot title="Requests by account tier"><C.TierCard {...p} /></Slot>
+              {!hideArr && <Slot title="Requests by account tier"><C.TierCard {...p} /></Slot>}
             </div>
             <Slot title="Top requests to build"><C.TopRequestsCard {...p} /></Slot>
             {scope.account && <Slot title="Account timeline" lines={6}><C.TimelineCard {...p} /></Slot>}

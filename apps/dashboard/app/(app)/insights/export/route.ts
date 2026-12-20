@@ -3,6 +3,8 @@ import { db } from "@crumb/db";
 import { requireSession } from "@/lib/auth";
 import { auditAs } from "@/lib/audit-server";
 import { isDemo } from "@/lib/demo";
+import { can } from "@/lib/permissions";
+import { permsFor } from "@/lib/permissions-db";
 import { accountRiskSignals } from "@/lib/insights/churn";
 import { loopOpenSql } from "@/lib/loop-sql";
 import type { Workspace } from "@crumb/db";
@@ -24,11 +26,15 @@ function csv(raw: string): string {
 // match the QBR report: unmerged items only, open = not closed (Set aside included).
 export async function GET(req: Request) {
   const { workspace, user } = await requireSession();
+  const perms = await permsFor(user);
+  if (!can(perms, "data.export")) return new Response("Your role cannot export data.", { status: 403 });
+  // A role that may not see ARR gets the export with the ARR columns empty.
+  const hideArr = !can(perms, "arr.view");
   const ws = workspace.id;
   const url = new URL(req.url);
   const what = url.searchParams.get("what") === "items" ? "insights_requests" : "qbr_metrics";
   if (!isDemo(workspace)) await auditAs(ws, user, { action: "data.exported", target: { type: "export", label: what === "qbr_metrics" ? "Account metrics (CSV)" : "Insights requests (CSV)" }, meta: { query: url.search.slice(0, 500) } });
-  if (what === "insights_requests") return exportItems(workspace, user.id, url.searchParams);
+  if (what === "insights_requests") return exportItems(workspace, user.id, url.searchParams, hideArr);
 
   const rows = (await db.execute(sql`
     select a.id as id, a.name as name, a.arr_cents as arr_cents, a.arr_source as arr_source,
@@ -38,7 +44,7 @@ export async function GET(req: Request) {
     from accounts a left join items i on i.account_id = a.id and i.merged_into_id is null
     where a.workspace_id = ${ws}::uuid
     group by a.id, a.name, a.arr_cents, a.arr_source
-    order by a.arr_cents desc
+    order by ${hideArr ? sql`a.name` : sql`a.arr_cents desc`}
   `)) as unknown as Array<{
     id: string; name: string; arr_cents: number | string; arr_source: string;
     total: number | string; open: number | string; shipped: number | string;
@@ -52,8 +58,8 @@ export async function GET(req: Request) {
     const risk = riskBy.get(r.id);
     lines.push([
       csv(r.name),
-      String(Math.round(Number(r.arr_cents) / 100)),
-      csv(r.arr_source ?? ""),
+      hideArr ? "" : String(Math.round(Number(r.arr_cents) / 100)),
+      hideArr ? "" : csv(r.arr_source ?? ""),
       String(Number(r.total)),
       String(Number(r.open)),
       String(Number(r.shipped)),
@@ -74,8 +80,9 @@ export async function GET(req: Request) {
 
 // "Export this view": one row per request in the Insights scope (filters and
 // date range on when it came in), with the ARR and accounts behind it.
-async function exportItems(workspace: Workspace, me: string, params: URLSearchParams): Promise<Response> {
+async function exportItems(workspace: Workspace, me: string, params: URLSearchParams, hideArr: boolean): Promise<Response> {
   const scope = parseScope(Object.fromEntries(params));
+  if (hideArr) scope.tier = null;
   const rows = (await db.execute(sql`
     select i.short_id, i.title, i.type, i.status, coalesce(i.source, 'native') as source, a.name as account,
       a.arr_cents as account_arr, ${GROUP_ARR} as group_arr, ${GROUP_REACH} as reach,
@@ -90,7 +97,7 @@ async function exportItems(workspace: Workspace, me: string, params: URLSearchPa
   const cols = ["short_id", "title", "type", "status", "source", "account", "account_arr", "group_arr", "reach", "created", "first_reply", "shipped", "tags"] as const;
   const head = "id,title,type,status,source,account,account_arr_usd,arr_behind_usd,accounts_behind,created,first_reply,shipped,tags";
   const cell = (k: (typeof cols)[number], v: string | number | null) =>
-    k === "account_arr" || k === "group_arr" ? String(Math.round(Number(v ?? 0) / 100)) : csv(String(v ?? ""));
+    k === "account_arr" || k === "group_arr" ? (hideArr ? "" : String(Math.round(Number(v ?? 0) / 100))) : csv(String(v ?? ""));
   const body = [head, ...rows.map(r => cols.map(k => cell(k, r[k])).join(","))].join("\n") + "\n";
   return new Response(body, {
     status: 200,

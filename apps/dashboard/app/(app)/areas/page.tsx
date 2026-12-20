@@ -16,6 +16,9 @@ import s from "./areas.module.css";
 
 import { filterable, hasAccountFilters, readAccountFilters } from "@/lib/account-filters";
 import { listFields } from "@/lib/custom-fields-db";
+import { getPerms } from "@/lib/permissions-server";
+import { can } from "@/lib/permissions";
+import { maskArrDeep } from "@/lib/arr-mask";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Product map" };
@@ -31,16 +34,22 @@ export default async function AreasPage({ searchParams }: { searchParams: Promis
   // Date range on when each request's status last changed.
   const range = resolveRange(sp);
   // ARR band and custom-field filters (lib/account-filters).
-  const acct = readAccountFilters(new URLSearchParams(Object.entries(sp).filter((e): e is [string, string] => typeof e[1] === "string")));
+  const arrHidden = !can(await getPerms(), "arr.view");
+  const acctRead = readAccountFilters(new URLSearchParams(Object.entries(sp).filter((e): e is [string, string] => typeof e[1] === "string")));
+  // A role that can't see ARR can't filter by it either (it would reveal it).
+  const acct = arrHidden ? { ...acctRead, arr: null } : acctRead;
   const acctOn = hasAccountFilters(acct);
-  const [tree, fieldDefs] = await Promise.all([
+  const [treeRaw, fieldDefs] = await Promise.all([
     loadAreaTree(workspace.id, { ...(statuses ? { statuses } : {}), since: range.since, until: range.until, ...(acctOn ? { acct } : {}) }),
     Promise.all([listFields(workspace.id, "account"), listFields(workspace.id, "item")]),
   ]);
+  const tree = arrHidden ? maskArrDeep(treeRaw) : treeRaw;
   const filterFields = fieldDefs.flat().filter(filterable).map(({ id, label, options }) => ({ id, label, options }));
-  const by: SizeBy = sp.by === "count" ? "count" : "arr";
+  const by: SizeBy = sp.by === "count" || arrHidden ? "count" : "arr";
   // "Planned" follows the chosen measure: share of ARR, or share of requests.
-  const pick = <T extends { coverage: number; coverageCount: number }>(a: T): T => (by === "count" ? { ...a, coverage: a.coverageCount } : a);
+  // A role without ARR gets the open asks oldest first, not biggest ARR first.
+  const byAge = <T extends { unplanned: Array<{ ageDays: number }> }>(a: T): T => (arrHidden ? { ...a, unplanned: [...a.unplanned].sort((x, y) => y.ageDays - x.ageDays) } : a);
+  const pick = <T extends { coverage: number; coverageCount: number; unplanned: Array<{ ageDays: number }> }>(a: T): T => byAge(by === "count" ? { ...a, coverage: a.coverageCount } : a);
   const all = tree.themes.map((t) => ({ ...pick(t), areas: t.areas.map(pick) }));
   // Under a status filter, show only the parts of the map that have matches.
   const themes = statuses || range.key !== "all" || acctOn
@@ -82,7 +91,7 @@ export default async function AreasPage({ searchParams }: { searchParams: Promis
           </>
         ) : null}
       />
-      <MapControls state={state} statusCounts={tree.statusCounts} areaCount={areas.length} fields={filterFields} />
+      <MapControls state={state} statusCounts={tree.statusCounts} areaCount={areas.length} fields={filterFields} arrHidden={arrHidden} />
       {unplaced > 0 && (
         <div className={s.unplaced}>
           <span className="text-sm">{unplaced} open request{unplaced === 1 ? " isn't" : "s aren't"} on the map.</span>

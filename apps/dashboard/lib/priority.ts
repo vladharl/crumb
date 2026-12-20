@@ -21,6 +21,7 @@
  * (not read) so scoring is deterministic.
  */
 
+import { HIDDEN_ARR, isMaskedArr } from "./arr-mask";
 import { loopTurn, waitingSince, waitingDays, type ReplySide } from "./loop";
 
 export type PriorityInput = {
@@ -172,6 +173,8 @@ export function byPriorityDesc(
  * `digits` is the decimals on millions: 1 in the app, 2 on the printed QBR.
  */
 export function formatArr(cents: number, suffix = "", zero = "ARR not set", digits = 1): string {
+  // A role that can't see ARR gets stand-ins (lib/arr-mask).
+  if (isMaskedArr(cents)) return `${HIDDEN_ARR}${suffix}`;
   if (!(cents > 0)) return zero;
   const dollars = Math.round(cents / 100);
   if (dollars < 1000) return `$${dollars}${suffix}`;

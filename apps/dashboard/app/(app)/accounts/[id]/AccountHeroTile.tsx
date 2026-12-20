@@ -8,6 +8,9 @@ import { notMergedSql } from "@/lib/loop-sql";
 import { statusMix } from "@/lib/insights/status-mix";
 import { formatMonth } from "@/lib/timefmt";
 import { AccountArrEdit } from "./AccountArrEdit";
+import { getPerms } from "@/lib/permissions-server";
+import { can } from "@/lib/permissions";
+import { maskOne } from "@/lib/arr-mask";
 
 async function loadHero(workspaceId: string, accountId: string) {
   const [account] = await db
@@ -37,7 +40,8 @@ export async function AccountHeroTile({ accountId }: { accountId: string }) {
   const data = await loadHero(ws.id, accountId);
   if (!data) notFound();
   const { account, stats, requesterCount } = data;
-  const canEdit = user.role === "admin" || user.role === "pm";
+  const arrHidden = !can(await getPerms(), "arr.view");
+  const canEdit = (user.role === "admin" || user.role === "pm") && !arrHidden;
   const sinceLabel = account.since ? formatMonth(account.since) : "—";
 
   return (
@@ -53,7 +57,7 @@ export async function AccountHeroTile({ accountId }: { accountId: string }) {
           <div className="col gap-2 grow" style={{ minWidth: 220 }}>
             <div className="row gap-3 center" style={{ flexWrap: "wrap" }}>
               <span className="serif" style={{ fontSize: 32, lineHeight: 1.1 }}>{account.name}</span>
-              <AccountArrEdit accountId={account.id} arrCents={account.arrCents} canEdit={canEdit} />
+              <AccountArrEdit accountId={account.id} arrCents={arrHidden ? maskOne(account.arrCents) : account.arrCents} canEdit={canEdit} />
               {account.since && <Pill>since {sinceLabel}</Pill>}
             </div>
             <div className="text-sm muted">
