@@ -110,14 +110,9 @@ export async function loadItems(workspaceId: string): Promise<InboxRow[]> {
   // thread's merge-group ARR (loadMergeGroup) so the inbox and thread agree;
   // DISTINCT so two dupes from one account don't double-count. ::bigint because
   // a portfolio sum can exceed int4 (~$21M); the mapper Number()s it.
-  const arrAtStake = sql<string>`(
-    SELECT COALESCE(SUM(a.arr_cents), 0)::bigint
-    FROM (
-      SELECT DISTINCT g.account_id FROM items g
-      WHERE g.id = items.id OR g.merged_into_id = items.id
-    ) grp
-    JOIN accounts a ON a.id = grp.account_id
-  )`.as("arr_at_stake");
+  // Rolled up through the account hierarchy (location, account, parent) so
+  // nothing counts twice: crumb_item_impact, migration 0060.
+  const arrAtStake = sql<string>`(SELECT arr FROM crumb_item_impact(items.id))`.as("arr_at_stake");
 
   // Reach: how many distinct accounts are asking (the merge group's account
   // count). Drives the "N accounts" signal and the reach multiplier.

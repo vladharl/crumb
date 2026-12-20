@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
-import { and, desc, eq, or } from "drizzle-orm";
+import { and, desc, eq, or, sql } from "drizzle-orm";
 import { Card, Ic, PageHead, SkeletonCard, SkeletonKpiStrip } from "@crumb/ui";
 import { db, insightViews } from "@crumb/db";
 import { getActiveSession } from "@/lib/server";
@@ -11,6 +11,7 @@ import { hasAnyFeedback, loadFilterOptions, loadKpis, type Ctx } from "@/lib/ins
 import { getPerms } from "@/lib/permissions-server";
 import { can } from "@/lib/permissions";
 import { maskArrDeep } from "@/lib/arr-mask";
+import { listFields } from "@/lib/custom-fields-db";
 import { Toolbar } from "./Toolbar";
 import * as C from "./cards";
 import s from "./insights.module.css";
@@ -38,6 +39,7 @@ export default async function InsightsPage({ searchParams }: { searchParams?: Re
     if (scope.section === "revenue") scope.section = "overview";
   }
   const ctx: Ctx = { ws: workspace.id, s: scope, me: user.id, now: new Date(), hideArr };
+  const hasLocations = ((await db.execute(sql`select exists (select 1 from accounts where workspace_id = ${workspace.id} and level = 'location') as x`)) as unknown as Array<{ x: boolean }>)[0]?.x ?? false;
   const canManage = user.role === "admin" || user.role === "pm";
   const ai = hasFeature(workspace, "ai");
   const targetHours = workspace.firstReplyTargetHours ?? 24;
@@ -70,6 +72,9 @@ export default async function InsightsPage({ searchParams }: { searchParams?: Re
   }
 
   const p = { ctx, canManage };
+  const segRaw = searchParams?.seg;
+  const seg = typeof segRaw === "string" ? segRaw : "";
+  const segFields = scope.section === "loop" ? (await listFields(workspace.id, "account")).filter(f => f.type === "select").map(f => ({ id: f.id, label: f.label })) : [];
   const account = scope.account ? options.accounts.find(a => a.id === scope.account)?.name : null;
   const scopeText = account ? ` for ${account}` : "";
 
@@ -83,6 +88,7 @@ export default async function InsightsPage({ searchParams }: { searchParams?: Re
         canManage={canManage}
         isAdmin={user.role === "admin"}
         arrHidden={hideArr}
+        hasLocations={hasLocations}
         canExport={can(perms, "data.export")}
         resultCount={k.vol.cur}
       />
@@ -121,6 +127,7 @@ export default async function InsightsPage({ searchParams }: { searchParams?: Re
               <Slot title="Status breakdown"><C.StatusCard {...p} /></Slot>
             </div>
             <Slot title="Loop health by teammate"><C.TeamCard {...p} /></Slot>
+            <Slot title="Loop health by segment"><C.SegmentCard {...p} seg={seg} fields={segFields} /></Slot>
           </>
         )}
         {scope.section === "revenue" && (

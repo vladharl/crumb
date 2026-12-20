@@ -9,16 +9,22 @@ import { getActiveSession } from "@/lib/server";
 import { db, accounts } from "@crumb/db";
 import { eq, sql } from "drizzle-orm";
 import { ArrSourceMenu } from "./ArrSourceMenu";
+import { AccountsView } from "./AccountsView";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Accounts" };
 
-export default async function AccountsListPage() {
+export default async function AccountsListPage({ searchParams }: { searchParams?: { view?: string } }) {
+  const view = searchParams?.view === "tree" ? "tree" : "flat";
   const perms = await getPerms();
   const { workspace } = await getActiveSession();
   // Offered until any account has ARR: after that, the sources live in Settings.
   const [arr] = await db
-    .select({ n: sql<number>`COUNT(*)::int`, withArr: sql<number>`COUNT(*) FILTER (WHERE ${accounts.arrCents} > 0)::int` })
+    .select({
+      n: sql<number>`COUNT(*)::int`,
+      withArr: sql<number>`COUNT(*) FILTER (WHERE ${accounts.arrCents} > 0)::int`,
+      nested: sql<number>`COUNT(*) FILTER (WHERE ${accounts.parentAccountId} IS NOT NULL)::int`,
+    })
     .from(accounts)
     .where(eq(accounts.workspaceId, workspace.id));
   const offerArr = can(perms, "accounts.import") && can(perms, "arr.view") && (arr?.n ?? 0) > 0 && (arr?.withArr ?? 0) === 0;
@@ -29,6 +35,7 @@ export default async function AccountsListPage() {
         title="Customer accounts"
         actions={
           <>
+            {(arr?.nested ?? 0) > 0 && <AccountsView view={view} />}
             {offerArr && <ArrSourceMenu />}
             {/* Links styled as buttons: a <button> inside <a> is invalid HTML. */}
             {can(perms, "accounts.import") && <a href="/accounts/import" className="btn" style={{ textDecoration: "none" }}><Ic.doc style={{ width: 12, height: 12 }} />Import data</a>}
@@ -38,7 +45,7 @@ export default async function AccountsListPage() {
         }
       />
       <Suspense fallback={<AccountsTableSkeleton />}>
-        <Reveal><AccountsTableTile /></Reveal>
+        <Reveal><AccountsTableTile view={view} /></Reveal>
       </Suspense>
     </>
   );

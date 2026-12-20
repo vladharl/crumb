@@ -79,3 +79,40 @@ export async function testAccountChannel(accountId: string, provider: "slack" | 
     : await postTeamsWebhook(url, teamsCardFor(event));
   return r.ok ? { ok: true } : { ok: false, error: r.error ?? "post_failed" };
 }
+
+/**
+ * Where an account sits in its customer's hierarchy: its level (parent group,
+ * billing account, location) and its parent. Refuses a parent that would make
+ * a loop. Admins and PMs.
+ */
+export async function setAccountHierarchy(
+  accountId: string,
+  input: { level?: string; parentId?: string | null },
+): Promise<ChannelsResult> {
+  const { workspace, user } = await getActiveSession();
+  if (!canManage(user.role)) return { ok: false, error: "forbidden" };
+  const all = await db.select({ id: accounts.id, parentId: accounts.parentAccountId })
+    .from(accounts).where(eq(accounts.workspaceId, workspace.id));
+  const parentOf = new Map(all.map(a => [a.id, a.parentId]));
+  if (!parentOf.has(accountId)) return { ok: false, error: "not_found" };
+  const set: Partial<typeof accounts.$inferInsert> = {};
+  if (input.level !== undefined) {
+    if (!["parent", "account", "location"].includes(input.level)) return { ok: false, error: "bad_level" };
+    set.level = input.level;
+  }
+  if (input.parentId !== undefined) {
+    const p = input.parentId;
+    if (p) {
+      if (!parentOf.has(p)) return { ok: false, error: "not_found" };
+      for (let x: string | null | undefined = p, k = 0; x && k < 20; x = parentOf.get(x), k++) {
+        if (x === accountId) return { ok: false, error: "parent_loop" };
+      }
+    }
+    set.parentAccountId = p || null;
+  }
+  if (!Object.keys(set).length) return { ok: true };
+  await db.update(accounts).set(set).where(and(eq(accounts.id, accountId), eq(accounts.workspaceId, workspace.id)));
+  revalidatePath(`/accounts/${accountId}`);
+  revalidatePath("/accounts");
+  return { ok: true };
+}

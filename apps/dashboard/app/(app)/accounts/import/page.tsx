@@ -14,7 +14,7 @@ export default async function ImportAttributesPage() {
   const { workspace, user } = await getActiveSession();
   const canEdit = (user.role === "admin" || user.role === "pm") && !isDemo(workspace) && can(await getPerms(), "accounts.import");
   const fields = await listFields(workspace.id, "account");
-  const columns = ["name", "arr", ...fields.map((f) => f.label)];
+  const columns = ["name", "arr", "parent", "level", ...fields.map((f) => f.label)];
   return (
     <>
       <PageHead

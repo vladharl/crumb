@@ -421,6 +421,11 @@ export const accounts = pgTable("accounts", {
   since: timestamp("since", { withTimezone: true, mode: "date" }),
   // Values of the workspace's account custom fields, keyed by custom_fields.id.
   customValues: jsonb("custom_values").$type<CustomValues>().notNull().default({}),
+  // Where it sits in a customer's hierarchy: "parent" (a chain or group),
+  // "account" (the billing account, the default) or "location" (a site under
+  // an account). Revenue impact rolls up through it without double counting
+  // (crumb_item_impact in migration 0060).
+  level: varchar("level", { length: 12 }).notNull().default("account"),
   // Salesforce ParentId, resolved to the parent's Crumb account on sync.
   parentAccountId: uuid("parent_account_id").references((): AnyPgColumn => accounts.id, { onDelete: "set null" }),
   // Next renewal: the mapped Account date field, else the earliest open

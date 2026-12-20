@@ -36,20 +36,19 @@ import type { TicketView } from "./ExternalTicketTile";
 // duplicates}. Summed over DISTINCT accounts so two duplicates from the same
 // account don't double-count ARR. Computed at read time so it stays correct as
 // ARR changes (feature 4).
-async function loadMergeGroup(itemId: string): Promise<{ combinedArrCents: number; accountCount: number; followerCount: number }> {
+async function loadMergeGroup(itemId: string): Promise<{ combinedArrCents: number; accountCount: number; followerCount: number; locations: number; parents: number; billing: number }> {
   // accountCount = the distinct accounts in the group (the inbox's "reach"),
   // computed off the same distinct-account set as the ARR sum so the two always
   // agree. That's the revenue-priority unit; followerCount (people) is kept for
   // the legacy display but is secondary.
   const [arrRows, followerRows] = await Promise.all([
+    // Rolled up through the hierarchy: a location, its account and its parent
+    // group count once (crumb_item_impact, migration 0060).
     db.execute(sql`
-      SELECT COALESCE(SUM(a.arr_cents), 0)::bigint AS arr, COUNT(*)::int AS accts
-      FROM (
-        SELECT DISTINCT i.account_id FROM items i
-        WHERE i.id = ${itemId} OR i.merged_into_id = ${itemId}
-      ) g
-      JOIN accounts a ON a.id = g.account_id
-    `) as unknown as Promise<Array<{ arr: string | number; accts: string | number }>>,
+      SELECT x.arr, x.locations, x.parents, x.accounts AS billing,
+        (SELECT COUNT(DISTINCT i.account_id)::int FROM items i WHERE i.id = ${itemId} OR i.merged_into_id = ${itemId}) AS accts
+      FROM crumb_item_impact(${itemId}) x
+    `) as unknown as Promise<Array<{ arr: string | number; accts: string | number; locations: number; parents: number; billing: number }>>,
     db.execute(sql`
       SELECT COUNT(DISTINCT i.submitter_id)::int AS followers FROM items i
       WHERE i.id = ${itemId} OR i.merged_into_id = ${itemId}
@@ -58,6 +57,9 @@ async function loadMergeGroup(itemId: string): Promise<{ combinedArrCents: numbe
   return {
     combinedArrCents: Number(arrRows[0]?.arr ?? 0),
     accountCount: Number(arrRows[0]?.accts ?? 0),
+    locations: Number(arrRows[0]?.locations ?? 0),
+    parents: Number(arrRows[0]?.parents ?? 0),
+    billing: Number(arrRows[0]?.billing ?? 0),
     followerCount: Number(followerRows[0]?.followers ?? 0),
   };
 }
@@ -316,6 +318,10 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
   ]);
 
   const { combinedArrCents, accountCount, followerCount } = mergeGroup;
+  // Only where the customer has a hierarchy (locations or a parent group).
+  const impact = mergeGroup.locations > 0 || mergeGroup.parents > 0
+    ? { arrCents: combinedArrCents, locations: mergeGroup.locations, accounts: mergeGroup.billing, parents: mergeGroup.parents }
+    : null;
   const wsAuthorById = Object.fromEntries(wsAuthor.map((u) => [u.id, u]));
 
   // Resolve only the customers these replies actually cite — not every account
@@ -499,6 +505,7 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
     notices,
     teammates: wsAuthor, // for @-mention autocomplete + highlight (internal notes)
     decisionLog: decisionLogOn(workspace.workflow),
+    impact,
     queue: {
       id: head.queueId,
       replyDueAt: head.replyDueAt?.toISOString() ?? null,

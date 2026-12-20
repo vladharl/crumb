@@ -5,7 +5,7 @@ import { shippedAtSql } from "@/lib/roadmap";
 import { adoptionAround } from "@/lib/usage/signals";
 import { bucketUnit, priorWindow, type Scope, type ScopePatch } from "./scope";
 import {
-  filtersSql, inRange, isOpenSql, FIRST_REPLY, FIRST_OUTCOME, FIRST_TOLD, GROUP_ARR, GROUP_REACH,
+  filtersSql, inRange, isOpenSql, FIRST_REPLY, FIRST_OUTCOME, FIRST_TOLD, GROUP_ARR, GROUP_REACH, GROUP_LOCATIONS,
 } from "./scope-sql";
 
 // Every Insights query. Each takes a Ctx (the workspace, the scope and the
@@ -294,15 +294,16 @@ function loopOpenSqlRaw(): SQL {
 
 // ─── Revenue ─────────────────────────────────────────────────
 
-export type RequestRow = { shortId: string; title: string; status: string; arr: number; reach: number; accounts: string[] };
+export type RequestRow = { shortId: string; title: string; status: string; arr: number; reach: number; locations: number; accounts: string[] };
 
 /** Requests still to be built (open, planned, in progress), ranked by ARR or by accounts. */
 export async function loadTopRequests(ctx: Ctx, limit = 8): Promise<{ rows: RequestRow[]; openArr: number }> {
-  const order = ctx.s.rank === "accounts" ? sql`reach desc, arr desc` : sql`arr desc, reach desc`;
+  const order = ctx.s.rank === "accounts" ? sql`reach desc, arr desc`
+    : ctx.s.rank === "locations" ? sql`locations desc, arr desc` : sql`arr desc, reach desc`;
   const f = F(ctx);
   const [list, total] = await Promise.all([
     rows<Record<string, unknown>>(sql`
-      select i.short_id, i.title, i.status, ${GROUP_ARR} as arr, ${GROUP_REACH} as reach,
+      select i.short_id, i.title, i.status, ${GROUP_ARR} as arr, ${GROUP_REACH} as reach, ${GROUP_LOCATIONS} as locations,
         (select json_agg(distinct g.account_id) from items g where g.id = i.id or g.merged_into_id = i.id) as accounts
       from items i where ${f} and i.status not in ('shipped','declined','duplicate','resolved')
       order by ${order}, i.created_at desc limit ${limit}`),
@@ -312,7 +313,7 @@ export async function loadTopRequests(ctx: Ctx, limit = 8): Promise<{ rows: Requ
         where ${f} and i.status not in ('shipped','declined','duplicate','resolved'))`),
   ]);
   return {
-    rows: list.map(r => ({ shortId: String(r.short_id), title: String(r.title), status: String(r.status), arr: num(r.arr), reach: num(r.reach), accounts: (r.accounts as string[] | null) ?? [] })),
+    rows: list.map(r => ({ shortId: String(r.short_id), title: String(r.title), status: String(r.status), arr: num(r.arr), reach: num(r.reach), locations: num(r.locations), accounts: (r.accounts as string[] | null) ?? [] })),
     openArr: num(total[0]?.arr),
   };
 }
@@ -665,4 +666,51 @@ export async function loadEmerging(ctx: Ctx, limit = 5): Promise<Topic[]> {
     })
     .sort((a, b) => b.recent - a.recent || b.size - a.size)
     .slice(0, limit);
+}
+
+// ─── Loop health by segment ──────────────────────────────────
+
+export type SegmentSplit = "tier" | "queue" | `field:${string}`;
+export type SegmentRow = { key: string; n: number; resp: number; respN: number; decide: number; decideN: number; closed: number; told: number };
+
+/**
+ * Loop metrics for requests from the range, split by a segment: the asking
+ * account's ARR tier, the request's queue, or an account pick-one field.
+ * Median time to first reply, median time to a decision, and the share of
+ * closed loops whose requester was told.
+ */
+export async function loadLoopBySegment(ctx: Ctx, split: SegmentSplit): Promise<SegmentRow[]> {
+  const f = F(ctx);
+  const key = split === "tier"
+    ? sql`case when a.arr_cents >= 10000000 then 'enterprise' when a.arr_cents >= 1000000 then 'mid' when a.arr_cents > 0 then 'smb' else 'none' end`
+    : split === "queue" ? sql`coalesce(q.name, '')`
+    : sql`coalesce(a.custom_values ->> ${split.slice(6)}, '')`;
+  const data = await rows<Record<string, unknown>>(sql`
+    with base as (
+      select i.id, i.created_at, i.status, ${key} as k from items i
+      join accounts a on a.id = i.account_id
+      left join queues q on q.id = i.queue_id
+      where ${f} and ${inRange(sql`i.created_at`, ctx.s.range.since, ctx.s.range.until)}
+    ),
+    decided as (
+      select e.item_id, min(e.at) as at from status_events e
+      where e.from_status is not null and e.to_status in ('planned','progress','shipped','declined','deferred') group by e.item_id
+    )
+    select b.k,
+      count(*)::int as n,
+      coalesce(percentile_cont(0.5) within group (order by extract(epoch from (fr.at - b.created_at))) filter (where fr.at is not null), 0)::float as resp,
+      count(fr.at)::int as resp_n,
+      coalesce(percentile_cont(0.5) within group (order by extract(epoch from (d.at - b.created_at))) filter (where d.at is not null), 0)::float as decide,
+      count(d.at)::int as decide_n,
+      count(*) filter (where b.status in ('shipped','declined'))::int as closed,
+      count(*) filter (where b.status in ('shipped','declined') and exists (
+        select 1 from customer_notifications c where c.item_id = b.id and c.kind = 'status' and c.to_status = b.status))::int as told
+    from base b
+    left join ${FIRST_REPLY} fr on fr.item_id = b.id
+    left join decided d on d.item_id = b.id
+    group by b.k order by n desc, b.k`);
+  return data.map(r => ({
+    key: String(r.k ?? ""), n: num(r.n), resp: num(r.resp), respN: num(r.resp_n),
+    decide: num(r.decide), decideN: num(r.decide_n), closed: num(r.closed), told: num(r.told),
+  }));
 }

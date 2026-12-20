@@ -33,7 +33,9 @@ const ANY = "";
  * (a bottom sheet on a phone), the date range, saved views and a "More" menu.
  * Every choice is a dropdown, and all of it lives in the URL.
  */
-export function Toolbar({ query, options, views, canManage, isAdmin, arrHidden = false, canExport = true, resultCount }: {
+export function Toolbar({ query, options, views, canManage, isAdmin, arrHidden = false, canExport = true, resultCount, hasLocations = false }: {
+  /** Some account is a location: offer ranking by locations. */
+  hasLocations?: boolean;
   query: string;
   options: FilterOptions;
   views: SavedView[];
@@ -113,7 +115,11 @@ export function Toolbar({ query, options, views, canManage, isAdmin, arrHidden =
         <SortFilter
           sort={{
             value: scope.rank,
-            options: arrHidden ? [{ value: "accounts", label: "By accounts" }] : [{ value: "arr", label: "Rank by ARR" }, { value: "accounts", label: "By accounts" }],
+            options: [
+              ...(arrHidden ? [] : [{ value: "arr", label: "Rank by ARR" }]),
+              { value: "accounts", label: "By accounts" },
+              ...(hasLocations ? [{ value: "locations", label: "By locations" }] : []),
+            ],
             onChange: v => go({ rank: v as Scope["rank"] }),
           }}
           groups={groups}
