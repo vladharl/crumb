@@ -4,10 +4,11 @@ import { revalidatePath } from "next/cache";
 import { and, eq } from "drizzle-orm";
 import { db, workspaces, retentionRules } from "@crumb/db";
 import { requireSession } from "@/lib/auth";
+import { auditAs } from "@/lib/audit-server";
 import { isRedactKind } from "@/lib/privacy/redact";
 import { AI_SOURCES } from "@/lib/privacy/policy";
 import { MAX_RETENTION_DAYS, MIN_RETENTION_DAYS, RETENTION_KINDS } from "@/lib/privacy/retention";
-import { deleteSubject, exportSubject, findSubject, normalizeSubject, type SubjectSummary } from "@/lib/privacy/subject";
+import { deleteSubject, exportSubject, findSubject, normalizeSubject, subjectHash, type SubjectSummary } from "@/lib/privacy/subject";
 
 type Result<T = undefined> = { ok: true; value?: T } | { ok: false; error: string };
 
@@ -28,6 +29,7 @@ export async function saveAiSettings(input: { aiDisabled: boolean; aiFallbackDis
     aiFallbackDisabled: input.aiFallbackDisabled === true,
     aiOffSources: off.length ? off : null,
   }).where(eq(workspaces.id, s.workspace.id));
+  await auditAs(s.workspace.id, s.user, { action: "privacy.updated", meta: { ai_disabled: input.aiDisabled === true, ai_fallback_disabled: input.aiFallbackDisabled === true, ai_off_sources: off } });
   revalidatePath("/settings/privacy");
   return { ok: true };
 }
@@ -37,6 +39,7 @@ export async function saveRedaction(kinds: string[]): Promise<Result> {
   if (!s) return ADMIN_ONLY;
   const clean = [...new Set((kinds ?? []).filter(isRedactKind))];
   await db.update(workspaces).set({ redactKinds: clean }).where(eq(workspaces.id, s.workspace.id));
+  await auditAs(s.workspace.id, s.user, { action: "privacy.updated", meta: { redact_kinds: clean } });
   revalidatePath("/settings/privacy");
   return { ok: true };
 }
@@ -53,6 +56,7 @@ export async function addRetentionRule(input: { kind: string; source: string; da
   }
   await db.insert(retentionRules).values({ workspaceId: s.workspace.id, kind: input.kind, source, days })
     .onConflictDoUpdate({ target: [retentionRules.workspaceId, retentionRules.kind, retentionRules.source], set: { days } });
+  await auditAs(s.workspace.id, s.user, { action: "retention.rule_added", meta: { kind: input.kind, source, days } });
   revalidatePath("/settings/privacy");
   return { ok: true };
 }
@@ -60,7 +64,9 @@ export async function addRetentionRule(input: { kind: string; source: string; da
 export async function removeRetentionRule(id: string): Promise<Result> {
   const s = await admin();
   if (!s) return ADMIN_ONLY;
-  await db.delete(retentionRules).where(and(eq(retentionRules.id, id), eq(retentionRules.workspaceId, s.workspace.id)));
+  const [gone] = await db.delete(retentionRules).where(and(eq(retentionRules.id, id), eq(retentionRules.workspaceId, s.workspace.id)))
+    .returning({ kind: retentionRules.kind, source: retentionRules.source, days: retentionRules.days });
+  if (gone) await auditAs(s.workspace.id, s.user, { action: "retention.rule_removed", meta: gone });
   revalidatePath("/settings/privacy");
   return { ok: true };
 }
@@ -78,7 +84,9 @@ export async function exportPerson(email: string): Promise<Result<string>> {
   if (!s) return ADMIN_ONLY;
   const e = normalizeSubject(email);
   if (!e) return { ok: false, error: "Enter an email address." };
-  return { ok: true, value: JSON.stringify(await exportSubject(s.workspace.id, e), null, 2) };
+  const data = await exportSubject(s.workspace.id, e);
+  await auditAs(s.workspace.id, s.user, { action: "data_request.exported", target: { type: "person", label: subjectHash(e).slice(0, 12) } });
+  return { ok: true, value: JSON.stringify(data, null, 2) };
 }
 
 export async function deletePerson(email: string): Promise<Result<{ counts: Record<string, number>; backupWindowDays: number | null }>> {
@@ -87,6 +95,7 @@ export async function deletePerson(email: string): Promise<Result<{ counts: Reco
   const e = normalizeSubject(email);
   if (!e) return { ok: false, error: "Enter an email address." };
   const r = await deleteSubject(s.workspace.id, e, { workspaceUserId: s.user.id });
+  await auditAs(s.workspace.id, s.user, { action: "data_request.erased", target: { type: "person", label: subjectHash(e).slice(0, 12) }, meta: { counts: r.counts } });
   revalidatePath("/settings/privacy");
   return { ok: true, value: r };
 }

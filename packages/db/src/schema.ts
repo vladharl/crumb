@@ -1547,14 +1547,17 @@ export const scimTokens = pgTable("scim_tokens", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
-// SCIM groups pushed by the IdP, with their members. Stored so the IdP's
-// view round-trips; mapping a group to a role waits for custom roles.
+// SCIM groups pushed by the IdP, with their members. An admin can map a
+// group to a role (role_key); members then get that role.
 export const scimGroups = pgTable("scim_groups", {
   id: uuid("id").primaryKey().defaultRandom(),
   workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
   displayName: text("display_name").notNull(),
   externalId: text("external_id"),
   memberIds: uuid("member_ids").array().notNull().default(sql`'{}'::uuid[]`),
+  // The role members get: "admin" | "pm" | "viewer" | "custom:<custom_roles.id>",
+  // or null to leave roles alone. The strongest mapped group wins.
+  roleKey: varchar("role_key", { length: 48 }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({

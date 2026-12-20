@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { resolveApiKey } from "@/lib/api-keys";
 import { callerIpFromRequest, checkRateLimitAsync, tooManyRequests } from "@/lib/rate-limit";
-import { deleteSubject, exportSubject, findSubject, normalizeSubject } from "@/lib/privacy/subject";
+import { deleteSubject, exportSubject, findSubject, normalizeSubject, subjectHash } from "@/lib/privacy/subject";
+import { recordAudit } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -29,7 +30,12 @@ export async function GET(req: Request) {
   const a = await auth(req);
   if ("res" in a) return a.res;
   if (new URL(req.url).searchParams.get("export") === "1") {
-    return NextResponse.json(await exportSubject(a.key.workspaceId, a.email));
+    const data = await exportSubject(a.key.workspaceId, a.email);
+    await recordAudit(a.key.workspaceId, {
+      action: "data_request.exported", actor: { type: "api_key", id: a.key.apiKeyId, label: a.key.name },
+      target: { type: "person", label: subjectHash(a.email).slice(0, 12) }, ip: callerIpFromRequest(req),
+    });
+    return NextResponse.json(data);
   }
   return NextResponse.json(await findSubject(a.key.workspaceId, a.email));
 }
@@ -38,5 +44,9 @@ export async function DELETE(req: Request) {
   const a = await auth(req);
   if ("res" in a) return a.res;
   const r = await deleteSubject(a.key.workspaceId, a.email, { apiKeyId: a.key.apiKeyId });
+  await recordAudit(a.key.workspaceId, {
+    action: "data_request.erased", actor: { type: "api_key", id: a.key.apiKeyId, label: a.key.name },
+    target: { type: "person", label: subjectHash(a.email).slice(0, 12) }, meta: { counts: r.counts }, ip: callerIpFromRequest(req),
+  });
   return NextResponse.json({ deleted: r.counts, backup_window_days: r.backupWindowDays });
 }

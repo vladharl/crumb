@@ -1213,7 +1213,7 @@ Set up in **Settings > SSO and SCIM**. On Crumb Cloud they come with an Enterpri
 - **OIDC**: the redirect URI is `/api/v1/sso/<workspace>/oidc/callback`. Crumb uses PKCE and checks `email_verified`.
 - **Domains**: an IdP may sign in only addresses on a domain the workspace verified with a DNS TXT record `crumb-verify=<token>`.
 - **Require SSO**: teammates must use the IdP. Admins can still use an email link.
-- **SCIM**: base URL `/api/scim/v2`, bearer token from the settings page. Supports `Users` (GET with `eq` filters on `userName`, `externalId`, `emails.value`; POST; PUT; PATCH; DELETE) and `Groups` (GET, POST, PUT, PATCH, DELETE), plus `ServiceProviderConfig`, `ResourceTypes` and `Schemas`. DELETE or `active: false` turns a teammate off: their sessions end and their API keys stop working. SCIM can't turn off the last admin. Groups are stored with their members. Group-to-role mapping is not built yet.
+- **SCIM**: base URL `/api/scim/v2`, bearer token from the settings page. Supports `Users` (GET with `eq` filters on `userName`, `externalId`, `emails.value`; POST; PUT; PATCH; DELETE) and `Groups` (GET, POST, PUT, PATCH, DELETE), plus `ServiceProviderConfig`, `ResourceTypes` and `Schemas`. DELETE or `active: false` turns a teammate off: their sessions end and their API keys stop working. SCIM can't turn off the last admin. Groups are stored with their members. In Settings, map a group to a role (Admin, PM, Viewer or a custom role): members get the strongest role of their mapped groups. The last admin is never demoted.
 
 ## Operator endpoints
 
