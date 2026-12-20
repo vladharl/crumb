@@ -52,7 +52,7 @@ export default async function InsightsRequests({ searchParams }: { searchParams?
     select i.short_id, i.title, i.status, i.type, a.name as account, ${GROUP_ARR} as arr, i.created_at
     from items i join accounts a on a.id = i.account_id
     where ${filtersSql(workspace.id, scope, user.id)} and ${WHERE[m]}
-    order by ${m === "open" || m === "aged" || m === "awaiting" ? sql`i.created_at asc` : sql`arr desc, i.created_at desc`}
+    order by ${m === "open" || m === "aged" || m === "awaiting" ? sql`i.created_at asc` : (hideArr ? sql`i.created_at desc` : sql`arr desc, i.created_at desc`)}
     limit ${LIMIT + 1}`)) as unknown as Array<{ short_id: string; title: string; status: string; type: string; account: string; arr: string | number; created_at: string | Date }>;
   const more = rows.length > LIMIT;
   const list = rows.slice(0, LIMIT);

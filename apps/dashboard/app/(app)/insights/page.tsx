@@ -30,9 +30,12 @@ export default async function InsightsPage({ searchParams }: { searchParams?: Re
   const scope = parseScope(searchParams ?? {});
   // Tiers are ARR bands, so a viewer who may not see ARR cannot filter,
   // compare or group by them either.
+  // The same goes for ranking by ARR and the Revenue section.
   if (hideArr) {
     scope.tier = null;
     if (scope.cmp?.startsWith("tier:")) scope.cmp = null;
+    scope.rank = "accounts";
+    if (scope.section === "revenue") scope.section = "overview";
   }
   const ctx: Ctx = { ws: workspace.id, s: scope, me: user.id, now: new Date(), hideArr };
   const canManage = user.role === "admin" || user.role === "pm";
@@ -41,7 +44,7 @@ export default async function InsightsPage({ searchParams }: { searchParams?: Re
 
   const [any, options, views, k] = await Promise.all([
     hasAnyFeedback(workspace.id),
-    loadFilterOptions(workspace.id).then(o => (hideArr ? maskArrDeep(o) : o)),
+    loadFilterOptions(workspace.id).then(o => (hideArr ? maskArrDeep({ ...o, accounts: [...o.accounts].sort((a, b) => a.name.localeCompare(b.name)) }) : o)),
     db.select().from(insightViews)
       .where(and(eq(insightViews.workspaceId, workspace.id), or(eq(insightViews.workspaceUserId, user.id), eq(insightViews.shared, true))))
       .orderBy(desc(insightViews.shared), insightViews.name),
@@ -79,7 +82,7 @@ export default async function InsightsPage({ searchParams }: { searchParams?: Re
         views={views.map(v => ({ id: v.id, name: v.name, query: v.query, shared: v.shared, mine: v.workspaceUserId === user.id }))}
         canManage={canManage}
         isAdmin={user.role === "admin"}
-        hideTiers={hideArr}
+        arrHidden={hideArr}
         canExport={can(perms, "data.export")}
         resultCount={k.vol.cur}
       />

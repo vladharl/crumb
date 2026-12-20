@@ -302,7 +302,9 @@ export function InboxTable({
   // inbox", a saved view) opens the same rows. The search is local state for
   // instant typing, mirrored into the URL without a new entry per keystroke.
   const filters = useMemo(() => readFilters(searchParams), [searchParams]);
-  const { tab, sort } = filters;
+  const { tab } = filters;
+  // A role that can't see ARR can't rank by it either.
+  const sort = arrHidden ? "newest" : filters.sort;
   const [query, setQuery] = useState(() => searchParams.get("q") ?? "");
 
   // Read the live URL, not `filters`: Next applies a push a frame later, and a
@@ -1149,7 +1151,7 @@ export function InboxTable({
               options: [
                 // Your turn's default order is the queue: longest wait first.
                 { value: "newest", label: tab === "yours" ? "Longest waiting" : "Newest" },
-                { value: "revenue", label: "By revenue" },
+                ...(arrHidden ? [] : [{ value: "revenue", label: "By revenue" }]),
               ],
             }}
             groups={[

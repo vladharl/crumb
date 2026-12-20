@@ -33,14 +33,14 @@ const ANY = "";
  * (a bottom sheet on a phone), the date range, saved views and a "More" menu.
  * Every choice is a dropdown, and all of it lives in the URL.
  */
-export function Toolbar({ query, options, views, canManage, isAdmin, hideTiers = false, canExport = true, resultCount }: {
+export function Toolbar({ query, options, views, canManage, isAdmin, arrHidden = false, canExport = true, resultCount }: {
   query: string;
   options: FilterOptions;
   views: SavedView[];
   canManage: boolean;
   isAdmin: boolean;
-  /** The viewer may not see ARR, and tiers are ARR bands. */
-  hideTiers?: boolean;
+  /** The viewer may not see ARR: no tiers (ARR bands), no ARR ranking, no Revenue tab. */
+  arrHidden?: boolean;
   /** The viewer's role may export data. */
   canExport?: boolean;
   resultCount: number;
@@ -56,7 +56,7 @@ export function Toolbar({ query, options, views, canManage, isAdmin, hideTiers =
       key: "account", label: "Customer", value: scope.account ?? ANY, any: ANY, searchable: true, onChange: set("account"),
       options: [{ value: ANY, label: "Any customer" }, ...options.accounts.map(a => ({ value: a.id, label: a.name }))],
     },
-    ...(hideTiers ? [] : [{ key: "tier", label: "Tier", value: scope.tier ?? ANY, any: ANY, onChange: set("tier"), options: [{ value: ANY, label: "Any tier" }, ...TIERS.map(t => ({ value: t.key, label: t.label }))] }]),
+    ...(arrHidden ? [] : [{ key: "tier", label: "Tier", value: scope.tier ?? ANY, any: ANY, onChange: set("tier"), options: [{ value: ANY, label: "Any tier" }, ...TIERS.map(t => ({ value: t.key, label: t.label }))] }]),
     { key: "type", label: "Type", value: scope.type ?? ANY, any: ANY, onChange: set("type"), options: [{ value: ANY, label: "Any type" }, ...TYPES.map(t => ({ value: t.key, label: t.label }))] },
     { key: "source", label: "Source", value: scope.source ?? ANY, any: ANY, onChange: set("source"), options: [{ value: ANY, label: "Any source" }, ...options.sources.map(k => ({ value: k, label: sourceLabel(k) }))] },
     ...(options.tags.length ? [{ key: "tag", label: "Tag", value: scope.tag ?? ANY, any: ANY, searchable: options.tags.length > 8, onChange: set("tag"), options: [{ value: ANY, label: "Any tag" }, ...options.tags.map(t => ({ value: t.id, label: t.name }))] }] : []),
@@ -86,7 +86,7 @@ export function Toolbar({ query, options, views, canManage, isAdmin, hideTiers =
       options: [
         { value: ANY, label: "Nothing" },
         { value: "all", label: "Whole workspace" },
-        ...(hideTiers ? [] : TIERS.map(t => ({ value: `tier:${t.key}`, label: t.label }))),
+        ...(arrHidden ? [] : TIERS.map(t => ({ value: `tier:${t.key}`, label: t.label }))),
         ...TYPES.map(t => ({ value: `type:${t.key}`, label: t.label })),
       ],
     },
@@ -113,7 +113,7 @@ export function Toolbar({ query, options, views, canManage, isAdmin, hideTiers =
         <SortFilter
           sort={{
             value: scope.rank,
-            options: [{ value: "arr", label: "Rank by ARR" }, { value: "accounts", label: "By accounts" }],
+            options: arrHidden ? [{ value: "accounts", label: "By accounts" }] : [{ value: "arr", label: "Rank by ARR" }, { value: "accounts", label: "By accounts" }],
             onChange: v => go({ rank: v as Scope["rank"] }),
           }}
           groups={groups}
@@ -144,7 +144,7 @@ export function Toolbar({ query, options, views, canManage, isAdmin, hideTiers =
               buttonStyle={{ width: "auto" }}
             />
           )}
-          <MoreMenu scope={scope} views={views} canManage={canManage} isAdmin={isAdmin} showQbr={!hideTiers} canExport={canExport} />
+          <MoreMenu scope={scope} views={views} canManage={canManage} isAdmin={isAdmin} showQbr={!arrHidden} canExport={canExport} />
         </div>
       </div>
       {custom && (
@@ -155,7 +155,7 @@ export function Toolbar({ query, options, views, canManage, isAdmin, hideTiers =
         </form>
       )}
       <nav className={`seg ${s.sections}`} aria-label="Insights sections">
-        {SECTIONS.map(x => (
+        {SECTIONS.filter(x => !(arrHidden && x.key === "revenue")).map(x => (
           <Link key={x.key} href={insightsHref(scope, { section: x.key })} scroll={false} prefetch={false}
             aria-current={scope.section === x.key ? "page" : undefined}>{x.label}</Link>
         ))}

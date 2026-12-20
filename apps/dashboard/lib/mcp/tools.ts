@@ -291,7 +291,7 @@ export const TOOLS: ToolDef[] = [
   },
   {
     name: "list_accounts",
-    description: "List customer accounts in the workspace with their ARR (US dollars) and start date, highest ARR first (arr_usd is null when your role hides ARR), plus next_cursor when more remain (pass it back as cursor for the next page).",
+    description: "List customer accounts in the workspace with their ARR (US dollars) and start date, highest ARR first (when your role hides ARR, arr_usd is null and the order is oldest first), plus next_cursor when more remain (pass it back as cursor for the next page).",
     inputSchema: {
       type: "object",
       properties: {
@@ -305,7 +305,10 @@ export const TOOLS: ToolDef[] = [
       const showArr = can(await keyPerms(ctx), "arr.view");
       const conds = [eq(accounts.workspaceId, ctx.workspaceId)];
       const after = readCursor(args.cursor);
-      if (after) conds.push(sql`(${accounts.arrCents}, ${accounts.id}) < (${after.key}::bigint, ${after.id}::uuid)`);
+      // Highest ARR first; oldest first when ARR is hidden, so the order
+      // shows no revenue rank either.
+      const sortKey = showArr ? sql`${accounts.arrCents}` : sql`(-extract(epoch from ${accounts.createdAt}) * 1000000)::bigint`;
+      if (after) conds.push(sql`(${sortKey}, ${accounts.id}) < (${after.key}::bigint, ${after.id}::uuid)`);
       const limit = clampLimit(args.limit, 100);
 
       const rows = await db
@@ -313,12 +316,12 @@ export const TOOLS: ToolDef[] = [
           name: accounts.name,
           arr_cents: accounts.arrCents,
           since: accounts.since,
-          _key: sql<string>`${accounts.arrCents}::text`,
+          _key: sql<string>`${sortKey}::text`,
           _id: accounts.id,
         })
         .from(accounts)
         .where(and(...conds))
-        .orderBy(desc(accounts.arrCents), desc(accounts.id))
+        .orderBy(desc(sortKey), desc(accounts.id))
         .limit(limit + 1);
       const p = page(rows, limit);
       return {

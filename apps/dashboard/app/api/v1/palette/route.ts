@@ -63,7 +63,7 @@ export async function GET(req: Request) {
     db.select({ id: accounts.id, name: accounts.name, arrCents: accounts.arrCents })
       .from(accounts)
       .where(and(eq(accounts.workspaceId, workspace.id), matchAll(accounts.name, accounts.externalCrmId)))
-      .orderBy(desc(accounts.arrCents), asc(accounts.name))
+      .orderBy(...(showArr ? [desc(accounts.arrCents), asc(accounts.name)] : [asc(accounts.name)]))
       .limit(PER_GROUP),
     db.select({ id: initiatives.id, shortId: initiatives.shortId, name: initiatives.name })
       .from(initiatives)
