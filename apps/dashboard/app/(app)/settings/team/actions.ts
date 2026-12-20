@@ -1,5 +1,6 @@
 "use server";
 
+import { auditAs } from "@/lib/audit-server";
 import { headers } from "next/headers";
 import { randomBytes } from "node:crypto";
 import { and, eq, isNull } from "drizzle-orm";
@@ -73,6 +74,7 @@ export async function inviteTeammate(formData: FormData): Promise<InviteResult> 
   // Email it too, when email is set up. Either way the admin gets the link to
   // copy, and the form says whether it was emailed.
   const emailed = await sendInvite({ to: email, link, ttlMinutes: INVITE_TTL_DAYS * 24 * 60, workspaceName: workspace.name, inviterName: me.name });
+  await auditAs(workspace.id, me, { action: "member.invited", target: { type: "member", id: invitee.id, label: `${invitee.name} <${email}>` }, meta: { role: invitee.role } });
 
   return { ok: true, link, email, emailed };
 }
@@ -118,7 +120,7 @@ export async function changeRole(workspaceUserId: string, role: string): Promise
   if (workspaceUserId === me.id) return { ok: false, error: "You can't change your own role." };
 
   const [target] = await db
-    .select({ id: workspaceUsers.id, role: workspaceUsers.role })
+    .select({ id: workspaceUsers.id, role: workspaceUsers.role, name: workspaceUsers.name, email: workspaceUsers.email })
     .from(workspaceUsers)
     .where(and(eq(workspaceUsers.workspaceId, workspace.id), eq(workspaceUsers.id, workspaceUserId)))
     .limit(1);
@@ -137,6 +139,9 @@ export async function changeRole(workspaceUserId: string, role: string): Promise
     .update(workspaceUsers)
     .set({ role })
     .where(and(eq(workspaceUsers.workspaceId, workspace.id), eq(workspaceUsers.id, workspaceUserId)));
+  if (target.role !== role) {
+    await auditAs(workspace.id, me, { action: "member.role_changed", target: { type: "member", id: target.id, label: `${target.name} <${target.email}>` }, meta: { from: target.role, to: role } });
+  }
 
   return { ok: true };
 }
@@ -147,7 +152,7 @@ export async function removeMember(workspaceUserId: string): Promise<MutationRes
   if (workspaceUserId === me.id) return { ok: false, error: "You can't remove yourself." };
 
   const [target] = await db
-    .select({ id: workspaceUsers.id, role: workspaceUsers.role })
+    .select({ id: workspaceUsers.id, role: workspaceUsers.role, name: workspaceUsers.name, email: workspaceUsers.email })
     .from(workspaceUsers)
     .where(and(eq(workspaceUsers.workspaceId, workspace.id), eq(workspaceUsers.id, workspaceUserId)))
     .limit(1);
@@ -170,6 +175,7 @@ export async function removeMember(workspaceUserId: string): Promise<MutationRes
   await db
     .delete(workspaceUsers)
     .where(and(eq(workspaceUsers.workspaceId, workspace.id), eq(workspaceUsers.id, workspaceUserId)));
+  await auditAs(workspace.id, me, { action: "member.removed", target: { type: "member", id: target.id, label: `${target.name} <${target.email}>` }, meta: { role: target.role } });
 
   return { ok: true };
 }

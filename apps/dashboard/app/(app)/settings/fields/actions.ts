@@ -8,13 +8,14 @@ import {
   cleanOptions, hasOptions, isEntity, isFieldType, MAX_FIELDS_PER_ENTITY, MAX_LABEL,
 } from "@/lib/custom-fields";
 import { pruneStoredValues } from "@/lib/custom-fields-db";
+import { auditAs } from "@/lib/audit-server";
 
 export type Result = { ok: true } | { ok: false; error: string };
 
 async function admin() {
   const { workspace, user } = await getActiveSession();
   if (user.role !== "admin") throw Object.assign(new Error("forbidden"), { code: "forbidden" });
-  return workspace;
+  return Object.assign(workspace, { me: user });
 }
 
 function done() {
@@ -44,7 +45,8 @@ export async function createField(input: { entity: string; label: string; type: 
   if (existing.length >= MAX_FIELDS_PER_ENTITY) return { ok: false, error: `Up to ${MAX_FIELDS_PER_ENTITY} fields each.` };
   if (existing.some((e) => e.label.toLowerCase() === label.toLowerCase())) return { ok: false, error: "A field with that name already exists." };
   const position = existing.reduce((m, e) => Math.max(m, e.position + 1), 0);
-  await db.insert(customFields).values({ workspaceId: workspace.id, entity: input.entity, label, type: input.type, options, position });
+  const [made] = await db.insert(customFields).values({ workspaceId: workspace.id, entity: input.entity, label, type: input.type, options, position }).returning({ id: customFields.id });
+  await auditAs(workspace.id, workspace.me, { action: "field.created", target: { type: "field", id: made!.id, label }, meta: { entity: input.entity, type: input.type, options } });
   done();
   return { ok: true };
 }
@@ -64,6 +66,7 @@ export async function updateField(id: string, input: { label: string; options: s
   await db.update(customFields).set({ label, options }).where(eq(customFields.id, id));
   // A removed choice drops out of the rows that held it.
   if (hasOptions(f.type) && f.options.some((o) => !options.includes(o))) await pruneStoredValues(workspace.id, f.entity, id);
+  await auditAs(workspace.id, workspace.me, { action: "field.updated", target: { type: "field", id, label }, meta: { from: { label: f.label, options: f.options }, to: { label, options } } });
   done();
   return { ok: true };
 }
@@ -79,6 +82,7 @@ export async function deleteField(id: string): Promise<Result> {
     await tx.update(table).set({ customValues: sql`${table.customValues} - ${id}::text` })
       .where(and(eq(table.workspaceId, workspace.id), sql`${table.customValues} ? ${id}`));
   });
+  await auditAs(workspace.id, workspace.me, { action: "field.deleted", target: { type: "field", id, label: f.label }, meta: { entity: f.entity, type: f.type } });
   done();
   return { ok: true };
 }

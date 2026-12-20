@@ -100,7 +100,7 @@ API keys let an AI assistant read and triage your workspace over [MCP](#mcp-serv
 - The full key (`crumb_sk_…`) is shown once, with a Copy button. Crumb stores only a SHA-256 hash.
 - A key acts as the teammate who created it, with that person's **current** role: admins and PMs can read and write, viewers can read and post internal notes. Status changes and replies made with the key are attributed to its creator. Demoting the creator narrows the key at once.
 - Revoking a key takes effect on the next request. Removing the creator from the team deletes their keys, and the remove dialog lists them first.
-- Keys work on `/api/mcp` and on [`POST /api/v1/accounts/attributes`](#post-apiv1accountsattributes). The customer API does not accept them.
+- Keys work on `/api/mcp`, [`POST /api/v1/accounts/attributes`](#post-apiv1accountsattributes) and [`GET /api/v1/audit-events`](#get-apiv1audit-events). The customer API does not accept them.
 
 ```
 Authorization: Bearer crumb_sk_…
@@ -652,6 +652,28 @@ curl -X POST https://<your Crumb>/api/v1/accounts/attributes?dry_run=1 \
 
 `errors` lists up to 100 `{ line, error }`. `changes` lists up to 50 rows. `ignored_keys` names keys that match no field. Errors: `400 bad_input` (the body can't be read), `401 unauthorized`, `403 forbidden`, `413 too_large`, `429 rate_limited`. The same import is in the app under **Accounts → Import data**, with a preview.
 
+### `GET /api/v1/audit-events`
+
+The security log, oldest first, for a SIEM that pulls. Auth: a [workspace API key](#workspace-api-keys-mcp) whose creator is an admin. Query: `after_seq` (default 0) and `limit` (1 to 1,000, default 500). Keep the last `seq` you received and pass it back as `after_seq`.
+
+```json
+{
+  "events": [{
+    "id": "5d1c7e2a-…", "seq": 42, "at": "2026-12-20T06:13:00.000Z", "action": "member.role_changed",
+    "actor": { "type": "user", "id": "0b6f…", "label": "Lina Ruiz <lina@acme.com>" },
+    "target": { "type": "member", "id": "7e2a…", "label": "Sam Lee <sam@acme.com>" },
+    "meta": { "from": "viewer", "to": "pm" }, "ip": "203.0.113.7", "user_agent": "Mozilla/5.0 …",
+    "prev_hash": "9f2c…", "hash": "4b7e…"
+  }],
+  "next_after_seq": 42,
+  "has_more": false
+}
+```
+
+Actions: `auth.signed_in`, `auth.signed_out`, `member.invited`, `member.role_changed`, `member.removed`, `api_key.created`, `api_key.revoked`, `webhook.created`, `webhook.updated`, `webhook.deleted`, `field.created`, `field.updated`, `field.deleted`, `accounts.imported`, `data.exported`, `audit.exported`. `actor.type` is `user`, `api_key` or `system`.
+
+Each entry's `hash` is SHA-256 over the previous entry's hash and the entry's own fields, so a changed, missing or reordered entry breaks every hash after it. The database refuses edits and deletes. Entries are kept for at least 6 years. For push delivery, subscribe a webhook to `audit.event`. Errors: `401 unauthorized`, `403 forbidden` (not an admin's key), `429 rate_limited`.
+
 ---
 
 ## MCP server
@@ -1001,6 +1023,7 @@ app.post("/crumb-webhook", express.raw({ type: "application/json" }), (req, res)
 | [`customer.notified`](#customernotified) | The customer was emailed about an item. |
 | [`initiative.updated`](#initiativeupdated) | An initiative was edited, moved on the roadmap, or made public or private. |
 | [`capture.created`](#capturecreated) | Feedback was captured from email, Slack, the extension or a connector, ready for triage. |
+| [`audit.event`](#auditevent) | A new security log entry: a sign-in, a role change, an API key, an export and the like. Point a SIEM here. |
 
 Many payloads share an item reference, `"item": { "short_id": "FB-42", "title": "…", "type": "bug" }`, and a ticket reference, `"ticket": { "provider": "linear", "id": "ENG-128", "url": "https://…" }` (`provider` is `linear`, `jira` or `github`; `url` can be `null`). The samples below leave out `id`, `workspace` and `at`.
 
@@ -1089,6 +1112,14 @@ The statuses are the tracker's own names. Either can be `null`.
 ```
 
 `source` says where it came from: `email`, `slack`, `extension`, or a connector (`gong`, `zendesk`, `intercom`, `freshdesk`, `freshchat`). It fires only for captures waiting for review, so `status` is always `pending`; ones Autopilot lands already accepted or dismissed don't send it.
+
+#### `audit.event`
+
+```json
+{ "type": "audit.event", "audit": { "seq": 42, "action": "member.role_changed", "actor": { "type": "user", "label": "Lina Ruiz <lina@acme.com>" }, "target": { "type": "member", "label": "Sam Lee" }, "meta": { "from": "viewer", "to": "pm" }, "hash": "4b7e…" } }
+```
+
+`audit` is one security log entry, in the same shape as [`GET /api/v1/audit-events`](#get-apiv1audit-events) returns. Delivery is retried twice. If your receiver misses entries, fill the gap from that endpoint with `after_seq`.
 
 ---
 
