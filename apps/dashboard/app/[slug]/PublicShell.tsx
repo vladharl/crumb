@@ -6,13 +6,15 @@ import { originFromHeaders } from "@/lib/origin";
 import { publicWorkspace } from "@/lib/public-follows";
 import { formatDate } from "@/lib/timefmt";
 import { poweredByUrl, showPoweredBy } from "@/lib/growth";
+import { readPortal } from "@/lib/portal/config";
 
 // The public roadmap and changelog (/<slug>/roadmap, /<slug>/changelog): the
 // vendor's pages for anyone with the link, no session and no dashboard chrome.
 // They 404 until an admin turns them on (Settings, Branding).
 
 type PublicWs = NonNullable<Awaited<ReturnType<typeof publicWorkspace>>>;
-type PageKey = "roadmap" | "changelog";
+type PageKey = "ideas" | "roadmap" | "changelog";
+const PAGE_LABEL: Record<PageKey, string> = { ideas: "Ideas", roadmap: "Roadmap", changelog: "Changelog" };
 
 // One query per request, shared by the page and its metadata.
 export const loadPublicWorkspace = cache(publicWorkspace);
@@ -34,14 +36,18 @@ export function publicMetadata(ws: PublicWs, page: PageKey, description: string)
 const HEX = /^#[0-9a-f]{6}$/i;
 const ACTIVE = { background: "var(--text)", color: "var(--cream)" };
 
-export function PublicShell({ ws, page, title, lede, width, children }: {
-  ws: PublicWs;
+export function PublicShell({ ws, page, title, lede, width, children, actions }: {
+  ws: Pick<PublicWs, "slug" | "name" | "accent" | "planId" | "subscriptionStatus" | "portal">;
   page: PageKey;
   title: string;
   lede?: string;
   width: number;
   children: ReactNode;
+  // Beside the title (the ideas page's "Post an idea").
+  actions?: ReactNode;
 }) {
+  // Ideas shows first when the portal is on: it's where visitors act.
+  const pages: PageKey[] = readPortal(ws.portal).enabled ? ["ideas", "roadmap", "changelog"] : ["roadmap", "changelog"];
   const accent = HEX.test(ws.accent) ? ws.accent : null;
   return (
     <main style={{ minHeight: "100dvh", padding: "40px 16px 64px" }}>
@@ -53,22 +59,25 @@ export function PublicShell({ ws, page, title, lede, width, children }: {
               {ws.name}
             </span>
             <nav aria-label={`${ws.name} updates`} className="seg">
-              {(["roadmap", "changelog"] as const).map(p => (
+              {pages.map(p => (
                 <Link key={p} href={`/${ws.slug}/${p}`} aria-current={p === page ? "page" : undefined} style={p === page ? ACTIVE : undefined}>
-                  {p === "roadmap" ? "Roadmap" : "Changelog"}
+                  {PAGE_LABEL[p]}
                 </Link>
               ))}
             </nav>
           </div>
-          <div className="col gap-2">
-            <h1 style={{ fontSize: "var(--fs-3xl)", lineHeight: 1.1 }}>{title}</h1>
-            {lede && <p className="text-md muted note">{lede}</p>}
+          <div className="row gap-3" style={{ justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap" }}>
+            <div className="col gap-2" style={{ minWidth: 0 }}>
+              <h1 style={{ fontSize: "var(--fs-3xl)", lineHeight: 1.1 }}>{title}</h1>
+              {lede && <p className="text-md muted note">{lede}</p>}
+            </div>
+            {actions}
           </div>
         </header>
         {children}
         {showPoweredBy(ws) && (
           <footer className="text-xs muted" style={{ textAlign: "center", paddingTop: 24 }}>
-            <a href={poweredByUrl(ws.slug, page)} style={{ color: "inherit" }}>Powered by Crumb</a>
+            <a href={poweredByUrl(ws.slug, page === "ideas" ? "roadmap" : page)} style={{ color: "inherit" }}>Powered by Crumb</a>
           </footer>
         )}
       </div>

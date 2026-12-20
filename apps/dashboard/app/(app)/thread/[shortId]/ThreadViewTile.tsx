@@ -7,6 +7,7 @@ import { getPerms } from "@/lib/permissions-server";
 import { can } from "@/lib/permissions";
 import { maskArrDeep } from "@/lib/arr-mask";
 import { loadThreadPipeline } from "@/lib/pipeline-db";
+import { voteSummary } from "@/lib/portal/server";
 import { loadItemScore } from "@/lib/scoring-db";
 import type { ScoringConfig } from "@crumb/db";
 import { ticketSuggestionConfigured } from "@/lib/ai/ticket";
@@ -97,6 +98,7 @@ function contextView(c: ItemContext | null): ThreadData["item"]["context"] {
 
 type WorkspaceForThread = {
   id: string;
+  slug: string;
   scoring: ScoringConfig | null;
   linearInstalledAt: Date | null;
   jiraInstalledAt: Date | null;
@@ -169,6 +171,9 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
       detectedLang: items.detectedLang,
       titleTranslated: items.titleTranslated,
       bodyTranslated: items.bodyTranslated,
+      portalState: items.portalState,
+      portalLocked: items.portalLocked,
+      portalFlags: items.portalFlags,
     })
     .from(items)
     .innerJoin(accounts, eq(accounts.id, items.accountId))
@@ -209,6 +214,7 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
     reach,
     areaNodes,
     itemFields,
+    portalVotes,
   ] = await Promise.all([
     listTickets(head.id),
     head.mergedIntoId
@@ -301,6 +307,7 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
       .from(productAreas).where(eq(productAreas.workspaceId, workspaceId))
       .orderBy(asc(productAreas.position)),
     listFields(workspaceId, "item"),
+    head.portalState ? voteSummary(head.id) : Promise.resolve(null),
   ]);
 
   const { combinedArrCents, accountCount, followerCount } = mergeGroup;
@@ -543,6 +550,17 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
     },
     pipeline: pipeline ? { ...pipeline, nowMs: Date.now() } : null,
     score,
+    portal: head.portalState && portalVotes
+      ? {
+          itemId: head.id,
+          state: head.portalState as "public" | "pending" | "rejected",
+          locked: head.portalLocked,
+          flags: head.portalFlags ?? [],
+          votes: portalVotes.votes,
+          voterAccounts: portalVotes.accounts,
+          url: `/${workspace.slug}/ideas/${head.shortId}`,
+        }
+      : null,
   };
 }
 

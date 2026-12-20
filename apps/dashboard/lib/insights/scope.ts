@@ -39,6 +39,7 @@ export const SOURCE_LABELS: Record<string, string> = {
   gong: "Gong",
   freshdesk: "Freshdesk",
   freshchat: "Freshchat",
+  portal: "Ideas portal",
 };
 export const sourceLabel = (k: string) => SOURCE_LABELS[k] ?? k.charAt(0).toUpperCase() + k.slice(1);
 

@@ -24,6 +24,7 @@ const GROUPS: NavGroup[] = [
     items: [
       { href: "/settings/install",  label: "Install widget", icon: Ic.doc },
       { href: "/settings/branding", label: "Branding",       icon: Ic.globe },
+      { href: "/settings/portal",   label: "Ideas portal",   icon: Ic.users },
     ],
   },
   {

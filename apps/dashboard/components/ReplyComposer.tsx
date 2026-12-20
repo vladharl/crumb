@@ -40,6 +40,7 @@ const SOURCE_LABELS: Record<string, string> = {
   widget: "the widget", email: "email", slack: "Slack", extension: "the browser extension",
   gong: "Gong", zendesk: "Zendesk", intercom: "Intercom", freshdesk: "Freshdesk", freshchat: "Freshchat",
   mcp: "an AI assistant (MCP)", import: "an import from another tool", salesforce: "Salesforce",
+  portal: "the ideas portal",
 };
 
 export function sourceLabel(source: string): string {

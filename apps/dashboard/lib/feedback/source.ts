@@ -35,6 +35,10 @@ export function isPulledConnectorSource(source: string | null | undefined): bool
 // (explicit "widget") and legacy NULL items qualify; every explicit non-widget
 // source (connectors, email/slack/extension captures, Slack /crumb, MCP) is
 // excluded.
+// A post on the public ideas portal qualifies too: its author signed in there
+// by email to post it.
+export const PORTAL_SOURCE = "portal";
+
 export function autoNotifiesSubmitter(source: string | null | undefined): boolean {
-  return source == null || source === WIDGET_SOURCE;
+  return source == null || source === WIDGET_SOURCE || source === PORTAL_SOURCE;
 }

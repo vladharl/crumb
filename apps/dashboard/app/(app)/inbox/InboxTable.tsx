@@ -2020,6 +2020,7 @@ const SOURCE_LABEL: Record<string, string> = {
   intercom: "Intercom",
   freshdesk: "Freshdesk",
   freshchat: "Freshchat",
+  portal: "Portal",
 };
 const CONNECTOR_SOURCES = new Set(Object.keys(SOURCE_LABEL));
 
