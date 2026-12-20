@@ -7,6 +7,7 @@ import { isDemo } from "@/lib/demo";
 import { loadNeedsYou } from "@/lib/needs-you";
 import { readPortal } from "@/lib/portal/config";
 import { AppShell } from "./AppShell";
+import { THEME_BOOT } from "@/components/theme";
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const { workspace, user } = await requireSession();
@@ -14,6 +15,9 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   // from it, and the shell keeps it fresh after that.
   const needs = await loadNeedsYou(workspace, user).catch(() => []);
   return (
+    <>
+    {/* Sets light or dark before the first paint, so dark never flashes light. */}
+    <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
     <AppShell
       user={{
         name: user.name,
@@ -34,5 +38,6 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     >
       {children}
     </AppShell>
+    </>
   );
 }

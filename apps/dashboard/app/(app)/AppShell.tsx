@@ -15,6 +15,7 @@ import { NavGlide } from "@/components/NavGlide";
 import type { NeedsItem, NeedsSection } from "@/lib/needs-you";
 import { SettingsSideList } from "./settings/SettingsNav";
 import { DemoContext } from "@/components/demo-context";
+import { useTheme, THEME_LABELS, type ThemePref } from "@/components/theme";
 
 type NavLink = {
   id: string;
@@ -148,6 +149,7 @@ export function AppShell({ user, showAsk = false, portalHref = null, tourDone = 
     return !m;
   });
   const burgerRef = useRef<HTMLButtonElement>(null);
+  const theme = useTheme();
 
   // Greet anyone who opens the console — once, on first mount.
   useEffect(() => { greetTheConsole(); }, []);
@@ -262,7 +264,7 @@ export function AppShell({ user, showAsk = false, portalHref = null, tourDone = 
           </nav>
         )}
         <div className="side-foot">
-          <UserMenu user={user} up />
+          <UserMenu user={user} theme={theme} up />
           <HelpButton />
         </div>
       </aside>
@@ -277,7 +279,7 @@ export function AppShell({ user, showAsk = false, portalHref = null, tourDone = 
         <div className="topbar-right">
           <CommandButton />
           <HelpButton />
-          <UserMenu user={user} />
+          <UserMenu user={user} theme={theme} />
         </div>
       </header>
 
@@ -427,10 +429,10 @@ function SkipLink() {
   );
 }
 
-// Avatar dropdown: identity + Getting started (relaunch tour) + Help + Sign
-// out. Settings lives in the sidebar and the More sheet, not here too. A disclosure, not an ARIA menu: the trigger says whether it's
+// Avatar dropdown: identity + Getting started (relaunch tour) + Help + Theme +
+// Sign out. Settings lives in the sidebar and the More sheet, not here too. A disclosure, not an ARIA menu: the trigger says whether it's
 // open, and the buttons and links inside are plain Tab stops.
-function UserMenu({ user, up = false }: { user: ShellUser; up?: boolean }) {
+function UserMenu({ user, theme, up = false }: { user: ShellUser; theme: ReturnType<typeof useTheme>; up?: boolean }) {
   const { start } = useTour();
   const { open: openHelp } = useHelp();
   const [open, setOpen] = useState(false);
@@ -479,6 +481,19 @@ function UserMenu({ user, up = false }: { user: ShellUser; up?: boolean }) {
           <button type="button" className="usermenu-item" onClick={() => { setOpen(false); triggerRef.current?.focus(); openHelp(); }}>
             Help &amp; support
           </button>
+          {/* Theme: one dropdown (native, so the phone gets its own picker). */}
+          <label className="usermenu-item usermenu-row">
+            <span>Theme</span>
+            <select
+              className="usermenu-select"
+              value={theme.pref}
+              onChange={e => theme.setPref(e.target.value as ThemePref)}
+            >
+              {(Object.keys(THEME_LABELS) as ThemePref[]).map(k => (
+                <option key={k} value={k}>{THEME_LABELS[k]}</option>
+              ))}
+            </select>
+          </label>
           <a href="/logout" className="usermenu-item">Sign out</a>
           <div className="text-xs muted" style={{ display: "flex", gap: 10, padding: "8px 12px", borderTop: "var(--border)" }}>
             <a href="https://crumb.localhostlabs.net/terms" target="_blank" rel="noopener noreferrer" style={{ color: "inherit" }}>Terms</a>

@@ -84,9 +84,9 @@ function Bar({ pct, color = "var(--brown-30)" }: { pct: number; color?: string }
 }
 
 export const STATUS_COLOR: Record<string, string> = {
-  open: "rgba(28,27,34,0.42)", review: "rgba(28,27,34,0.42)", duplicate: "rgba(28,27,34,0.22)",
+  open: "color-mix(in oklab, var(--text) 42%, transparent)", review: "color-mix(in oklab, var(--text) 42%, transparent)", duplicate: "color-mix(in oklab, var(--text) 22%, transparent)",
   planned: "var(--accent)", progress: "var(--accent)", shipped: "var(--green)", declined: "var(--rust)",
-  deferred: "var(--amber)", resolved: "rgba(107,142,90,0.55)",
+  deferred: "var(--amber)", resolved: "color-mix(in oklab, var(--green) 55%, transparent)",
 };
 const TYPE_COLOR: Record<string, string> = { bug: "var(--rust)", idea: "var(--accent)", question: "var(--amber)", integration: "var(--green)" };
 const TYPE_LABEL = Object.fromEntries(TYPES.map(t => [t.key, t.label]));
@@ -565,7 +565,7 @@ export async function StatusCard({ ctx }: CardProps) {
 export async function StatusArrCard({ ctx }: CardProps) {
   const rows = await D.loadStatusArr(ctx);
   const groups = [
-    { key: "open", label: "Open", st: ["open", "review", "deferred"], color: "rgba(28,27,34,0.42)" },
+    { key: "open", label: "Open", st: ["open", "review", "deferred"], color: "color-mix(in oklab, var(--text) 42%, transparent)" },
     { key: "planned", label: "Planned", st: ["planned"], color: "var(--accent)" },
     { key: "progress", label: "In progress", st: ["progress"], color: "#7C98FF" },
     { key: "shipped", label: "Shipped", st: ["shipped"], color: "var(--green)" },
@@ -708,7 +708,7 @@ export async function AtRiskCard({ ctx }: CardProps) {
 export async function TierCard({ ctx }: CardProps) {
   const rows = await D.loadTiers(ctx);
   const order = ["enterprise", "mid", "smb", "none"];
-  const shades: Record<string, string> = { enterprise: "var(--text)", mid: "rgba(28,27,34,0.74)", smb: "rgba(28,27,34,0.48)", none: "rgba(28,27,34,0.24)" };
+  const shades: Record<string, string> = { enterprise: "var(--text)", mid: "color-mix(in oklab, var(--text) 74%, transparent)", smb: "color-mix(in oklab, var(--text) 48%, transparent)", none: "color-mix(in oklab, var(--text) 24%, transparent)" };
   const list = order.map(k => ({ k, n: rows.find(r => r.tier === k)?.n ?? 0 })).filter(x => x.n > 0);
   const total = list.reduce((n, x) => n + x.n, 0);
   return (
