@@ -644,7 +644,7 @@ curl -X POST https://<your Crumb>/api/v1/accounts/attributes?dry_run=1 \
   "ignored_keys": [],
   "errors": [],
   "changes": [
-    { "line": 1, "account": "Acme Co", "isNew": false,
+    { "line": 1, "account": "Acme Co", "is_new": false,
       "changes": [{ "field": "ARR", "from": "$48,000", "to": "$120,000" }, { "field": "Segment", "from": "Mid-market", "to": "Enterprise" }] }
   ]
 }

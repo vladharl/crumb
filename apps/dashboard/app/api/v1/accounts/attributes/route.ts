@@ -56,6 +56,6 @@ export async function POST(req: Request) {
     failed: r.failed,
     ignored_keys: r.ignored,
     errors: r.errors,
-    changes: r.changes,
+    changes: r.changes.map((c) => ({ line: c.line, account: c.account, is_new: c.isNew, changes: c.changes })),
   });
 }
