@@ -22,6 +22,9 @@ export type FeedbackRecord = {
   url: string | null;
   occurredAt: Date | null;
   raw?: Record<string, unknown>;
+  // Community sources (GitHub, Discord) name the account outright: their
+  // authors' addresses say nothing about who they work for.
+  accountName?: string;
 };
 
 export type FeedbackPage = {

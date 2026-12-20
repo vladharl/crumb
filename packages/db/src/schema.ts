@@ -153,6 +153,9 @@ export const workspaces = pgTable("workspaces", {
   githubAppInstallAccount: text("github_app_install_account"),
   githubDefaultRepo:       text("github_default_repo"),
   githubInstalledAt:       timestamp("github_installed_at", { withTimezone: true }),
+  // Community ingest from GitHub issues and discussions, and status written
+  // back to them. Shape and defaults in apps/dashboard/lib/integrations/github-ingest-config.ts.
+  githubIngest: jsonb("github_ingest").$type<GithubIngestConfig>(),
 
   // ── HubSpot CRM install (OAuth) ──────────────────────────────
   // One-way sync of Companies → accounts + ARR. Tokens are sealed at rest
@@ -446,6 +449,19 @@ export const accountUsers = pgTable("account_users", {
 // amount in integer cents; stage_kind folds the CRM's stages into open, won
 // and lost (IsClosed / IsWon on Salesforce) so pipeline sums never depend on
 // stage names.
+export type GithubIngestConfig = {
+  // owner/repo names to read. Empty: ingest is off.
+  repos?: string[];
+  issues?: boolean;
+  discussions?: boolean;
+  // Only issues carrying this label (any label when unset).
+  label?: string | null;
+  // Label and comment on linked issues when a request's status moves.
+  writeBack?: boolean;
+  // Per repo: the newest created_at already read (ISO), for the hourly pull.
+  cursors?: Record<string, string>;
+};
+
 export type PortalConfig = {
   // Show the Ideas tab on the public pages (they must be on too).
   enabled?: boolean;

@@ -93,6 +93,32 @@ export function readSessionValue(ws: Pick<PortalWs, "id" | "signingSecret">, val
   return id;
 }
 
+// GitHub sign-in's OAuth state: slug, next page, a browser nonce (also in a
+// short cookie, so a link started in one browser can't finish in another) and
+// an expiry, signed under the workspace secret.
+export function githubState(ws: Pick<PortalWs, "id" | "slug" | "signingSecret">, next: string, nonce: string, nowMs = Date.now()): string {
+  const body = Buffer.from(JSON.stringify({ s: ws.slug, n: next, c: nonce, x: Math.floor(nowMs / 1000) + 600 })).toString("base64url");
+  return `${body}.${mac(ws.signingSecret, `portal-gh:${ws.id}:${body}`)}`;
+}
+
+// The slug a state names, read before the signature can be checked.
+export function githubStateSlug(state: string): string | null {
+  try {
+    const v = JSON.parse(Buffer.from(state.split(".")[0] ?? "", "base64url").toString("utf8")) as { s?: unknown };
+    return typeof v.s === "string" ? v.s : null;
+  } catch { return null; }
+}
+
+export function readGithubState(ws: Pick<PortalWs, "id" | "signingSecret">, state: string, nonce: string | undefined, nowMs = Date.now()): { next: string } | null {
+  const [body, sig] = state.split(".");
+  if (!body || !sig || !nonce || !sameMac(sig, mac(ws.signingSecret, `portal-gh:${ws.id}:${body}`))) return null;
+  try {
+    const v = JSON.parse(Buffer.from(body, "base64url").toString("utf8")) as { n?: string; c?: string; x?: number };
+    if (v.c !== nonce || typeof v.x !== "number" || v.x * 1000 < nowMs) return null;
+    return { next: typeof v.n === "string" ? v.n : "" };
+  } catch { return null; }
+}
+
 export type PortalUser = { id: string; name: string; blocked: boolean };
 
 export async function portalUser(ws: Pick<PortalWs, "id">, accountUserId: string | null): Promise<PortalUser | null> {

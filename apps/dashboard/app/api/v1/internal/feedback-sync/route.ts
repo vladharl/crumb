@@ -5,6 +5,7 @@ import { db, workspaces, integrationConnections } from "@crumb/db";
 import { integrationsAllowed } from "@/lib/entitlements";
 import { syncDue, syncFeedbackSource } from "@/lib/integrations/feedback/sync";
 import { log } from "@/lib/log";
+import { sweepGithubIngest } from "@/lib/integrations/github-ingest";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -66,6 +67,13 @@ export async function POST(req: Request) {
       results.push({ workspace: ws.slug, provider: r.provider, ok: false, error: r.error });
     }
   }
+
+  // GitHub community ingest rides the same cron.
+  const github = await sweepGithubIngest().catch(err => {
+    log.warn("github ingest sweep failed", { scope: "crumb/github-ingest", err: String(err) });
+    return { workspaces: 0, ingested: 0 };
+  });
+  results.push({ provider: "github", ...github });
 
   log.info("feedback-sync cron ran", { scope: "crumb/autopilot", connections: rows.length, synced: results.length, skipped, pulled });
   return NextResponse.json({ connections: rows.length, skipped, pulled, results });

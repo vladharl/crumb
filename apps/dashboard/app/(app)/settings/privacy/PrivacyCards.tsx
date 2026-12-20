@@ -21,6 +21,8 @@ const SOURCES = [
   { value: "intercom", label: "Intercom" },
   { value: "freshdesk", label: "Freshdesk" },
   { value: "freshchat", label: "Freshchat" },
+  { value: "github", label: "GitHub community" },
+  { value: "discord", label: "Discord" },
 ];
 const sourceLabel = (k: string) => (k === "*" ? "All sources" : SOURCES.find(s => s.value === k)?.label ?? k);
 

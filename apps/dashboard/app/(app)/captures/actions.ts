@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { db, inboundCaptures } from "@crumb/db";
 import { getActiveSession } from "@/lib/server";
 import { composeItem } from "@/lib/compose";
+import { linkGithubCapture } from "@/lib/integrations/github-ingest";
 
 function canManage(role: string): boolean {
   return role === "admin" || role === "pm";
@@ -29,7 +30,7 @@ export async function createItemFromCapture(input: {
   if (!canManage(user.role)) return { ok: false, error: "forbidden" };
 
   const [cap] = await db
-    .select({ id: inboundCaptures.id, status: inboundCaptures.status, source: inboundCaptures.source, rawMeta: inboundCaptures.rawMeta })
+    .select({ id: inboundCaptures.id, status: inboundCaptures.status, source: inboundCaptures.source, rawMeta: inboundCaptures.rawMeta, externalId: inboundCaptures.externalId })
     .from(inboundCaptures)
     .where(and(eq(inboundCaptures.workspaceId, workspace.id), eq(inboundCaptures.id, input.captureId)))
     .limit(1);
@@ -70,6 +71,10 @@ export async function createItemFromCapture(input: {
     .update(inboundCaptures)
     .set({ status: "accepted", createdItemId: r.itemId, decidedAt: new Date(), decidedByWorkspaceUserId: user.id })
     .where(eq(inboundCaptures.id, cap.id));
+
+  // A GitHub issue or discussion links to the request it became, so its status
+  // can be written back and a closed issue shows on the request.
+  if (cap.source === "github") await linkGithubCapture(workspace.id, r.itemId, cap.externalId, cap.rawMeta).catch(() => {});
 
   revalidatePath("/inbox");
   return { ok: true, shortId: r.shortId };

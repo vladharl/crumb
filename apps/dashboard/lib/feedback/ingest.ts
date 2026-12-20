@@ -93,6 +93,18 @@ async function resolveAccount(
   record: FeedbackRecord,
 ): Promise<{ accountId: string | null; accountName: string | null; confidence: number }> {
   const email = record.authorEmail?.trim().toLowerCase();
+  if (record.accountName && email && EMAIL_RE.test(email)) {
+    // A community post: the person, if a teammate already filed them under an
+    // account, else the account the source names.
+    const [au] = await db
+      .select({ accountId: accountUsers.accountId, name: accounts.name })
+      .from(accountUsers)
+      .innerJoin(accounts, eq(accounts.id, accountUsers.accountId))
+      .where(and(eq(accountUsers.workspaceId, ws.id), eq(accountUsers.email, email)))
+      .limit(1);
+    if (au) return { accountId: au.accountId, accountName: au.name, confidence: 0.95 };
+    return { accountId: null, accountName: record.accountName, confidence: 0.9 };
+  }
   if (email && EMAIL_RE.test(email)) {
     const [au] = await db
       .select({ accountId: accountUsers.accountId, name: accounts.name })

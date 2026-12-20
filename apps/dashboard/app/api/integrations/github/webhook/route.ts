@@ -6,6 +6,7 @@ import { clearProviderInstall } from "@/lib/integrations/revoke";
 import { callerIpFromRequest, checkRateLimitAsync, tooManyRequests } from "@/lib/rate-limit";
 import { log } from "@/lib/log";
 import { byTicket, syncExternalStatus } from "@/lib/item-tickets";
+import { fromDiscussion, fromIssue, ingestGithubPost } from "@/lib/integrations/github-ingest";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -71,6 +72,26 @@ export async function POST(req: Request) {
       if (ws) await clearProviderInstall(ws.id, "github");
     }
     return NextResponse.json({ received: true });
+  }
+
+  // Community ingest: a new issue or discussion on a repo the workspace reads.
+  if ((eventName === "issues" || eventName === "discussion") && /"action"\s*:\s*"(opened|created)"/.test(raw)) {
+    try {
+      const ev = JSON.parse(raw) as { action: string; installation?: { id: number }; repository: { full_name: string }; issue?: unknown; discussion?: unknown };
+      const opened = (eventName === "issues" && ev.action === "opened") || (eventName === "discussion" && ev.action === "created");
+      if (opened && ev.installation?.id != null) {
+        const holders = await db.select().from(workspaces)
+          .where(eq(workspaces.githubAppInstallId, String(ev.installation.id)));
+        const post = eventName === "issues"
+          ? fromIssue(ev.repository.full_name, ev.issue as Parameters<typeof fromIssue>[1])
+          : fromDiscussion(ev.repository.full_name, ev.discussion as Parameters<typeof fromDiscussion>[1]);
+        for (const ws of holders) await ingestGithubPost(ws, post);
+      }
+    } catch (err) {
+      // The hourly pull picks it up; GitHub doesn't need to retry.
+      log.warn("github webhook ingest failed", { scope: "crumb/github-ingest", err: String(err) });
+    }
+    if (eventName === "discussion") return NextResponse.json({ received: true });
   }
 
   if (eventName !== "issues") {
