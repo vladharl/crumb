@@ -108,6 +108,20 @@ describe.skipIf(!reachable && !process.env.CI)("CRM sync", () => {
     expect(byId.get("3")).toMatchObject({ name: "Company 3", arrCents: 999, arrSource: "manual" });
   });
 
+  it("fills an account that had no ARR yet, and ranks above Stripe", async () => {
+    const ws = await hubspotWs({ hubspotArrField: "arr" });
+    // New accounts start as manual with 0: that is "none yet", not a choice.
+    await db.insert(accounts).values({ workspaceId: ws.id, name: "Company 4" });
+    await db.insert(accounts).values({ workspaceId: ws.id, name: "Company 5", arrCents: 777, arrSource: "stripe" });
+    hubspotPortal(1);
+
+    await syncCrmAccounts(ws, "hubspot");
+    const rows = await db.select().from(accounts).where(eq(accounts.workspaceId, ws.id));
+    const byId = new Map(rows.map((r) => [r.externalCrmId, r]));
+    expect(byId.get("4")).toMatchObject({ arrCents: 120_000, arrSource: "crm" });
+    expect(byId.get("5")).toMatchObject({ arrCents: 120_000, arrSource: "crm" });
+  });
+
   it("leaves ARR alone while no ARR field is chosen", async () => {
     const ws = await hubspotWs();
     await db.insert(accounts).values({

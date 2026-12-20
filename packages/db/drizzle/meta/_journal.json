@@ -407,6 +407,13 @@
       "when": 1797791301514,
       "tag": "0057_changelog_release",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1797793059345,
+      "tag": "0058_billing_customers",
+      "breakpoints": true
     }
   ]
 }
