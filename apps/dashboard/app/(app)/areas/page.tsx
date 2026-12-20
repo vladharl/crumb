@@ -45,9 +45,11 @@ export default async function AreasPage({ searchParams }: { searchParams: Promis
   ]);
   const tree = arrHidden ? maskArrDeep(treeRaw) : treeRaw;
   const filterFields = fieldDefs.flat().filter(filterable).map(({ id, label, options }) => ({ id, label, options }));
-  const by: SizeBy = sp.by === "count" ? "count" : "arr";
+  const by: SizeBy = sp.by === "count" || arrHidden ? "count" : "arr";
   // "Planned" follows the chosen measure: share of ARR, or share of requests.
-  const pick = <T extends { coverage: number; coverageCount: number }>(a: T): T => (by === "count" ? { ...a, coverage: a.coverageCount } : a);
+  // A role without ARR gets the open asks oldest first, not biggest ARR first.
+  const byAge = <T extends { unplanned: Array<{ ageDays: number }> }>(a: T): T => (arrHidden ? { ...a, unplanned: [...a.unplanned].sort((x, y) => y.ageDays - x.ageDays) } : a);
+  const pick = <T extends { coverage: number; coverageCount: number; unplanned: Array<{ ageDays: number }> }>(a: T): T => byAge(by === "count" ? { ...a, coverage: a.coverageCount } : a);
   const all = tree.themes.map((t) => ({ ...pick(t), areas: t.areas.map(pick) }));
   // Under a status filter, show only the parts of the map that have matches.
   const themes = statuses || range.key !== "all" || acctOn

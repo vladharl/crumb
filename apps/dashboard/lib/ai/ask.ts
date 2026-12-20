@@ -95,7 +95,8 @@ export async function askFeedback(
   const q = question.trim().slice(0, 500);
   if (!q) return { ok: false, error: "answer_failed" };
   if (!embeddingsConfigured()) return { ok: false, error: "not_entitled" };
-  const intent = askIntent(q);
+  // A role without ARR gets no revenue ranking either.
+  const intent = hide ? { ...askIntent(q), byArr: false } : askIntent(q);
 
   const budget = await withAiBudget(workspace, async (): Promise<AskResult> => {
     let rows: Cand[] = [];
@@ -157,7 +158,7 @@ export async function askFeedback(
         })
         .join("\n");
       const prompt = `You are answering a question using ONLY the customer feedback requests below. Each request shows the account that sent it${hide ? "" : " and that account's ARR"}, how many accounts are asking for it when more than one, its status, and the date it came in. Cite the requests you rely on by their bracketed id (e.g. FB-12) inline. If the requests don't answer the question, say so plainly. Never invent facts.
-${intent.byArr ? (hide ? "\nThe requests are listed from the highest-ARR account down. Never state an ARR or revenue amount.\n" : "\nThe requests are listed from the highest-ARR account down. When revenue matters to the answer, name the accounts and their ARR.\n") : ""}${totals ? `\nAll feedback received in this window, across every topic, counted by the database. Use these numbers only for questions about overall volume; for a specific topic, count only the matching requests listed below${hide ? "" : ", and never add up ARR yourself"}:\n${totals}\n` : ""}
+${hide ? "\nNever state, compare or rank by ARR or revenue.\n" : intent.byArr ? "\nThe requests are listed from the highest-ARR account down. When revenue matters to the answer, name the accounts and their ARR.\n" : ""}${totals ? `\nAll feedback received in this window, across every topic, counted by the database. Use these numbers only for questions about overall volume; for a specific topic, count only the matching requests listed below${hide ? "" : ", and never add up ARR yourself"}:\n${totals}\n` : ""}
 Feedback requests:
 ${context}
 

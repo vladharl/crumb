@@ -3,7 +3,7 @@
 // permissions away. Pure and client-safe: the settings UI lists these.
 
 export const DENIABLE = [
-  { key: "arr.view",        label: "See ARR",              hint: "Dollar amounts show as hidden. Revenue ranking still sorts." },
+  { key: "arr.view",        label: "See ARR",              hint: "Dollar amounts show as hidden, and nothing sorts or ranks by revenue." },
   { key: "data.export",     label: "Export data",          hint: "CSV downloads and the security log export." },
   { key: "accounts.import", label: "Import account data",  hint: "Accounts > Import data." },
 ] as const;

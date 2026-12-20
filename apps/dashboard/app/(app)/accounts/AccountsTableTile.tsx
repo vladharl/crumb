@@ -113,7 +113,8 @@ export async function AccountsTableTile() {
     getPerms(),
   ]);
   const arrHidden = !can(perms, "arr.view");
-  const rows = arrHidden ? maskArrDeep(rawRows) : rawRows;
+  // Without ARR the list goes by name, so its order shows no revenue rank.
+  const rows = arrHidden ? maskArrDeep([...rawRows].sort((a, b) => a.name.localeCompare(b.name))) : rawRows;
 
   // No accounts yet: point at the two ways they arrive, not a row of $0 KPIs
   // over a header-only table. (The .inbox-empty styles are the app's empty state.)

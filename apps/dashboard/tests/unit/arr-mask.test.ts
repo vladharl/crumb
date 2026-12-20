@@ -3,7 +3,7 @@ import { isMaskedArr, maskArrDeep } from "@/lib/arr-mask";
 import { formatArr } from "@/lib/priority";
 
 describe("ARR masking", () => {
-  it("swaps ARR-like keys for ranked stand-ins and keeps their order", () => {
+  it("swaps ARR-like keys for one stand-in, so no order shows", () => {
     const rows = [
       { name: "Acme", arrCents: 4_800_000, arrAtStakeCents: 9_000_000, replyCount: 3 },
       { name: "Vora", arrCents: 600_000, arrAtStakeCents: 600_000, replyCount: 1 },
@@ -12,7 +12,7 @@ describe("ARR masking", () => {
     const m = maskArrDeep({ rows, total: { openArr: 5_400_000 }, at: new Date(0) });
     const a = m.rows.map(r => r.arrCents);
     expect(a.every(isMaskedArr)).toBe(true);
-    expect(a[0]! > a[1]! && a[1]! > a[2]!).toBe(true);
+    expect(new Set(a).size).toBe(1);
     expect(m.rows.map(r => r.replyCount)).toEqual([3, 1, 0]);
     expect(m.rows[0]!.name).toBe("Acme");
     expect(isMaskedArr(m.total.openArr)).toBe(true);

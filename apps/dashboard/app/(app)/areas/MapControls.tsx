@@ -244,8 +244,8 @@ export function MapControls({ state, statusCounts, areaCount, fields = [], arrHi
     <div className={s.controls}>
       <Dropdown size="sm" ariaLabel="View" value={state.v} options={VIEW_OPTIONS}
         onChange={(v) => switchView(() => go({ v: v as MapView }), v)} />
-      <Dropdown size="sm" ariaLabel="Size" value={state.by} options={SIZE_OPTIONS}
-        onChange={(v) => go({ by: v as SizeBy })} />
+      {!arrHidden && <Dropdown size="sm" ariaLabel="Size" value={state.by} options={SIZE_OPTIONS}
+        onChange={(v) => go({ by: v as SizeBy })} />}
       <div ref={rootRef} className={css.root} onKeyDown={onKey} id={id}>
         <button ref={btnRef} type="button" className={`dd-trigger sm ${css.trigger} ${open ? css.triggerOpen : ""}`}
           aria-haspopup="dialog" aria-expanded={open}
