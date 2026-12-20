@@ -1,5 +1,5 @@
 import "server-only";
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 // HMAC-signed OAuth state, keyed by provider so a leaked state value for
 // one provider can't be replayed against another. Used by all integration
@@ -69,4 +69,16 @@ export function verifyState(
   // non-numeric stamp (NaN) and one from a clock running far ahead.
   if (!(Math.abs(Date.now() - Number(issuedAt)) <= STATE_TTL_MS)) return { ok: false };
   return data === undefined ? { ok: true, workspaceId } : { ok: true, workspaceId, data };
+}
+
+// PKCE (RFC 7636) for providers that require it (Salesforce External Client
+// Apps can't turn it off). The verifier is derived from the signed state with
+// the server secret, so the callback can rebuild it without storing anything,
+// and someone holding only the code and state can't.
+export function pkceVerifier(state: string): string {
+  return createHmac("sha256", stateSecret()).update(`pkce.${state}`).digest("base64url");
+}
+
+export function pkceChallenge(verifier: string): string {
+  return createHash("sha256").update(verifier).digest("base64url");
 }
