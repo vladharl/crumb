@@ -25,7 +25,7 @@ export type DashboardInput = {
 
 /** Only the Insights filter keys survive; anything else is dropped. */
 function cleanQuery(q: string): string {
-  const allowed = new Set(["t", "from", "to", "account", "tier", "type", "source", "tag", "assignee", "initiative", "area", "rank"]);
+  const allowed = new Set(["t", "from", "to", "account", "tier", "type", "source", "tag", "assignee", "initiative", "area", "line", "rank"]);
   const out = new URLSearchParams();
   for (const [k, v] of new URLSearchParams(String(q ?? "").replace(/^\?/, ""))) {
     if ((allowed.has(k) || k.startsWith("cf.")) && v.length <= 200) out.append(k, v);

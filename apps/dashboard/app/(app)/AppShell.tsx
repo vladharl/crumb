@@ -73,6 +73,8 @@ const SETTINGS_ITEMS: CommandItem[] = [
   { label: "Settings → API keys", href: "/settings/api-keys", keywords: "mcp token claude cursor" },
   { label: "Settings → Team & roles", href: "/settings/team", keywords: "members invite roles" },
   { label: "Settings → Account mapping", href: "/settings/account-mapping", keywords: "crm" },
+  { label: "Portfolio", href: "/insights/portfolio", keywords: "product lines compare products" },
+  { label: "Settings → Product lines", href: "/settings/product-lines", keywords: "portfolio products lines themes" },
   { label: "Dashboards", href: "/insights/dashboards", keywords: "insights report schedule email weekly" },
   { label: "Settings → Workflow", href: "/settings/workflow", keywords: "routing rules queues sla reply target decision log" },
   { label: "Settings → Audit log", href: "/settings/audit", keywords: "history activity" },
