@@ -33,7 +33,8 @@ Needs the Salesforce CLI (`sf`).
 
 ## Status
 
-Built and unit-tested against a stand-in for the Salesforce API, not yet
-deployed to a real org. The managed package and the AppExchange listing need
+Deployed to a Developer Edition org on 2026-12-20: all 15 components, Apex
+tests 4 of 4, CrumbController coverage 92%. The component on an Account page
+reached Crumb Cloud with the org's API key. The managed package and the AppExchange listing need
 a Salesforce partner account, a Dev Hub with a namespace (Crumb's write-back
 already reads a `crumb__` prefix), and the AppExchange security review.
