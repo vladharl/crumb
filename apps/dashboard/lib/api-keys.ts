@@ -38,6 +38,8 @@ export type ResolvedApiKey = {
   name: string;
   actorWorkspaceUserId: string;
   role: VendorRole;
+  /** The creator's custom role, which narrows what the key may do (lib/permissions). */
+  customRoleId: string | null;
 };
 
 // Resolve a raw bearer token to its workspace + actor, or null if it's not a
@@ -56,6 +58,7 @@ export async function resolveApiKey(raw: string | null | undefined): Promise<Res
       name: apiKeys.name,
       actorWorkspaceUserId: workspaceUsers.id,
       role: workspaceUsers.role,
+      customRoleId: workspaceUsers.customRoleId,
     })
     .from(apiKeys)
     .innerJoin(workspaces, eq(workspaces.id, apiKeys.workspaceId))
@@ -79,6 +82,7 @@ export async function resolveApiKey(raw: string | null | undefined): Promise<Res
     name: row.name,
     actorWorkspaceUserId: row.actorWorkspaceUserId,
     role,
+    customRoleId: row.customRoleId,
   };
 }
 

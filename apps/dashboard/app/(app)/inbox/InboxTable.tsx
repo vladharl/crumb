@@ -237,8 +237,10 @@ const RENDER_WINDOW = 60;
 
 export function InboxTable({
   rows, assignees, meId, canWrite, isAdmin, views, aiEntitled, initiatives, canManageInitiatives, clusterEnabled, emailConfigured,
-  nowMs: serverNowMs, aiUpgrade, filterFields = { account: [], item: [] },
+  nowMs: serverNowMs, aiUpgrade, filterFields = { account: [], item: [] }, arrHidden = false,
 }: {
+  // The role can't see ARR: amounts are stand-ins and the ARR filter is off.
+  arrHidden?: boolean;
   rows: InboxRow[];
   // The workspace's pick-one and pick-several fields, offered as filters.
   filterFields?: { account: FieldDef[]; item: FieldDef[] };
@@ -483,9 +485,11 @@ export function InboxTable({
     // people, initiative, status, and every comment — with typo tolerance
     // (lib/fuzzy). Terms split once here, not per row.
     const terms = splitTerms(query);
+    // Stand-in amounts can't be banded: the ARR filter is off for this role.
+    const f = arrHidden ? { ...filters, acct: { ...filters.acct, arr: null } } : filters;
     return baseRows.filter(r =>
-      matchesFilters(r, filters, meId, knownFields) && (terms.length === 0 || matchesTerms(terms, r.searchText)));
-  }, [baseRows, query, filters, meId, knownFields]);
+      matchesFilters(r, f, meId, knownFields) && (terms.length === 0 || matchesTerms(terms, r.searchText)));
+  }, [baseRows, query, filters, meId, knownFields, arrHidden]);
 
   const turnCounts = useMemo(() => {
     const counts = { yours: 0, waiting: 0, closed: 0 };
@@ -1186,11 +1190,11 @@ export function InboxTable({
                   ...initiatives.map(i => ({ value: i.id, label: i.name })),
                 ],
               }] : []),
-              {
+              ...(arrHidden ? [] : [{
                 key: "arr", label: "ARR", any: ANY, value: filters.acct.arr ?? ANY,
-                onChange: v => setAcct(a => ({ ...a, arr: v === ANY ? null : (v as ArrBand) })),
+                onChange: (v: string) => setAcct(a => ({ ...a, arr: v === ANY ? null : (v as ArrBand) })),
                 options: [{ value: ANY, label: "Any ARR" }, ...ARR_BANDS.map(b => ({ value: b.value, label: b.label }))],
-              },
+              }]),
               ...[...filterFields.account, ...filterFields.item].map(f => ({
                 key: `cf.${f.id}`, label: f.label, any: ANY, value: filters.acct.fields[f.id] ?? ANY,
                 onChange: (v: string) => setAcct(a => withFieldFilter(a, f.id, v === ANY ? null : v)),

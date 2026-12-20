@@ -216,6 +216,9 @@ export const workspaceUsers = pgTable("workspace_users", {
   email: text("email").notNull(),
   name: text("name").notNull(),
   role: varchar("role", { length: 16 }).notNull().default("pm"), // admin | pm | viewer
+  // A custom role narrows the built-in `role` (lib/permissions.ts). Null: the
+  // built-in role as is.
+  customRoleId: uuid("custom_role_id").references((): AnyPgColumn => customRoles.id, { onDelete: "set null" }),
   initials: varchar("initials", { length: 4 }).notNull(),
   // Watermark used to compute the unread count on /notifications. NULL ⇒
   // never marked read, treat as epoch (everything is unread).
@@ -1340,3 +1343,22 @@ export const auditEvents = pgTable("audit_events", {
 }));
 
 export type AuditEvent = typeof auditEvents.$inferSelect;
+
+// ─── custom roles ────────────────────────────────────────────
+// A workspace's own roles. Each one starts from a built-in role (admin, pm,
+// viewer: what the person can do) and takes permissions away (`deny`, from
+// lib/permissions.ts: "arr.view", "data.export", …). `areaIds` is kept for
+// scoping by product line (empty: the whole product).
+export const customRoles = pgTable("custom_roles", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  name: varchar("name", { length: 60 }).notNull(),
+  baseRole: varchar("base_role", { length: 16 }).notNull(),
+  deny: text("deny").array().notNull().default(sql`'{}'::text[]`),
+  areaIds: uuid("area_ids").array().notNull().default(sql`'{}'::uuid[]`),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  uniqName: unique("custom_roles_ws_name_uniq").on(t.workspaceId, t.name),
+}));
+
+export type CustomRole = typeof customRoles.$inferSelect;

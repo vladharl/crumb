@@ -1,4 +1,7 @@
 import { listFields } from "@/lib/custom-fields-db";
+import { getPerms } from "@/lib/permissions-server";
+import { can } from "@/lib/permissions";
+import { maskArrDeep } from "@/lib/arr-mask";
 import { filterable } from "@/lib/account-filters";
 import {
   db, items, accounts, accountUsers, workspaceUsers, initiatives, initiativeSuggestions, inboundCaptures, inboxViews,
@@ -323,7 +326,7 @@ async function loadAssignees(workspaceId: string): Promise<Assignee[]> {
 
 export async function InboxTableTile() {
   const { workspace, user: me } = await getActiveSession();
-  const [rows, assignees, initiativeOptions, captureData, samples, aiUsage, views, accountFieldDefs, itemFieldDefs] = await Promise.all([
+  const [rawRows, assignees, initiativeOptions, captureData, samples, aiUsage, views, accountFieldDefs, itemFieldDefs, perms] = await Promise.all([
     loadItems(workspace.id),
     loadAssignees(workspace.id),
     loadInitiativeOptions(workspace.id),
@@ -333,7 +336,11 @@ export async function InboxTableTile() {
     loadViews(me.id),
     listFields(workspace.id, "account"),
     listFields(workspace.id, "item"),
+    getPerms(),
   ]);
+  // A role without "See ARR" gets ranked stand-ins (lib/arr-mask).
+  const arrHidden = !can(perms, "arr.view");
+  const rows = arrHidden ? maskArrDeep(rawRows) : rawRows;
   // First run: the samples a new Cloud workspace starts with are still there,
   // or nothing but the Install page's Try-it messages has landed. The setup
   // checklist leads until then.
@@ -363,6 +370,7 @@ export async function InboxTableTile() {
         views={views}
         aiEntitled={aiEntitled}
         initiatives={initiativeOptions}
+        arrHidden={arrHidden}
         filterFields={{ account: accountFieldDefs.filter(filterable), item: itemFieldDefs.filter(filterable) }}
         canManageInitiatives={canManageInitiatives}
         clusterEnabled={aiEntitled && clusterConfigured() && initiativeOptions.length > 0}

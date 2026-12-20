@@ -29,8 +29,9 @@ const SIZE_OPTIONS: Array<{ value: SizeBy; label: string }> = [
  */
 type PickRow = { key: string; label: string; value: string | null; options: Array<{ value: string; label: string }>; set: (v: string | null) => void };
 
-export function MapControls({ state, statusCounts, areaCount, fields = [] }: {
+export function MapControls({ state, statusCounts, areaCount, fields = [], arrHidden = false }: {
   state: MapState;
+  arrHidden?: boolean;
   /** Pick-one and pick-several custom fields, offered as filters. */
   fields?: Array<{ id: string; label: string; options: string[] }>;
   statusCounts: Record<string, number>;
@@ -65,11 +66,11 @@ export function MapControls({ state, statusCounts, areaCount, fields = [] }: {
   const setAcct = (a: AccountFilters) => go({ acct: a });
   // ARR band and each custom field: a one-choice row, like the inbox's.
   const pickRows: PickRow[] = [
-    {
+    ...(arrHidden ? [] : [{
       key: "arr", label: "ARR", value: acct.arr,
       options: ARR_BANDS.map((b) => ({ value: b.value, label: b.label })),
-      set: (v) => setAcct({ ...acct, arr: v as ArrBand | null }),
-    },
+      set: (v: string | null) => setAcct({ ...acct, arr: v as ArrBand | null }),
+    }]),
     ...fields.map((f) => ({
       key: `cf.${f.id}`, label: f.label, value: acct.fields[f.id] ?? null,
       options: [...f.options.map((o) => ({ value: o, label: o })), { value: NOT_SET, label: "Not set" }],

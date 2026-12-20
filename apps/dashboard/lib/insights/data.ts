@@ -14,7 +14,8 @@ import {
 // date range on when a request came in; snapshot metrics (open loops, aging)
 // are always "now" and use the filters alone.
 
-export type Ctx = { ws: string; s: Scope; me: string; now: Date };
+/** hideArr: the viewer may not see ARR, so cards get masked amounts (lib/arr-mask). */
+export type Ctx = { ws: string; s: Scope; me: string; now: Date; hideArr?: boolean };
 
 export function withScope(ctx: Ctx, patch: ScopePatch): Ctx {
   return { ...ctx, s: { ...ctx.s, ...patch, range: patch.range ?? ctx.s.range } };

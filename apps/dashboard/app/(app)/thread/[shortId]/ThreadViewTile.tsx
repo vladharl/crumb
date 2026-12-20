@@ -3,6 +3,9 @@ import { db, items, accounts, accountUsers, workspaceUsers, replies, statusEvent
 import { and, asc, desc, eq, inArray, isNotNull, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { getActiveSession } from "@/lib/server";
+import { getPerms } from "@/lib/permissions-server";
+import { can } from "@/lib/permissions";
+import { maskArrDeep } from "@/lib/arr-mask";
 import { ticketSuggestionConfigured } from "@/lib/ai/ticket";
 import { isDemo } from "@/lib/demo";
 import { embeddingsConfigured } from "@/lib/ai/embeddings";
@@ -523,7 +526,9 @@ export async function ThreadViewTile({ shortId }: { shortId: string }) {
   const { workspace, user } = await getActiveSession();
   const sessionAt = perf ? performance.now() : 0;
   const canManageInitiatives = user.role === "admin" || user.role === "pm";
-  const data = await loadThread(workspace, shortId, canManageInitiatives);
+  const [loaded, perms] = await Promise.all([loadThread(workspace, shortId, canManageInitiatives), getPerms()]);
+  // A role without "See ARR" gets stand-ins (lib/arr-mask).
+  const data = loaded && !can(perms, "arr.view") ? maskArrDeep(loaded) : loaded;
   if (perf) {
     const now = performance.now();
     console.log(

@@ -309,6 +309,13 @@
       "when": 1797746890127,
       "tag": "0043_audit_events",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1797747438847,
+      "tag": "0044_custom_roles",
+      "breakpoints": true
     }
   ]
 }

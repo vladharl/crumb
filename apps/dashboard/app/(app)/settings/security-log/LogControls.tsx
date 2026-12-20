@@ -7,7 +7,7 @@ import { AUDIT_ACTIONS } from "@/lib/audit-catalog";
 const ALL = "";
 
 /** The action filter and the export menu: two dropdowns. */
-export function LogControls({ action }: { action: string | null }) {
+export function LogControls({ action, canExport = true }: { action: string | null; canExport?: boolean }) {
   const router = useRouter();
   return (
     <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
@@ -19,14 +19,14 @@ export function LogControls({ action }: { action: string | null }) {
         onChange={(v) => router.push(v ? `/settings/security-log?action=${encodeURIComponent(v)}` : "/settings/security-log")}
         buttonStyle={{ width: "auto" }}
       />
-      <Dropdown
+      {canExport && <Dropdown
         size="sm"
         ariaLabel="Export"
         value=""
         options={[{ value: "", label: "Export" }, { value: "csv", label: "CSV" }, { value: "ndjson", label: "NDJSON (for a SIEM)" }]}
         onChange={(v) => { if (v) window.location.href = `/settings/security-log/export?format=${v}`; }}
         buttonStyle={{ width: "auto" }}
-      />
+      />}
     </div>
   );
 }

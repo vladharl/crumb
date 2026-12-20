@@ -3,6 +3,8 @@ import { db, accounts, accountUsers } from "@crumb/db";
 import { requireSession } from "@/lib/auth";
 import { auditAs } from "@/lib/audit-server";
 import { isDemo } from "@/lib/demo";
+import { can } from "@/lib/permissions";
+import { permsFor } from "@/lib/permissions-db";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -16,6 +18,7 @@ function csv(v: string): string {
 // this exact shape back.
 export async function GET() {
   const { workspace, user } = await requireSession();
+  if (!can(await permsFor(user), "data.export")) return new Response("Your role cannot export data.", { status: 403 });
   if (!isDemo(workspace)) await auditAs(workspace.id, user, { action: "data.exported", target: { type: "export", label: "Accounts and people (CSV)" } });
 
   const rows = await db

@@ -4,6 +4,8 @@ import { callerIpFromRequest, checkRateLimitAsync, tooManyRequests } from "@/lib
 import { recordAudit } from "@/lib/audit";
 import { importAccountAttributes } from "@/lib/account-attributes-db";
 import { isDemo } from "@/lib/demo";
+import { can } from "@/lib/permissions";
+import { keyPerms } from "@/lib/permissions-db";
 import { log } from "@/lib/log";
 
 export const dynamic = "force-dynamic";
@@ -29,6 +31,7 @@ export async function POST(req: Request) {
   if (!key) return NextResponse.json({ error: "unauthorized" }, { status: 401, headers: { "WWW-Authenticate": "Bearer" } });
   if (key.role === "viewer") return NextResponse.json({ error: "forbidden" }, { status: 403 });
   if (isDemo({ slug: key.workspaceSlug })) return NextResponse.json({ error: "demo_read_only" }, { status: 403 });
+  if (!can(await keyPerms(key), "accounts.import")) return NextResponse.json({ error: "forbidden" }, { status: 403 });
 
   const rl = await checkRateLimitAsync(`attrs:${key.apiKeyId}`, { capacity: 10, refillPerSec: 0.2 });
   if (!rl.ok) return tooManyRequests(rl.retryAfterSeconds);

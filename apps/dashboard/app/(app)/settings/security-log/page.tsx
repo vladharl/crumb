@@ -4,6 +4,8 @@ import { getActiveSession } from "@/lib/server";
 import { listAudit, verifyChain } from "@/lib/audit";
 import { auditLabel, isAuditAction } from "@/lib/audit-catalog";
 import { LogControls } from "./LogControls";
+import { can } from "@/lib/permissions";
+import { getPerms } from "@/lib/permissions-server";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Security log · Settings" };
@@ -55,7 +57,7 @@ export default async function SecurityLogPage({ searchParams }: { searchParams?:
             <p className="text-sm muted" style={{ margin: 0, maxWidth: 620 }}>
               Sign-ins, roles, API keys, webhooks, fields, imports and exports. Entries can&apos;t be edited or deleted, and each one is sealed to the one before it.
             </p>
-            <LogControls action={action} />
+            <LogControls action={action} canExport={can(await getPerms(), "data.export")} />
           </div>
           {page.length === 0 ? (
             <p className="text-sm muted" style={{ margin: 0, padding: "0 14px 14px" }}>Nothing logged yet.</p>

@@ -13,6 +13,8 @@ import { MCP_SOURCE } from "@/lib/feedback/source";
 import { likeContains } from "@/lib/like";
 import { itemSearchText } from "@/lib/search";
 import { shippedAtSql } from "@/lib/roadmap";
+import { can } from "@/lib/permissions";
+import { keyPerms } from "@/lib/permissions-db";
 
 // MCP tool registry. Each tool is a JSON-RPC-callable function exposed to a
 // connected AI client (Claude/Cursor) over the /api/mcp endpoint. Read tools
@@ -285,7 +287,7 @@ export const TOOLS: ToolDef[] = [
   },
   {
     name: "list_accounts",
-    description: "List customer accounts in the workspace with their ARR (US dollars) and start date, highest ARR first, plus next_cursor when more remain (pass it back as cursor for the next page).",
+    description: "List customer accounts in the workspace with their ARR (US dollars) and start date, highest ARR first (arr_usd is null when your role hides ARR), plus next_cursor when more remain (pass it back as cursor for the next page).",
     inputSchema: {
       type: "object",
       properties: {
@@ -295,6 +297,8 @@ export const TOOLS: ToolDef[] = [
       additionalProperties: false,
     },
     async handler(args, ctx) {
+      // arr_usd is null when the key's creator may not see ARR.
+      const showArr = can(await keyPerms(ctx), "arr.view");
       const conds = [eq(accounts.workspaceId, ctx.workspaceId)];
       const after = readCursor(args.cursor);
       if (after) conds.push(sql`(${accounts.arrCents}, ${accounts.id}) < (${after.key}::bigint, ${after.id}::uuid)`);
@@ -315,7 +319,7 @@ export const TOOLS: ToolDef[] = [
       const p = page(rows, limit);
       return {
         count: p.rows.length,
-        accounts: p.rows.map(r => ({ name: r.name, arr_usd: r.arr_cents / 100, since: r.since })),
+        accounts: p.rows.map(r => ({ name: r.name, arr_usd: showArr ? r.arr_cents / 100 : null, since: r.since })),
         next_cursor: p.next_cursor,
       };
     },

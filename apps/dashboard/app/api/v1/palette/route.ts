@@ -6,6 +6,8 @@ import { getSession } from "@/lib/auth";
 import { splitTerms } from "@/lib/fuzzy";
 import { likeContains } from "@/lib/like";
 import { formatArr } from "@/lib/priority";
+import { can } from "@/lib/permissions";
+import { permsFor } from "@/lib/permissions-db";
 import { itemSearchText } from "@/lib/search";
 import type { PaletteResponse, PaletteResults } from "@/components/CommandPalette";
 
@@ -30,6 +32,7 @@ export async function GET(req: Request) {
 
   const q = (new URL(req.url).searchParams.get("q") ?? "").trim().slice(0, 200);
   const terms = splitTerms(q).slice(0, 8);
+  const showArr = can(await permsFor(user), "arr.view");
   if (terms.length === 0) {
     return NextResponse.json({ role: user.role, ...EMPTY } satisfies PaletteResponse);
   }
@@ -90,7 +93,7 @@ export async function GET(req: Request) {
     role: user.role,
     feedback: feedback.map(r => ({ label: r.title, hint: `${r.shortId} · ${statusLabel(r.status)}`, href: `/thread/${r.shortId}` })),
     people: people.map(p => ({ label: p.name || p.email, hint: `${p.email} · ${p.account}`, href: `/accounts/${p.accountId}` })),
-    accounts: accts.map(a => ({ label: a.name, hint: a.arrCents > 0 ? `${formatArr(a.arrCents)} ARR` : undefined, href: `/accounts/${a.id}` })),
+    accounts: accts.map(a => ({ label: a.name, hint: a.arrCents > 0 && showArr ? `${formatArr(a.arrCents)} ARR` : undefined, href: `/accounts/${a.id}` })),
     initiatives: inits.map(i => ({ label: i.name, hint: i.shortId, href: `/initiatives/${i.id}` })),
     tags: tagRows.map(t => ({ label: t.name, hint: "Tagged feedback", href: `/inbox?tab=all&q=${encodeURIComponent(t.name)}` })),
     changelog: notes.map(n => ({ label: n.title, hint: n.publishedAt ? "Published" : "Draft", href: "/changelog" })),

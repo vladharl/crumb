@@ -33,12 +33,16 @@ const ANY = "";
  * (a bottom sheet on a phone), the date range, saved views and a "More" menu.
  * Every choice is a dropdown, and all of it lives in the URL.
  */
-export function Toolbar({ query, options, views, canManage, isAdmin, resultCount }: {
+export function Toolbar({ query, options, views, canManage, isAdmin, hideTiers = false, canExport = true, resultCount }: {
   query: string;
   options: FilterOptions;
   views: SavedView[];
   canManage: boolean;
   isAdmin: boolean;
+  /** The viewer may not see ARR, and tiers are ARR bands. */
+  hideTiers?: boolean;
+  /** The viewer's role may export data. */
+  canExport?: boolean;
   resultCount: number;
 }) {
   const router = useRouter();
@@ -52,7 +56,7 @@ export function Toolbar({ query, options, views, canManage, isAdmin, resultCount
       key: "account", label: "Customer", value: scope.account ?? ANY, any: ANY, searchable: true, onChange: set("account"),
       options: [{ value: ANY, label: "Any customer" }, ...options.accounts.map(a => ({ value: a.id, label: a.name }))],
     },
-    { key: "tier", label: "Tier", value: scope.tier ?? ANY, any: ANY, onChange: set("tier"), options: [{ value: ANY, label: "Any tier" }, ...TIERS.map(t => ({ value: t.key, label: t.label }))] },
+    ...(hideTiers ? [] : [{ key: "tier", label: "Tier", value: scope.tier ?? ANY, any: ANY, onChange: set("tier"), options: [{ value: ANY, label: "Any tier" }, ...TIERS.map(t => ({ value: t.key, label: t.label }))] }]),
     { key: "type", label: "Type", value: scope.type ?? ANY, any: ANY, onChange: set("type"), options: [{ value: ANY, label: "Any type" }, ...TYPES.map(t => ({ value: t.key, label: t.label }))] },
     { key: "source", label: "Source", value: scope.source ?? ANY, any: ANY, onChange: set("source"), options: [{ value: ANY, label: "Any source" }, ...options.sources.map(k => ({ value: k, label: sourceLabel(k) }))] },
     ...(options.tags.length ? [{ key: "tag", label: "Tag", value: scope.tag ?? ANY, any: ANY, searchable: options.tags.length > 8, onChange: set("tag"), options: [{ value: ANY, label: "Any tag" }, ...options.tags.map(t => ({ value: t.id, label: t.name }))] }] : []),
@@ -82,7 +86,7 @@ export function Toolbar({ query, options, views, canManage, isAdmin, resultCount
       options: [
         { value: ANY, label: "Nothing" },
         { value: "all", label: "Whole workspace" },
-        ...TIERS.map(t => ({ value: `tier:${t.key}`, label: t.label })),
+        ...(hideTiers ? [] : TIERS.map(t => ({ value: `tier:${t.key}`, label: t.label }))),
         ...TYPES.map(t => ({ value: `type:${t.key}`, label: t.label })),
       ],
     },
@@ -140,7 +144,7 @@ export function Toolbar({ query, options, views, canManage, isAdmin, resultCount
               buttonStyle={{ width: "auto" }}
             />
           )}
-          <MoreMenu scope={scope} views={views} canManage={canManage} isAdmin={isAdmin} />
+          <MoreMenu scope={scope} views={views} canManage={canManage} isAdmin={isAdmin} showQbr={!hideTiers} canExport={canExport} />
         </div>
       </div>
       {custom && (
@@ -161,7 +165,7 @@ export function Toolbar({ query, options, views, canManage, isAdmin, resultCount
 }
 
 /** The page's other actions, behind one button: reports, exports, the link and saved views. */
-function MoreMenu({ scope, views, canManage, isAdmin }: { scope: Scope; views: SavedView[]; canManage: boolean; isAdmin: boolean }) {
+function MoreMenu({ scope, views, canManage, isAdmin, showQbr, canExport }: { scope: Scope; views: SavedView[]; canManage: boolean; isAdmin: boolean; showQbr: boolean; canExport: boolean }) {
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [name, setName] = useState("");
@@ -206,9 +210,9 @@ function MoreMenu({ scope, views, canManage, isAdmin }: { scope: Scope; views: S
             </form>
           ) : (
             <>
-              <a role="menuitem" href={qbr} target="_blank" rel="noreferrer">{scope.account ? "QBR report for this customer" : "QBR report"}</a>
-              <a role="menuitem" href={`/insights/export?what=items${q ? `&${q}` : ""}`}>Export this view (CSV)</a>
-              <a role="menuitem" href="/insights/export">Export accounts (CSV)</a>
+              {showQbr && <a role="menuitem" href={qbr} target="_blank" rel="noreferrer">{scope.account ? "QBR report for this customer" : "QBR report"}</a>}
+              {canExport && <a role="menuitem" href={`/insights/export?what=items${q ? `&${q}` : ""}`}>Export this view (CSV)</a>}
+              {canExport && <a role="menuitem" href="/insights/export">Export accounts (CSV)</a>}
               <button type="button" role="menuitem" onClick={async () => {
                 try { await navigator.clipboard.writeText(window.location.href); toast.show({ message: "Link copied" }); } catch { toast.show({ message: "Couldn't copy the link." }); }
                 setOpen(false);

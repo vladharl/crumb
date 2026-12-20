@@ -7,6 +7,9 @@ import { hasFeature, usageAnalyticsAllowed } from "@/lib/entitlements";
 import { accountRiskSignals, atRiskArrCents } from "@/lib/insights/churn";
 import { loopOpenSql } from "@/lib/loop-sql";
 import { formatArr } from "@/lib/priority";
+import { getPerms } from "@/lib/permissions-server";
+import { can } from "@/lib/permissions";
+import { maskArrDeep, maskOne } from "@/lib/arr-mask";
 import { formatMonth } from "@/lib/timefmt";
 import { accountUsageSignals } from "@/lib/usage/signals";
 
@@ -103,11 +106,14 @@ export async function AccountsTableTile() {
   const ws = await getActiveWorkspace();
   const aiEntitled = hasFeature(ws, "ai");
   const showUsage = usageAnalyticsAllowed(ws);
-  const [rows, signals, usageByAccount] = await Promise.all([
+  const [rawRows, signals, usageByAccount, perms] = await Promise.all([
     loadAccounts(ws.id),
     accountRiskSignals(ws.id),
     showUsage ? accountUsageSignals(ws.id) : Promise.resolve(new Map()),
+    getPerms(),
   ]);
+  const arrHidden = !can(perms, "arr.view");
+  const rows = arrHidden ? maskArrDeep(rawRows) : rawRows;
 
   // No accounts yet: point at the two ways they arrive, not a row of $0 KPIs
   // over a header-only table. (The .inbox-empty styles are the app's empty state.)
@@ -143,7 +149,7 @@ export async function AccountsTableTile() {
   const atRiskArr = rows.reduce((n, r) => n + (r.awaitingCount > 0 ? r.arrCents : 0), 0);
   // Sentiment-based at-risk ARR (feature 6) — only meaningful when AI sentiment
   // is populated (Cloud + AI); hidden on self-host where it'd always be $0.
-  const sentimentRiskArr = atRiskArrCents(signals);
+  const sentimentRiskArr = arrHidden ? maskOne(0) : atRiskArrCents(signals);
   const maxArr = rows.reduce((n, r) => Math.max(n, r.arrCents), 0) || 1;
 
   return (

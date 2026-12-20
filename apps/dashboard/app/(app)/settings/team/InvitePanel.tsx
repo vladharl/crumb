@@ -138,14 +138,21 @@ function RolePicker({ disabled }: { disabled: boolean }) {
   );
 }
 
-export function RoleSelect({ id, role, isMe }: { id: string; role: string; isMe: boolean }) {
+export function RoleSelect({ id, role, isMe, roles = [], label }: {
+  id: string;
+  /** "admin" | "pm" | "viewer", or "custom:<id>" for a custom role. */
+  role: string;
+  isMe: boolean;
+  roles?: Array<{ id: string; name: string }>;
+  label?: string;
+}) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [value, setValue] = useState(role);
 
   if (isMe) {
-    return <span className="text-sm">{role === "admin" ? "Admin" : role === "viewer" ? "Viewer" : "PM"}</span>;
+    return <span className="text-sm">{label ?? (role === "admin" ? "Admin" : role === "viewer" ? "Viewer" : "PM")}</span>;
   }
 
   return (
@@ -173,6 +180,7 @@ export function RoleSelect({ id, role, isMe }: { id: string; role: string; isMe:
           { value: "admin", label: "Admin" },
           { value: "pm", label: "PM" },
           { value: "viewer", label: "Viewer" },
+          ...roles.map(r => ({ value: `custom:${r.id}`, label: r.name })),
         ]}
       />
       {error && <span className="text-xs" style={{ color: "var(--err-text)" }}>{error}</span>}

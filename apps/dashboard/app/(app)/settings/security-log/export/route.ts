@@ -2,6 +2,8 @@ import { getActiveSession } from "@/lib/server";
 import { auditAs } from "@/lib/audit-server";
 import { auditJson, listAudit } from "@/lib/audit";
 import { isDemo } from "@/lib/demo";
+import { can } from "@/lib/permissions";
+import { permsFor } from "@/lib/permissions-db";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +18,7 @@ const csv = (v: unknown) => {
 export async function GET(req: Request) {
   const { workspace, user } = await getActiveSession();
   if (user.role !== "admin") return new Response("Forbidden", { status: 403 });
+  if (!can(await permsFor(user), "data.export")) return new Response("Your role cannot export data.", { status: 403 });
   const format = new URL(req.url).searchParams.get("format") === "ndjson" ? "ndjson" : "csv";
   if (!isDemo(workspace)) await auditAs(workspace.id, user, { action: "audit.exported", meta: { format } });
 
