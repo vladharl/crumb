@@ -4,6 +4,8 @@ import { db, workspaces, accounts, accountUsers } from "@crumb/db";
 import { and, eq, sql } from "drizzle-orm";
 import { verify } from "./jwt";
 import { isCloud } from "./tier";
+import { arrSourceMayReplace, writeArr } from "./arr-sources";
+import { MAX_ARR_CENTS } from "./integrations/crm/types";
 
 export const CORS_HEADERS: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
@@ -113,8 +115,9 @@ async function resolveFromJwt(token: string): Promise<{ ok: true; ctx: CustomerC
     return { ok: false, status, error: `jwt_${result.reason}` };
   }
 
-  const { sub: email, name, account_name, role } = result.claims;
+  const { sub: email, name, account_name, role, arr } = result.claims;
   const ctx = await upsertAccountAndUser(ws.id, email, name ?? null, account_name, role ?? null);
+  await applyTokenArr(ws.id, ctx.account, arr);
   return { ok: true, ctx: { workspace: ws, user: ctx.user, auth: "jwt" } };
 }
 
@@ -181,4 +184,20 @@ async function upsertAccountAndUser(
   }
 
   return { user, account };
+}
+
+// The signed token's `arr` claim (dollars a year) → the account's ARR, ranked
+// below manual, CRM and Stripe ARR (lib/arr-sources.ts). Only a verified JWT
+// gets here, never the self-host trusted-email path. Writes only on a change,
+// so a widget load costs nothing extra once ARR is set.
+export async function applyTokenArr(
+  workspaceId: string,
+  account: { id: string; arrCents: number; arrSource: string },
+  arr: unknown,
+): Promise<void> {
+  if (typeof arr !== "number" || !Number.isFinite(arr) || arr < 0) return;
+  const cents = Math.min(Math.round(arr * 100), MAX_ARR_CENTS);
+  if (account.arrSource === "token" && account.arrCents === cents) return;
+  if (!arrSourceMayReplace("token", account.arrSource, account.arrCents)) return;
+  await writeArr(workspaceId, "token", new Map([[account.id, cents]]));
 }

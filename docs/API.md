@@ -48,6 +48,7 @@ Crumb trusts the claims in the token, never values sent alongside it.
 | `exp` | yes | Expiry, seconds since the epoch. |
 | `iat` | recommended | Issued-at, seconds since the epoch. |
 | `name` | no | Display name. Defaults to the part of the email before `@`. |
+| `arr` | no | What the customer's company pays you a year, in dollars, e.g. `24000`. Fills the account's ARR, so revenue-weighted views work without a CRM. A value a person typed, a CRM sync or Stripe wins over it. Anything but a number of 0 or more is ignored. |
 | `role` | no | `"admin"` or `"member"` inside the customer's account. When present it is re-applied on every request, so your product stays the source of truth. When absent, the first person seen on a new account becomes its admin and everyone after is a member. |
 
 The account and the person are created the first time Crumb sees them.
@@ -67,6 +68,7 @@ export function crumbToken(user) {
     sub: user.email,
     name: user.name,
     account_name: user.account.name,
+    arr: user.account.annualPrice, // optional: dollars a year
     iat: now,
     exp: now + 60 * 60,
   }));
