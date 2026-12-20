@@ -8,6 +8,7 @@ vi.mock("@/app/(app)/thread/[shortId]/actions", () => ({}));
 vi.mock("@/app/(app)/initiatives/actions", () => ({}));
 vi.mock("@/app/(app)/areas/actions", () => ({}));
 vi.mock("@/app/(app)/items/delete-actions", () => ({}));
+vi.mock("@/app/(app)/field-values-actions", () => ({}));
 
 import { closeConfirmBody, isSendShortcut, replySentMessage, settle, withAiDraft } from "@/components/ReplyComposer";
 import { mergeConfirmBody, unmergedMessage } from "@/app/(app)/thread/[shortId]/MergePanel";

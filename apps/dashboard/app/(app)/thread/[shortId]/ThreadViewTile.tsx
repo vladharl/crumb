@@ -16,6 +16,9 @@ import { emailConfigured } from "@/lib/email";
 import { customerNotifyPlan } from "@/lib/notify/customer-plan";
 import { mergedReach } from "@/lib/items/mutations";
 import { UpgradeNotice } from "@/components/UpgradeNotice";
+import { listFields } from "@/lib/custom-fields-db";
+import { pruneValues } from "@/lib/custom-fields";
+import type { CustomValues } from "@crumb/db";
 import { ThreadView, type ThreadData } from "./ThreadView";
 
 // Combined ARR + follower count over a merge group {canonical} ∪ {its
@@ -151,6 +154,7 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
       initiativeColor: initiatives.color,
       productAreaId: items.productAreaId,
       productAreaSource: items.productAreaSource,
+      customValues: items.customValues,
       mergedIntoId: items.mergedIntoId,
       detectedLang: items.detectedLang,
       titleTranslated: items.titleTranslated,
@@ -191,6 +195,7 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
     usageBreadcrumb,
     reach,
     areaNodes,
+    itemFields,
   ] = await Promise.all([
     head.mergedIntoId
       ? db
@@ -278,6 +283,7 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
     db.select({ id: productAreas.id, parentId: productAreas.parentId, name: productAreas.name })
       .from(productAreas).where(eq(productAreas.workspaceId, workspaceId))
       .orderBy(asc(productAreas.position)),
+    listFields(workspaceId, "item"),
   ]);
 
   const { combinedArrCents, accountCount, followerCount } = mergeGroup;
@@ -465,6 +471,7 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
         ...areaNodes.filter((n) => n.parentId === t.id).map((a) => ({ id: a.id, label: `${t.name} / ${a.name}` })),
       ]),
     },
+    fields: { defs: itemFields, values: pruneValues(itemFields, head.customValues as CustomValues) },
     suggestion: suggestionRow
       ? {
           id: suggestionRow.id,

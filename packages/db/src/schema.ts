@@ -288,6 +288,36 @@ export const insightViews = pgTable("insight_views", {
 export type InsightView = typeof insightViews.$inferSelect;
 
 // ─── accounts (customer side) ────────────────────────────────
+// ─── custom fields ───────────────────────────────────────────
+// Fields a workspace adds to its requests (items) or accounts: segment, plan,
+// region, "deal blocker", competitor. The values live on the row itself, in a
+// custom_values jsonb keyed by the field's id, so a field rename never touches
+// the values and a filter is one jsonb lookup. Shapes per type:
+//   text: string · number: number · date: "YYYY-MM-DD" · select: string
+//   (one of options) · multi_select: string[] (each one of options).
+export type CustomFieldType = "text" | "number" | "date" | "select" | "multi_select";
+export type CustomFieldEntity = "item" | "account";
+export type CustomValue = string | number | string[];
+export type CustomValues = Record<string, CustomValue>;
+
+export const customFields = pgTable("custom_fields", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  entity: varchar("entity", { length: 16 }).notNull().$type<CustomFieldEntity>(),
+  label: varchar("label", { length: 60 }).notNull(),
+  type: varchar("type", { length: 16 }).notNull().$type<CustomFieldType>(),
+  // Choices for select and multi_select, in display order. Empty otherwise.
+  options: text("options").array().notNull().default(sql`'{}'::text[]`),
+  // Order among the entity's fields, lower first.
+  position: integer("position").notNull().default(0),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  byWs: index("custom_fields_workspace_idx").on(t.workspaceId, t.entity, t.position),
+  uniqLabel: unique("custom_fields_label_uniq").on(t.workspaceId, t.entity, t.label),
+}));
+
+export type CustomField = typeof customFields.$inferSelect;
+
 export const accounts = pgTable("accounts", {
   id: uuid("id").primaryKey().defaultRandom(),
   workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
@@ -319,6 +349,8 @@ export const accounts = pgTable("accounts", {
   notifyChatStatus:  boolean("notify_chat_status").notNull().default(true),
   notifyChatRoadmap: boolean("notify_chat_roadmap").notNull().default(true),
   since: timestamp("since", { withTimezone: true, mode: "date" }),
+  // Values of the workspace's account custom fields, keyed by custom_fields.id.
+  customValues: jsonb("custom_values").$type<CustomValues>().notNull().default({}),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({
   byWs: index("accounts_workspace_idx").on(t.workspaceId),
@@ -445,6 +477,9 @@ export const items = pgTable("items", {
   // Where a widget submission was written: page, browser, app build. Null for
   // every other path. Capped and secret-redacted in lib/validation.ts.
   context: jsonb("context").$type<ItemContext>(),
+
+  // Values of the workspace's request custom fields, keyed by custom_fields.id.
+  customValues: jsonb("custom_values").$type<CustomValues>().notNull().default({}),
 
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
