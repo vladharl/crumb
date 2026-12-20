@@ -1,7 +1,7 @@
 import { db } from "./client";
 import {
   workspaces, workspaceUsers, accounts, accountUsers, items, replies,
-  initiatives, statusEvents,
+  initiatives, statusEvents, customFields,
 } from "./schema";
 
 async function main() {
@@ -11,6 +11,7 @@ async function main() {
   // initiatives must be cleared explicitly (items.initiative_id is ON DELETE
   // SET NULL, so deleting items alone leaves initiative rows behind).
   await db.delete(statusEvents);
+  await db.delete(customFields);
   await db.delete(replies);
   await db.delete(items);
   await db.delete(initiatives);
@@ -207,6 +208,29 @@ async function main() {
   if (insertedItems[4]) // FB-243 retention bug → review
     statusRows.push({ itemId: insertedItems[4].id, fromStatus: "open", toStatus: "review", byWorkspaceUserId: jk?.id ?? null, at: moveLater(insertedItems[4], 60 * 8) });
   await db.insert(statusEvents).values(statusRows);
+
+  // Custom fields: a few account attributes and one request field, with values.
+  const fieldRows = await db.insert(customFields).values([
+    { workspaceId: southbeam.id, entity: "account", label: "Segment", type: "select", options: ["Enterprise", "Mid-market", "SMB"], position: 0 },
+    { workspaceId: southbeam.id, entity: "account", label: "Region", type: "select", options: ["North America", "EMEA", "APAC"], position: 1 },
+    { workspaceId: southbeam.id, entity: "account", label: "Renewal date", type: "date", options: [], position: 2 },
+    { workspaceId: southbeam.id, entity: "item", label: "Deal blocker", type: "select", options: ["Yes", "No"], position: 0 },
+    { workspaceId: southbeam.id, entity: "item", label: "Competitor", type: "text", options: [], position: 1 },
+  ]).returning();
+  const fid = Object.fromEntries(fieldRows.map((f) => [f.label, f.id]));
+  const acctValues: Record<string, Record<string, string>> = {
+    "Acme Co":      { [fid.Segment!]: "Enterprise", [fid.Region!]: "North America", [fid["Renewal date"]!]: "2027-03-31" },
+    "Lumen Health": { [fid.Segment!]: "Mid-market", [fid.Region!]: "EMEA",          [fid["Renewal date"]!]: "2027-01-15" },
+    "Pinedrop":     { [fid.Segment!]: "SMB",        [fid.Region!]: "North America" },
+    "Vora Studio":  { [fid.Segment!]: "SMB",        [fid.Region!]: "APAC" },
+    "Stratus Labs": { [fid.Segment!]: "Enterprise", [fid.Region!]: "EMEA",          [fid["Renewal date"]!]: "2027-06-30" },
+  };
+  for (const [name, values] of Object.entries(acctValues)) {
+    const a = byAcctName[name];
+    if (a) await db.update(accounts).set({ customValues: values }).where(__eq(accounts.id, a.id));
+  }
+  if (insertedItems[8]) // FB-239 SSO: blocks a deal
+    await db.update(items).set({ customValues: { [fid["Deal blocker"]!]: "Yes", [fid.Competitor!]: "Productboard" } }).where(__eq(items.id, insertedItems[8].id));
 
   console.log(`Done. Workspace ${southbeam.slug}, ${insertedItems.length} items, ${acctRows.length} accounts, ${initRows.length} initiatives, ${statusRows.length} status events.`);
   process.exit(0);

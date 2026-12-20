@@ -39,6 +39,7 @@ const GROUPS: NavGroup[] = [
     items: [
       { href: "/settings/team",            label: "Team & roles",    icon: Ic.users },
       { href: "/settings/account-mapping", label: "Account mapping", icon: Ic.building },
+      { href: "/settings/fields",          label: "Custom fields",   icon: Ic.doc },
       { href: "/settings/audit",           label: "Audit log",       icon: Ic.lock },
       { href: "/settings/billing",         label: "Billing",         icon: Ic.settings, cloudOnly: true },
     ],
