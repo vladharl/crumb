@@ -22,6 +22,7 @@ const ERROR_COPY: Record<string, string> = {
   github_not_configured: "GitHub isn't set up on this server yet.",
   hubspot_not_configured: "HubSpot isn't set up on this server yet.",
   salesforce_not_configured: "Salesforce isn't set up on this server yet.",
+  discord_not_configured: "Discord isn't set up on this server yet.",
 };
 
 // A server-action redirect surfaces client-side as an error whose `digest`

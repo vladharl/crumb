@@ -6,6 +6,7 @@ import { Btn, Card, CardHead, Dropdown, Ic, Pill } from "@crumb/ui";
 import { useConfirm } from "@/components/confirm";
 import { useToast } from "@/components/toast";
 import { errorMessage } from "@/lib/action-error";
+import { SOURCE_LABELS } from "@/lib/insights/scope";
 import { createItemFromCapture, dismissCapture, restoreCapture } from "../captures/actions";
 
 export type AccountOption = { id: string; name: string };
@@ -134,9 +135,9 @@ function CaptureRowInline({ capture, accounts, canWrite }: { capture: CaptureRow
   return (
     <div style={{ padding: "14px 18px", borderTop: "var(--border)", display: "flex", flexDirection: "column", gap: 10 }}>
       <div className="row gap-2 center" style={{ flexWrap: "wrap" }}>
-        <Pill ring><Ic.filter style={{ width: 10, height: 10 }} /> {capture.source}</Pill>
+        <Pill ring><Ic.filter style={{ width: 10, height: 10 }} /> {SOURCE_LABELS[capture.source] ?? capture.source}</Pill>
         <span className="text-sm fw-med">{capture.fromName || capture.fromEmail || "Unknown sender"}</span>
-        {capture.fromEmail && capture.fromName && <span className="text-xs muted">{capture.fromEmail}</span>}
+        {capture.fromEmail && capture.fromName && !/\.invalid$/i.test(capture.fromEmail) && <span className="text-xs muted">{capture.fromEmail}</span>}
         {capture.suggestedAccountName && noAccount && (
           <span className="text-xs row gap-1 center" style={{ color: "var(--accent-deep)" }} title={`${Math.round((capture.suggestedConfidence ?? 0) * 100)}% confidence`}>
             <Ic.sparkle style={{ width: 11, height: 11 }} /> suggests {capture.suggestedAccountName}

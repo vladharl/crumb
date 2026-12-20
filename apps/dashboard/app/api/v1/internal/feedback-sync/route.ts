@@ -6,6 +6,7 @@ import { integrationsAllowed } from "@/lib/entitlements";
 import { syncDue, syncFeedbackSource } from "@/lib/integrations/feedback/sync";
 import { log } from "@/lib/log";
 import { sweepGithubIngest } from "@/lib/integrations/github-ingest";
+import { sweepDiscord } from "@/lib/integrations/discord";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -74,6 +75,12 @@ export async function POST(req: Request) {
     return { workspaces: 0, ingested: 0 };
   });
   results.push({ provider: "github", ...github });
+
+  const discord = await sweepDiscord().catch(err => {
+    log.warn("discord ingest sweep failed", { scope: "crumb/discord", err: String(err) });
+    return { workspaces: 0, ingested: 0 };
+  });
+  results.push({ provider: "discord", ...discord });
 
   log.info("feedback-sync cron ran", { scope: "crumb/autopilot", connections: rows.length, synced: results.length, skipped, pulled });
   return NextResponse.json({ connections: rows.length, skipped, pulled, results });

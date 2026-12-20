@@ -47,6 +47,7 @@ const COLUMNS_BY_PROVIDER: Record<Provider, Partial<typeof workspaces.$inferInse
     salesforceAccessToken: null, salesforceRefreshToken: null, salesforceInstanceUrl: null,
     salesforceTokenExpiresAt: null, salesforceInstalledAt: null, salesforceArrField: null, crmSync: null,
   },
+  discord: { discord: null },
 };
 
 // The column whose presence means "connected", as the integrations page reads it.
@@ -57,10 +58,11 @@ const CONNECTED_BY = {
   github: "githubAppInstallId",
   hubspot: "hubspotAccessToken",
   salesforce: "salesforceAccessToken",
+  discord: "discord",
 } as const satisfies Record<Provider, keyof Workspace>;
 
 const PROVIDER_NAMES: Record<Provider, string> = {
-  slack: "Slack", linear: "Linear", jira: "Jira", github: "GitHub", hubspot: "HubSpot", salesforce: "Salesforce",
+  slack: "Slack", linear: "Linear", jira: "Jira", github: "GitHub", hubspot: "HubSpot", salesforce: "Salesforce", discord: "Discord",
 };
 
 // What stops working, for the admin email and the Reconnect banner.
@@ -71,6 +73,7 @@ const IMPACT: Record<Provider, string> = {
   github: "Crumb can't create GitHub issues or keep linked ones in sync.",
   hubspot: "Account names and ARR stop refreshing from HubSpot.",
   salesforce: "Accounts, ARR, contacts and opportunities stop refreshing from Salesforce, and request status stops reaching it.",
+  discord: "Posts and flagged messages from your Discord server stop coming into the inbox.",
 };
 
 export async function clearProviderInstall(workspaceId: string, provider: Provider): Promise<void> {
