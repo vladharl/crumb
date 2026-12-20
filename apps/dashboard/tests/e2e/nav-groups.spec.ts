@@ -65,3 +65,20 @@ test.describe("phone", () => {
     await expect(bar.getByRole("link", { name: /Insights/ })).toHaveAttribute("aria-current", "page");
   });
 });
+
+test("the selection pill slides to the picked item", async ({ page }) => {
+  await page.goto("/inbox");
+  const nav = page.locator("aside.side nav.side-nav");
+  const pill = nav.locator(".nav-glide");
+  await expect(pill).toHaveAttribute("data-on", "1");
+  const box = async (loc: ReturnType<typeof page.locator>) => (await loc.boundingBox())!;
+  const inbox = await box(nav.getByRole("link", { name: /^Inbox/ }));
+  await expect.poll(async () => Math.round((await box(pill)).y)).toBe(Math.round(inbox.y));
+
+  await nav.getByRole("link", { name: "Map" }).click();
+  await expect(page).toHaveURL(/\/areas$/);
+  const map = await box(nav.getByRole("link", { name: "Map" }));
+  // Once the slide ends, it sits on Map, sized like it.
+  await expect.poll(async () => Math.round((await box(pill)).y)).toBe(Math.round(map.y));
+  await expect.poll(async () => Math.round((await box(pill)).height)).toBe(Math.round(map.height));
+});

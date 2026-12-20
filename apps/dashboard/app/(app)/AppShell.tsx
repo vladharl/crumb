@@ -11,6 +11,7 @@ import { TourProvider, TourLauncher, useTour } from "@/components/tour";
 import { CommandProvider, CommandButton, type CommandGroup, type CommandItem } from "@/components/CommandPalette";
 import { HelpProvider, HelpButton, useHelp } from "@/components/HelpPanel";
 import { NeedsYouProvider, NeedsCount } from "@/components/NeedsYou";
+import { NavGlide } from "@/components/NavGlide";
 import type { NeedsItem, NeedsSection } from "@/lib/needs-you";
 import { SettingsSideList } from "./settings/SettingsNav";
 import { DemoContext } from "@/components/demo-context";
@@ -206,6 +207,7 @@ export function AppShell({ user, showAsk = false, portalHref = null, tourDone = 
         {onSettings ? (
           // In Settings the sidebar lists its sections, with one way back.
           <nav className="side-nav" aria-label="Settings">
+            <NavGlide watch={pathname} />
             <Link href={backHref} className="side-item side-back">
               <Ic.chevR className="ic flip" />
               <span>Back to Crumb</span>
@@ -214,6 +216,7 @@ export function AppShell({ user, showAsk = false, portalHref = null, tourDone = 
           </nav>
         ) : (
           <nav className="side-nav" aria-label="Sections">
+            <NavGlide watch={pathname} />
             <Link href="/needs-you" className="side-item needs" data-tour="notifs" {...current(onNeeds)}>
               <Ic.check className="ic" />
               <span>Needs you</span>
@@ -303,6 +306,7 @@ export function AppShell({ user, showAsk = false, portalHref = null, tourDone = 
       </main>
 
       <nav className="tabbar" aria-label="Sections">
+        <NavGlide inner=".tab-pill" watch={`${pathname}|${open}`} />
         <Link href="/needs-you" className="tab needs" data-tour="notifs" {...current(onNeeds)}>
           <span className="tab-pill"><Ic.check className="ic" /><NeedsCount strong /></span>
           <span>Needs you</span>

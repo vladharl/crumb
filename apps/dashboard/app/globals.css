@@ -3303,6 +3303,39 @@ html:has(.sheet-scrim, .cmdk-scrim, .mobile-nav.open) { overflow: hidden; }
 .ic.flip { transform: scaleX(-1); }
 .nav-ext { margin-left: auto; font-size: var(--fs-sm); color: var(--mute); }
 .nav-group { display: flex; flex-direction: column; gap: 2px; }
+
+/* Selection pill (components/NavGlide): slides to the picked item with a
+   small overshoot, then settles. Items sit above it; while it's on, their
+   own selected fill steps aside. */
+.side-nav, .tabbar { position: relative; }
+.nav-glide {
+  position: absolute;
+  top: 0; left: 0;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: var(--r-md);
+  background: var(--accent-soft);
+  opacity: 0;
+  transition:
+    transform 460ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    width 360ms cubic-bezier(0.34, 1.4, 0.64, 1),
+    height 360ms cubic-bezier(0.34, 1.4, 0.64, 1),
+    background-color 200ms ease,
+    opacity 160ms ease;
+}
+.nav-glide[data-on="1"] { opacity: 1; }
+.nav-glide[data-tone="needs"] { background: var(--tint-peach); }
+.tabbar > .nav-glide { border-radius: 999px; }
+.tabbar > .nav-glide[data-tone="needs"] { background: var(--tint-peach); }
+.side-nav > *:not(.nav-glide), .tabbar > *:not(.nav-glide) { position: relative; z-index: 1; }
+.side-nav[data-glide] .side-item[aria-current="page"],
+.side-nav[data-glide] .side-sub-item[aria-current="page"],
+.tabbar[data-glide] .tab[aria-current="page"] .tab-pill,
+.tabbar[data-glide] .tab[aria-expanded="true"] .tab-pill { background: transparent; }
+.side-nav[data-glide] .side-item.needs[aria-current="page"] { background: transparent; }
+@media (prefers-reduced-motion: reduce) {
+  .nav-glide { transition: opacity 120ms ease; }
+}
 .mobile-nav .nav-item { text-decoration: none; }
 .mobile-nav .nav-group-title { padding: 10px 6px 2px; }
 .side-sub-title {
