@@ -123,6 +123,8 @@ jobs:
           pnpm --filter dashboard exec playwright install --with-deps chromium
       - name: build + start dashboard
         run: |
+          # widget.js (and widget-record.js) are served from dashboard/public.
+          pnpm --filter @crumb/widget build
           pnpm --filter dashboard build:cloud
           pnpm --filter dashboard start > /tmp/dashboard.log 2>&1 &
           # Wait on the liveness probe (GET, IPv4) and show why if it never answers.
@@ -134,6 +136,9 @@ jobs:
           cat /tmp/dashboard.log
           exit 1
       - name: run e2e (self_host)
+        # Specs read the emails lib/email/stdout.ts prints from the server's log.
+        env:
+          CRUMB_E2E_DEV_LOG: /tmp/dashboard.log
         run: pnpm --filter dashboard test:e2e
       - uses: actions/upload-artifact@v4
         if: failure()
