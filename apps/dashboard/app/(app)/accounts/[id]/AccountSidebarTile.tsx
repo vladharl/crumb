@@ -5,6 +5,8 @@ import { getActiveSession } from "@/lib/server";
 import { notMergedSql } from "@/lib/loop-sql";
 import { statusMix } from "@/lib/insights/status-mix";
 import { UnblockButton } from "./UnblockButton";
+import { LangPick } from "./LangPick";
+import { LANG_NAMES, type CustomerLang } from "@/lib/email/customer-i18n";
 import { AccountHierarchyCard, type HierarchyData } from "./AccountHierarchyCard";
 import { getPerms } from "@/lib/permissions-server";
 import { can } from "@/lib/permissions";
@@ -47,6 +49,7 @@ async function loadRequesters(workspaceId: string, accountId: string) {
       initials: accountUsers.initials,
       role: accountUsers.role,
       blockedAt: accountUsers.blockedAt,
+      locale: accountUsers.locale,
       count: sql<number>`COUNT(${items.id})::int`,
     })
     .from(accountUsers)
@@ -98,6 +101,9 @@ export async function AccountSidebarTile({ accountId }: { accountId: string }) {
                 </span>
               </div>
               {r.blockedAt && user.role === "admin" && <UnblockButton accountUserId={r.id} name={r.name} />}
+              {user.role === "admin" || user.role === "pm"
+                ? <LangPick accountUserId={r.id} name={r.name} value={r.locale} />
+                : r.locale && <span className="text-xs muted">{LANG_NAMES[r.locale as CustomerLang] ?? r.locale}</span>}
               <span className="text-xs muted">{r.count} {r.count === 1 ? "item" : "items"}</span>
             </div>
           ))}

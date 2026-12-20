@@ -206,6 +206,9 @@ export const workspaces = pgTable("workspaces", {
   // Decision log rules (apps/dashboard/lib/workflow.ts). null: today's rules,
   // a reason only for Won't ship, Set aside and Duplicate.
   workflow: jsonb("workflow").$type<WorkflowConfig>(),
+  // Mass notices: send rate and the marketing tools a notice can hand off to.
+  // Secrets are sealed (lib/crypto-at-rest). NULL: email only, default rate.
+  notices: jsonb("notices").$type<NoticeConfig>(),
 
   // ── MS Teams incoming webhook (vendor channel firehose; sealed) ──────
   // A Teams "Workflows"/incoming-webhook URL the workspace pastes; key events
@@ -497,6 +500,10 @@ export const accountUsers = pgTable("account_users", {
   blockedAt: timestamp("blocked_at", { withTimezone: true }),
   // The CRM contact this person matched by email (sync links, never creates).
   externalCrmId: text("external_crm_id"),
+  // The language customer emails go out in (en, es, fr, de, pt). Set by a
+  // CRM contact field, the API, or by hand. NULL: picked per request from the
+  // widget's browser language, then the detected language, then English.
+  locale: varchar("locale", { length: 16 }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({
   uniqEmail: unique().on(t.workspaceId, t.email),
@@ -561,6 +568,9 @@ export type CrmSyncConfig = {
   renewalField?: string | null;
   // Crumb account custom field id → Salesforce Account field API name.
   fieldMap?: Record<string, string>;
+  // Contact field API name holding the person's language (e.g. Language__c).
+  // Fills account_users.locale on each sync. Unset: not read.
+  contactLanguageField?: string | null;
 };
 
 export const crmOpportunities = pgTable("crm_opportunities", {
@@ -853,6 +863,62 @@ export const customerNotifications = pgTable("customer_notifications", {
   sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({
   byItem: index("customer_notifications_item_idx").on(t.itemId, t.sentAt),
+}));
+
+// ─── mass notices ────────────────────────────────────────────
+// One notice tells many customers that a request moved (usually Shipped). The
+// recipients are written once, when the notice is made (one INSERT ... SELECT,
+// so 50k people is one statement), then the notices cron sends them in
+// batches under the workspace's rate. Channel 'email' sends Crumb's own status
+// email in each person's language; 'braze' and 'sfmc' hand each person to that
+// tool as an event and send nothing themselves.
+export type NoticeConfig = {
+  // Emails (or handoffs) per minute. Default 600.
+  perMinute?: number;
+  braze?: { restUrl: string; apiKey: string; eventName: string } | null;
+  sfmc?: { subdomain: string; clientId: string; clientSecret: string; eventKey: string; accountId?: string | null } | null;
+};
+
+export const notices = pgTable("notices", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  itemId: uuid("item_id").notNull().references(() => items.id, { onDelete: "cascade" }),
+  toStatus: varchar("to_status", { length: 16 }).notNull(),
+  // Optional words from the team, shown on a card under the status line.
+  message: text("message"),
+  // 'requesters': everyone who asked (this request and those merged into it).
+  // 'accounts': everyone at those requesters' accounts too.
+  audience: varchar("audience", { length: 16 }).notNull().default("requesters"),
+  channel: varchar("channel", { length: 16 }).notNull().default("email"),
+  // queued → sending → done; or cancelled.
+  state: varchar("state", { length: 16 }).notNull().default("queued"),
+  total: integer("total").notNull().default(0),
+  sent: integer("sent").notNull().default(0),
+  skipped: integer("skipped").notNull().default(0),
+  failed: integer("failed").notNull().default(0),
+  lastError: text("last_error"),
+  createdBy: uuid("created_by").references(() => workspaceUsers.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  finishedAt: timestamp("finished_at", { withTimezone: true }),
+}, (t) => ({
+  byWs: index("notices_workspace_idx").on(t.workspaceId, t.createdAt),
+}));
+
+export type Notice = typeof notices.$inferSelect;
+
+export const noticeRecipients = pgTable("notice_recipients", {
+  noticeId: uuid("notice_id").notNull().references(() => notices.id, { onDelete: "cascade" }),
+  accountUserId: uuid("account_user_id").notNull().references(() => accountUsers.id, { onDelete: "cascade" }),
+  // Their own request in the group, if they asked. NULL: told about the notice's item.
+  ownItemId: uuid("own_item_id").references(() => items.id, { onDelete: "set null" }),
+  lang: varchar("lang", { length: 8 }).notNull().default("en"),
+  // pending → sent | skipped | failed
+  state: varchar("state", { length: 12 }).notNull().default("pending"),
+  note: text("note"),
+  doneAt: timestamp("done_at", { withTimezone: true }),
+}, (t) => ({
+  pk: primaryKey({ columns: [t.noticeId, t.accountUserId] }),
+  pending: index("notice_recipients_pending_idx").on(t.noticeId, t.state),
 }));
 
 // ─── initiatives (vendor-only grouping for items) ────────────

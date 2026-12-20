@@ -54,6 +54,15 @@ export function errorMessage(code: string | undefined | null): string {
     case "not_configured":        return "This isn't set up on this deployment.";
     case "draft_failed":          return "Couldn't write a draft. Try again, or write it yourself.";
     case "translate_failed":      return "Couldn't translate that. Try again.";
+    case "bad_input":             return "Something in the form isn't valid. Check it and try again.";
+    case "channel_not_set_up":    return "That tool isn't set up yet. An admin can add it under Notices → Set up.";
+    case "nobody_to_tell":        return "Nobody is linked to that request yet.";
+    case "bad_rate":              return "Pick a rate from 1 to 6,000 a minute.";
+    case "bad_braze_url":         return "Use your Braze REST endpoint, like https://rest.iad-01.braze.com.";
+    case "bad_subdomain":         return "Use your Marketing Cloud subdomain, the part before .auth.marketingcloudapis.com.";
+    case "bad_event":             return "Name the event.";
+    case "key_required":          return "Paste the key.";
+    case "bad_locale":            return "Pick one of the listed languages.";
     default:                      return FALLBACK;
   }
 }

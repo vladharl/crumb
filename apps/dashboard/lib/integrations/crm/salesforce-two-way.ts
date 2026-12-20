@@ -5,6 +5,7 @@ import {
   db, accounts, accountUsers, crmOpportunities, crmWritebacks, items, type Workspace,
 } from "@crumb/db";
 import { statusLabel } from "@crumb/ui";
+import { normalizeLang } from "@/lib/email/customer-i18n";
 import { listFields } from "@/lib/custom-fields-db";
 import { coerceValue, type FieldDef } from "@/lib/custom-fields";
 import { originFromHeaders } from "@/lib/origin";
@@ -58,7 +59,7 @@ export async function syncSalesforceTwoWay(workspace: Workspace): Promise<TwoWay
   const byExt = new Map(linked.map((a) => [a.extId!, a.id]));
 
   await syncAccountDetails(workspace.id, client, cfg, byExt);
-  const contactsLinked = await linkContacts(workspace.id, client);
+  const contactsLinked = await linkContacts(workspace.id, client, cfg.contactLanguageField);
   const opportunities = await syncOpportunities(workspace.id, client, byExt);
   const renewals = cfg.renewalField ? await countRenewals(workspace.id) : await renewalsFromOpportunities(workspace.id);
   const wb = cfg.writeBack ? await writeBack(workspace.id, client) : { written: 0, writeBack: "off" as const };
@@ -131,7 +132,10 @@ export function toFieldValue(def: FieldDef, raw: unknown): unknown {
 
 // ── 2. contacts ──────────────────────────────────────────────
 
-async function linkContacts(workspaceId: string, client: SfClient): Promise<number> {
+// With a language field picked, each matched contact's value sets the
+// language their customer emails go out in. An empty value, or a language
+// Crumb doesn't write, leaves it as it was.
+async function linkContacts(workspaceId: string, client: SfClient, langField: string | null = null): Promise<number> {
   const people = await db
     .select({ id: accountUsers.id, email: accountUsers.email })
     .from(accountUsers)
@@ -142,13 +146,14 @@ async function linkContacts(workspaceId: string, client: SfClient): Promise<numb
   let n = 0;
   for (let i = 0; i < emails.length; i += 150) {
     const batch = emails.slice(i, i + 150);
-    for await (const page of client.query<{ Id: string; Email: string | null }>(
-      `SELECT Id, Email FROM Contact WHERE Email IN (${batch.map(soqlString).join(", ")})`,
+    for await (const page of client.query<{ Id: string; Email: string | null } & Record<string, unknown>>(
+      `SELECT Id, Email${langField ? `, ${langField}` : ""} FROM Contact WHERE Email IN (${batch.map(soqlString).join(", ")})`,
     )) {
       for (const c of page) {
         const id = c.Email ? byEmail.get(c.Email.toLowerCase()) : undefined;
         if (!id) continue;
-        await db.update(accountUsers).set({ externalCrmId: c.Id }).where(eq(accountUsers.id, id));
+        const lang = langField ? normalizeLang(c[langField]) : null;
+        await db.update(accountUsers).set(lang ? { externalCrmId: c.Id, locale: lang } : { externalCrmId: c.Id }).where(eq(accountUsers.id, id));
         n++;
       }
     }

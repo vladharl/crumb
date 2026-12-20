@@ -28,6 +28,7 @@ import {
   type CheckinVars, type CheckinAnswerVars,
   type DigestVars, type PublicFollowConfirmVars, type PublicFollowUpdateVars,
 } from "./email/template";
+import { customerStrings, type CustomerLang } from "./email/customer-i18n";
 import { isCloud } from "./tier";
 import { log } from "./log";
 
@@ -175,7 +176,7 @@ function noreplyFrom(from: string): string {
 
 // Build a deep link the customer can click in an email — opens their host
 // product with `?crumb_open=FB-N` so the widget auto-pops the thread.
-function buildThreadUrl(productUrl: string | null | undefined, shortId: string): string | null {
+export function buildThreadUrl(productUrl: string | null | undefined, shortId: string): string | null {
   if (!productUrl) return null;
   try {
     const u = new URL(productUrl);
@@ -333,6 +334,8 @@ export type ReplyNotification = {
   unsubscribeUrl?: string | null;
   /** The workspace's Branding dot color, shown beside its name. */
   accent?: string | null;
+  /** The customer's language (pickCustomerLang). English when unset. */
+  lang?: CustomerLang | null;
 };
 
 // Returns whether a real provider accepted the send, so callers can record the
@@ -348,7 +351,7 @@ export async function sendReplyNotification(m: ReplyNotification): Promise<boole
     to: m.to,
     from: customerFrom(m.workspaceName, m.inboundReplyAddress ? from : noreplyFrom(from)),
     ...(m.inboundReplyAddress ? { replyTo: m.inboundReplyAddress } : {}),
-    subject: `${m.vendorName} replied: ${m.itemTitle}`,
+    subject: customerStrings(m.lang).repliedSubject(m.vendorName, m.itemTitle),
     html: renderReplyNotificationHtml(vars),
     text: renderReplyNotificationText(vars),
     headers: customerHeaders(from, m.workspaceName, `item:${m.itemShortId}`, m.unsubscribeUrl),
@@ -374,6 +377,8 @@ export type StatusChangeNotification = {
   unsubscribeUrl?: string | null;
   /** The workspace's Branding dot color, shown beside its name. */
   accent?: string | null;
+  /** The customer's language (pickCustomerLang). English when unset. */
+  lang?: CustomerLang | null;
 };
 
 // Returns whether a real provider accepted the send; never true for stdout
@@ -386,7 +391,7 @@ export async function sendStatusChangeNotification(m: StatusChangeNotification):
     to: m.to,
     from: customerFrom(m.workspaceName, m.inboundReplyAddress ? from : noreplyFrom(from)),
     ...(m.inboundReplyAddress ? { replyTo: m.inboundReplyAddress } : {}),
-    subject: statusHeadline(m.toStatus, m.itemTitle),
+    subject: statusHeadline(m.toStatus, m.itemTitle, m.lang),
     html: renderStatusChangeHtml(vars),
     text: renderStatusChangeText(vars),
     headers: customerHeaders(from, m.workspaceName, `item:${m.itemShortId}`, m.unsubscribeUrl),
