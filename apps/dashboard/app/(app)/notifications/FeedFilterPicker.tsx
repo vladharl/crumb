@@ -12,7 +12,7 @@ export function FeedFilterPicker({ filter, unread, mentions }: { filter: FeedFil
       size="sm"
       ariaLabel="Show"
       value={filter}
-      onChange={v => router.push(v === "all" ? "/notifications" : `/notifications?filter=${v}`)}
+      onChange={v => router.push(v === "all" ? "/needs-you?show=activity" : `/needs-you?show=activity&filter=${v}`)}
       buttonStyle={{ width: "auto", minWidth: 120 }}
       className="dd-inline"
       options={[

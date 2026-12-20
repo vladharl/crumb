@@ -282,6 +282,7 @@ export function CommandButton() {
       aria-keyshortcuts="Meta+K Control+K"
     >
       <Ic.search aria-hidden="true" style={{ width: 13, height: 13, opacity: 0.7 }} />
+      <span className="cmdk-btn-label" aria-hidden="true">Search</span>
       <span className="cmdk-btn-kbd">⌘K</span>
     </button>
   );

@@ -149,11 +149,11 @@ const nextConfig = {
   },
 
   // Retired routes folded into other surfaces:
-  //   /notifications → bell popover (feed) + Settings → Notifications (prefs)
+  //   /notifications → Needs you, "All activity" (feed) + Settings → Notifications (prefs)
   //   /captures      → merged into the Inbox (triage rows)
   async redirects() {
     return [
-      { source: "/notifications", destination: "/inbox", permanent: false },
+      { source: "/notifications", destination: "/needs-you?show=activity", permanent: false },
       { source: "/captures", destination: "/inbox", permanent: false },
     ];
   },

@@ -1,0 +1,223 @@
+import "server-only";
+import { db, items, accounts, accountUsers, replies, replyMentions, workspaceUsers, billingCustomers, type Workspace, type WorkspaceUser } from "@crumb/db";
+import { and, desc, eq, gt, isNotNull, isNull, notInArray, or, sql } from "drizzle-orm";
+import { CLOSED_STATUSES } from "@crumb/ui";
+import { lastTurnSideSql } from "./loop-sql";
+import { engDoneUntold } from "./loop";
+import { disconnectNotice } from "./integrations/revoke";
+import type { Provider } from "./integrations/state";
+import { permsFor } from "./permissions-db";
+
+// "Needs you": the things that wait on this teammate to act, in place of the
+// old notification bell. Each one says what to do and links to where it's
+// done; it leaves the list by itself once it's done (the customer got a reply,
+// the idea was approved, the integration was reconnected). "Later" hides one
+// for a day in this browser (components/NeedsYou.tsx), so it's keyed.
+//
+// Who sees what: replies and mentions follow the assignee (unassigned work
+// goes to admins and PMs); tickets that are done and portal ideas go to
+// admins and PMs; integration and billing fixes go to admins.
+
+export type NeedsSection = "inbox" | "settings";
+
+export type NeedsItem = {
+  key: string;
+  kind: "reply" | "mention" | "shipped" | "portal" | "integration" | "billing";
+  section: NeedsSection;
+  title: string;
+  sub: string;
+  href: string;
+  action: string;
+  at: string; // ISO
+};
+
+const CLOSED = [...CLOSED_STATUSES];
+const MAX_PER_KIND = 12;
+const MENTION_DAYS = 14;
+
+const PROVIDERS: Provider[] = ["slack", "linear", "jira", "github", "hubspot", "salesforce", "discord"];
+const PROVIDER_LABEL: Record<Provider, string> = {
+  slack: "Slack", linear: "Linear", jira: "Jira", github: "GitHub", hubspot: "HubSpot", salesforce: "Salesforce", discord: "Discord",
+};
+
+export async function loadNeedsYou(ws: Workspace, user: WorkspaceUser): Promise<NeedsItem[]> {
+  const { role } = await permsFor(user);
+  const lead = role === "admin" || role === "pm";
+  const admin = role === "admin";
+
+  // Open, not merged, and yours: assigned to you, or unassigned for a lead.
+  const mine = lead
+    ? or(eq(items.assigneeId, user.id), isNull(items.assigneeId))
+    : eq(items.assigneeId, user.id);
+  const openMine = and(
+    eq(items.workspaceId, ws.id),
+    notInArray(items.status, CLOSED),
+    isNull(items.mergedIntoId),
+    mine,
+  );
+
+  // When the customer last wrote (non-internal reply from their side).
+  const customerAt = sql<Date>`(SELECT MAX(r.created_at) FROM replies r WHERE r.item_id = ${items.id} AND r.internal = false AND r.workspace_user_id IS NULL)`;
+
+  const [waiting, mentions, done, portal, unmatched] = await Promise.all([
+    // A customer wrote last: your turn to answer.
+    db.select({
+      shortId: items.shortId,
+      title: items.title,
+      account: accounts.name,
+      at: customerAt,
+    })
+      .from(items)
+      .innerJoin(accounts, eq(accounts.id, items.accountId))
+      .where(and(openMine, sql`${lastTurnSideSql(items.id)} = 'customer'`))
+      .orderBy(desc(customerAt))
+      .limit(MAX_PER_KIND),
+
+    // Internal notes that tag you, with no reply of yours on that request since.
+    db.select({
+      replyId: replies.id,
+      shortId: items.shortId,
+      title: items.title,
+      who: workspaceUsers.name,
+      at: replies.createdAt,
+    })
+      .from(replyMentions)
+      .innerJoin(replies, eq(replies.id, replyMentions.replyId))
+      .innerJoin(items, eq(items.id, replies.itemId))
+      .leftJoin(workspaceUsers, eq(workspaceUsers.id, replies.workspaceUserId))
+      .where(and(
+        eq(replyMentions.workspaceUserId, user.id),
+        eq(items.workspaceId, ws.id),
+        gt(replies.createdAt, sql`now() - make_interval(days => ${MENTION_DAYS})`),
+        sql`NOT EXISTS (SELECT 1 FROM replies r2 WHERE r2.item_id = ${items.id} AND r2.workspace_user_id = ${user.id} AND r2.created_at > ${replies.createdAt})`,
+      ))
+      .orderBy(desc(replies.createdAt))
+      .limit(MAX_PER_KIND),
+
+    // The linked ticket is done, and the customer hasn't heard.
+    lead
+      ? db.select({
+          shortId: items.shortId,
+          title: items.title,
+          status: items.status,
+          provider: items.externalProvider,
+          ticket: items.externalTicketId,
+          externalStatus: items.externalStatus,
+          syncedAt: items.externalSyncedAt,
+          notifiedAt: sql<Date | null>`(SELECT MAX(cn.sent_at) FROM customer_notifications cn WHERE cn.item_id = ${items.id})`,
+        })
+          .from(items)
+          .where(and(openMine, isNotNull(items.externalProvider), sql`lower(trim(${items.externalStatus})) IN ('done', 'completed', 'closed', 'resolved')`))
+          .orderBy(desc(items.externalSyncedAt))
+          .limit(MAX_PER_KIND * 2)
+      : Promise.resolve([]),
+
+    // Ideas posted on the portal that wait for approval.
+    lead
+      ? db.select({ shortId: items.shortId, title: items.title, at: items.createdAt, who: accountUsers.name })
+          .from(items)
+          .leftJoin(accountUsers, eq(accountUsers.id, items.submitterId))
+          .where(and(eq(items.workspaceId, ws.id), eq(items.portalState, "pending"), isNull(items.mergedIntoId)))
+          .orderBy(desc(items.createdAt))
+          .limit(MAX_PER_KIND)
+      : Promise.resolve([]),
+
+    // Paying Stripe customers that no account claims: their ARR isn't counted.
+    admin && ws.billingStripeKey
+      ? db.select({ n: sql<number>`count(*)::int` })
+          .from(billingCustomers)
+          .where(and(
+            eq(billingCustomers.workspaceId, ws.id),
+            isNull(billingCustomers.accountId),
+            eq(billingCustomers.ignored, false),
+            gt(billingCustomers.arrCents, 0),
+          ))
+      : Promise.resolve([{ n: 0 }]),
+  ]);
+
+  const out: NeedsItem[] = [];
+  const iso = (d: Date | string | null | undefined) => (d ? new Date(d).toISOString() : new Date(0).toISOString());
+
+  for (const r of waiting) {
+    out.push({
+      key: `reply:${r.shortId}:${iso(r.at)}`,
+      kind: "reply", section: "inbox",
+      title: `${r.account} replied`,
+      sub: r.title,
+      href: `/thread/${r.shortId}`,
+      action: "Reply",
+      at: iso(r.at),
+    });
+  }
+  for (const m of mentions) {
+    out.push({
+      key: `mention:${m.replyId}`,
+      kind: "mention", section: "inbox",
+      title: `${m.who ?? "A teammate"} mentioned you`,
+      sub: m.title,
+      href: `/thread/${m.shortId}`,
+      action: "Open",
+      at: iso(m.at),
+    });
+  }
+  for (const d of done) {
+    if (!engDoneUntold({
+      status: d.status,
+      externalProvider: d.provider,
+      externalStatus: d.externalStatus,
+      externalSyncedAtIso: d.syncedAt ? new Date(d.syncedAt).toISOString() : null,
+      lastNotifiedAtIso: d.notifiedAt ? new Date(d.notifiedAt).toISOString() : null,
+    })) continue;
+    if (out.filter((o) => o.kind === "shipped").length >= MAX_PER_KIND) break;
+    out.push({
+      key: `shipped:${d.shortId}:${iso(d.syncedAt)}`,
+      kind: "shipped", section: "inbox",
+      title: `${d.ticket ?? "The ticket"} is done. Tell the customer?`,
+      sub: d.title,
+      href: `/thread/${d.shortId}`,
+      action: "Tell them",
+      at: iso(d.syncedAt),
+    });
+  }
+  for (const p of portal) {
+    out.push({
+      key: `portal:${p.shortId}`,
+      kind: "portal", section: "inbox",
+      title: "New idea waits for approval",
+      sub: p.who ? `${p.title} · ${p.who}` : p.title,
+      href: `/thread/${p.shortId}`,
+      action: "Review",
+      at: iso(p.at),
+    });
+  }
+  if (admin) {
+    for (const provider of PROVIDERS) {
+      const n = disconnectNotice(ws, provider);
+      if (!n) continue;
+      out.push({
+        key: `integration:${provider}:${iso(n.at)}`,
+        kind: "integration", section: "settings",
+        title: `${PROVIDER_LABEL[provider]} stopped working`,
+        sub: "It no longer accepts Crumb's access",
+        href: `/settings/integrations#${provider}`,
+        action: "Reconnect",
+        at: iso(n.at),
+      });
+    }
+    const n = unmatched[0]?.n ?? 0;
+    if (n > 0) {
+      out.push({
+        key: `billing:stripe:${n}`,
+        kind: "billing", section: "settings",
+        title: `${n} Stripe ${n === 1 ? "customer isn't" : "customers aren't"} matched to an account`,
+        sub: "Their ARR isn't counted yet",
+        href: "/settings/integrations#stripe",
+        action: "Match",
+        at: iso(ws.billingStripeSyncedAt),
+      });
+    }
+  }
+
+  out.sort((a, b) => b.at.localeCompare(a.at));
+  return out;
+}
