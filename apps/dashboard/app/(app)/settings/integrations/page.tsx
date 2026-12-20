@@ -36,6 +36,7 @@ import { disconnectNotice } from "@/lib/integrations/revoke";
 import { UpgradeNotice } from "@/components/UpgradeNotice";
 import { TwoWaySync } from "./TwoWaySync";
 import { SalesforceTwoWay, type SalesforceCounts } from "./SalesforceTwoWay";
+import { SALESFORCE_PACKAGE_INSTALL_URL } from "@/lib/integrations/crm/salesforce-package";
 import { resolveCrmSync } from "@/lib/integrations/crm/config";
 import { crmSyncState } from "@/lib/integrations/crm/sync";
 import { listFields } from "@/lib/custom-fields-db";
@@ -563,6 +564,11 @@ export default async function IntegrationsPage({
                 Two-way. Brings in accounts, ARR, contacts, opportunities and renewals, and sends request status back.
               </p>
               <ConnectNote name="Salesforce" provider="salesforce" canInstall={salesforceCanInstall} isAdmin={isAdmin} cloud={cloud} origin={origin} />
+              {cloud && salesforceCanInstall && (
+                <p className="text-sm muted note">
+                  First <a href={SALESFORCE_PACKAGE_INSTALL_URL} target="_blank" rel="noopener noreferrer">install Crumb in Salesforce</a>, then connect.
+                </p>
+              )}
               <div className="row gap-2">
                 {isAdmin && salesforceCanInstall && integrationsEntitled ? <ConnectSalesforceButton /> : null}
               </div>
