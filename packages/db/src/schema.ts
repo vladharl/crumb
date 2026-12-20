@@ -207,6 +207,20 @@ export const workspaces = pgTable("workspaces", {
   // Feeds the weekly growth scoreboard; null for operator-made workspaces.
   signupSource:         text("signup_source"),
 
+  // ── Privacy and AI controls (lib/privacy) ─────────────────────
+  // ai_disabled turns every AI feature off for the workspace, whatever the
+  // plan: lib/usage consumeAi refuses the unit, so nothing reaches a model.
+  // ai_off_sources turns it off for items from those sources only ("native"
+  // stands for the widget, the dashboard and the API, whose source is null).
+  // ai_fallback_disabled keeps AI on the primary model only: the backup AI
+  // server (AISTACK_FALLBACK_*) never sees this workspace's text.
+  aiDisabled:         boolean("ai_disabled").notNull().default(false),
+  aiOffSources:       text("ai_off_sources").array(),
+  aiFallbackDisabled: boolean("ai_fallback_disabled").notNull().default(false),
+  // What lib/privacy/redact removes from customer text before it is stored
+  // or sent to AI: card | ssn | bank | email | phone. Empty = redaction off.
+  redactKinds: text("redact_kinds").array().notNull().default(sql`'{card,ssn,bank}'::text[]`),
+
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -1359,6 +1373,45 @@ export type ReplaySummary = typeof replaySummaries.$inferSelect;
 export type NewReplaySummary = typeof replaySummaries.$inferInsert;
 export type FeedbackAnswer = typeof feedbackAnswers.$inferSelect;
 export type NewFeedbackAnswer = typeof feedbackAnswers.$inferInsert;
+
+// ─── retention rules and the deletion log (lib/privacy) ─────
+// One rule per (workspace, kind, source): delete records of that kind older
+// than `days`. kind: feedback (requests with their messages and files, by
+// last activity) | captures (inbound captures) | replays (session replays).
+// source applies to feedback and captures: "*" for every source, or one
+// source key ("native", "email", "slack", "zendesk", ...). A rule for a
+// source wins over the "*" rule of the same kind.
+export const retentionRules = pgTable("retention_rules", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  kind: varchar("kind", { length: 16 }).notNull(),
+  source: varchar("source", { length: 16 }).notNull().default("*"),
+  days: integer("days").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  uniq: unique("retention_rules_uniq").on(t.workspaceId, t.kind, t.source),
+}));
+export type RetentionRule = typeof retentionRules.$inferSelect;
+
+// Proof that data was deleted: one row per deletion run, never the deleted
+// content. reason: retention | subject_request. subject is a SHA-256 of the
+// lowercased email or external id for a subject request (so the log itself
+// holds no personal data), null for retention. counts maps a record kind to
+// how many rows went.
+export const deletionLog = pgTable("deletion_log", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  reason: varchar("reason", { length: 24 }).notNull(),
+  ruleId: uuid("rule_id").references(() => retentionRules.id, { onDelete: "set null" }),
+  subjectHash: varchar("subject_hash", { length: 64 }),
+  counts: jsonb("counts").$type<Record<string, number>>().notNull(),
+  byWorkspaceUserId: uuid("by_workspace_user_id").references(() => workspaceUsers.id, { onDelete: "set null" }),
+  byApiKeyId: uuid("by_api_key_id"),
+  at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  byWs: index("deletion_log_ws_idx").on(t.workspaceId, t.at),
+}));
+export type DeletionLogEntry = typeof deletionLog.$inferSelect;
 
 export const __sql = sql; // re-export for convenience
 

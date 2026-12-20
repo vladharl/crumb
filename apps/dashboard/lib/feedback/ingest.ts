@@ -21,7 +21,9 @@ import { findDuplicatesForVector } from "@/lib/ai/dedup";
 import type { AiBudgetResult } from "@/lib/ai/run";
 import { hasFeature } from "@/lib/entitlements";
 import { isBlockedSender } from "@/lib/items/delete";
-import { aiCap, currentPeriod } from "@/lib/usage";
+import { aiCap, consumeAiMetric } from "@/lib/usage";
+import { runAiScoped } from "@/lib/ai/scope";
+import { aiAllowedFor, redactRecord } from "@/lib/privacy/policy";
 import { log } from "@/lib/log";
 import type { FeedbackRecord } from "@/lib/integrations/feedback/types";
 import { classifyUnit, getThresholds, compositeType, modeForSource, unitExternalId, titleCase } from "@/lib/feedback/decision";
@@ -54,24 +56,14 @@ function emptyOutcome(): IngestOutcome {
 // triage, Ask, drafts and clustering share, so a connector backlog can't use
 // those up for the month. One unit per extraction, one per embedding. Past the
 // allowance, records land raw in the Inbox for review.
-// ponytail: consumeAi's atomic upsert under another metric. Fold it into
-// consumeAi(ws, metric) once lib/usage.ts takes one, and show the metric in the
-// billing page's usage summary.
 export async function withAutopilotBudget<T>(
   ws: Pick<Workspace, "id" | "planId" | "subscriptionStatus">,
   fn: () => Promise<T>,
 ): Promise<AiBudgetResult<T>> {
   if (!hasFeature(ws, "ai")) return { ok: false, error: "not_entitled" };
-  const rows = await db.execute(sql`
-    insert into usage_counters (workspace_id, metric, period, count)
-    values (${ws.id}::uuid, 'autopilot_ai', ${currentPeriod()}, 1)
-    on conflict (workspace_id, metric, period)
-    do update set count = usage_counters.count + 1, updated_at = now()
-    where usage_counters.count < ${aiCap(ws)}
-    returning count
-  `);
-  if ((rows as unknown as unknown[]).length === 0) return { ok: false, error: "ai_cap_reached" };
-  return { ok: true, value: await fn() };
+  const consumed = await consumeAiMetric(ws, "autopilot_ai", aiCap(ws));
+  if (!consumed.ok) return { ok: false, error: "ai_cap_reached" };
+  return { ok: true, value: await runAiScoped({ noFallback: consumed.noFallback }, fn) };
 }
 
 // Have we already processed THIS provider record (any of its units)? Guards
@@ -232,10 +224,12 @@ async function attachToCanonical(
 export async function ingestRecord(
   ws: Workspace,
   source: CaptureSource,
-  record: FeedbackRecord,
+  rawRecord: FeedbackRecord,
 ): Promise<IngestOutcome> {
   const out = emptyOutcome();
-  if (!record.externalId) return out;
+  if (!rawRecord.externalId) return out;
+  // Redacted before the extraction model or the capture sees it.
+  const record = redactRecord(ws, rawRecord);
 
   if (await recordAlreadyIngested(ws, source, record.externalId)) {
     out.skipped++;
@@ -254,7 +248,7 @@ export async function ingestRecord(
   const rawMeta = { url: record.url, occurredAt: record.occurredAt?.toISOString() ?? null, ...record.raw };
 
   // Self-host / not entitled: land the whole record raw for manual review.
-  if (!(extractConfigured() && hasFeature(ws, "ai"))) {
+  if (!(extractConfigured() && aiAllowedFor(ws, source))) {
     await createInboundCapture(ws, {
       source,
       fromEmail: record.authorEmail,

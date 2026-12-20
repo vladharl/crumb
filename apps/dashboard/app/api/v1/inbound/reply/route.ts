@@ -11,6 +11,7 @@ import { callerIpFromRequest, checkRateLimitAsync, tooManyRequests } from "@/lib
 import { LIMITS } from "@/lib/validation";
 import { emitEvent } from "@/lib/webhooks";
 import { log } from "@/lib/log";
+import { privacyFields, redactFor } from "@/lib/privacy/policy";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -201,7 +202,7 @@ export async function POST(req: Request) {
   const [created] = await db.insert(replies).values({
     itemId: row.itemId,
     accountUserId: author.id,
-    body,
+    body: redactFor(await privacyFields(row.itemWorkspaceId), body),
     internal: false,
     inboundMessageId: messageId,
   })

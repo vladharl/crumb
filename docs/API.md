@@ -1191,6 +1191,20 @@ It fires once when an initiative moves into Shipped, not on later saves. `reques
 
 ---
 
+## Privacy (data subject requests)
+
+Find, export or erase everything a workspace holds about one end user, by email (the widget identity's `sub`). Authenticate with a workspace API key (`Authorization: Bearer crumb_sk_…`) whose owner is a workspace admin. Server to server only: no CORS.
+
+| Method | Path | Returns |
+|---|---|---|
+| `GET` | `/api/v1/privacy/subject?email=jo@acme.com` | Counts: `people`, `requests`, `messages`, `files`, `captures`, `replays`, `usageEvents`, `follows`, and `found` |
+| `GET` | `/api/v1/privacy/subject?email=jo@acme.com&export=1` | Every record as JSON (files and recordings listed by name and size) |
+| `DELETE` | `/api/v1/privacy/subject?email=jo@acme.com` | `{ "deleted": { …counts }, "backup_window_days": 30 }` |
+
+`DELETE` removes the person, the requests they filed (with messages, files and recordings), their messages elsewhere, captured emails and connector records from their address, session replays, usage events and follows. Their company account stays. The deletion log (Settings > Privacy and AI) records the counts and a SHA-256 of the email, never the email. Backups keep deleted rows until they roll off (`backup_window_days`, from `CRUMB_BACKUP_RETENTION_DAYS`).
+
+Errors: `401 unauthorized`, `403 admin_only`, `400 invalid_email`, `429` with `Retry-After`.
+
 ## Operator endpoints
 
 For whoever runs the Crumb install. None of these take a customer token or an API key.

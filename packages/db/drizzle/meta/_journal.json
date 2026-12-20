@@ -337,6 +337,13 @@
       "when": 1797774374692,
       "tag": "0047_area_owners",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1797775703558,
+      "tag": "0048_privacy_controls",
+      "breakpoints": true
     }
   ]
 }
