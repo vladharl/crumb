@@ -14,7 +14,9 @@ import type { SizeBy } from "@/lib/areas-url";
 export type TreeProps = { themes: Theme[]; root: string; href: (name: string) => string; picked?: string; by: SizeBy; filtered?: boolean };
 
 // The headline number for a node, by the chosen measure; the other one follows.
-const measure = (a: Area, by: SizeBy, f?: boolean) => (by === "arr" ? `${money(a.arrCents)} · ${count(a.open, f)}` : `${count(a.open, f)} · ${money(a.arrCents)}`);
+// The owner's first name follows the numbers, so the map shows who answers for each node.
+const ownerTag = (a: Area) => (a.owner ? ` · ${a.owner.split(" ")[0]}` : "");
+const measure = (a: Area, by: SizeBy, f?: boolean) => (by === "arr" ? `${money(a.arrCents)} · ${count(a.open, f)}` : `${count(a.open, f)} · ${money(a.arrCents)}`) + ownerTag(a);
 
 /**
  * A name for the browser's view transition, so a node glides from its place

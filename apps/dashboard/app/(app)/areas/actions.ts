@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { and, eq, inArray, isNull, notInArray, sql } from "drizzle-orm";
-import { db, items, productAreas } from "@crumb/db";
+import { db, items, productAreas, workspaceUsers } from "@crumb/db";
 import { CLOSED_STATUSES } from "@crumb/ui";
 import { getActiveSession } from "@/lib/server";
 import { withAiBudget } from "@/lib/ai/run";
@@ -178,6 +178,23 @@ export async function setItemArea(itemShortId: string, areaId: string | null): P
     .where(and(eq(items.workspaceId, workspace.id), eq(items.shortId, itemShortId))).returning({ id: items.id });
   if (!r.length) return { ok: false, error: "not_found" };
   revalidatePath(`/thread/${itemShortId}`);
+  done();
+  return { ok: true };
+}
+
+/** Who owns a theme or area. null clears it. Admins and PMs. */
+export async function setAreaOwner(areaId: string, ownerId: string | null): Promise<Result> {
+  let workspace;
+  try { workspace = await editor(); } catch { return { ok: false, error: "forbidden" }; }
+  if (!UUID.test(areaId) || (ownerId && !UUID.test(ownerId))) return { ok: false, error: "bad_id" };
+  if (ownerId) {
+    const [m] = await db.select({ id: workspaceUsers.id }).from(workspaceUsers)
+      .where(and(eq(workspaceUsers.workspaceId, workspace.id), eq(workspaceUsers.id, ownerId))).limit(1);
+    if (!m) return { ok: false, error: "bad_owner" };
+  }
+  const r = await db.update(productAreas).set({ ownerWorkspaceUserId: ownerId, updatedAt: new Date() })
+    .where(and(eq(productAreas.workspaceId, workspace.id), eq(productAreas.id, areaId))).returning({ id: productAreas.id });
+  if (!r.length) return { ok: false, error: "not_found" };
   done();
   return { ok: true };
 }
