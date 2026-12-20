@@ -9,6 +9,7 @@ import { emitEvent } from "@/lib/webhooks";
 import { log } from "@/lib/log";
 import { signedAttachmentPath } from "@/lib/attachments/signed-url";
 import { customerStatusSql, mergedSql } from "@/lib/customer-status";
+import { redactFor } from "@/lib/privacy/policy";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -210,7 +211,7 @@ export async function POST(req: Request, { params }: { params: { shortId: string
   const [created] = await db.insert(replies).values({
     itemId: item.id,
     accountUserId: r.ctx.user.id,
-    body,
+    body: redactFor(r.ctx.workspace, body),
     internal: false,
   }).returning();
 

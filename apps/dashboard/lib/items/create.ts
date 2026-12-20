@@ -15,7 +15,7 @@ import { suggestTriage, triageConfigured, TRIAGE_MODEL } from "@/lib/ai/triage";
 import { embedText, embeddingsConfigured, EMBEDDINGS_MODEL, EMBEDDINGS_DIM } from "@/lib/ai/embeddings";
 import { findDuplicateCandidates } from "@/lib/ai/dedup";
 import { withAiBudget } from "@/lib/ai/run";
-import { hasFeature } from "@/lib/entitlements";
+import { aiAllowedFor, privacyFields, redactFor } from "@/lib/privacy/policy";
 import { log } from "@/lib/log";
 
 // The one way an item is born, whatever the source. The widget POST
@@ -72,8 +72,10 @@ export class SubmitterBlockedError extends Error {
 }
 
 export async function createItem(input: CreateItemInput): Promise<Item> {
-  const title = input.title.trim();
-  const body = (input.body ?? "").trim();
+  // Redaction first, so neither the row nor any AI call sees what it removes.
+  const privacy = await privacyFields(input.workspaceId);
+  const title = redactFor(privacy, input.title.trim());
+  const body = redactFor(privacy, (input.body ?? "").trim());
   const attachmentIds = input.attachmentIds ?? [];
 
   // Before anything is written, so a refusal uses no FB number.
@@ -170,7 +172,7 @@ export async function createItem(input: CreateItemInput): Promise<Item> {
   // AI enrichment: Cloud deployment capability AND the workspace's plan.
   const ws: WsForAi = input.workspace
     ?? { id: input.workspaceId, planId: bumped.planId, subscriptionStatus: bumped.subscriptionStatus };
-  if (hasFeature(ws, "ai")) {
+  if (aiAllowedFor({ ...ws, ...privacy }, input.source)) {
     // Initiative suggestion, its own metered unit.
     if (announce && clusterConfigured()) {
       void autoClusterItem(ws, { itemId: created.id, title, body, type: input.type });

@@ -10,6 +10,7 @@ import { originFromHeaders } from "@/lib/origin";
 import { suggestInitiative, clusterConfigured, CLUSTER_MODEL } from "@/lib/ai/cluster";
 import { autoClusterItem } from "@/lib/ai/auto-cluster";
 import { aiCap, consumeAi } from "@/lib/usage";
+import { runAiScoped } from "@/lib/ai/scope";
 import { notifyRoadmapFollowers } from "@/lib/roadmap-notify";
 import { announcementAudience, draftChangelogForInitiative, type Announce } from "@/lib/changelog";
 import { emitEvent } from "@/lib/webhooks";
@@ -609,12 +610,13 @@ export async function clusterItems(itemIds: string[]): Promise<{ ok: true; sugge
 
     // Atomically consume one unit of monthly AI budget. Once exhausted, stop
     // and count the remaining items as skipped.
-    if (!(await consumeAi(workspace)).ok) { skipped += eligible.length - idx; break; }
+    const consumed = await consumeAi(workspace);
+    if (!consumed.ok) { skipped += eligible.length - idx; break; }
 
-    const guess = await suggestInitiative(
+    const guess = await runAiScoped({ noFallback: consumed.noFallback }, () => suggestInitiative(
       { title: it.title, body: it.body, type: it.type },
       initiativeRows.map(i => ({ id: i.id, name: i.name, description: i.description })),
-    );
+    ));
     if (!guess) { skipped++; continue; }
 
     await db.insert(initiativeSuggestions).values({

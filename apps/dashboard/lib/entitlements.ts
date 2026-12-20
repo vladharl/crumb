@@ -114,11 +114,14 @@ export function workspacePlan(ws: PlanFields): Plan {
 
 // True when the workspace's plan unlocks `feature` AND this is a Cloud
 // deployment. Hard cloud-only by construction: self-host → always false.
+// A workspace that turned AI off (workspaces.ai_disabled) has no "ai" when
+// the caller passes that column; lib/usage consumeAi enforces it either way.
 export function hasFeature(
-  ws: Pick<Workspace, "planId" | "subscriptionStatus">,
+  ws: Pick<Workspace, "planId" | "subscriptionStatus"> & { aiDisabled?: boolean },
   feature: Feature,
 ): boolean {
   if (!isCloud()) return false;
+  if (feature === "ai" && ws.aiDisabled === true) return false;
   return PLAN_FEATURE_MAP[workspacePlan(ws)].includes(feature);
 }
 

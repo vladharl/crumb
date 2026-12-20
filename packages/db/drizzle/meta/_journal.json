@@ -295,6 +295,13 @@
       "when": 1797713833826,
       "tag": "0041_insights",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1797745776568,
+      "tag": "0042_privacy_controls",
+      "breakpoints": true
     }
   ]
 }
