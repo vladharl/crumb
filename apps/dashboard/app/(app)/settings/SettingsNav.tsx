@@ -2,8 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
-import { Dropdown, Ic } from "@crumb/ui";
+import { Dropdown } from "@crumb/ui";
 import { NeedsCount } from "@/components/NeedsYou";
 
 /** A page that shares one Settings entry with others (picked in a dropdown). */
@@ -14,7 +13,7 @@ export type SettingsLink = {
   cloudOnly?: boolean;
   /** The pages this entry holds, when more than one. The first is `href`. */
   parts?: SettingsPart[];
-  /** Other words people use for it, for "Find a setting" (old names too). */
+  /** Other words people use for it, for the ⌘K search (old names too). */
   keywords?: string;
 };
 export type SettingsGroup = { title: string; items: SettingsLink[] };
@@ -79,38 +78,13 @@ export function settingsEntry(pathname: string): SettingsLink | undefined {
     .find((n) => n.href === pathname || n.parts?.some((p) => p.href === pathname));
 }
 
-/** The settings sections as a list, for the app sidebar, with a filter box. */
+/** The settings sections as a list, for the app sidebar. ⌘K finds them too. */
 export function SettingsSideList({ flat = false }: { flat?: boolean }) {
   const pathname = usePathname();
-  const router = useRouter();
-  const [q, setQ] = useState("");
   const current = settingsEntry(pathname);
-  const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const hit = (g: SettingsGroup, n: SettingsLink) => {
-    const hay = `${n.label} ${g.title} ${n.keywords ?? ""} ${(n.parts ?? []).map((p) => p.label).join(" ")}`.toLowerCase();
-    return words.every((w) => hay.includes(w));
-  };
-  const groups = settingsGroups()
-    .map((g) => ({ ...g, items: g.items.filter((n) => hit(g, n)) }))
-    .filter((g) => g.items.length > 0);
+  const groups = settingsGroups();
   return (
     <div className={flat ? "side-sub flat" : "side-sub"}>
-      <label className="side-find">
-        <Ic.search className="ic" />
-        <input
-          type="search"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          onKeyDown={(e) => {
-            // Enter opens the first match; Escape clears.
-            if (e.key === "Enter" && groups[0]) { router.push(groups[0].items[0]!.href); setQ(""); }
-            if (e.key === "Escape") setQ("");
-          }}
-          placeholder="Find a setting"
-          aria-label="Find a setting"
-        />
-      </label>
-      {groups.length === 0 && <span className="side-sub-item muted">No setting matches</span>}
       {groups.map((g) => (
         <div key={g.title} className="side-sub-group">
           <span className="side-sub-title">{g.title}</span>

@@ -13,7 +13,7 @@ import { HelpProvider, HelpButton, useHelp } from "@/components/HelpPanel";
 import { NeedsYouProvider, NeedsCount } from "@/components/NeedsYou";
 import { NavGlide } from "@/components/NavGlide";
 import type { NeedsItem, NeedsSection } from "@/lib/needs-you";
-import { SettingsSideList } from "./settings/SettingsNav";
+import { SettingsSideList, settingsGroups } from "./settings/SettingsNav";
 import { DemoContext } from "@/components/demo-context";
 import { useTheme, THEME_LABELS, type ThemePref } from "@/components/theme";
 
@@ -90,24 +90,14 @@ const ACTIONS: CommandItem[] = [
 // Settings sub-pages surfaced in the ⌘K palette (journey order, matching
 // SettingsNav). Billing is Cloud-only, as there: the community build has no
 // such route.
-const SETTINGS_ITEMS: CommandItem[] = [
-  { label: "Needs you", href: "/needs-you", keywords: "notifications bell activity mentions replies todo" },
-  { label: "Settings → General", href: "/settings", keywords: "overview workspace setup checklist status" },
-  { label: "Settings → Widget", href: "/settings/install", keywords: "embed snippet" },
-  { label: "Settings → Widget look and feel", href: "/settings/branding", keywords: "widget theme branding colors" },
-  { label: "Settings → Integrations", href: "/settings/integrations", keywords: "slack github jira linear salesforce hubspot" },
-  { label: "Settings → Webhooks", href: "/settings/webhooks", keywords: "api events" },
-  { label: "Settings → API keys", href: "/settings/api-keys", keywords: "mcp token claude cursor" },
-  { label: "Settings → Team & roles", href: "/settings/team", keywords: "members invite roles" },
-  { label: "Settings → Account matching", href: "/settings/account-mapping", keywords: "crm mapping" },
-  { label: "Settings → Product lines", href: "/settings/product-lines", keywords: "portfolio products lines themes" },
-  { label: "Settings → Routing", href: "/settings/workflow", keywords: "workflow routing rules queues sla reply target decision log" },
-  { label: "Settings → Logs", href: "/settings/audit", keywords: "audit history activity security" },
-  ...(process.env.NEXT_PUBLIC_CRUMB_EDITION === "cloud"
-    ? [{ label: "Settings → Billing", href: "/settings/billing", keywords: "plan subscription invoice upgrade" }]
-    : []),
-  { label: "Settings → Notifications", href: "/settings/notifications", keywords: "preferences digest email slack" },
-];
+// Every settings page in the ⌘K palette, from the same list the Settings
+// sidebar shows (SettingsNav), so old names and keywords find them too. A page
+// that shares an entry (Webhooks under Integrations) gets its own row.
+const SETTINGS_ITEMS: CommandItem[] = settingsGroups().flatMap(g => g.items.flatMap(n => [
+  { label: `Settings → ${n.label}`, href: n.href, keywords: `${g.title} ${n.keywords ?? ""} ${(n.parts ?? []).map(p => p.label).join(" ")}` },
+  ...(n.parts ?? []).slice(1).map(p => ({ label: `Settings → ${n.label} → ${p.label}`, href: p.href, keywords: `${g.title} ${n.keywords ?? ""}` })),
+]));
+const NEEDS_ITEM: CommandItem = { label: "Needs you", href: "/needs-you", keywords: "notifications bell activity mentions replies todo" };
 
 export type ShellUser = {
   name: string;
@@ -189,8 +179,9 @@ export function AppShell({ user, showAsk = false, portalHref = null, tourDone = 
     { label: "Actions", items: ACTIONS },
     { label: "Go to", items: [
       ...tabs.filter(n => !n.external).flatMap(n => [{ label: n.label, href: n.href }, ...(n.subs ?? []).map(s => ({ label: s.label, href: s.href }))]),
-      ...SETTINGS_ITEMS,
+      NEEDS_ITEM,
     ] },
+    { label: "Settings", items: SETTINGS_ITEMS },
   ];
 
   return (
