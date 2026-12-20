@@ -63,6 +63,7 @@ export type Scope = {
   assignee: string | null; // a member id, or "me", or "none"
   initiative: string | null;
   area: string | null; // a product area id (a theme counts its areas too)
+  line: string | null; // a product line id
   split: Split;
   rank: RankBy;
   /** A second scope to compare with: "all", "tier:<t>" or "type:<t>". */
@@ -104,6 +105,7 @@ export function parseScope(sp: Params, now = new Date()): Scope {
     assignee: id(g("assignee"), "me", "none"),
     initiative: id(g("initiative"), "none"),
     area: id(g("area")),
+    line: id(g("line"), "none"),
     split: pick(g("split"), ["none", "type", "status"] as const) ?? "none",
     rank: pick(g("rank"), ["arr", "accounts", "locations"] as const) ?? "arr",
     cmp: cmp && CMP_RE.test(cmp) ? cmp : null,
@@ -130,6 +132,7 @@ export function scopeQuery(scope: Scope, patch: ScopePatch = {}): string {
   if (s.assignee) p.set("assignee", s.assignee);
   if (s.initiative) p.set("initiative", s.initiative);
   if (s.area) p.set("area", s.area);
+  if (s.line) p.set("line", s.line);
   if (s.split !== "none") p.set("split", s.split);
   if (s.rank !== "arr") p.set("rank", s.rank);
   if (s.cmp) p.set("cmp", s.cmp);
@@ -152,14 +155,14 @@ export function requestsHref(scope: Scope, m: Metric, extra: Record<string, stri
 
 /** How many filters are on (the range and section aside). */
 export function filterCount(s: Scope): number {
-  return [s.account, s.tier, s.type, s.source, s.tag, s.assignee, s.initiative, s.area].filter(Boolean).length
+  return [s.account, s.tier, s.type, s.source, s.tag, s.assignee, s.initiative, s.area, s.line].filter(Boolean).length
     + Object.keys(s.fields).length;
 }
 
 /** The comparison scope, as filter overrides on top of the current scope. */
 export function compareScope(s: Scope): { label: string; patch: ScopePatch } | null {
   if (!s.cmp) return null;
-  if (s.cmp === "all") return { label: "Whole workspace", patch: { account: null, tier: null, type: null, source: null, tag: null, assignee: null, initiative: null, area: null, fields: {} } };
+  if (s.cmp === "all") return { label: "Whole workspace", patch: { account: null, tier: null, type: null, source: null, tag: null, assignee: null, initiative: null, area: null, line: null, fields: {} } };
   const [k, v] = s.cmp.split(":");
   if (k === "tier") return { label: TIERS.find(t => t.key === v)?.label ?? v, patch: { tier: v as Tier } };
   return { label: TYPES.find(t => t.key === v)?.label ?? v, patch: { type: v } };

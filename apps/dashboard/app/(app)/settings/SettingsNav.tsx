@@ -33,6 +33,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
     { href: "/settings/fields",          label: "Custom fields" },
     { href: "/settings/scoring",         label: "Scoring" },
     { href: "/settings/workflow",        label: "Workflow" },
+    { href: "/settings/product-lines",   label: "Product lines" },
     { href: "/settings/account-mapping", label: "Account mapping" },
   ] },
   { title: "Security", items: [
