@@ -6,7 +6,7 @@ import { ENTITIES } from "@/lib/custom-fields";
 import { FieldsPanel } from "./FieldsPanel";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Custom fields · Settings" };
+export const metadata = { title: "Fields · Settings" };
 
 export default async function FieldsPage() {
   const { workspace, user } = await getActiveSession();

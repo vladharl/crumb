@@ -3234,6 +3234,62 @@ html:has(.sheet-scrim, .cmdk-scrim, .mobile-nav.open) { overflow: hidden; }
   .side > * { flex-shrink: 0; }
   .content { grid-column: 2; }
 }
+/* Folding sidebar: the column narrows to the icons with a small overshoot;
+   labels, group titles and Insights' pages fold away inside it. */
+@media (min-width: 1025px) {
+  .app { transition: grid-template-columns 420ms cubic-bezier(0.34, 1.32, 0.64, 1); }
+  .app[data-side="mini"] { grid-template-columns: 76px minmax(0, 1fr); }
+  .side { overflow-x: hidden; }
+  .side-item, .side-brand, .side-sub-item, .side .cmdk-btn { white-space: nowrap; }
+  .side-item > span, .side-brand-text, .side .cmdk-btn-label, .side .cmdk-btn-kbd, .side-user, .side-group-title, .nav-ext {
+    transition: opacity 200ms ease;
+  }
+  .side-group-title { max-height: 32px; overflow: hidden; transition: opacity 200ms ease, max-height 320ms ease, padding 320ms ease; }
+  .side-group-links > .side-sub { max-height: 140px; overflow: hidden; transition: max-height 320ms ease, opacity 200ms ease, margin 320ms ease; }
+  .app[data-side="mini"] .side { padding-left: 10px; padding-right: 10px; }
+  .app[data-side="mini"] .side-item > span:not(.needs-count),
+  .app[data-side="mini"] .side-brand-text,
+  .app[data-side="mini"] .side .cmdk-btn-label,
+  .app[data-side="mini"] .side .cmdk-btn-kbd,
+  .app[data-side="mini"] .side-user,
+  .app[data-side="mini"] .nav-ext { opacity: 0; }
+  .app[data-side="mini"] .side-group-title { opacity: 0; max-height: 6px; padding-top: 3px; padding-bottom: 3px; }
+  .app[data-side="mini"] .side-group-links > .side-sub { max-height: 0; opacity: 0; margin-top: 0; margin-bottom: 0; }
+  .app[data-side="mini"] .side-item { padding: 0 15px; }
+  .app[data-side="mini"] .side .cmdk-btn { justify-content: center; gap: 0; padding: 0; }
+  .app[data-side="mini"] .side .cmdk-btn-label,
+  .app[data-side="mini"] .side .cmdk-btn-kbd { width: 0; overflow: hidden; margin: 0; }
+  .app[data-side="mini"] .side-item .needs-count {
+    position: absolute; top: 3px; left: 26px;
+    min-width: 16px; padding: 0 4px; border-radius: 999px;
+    font-size: 10px; line-height: 15px; text-align: center;
+    background: var(--rust-deep); color: #fff;
+  }
+  .app[data-side="mini"] .side-head { flex-direction: column; align-items: flex-start; gap: 6px; }
+  .app[data-side="mini"] .side-fold .ic { transform: rotate(0deg); }
+  .app[data-side="mini"] .side-foot { flex-direction: column; align-items: flex-start; }
+}
+.side-head { display: flex; align-items: center; gap: 6px; }
+.side-head > .side-brand { flex: 1; min-width: 0; }
+.side-fold {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  margin-left: 4px;
+  border: 0;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--mute);
+  cursor: pointer;
+}
+@media (hover: hover) { .side-fold:hover { background: var(--hover); color: var(--text); } }
+.side-fold .ic { width: 16px; height: 16px; transform: rotate(180deg); transition: transform 420ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+@media (prefers-reduced-motion: reduce) {
+  .app, .side-fold .ic, .side-group-title, .side-group-links > .side-sub { transition: none !important; }
+}
 .side-brand {
   display: flex;
   align-items: center;
@@ -3286,6 +3342,22 @@ html:has(.sheet-scrim, .cmdk-scrim, .mobile-nav.open) { overflow: hidden; }
 .side-sub-group { display: flex; flex-direction: column; gap: 1px; }
 .side-sub.flat { margin: 0; padding-left: 0; border-left: 0; gap: 10px; }
 .side-sub.flat .side-sub-item { padding: 0 10px; }
+.side-find {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--hair);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--mute);
+}
+.side-find .ic { width: 14px; height: 14px; flex-shrink: 0; }
+.side-find input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: var(--fs-sm); color: var(--text); }
+.side-find:focus-within { border-color: var(--accent); }
+.settings-picks { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.settings-picks:empty { display: none; }
 .side-group { display: flex; flex-direction: column; gap: 2px; }
 .side-group-title,
 .nav-group-title {
@@ -3303,6 +3375,39 @@ html:has(.sheet-scrim, .cmdk-scrim, .mobile-nav.open) { overflow: hidden; }
 .ic.flip { transform: scaleX(-1); }
 .nav-ext { margin-left: auto; font-size: var(--fs-sm); color: var(--mute); }
 .nav-group { display: flex; flex-direction: column; gap: 2px; }
+
+/* Selection pill (components/NavGlide): slides to the picked item with a
+   small overshoot, then settles. Items sit above it; while it's on, their
+   own selected fill steps aside. */
+.side-nav, .tabbar { position: relative; }
+.nav-glide {
+  position: absolute;
+  top: 0; left: 0;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: var(--r-md);
+  background: var(--accent-soft);
+  opacity: 0;
+  transition:
+    transform 460ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    width 360ms cubic-bezier(0.34, 1.4, 0.64, 1),
+    height 360ms cubic-bezier(0.34, 1.4, 0.64, 1),
+    background-color 200ms ease,
+    opacity 160ms ease;
+}
+.nav-glide[data-on="1"] { opacity: 1; }
+.nav-glide[data-tone="needs"] { background: var(--tint-peach); }
+.tabbar > .nav-glide { border-radius: 999px; }
+.tabbar > .nav-glide[data-tone="needs"] { background: var(--tint-peach); }
+.side-nav > *:not(.nav-glide), .tabbar > *:not(.nav-glide) { position: relative; z-index: 1; }
+.side-nav[data-glide] .side-item[aria-current="page"],
+.side-nav[data-glide] .side-sub-item[aria-current="page"],
+.tabbar[data-glide] .tab[aria-current="page"] .tab-pill,
+.tabbar[data-glide] .tab[aria-expanded="true"] .tab-pill { background: transparent; }
+.side-nav[data-glide] .side-item.needs[aria-current="page"] { background: transparent; }
+@media (prefers-reduced-motion: reduce) {
+  .nav-glide { transition: opacity 120ms ease; }
+}
 .mobile-nav .nav-item { text-decoration: none; }
 .mobile-nav .nav-group-title { padding: 10px 6px 2px; }
 .side-sub-title {
