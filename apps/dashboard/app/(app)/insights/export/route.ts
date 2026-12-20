@@ -1,6 +1,8 @@
 import { sql } from "drizzle-orm";
 import { db } from "@crumb/db";
 import { requireSession } from "@/lib/auth";
+import { auditAs } from "@/lib/audit-server";
+import { isDemo } from "@/lib/demo";
 import { accountRiskSignals } from "@/lib/insights/churn";
 import { loopOpenSql } from "@/lib/loop-sql";
 import type { Workspace } from "@crumb/db";
@@ -24,7 +26,9 @@ export async function GET(req: Request) {
   const { workspace, user } = await requireSession();
   const ws = workspace.id;
   const url = new URL(req.url);
-  if (url.searchParams.get("what") === "items") return exportItems(workspace, user.id, url.searchParams);
+  const what = url.searchParams.get("what") === "items" ? "insights_requests" : "qbr_metrics";
+  if (!isDemo(workspace)) await auditAs(ws, user, { action: "data.exported", target: { type: "export", label: what === "qbr_metrics" ? "Account metrics (CSV)" : "Insights requests (CSV)" }, meta: { query: url.search.slice(0, 500) } });
+  if (what === "insights_requests") return exportItems(workspace, user.id, url.searchParams);
 
   const rows = (await db.execute(sql`
     select a.id as id, a.name as name, a.arr_cents as arr_cents, a.arr_source as arr_source,

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireSession } from "@/lib/auth";
+import { auditAs } from "@/lib/audit-server";
 import { importAccountAttributes, type AttrResult } from "@/lib/account-attributes-db";
 
 /** Preview (dryRun) or apply an attribute import. Admins and PMs only. */
@@ -10,6 +11,7 @@ export async function runAttributeImport(text: string, opts: { create: boolean; 
   if (user.role !== "admin" && user.role !== "pm") return { ok: false, error: "Only admins and PMs can import account data." };
   const r = await importAccountAttributes(workspace.id, text, { dryRun: !opts.apply, create: opts.create });
   if (opts.apply && r.ok) {
+    await auditAs(workspace.id, user, { action: "accounts.imported", target: { type: "accounts" }, meta: { created: r.created, updated: r.updated, failed: r.failed, via: "app" } });
     revalidatePath("/accounts");
     revalidatePath("/inbox");
   }

@@ -35,6 +35,7 @@ export type ResolvedApiKey = {
   apiKeyId: string;
   workspaceId: string;
   workspaceSlug: string;
+  name: string;
   actorWorkspaceUserId: string;
   role: VendorRole;
 };
@@ -52,6 +53,7 @@ export async function resolveApiKey(raw: string | null | undefined): Promise<Res
       apiKeyId: apiKeys.id,
       workspaceId: apiKeys.workspaceId,
       workspaceSlug: workspaces.slug,
+      name: apiKeys.name,
       actorWorkspaceUserId: workspaceUsers.id,
       role: workspaceUsers.role,
     })
@@ -74,6 +76,7 @@ export async function resolveApiKey(raw: string | null | undefined): Promise<Res
     apiKeyId: row.apiKeyId,
     workspaceId: row.workspaceId,
     workspaceSlug: row.workspaceSlug,
+    name: row.name,
     actorWorkspaceUserId: row.actorWorkspaceUserId,
     role,
   };

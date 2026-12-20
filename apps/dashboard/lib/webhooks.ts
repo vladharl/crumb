@@ -9,6 +9,8 @@ import { EVENT_TYPES, isEventType, type EventType } from "./event-catalog";
 import { LOOP_CLOSED_STATUSES, ticketDone } from "./loop";
 import { notifyEngDone } from "./vendor-notify";
 import { log } from "./log";
+import type { auditJson } from "./audit";
+type AuditJson = ReturnType<typeof auditJson>;
 
 // Re-export the client-safe catalog so server callers can keep importing it
 // from here (the historical home).
@@ -144,7 +146,9 @@ export type CrumbEvent =
   | (CrumbEventBase & {
       type: "capture.created";
       capture: { id: string; source: string; subject: string | null; status: string };
-    });
+    })
+  // One row of the security log (lib/audit.ts auditJson), for a SIEM.
+  | (CrumbEventBase & { type: "audit.event"; audit: AuditJson });
 
 // Compile-time guard: the runtime EVENT_TYPES catalog and the CrumbEvent union
 // must name exactly the same set of types. If they drift, this stops building.
@@ -491,6 +495,19 @@ export const EVENT_DOCS: { [K in EventType]: { when: string; sample: Extract<Cru
       type: "capture.created", workspace: "acme",
       capture: { id: "9a3e5c71-2b84-4d6f-8e10-6c4b2a9d7f58", source: "email", subject: "Exports keep failing", status: "pending" },
       at: AT,
+    },
+  },
+  "audit.event": {
+    when: "Someone signed in, changed a role, made or revoked an API key, or took another action the security log records. Point a SIEM here.",
+    sample: {
+      type: "audit.event", workspace: "acme", at: AT,
+      audit: {
+        id: "5d1c7e2a-9b40-4f8e-a3c6-1e7b2d9f4a60", seq: 42, at: AT, action: "member.role_changed",
+        actor: { type: "user", id: "0b6f3d2e-1c48-4a7e-9f25-3e8d1a7c6b90", label: "Lina Ruiz <lina@acme.com>" },
+        target: { type: "member", id: "7e2a9c41-5d3b-4f80-b6e1-2c9d8a4f7b13", label: "Sam Lee" },
+        meta: { from: "viewer", to: "pm" }, ip: "203.0.113.7", user_agent: "Mozilla/5.0",
+        prev_hash: "9f2c…", hash: "4b7e…",
+      },
     },
   },
 };

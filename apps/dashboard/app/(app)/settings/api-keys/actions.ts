@@ -1,5 +1,6 @@
 "use server";
 
+import { auditAs } from "@/lib/audit-server";
 import { and, eq, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db, apiKeys } from "@crumb/db";
@@ -38,6 +39,7 @@ export async function createApiKey(formData: FormData): Promise<CreateResult> {
     })
     .returning({ id: apiKeys.id });
 
+  await auditAs(workspace.id, user, { action: "api_key.created", target: { type: "api_key", id: created!.id, label: `${name} (${k.prefix}…)` } });
   revalidatePath("/settings/api-keys");
   // Return the raw key once — it's never recoverable after this.
   return { ok: true, id: created!.id, name, raw: k.raw, prefix: k.prefix };
@@ -52,8 +54,9 @@ export async function revokeApiKey(id: string): Promise<MutationResult> {
     .update(apiKeys)
     .set({ revokedAt: new Date() })
     .where(and(eq(apiKeys.id, id), eq(apiKeys.workspaceId, workspace.id), isNull(apiKeys.revokedAt)))
-    .returning({ id: apiKeys.id });
+    .returning({ id: apiKeys.id, name: apiKeys.name, prefix: apiKeys.prefix });
   if (r.length === 0) return { ok: false, error: "Key not found." };
+  await auditAs(workspace.id, user, { action: "api_key.revoked", target: { type: "api_key", id: r[0]!.id, label: `${r[0]!.name} (${r[0]!.prefix}…)` } });
   revalidatePath("/settings/api-keys");
   return { ok: true };
 }

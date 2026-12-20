@@ -1306,3 +1306,37 @@ export type FeedbackAnswer = typeof feedbackAnswers.$inferSelect;
 export type NewFeedbackAnswer = typeof feedbackAnswers.$inferInsert;
 
 export const __sql = sql; // re-export for convenience
+
+// ─── audit events (security audit log) ──────────────────────
+// Who did what to the workspace's security and admin settings: sign-ins,
+// members and roles, API keys, fields, imports, exports. Append-only: rows
+// are never updated or deleted by the app (kept at least 6 years; the
+// workspace's cascade delete is the only way out). Each row carries the hash
+// of the one before it in the same workspace, so a changed or missing row
+// breaks the chain (lib/audit.ts verifyChain). Streamed to a SIEM as the
+// "audit.event" webhook.
+export const auditEvents = pgTable("audit_events", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  // Position in the workspace's chain, from 1.
+  seq: integer("seq").notNull(),
+  at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+  // "member.role_changed", "api_key.created", … (lib/audit-catalog.ts)
+  action: varchar("action", { length: 64 }).notNull(),
+  actorType: varchar("actor_type", { length: 16 }).notNull(), // user | api_key | system
+  actorId: uuid("actor_id"),
+  actorLabel: text("actor_label").notNull(),
+  targetType: varchar("target_type", { length: 32 }),
+  targetId: text("target_id"),
+  targetLabel: text("target_label"),
+  meta: jsonb("meta").$type<Record<string, unknown>>().notNull().default({}),
+  ip: varchar("ip", { length: 64 }),
+  userAgent: text("user_agent"),
+  prevHash: varchar("prev_hash", { length: 64 }).notNull(),
+  hash: varchar("hash", { length: 64 }).notNull(),
+}, (t) => ({
+  byWsAt: index("audit_events_ws_at_idx").on(t.workspaceId, t.at),
+  uniqSeq: unique("audit_events_ws_seq_uniq").on(t.workspaceId, t.seq),
+}));
+
+export type AuditEvent = typeof auditEvents.$inferSelect;

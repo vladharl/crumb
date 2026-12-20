@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { bearerFromRequest, resolveApiKey } from "@/lib/api-keys";
-import { checkRateLimitAsync, tooManyRequests } from "@/lib/rate-limit";
+import { callerIpFromRequest, checkRateLimitAsync, tooManyRequests } from "@/lib/rate-limit";
+import { recordAudit } from "@/lib/audit";
 import { importAccountAttributes } from "@/lib/account-attributes-db";
 import { isDemo } from "@/lib/demo";
 import { log } from "@/lib/log";
@@ -43,6 +44,11 @@ export async function POST(req: Request) {
   const r = await importAccountAttributes(key.workspaceId, text, { dryRun, create: flag("create") });
   if (r.error) return NextResponse.json({ error: "bad_input", message: r.error }, { status: 400 });
   if (!dryRun) {
+    await recordAudit(key.workspaceId, {
+      action: "accounts.imported", actor: { type: "api_key", id: key.apiKeyId, label: key.name },
+      target: { type: "accounts" }, meta: { created: r.created, updated: r.updated, failed: r.failed, via: "api" },
+      ip: callerIpFromRequest(req), userAgent: req.headers.get("user-agent"),
+    });
     log.info("account attributes imported", {
       scope: "crumb/accounts", workspaceId: key.workspaceId, apiKeyId: key.apiKeyId,
       created: r.created, updated: r.updated, failed: r.failed,
