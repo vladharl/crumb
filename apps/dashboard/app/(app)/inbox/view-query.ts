@@ -1,6 +1,7 @@
 import { STATUS_LABELS } from "@crumb/ui";
 import { engDoneUntold, loopTurn } from "@/lib/loop";
 import type { InboxRow } from "./InboxTable";
+import { CLOSE_WINDOWS, PIPELINE_FILTERS, RENEW_WINDOWS, matchesPipeline } from "@/lib/pipeline";
 import { matchesAccountFilters, readAccountFilters, withAccountFilters, type AccountFilters } from "@/lib/account-filters";
 
 // The inbox's working view lives in the URL, so a link or Back lands on the
@@ -9,7 +10,7 @@ import { matchesAccountFilters, readAccountFilters, withAccountFilters, type Acc
 // the parsing and the row filters are unit-tested.
 
 export type Tab = "yours" | "waiting" | "closed" | "mine" | "all" | "eng-done";
-export type SortMode = "newest" | "revenue";
+export type SortMode = "newest" | "revenue" | "pipeline";
 
 export const INITIATIVE_NONE = "__none";
 export const ASSIGNEE_ME = "me";
@@ -25,13 +26,21 @@ export type InboxFilters = {
   initiative: string | null; // an initiative id or INITIATIVE_NONE
   // ARR band and custom-field filters (lib/account-filters).
   acct: AccountFilters;
+  // CRM deals and renewals (lib/pipeline): deal kind, open deal closing
+  // within N days, an account asking renews within N days.
+  pipe: string | null;
+  closes: string | null;
+  renews: string | null;
 };
 
 const TABS: ReadonlySet<string> = new Set<Tab>(["yours", "waiting", "closed", "mine", "all", "eng-done"]);
-const SORTS: ReadonlySet<string> = new Set<SortMode>(["newest", "revenue"]);
+const SORTS: ReadonlySet<string> = new Set<SortMode>(["newest", "revenue", "pipeline"]);
+const PIPES: ReadonlySet<string> = new Set(PIPELINE_FILTERS.map(f => f.value));
+const CLOSES: ReadonlySet<string> = new Set(CLOSE_WINDOWS.map(f => f.value));
+const RENEWS: ReadonlySet<string> = new Set(RENEW_WINDOWS.map(f => f.value));
 const STATUSES: ReadonlySet<string> = new Set(Object.keys(STATUS_LABELS));
 const TYPES: ReadonlySet<string> = new Set(["bug", "idea", "question"]);
-const FILTER_KEYS = ["tab", "status", "type", "assignee", "account", "initiative", "sort"] as const;
+const FILTER_KEYS = ["tab", "status", "type", "assignee", "account", "initiative", "sort", "pipe", "closes", "renews"] as const;
 
 // Ids are uuids; anything longer is junk from a hand-edited URL.
 const idParam = (v: string | null) => (v && v.length <= 64 ? v : null);
@@ -50,8 +59,13 @@ export function readFilters(p: URLSearchParams): InboxFilters {
     account: idParam(p.get("account")),
     initiative: idParam(p.get("initiative")),
     acct: readAccountFilters(p),
+    pipe: pick(p.get("pipe"), PIPES),
+    closes: pick(p.get("closes"), CLOSES),
+    renews: pick(p.get("renews"), RENEWS),
   };
 }
+
+const pick = (v: string | null, allowed: ReadonlySet<string>) => (v && allowed.has(v) ? v : null);
 
 /** `params` with the filters written in, defaults left out. Anything else in it (the search, compose=1) is kept. */
 export function withFilters(params: URLSearchParams, f: InboxFilters): URLSearchParams {
@@ -63,6 +77,9 @@ export function withFilters(params: URLSearchParams, f: InboxFilters): URLSearch
   if (f.assignee) out.set("assignee", f.assignee);
   if (f.account) out.set("account", f.account);
   if (f.initiative) out.set("initiative", f.initiative);
+  if (f.pipe) out.set("pipe", f.pipe);
+  if (f.closes) out.set("closes", f.closes);
+  if (f.renews) out.set("renews", f.renews);
   if (f.sort !== "newest") out.set("sort", f.sort);
   return out;
 }
@@ -77,7 +94,7 @@ export function viewQuery(search: string | URLSearchParams): string {
 }
 
 /** The filters narrow the table before the tabs bucket it, so every tab count answers for what's shown. */
-export function matchesFilters(r: InboxRow, f: InboxFilters, meId: string, known?: ReadonlySet<string>): boolean {
+export function matchesFilters(r: InboxRow, f: InboxFilters, meId: string, known?: ReadonlySet<string>, now = Date.now()): boolean {
   if (f.status && r.status !== f.status) return false;
   if (f.type && r.type !== f.type) return false;
   if (f.account && r.accountId !== f.account) return false;
@@ -87,6 +104,7 @@ export function matchesFilters(r: InboxRow, f: InboxFilters, meId: string, known
   if (f.initiative === INITIATIVE_NONE) { if (r.initiativeId !== null) return false; }
   else if (f.initiative && r.initiativeId !== f.initiative) return false;
   if (!matchesAccountFilters(r, f.acct, known)) return false;
+  if ((f.pipe || f.closes || f.renews) && !matchesPipeline(r.pipeline, f, now)) return false;
   return true;
 }
 

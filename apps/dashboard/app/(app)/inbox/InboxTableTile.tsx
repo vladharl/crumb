@@ -11,6 +11,8 @@ import { alias } from "drizzle-orm/pg-core";
 import { statusLabel } from "@crumb/ui";
 import { getActiveSession } from "@/lib/server";
 import { lastTurnSideSql } from "@/lib/loop-sql";
+import { pipelineJsonSql, readPipeline } from "@/lib/pipeline-sql";
+import { workspaceHasPipeline } from "@/lib/pipeline-db";
 import { itemSearchText } from "@/lib/search";
 import { clusterConfigured } from "@/lib/ai/cluster";
 import { emailConfigured } from "@/lib/email";
@@ -143,6 +145,7 @@ export async function loadItems(workspaceId: string): Promise<InboxRow[]> {
       itemFields: items.customValues,
       arrAtStake,
       reachAccounts,
+      pipeline: pipelineJsonSql.as("pipeline"),
       submitterName: accountUsers.name,
       // The Install page's Try-it preview, by the address mintTestToken signs
       // (preview+<teammate id>@<slug>.invalid): it still tells the preview
@@ -214,6 +217,7 @@ export async function loadItems(workspaceId: string): Promise<InboxRow[]> {
     itemFields: r.itemFields ?? {},
     arrAtStakeCents: Number(r.arrAtStake),
     reachAccounts: r.reachAccounts,
+    pipeline: readPipeline(r.pipeline),
     submitterName: r.submitterName,
     previewSubmitter: r.previewSubmitter,
     assigneeInitials: r.assigneeInitials,
@@ -326,7 +330,7 @@ async function loadAssignees(workspaceId: string): Promise<Assignee[]> {
 
 export async function InboxTableTile() {
   const { workspace, user: me } = await getActiveSession();
-  const [rawRows, assignees, initiativeOptions, captureData, samples, aiUsage, views, accountFieldDefs, itemFieldDefs, perms] = await Promise.all([
+  const [rawRows, assignees, initiativeOptions, captureData, samples, aiUsage, views, accountFieldDefs, itemFieldDefs, perms, pipelineOn] = await Promise.all([
     loadItems(workspace.id),
     loadAssignees(workspace.id),
     loadInitiativeOptions(workspace.id),
@@ -337,6 +341,7 @@ export async function InboxTableTile() {
     listFields(workspace.id, "account"),
     listFields(workspace.id, "item"),
     getPerms(),
+    workspaceHasPipeline(workspace.id),
   ]);
   // A role without "See ARR" gets ranked stand-ins (lib/arr-mask).
   const arrHidden = !can(perms, "arr.view");
@@ -371,6 +376,7 @@ export async function InboxTableTile() {
         aiEntitled={aiEntitled}
         initiatives={initiativeOptions}
         arrHidden={arrHidden}
+        pipelineOn={pipelineOn}
         filterFields={{ account: accountFieldDefs.filter(filterable), item: itemFieldDefs.filter(filterable) }}
         canManageInitiatives={canManageInitiatives}
         clusterEnabled={aiEntitled && clusterConfigured() && initiativeOptions.length > 0}

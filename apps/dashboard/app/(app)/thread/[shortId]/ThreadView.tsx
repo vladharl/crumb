@@ -26,6 +26,8 @@ import { ExternalTicketTile, type TicketView } from "./ExternalTicketTile";
 import { ReplaySessionCard, type ReplayCardData } from "./ReplaySessionCard";
 import { UsageBreadcrumbCard, type UsageBreadcrumbEntry } from "./UsageBreadcrumbCard";
 import { MergePanel, type ThreadMergeData } from "./MergePanel";
+import { PipelinePanel } from "./PipelinePanel";
+import type { ThreadPipeline } from "@/lib/pipeline-db";
 
 const reEscape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -188,6 +190,8 @@ export type ThreadData = {
   replay: ReplayCardData | null;
   usageBreadcrumb: UsageBreadcrumbEntry[] | null;
   merge: ThreadMergeData;
+  // CRM deals and renewals; null when the workspace has none.
+  pipeline: (ThreadPipeline & { nowMs: number }) | null;
 };
 
 function relAge(iso: string): string {
@@ -766,6 +770,10 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
               })}
             </div>
           </Card>
+
+          {data.pipeline && (
+            <PipelinePanel itemShortId={item.shortId} data={data.pipeline} canManage={canManageInitiatives && !demo} nowMs={data.pipeline.nowMs} />
+          )}
 
           <InitiativePanel
             itemShortId={item.shortId}

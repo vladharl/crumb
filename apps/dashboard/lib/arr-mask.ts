@@ -6,7 +6,7 @@
 // 2026-12-20: hide the dollars and the revenue ranking).
 
 const STEP = 1 / 1024;
-const ARR_KEY = /^(arr|cents)$|^arr[A-Z]|Arr(Cents)?$|ArrCents$|ArrCents[A-Z]/;
+const ARR_KEY = /^(arr|cents|amountCents)$|^arr[A-Z]|Arr(Cents)?$|ArrCents$|ArrCents[A-Z]|^pipeline[A-Z]/;
 
 /** Whether a number is a stand-in for a hidden amount (or a sum of them). */
 export function isMaskedArr(n: number): boolean {
