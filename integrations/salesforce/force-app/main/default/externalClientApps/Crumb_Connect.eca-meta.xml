@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Crumb's sign-in app. Its OAuth consumer (key, secret, callback URL) is
+     kept in Crumb's Dev Hub org and is never part of the package. -->
+<ExternalClientApplication xmlns="http://soap.sforce.com/2006/04/metadata">
+    <contactEmail>hello@localhostlabs.net</contactEmail>
+    <description>Lets Crumb sign in to Salesforce to sync accounts, ARR, contacts, opportunities and renewals, and to send request status back.</description>
+    <distributionState>Packaged</distributionState>
+    <isProtected>false</isProtected>
+    <label>Crumb</label>
+    <orgScopedExternalApp>00DgL00000n3J8L:Crumb_Connect</orgScopedExternalApp>
+</ExternalClientApplication>

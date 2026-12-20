@@ -1,5 +1,6 @@
 "use client";
 
+import { SALESFORCE_PACKAGE_INSTALL_URL } from "@/lib/integrations/crm/salesforce-package";
 import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -88,7 +89,7 @@ export function SalesforceTwoWay({ config, counts, accountFields, packageFound, 
                 {!writeBack
                   ? "Off. Salesforce shows no request status."
                   : packageFound === false
-                    ? "Install the Crumb package in Salesforce to turn this on."
+                    ? <><a href={SALESFORCE_PACKAGE_INSTALL_URL} target="_blank" rel="noopener noreferrer">Install Crumb in Salesforce</a> to turn this on.</>
                     : `${counts.written.toLocaleString("en-US")} requests with status and link on their accounts.`}
               </span>
             </div>
