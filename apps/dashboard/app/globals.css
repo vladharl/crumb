@@ -79,6 +79,8 @@
   --focus-ring:   var(--ember-deep);
   /* Modal and sheet backdrop: oat-deep at 45%, never black. */
   --scrim:        rgba(21, 20, 26, 0.40);
+  /* Fill behind a white count label (sidebar and tab badges). */
+  --alert-fill:   var(--rust-deep);
 
   /* Legacy aliases — a long tail of components references these names.
      They must resolve to the semantic layer above, never diverge from it. */
@@ -156,6 +158,78 @@
   --border-strong: 1px solid var(--hair-strong);
 
   --nav-w: 232px;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   DARK — the same Bento roles on a soft charcoal ground.
+   Set by <html data-theme="dark"> (see components/theme.tsx), only
+   inside the signed-in app. The raw names keep their roles: "cream" is
+   still the ground, "brown" still the ink, so most components follow
+   with no change. Rules: no pure black, no glow, pastel tiles become
+   low-chroma tints of the same hue, -deep steps become the light text
+   step (each clears 4.5:1 on the card and its -soft).
+   ═══════════════════════════════════════════════════════════ */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --cream:        #141418;          /* ground */
+  --cream-2:      #212128;
+  --cream-soft:   #1B1B21;          /* cards */
+  --oat-deep:     #ECEBF0;          /* inverse surface: toasts */
+  --brown:        #ECEBF0;          /* primary ink */
+  --brown-2:      #C3C2CC;
+
+  --ember:        #5B7CFF;
+  --ember-soft:   #1F2642;
+  --ember-deep:   #A3B4FF;          /* accent text: 8.6:1 on cards */
+
+  --green:        #4DB37B;
+  --green-soft:   #172820;
+  --green-deep:   #86D4A6;
+  --amber:        #E0B03A;
+  --amber-soft:   #2A2415;
+  --amber-deep:   #E8C979;
+  --rust:         #EC7350;
+  --rust-soft:    #2E1C16;
+  --rust-deep:    #F5A68C;
+
+  --tint-blue:    #1D2335;
+  --tint-peach:   #2B201C;
+  --tint-mint:    #18261F;
+  --tint-lilac:   #241E31;
+  --tint-butter:  #28241A;
+
+  --err-bg:       rgba(236, 115, 80, 0.10);
+  --err-border:   rgba(236, 115, 80, 0.35);
+
+  --warm-gray:    #8C8B96;
+
+  --brown-06:     rgba(236, 235, 240, 0.06);
+  --brown-10:     rgba(236, 235, 240, 0.10);
+  --brown-15:     rgba(236, 235, 240, 0.15);
+  --brown-30:     rgba(236, 235, 240, 0.30);
+  --brown-50:     rgba(236, 235, 240, 0.50);
+  --brown-65:     rgba(236, 235, 240, 0.65);
+
+  --mute:         rgba(236, 235, 240, 0.66);
+  --scrim:        rgba(6, 6, 9, 0.60);
+  /* A white badge label needs a darker red than the light rust-deep text step. */
+  --alert-fill:   #C24A2B;
+
+  --sh-near: 0 1px 0 rgba(0, 0, 0, 0.30);
+  --sh-soft: 0 10px 28px -12px rgba(0, 0, 0, 0.60), 0 0 0 1px rgba(236, 235, 240, 0.04);
+}
+/* Paper vignette and fibers are a light-paper effect: off in dark. */
+:root[data-theme="dark"] .app::before,
+:root[data-theme="dark"] .app::after { display: none; }
+/* Code stays darker than the card, not inverted like a toast. */
+:root[data-theme="dark"] .code { background: #0E0E12; border: 1px solid var(--hair); }
+:root[data-theme="dark"] .code .c { color: rgba(236, 235, 240, 0.4); }
+/* Images keep their own colors; soften pure-white screenshots a little. */
+:root[data-theme="dark"] img:not([src$=".svg"]) { filter: brightness(0.92); }
+/* Color changes ride one short fade when the theme flips, never on load. */
+:root.theme-fade, :root.theme-fade * {
+  transition: background-color 220ms var(--ease-out-quart), border-color 220ms var(--ease-out-quart), color 220ms var(--ease-out-quart) !important;
 }
 
 /* ═══════════════════════════════════════════════════════════
@@ -321,7 +395,7 @@ h1, h2, h3, h4 {
   font-size: var(--fs-xs);
   transition: border-color var(--dur-base) var(--ease-out-quart), color var(--dur-base) var(--ease-out-quart);
 }
-@media (hover: hover) { .cmdk-btn:hover { color: var(--text); border-color: rgba(28, 27, 34, 0.3); } }
+@media (hover: hover) { .cmdk-btn:hover { color: var(--text); border-color: var(--brown-30); } }
 .cmdk-btn-kbd { font-family: var(--font-mono, monospace); font-size: 11px; letter-spacing: 0.02em; }
 
 /* avatar menu */
@@ -356,6 +430,20 @@ h1, h2, h3, h4 {
   cursor: pointer;
 }
 @media (hover: hover) { .usermenu-item:hover { background: var(--hover); } }
+.usermenu-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 5px; padding-bottom: 5px; cursor: default; }
+.usermenu-select {
+  appearance: none;
+  -webkit-appearance: none;
+  font: inherit;
+  font-size: var(--fs-sm);
+  color: var(--text);
+  background: var(--surface-2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2385848F' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 8px center;
+  border: 1px solid var(--hair);
+  border-radius: var(--r-sm);
+  padding: 4px 24px 4px 8px;
+  cursor: pointer;
+}
+.usermenu-select:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
 
 /* mobile nav sheet (off-canvas) */
 .mobile-nav { display: none; }
@@ -762,7 +850,7 @@ h1, h2, h3, h4 {
   /* transition lives in the MOTION section (shared press-feedback block) */
 }
 .dd-trigger.sm { padding: 4px 8px; font-size: var(--fs-sm); }
-@media (hover: hover) { .dd-trigger:hover:not(:disabled) { border-color: rgba(28, 27, 34, 0.3); } }
+@media (hover: hover) { .dd-trigger:hover:not(:disabled) { border-color: var(--brown-30); } }
 .dd-trigger:disabled { opacity: .55; cursor: default; }
 .dd-value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dd-value.dd-ph { color: var(--mute); }
@@ -2020,7 +2108,7 @@ details > summary::-webkit-details-marker { display: none; }
   border-radius: var(--r-sm);
 }
 .toast.err .toast-action { color: var(--cream); text-decoration: underline; }
-@media (hover: hover) { .toast-action:hover { background: rgba(251, 247, 240, 0.10); } }
+@media (hover: hover) { .toast-action:hover { background: color-mix(in oklab, var(--cream) 10%, transparent); } }
 /* Keyboard focus is the global ring; its ember-soft glow carries it on the
    dark toast (15:1 on oat-deep). */
 .toast-close {
@@ -2033,11 +2121,11 @@ details > summary::-webkit-details-marker { display: none; }
   height: 24px;
   border: 0;
   background: transparent;
-  color: rgba(251, 247, 240, 0.6);
+  color: color-mix(in oklab, var(--cream) 60%, transparent);
   cursor: pointer;
   border-radius: var(--r-sm);
 }
-@media (hover: hover) { .toast-close:hover { color: var(--cream); background: rgba(251, 247, 240, 0.10); } }
+@media (hover: hover) { .toast-close:hover { color: var(--cream); background: color-mix(in oklab, var(--cream) 10%, transparent); } }
 
 /* ═══════════════════════════════════════════════════════════
    MOBILE ADAPTATION — phone (≤640px)
@@ -3358,7 +3446,7 @@ html:has(.sheet-scrim, .cmdk-scrim, .mobile-nav.open) { overflow: hidden; }
   min-width: 20px;
   padding: 1px 7px;
   border-radius: 999px;
-  background: var(--rust-deep);
+  background: var(--alert-fill);
   color: #fff;
   text-align: center;
   font-size: var(--fs-xs);
@@ -3440,7 +3528,7 @@ html:has(.sheet-scrim, .cmdk-scrim, .mobile-nav.open) { overflow: hidden; }
   min-width: 18px;
   padding: 0 5px;
   border-radius: 999px;
-  background: var(--rust-deep);
+  background: var(--alert-fill);
   color: #fff;
   font-size: 10px;
   line-height: 16px;
@@ -3511,11 +3599,11 @@ html:has(.sheet-scrim, .cmdk-scrim, .mobile-nav.open) { overflow: hidden; }
   padding: 7px 8px; margin: 0 -8px; border-radius: var(--r-md, 10px);
   color: var(--ink); text-decoration: none; font-size: 14px; min-height: 36px;
 }
-@media (hover: hover) { .int-tile-row:hover { background: rgba(255,255,255,.6); } }
+@media (hover: hover) { .int-tile-row:hover { background: color-mix(in oklab, var(--surface) 60%, transparent); } }
 .int-tile-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.int-state { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; white-space: nowrap; background: rgba(255,255,255,.7); color: var(--ink); }
+.int-state { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; white-space: nowrap; background: color-mix(in oklab, var(--surface) 70%, transparent); color: var(--ink); }
 .int-state.on { color: var(--green-deep, #245C3D); }
-.int-state.fix { background: var(--rust-deep, #9A3418); color: #fff; }
+.int-state.fix { background: var(--alert-fill, #9A3418); color: #fff; }
 .int-state.off, .int-state.link { color: var(--accent-deep, #1E44D8); }
 .int-group { display: flex; flex-direction: column; gap: 16px; margin-bottom: 32px; scroll-margin-top: 16px; }
 .int-group-title { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--text-2); margin: 0; }
