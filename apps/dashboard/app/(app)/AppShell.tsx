@@ -40,7 +40,7 @@ const PRIMARY: NavLink[] = [
   { id: "changelog", href: "/changelog",     label: "Changelog",   icon: Ic.doc,
     match: p => p.startsWith("/changelog") },
   { id: "insights", href: "/insights",       label: "Insights",    icon: Ic.chart,
-    match: p => p === "/insights" },
+    match: p => p === "/insights" || p.startsWith("/insights/") },
 ];
 
 // "Ask your feedback" (feature 5), after Insights on Cloud. Workspaces without
@@ -73,6 +73,7 @@ const SETTINGS_ITEMS: CommandItem[] = [
   { label: "Settings → API keys", href: "/settings/api-keys", keywords: "mcp token claude cursor" },
   { label: "Settings → Team & roles", href: "/settings/team", keywords: "members invite roles" },
   { label: "Settings → Account mapping", href: "/settings/account-mapping", keywords: "crm" },
+  { label: "Dashboards", href: "/insights/dashboards", keywords: "insights report schedule email weekly" },
   { label: "Settings → Workflow", href: "/settings/workflow", keywords: "routing rules queues sla reply target decision log" },
   { label: "Settings → Audit log", href: "/settings/audit", keywords: "history activity" },
   ...(process.env.NEXT_PUBLIC_CRUMB_EDITION === "cloud"

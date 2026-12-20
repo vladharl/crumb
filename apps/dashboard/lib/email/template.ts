@@ -697,7 +697,7 @@ export function renderVendorNudgeText(v: VendorNudgeVars): string {
 // chosen and capped; `total` says how many there are in all.
 
 export type DigestLine = { shortId: string; title: string; detail?: string | null; url?: string | null };
-export type DigestSection = { heading: string; total: number; lines: DigestLine[] };
+export type DigestSection = { heading: string; total: number; lines: DigestLine[]; /** No "(n)" after the heading. */ noCount?: boolean };
 export type DigestVars = {
   workspaceName: string;
   heading: string;
@@ -708,8 +708,11 @@ export type DigestVars = {
   footer: string;
   /** The line under the workspace name: "Digest" unless set (a bulk assignment's list). */
   eyebrow?: string;
+  /** One link under the heading, such as "Open the dashboard". */
+  cta?: { label: string; url: string } | null;
 };
 
+const sectionHead = (sec: DigestSection) => (sec.noCount ? sec.heading : `${sec.heading} (${sec.total})`);
 const moreText = (n: number) => `And ${n} more in the Inbox.`;
 
 export function renderDigestHtml(v: DigestVars): string {
@@ -728,7 +731,7 @@ export function renderDigestHtml(v: DigestVars): string {
         : `<p style="margin:0;font-size:12px;color:#5C5B66">${escapeHtml(moreText(more))}</p>`;
     return `
           <tr><td style="padding:20px 8px 0">
-            <p style="margin:0 0 8px;font-size:13px;font-weight:600;color:#3A3946">${escapeHtml(`${sec.heading} (${sec.total})`)}</p>
+            <p style="margin:0 0 8px;font-size:13px;font-weight:600;color:#3A3946">${escapeHtml(sectionHead(sec))}</p>
             ${lines}${moreHtml}
           </td></tr>`;
   }).join("");
@@ -738,7 +741,8 @@ export function renderDigestHtml(v: DigestVars): string {
     footer: v.footer,
     rows: `
           <tr><td style="padding:0 8px">
-            <h1 style="margin:0;font-size:18px;font-weight:600;letter-spacing:-0.01em">${escapeHtml(v.heading)}</h1>
+            <h1 style="margin:0;font-size:18px;font-weight:600;letter-spacing:-0.01em">${escapeHtml(v.heading)}</h1>${v.cta ? `
+            <p style="margin:6px 0 0;font-size:13px"><a href="${escapeHtml(v.cta.url)}" style="color:#1C1B22;text-decoration:underline">${escapeHtml(v.cta.label)}</a></p>` : ""}
           </td></tr>${sections}`,
   });
 }
@@ -748,9 +752,9 @@ export function renderDigestText(v: DigestVars): string {
     const lines = sec.lines.map(l => `- ${l.shortId} ${l.title}${l.detail ? ` · ${l.detail}` : ""}${l.url ? `\n  ${l.url}` : ""}`);
     const more = sec.total - sec.lines.length;
     if (more > 0) lines.push(v.inboxUrl ? `And ${more} more in the Inbox: ${v.inboxUrl}` : moreText(more));
-    return `${sec.heading} (${sec.total})\n${lines.join("\n")}`;
+    return `${sectionHead(sec)}\n${lines.join("\n")}`;
   });
-  return [`${v.heading} · ${v.workspaceName}`, ...sections, v.footer].join("\n\n");
+  return [`${v.heading} · ${v.workspaceName}`, ...(v.cta ? [`${v.cta.label}: ${v.cta.url}`] : []), ...sections, v.footer].join("\n\n");
 }
 
 // ─── Dunning (payment failed) ───────────────────────────────
