@@ -1,6 +1,6 @@
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { Card, CardHead } from "@crumb/ui";
-import { db, scimTokens, ssoConnections, ssoDomains } from "@crumb/db";
+import { customRoles, db, scimGroups, scimTokens, ssoConnections, ssoDomains } from "@crumb/db";
 import { getActiveSession } from "@/lib/server";
 import { scimEntitled, ssoEntitled } from "@/lib/sso-gate";
 import { isCloud } from "@/lib/tier";
@@ -46,12 +46,16 @@ export default async function SsoSettings() {
     );
   }
   const isAdmin = user.role === "admin";
-  const [[conn], domains, tokens] = await Promise.all([
+  const [[conn], domains, tokens, groups, roles] = await Promise.all([
     db.select().from(ssoConnections).where(eq(ssoConnections.workspaceId, workspace.id)),
     db.select().from(ssoDomains).where(eq(ssoDomains.workspaceId, workspace.id)).orderBy(ssoDomains.createdAt),
     db.select({ id: scimTokens.id, prefix: scimTokens.prefix, lastUsedAt: scimTokens.lastUsedAt, createdAt: scimTokens.createdAt })
       .from(scimTokens).where(and(eq(scimTokens.workspaceId, workspace.id), isNull(scimTokens.revokedAt)))
       .orderBy(desc(scimTokens.createdAt)),
+    db.select({ id: scimGroups.id, name: scimGroups.displayName, members: scimGroups.memberIds, roleKey: scimGroups.roleKey })
+      .from(scimGroups).where(eq(scimGroups.workspaceId, workspace.id)).orderBy(scimGroups.displayName),
+    db.select({ id: customRoles.id, name: customRoles.name }).from(customRoles)
+      .where(eq(customRoles.workspaceId, workspace.id)).orderBy(customRoles.name),
   ]);
   const urls = spUrls(workspace.slug);
   return (
@@ -76,6 +80,8 @@ export default async function SsoSettings() {
         isAdmin={isAdmin}
         base={urls.scimBase}
         tokens={tokens.map(t => ({ id: t.id, prefix: t.prefix, lastUsedAt: t.lastUsedAt?.toISOString() ?? null, createdAt: t.createdAt.toISOString() }))}
+        groups={groups.map(g => ({ id: g.id, name: g.name, members: g.members.length, roleKey: g.roleKey ?? "" }))}
+        roles={roles.map(r => ({ value: `custom:${r.id}`, label: r.name }))}
       />}
     </>
   );

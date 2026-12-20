@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { NextRequest } from "next/server";
-import { db, apiKeys, scimTokens, sessions, workspaces, workspaceUsers, type WorkspaceUser } from "@crumb/db";
+import { db, apiKeys, auditEvents, customRoles, scimGroups, scimTokens, sessions, workspaces, workspaceUsers, type WorkspaceUser } from "@crumb/db";
 
 // SSO and SCIM (ee): the pure parsers, then the SCIM endpoint against
 // Postgres. Skipped locally when no database answers; CI has one.
@@ -15,6 +15,7 @@ const { cleanCert, normalizeDomain } = await import("@/ee/lib/sso/settings");
 const { emailAllowed } = await import("@/ee/lib/sso/connection");
 const { resolveApiKey, newApiKey } = await import("@/lib/api-keys");
 const route = await import("@/ee/app/api/scim/v2/[[...path]]/route");
+const { pickRole } = await import("@/ee/lib/sso/group-roles");
 
 const user = { name: "Ada Lovelace", email: "ada@acme.com" } as WorkspaceUser;
 
@@ -42,6 +43,20 @@ describe("SCIM parsing", () => {
     expect(patchMembers([a, b], [{ op: "remove", path: `members[value eq "${a}"]` }]).members).toEqual([b]);
     expect(patchMembers([a, b], [{ op: "replace", path: "members", value: [{ value: c }] }]).members).toEqual([c]);
     expect(patchMembers([a], [{ op: "replace", value: { displayName: "Eng" } }])).toEqual({ members: [a], displayName: "Eng" });
+  });
+});
+
+describe("SCIM group to role", () => {
+  const customs = new Map([["c1", { baseRole: "pm", name: "PM, no ARR" }], ["c2", { baseRole: "admin", name: "Ops admin" }]]);
+  it("picks the strongest mapped role", () => {
+    expect(pickRole(["viewer", "pm"], customs)?.role).toBe("pm");
+    expect(pickRole(["pm", "custom:c1"], customs)).toEqual({ role: "pm", customRoleId: null, label: "pm" });
+    expect(pickRole(["custom:c1", "viewer"], customs)).toEqual({ role: "pm", customRoleId: "c1", label: "PM, no ARR" });
+    expect(pickRole(["custom:c2", "pm"], customs)?.customRoleId).toBe("c2");
+  });
+  it("ignores unknown keys", () => {
+    expect(pickRole(["custom:gone", "owner"], customs)).toBeNull();
+    expect(pickRole([], customs)).toBeNull();
   });
 });
 
@@ -135,6 +150,20 @@ describe.skipIf(!reachable && !process.env.CI)("SCIM endpoint", () => {
     const p = await call("PATCH", `Groups/${g.json.id}`, { Operations: [{ op: "remove", path: `members[value eq "${u.id}"]` }] });
     expect(p.json.members).toEqual([]);
     expect((await call("DELETE", `Groups/${g.json.id}`)).status).toBe(204);
+  });
+
+  it("gives members of a mapped group its role, and logs it", async () => {
+    const made = await call("POST", "Users", { userName: "cy@acme.com", active: true });
+    const id = made.json.id as string;
+    const [cr] = await db.insert(customRoles).values({ workspaceId: wsId, name: "PM, no ARR", baseRole: "pm", deny: ["arr.view"] }).returning();
+    const g = await call("POST", "Groups", { displayName: "Product" });
+    await db.update(scimGroups).set({ roleKey: `custom:${cr.id}` }).where(eq(scimGroups.id, g.json.id));
+    await call("PATCH", `Groups/${g.json.id}`, { Operations: [{ op: "add", path: "members", value: [{ value: id }] }] });
+    const [u] = await db.select().from(workspaceUsers).where(eq(workspaceUsers.id, id));
+    expect([u.role, u.customRoleId]).toEqual(["pm", cr.id]);
+
+    const actions = (await db.select({ a: auditEvents.action }).from(auditEvents).where(eq(auditEvents.workspaceId, wsId))).map(r => r.a);
+    expect(actions).toEqual(expect.arrayContaining(["scim.user_created", "scim.user_deactivated", "member.role_changed"]));
   });
 
   it("serves the discovery documents", async () => {

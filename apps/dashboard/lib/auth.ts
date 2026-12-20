@@ -228,7 +228,7 @@ export async function pruneExpiredSessions(): Promise<void> {
 }
 
 // Sign-in and sign-out go to the security log as the person they belong to.
-async function auditSession(workspaceId: string, workspaceUserId: string, action: "auth.signed_in" | "auth.signed_out", meta?: Record<string, unknown>) {
+export async function auditSession(workspaceId: string, workspaceUserId: string, action: "auth.signed_in" | "auth.signed_out", meta?: Record<string, unknown>) {
   const [u] = await db.select({ id: workspaceUsers.id, name: workspaceUsers.name, email: workspaceUsers.email })
     .from(workspaceUsers).where(eq(workspaceUsers.id, workspaceUserId)).limit(1);
   if (u) await auditAs(workspaceId, u, { action, ...(meta ? { meta } : {}) });

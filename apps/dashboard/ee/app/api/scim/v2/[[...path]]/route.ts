@@ -7,6 +7,11 @@ import {
   readUser, resolveScimToken, setActive, updateUser, userResource,
 } from "@/ee/lib/sso/scim";
 import { spUrls } from "@/ee/lib/sso/connection";
+import { applyGroupRoles } from "@/ee/lib/sso/group-roles";
+import { recordAudit } from "@/lib/audit";
+
+const SCIM_ACTOR = { type: "system" as const, label: "SCIM" };
+const who = (u: { id: string; name: string; email: string }) => ({ type: "member", id: u.id, label: `${u.name} <${u.email}>` });
 
 // Licensed under the Business Source License 1.1 (see ee/LICENSE).
 //
@@ -116,6 +121,7 @@ async function handle(req: NextRequest, ctx: { params: { path?: string[] } }) {
         const u = await createUser(ws, readUser(b), c?.role ?? "viewer");
         if (u === "invalid") return err(400, "userName must be an email", "invalidValue");
         if (u === "conflict") return err(409, "A teammate with this email exists", "uniqueness");
+        await recordAudit(ws.id, { action: "scim.user_created", actor: SCIM_ACTOR, target: who(u), meta: { role: u.role, active: !u.deactivatedAt } });
         return scim(userResource(u, slug), 201);
       }
       return err(405, "Method not allowed");
@@ -125,7 +131,10 @@ async function handle(req: NextRequest, ctx: { params: { path?: string[] } }) {
     if (method === "GET") return scim(userResource(user, slug));
     if (method === "DELETE") {
       if (await isLastAdmin(ws, user.id)) return err(409, "The last admin can't be turned off", "mutability");
-      await setActive(ws, user.id, false);
+      if (!user.deactivatedAt) {
+        await setActive(ws, user.id, false);
+        await recordAudit(ws.id, { action: "scim.user_deactivated", actor: SCIM_ACTOR, target: who(user) });
+      }
       return scim(null, 204);
     }
     if (method === "PUT" || method === "PATCH") {
@@ -134,7 +143,13 @@ async function handle(req: NextRequest, ctx: { params: { path?: string[] } }) {
       const input = method === "PUT" ? readUser(b) : patchToInput(user, Array.isArray(b.Operations) ? b.Operations : []);
       if (input.active === false && await isLastAdmin(ws, user.id)) return err(409, "The last admin can't be turned off", "mutability");
       try {
-        return scim(userResource(await updateUser(ws, user, input), slug));
+        const fresh = await updateUser(ws, user, input);
+        if (!!fresh.deactivatedAt !== !!user.deactivatedAt) {
+          await recordAudit(ws.id, { action: fresh.deactivatedAt ? "scim.user_deactivated" : "scim.user_reactivated", actor: SCIM_ACTOR, target: who(fresh) });
+          if (!fresh.deactivatedAt) await applyGroupRoles(ws.id, [fresh.id]);
+        }
+        const [after] = await db.select().from(workspaceUsers).where(eq(workspaceUsers.id, fresh.id));
+        return scim(userResource(after ?? fresh, slug));
       } catch {
         return err(409, "A teammate with this email exists", "uniqueness");
       }
@@ -171,6 +186,7 @@ async function handle(req: NextRequest, ctx: { params: { path?: string[] } }) {
     if (method === "GET") return scim(groupResource(g, slug, await groupMembers(g.memberIds, ws)));
     if (method === "DELETE") {
       await db.delete(scimGroups).where(eq(scimGroups.id, g.id));
+      if (g.roleKey) await applyGroupRoles(ws.id, g.memberIds);
       return scim(null, 204);
     }
     if (method === "PUT" || method === "PATCH") {
@@ -183,6 +199,7 @@ async function handle(req: NextRequest, ctx: { params: { path?: string[] } }) {
       const [fresh] = await db.update(scimGroups)
         .set({ memberIds: ids, displayName: next.displayName?.trim() || g.displayName, updatedAt: new Date() })
         .where(eq(scimGroups.id, g.id)).returning();
+      if (g.roleKey) await applyGroupRoles(ws.id, [...new Set([...g.memberIds, ...ids])]);
       return scim(groupResource(fresh, slug, await groupMembers(ids, ws)));
     }
     return err(405, "Method not allowed");

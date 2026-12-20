@@ -2,7 +2,8 @@ import "server-only";
 import { NextResponse } from "next/server";
 import { and, eq, sql } from "drizzle-orm";
 import { db, workspaceUsers } from "@crumb/db";
-import { createSession, safeNextPath, SESSION_COOKIE } from "@/lib/auth";
+import { auditSession, createSession, safeNextPath, SESSION_COOKIE } from "@/lib/auth";
+import { recordAudit } from "@/lib/audit";
 import { log } from "@/lib/log";
 import { appOrigin, emailAllowed, type SsoWorkspace } from "./connection";
 
@@ -48,9 +49,14 @@ export async function completeSsoSignIn(
       .returning();
     if (!user) return fail("not_provisioned");
     log.info("sso user created", { scope: "crumb/sso", workspaceId: sso.workspace.id, workspaceUserId: user.id, role });
+    await recordAudit(sso.workspace.id, {
+      action: "sso.user_provisioned", actor: { type: "system", label: `SSO (${sso.connection.protocol.toUpperCase()})` },
+      target: { type: "member", id: user.id, label: `${user.name} <${user.email}>` }, meta: { role },
+    });
   }
 
   const { cookieValue, expiresAt } = await createSession(sso.workspace.id, user.id);
+  await auditSession(sso.workspace.id, user.id, "auth.signed_in", { method: sso.connection.protocol });
   const res = NextResponse.redirect(`${appOrigin()}${safeNextPath(next) ?? "/inbox"}`, 303);
   res.cookies.set(SESSION_COOKIE, cookieValue, {
     httpOnly: true,

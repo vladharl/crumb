@@ -6,7 +6,7 @@ import { useConfirm } from "@/components/confirm";
 import { formatDate } from "@/lib/timefmt";
 import { CopySnippetButton } from "@/app/(app)/settings/install/CopySnippetButton";
 import {
-  addDomain, createScimToken, removeConnection, removeDomain, revokeScimToken, saveConnection, setEnforced, verifyDomain,
+  addDomain, createScimToken, removeConnection, removeDomain, revokeScimToken, saveConnection, setEnforced, setGroupRole, verifyDomain,
 } from "./actions";
 
 // Licensed under the Business Source License 1.1 (see ee/LICENSE).
@@ -196,8 +196,34 @@ export function DomainsCard({ domains, isAdmin }: { domains: Domain[]; isAdmin: 
 
 // ─── SCIM ────────────────────────────────────────────────────
 type Token = { id: string; prefix: string; lastUsedAt: string | null; createdAt: string };
+type Group = { id: string; name: string; members: number; roleKey: string };
+const BASE_ROLES = [{ value: "", label: "Keep roles" }, { value: "admin", label: "Admin" }, { value: "pm", label: "PM" }, { value: "viewer", label: "Viewer" }];
 
-export function ScimCard({ base, tokens, isAdmin }: { base: string; tokens: Token[]; isAdmin: boolean }) {
+function GroupRow({ g, roles, isAdmin }: { g: Group; roles: { value: string; label: string }[]; isAdmin: boolean }) {
+  const [key, setKey] = useState(g.roleKey);
+  const [note, setNote] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  function pick(next: string) {
+    const prev = key;
+    setKey(next); setNote(null);
+    start(async () => {
+      const r = await setGroupRole(g.id, next);
+      if (!r.ok) { setKey(prev); setNote(r.error); }
+      else if (r.value) setNote(`${r.value} updated`);
+    });
+  }
+  return (
+    <div className="row gap-2 center" style={{ justifyContent: "space-between", flexWrap: "wrap", ...box }}>
+      <div className="col gap-1">
+        <span className="text-sm fw-med">{g.name}</span>
+        <span className="text-xs muted">{g.members} {g.members === 1 ? "member" : "members"}{note ? ` · ${note}` : ""}</span>
+      </div>
+      <Dropdown size="sm" ariaLabel={`Role for ${g.name}`} value={key} options={[...BASE_ROLES, ...roles]} onChange={pick} disabled={!isAdmin || pending} />
+    </div>
+  );
+}
+
+export function ScimCard({ base, tokens, isAdmin, groups, roles }: { base: string; tokens: Token[]; isAdmin: boolean; groups: Group[]; roles: { value: string; label: string }[] }) {
   const [created, setCreated] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -245,6 +271,12 @@ export function ScimCard({ base, tokens, isAdmin }: { base: string; tokens: Toke
             </div>
           </div>
         ))}
+        {groups.length > 0 && (
+          <div className="col gap-2">
+            <span className="eyebrow">Groups</span>
+            {groups.map(g => <GroupRow key={g.id} g={g} roles={roles} isAdmin={isAdmin} />)}
+          </div>
+        )}
         {isAdmin ? (
           <div className="row gap-2 center">
             <Btn sm variant="primary" disabled={pending} onClick={create}>Create token</Btn>

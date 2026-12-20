@@ -351,6 +351,13 @@
       "when": 1797775797467,
       "tag": "0049_sso_scim",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1797776363075,
+      "tag": "0050_scim_group_roles",
+      "breakpoints": true
     }
   ]
 }

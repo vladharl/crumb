@@ -3,7 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { resolveTxt } from "node:dns/promises";
 import { and, eq, isNotNull, isNull } from "drizzle-orm";
-import { db, scimTokens, ssoConnections, ssoDomains } from "@crumb/db";
+import { db, customRoles, scimGroups, scimTokens, ssoConnections, ssoDomains } from "@crumb/db";
+import { auditAs } from "@/lib/audit-server";
+import { applyGroupRoles } from "@/ee/lib/sso/group-roles";
 import { requireSession } from "@/lib/auth";
 import { scimEntitled, ssoEntitled } from "@/lib/sso-gate";
 import { seal } from "@/lib/crypto-at-rest";
@@ -64,6 +66,7 @@ export async function saveConnection(input: ConnectionInput): Promise<Result> {
   await db.insert(ssoConnections)
     .values({ workspaceId: s.workspace.id, protocol: input.protocol, ...fields, jitRole })
     .onConflictDoUpdate({ target: ssoConnections.workspaceId, set: { ...fields, jitRole, updatedAt: new Date() } });
+  await auditAs(s.workspace.id, s.user, { action: "sso.configured", meta: { protocol: input.protocol, jit_role: jitRole, idp: input.protocol === "saml" ? fields.samlEntityId : fields.oidcIssuer } });
   done();
   return { ok: true };
 }
@@ -72,6 +75,7 @@ export async function removeConnection(): Promise<Result> {
   const s = await admin();
   if (!s) return NOPE;
   await db.delete(ssoConnections).where(eq(ssoConnections.workspaceId, s.workspace.id));
+  await auditAs(s.workspace.id, s.user, { action: "sso.removed" });
   done();
   return { ok: true };
 }
@@ -87,6 +91,7 @@ export async function setEnforced(on: boolean): Promise<Result> {
   const r = await db.update(ssoConnections).set({ enforced: on, updatedAt: new Date() })
     .where(eq(ssoConnections.workspaceId, s.workspace.id)).returning({ id: ssoConnections.id });
   if (!r.length) return { ok: false, error: "Set up a connection first." };
+  await auditAs(s.workspace.id, s.user, { action: "sso.enforced", meta: { required: on } });
   done();
   return { ok: true };
 }
@@ -96,7 +101,8 @@ export async function addDomain(raw: string): Promise<Result> {
   if (!s) return NOPE;
   const domain = normalizeDomain(raw);
   if (!domain) return { ok: false, error: "Enter your company's email domain, like acme.com." };
-  await db.insert(ssoDomains).values({ workspaceId: s.workspace.id, domain }).onConflictDoNothing();
+  const added = await db.insert(ssoDomains).values({ workspaceId: s.workspace.id, domain }).onConflictDoNothing().returning({ id: ssoDomains.id });
+  if (added.length) await auditAs(s.workspace.id, s.user, { action: "sso.domain_added", target: { type: "domain", id: added[0].id, label: domain } });
   done();
   return { ok: true };
 }
@@ -114,6 +120,7 @@ export async function verifyDomain(id: string): Promise<Result> {
   } catch {
     return { ok: false, error: "Another workspace has already verified this domain." };
   }
+  await auditAs(s.workspace.id, s.user, { action: "sso.domain_verified", target: { type: "domain", id: d.id, label: d.domain } });
   done();
   return { ok: true };
 }
@@ -121,7 +128,9 @@ export async function verifyDomain(id: string): Promise<Result> {
 export async function removeDomain(id: string): Promise<Result> {
   const s = await admin();
   if (!s) return NOPE;
-  await db.delete(ssoDomains).where(and(eq(ssoDomains.id, id), eq(ssoDomains.workspaceId, s.workspace.id)));
+  const [gone] = await db.delete(ssoDomains).where(and(eq(ssoDomains.id, id), eq(ssoDomains.workspaceId, s.workspace.id)))
+    .returning({ id: ssoDomains.id, domain: ssoDomains.domain });
+  if (gone) await auditAs(s.workspace.id, s.user, { action: "sso.domain_removed", target: { type: "domain", id: gone.id, label: gone.domain } });
   const [left] = await db.select({ id: ssoDomains.id }).from(ssoDomains)
     .where(and(eq(ssoDomains.workspaceId, s.workspace.id), isNotNull(ssoDomains.verifiedAt))).limit(1);
   if (!left) await db.update(ssoConnections).set({ enforced: false }).where(eq(ssoConnections.workspaceId, s.workspace.id));
@@ -133,7 +142,9 @@ export async function createScimToken(): Promise<Result<string>> {
   const s = await admin("scim");
   if (!s) return NOPE;
   const t = newScimToken();
-  await db.insert(scimTokens).values({ workspaceId: s.workspace.id, tokenHash: t.hash, prefix: t.prefix, createdByWorkspaceUserId: s.user.id });
+  const [row] = await db.insert(scimTokens).values({ workspaceId: s.workspace.id, tokenHash: t.hash, prefix: t.prefix, createdByWorkspaceUserId: s.user.id })
+    .returning({ id: scimTokens.id });
+  await auditAs(s.workspace.id, s.user, { action: "scim.token_created", target: { type: "scim_token", id: row.id, label: `${t.prefix}…` } });
   done();
   return { ok: true, value: t.raw };
 }
@@ -141,8 +152,32 @@ export async function createScimToken(): Promise<Result<string>> {
 export async function revokeScimToken(id: string): Promise<Result> {
   const s = await admin("scim");
   if (!s) return NOPE;
-  await db.update(scimTokens).set({ revokedAt: new Date() })
-    .where(and(eq(scimTokens.id, id), eq(scimTokens.workspaceId, s.workspace.id), isNull(scimTokens.revokedAt)));
+  const [gone] = await db.update(scimTokens).set({ revokedAt: new Date() })
+    .where(and(eq(scimTokens.id, id), eq(scimTokens.workspaceId, s.workspace.id), isNull(scimTokens.revokedAt)))
+    .returning({ id: scimTokens.id, prefix: scimTokens.prefix });
+  if (gone) await auditAs(s.workspace.id, s.user, { action: "scim.token_revoked", target: { type: "scim_token", id: gone.id, label: `${gone.prefix}…` } });
   done();
   return { ok: true };
+}
+
+// Map a SCIM group to a role ("" leaves members' roles alone), then apply it.
+export async function setGroupRole(groupId: string, key: string): Promise<Result<number>> {
+  const s = await admin("scim");
+  if (!s) return NOPE;
+  let label = key;
+  if (key.startsWith("custom:")) {
+    const [cr] = await db.select({ name: customRoles.name }).from(customRoles)
+      .where(and(eq(customRoles.workspaceId, s.workspace.id), eq(customRoles.id, key.slice(7))));
+    if (!cr) return { ok: false, error: "That role is gone." };
+    label = cr.name;
+  } else if (key && !["admin", "pm", "viewer"].includes(key)) return { ok: false, error: "Pick a role." };
+  const [g] = await db.update(scimGroups).set({ roleKey: key || null, updatedAt: new Date() })
+    .where(and(eq(scimGroups.id, groupId), eq(scimGroups.workspaceId, s.workspace.id)))
+    .returning();
+  if (!g) return { ok: false, error: "Group not found." };
+  await auditAs(s.workspace.id, s.user, { action: "scim.group_mapped", target: { type: "scim_group", id: g.id, label: g.displayName }, meta: { role: key ? label : null } });
+  const changed = await applyGroupRoles(s.workspace.id, g.memberIds);
+  done();
+  revalidatePath("/settings/team");
+  return { ok: true, value: changed };
 }

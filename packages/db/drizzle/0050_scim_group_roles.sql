@@ -1,0 +1,1 @@
+ALTER TABLE "scim_groups" ADD COLUMN "role_key" varchar(48);
