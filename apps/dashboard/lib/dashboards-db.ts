@@ -9,7 +9,11 @@ import { can } from "./permissions";
 import { maskArrDeep } from "./arr-mask";
 import { formatArr } from "./priority";
 import { parseScope, type Scope } from "./insights/scope";
-import { loadKpis, loadTopRequests, type Ctx } from "./insights/data";
+import { loadKpis, loadMoverCounts, loadTopRequests, type Ctx } from "./insights/data";
+import { changeText, rankMovers } from "./insights/trends";
+import { botChannels, dashboardBlocks, postToChannel } from "./slack/channels";
+import { openNullable } from "./crypto-at-rest";
+import { integrationsAllowed } from "./entitlements";
 import { isDue, scheduleText } from "./dashboards";
 import { log } from "./log";
 
@@ -51,7 +55,7 @@ function dur(seconds: number): string {
 /** The email body for one reader: key numbers and the top requests, masked when they can't see ARR. */
 export async function dashboardSections(workspaceId: string, d: Dashboard, hideArr: boolean, targetHours: number, origin: string | null, now: Date): Promise<DigestSection[]> {
   const ctx: Ctx = { ws: workspaceId, s: dashboardScope(d.query, hideArr, now), me: d.workspaceUserId, now, hideArr };
-  const [k0, top0] = await Promise.all([loadKpis(ctx, targetHours), loadTopRequests(ctx, 5)]);
+  const [k0, top0, moves] = await Promise.all([loadKpis(ctx, targetHours), loadTopRequests(ctx, 5), loadMoverCounts(ctx)]);
   const k = hideArr ? maskArrDeep(k0) : k0;
   const top = hideArr ? maskArrDeep(top0) : top0;
   const numbers: DigestSection = {
@@ -72,7 +76,13 @@ export async function dashboardSections(workspaceId: string, d: Dashboard, hideA
       url: origin ? `${origin}/thread/${r.shortId}` : null,
     })),
   };
-  return requests.lines.length ? [numbers, requests] : [numbers];
+  // Only changes the test calls clear, so a reader isn't sent chasing noise.
+  const clear = rankMovers(moves.rows, 8).filter(m => m.significant).slice(0, 3);
+  const changed: DigestSection = {
+    heading: "Biggest changes", total: clear.length, noCount: true,
+    lines: clear.map(m => ({ shortId: "", title: `${m.name}: ${m.prev} → ${m.cur} requests (${changeText(m.cur, m.prev)})` })),
+  };
+  return [numbers, ...(requests.lines.length ? [requests] : []), ...(changed.lines.length ? [changed] : [])];
 }
 
 /**
@@ -80,13 +90,13 @@ export async function dashboardSections(workspaceId: string, d: Dashboard, hideA
  * recipients who are still active members. Each reader gets numbers at
  * their own access level. Moves last_sent_at once something went out.
  */
-export async function sendDashboards(now = new Date()): Promise<{ checked: number; sent: number; emails: number }> {
-  const all = await db.select({ d: dashboards, wsName: workspaces.name, target: workspaces.firstReplyTargetHours })
+export async function sendDashboards(now = new Date()): Promise<{ checked: number; sent: number; emails: number; posts: number }> {
+  const all = await db.select({ d: dashboards, wsName: workspaces.name, target: workspaces.firstReplyTargetHours, ws: workspaces })
     .from(dashboards).innerJoin(workspaces, eq(workspaces.id, dashboards.workspaceId))
     .where(ne(sql`${dashboards.schedule} ->> 'freq'`, "off"));
   const origin = originFromHeaders(new Headers());
-  let sent = 0, emails = 0;
-  for (const { d, wsName, target } of all) {
+  let sent = 0, emails = 0, posts = 0;
+  for (const { d, wsName, target, ws } of all) {
     if (!isDue(d.schedule, d.lastSentAt, now)) continue;
     try {
       const ids = d.schedule.recipients ?? [];
@@ -107,6 +117,10 @@ export async function sendDashboards(now = new Date()): Promise<{ checked: numbe
         });
         if (ok) { any = true; emails++; }
       }
+      if (d.schedule.slack) {
+        const ok = await postDashboardToSlack(ws, d, target ?? 24, origin, now);
+        if (ok) { any = true; posts++; }
+      }
       if (any) {
         await db.update(dashboards).set({ lastSentAt: now }).where(eq(dashboards.id, d.id));
         sent++;
@@ -115,5 +129,42 @@ export async function sendDashboards(now = new Date()): Promise<{ checked: numbe
       log.error("dashboard email failed", { scope: "crumb/dashboards", dashboardId: d.id, err });
     }
   }
-  return { checked: all.length, sent, emails };
+  return { checked: all.length, sent, emails, posts };
+}
+
+/**
+ * Post one dashboard to its Slack channel. Always without ARR: anyone in the
+ * channel can read it, whatever their role in Crumb.
+ */
+export async function postDashboardToSlack(
+  ws: Parameters<typeof integrationsAllowed>[0] & { slackBotToken: string | null },
+  d: Dashboard, targetHours: number, origin: string | null, now: Date,
+): Promise<boolean> {
+  const channel = d.schedule.slack;
+  if (!channel) return false;
+  let token: string | null = null;
+  try { token = integrationsAllowed(ws) ? openNullable(ws.slackBotToken) : null; } catch { token = null; }
+  if (!token) {
+    log.warn("dashboard slack post skipped: no Slack", { scope: "crumb/dashboards", dashboardId: d.id });
+    return false;
+  }
+  const sections = await dashboardSections(d.workspaceId, d, true, targetHours, origin, now);
+  const msg = dashboardBlocks({
+    title: d.name,
+    when: d.schedule.freq === "weekly" ? "This week in Crumb" : "Today in Crumb",
+    sections,
+    url: origin ? `${origin}/insights/dashboards/${d.id}` : null,
+  });
+  const r = await postToChannel(token, channel.id, msg);
+  if (!r.ok) log.warn("dashboard slack post failed", { scope: "crumb/dashboards", dashboardId: d.id, error: r.error });
+  return r.ok;
+}
+
+/** The channels the workspace's Crumb bot is in, for the schedule picker. Null when Slack isn't connected. */
+export async function slackChannelsFor(ws: Parameters<typeof integrationsAllowed>[0] & { slackBotToken: string | null }) {
+  let token: string | null = null;
+  try { token = integrationsAllowed(ws) ? openNullable(ws.slackBotToken) : null; } catch { token = null; }
+  if (!token) return null;
+  const r = await botChannels(token);
+  return r.ok ? r.channels : [];
 }

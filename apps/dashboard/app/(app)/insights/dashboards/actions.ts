@@ -8,6 +8,7 @@ import { getPerms } from "@/lib/permissions-server";
 import { can } from "@/lib/permissions";
 import { isDemo } from "@/lib/demo";
 import { cleanCards, cleanSchedule } from "@/lib/dashboards";
+import { slackChannelsFor } from "@/lib/dashboards-db";
 
 export type Result = { ok: true; id: string } | { ok: false; error: string };
 
@@ -33,6 +34,13 @@ function cleanQuery(q: string): string {
   return out.toString().slice(0, 2000);
 }
 
+async function dashboardSlack(workspaceId: string, id: string | undefined) {
+  if (!id || !UUID.test(id)) return null;
+  const [row] = await db.select({ schedule: dashboards.schedule }).from(dashboards)
+    .where(and(eq(dashboards.id, id), eq(dashboards.workspaceId, workspaceId))).limit(1);
+  return row?.schedule.slack ?? null;
+}
+
 export async function saveDashboard(input: DashboardInput): Promise<Result> {
   const { workspace, user } = await getActiveSession();
   if (isDemo(workspace)) return { ok: false, error: "The demo is read-only." };
@@ -48,6 +56,20 @@ export async function saveDashboard(input: DashboardInput): Promise<Result> {
   // Only admins and PMs email other people; everyone else can email themselves.
   const allowed = new Set(canManage ? members.map(m => m.id) : [user.id]);
   const schedule = cleanSchedule(input.schedule, allowed);
+  // Only admins and PMs post to a channel, and only one the bot is in. A
+  // channel saved before stays when the editor sends it back unchanged.
+  if (schedule.slack) {
+    const keep = (await dashboardSlack(workspace.id, input.id))?.id === schedule.slack.id;
+    if (!keep && !canManage) {
+      delete schedule.slack;
+    } else if (!keep) {
+      const channels = await slackChannelsFor(workspace);
+      const known = channels?.find(c => c.id === schedule.slack!.id);
+      if (!known) return { ok: false, error: channels ? "Invite @Crumb to that channel first." : "Connect Slack to post to a channel." };
+      schedule.slack = { id: known.id, name: known.name };
+    }
+  }
+  const finalSchedule = schedule.freq !== "off" && !schedule.recipients?.length && !schedule.slack ? { freq: "off" as const } : schedule;
   const shared = canManage && !!input.shared;
 
   let existing = null;
@@ -58,7 +80,7 @@ export async function saveDashboard(input: DashboardInput): Promise<Result> {
     if (existing.workspaceUserId !== user.id && !(existing.shared && user.role === "admin")) return { ok: false, error: "Only its owner or an admin can change this dashboard." };
   }
 
-  const values = { name, query: cleanQuery(input.query), cards, shared, schedule, updatedAt: new Date() };
+  const values = { name, query: cleanQuery(input.query), cards, shared, schedule: finalSchedule, updatedAt: new Date() };
   if (existing) {
     // A reader without ARR keeps the owner's ARR cards they can't see.
     const kept = hideArr ? existing.cards.filter(k => !cards.includes(k as never) && cleanCards([k], true).length === 0) : [];

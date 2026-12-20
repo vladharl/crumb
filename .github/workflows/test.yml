@@ -76,7 +76,8 @@ jobs:
   e2e:
     name: e2e (label-gated)
     if: contains(github.event.pull_request.labels.*.name, 'run-e2e')
-    runs-on: ubuntu-latest
+    # Playwright has no Chromium build for ubuntu-latest (26.04) yet.
+    runs-on: ubuntu-24.04
     services:
       postgres:
         # pgvector-enabled: the schema now has a vector(1024) column + HNSW
@@ -116,12 +117,22 @@ jobs:
           pnpm db:migrate
           pnpm db:seed
       - name: install Playwright browsers
-        run: pnpm --filter dashboard exec playwright install --with-deps chromium
+        # The runner's packages.microsoft.com source can 403 and fail apt; Playwright doesn't need it.
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
+          pnpm --filter dashboard exec playwright install --with-deps chromium
       - name: build + start dashboard
         run: |
           pnpm --filter dashboard build:cloud
-          pnpm --filter dashboard start &
-          npx wait-on http://localhost:3000 -t 120000
+          pnpm --filter dashboard start > /tmp/dashboard.log 2>&1 &
+          # Wait on the liveness probe (GET, IPv4) and show why if it never answers.
+          for i in $(seq 1 60); do
+            curl -fsS http://127.0.0.1:3000/api/health && exit 0
+            sleep 2
+          done
+          curl -sSv http://127.0.0.1:3000/api/health || true
+          cat /tmp/dashboard.log
+          exit 1
       - name: run e2e (self_host)
         run: pnpm --filter dashboard test:e2e
       - uses: actions/upload-artifact@v4
@@ -138,7 +149,8 @@ jobs:
   e2e-ai:
     name: e2e AI (label-gated)
     if: contains(github.event.pull_request.labels.*.name, 'run-e2e')
-    runs-on: ubuntu-latest
+    # Playwright has no Chromium build for ubuntu-latest (26.04) yet.
+    runs-on: ubuntu-24.04
     services:
       postgres:
         image: pgvector/pgvector:pg16
@@ -170,7 +182,10 @@ jobs:
           pnpm db:migrate
           pnpm db:seed
       - name: install Playwright browsers
-        run: pnpm --filter dashboard exec playwright install --with-deps chromium
+        # The runner's packages.microsoft.com source can 403 and fail apt; Playwright doesn't need it.
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
+          pnpm --filter dashboard exec playwright install --with-deps chromium
       - name: run e2e (AI, cloud tier + stub)
         run: pnpm --filter dashboard test:e2e:ai
       - uses: actions/upload-artifact@v4

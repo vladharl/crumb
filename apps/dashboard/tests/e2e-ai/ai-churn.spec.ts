@@ -14,7 +14,7 @@ test("a negative item surfaces its account in the at-risk card", async ({ page, 
   });
 
   await expect(async () => {
-    await page.goto("/insights");
+    await page.goto("/insights?v=revenue"); // the at-risk card lives in Revenue since the redesign
     const card = page.locator(".card", { hasText: "Accounts at risk" });
     await expect(card).toBeVisible({ timeout: 3000 });
     await expect(card.getByText("Acme Co")).toBeVisible({ timeout: 3000 });

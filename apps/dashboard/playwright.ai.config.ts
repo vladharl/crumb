@@ -42,6 +42,8 @@ export default defineConfig({
       timeout: 120_000,
       env: {
         CRUMB_TIER: "cloud",
+        // The cloud build: the real AI modules, not their community stubs.
+        CRUMB_EDITION: "cloud",
         AISTACK_API_KEY: "e2e",
         AISTACK_BASE_URL: `${AI_STUB}/v1`,
         EMBEDDINGS_BASE_URL: `${AI_STUB}/v1`,

@@ -449,6 +449,13 @@
       "when": 1797800841826,
       "tag": "0063_product_lines",
       "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1797801749099,
+      "tag": "0064_ai_summaries",
+      "breakpoints": true
     }
   ]
 }

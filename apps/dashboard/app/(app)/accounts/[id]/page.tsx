@@ -15,6 +15,7 @@ import { AccountFieldsTile } from "./AccountFieldsTile";
 // The component, its action, and the send path remain in place but dormant.
 import { AccountFeedbackSkeleton, AccountHeroSkeleton, AccountSessionsSkeleton, AccountSidebarSkeleton } from "./AccountSkeletons";
 import { Reveal } from "@/components/Reveal";
+import { AiSummary } from "@/components/AiSummary";
 
 export const dynamic = "force-dynamic";
 
@@ -54,6 +55,9 @@ export default function AccountDetailPage({ params }: { params: { id: string } }
           </Suspense>
           <Suspense fallback={null}>
             <Reveal><AccountFieldsTile accountId={params.id} /></Reveal>
+          </Suspense>
+          <Suspense fallback={null}>
+            <Reveal><AiSummary kind="account" id={params.id} path={`/accounts/${params.id}`} /></Reveal>
           </Suspense>
           <Suspense fallback={null}>
             <Reveal><AccountRecapTile accountId={params.id} /></Reveal>

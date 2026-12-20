@@ -5,7 +5,7 @@ import type { DashboardSchedule } from "@crumb/db";
 export type CardKey =
   | "kpis" | "funnel" | "top" | "untold" | "trend" | "aging" | "oldest" | "spread" | "status"
   | "team" | "segment" | "statusArr" | "tier" | "topAccounts" | "shippedMonth" | "shippedList"
-  | "themes" | "mix" | "heatmap";
+  | "themes" | "movers" | "mix" | "heatmap";
 
 /** Every card a dashboard can hold, in the order the picker lists them. `arr`: needs arr.view. */
 export const CARDS: ReadonlyArray<{ key: CardKey; label: string; arr?: boolean; wide?: boolean }> = [
@@ -26,6 +26,7 @@ export const CARDS: ReadonlyArray<{ key: CardKey; label: string; arr?: boolean; 
   { key: "shippedMonth", label: "Shipped ARR by month", arr: true },
   { key: "shippedList", label: "Shipped for customers" },
   { key: "themes", label: "Top themes" },
+  { key: "movers", label: "Biggest changes" },
   { key: "mix", label: "By type and source" },
   { key: "heatmap", label: "Themes by week", wide: true },
 ];
@@ -53,6 +54,16 @@ function validTz(tz: string | undefined): string {
   try { new Intl.DateTimeFormat("en-US", { timeZone: tz }); return tz; } catch { return "UTC"; }
 }
 
+const SLACK_ID = /^[CG][A-Z0-9]{6,20}$/;
+
+/** A Slack channel as the editor sends it, or null. */
+export function cleanSlack(v: unknown): { id: string; name: string } | null {
+  const c = v as { id?: unknown; name?: unknown } | null;
+  if (!c || typeof c.id !== "string" || !SLACK_ID.test(c.id)) return null;
+  const name = typeof c.name === "string" ? c.name.replace(/^#/, "").slice(0, 80) : "";
+  return { id: c.id, name: name || c.id };
+}
+
 /** A schedule with every field in range; anything odd turns it off. */
 export function cleanSchedule(s: Partial<DashboardSchedule> | null | undefined, members: ReadonlySet<string>): DashboardSchedule {
   const freq = s?.freq === "daily" || s?.freq === "weekly" ? s.freq : "off";
@@ -60,8 +71,9 @@ export function cleanSchedule(s: Partial<DashboardSchedule> | null | undefined, 
   const hour = Number.isInteger(s?.hour) && s!.hour! >= 0 && s!.hour! <= 23 ? s!.hour! : 9;
   const weekday = Number.isInteger(s?.weekday) && s!.weekday! >= 0 && s!.weekday! <= 6 ? s!.weekday! : 1;
   const recipients = [...new Set((s?.recipients ?? []).filter(id => members.has(id)))].slice(0, 50);
-  if (!recipients.length) return { freq: "off" };
-  return { freq, hour, tz: validTz(s?.tz), recipients, ...(freq === "weekly" ? { weekday } : {}) };
+  const slack = cleanSlack(s?.slack);
+  if (!recipients.length && !slack) return { freq: "off" };
+  return { freq, hour, tz: validTz(s?.tz), recipients, ...(slack ? { slack } : {}), ...(freq === "weekly" ? { weekday } : {}) };
 }
 
 /** Local weekday and hour of `now` in tz. */
@@ -77,7 +89,7 @@ export function localParts(now: Date, tz: string): { weekday: number; hour: numb
  * sends later that day) and nothing went out in this period yet.
  */
 export function isDue(s: DashboardSchedule, lastSentAt: Date | null, now: Date): boolean {
-  if (s.freq === "off" || !s.recipients?.length) return false;
+  if (s.freq === "off" || (!s.recipients?.length && !s.slack)) return false;
   const { weekday, hour } = localParts(now, s.tz ?? "UTC");
   if (hour < (s.hour ?? 9)) return false;
   if (s.freq === "weekly" && weekday !== (s.weekday ?? 1)) return false;
@@ -97,13 +109,14 @@ export function tzShort(tz: string, now = new Date()): string {
 const pad = (h: number) => (h === 0 ? "12 AM" : h < 12 ? `${h} AM` : h === 12 ? "12 PM" : `${h - 12} PM`);
 export const hourLabel = pad;
 
-/** "Weekly, Monday 9 AM (America/New_York)" or "Not emailed". */
+/** "Weekly, Monday 9 AM EST · 2 people · #product" or "Not sent". */
 export function scheduleText(s: DashboardSchedule): string {
-  if (s.freq === "off") return "Not emailed";
+  if (s.freq === "off") return "Not sent";
   const at = `${pad(s.hour ?? 9)} ${tzShort(s.tz ?? "UTC")}`;
   const when = s.freq === "weekly" ? `Weekly, ${WEEKDAYS[s.weekday ?? 1]} ${at}` : `Daily, ${at}`;
   const n = s.recipients?.length ?? 0;
-  return `${when} · ${n} ${n === 1 ? "person" : "people"}`;
+  const to = [n ? `${n} ${n === 1 ? "person" : "people"}` : null, s.slack ? `#${s.slack.name}` : null].filter(Boolean).join(" · ");
+  return `${when} · ${to}`;
 }
 
 const TYPE_NAMES: Record<string, string> = { bug: "Bugs", idea: "Ideas", question: "Questions", integration: "Integration asks" };

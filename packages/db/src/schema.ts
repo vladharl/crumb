@@ -368,6 +368,8 @@ export type DashboardSchedule = {
   tz?: string;
   /** workspace_users ids. */
   recipients?: string[];
+  /** A Slack channel the Crumb bot is in. Posted without ARR (anyone in the channel can read it). */
+  slack?: { id: string; name: string } | null;
 };
 
 export const dashboards = pgTable("dashboards", {
@@ -1419,6 +1421,28 @@ export const roadmapViews = pgTable("roadmap_views", {
   byWs: index("roadmap_views_workspace_idx").on(t.workspaceId),
 }));
 export type RoadmapView = typeof roadmapViews.$inferSelect;
+
+// AI summaries of what customers asked about one account, initiative or
+// product area, with the request ids each point rests on. One row per target;
+// a refresh replaces it.
+export type AiSummaryBody = {
+  summary: string;
+  points: Array<{ text: string; cites: string[] }>;
+};
+export const aiSummaries = pgTable("ai_summaries", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  // "account" | "initiative" | "area"
+  targetType: varchar("target_type", { length: 16 }).notNull(),
+  targetId: uuid("target_id").notNull(),
+  body: jsonb("body").$type<AiSummaryBody>().notNull(),
+  itemCount: integer("item_count").notNull().default(0),
+  createdByWorkspaceUserId: uuid("created_by_workspace_user_id").references(() => workspaceUsers.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  target: uniqueIndex("ai_summaries_target_idx").on(t.workspaceId, t.targetType, t.targetId),
+}));
+export type AiSummary = typeof aiSummaries.$inferSelect;
 
 export const initiativesRelations = relations(initiatives, ({ one, many }) => ({
   workspace: one(workspaces, { fields: [initiatives.workspaceId], references: [workspaces.id] }),
