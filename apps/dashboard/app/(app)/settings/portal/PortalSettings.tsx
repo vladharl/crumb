@@ -18,13 +18,14 @@ const APPROVAL = [
   { value: "flagged", label: "Show at once, hold flagged posts" },
 ];
 
-export function PortalSettings({ initial, pagesOn, isAdmin, canModerate, url, themes, queue }: {
+export function PortalSettings({ initial, pagesOn, isAdmin, canModerate, url, themes, accounts, queue }: {
   initial: Portal;
   pagesOn: boolean;
   isAdmin: boolean;
   canModerate: boolean;
   url: string;
   themes: Array<{ id: string; name: string }>;
+  accounts: Array<{ id: string; name: string }>;
   queue: QueueRow[];
 }) {
   const [cfg, setCfg] = useState(initial);
@@ -93,6 +94,18 @@ export function PortalSettings({ initial, pagesOn, isAdmin, canModerate, url, th
             ) : (
               <p className="text-sm note" style={{ margin: 0 }}>Boards come from your <Link href="/areas">product map</Link> themes.</p>
             )}
+          </div>
+          <div className="col gap-2">
+            <div className="field-label">Private boards</div>
+            <MultiPick
+              ariaLabel="Accounts with a private board"
+              none="None"
+              disabled={!isAdmin || pending || accounts.length === 0}
+              value={cfg.privateAccounts}
+              onChange={privateAccounts => save({ ...cfg, privateAccounts })}
+              options={accounts.map(a => ({ value: a.id, label: a.name }))}
+            />
+            <span className="text-2xs muted">People at these accounts get a board only their team can see.</span>
           </div>
           {error && <div role="alert" className="text-sm" style={{ color: "var(--err-text)" }}>{error}</div>}
         </div>

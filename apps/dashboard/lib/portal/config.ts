@@ -7,11 +7,13 @@ export type Portal = {
   enabled: boolean;
   approval: "flagged" | "all";
   boards: string[];
+  // Accounts with a private "Your team" board.
+  privateAccounts: string[];
 };
 
 // Every new post waits for a teammate unless an admin switches to "flagged"
 // (Vlad's call, 2026-12-20).
-export const PORTAL_DEFAULTS: Portal = { enabled: false, approval: "all", boards: [] };
+export const PORTAL_DEFAULTS: Portal = { enabled: false, approval: "all", boards: [], privateAccounts: [] };
 
 export function readPortal(raw: PortalConfig | null | undefined): Portal {
   const v = raw ?? {};
@@ -19,6 +21,7 @@ export function readPortal(raw: PortalConfig | null | undefined): Portal {
     enabled: v.enabled === true,
     approval: v.approval === "flagged" ? "flagged" : "all",
     boards: Array.isArray(v.boards) ? v.boards.filter((b): b is string => typeof b === "string").slice(0, 50) : [],
+    privateAccounts: Array.isArray(v.privateAccounts) ? v.privateAccounts.filter((b): b is string => typeof b === "string").slice(0, 500) : [],
   };
 }
 

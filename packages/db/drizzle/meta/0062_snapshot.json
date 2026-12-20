@@ -1,5 +1,5 @@
 {
-  "id": "13052e41-9c78-47ef-9248-7275132dd7a1",
+  "id": "09e3e893-3b20-4c64-bc63-fb250a8e0343",
   "prevId": "f37646bb-d9aa-498f-aa2c-b079da62ae1a",
   "version": "7",
   "dialect": "postgresql",
@@ -2629,6 +2629,18 @@
           "notNull": true,
           "default": false
         },
+        "target_quarter": {
+          "name": "target_quarter",
+          "type": "varchar(7)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "confidence": {
+          "name": "confidence",
+          "type": "varchar(8)",
+          "primaryKey": false,
+          "notNull": false
+        },
         "tracked_event_names": {
           "name": "tracked_event_names",
           "type": "text[]",
@@ -3774,6 +3786,13 @@
           "notNull": true,
           "default": false
         },
+        "portal_private": {
+          "name": "portal_private",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "portal_flags": {
           "name": "portal_flags",
           "type": "jsonb",
@@ -4899,12 +4918,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "product_line_id": {
-          "name": "product_line_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -4982,111 +4995,10 @@
           ],
           "onDelete": "set null",
           "onUpdate": "no action"
-        },
-        "product_areas_product_line_id_product_lines_id_fk": {
-          "name": "product_areas_product_line_id_product_lines_id_fk",
-          "tableFrom": "product_areas",
-          "tableTo": "product_lines",
-          "columnsFrom": [
-            "product_line_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.product_lines": {
-      "name": "product_lines",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "workspace_id": {
-          "name": "workspace_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "varchar(60)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "owner_workspace_user_id": {
-          "name": "owner_workspace_user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "position": {
-          "name": "position",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "product_lines_workspace_id_workspaces_id_fk": {
-          "name": "product_lines_workspace_id_workspaces_id_fk",
-          "tableFrom": "product_lines",
-          "tableTo": "workspaces",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "product_lines_owner_workspace_user_id_workspace_users_id_fk": {
-          "name": "product_lines_owner_workspace_user_id_workspace_users_id_fk",
-          "tableFrom": "product_lines",
-          "tableTo": "workspace_users",
-          "columnsFrom": [
-            "owner_workspace_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "product_lines_ws_name_uniq": {
-          "name": "product_lines_ws_name_uniq",
-          "nullsNotDistinct": false,
-          "columns": [
-            "workspace_id",
-            "name"
-          ]
-        }
-      },
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
@@ -6127,6 +6039,146 @@
           "columns": [
             "initiative_id",
             "account_user_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.roadmap_views": {
+      "name": "roadmap_views",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "token": {
+          "name": "token",
+          "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "include_unpublished": {
+          "name": "include_unpublished",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "created_by_workspace_user_id": {
+          "name": "created_by_workspace_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_viewed_at": {
+          "name": "last_viewed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "revoked_at": {
+          "name": "revoked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "roadmap_views_workspace_idx": {
+          "name": "roadmap_views_workspace_idx",
+          "columns": [
+            {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "roadmap_views_workspace_id_workspaces_id_fk": {
+          "name": "roadmap_views_workspace_id_workspaces_id_fk",
+          "tableFrom": "roadmap_views",
+          "tableTo": "workspaces",
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "roadmap_views_account_id_accounts_id_fk": {
+          "name": "roadmap_views_account_id_accounts_id_fk",
+          "tableFrom": "roadmap_views",
+          "tableTo": "accounts",
+          "columnsFrom": [
+            "account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "roadmap_views_created_by_workspace_user_id_workspace_users_id_fk": {
+          "name": "roadmap_views_created_by_workspace_user_id_workspace_users_id_fk",
+          "tableFrom": "roadmap_views",
+          "tableTo": "workspace_users",
+          "columnsFrom": [
+            "created_by_workspace_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "roadmap_views_token_unique": {
+          "name": "roadmap_views_token_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "token"
           ]
         }
       },

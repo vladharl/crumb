@@ -36,6 +36,7 @@ export default async function IdeaPage({ params, searchParams }: {
         <div className="col gap-3" style={{ minWidth: 0, overflowWrap: "anywhere" }}>
           <div className="portal-meta">
             <PostStatus status={post.status} />
+            {post.private && <span>Private to your team</span>}
             {board && <span>{board.name}</span>}
             <span>{post.author}</span>
             <time dateTime={post.createdAt.toISOString()}>{dayLabel(post.createdAt)}</time>

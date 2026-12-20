@@ -539,6 +539,9 @@ export type PortalConfig = {
   approval?: "flagged" | "all";
   // Product map themes offered as boards. Empty: one board for everything.
   boards?: string[];
+  // Accounts that get a private "Your team" board: only people at that
+  // account see what's posted there.
+  privateAccounts?: string[];
 };
 
 // requireDecision: Planned, Set aside and Won't ship each need a reason and a
@@ -757,6 +760,9 @@ export const items = pgTable("items", {
   portalState: varchar("portal_state", { length: 12 }),
   // No new comments on the portal while set.
   portalLocked: boolean("portal_locked").notNull().default(false),
+  // Posted on a customer's private board: only people at the same account
+  // (items.account_id) see it on the portal.
+  portalPrivate: boolean("portal_private").notNull().default(false),
   // Moderation score at posting, 0 to 1 (lib/portal/moderation.ts), and why.
   portalFlags: jsonb("portal_flags").$type<string[]>(),
 
@@ -872,6 +878,10 @@ export const initiatives = pgTable("initiatives", {
   // drag-to-reorder on the Initiatives board.
   roadmapOrder: integer("roadmap_order").notNull().default(0),
   isPublic: boolean("is_public").notNull().default(false),
+  // Timeline placement: the quarter it's aimed at ("2027-Q1") and how sure
+  // the team is (high | medium | low). Both optional and customer-facing.
+  targetQuarter: varchar("target_quarter", { length: 7 }),
+  confidence: varchar("confidence", { length: 8 }),
   // Usage-event names whose adoption this initiative drives. When set and the
   // initiative ships, the detail page measures pre/post adoption of these
   // events (usage analytics). null = no impact tracking.
@@ -1387,6 +1397,28 @@ export const itemsRelations = relations(items, ({ one, many }) => ({
   initiative: one(initiatives, { fields: [items.initiativeId], references: [initiatives.id] }),
   replies: many(replies),
 }));
+
+// ─── roadmap views (roadmaps per audience) ───────────────────
+// A private roadmap link for one audience: a customer, a partner, the board.
+// Whoever has the link sees it; the token is the only key. account_id marks
+// the initiatives that account asked for. include_unpublished also shows
+// scheduled initiatives that aren't on the public roadmap. Revoking keeps the
+// row so the link answers "no longer shared".
+export const roadmapViews = pgTable("roadmap_views", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  token: varchar("token", { length: 64 }).notNull().unique(),
+  accountId: uuid("account_id").references(() => accounts.id, { onDelete: "set null" }),
+  includeUnpublished: boolean("include_unpublished").notNull().default(false),
+  createdByWorkspaceUserId: uuid("created_by_workspace_user_id").references(() => workspaceUsers.id, { onDelete: "set null" }),
+  lastViewedAt: timestamp("last_viewed_at", { withTimezone: true }),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  byWs: index("roadmap_views_workspace_idx").on(t.workspaceId),
+}));
+export type RoadmapView = typeof roadmapViews.$inferSelect;
 
 export const initiativesRelations = relations(initiatives, ({ one, many }) => ({
   workspace: one(workspaces, { fields: [initiatives.workspaceId], references: [workspaces.id] }),
