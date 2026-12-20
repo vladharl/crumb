@@ -55,6 +55,10 @@ export const workspaces = pgTable("workspaces", {
   // Brand accent — used for the loop-news dot on the launcher and
   // sparingly as an accent on the dashboard.
   accent: varchar("accent", { length: 16 }).notNull().default("#2F5BFF"),
+  // The language customers get when Crumb doesn't know theirs (lib/i18n):
+  // emails to a customer with no language on file, and the public pages for a
+  // browser in a language Crumb lacks.
+  locale: varchar("locale", { length: 16 }).notNull().default("en"),
   // Which viewport edge the whisper-tab launcher docks to.
   launcherEdge: varchar("launcher_edge", { length: 8 }).notNull().default("right"), // right | left
   // Whether crumb shows its own launcher tab. `hidden` lets a site that
@@ -514,9 +518,11 @@ export const accountUsers = pgTable("account_users", {
   blockedAt: timestamp("blocked_at", { withTimezone: true }),
   // The CRM contact this person matched by email (sync links, never creates).
   externalCrmId: text("external_crm_id"),
-  // The language customer emails go out in (en, es, fr, de, pt). Set by a
+  // The language customer emails go out in (lib/email/customer-i18n.ts). Set by a
   // CRM contact field, the API, or by hand. NULL: picked per request from the
-  // widget's browser language, then the detected language, then English.
+  // widget's browser language, then the detected language, then the
+  // workspace's default (workspaces.locale), then English. A widget token's
+  // locale claim also sets it.
   locale: varchar("locale", { length: 16 }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({
@@ -1838,6 +1844,8 @@ export const publicFollows = pgTable("public_follows", {
   // null = all updates (the changelog page's follow).
   initiativeId: uuid("initiative_id").references(() => initiatives.id, { onDelete: "cascade" }),
   email: text("email").notNull(), // stored lowercased
+  // The page's language when they followed: their emails come in it.
+  locale: varchar("locale", { length: 16 }),
   tokenHash: text("token_hash").notNull().unique(), // sha256 hex of the confirm/unsubscribe token
   confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
   unsubscribedAt: timestamp("unsubscribed_at", { withTimezone: true }),

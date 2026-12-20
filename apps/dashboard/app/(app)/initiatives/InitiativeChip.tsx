@@ -43,12 +43,13 @@ const INIT_STATUS: Record<string, { label: string; variant: string; dot: Status 
   parked:      { label: "Set aside",   variant: "amber",  dot: "deferred" },
 };
 
-export function InitiativeStatusPill({ status }: { status: string }) {
+// `label` replaces the English word (the public pages, in the reader's language).
+export function InitiativeStatusPill({ status, label }: { status: string; label?: string }) {
   const s = INIT_STATUS[status] ?? INIT_STATUS.open;
   return (
     <span className={`pill ${s.variant}`} style={{ gap: 7 }}>
       <span className={`status-dot ${s.dot}`} />
-      {s.label}
+      {label ?? s.label}
     </span>
   );
 }

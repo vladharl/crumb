@@ -17,7 +17,9 @@ describe("customer language", () => {
     expect(normalizeLang("PT-br")).toBe("pt");
     expect(normalizeLang("Spanish")).toBe("es");
     expect(normalizeLang("Français")).toBe("fr");
-    expect(normalizeLang("ja")).toBeNull();
+    expect(normalizeLang("ja-JP")).toBe("ja");
+    expect(normalizeLang("zh-Hant-TW")).toBe("zh");
+    expect(normalizeLang("ko")).toBeNull();
     expect(normalizeLang("")).toBeNull();
     expect(normalizeLang(42)).toBeNull();
   });
@@ -25,7 +27,8 @@ describe("customer language", () => {
   it("prefers the saved language, then the browser, then detection", () => {
     expect(pickCustomerLang("de", "fr-CA", "es")).toBe("de");
     expect(pickCustomerLang(null, "fr-CA", "es")).toBe("fr");
-    expect(pickCustomerLang(null, "ja-JP", "es")).toBe("es");
+    expect(pickCustomerLang(null, "ko-KR", "es")).toBe("es");
+    expect(pickCustomerLang(null, null, null, "pt")).toBe("pt"); // the workspace default
     expect(pickCustomerLang(null, null, null)).toBe("en");
   });
 
@@ -34,7 +37,7 @@ describe("customer language", () => {
     expect(statusHeadline("shipped", "Split tips")).toBe("Shipped: Split tips");
     expect(renderStatusChangeText(base)).toContain("Lina moved this from Planned to Shipped. It's live now.");
     const fr = renderStatusChangeText({ ...base, lang: "fr" });
-    expect(fr).toContain("Disponible: Split tips");
+    expect(fr).toContain("Disponible : Split tips"); // French puts a space before the colon
     expect(fr).toContain("Lina a changé le statut de Prévue à Disponible. C'est disponible maintenant.");
     expect(fr).toContain("courriel");
     const es = renderStatusChangeHtml({ ...base, lang: "es", unsubscribeUrl: "https://x.test/u" });

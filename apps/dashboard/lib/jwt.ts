@@ -16,6 +16,9 @@ export type IdentityClaims = {
   /** Optional host-designated account role. When present, the host product is
    *  the source of truth for admin status (re-applied on every widget load). */
   role?: "admin" | "member";
+  /** Optional: the customer's language (BCP 47, "fr-CA"), from the vendor's
+   *  own user record. Their emails and the widget follow it (lib/i18n). */
+  locale?: string;
   /** Optional: what this customer's company pays the vendor per year, in
    *  dollars. Fills the account's ARR unless a CRM, Stripe or a person set it
    *  (lib/arr-sources.ts). Anything but a finite number of 0 or more is ignored. */

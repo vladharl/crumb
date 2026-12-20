@@ -5,6 +5,8 @@ import { viewByToken } from "@/lib/roadmap-views";
 import { PublicShell } from "../../[slug]/PublicShell";
 import { RoadmapBody } from "../../[slug]/roadmap/RoadmapBody";
 import { ViewPick } from "../../[slug]/roadmap/ViewPick";
+import { requestLocale } from "@/lib/i18n/server";
+import { publicStrings } from "@/lib/i18n/public";
 
 // A roadmap for one audience (a customer, a partner, the board), reached by a
 // private link. The token is the only key: no session, and the public pages
@@ -25,10 +27,12 @@ export default async function PrivateRoadmapPage({ params, searchParams }: { par
     askedByAccountId: link.accountId,
   });
   const view = searchParams.view === "timeline" ? "timeline" : "board";
+  const locale = requestLocale(link.ws.locale);
+  const t = publicStrings(locale);
   return (
-    <PublicShell ws={link.ws} page="roadmap" title="Roadmap" lede={`Shared with ${link.name}.`} width={1120} privateLink>
-      <div className="row"><ViewPick value={view} /></div>
-      <RoadmapBody entries={entries} view={view} followSlug={null} />
+    <PublicShell ws={link.ws} locale={locale} page="roadmap" title={t.roadmapTitle} lede={t.sharedWith(link.name)} width={1120} privateLink>
+      <div className="row"><ViewPick value={view} label={t.roadmapView} views={t.views} /></div>
+      <RoadmapBody entries={entries} view={view} followSlug={null} locale={locale} />
     </PublicShell>
   );
 }

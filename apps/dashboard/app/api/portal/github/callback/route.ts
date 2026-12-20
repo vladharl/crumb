@@ -4,6 +4,7 @@ import { originFromHeaders } from "@/lib/origin";
 import { noreplyEmail } from "@/lib/integrations/github-ingest";
 import { githubStateSlug, portalWorkspace, readGithubState, upsertPortalUser } from "@/lib/portal/server";
 import { log } from "@/lib/log";
+import { pickedLocaleFrom } from "@/lib/i18n/server";
 import { setSession } from "@/app/[slug]/ideas/session";
 
 export const dynamic = "force-dynamic";
@@ -45,7 +46,7 @@ export async function GET(req: Request) {
       const primary = ((await emails.json()) as Array<{ email: string; primary: boolean; verified: boolean }>).find(e => e.primary && e.verified);
       if (primary) email = primary.email.toLowerCase();
     }
-    const id = await upsertPortalUser(ws, email, me.name || me.login);
+    const id = await upsertPortalUser(ws, email, me.name || me.login, undefined, { locale: pickedLocaleFrom(req) });
     setSession(ws, id);
     const res = NextResponse.redirect(back, 303);
     res.cookies.delete(GH_NONCE_COOKIE);

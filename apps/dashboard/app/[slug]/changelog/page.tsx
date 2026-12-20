@@ -4,6 +4,8 @@ import { listPublicChangelog } from "@/lib/changelog";
 import { FollowForm } from "../FollowForm";
 import { EntryMeta } from "./EntryMeta";
 import { PublicShell, dayLabel, loadPublicWorkspace, publicMetadata } from "../PublicShell";
+import { requestLocale } from "@/lib/i18n/server";
+import { publicStrings } from "@/lib/i18n/public";
 
 // Fresh on every request: turning the pages off takes effect at once.
 export const dynamic = "force-dynamic";
@@ -11,7 +13,7 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
   const ws = await loadPublicWorkspace(params.slug);
   if (!ws) return {};
-  const meta = publicMetadata(ws, "changelog", `What ${ws.name} shipped and changed, newest first.`);
+  const meta = publicMetadata(ws, "changelog", publicStrings(requestLocale(ws.locale)).changelogMeta(ws.name));
   // Feed readers find the feeds from the page.
   return {
     ...meta,
@@ -29,31 +31,31 @@ export default async function PublicChangelogPage({ params }: { params: { slug: 
   const ws = await loadPublicWorkspace(params.slug);
   if (!ws) notFound();
   const entries = await listPublicChangelog(ws.id);
+  const locale = requestLocale(ws.locale);
+  const t = publicStrings(locale);
 
   return (
-    <PublicShell ws={ws} page="changelog" title="Changelog" width={720}>
+    <PublicShell ws={ws} locale={locale} page="changelog" title={t.changelogTitle} width={720}>
       <section aria-labelledby="updates-head" className="card col gap-3" style={{ padding: 20 }}>
         <div className="col gap-1">
-          <h2 id="updates-head" style={{ fontSize: "var(--fs-lg)" }}>Get updates by email</h2>
-          <p className="text-sm note">
-            Confirm from your inbox. Stop any time.
-          </p>
+          <h2 id="updates-head" style={{ fontSize: "var(--fs-lg)" }}>{t.getUpdates}</h2>
+          <p className="text-sm note">{t.getUpdatesNote}</p>
         </div>
-        <FollowForm slug={ws.slug} initiativeId={null} label="Your email" cta="Email me updates" />
+        <FollowForm slug={ws.slug} initiativeId={null} label={t.yourEmail} cta={t.emailMeUpdates} locale={locale} />
         <p className="text-xs muted" style={{ margin: 0 }}>
-          Or follow in a feed reader: <a href={`/${ws.slug}/changelog/rss.xml`} style={{ color: "var(--text)", textDecoration: "underline" }}>RSS</a>
+          {t.feedReader} <a href={`/${ws.slug}/changelog/rss.xml`} style={{ color: "var(--text)", textDecoration: "underline" }}>RSS</a>
         </p>
       </section>
 
       {entries.length === 0 ? (
-        <p className="text-md note">No updates yet. Check back soon.</p>
+        <p className="text-md note">{t.changelogEmpty}</p>
       ) : (
         <ol style={{ listStyle: "none", margin: 0, padding: 0 }}>
           {entries.map(e => (
             <li key={e.id} id={e.id} style={{ borderTop: "var(--border)", padding: "28px 0", scrollMarginTop: 16 }}>
               <article className="col gap-2" style={{ overflowWrap: "anywhere" }}>
                 {e.publishedAt && (
-                  <time className="eyebrow" dateTime={new Date(e.publishedAt).toISOString()}>{dayLabel(e.publishedAt)}</time>
+                  <time className="eyebrow" dateTime={new Date(e.publishedAt).toISOString()}>{dayLabel(e.publishedAt, locale)}</time>
                 )}
                 <h2 style={{ fontSize: "var(--fs-xl)", lineHeight: 1.25 }}>{e.title}</h2>
                 {e.body.trim() && (

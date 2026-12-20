@@ -1,4 +1,5 @@
 import "server-only";
+import { customerLocale } from "./i18n/locales";
 import { and, eq, gte, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { db, workspaces, accounts, accountUsers, items, statusEvents } from "@crumb/db";
 import { sendAccountDigest } from "@/lib/email";
@@ -17,7 +18,7 @@ import { log } from "@/lib/log";
 
 export const ACCOUNT_DIGEST_DAYS = { weekly: 7, monthly: 30 } as const;
 type Cadence = keyof typeof ACCOUNT_DIGEST_DAYS;
-const PERIOD: Record<Cadence, string> = { weekly: "this week", monthly: "this month" };
+const PERIOD: Record<Cadence, "week" | "month"> = { weekly: "week", monthly: "month" };
 const MAX_TITLES = 10;
 
 // Widget-sent or legacy (NULL source) items: the ones Crumb may email about.
@@ -30,7 +31,7 @@ export function isAccountDigestDue(lastSentAt: Date | null, cadence: Cadence, no
 
 export async function sendAccountDigests(now = Date.now()): Promise<{ sent: number; skipped: number }> {
   const wsRows = await db
-    .select({ id: workspaces.id, name: workspaces.name, cadence: workspaces.accountDigest, newsOnly: workspaces.accountDigestNewsOnly, productUrl: workspaces.productUrl, accent: workspaces.accent })
+    .select({ id: workspaces.id, name: workspaces.name, cadence: workspaces.accountDigest, newsOnly: workspaces.accountDigestNewsOnly, productUrl: workspaces.productUrl, accent: workspaces.accent, locale: workspaces.locale })
     .from(workspaces)
     .where(isNotNull(workspaces.accountDigest));
   const origin = originFromHeaders(new Headers());
@@ -66,14 +67,14 @@ export async function sendAccountDigests(now = Date.now()): Promise<{ sent: numb
         if (!digest.shipped.length && !digest.progress.length && !digest.planned.length) { skipped++; continue; }
 
         // People who sent this account's widget feedback and still take status email.
-        const people = await db.selectDistinct({ id: accountUsers.id, email: accountUsers.email, unsubToken: accountUsers.unsubToken })
+        const people = await db.selectDistinct({ id: accountUsers.id, email: accountUsers.email, unsubToken: accountUsers.unsubToken, locale: accountUsers.locale })
           .from(accountUsers).innerJoin(items, eq(items.submitterId, accountUsers.id))
           .where(and(mine, eq(accountUsers.accountId, a.id), eq(accountUsers.notifyStatus, true),
             eq(accountUsers.unsubscribedAll, false), isNull(accountUsers.blockedAt)));
         let any = false;
         for (const p of people) {
           const ok = await sendAccountDigest({
-            to: p.email, workspaceName: ws.name, accountName: a.name, period: PERIOD[cadence], ...digest,
+            locale: customerLocale(p.locale, ws.locale), to: p.email, workspaceName: ws.name, accountName: a.name, period: PERIOD[cadence], ...digest,
             productUrl: ws.productUrl, accent: ws.accent,
             unsubscribeUrl: origin ? `${origin}/api/v1/unsubscribe?u=${p.id}&t=${p.unsubToken}&scope=status` : null,
           }).catch(() => false);

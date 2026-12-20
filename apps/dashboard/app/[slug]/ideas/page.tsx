@@ -2,12 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { readSort } from "@/lib/portal/config";
-import { TEAM_BOARD, TEAM_BOARD_NAME, listPosts, portalBoards, portalWorkspace, teamBoardAccount } from "@/lib/portal/server";
+import { TEAM_BOARD, listPosts, portalBoards, portalWorkspace, teamBoardAccount } from "@/lib/portal/server";
 import { PublicShell, dayLabel, publicMetadata } from "../PublicShell";
 import { IdeasControls, PostIdea, SignIn, SignedInAs, VoteButton } from "./IdeasClient";
 import { PostStatus } from "./PostStatus";
 import { viewer } from "./session";
 import { PORTAL_CSS } from "./styles";
+import { requestLocale } from "@/lib/i18n/server";
+import { publicStrings } from "@/lib/i18n/public";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +17,7 @@ const snippet = (s: string) => (s.length > 180 ? `${s.slice(0, 179).trimEnd()}â€
 
 export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
   const ws = await portalWorkspace(params.slug);
-  return ws ? publicMetadata(ws, "ideas", `Ideas for ${ws.name}: post one, vote on the rest.`) : {};
+  return ws ? publicMetadata(ws, "ideas", publicStrings(requestLocale(ws.locale)).ideasMeta(ws.name)) : {};
 }
 
 export default async function IdeasPage({ params, searchParams }: {
@@ -25,9 +27,11 @@ export default async function IdeasPage({ params, searchParams }: {
   const ws = await portalWorkspace(params.slug);
   if (!ws) notFound();
   const me = await viewer(ws);
+  const locale = requestLocale(ws.locale);
+  const t = publicStrings(locale);
   const [themeBoards, team] = await Promise.all([portalBoards(ws), teamBoardAccount(ws, me?.id ?? null)]);
   // People at an account with a private board see it first.
-  const boards = team ? [{ id: TEAM_BOARD, name: TEAM_BOARD_NAME }, ...themeBoards] : themeBoards;
+  const boards = team ? [{ id: TEAM_BOARD, name: t.teamBoard }, ...themeBoards] : themeBoards;
   const board = boards.some(b => b.id === searchParams.board) ? searchParams.board! : null;
   const sort = readSort(searchParams.sort);
   const q = (searchParams.q ?? "").slice(0, 100);
@@ -41,41 +45,42 @@ export default async function IdeasPage({ params, searchParams }: {
   return (
     <PublicShell
       ws={ws}
+      locale={locale}
       page="ideas"
-      title="Ideas"
-      lede="Vote on what you want next, or post your own."
+      title={t.ideasTitle}
+      lede={t.ideasLede}
       width={820}
     >
       <div className="col gap-3">
         {me && !me.blocked ? (
           <>
-            <PostIdea slug={ws.slug} boards={boards} held={ws.portal.approval === "all"}
+            <PostIdea locale={locale} slug={ws.slug} boards={boards} held={ws.portal.approval === "all"}
               posts={all.map(p => ({ shortId: p.shortId, title: p.title, body: p.body, votes: p.votes }))} />
-            <SignedInAs slug={ws.slug} name={me.name} />
+            <SignedInAs locale={locale} slug={ws.slug} name={me.name} />
           </>
         ) : (
-          <SignIn slug={ws.slug} next={`/${ws.slug}/ideas`} expired={searchParams.signin === "expired"} github={!!process.env.GITHUB_APP_CLIENT_ID?.trim()} />
+          <SignIn locale={locale} slug={ws.slug} next={`/${ws.slug}/ideas`} expired={searchParams.signin === "expired"} github={!!process.env.GITHUB_APP_CLIENT_ID?.trim()} />
         )}
       </div>
 
-      <IdeasControls boards={boards} />
+      <IdeasControls locale={locale} boards={boards} />
 
       {posts.length === 0 ? (
-        <p className="text-md note">{q || board ? "No ideas match." : "No ideas yet. Post the first one."}</p>
+        <p className="text-md note">{q || board ? t.noMatch : t.noIdeas}</p>
       ) : (
         <ol style={{ listStyle: "none", margin: 0, padding: 0 }}>
           {posts.map(p => (
             <li key={p.id} className="portal-row">
-              <VoteButton slug={ws.slug} itemId={p.id} votes={p.votes} voted={p.voted} signedIn={!!me} />
+              <VoteButton locale={locale} slug={ws.slug} itemId={p.id} votes={p.votes} voted={p.voted} signedIn={!!me} />
               <article className="col gap-2" style={{ minWidth: 0, overflowWrap: "anywhere" }}>
                 <h2><Link href={`/${ws.slug}/ideas/${p.shortId}`}>{p.title}</Link></h2>
                 {p.body.trim() && <p className="text-sm note" style={{ margin: 0 }}>{snippet(p.body.trim())}</p>}
                 <div className="portal-meta">
-                  <PostStatus status={p.status} />
-                  {p.private && <span>Private to your team</span>}
+                  <PostStatus locale={locale} status={p.status} />
+                  {p.private && <span>{t.privateToTeam}</span>}
                   {p.boardId && boardName.has(p.boardId) && <span>{boardName.get(p.boardId)}</span>}
-                  <span>{p.comments} {p.comments === 1 ? "comment" : "comments"}</span>
-                  <time dateTime={p.createdAt.toISOString()}>{dayLabel(p.createdAt)}</time>
+                  <span>{t.comments(p.comments)}</span>
+                  <time dateTime={p.createdAt.toISOString()}>{dayLabel(p.createdAt, locale)}</time>
                 </div>
               </article>
             </li>

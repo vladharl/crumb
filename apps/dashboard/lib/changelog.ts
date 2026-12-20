@@ -1,4 +1,5 @@
 import "server-only";
+import { customerLocale } from "./i18n/locales";
 import { and, desc, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import {
   db,
@@ -108,7 +109,7 @@ export type Audience = {
 // The prompt shown when an initiative ships with its entry still a draft.
 export type Announce = { entryId: string; title: string; body: string; audience: Audience };
 
-type Recipient = { id: string; email: string; unsubToken: string; reason: "asked" | "follow" };
+type Recipient = { id: string; email: string; unsubToken: string; locale: string | null; reason: "asked" | "follow" };
 
 const addr = (email: string) => email.trim().toLowerCase();
 
@@ -147,6 +148,7 @@ async function audienceOf(
     id: accountUsers.id,
     email: accountUsers.email,
     unsubToken: accountUsers.unsubToken,
+    locale: accountUsers.locale,
     unsubscribedAll: accountUsers.unsubscribedAll,
     notifyRoadmap: accountUsers.notifyRoadmap,
   };
@@ -181,7 +183,7 @@ async function audienceOf(
     const plan = roadmapEmailPlan(p, p.source);
     if (!plan.willEmail) missed.push({ key, why: plan.reason, source: p.source });
     else if (reached.get(key)?.reason !== "asked") {
-      reached.set(key, { id: p.id, email: p.email, unsubToken: p.unsubToken, reason: p.reason });
+      reached.set(key, { id: p.id, email: p.email, unsubToken: p.unsubToken, locale: p.locale, reason: p.reason });
     }
   }
 
@@ -355,6 +357,7 @@ export async function publishChangelogEntry(
   await fewAtATime(recipients, async r => {
     try {
       const accepted = await sendShippedAnnouncement({
+        locale: customerLocale(r.locale, ws.locale),
         to: r.email,
         workspaceName: ws.name,
         // The thread key the initiative's roadmap moves use (lib/roadmap-notify).

@@ -1,4 +1,5 @@
 import "server-only";
+import { cleanLocale } from "@/lib/i18n/locales";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { and, asc, desc, eq, gte, inArray, isNull, ne, sql, type SQL } from "drizzle-orm";
 import {
@@ -23,7 +24,7 @@ import { PORTAL_SOURCE } from "@/lib/feedback/source";
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const DAY = 86400;
 
-export type PortalWs = Pick<Workspace, "id" | "slug" | "name" | "accent" | "planId" | "subscriptionStatus" | "signingSecret"> & {
+export type PortalWs = Pick<Workspace, "id" | "slug" | "name" | "accent" | "planId" | "subscriptionStatus" | "signingSecret" | "locale"> & {
   portal: Portal;
 };
 
@@ -35,7 +36,7 @@ export async function portalWorkspace(slug: string): Promise<PortalWs | null> {
     .select({
       id: workspaces.id, slug: workspaces.slug, name: workspaces.name, accent: workspaces.accent,
       planId: workspaces.planId, subscriptionStatus: workspaces.subscriptionStatus,
-      signingSecret: workspaces.signingSecret, portal: workspaces.portal,
+      signingSecret: workspaces.signingSecret, portal: workspaces.portal, locale: workspaces.locale,
     })
     .from(workspaces)
     .where(and(eq(workspaces.slug, slug), eq(workspaces.publicPagesEnabled, true)))
@@ -160,10 +161,13 @@ export async function accountNameForEmail(workspaceId: string, email: string): P
 
 // accountName: the account a verified JWT names; otherwise worked out from the
 // address.
-export async function upsertPortalUser(ws: Pick<PortalWs, "id">, email: string, name: string, accountName?: string): Promise<string> {
+// `locale` is the page's language: kept as theirs when none is on file yet.
+// `claimed` (the vendor's token said so) always wins.
+export async function upsertPortalUser(ws: Pick<PortalWs, "id">, email: string, name: string, accountName?: string, lang: { locale?: string | null; claimed?: boolean } = {}): Promise<string> {
   const addr = email.trim().toLowerCase();
+  const locale = cleanLocale(lang.locale);
   const [existing] = await db
-    .select({ id: accountUsers.id, name: accountUsers.name })
+    .select({ id: accountUsers.id, name: accountUsers.name, locale: accountUsers.locale })
     .from(accountUsers)
     .where(and(eq(accountUsers.workspaceId, ws.id), eq(accountUsers.email, addr)))
     .limit(1);
@@ -171,6 +175,9 @@ export async function upsertPortalUser(ws: Pick<PortalWs, "id">, email: string, 
     // A name typed now replaces the address-derived default.
     if (name && existing.name === addr.split("@")[0]) {
       await db.update(accountUsers).set({ name: name.slice(0, 80) }).where(eq(accountUsers.id, existing.id));
+    }
+    if (locale && locale !== existing.locale && (lang.claimed || !existing.locale)) {
+      await db.update(accountUsers).set({ locale }).where(eq(accountUsers.id, existing.id));
     }
     return existing.id;
   }
@@ -186,7 +193,7 @@ export async function upsertPortalUser(ws: Pick<PortalWs, "id">, email: string, 
   const initials = shown.split(/\s+/).filter(Boolean).slice(0, 2).map(s => s[0]!.toUpperCase()).join("") || "?";
   const [created] = await db
     .insert(accountUsers)
-    .values({ workspaceId: ws.id, accountId: account!.id, email: addr, name: shown, initials: initials.slice(0, 4) })
+    .values({ workspaceId: ws.id, accountId: account!.id, email: addr, name: shown, initials: initials.slice(0, 4), locale })
     .onConflictDoNothing()
     .returning({ id: accountUsers.id });
   if (created) return created.id;

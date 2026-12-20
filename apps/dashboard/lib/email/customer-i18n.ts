@@ -9,7 +9,7 @@
 // widget sent with the request, else the language detected in its text, else
 // English. Canadian French uses the French strings, which say "courriel".
 
-export const CUSTOMER_LANGS = ["en", "es", "fr", "de", "pt"] as const;
+export const CUSTOMER_LANGS = ["en", "es", "fr", "de", "pt", "ja", "zh"] as const;
 export type CustomerLang = (typeof CUSTOMER_LANGS)[number];
 
 export const LANG_NAMES: Record<CustomerLang, string> = {
@@ -18,6 +18,8 @@ export const LANG_NAMES: Record<CustomerLang, string> = {
   fr: "Français",
   de: "Deutsch",
   pt: "Português",
+  ja: "日本語",
+  zh: "中文",
 };
 
 // "fr-CA", "es_MX", "PT-br", "French", "Español" → the language we write in,
@@ -32,15 +34,16 @@ export function normalizeLang(raw: unknown): CustomerLang | null {
     if (s === LANG_NAMES[l].toLowerCase()) return l;
   }
   const words: Record<string, CustomerLang> = {
-    english: "en", spanish: "es", french: "fr", german: "de", portuguese: "pt",
-    "français": "fr", "francais": "fr", "español": "es", "espanol": "es", "deutsch": "de", "português": "pt", "portugues": "pt",
+    english: "en", spanish: "es", french: "fr", german: "de", portuguese: "pt", japanese: "ja", chinese: "zh",
+    "français": "fr", "francais": "fr", "español": "es", "espanol": "es", "deutsch": "de", "português": "pt", "portugues": "pt", "日本語": "ja", "中文": "zh",
   };
   return words[s] ?? null;
 }
 
-// The saved language wins. Then the widget's browser locale, then detection.
-export function pickCustomerLang(saved: unknown, browser?: unknown, detected?: unknown): CustomerLang {
-  return normalizeLang(saved) ?? normalizeLang(browser) ?? normalizeLang(detected) ?? "en";
+// The saved language wins. Then the widget's browser locale, then detection,
+// then the workspace's default for customers (Settings > Branding).
+export function pickCustomerLang(saved: unknown, browser?: unknown, detected?: unknown, workspaceDefault?: unknown): CustomerLang {
+  return normalizeLang(saved) ?? normalizeLang(browser) ?? normalizeLang(detected) ?? normalizeLang(workspaceDefault) ?? "en";
 }
 
 type Strings = {
@@ -206,7 +209,65 @@ const pt: Strings = {
   replyToAnswer: "Responda a este e-mail para continuar.",
 };
 
-const ALL: Record<CustomerLang, Strings> = { en, es, fr, de, pt };
+const ja: Strings = {
+  status: {
+    open: "受付中", review: "検討中", planned: "予定", progress: "対応中",
+    shipped: "リリース済み", declined: "対応しません", deferred: "保留", duplicate: "重複", resolved: "解決済み",
+  },
+  blurb: {
+    review: "まだ何も決まっていません。",
+    planned: "作業はまだ始まっていません。",
+    progress: "作業が始まりました。",
+    shipped: "現在ご利用いただけます。",
+    declined: "チームはこの対応を見送ることにしました。",
+    deferred: "保留中で、まだ決定していません。",
+    duplicate: "別のリクエストで管理されています。",
+  },
+  combined: "統合済み",
+  moved: (v, from, to) => `${v}がステータスを${from ? `${from}から` : ""}${to}に変更しました。`,
+  replied: (v) => `${v}がフィードバックに返信しました`,
+  repliedOn: (v, t) => `${v}が「${t}」へのフィードバックに返信しました`,
+  repliedSubject: (v, t) => `${v}が返信しました：${t}`,
+  on: "対象",
+  sentFor: (ws) => `${ws}にフィードバックを送信したため、このメールをお送りしています。`,
+  via: "送信元",
+  unsubscribe: "配信停止",
+  openTab: "フィードバックタブを開く",
+  viewConversation: "やり取りを見る",
+  openWs: (ws) => `${ws}のフィードバックタブを開いて、確認・返信してください。`,
+  replyToAnswer: "このメールに返信して回答できます。",
+};
+
+const zh: Strings = {
+  status: {
+    open: "待处理", review: "评估中", planned: "已计划", progress: "进行中",
+    shipped: "已发布", declined: "不予处理", deferred: "已搁置", duplicate: "重复", resolved: "已解决",
+  },
+  blurb: {
+    review: "目前尚无定论。",
+    planned: "工作尚未开始。",
+    progress: "工作已经开始。",
+    shipped: "现已上线。",
+    declined: "团队决定不做这项工作。",
+    deferred: "已搁置，尚未决定。",
+    duplicate: "已在另一个请求中跟进。",
+  },
+  combined: "已合并",
+  moved: (v, from, to) => `${v}已将状态${from ? `从${from}` : ""}改为${to}。`,
+  replied: (v) => `${v}回复了你的反馈`,
+  repliedOn: (v, t) => `${v}回复了你关于“${t}”的反馈`,
+  repliedSubject: (v, t) => `${v}已回复：${t}`,
+  on: "关于",
+  sentFor: (ws) => `你收到这封邮件，是因为你向${ws}发送过反馈。`,
+  via: "发送自",
+  unsubscribe: "退订",
+  openTab: "打开反馈标签页",
+  viewConversation: "查看对话",
+  openWs: (ws) => `打开${ws}的反馈标签页以查看和回复。`,
+  replyToAnswer: "直接回复这封邮件即可作答。",
+};
+
+const ALL: Record<CustomerLang, Strings> = { en, es, fr, de, pt, ja, zh };
 
 export function customerStrings(lang?: CustomerLang | null): Strings {
   return ALL[lang ?? "en"] ?? en;
