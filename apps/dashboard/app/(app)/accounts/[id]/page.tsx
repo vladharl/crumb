@@ -9,6 +9,7 @@ import { AccountSidebarTile } from "./AccountSidebarTile";
 import { AccountUsageTile } from "./AccountUsageTile";
 import { AccountSessionsTile } from "./AccountSessionsTile";
 import { AccountRecapTile } from "./AccountRecapTile";
+import { AccountFieldsTile } from "./AccountFieldsTile";
 // AccountChannelsTile (customer Slack/Teams webhooks) is intentionally unmounted —
 // there's no customer self-serve surface yet, so the vendor-side config is hidden.
 // The component, its action, and the send path remain in place but dormant.
@@ -50,6 +51,9 @@ export default function AccountDetailPage({ params }: { params: { id: string } }
         <div className="col gap-4">
           <Suspense fallback={<AccountSidebarSkeleton />}>
             <Reveal><AccountSidebarTile accountId={params.id} /></Reveal>
+          </Suspense>
+          <Suspense fallback={null}>
+            <Reveal><AccountFieldsTile accountId={params.id} /></Reveal>
           </Suspense>
           <Suspense fallback={null}>
             <Reveal><AccountRecapTile accountId={params.id} /></Reveal>

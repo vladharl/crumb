@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import { and, eq, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
-import { db, items, workspaces } from "@crumb/db";
-import { verifyWebhook } from "@/lib/integrations/linear";
+import { db, itemTickets, workspaces } from "@crumb/db";
+import { releaseName, stateCategory, verifyWebhook } from "@/lib/integrations/linear";
 import { callerIpFromRequest, checkRateLimitAsync, tooManyRequests } from "@/lib/rate-limit";
 import { log } from "@/lib/log";
-import { byTicket, syncExternalStatus } from "@/lib/webhooks";
+import { byTicket, syncExternalStatus } from "@/lib/item-tickets";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -53,7 +53,10 @@ type LinearWebhookEvent = {
     id: string;
     identifier?: string;
     url?: string;
-    state?: { name?: string } | null;
+    state?: { name?: string; type?: string } | null;
+    project?: { name?: string } | null;
+    projectMilestone?: { name: string } | null;
+    cycle?: { name?: string | null; number: number } | null;
   };
   updatedFrom?: Record<string, unknown>;
 };
@@ -104,16 +107,23 @@ export async function POST(req: Request) {
 
   try {
     await syncExternalStatus(and(
-      eq(items.externalProvider, "linear"),
-      byTicket(id, eq(items.externalTicketId, identifier)),
+      eq(itemTickets.provider, "linear"),
+      byTicket(id, eq(itemTickets.ticketKey, identifier)),
       or(
-        inArray(items.workspaceId, installs(eq(workspaces.linearOrganizationId, organizationId))),
+        inArray(itemTickets.workspaceId, installs(eq(workspaces.linearOrganizationId, organizationId))),
         urlKey ? and(
-          inArray(items.workspaceId, installs(and(isNotNull(workspaces.linearAccessToken), isNull(workspaces.linearOrganizationId)))),
-          sql`starts_with(${items.externalTicketUrl}, ${`https://linear.app/${urlKey}/issue/`})`,
+          inArray(itemTickets.workspaceId, installs(and(isNotNull(workspaces.linearAccessToken), isNull(workspaces.linearOrganizationId)))),
+          sql`starts_with(${itemTickets.url}, ${`https://linear.app/${urlKey}/issue/`})`,
         ) : undefined,
       ),
-    ), newStatus, { uid: id, key: identifier, url: urlKey ? event.data.url : null });
+    ), newStatus, {
+      uid: id, key: identifier, url: urlKey ? event.data.url : null,
+      statusCategory: stateCategory(event.data.state?.type),
+      // Only when the payload carries them: an absent key leaves the stored value.
+      ...("project" in event.data ? { project: event.data.project?.name ?? null } : {}),
+      ...("cycle" in event.data || "projectMilestone" in event.data
+        ? { release: releaseName(event.data.projectMilestone, event.data.cycle) } : {}),
+    });
   } catch (err) {
     log.error("linear webhook DB update failed", { scope: "crumb/linear", identifier, err });
     return NextResponse.json({ error: "handler_failed" }, { status: 500 });

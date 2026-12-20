@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { PageHead } from "@crumb/ui";
+import { asc, eq } from "drizzle-orm";
+import { db, workspaceUsers } from "@crumb/db";
 import { getActiveSession } from "@/lib/server";
 import { loadAreaTree } from "@/lib/areas";
 import { resolveRange } from "@/lib/areas-range";
@@ -14,6 +16,12 @@ import { DetailReveal } from "./DetailReveal";
 import { FlipStage } from "./MapMotion";
 import s from "./areas.module.css";
 
+import { filterable, hasAccountFilters, readAccountFilters } from "@/lib/account-filters";
+import { listFields } from "@/lib/custom-fields-db";
+import { getPerms } from "@/lib/permissions-server";
+import { can } from "@/lib/permissions";
+import { maskArrDeep } from "@/lib/arr-mask";
+
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Product map" };
 
@@ -27,23 +35,39 @@ export default async function AreasPage({ searchParams }: { searchParams: Promis
   const statuses = statusList ? new Set(statusList) : null;
   // Date range on when each request's status last changed.
   const range = resolveRange(sp);
-  const tree = await loadAreaTree(workspace.id, { ...(statuses ? { statuses } : {}), since: range.since, until: range.until });
-  const by: SizeBy = sp.by === "count" ? "count" : "arr";
+  // ARR band and custom-field filters (lib/account-filters).
+  const arrHidden = !can(await getPerms(), "arr.view");
+  const acctRead = readAccountFilters(new URLSearchParams(Object.entries(sp).filter((e): e is [string, string] => typeof e[1] === "string")));
+  // A role that can't see ARR can't filter by it either (it would reveal it).
+  const acct = arrHidden ? { ...acctRead, arr: null } : acctRead;
+  const acctOn = hasAccountFilters(acct);
+  const [treeRaw, fieldDefs, members] = await Promise.all([
+    loadAreaTree(workspace.id, { ...(statuses ? { statuses } : {}), since: range.since, until: range.until, ...(acctOn ? { acct } : {}) }),
+    Promise.all([listFields(workspace.id, "account"), listFields(workspace.id, "item")]),
+    db.select({ id: workspaceUsers.id, name: workspaceUsers.name }).from(workspaceUsers).where(eq(workspaceUsers.workspaceId, workspace.id)).orderBy(asc(workspaceUsers.name)),
+  ]);
+  const tree = arrHidden ? maskArrDeep(treeRaw) : treeRaw;
+  const filterFields = fieldDefs.flat().filter(filterable).map(({ id, label, options }) => ({ id, label, options }));
+  const by: SizeBy = sp.by === "count" || arrHidden ? "count" : "arr";
   // "Planned" follows the chosen measure: share of ARR, or share of requests.
-  const pick = <T extends { coverage: number; coverageCount: number }>(a: T): T => (by === "count" ? { ...a, coverage: a.coverageCount } : a);
-  const all = tree.themes.map((t) => ({ ...pick(t), areas: t.areas.map(pick) }));
+  // A role without ARR gets the open asks oldest first, not biggest ARR first.
+  const byAge = <T extends { unplanned: Array<{ ageDays: number }> }>(a: T): T => (arrHidden ? { ...a, unplanned: [...a.unplanned].sort((x, y) => y.ageDays - x.ageDays) } : a);
+  const pick = <T extends { coverage: number; coverageCount: number; unplanned: Array<{ ageDays: number }> }>(a: T): T => byAge(by === "count" ? { ...a, coverage: a.coverageCount } : a);
+  const all = tree.themes.map((t) => ({ ...pick(t), areas: t.areas.map((a) => ({ ...pick(a), subs: a.subs.map(pick) })) }));
   // Under a status filter, show only the parts of the map that have matches.
-  const themes = statuses || range.key !== "all"
-    ? all.filter((t) => t.open > 0).map((t) => ({ ...t, areas: t.areas.filter((a) => a.open > 0) }))
+  const live = <T extends { open: number }>(x: T) => x.open > 0;
+  const themes = statuses || range.key !== "all" || acctOn
+    ? all.filter(live).map((t) => ({ ...t, areas: t.areas.filter(live).map((a) => ({ ...a, subs: a.subs.filter(live) })) }))
     : all;
   const unplaced = tree.unplaced;
-  const areas = themes.flatMap((t) => t.areas);
+  // Areas and sub-areas, for the picked node and the count.
+  const areas = themes.flatMap((t) => t.areas.flatMap((a) => [a, ...a.subs]));
   const ai = productMapAiConfigured();
   const view: MapView = VIEWS.some((v) => v.key === sp.v) ? (sp.v as MapView) : "nested";
   const picked = areas.find((a) => a.name === sp.area) ?? themes.find((t) => t.name === sp.area) ?? null;
-  const state: MapState = { v: view, by, s: statusList, t: range.key, from: range.from, to: range.to, area: picked?.name ?? null };
+  const state: MapState = { v: view, by, s: statusList, t: range.key, from: range.from, to: range.to, area: picked?.name ?? null, acct };
   const href = (id: string) => mapHref({ ...state, area: id });
-  const narrowed = !!statuses || range.key !== "all";
+  const narrowed = !!statuses || range.key !== "all" || acctOn;
   const props = { themes, root: workspace.name, href, picked: picked?.name, by, filtered: narrowed };
   const importing = sp.import === "agent" || sp.import === "scan" ? sp.import : null;
 
@@ -72,7 +96,7 @@ export default async function AreasPage({ searchParams }: { searchParams: Promis
           </>
         ) : null}
       />
-      <MapControls state={state} statusCounts={tree.statusCounts} areaCount={areas.length} />
+      <MapControls state={state} statusCounts={tree.statusCounts} areaCount={areas.length} fields={filterFields} arrHidden={arrHidden} />
       {unplaced > 0 && (
         <div className={s.unplaced}>
           <span className="text-sm">{unplaced} open request{unplaced === 1 ? " isn't" : "s aren't"} on the map.</span>
@@ -82,7 +106,7 @@ export default async function AreasPage({ searchParams }: { searchParams: Promis
       )}
       <div className={picked ? s.withDetail : undefined}>
         <div className={s.stage} key={view} data-view={view}>{themes.length ? <FlipStage>{body}</FlipStage> : <p className="muted">No requests on the map match these filters.</p>}</div>
-        {picked && <DetailReveal id={picked.name}><AreaDetail area={picked} close={mapHref({ ...state, area: null })} filtered={narrowed} /></DetailReveal>}
+        {picked && <DetailReveal id={picked.name}><AreaDetail area={picked} close={mapHref({ ...state, area: null })} filtered={narrowed} owners={canEdit ? members : undefined} /></DetailReveal>}
       </div>
     </>
   );

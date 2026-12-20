@@ -295,6 +295,69 @@
       "when": 1797713833826,
       "tag": "0041_insights",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1797745656309,
+      "tag": "0042_custom_fields",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1797746890127,
+      "tag": "0043_audit_events",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1797747438847,
+      "tag": "0044_custom_roles",
+      "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1797748482095,
+      "tag": "0045_api_key_scopes",
+      "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1797773981418,
+      "tag": "0046_oauth_apps",
+      "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1797774374692,
+      "tag": "0047_area_owners",
+      "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1797775703558,
+      "tag": "0048_privacy_controls",
+      "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1797775797467,
+      "tag": "0049_sso_scim",
+      "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1797776313875,
+      "tag": "0050_ticket_links",
+      "breakpoints": true
     }
   ]
 }

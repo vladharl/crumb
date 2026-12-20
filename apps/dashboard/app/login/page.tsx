@@ -11,6 +11,7 @@ export const metadata = { title: "Sign in" };
 
 type SearchParams = {
   e?: string;
+  sso_error?: string;
   next?: string;
 };
 
@@ -18,6 +19,17 @@ const ERROR_COPY: Record<string, string> = {
   expired: "That link has expired. Request a fresh one below.",
   consumed: "That link was already used. Request a new one if you need it.",
   not_found: "We couldn't find that link. Request a new one below.",
+};
+
+// Single sign-on refusals (from the ee SSO routes).
+const SSO_ERROR_COPY: Record<string, string> = {
+  not_configured: "Single sign-on isn't set up for this workspace.",
+  idp_unreachable: "We couldn't reach your identity provider. Try again in a minute.",
+  invalid_response: "Your identity provider's answer didn't check out. Ask your admin to check the SSO settings.",
+  email_missing: "Your identity provider didn't send an email address.",
+  domain_not_verified: "Your email domain isn't verified for this workspace.",
+  not_provisioned: "You don't have access to this workspace yet. Ask your admin.",
+  deactivated: "Your access to this workspace was turned off.",
 };
 
 export default async function LoginPage({ searchParams }: { searchParams: SearchParams }) {
@@ -30,7 +42,8 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
   // there is one, /onboard sends people straight back here.
   const fresh = !cloud && (await db.select({ id: workspaces.id }).from(workspaces).limit(1)).length === 0;
   const errorCode = searchParams.e;
-  const error = errorCode ? (ERROR_COPY[errorCode] ?? null) : null;
+  const error = (errorCode ? ERROR_COPY[errorCode] : undefined)
+    ?? (searchParams.sso_error ? (SSO_ERROR_COPY[searchParams.sso_error] ?? "Single sign-on didn't work. Try again.") : null);
 
   return (
     <main style={{

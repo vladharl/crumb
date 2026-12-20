@@ -45,7 +45,9 @@ export function LoginForm({ next, stdoutHint }: { next: string | null; stdoutHin
         setState({ kind: "idle" }); // clears aria-invalid, so a repeat error shakes again
         startTransition(async () => {
           const res = await requestMagicLink(form);
-          if (res.ok) setState({ kind: "sent", email });
+          // A company domain with single sign-on goes to its identity provider.
+          if (res.ok && res.sso) window.location.assign(res.sso);
+          else if (res.ok) setState({ kind: "sent", email });
           else setState({ kind: "error", message: res.error });
         });
       }}

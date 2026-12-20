@@ -68,6 +68,8 @@ export async function disconnectLinear(): Promise<{ ok: true } | { ok: false; er
     .update(workspaces)
     .set({
       linearAccessToken: null,
+      linearRefreshToken: null,
+      linearTokenExpiresAt: null,
       linearTeamId:      null,
       linearTeamName:    null,
       linearOrganizationId: null,

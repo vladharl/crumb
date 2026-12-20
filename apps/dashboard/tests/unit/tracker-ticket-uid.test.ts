@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createHmac, randomInt, randomUUID } from "node:crypto";
 import { eq, inArray, sql } from "drizzle-orm";
+import { mirrorTickets } from "./shims/item-tickets";
 import { db, accounts, accountUsers, items, workspaces } from "@crumb/db";
 import { POST as linearWebhook } from "@/app/api/integrations/linear/webhook/route";
 import { POST as jiraWebhook } from "@/app/api/integrations/jira/webhook/route";
@@ -52,6 +53,7 @@ async function workspace(cols: Partial<typeof workspaces.$inferInsert>) {
       externalProvider: provider, externalTicketId: key, externalTicketUid: uid, externalTicketUrl: url,
       externalStatus: "untouched",
     }).returning({ id: items.id });
+    await mirrorTickets(item.id);
     return item.id;
   };
   return { ws, link };

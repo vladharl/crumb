@@ -1,3 +1,4 @@
+import { auditAs } from "./audit-server";
 import "server-only";
 import { cache } from "react";
 import { cookies, headers } from "next/headers";
@@ -14,6 +15,7 @@ import {
 } from "@crumb/db";
 import { sendMagicLink } from "./email";
 import { isDemo } from "./demo";
+import { ssoRouteFor } from "./sso-gate";
 
 export const SESSION_COOKIE = "crumb_session";
 const SESSION_TTL_DAYS = 7;
@@ -56,6 +58,8 @@ export const getSession = cache(async function getSession(): Promise<Session | n
     .where(and(
       eq(sessions.tokenHash, tokenHash),
       gt(sessions.expiresAt, new Date()),
+      // Turned off by the identity provider (SCIM): no session works.
+      isNull(workspaceUsers.deactivatedAt),
     ))
     .limit(1);
 
@@ -105,7 +109,12 @@ export async function issueMagicLink(
     .limit(1);
 
   // No-account-found: still return "delivered" so we don't leak existence.
-  if (!user) return { delivered: true };
+  // The same for someone the identity provider turned off, and for a
+  // non-admin whose workspace requires SSO (admins keep the magic link, so a
+  // broken identity provider can't lock the workspace out).
+  if (!user || user.deactivatedAt) return { delivered: true };
+  const sso = await ssoRouteFor(user.email);
+  if (sso?.enforced && sso.workspaceId === user.workspaceId && user.role !== "admin") return { delivered: true };
 
   const [ws] = await db
     .select({ name: workspaces.name })
@@ -181,6 +190,7 @@ export async function consumeMagicToken(token: string): Promise<ConsumeResult> {
     tokenHash,
     expiresAt,
   });
+  await auditSession(row.workspaceId, row.workspaceUserId, "auth.signed_in", { method: "email_link" });
 
   return { ok: true, cookieValue, expiresAt };
 }
@@ -206,11 +216,20 @@ export async function createSession(
 export async function destroySession(): Promise<void> {
   const cookie = cookies().get(SESSION_COOKIE)?.value;
   if (cookie) {
-    await db.delete(sessions).where(eq(sessions.tokenHash, hashCookie(cookie)));
+    const gone = await db.delete(sessions).where(eq(sessions.tokenHash, hashCookie(cookie)))
+      .returning({ workspaceId: sessions.workspaceId, workspaceUserId: sessions.workspaceUserId });
+    if (gone[0]) await auditSession(gone[0].workspaceId, gone[0].workspaceUserId, "auth.signed_out");
   }
 }
 
 // Best-effort cleanup hook callers can fire-and-forget.
 export async function pruneExpiredSessions(): Promise<void> {
   await db.delete(sessions).where(lt(sessions.expiresAt, new Date()));
+}
+
+// Sign-in and sign-out go to the security log as the person they belong to.
+async function auditSession(workspaceId: string, workspaceUserId: string, action: "auth.signed_in" | "auth.signed_out", meta?: Record<string, unknown>) {
+  const [u] = await db.select({ id: workspaceUsers.id, name: workspaceUsers.name, email: workspaceUsers.email })
+    .from(workspaceUsers).where(eq(workspaceUsers.id, workspaceUserId)).limit(1);
+  if (u) await auditAs(workspaceId, u, { action, ...(meta ? { meta } : {}) });
 }

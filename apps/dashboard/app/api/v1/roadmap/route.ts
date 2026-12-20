@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
-import { and, eq } from "drizzle-orm";
-import { db, initiatives, roadmapFollows } from "@crumb/db";
+import { and, count, eq } from "drizzle-orm";
+import { accounts, db, initiatives, roadmapFollows } from "@crumb/db";
+import { emitEvent } from "@/lib/webhooks";
 import { cors, fail, preflight, resolveCustomer } from "@/lib/public-api";
 import { callerIpFromRequest, checkRateLimitAsync, tooManyRequests } from "@/lib/rate-limit";
 import { listPublicRoadmap, onPublicRoadmapSql, type RoadmapLane } from "@/lib/roadmap";
@@ -78,7 +79,7 @@ export async function POST(req: Request) {
 
   // The initiative must belong to this workspace and be on its public roadmap.
   const [init] = await db
-    .select({ id: initiatives.id })
+    .select({ id: initiatives.id, shortId: initiatives.shortId, name: initiatives.name })
     .from(initiatives)
     .where(and(
       eq(initiatives.id, body.initiative_id),
@@ -88,15 +89,35 @@ export async function POST(req: Request) {
     .limit(1);
   if (!init) return fail(404, "initiative_not_found");
 
-  if (body.follow) {
-    await db
+  // Only a real change is a vote event: following twice, or unfollowing
+  // something not followed, writes nothing and sends nothing.
+  const changed = body.follow
+    ? await db
       .insert(roadmapFollows)
       .values({ workspaceId: r.ctx.workspace.id, initiativeId: init.id, accountUserId: r.ctx.user.id })
-      .onConflictDoNothing();
-  } else {
-    await db
+      .onConflictDoNothing()
+      .returning({ id: roadmapFollows.id })
+    : await db
       .delete(roadmapFollows)
-      .where(and(eq(roadmapFollows.initiativeId, init.id), eq(roadmapFollows.accountUserId, r.ctx.user.id)));
+      .where(and(eq(roadmapFollows.initiativeId, init.id), eq(roadmapFollows.accountUserId, r.ctx.user.id)))
+      .returning({ id: roadmapFollows.id });
+
+  if (changed.length) {
+    const ws = r.ctx.workspace;
+    const user = r.ctx.user;
+    void (async () => {
+      const [[votes], [acct]] = await Promise.all([
+        db.select({ n: count() }).from(roadmapFollows).where(eq(roadmapFollows.initiativeId, init.id)),
+        db.select({ name: accounts.name }).from(accounts).where(eq(accounts.id, user.accountId)).limit(1),
+      ]);
+      await emitEvent(ws.id, {
+        type: "initiative.voted",
+        workspace: ws.slug,
+        initiative: { short_id: init.shortId, name: init.name },
+        vote: { voted: body.follow!, email: user.email, account: acct?.name ?? "", votes: votes?.n ?? 0 },
+        at: new Date().toISOString(),
+      });
+    })().catch(() => {});
   }
 
   return cors(NextResponse.json({ ok: true, following: body.follow }));

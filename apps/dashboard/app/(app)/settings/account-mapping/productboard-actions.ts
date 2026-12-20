@@ -7,6 +7,8 @@ import { requireSession } from "@/lib/auth";
 import { createItem, SubmitterBlockedError } from "@/lib/items/create";
 import { fetchProductboard, planImport, ProductboardAuthError, type ImportPlan } from "@/lib/import/productboard";
 import { log } from "@/lib/log";
+import { can } from "@/lib/permissions";
+import { permsFor } from "@/lib/permissions-db";
 
 // Import from Productboard (Settings, Accounts, Import from Productboard). The
 // token is used for this call only and never stored. Preview runs the whole
@@ -37,6 +39,7 @@ async function load(token: string): Promise<{ plan: ImportPlan } | { error: stri
 async function gate() {
   const { workspace, user } = await requireSession();
   if (user.role !== "admin" && user.role !== "pm") return null;
+  if (!can(await permsFor(user), "accounts.import")) return null;
   return workspace;
 }
 
@@ -50,7 +53,7 @@ async function alreadyImported(workspaceId: string, urls: string[]): Promise<Set
 
 export async function previewProductboard(token: string): Promise<PreviewResult> {
   const ws = await gate();
-  if (!ws) return { ok: false, error: "Only admins and PMs can import requests." };
+  if (!ws) return { ok: false, error: "Your role cannot import from Productboard." };
   const r = await load(token);
   if ("error" in r) return { ok: false, error: r.error };
   const { plan } = r;
@@ -74,7 +77,7 @@ const initials = (s: string) => (s.split(/\s+|@/).filter(Boolean).slice(0, 2).ma
 
 export async function importProductboard(token: string): Promise<ImportResult> {
   const ws = await gate();
-  if (!ws) return { ok: false, error: "Only admins and PMs can import requests." };
+  if (!ws) return { ok: false, error: "Your role cannot import from Productboard." };
   const r = await load(token);
   if ("error" in r) return { ok: false, error: r.error };
   const { plan } = r;

@@ -14,7 +14,8 @@ import {
 // date range on when a request came in; snapshot metrics (open loops, aging)
 // are always "now" and use the filters alone.
 
-export type Ctx = { ws: string; s: Scope; me: string; now: Date };
+/** hideArr: the viewer may not see ARR, so cards get masked amounts (lib/arr-mask). */
+export type Ctx = { ws: string; s: Scope; me: string; now: Date; hideArr?: boolean };
 
 export function withScope(ctx: Ctx, patch: ScopePatch): Ctx {
   return { ...ctx, s: { ...ctx.s, ...patch, range: patch.range ?? ctx.s.range } };
@@ -595,7 +596,7 @@ export async function hasAnyFeedback(ws: string): Promise<boolean> {
 
 /** The choices the filter menus offer. */
 export async function loadFilterOptions(ws: string) {
-  const [accounts, tags, members, inis, areas, sources] = await Promise.all([
+  const [accounts, tags, members, inis, areas, sources, fields] = await Promise.all([
     rows<{ id: string; name: string; arr: unknown }>(sql`select id, name, arr_cents as arr from accounts where workspace_id = ${ws}::uuid order by arr_cents desc, name limit 500`),
     rows<{ id: string; name: string }>(sql`select id, name from tags where workspace_id = ${ws}::uuid order by name`),
     rows<{ id: string; name: string }>(sql`select id, name from workspace_users where workspace_id = ${ws}::uuid order by name`),
@@ -605,10 +606,14 @@ export async function loadFilterOptions(ws: string) {
       from product_areas p left join product_areas t on t.id = p.parent_id where p.workspace_id = ${ws}::uuid
       order by coalesce(t.position, p.position), coalesce(t.name, p.name), p.parent_id nulls first, p.position, p.name`),
     rows<{ k: string }>(sql`select distinct coalesce(source, 'native') as k from items where workspace_id = ${ws}::uuid order by 1`),
+    rows<{ id: string; label: string; options: string[] }>(sql`
+      select id, label, options from custom_fields
+      where workspace_id = ${ws}::uuid and type in ('select', 'multi_select')
+      order by case entity when 'account' then 0 else 1 end, position, created_at`),
   ]);
   return {
     accounts: accounts.map(a => ({ id: a.id, name: a.name, arr: num(a.arr) })),
-    tags, members, initiatives: inis, areas, sources: sources.map(s => s.k),
+    tags, members, initiatives: inis, areas, sources: sources.map(s => s.k), fields,
   };
 }
 

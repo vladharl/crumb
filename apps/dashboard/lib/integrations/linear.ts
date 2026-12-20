@@ -1,5 +1,8 @@
 import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { eq } from "drizzle-orm";
+import { db, workspaces } from "@crumb/db";
+import { open, seal } from "@/lib/crypto-at-rest";
 import { signState } from "./state";
 import { IntegrationAuthError } from "./revoke";
 
@@ -66,14 +69,56 @@ type TokenResponse = {
   token_type: "Bearer";
   // Seconds: 24 hours, since Linear moved every OAuth app to refresh tokens
   // on 2026-04-01.
-  // ponytail: no refresh-token support yet. The refresh_token Linear returns
-  // isn't stored, so a day after connecting, the calls that use the access
-  // token (ticket create, team list, AI context) fail as revoked until an admin
-  // reconnects. Storing and using it is a separate follow-up (it needs a
-  // column). Status sync never uses the token (see the webhook).
+  // The callback stores refresh_token and liveToken() below refreshes a token
+  // within a minute of expiry, so outbound calls keep working.
   expires_in: number;
+  refresh_token?: string;
   scope: string;
 };
+
+// Refresh an expired access token. Linear rotates the refresh token on use,
+// so both are written back. A rejected refresh is a revoked install.
+export async function refreshAccessToken(refreshToken: string): Promise<TokenResponse> {
+  const clientId = LINEAR_CLIENT_ID();
+  const clientSecret = LINEAR_CLIENT_SECRET();
+  if (!clientId || !clientSecret) throw new Error("LINEAR creds not configured");
+  const resp = await fetch(TOKEN_URL, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "refresh_token",
+      refresh_token: refreshToken,
+      client_id: clientId,
+      client_secret: clientSecret,
+    }).toString(),
+  });
+  if (resp.status === 400 || resp.status === 401) throw new IntegrationAuthError("linear", "refresh_rejected");
+  if (!resp.ok) throw new Error(`linear_token_refresh_failed: ${resp.status}`);
+  return (await resp.json()) as TokenResponse;
+}
+
+type LinearTokens = {
+  id: string;
+  linearAccessToken: string | null;
+  linearRefreshToken?: string | null;
+  linearTokenExpiresAt?: Date | null;
+};
+
+// A usable access token for this workspace: the stored one while it has more
+// than a minute left (or no expiry is known: an install from before refresh
+// tokens were stored), else a refreshed one, written back sealed.
+export async function liveToken(ws: LinearTokens): Promise<string | null> {
+  if (!ws.linearAccessToken) return null;
+  const exp = ws.linearTokenExpiresAt?.getTime();
+  if (!ws.linearRefreshToken || exp === undefined || exp - Date.now() > 60_000) return open(ws.linearAccessToken);
+  const t = await refreshAccessToken(open(ws.linearRefreshToken));
+  await db.update(workspaces).set({
+    linearAccessToken: seal(t.access_token),
+    linearRefreshToken: t.refresh_token ? seal(t.refresh_token) : ws.linearRefreshToken,
+    linearTokenExpiresAt: new Date(Date.now() + t.expires_in * 1000),
+  }).where(eq(workspaces.id, ws.id));
+  return t.access_token;
+}
 
 export async function exchangeCode(code: string, redirectUrl: string): Promise<TokenResponse> {
   const clientId = LINEAR_CLIENT_ID();
@@ -255,4 +300,117 @@ export async function listRecentIssues(
     title: i.title,
     stateName: i.state?.name ?? "—",
   }));
+}
+
+// ─── two-way sync ────────────────────────────────────────────
+
+export type LinearState = { id: string; name: string; type: string; position: number };
+
+// A team's workflow states, in board order. `type` is Linear's category:
+// triage | backlog | unstarted | started | completed | canceled.
+export async function listStates(token: string, teamId: string): Promise<LinearState[]> {
+  type R = { team: { states: { nodes: LinearState[] } } | null };
+  const data = await gql<R>(
+    token,
+    `query States($teamId: String!) { team(id: $teamId) { states(first: 100) { nodes { id name type position } } } }`,
+    { teamId },
+  );
+  return (data.team?.states.nodes ?? []).sort((a, b) => a.position - b.position);
+}
+
+// Linear's state type as Crumb's todo | doing | done (canceled counts as done:
+// engineering won't do more).
+export function stateCategory(type: string | null | undefined): "todo" | "doing" | "done" | null {
+  if (!type) return null;
+  if (type === "completed" || type === "canceled") return "done";
+  if (type === "started") return "doing";
+  return "todo";
+}
+
+export type LinearIssueDetail = LinearIssueRef & {
+  stateType: string | null;
+  teamId: string | null;
+  project: string | null;
+  release: string | null;
+};
+
+// One issue by UUID or identifier (Linear's issue(id:) takes either), with
+// what the Engineering tile shows: project and the cycle or milestone.
+export async function fetchIssueDetail(token: string, idOrKey: string): Promise<LinearIssueDetail | null> {
+  type R = {
+    issue: {
+      id: string; identifier: string; url: string; title: string;
+      state: { name: string; type: string } | null;
+      team: { id: string } | null;
+      project: { name: string } | null;
+      projectMilestone: { name: string } | null;
+      cycle: { name: string | null; number: number } | null;
+    } | null;
+  };
+  const data = await gql<R>(
+    token,
+    `query Issue($id: String!) { issue(id: $id) {
+      id identifier url title state { name type } team { id }
+      project { name } projectMilestone { name } cycle { name number }
+    } }`,
+    { id: idOrKey },
+  ).catch(e => {
+    if (e instanceof IntegrationAuthError) throw e;
+    return { issue: null } as R; // not found comes back as a GraphQL error
+  });
+  const i = data.issue;
+  if (!i) return null;
+  return {
+    id: i.id,
+    identifier: i.identifier,
+    url: i.url,
+    title: i.title,
+    stateName: i.state?.name ?? "Backlog",
+    stateType: i.state?.type ?? null,
+    teamId: i.team?.id ?? null,
+    project: i.project?.name ?? null,
+    release: releaseName(i.projectMilestone, i.cycle),
+  };
+}
+
+// The milestone wins over the cycle: it names what ships, a cycle only when.
+export function releaseName(
+  milestone: { name: string } | null | undefined,
+  cycle: { name?: string | null; number: number } | null | undefined,
+): string | null {
+  if (milestone?.name) return milestone.name;
+  if (cycle) return cycle.name || `Cycle ${cycle.number}`;
+  return null;
+}
+
+export async function moveIssue(token: string, issueId: string, stateId: string): Promise<void> {
+  type R = { issueUpdate: { success: boolean } };
+  const data = await gql<R>(
+    token,
+    `mutation Move($id: String!, $stateId: String!) { issueUpdate(id: $id, input: { stateId: $stateId }) { success } }`,
+    { id: issueId, stateId },
+  );
+  if (!data.issueUpdate.success) throw new Error("linear_issue_update_failed");
+}
+
+// The evidence comment: create once, then edit in place.
+export async function upsertComment(token: string, issueId: string, commentId: string | null, body: string): Promise<string> {
+  if (commentId) {
+    type U = { commentUpdate: { success: boolean; comment: { id: string } } };
+    const ok = await gql<U>(
+      token,
+      `mutation C($id: String!, $body: String!) { commentUpdate(id: $id, input: { body: $body }) { success comment { id } } }`,
+      { id: commentId, body },
+    ).catch(e => { if (e instanceof IntegrationAuthError) throw e; return null; });
+    if (ok?.commentUpdate.success) return ok.commentUpdate.comment.id;
+    // Deleted in Linear: post a new one.
+  }
+  type R = { commentCreate: { success: boolean; comment: { id: string } } };
+  const data = await gql<R>(
+    token,
+    `mutation C($issueId: String!, $body: String!) { commentCreate(input: { issueId: $issueId, body: $body }) { success comment { id } } }`,
+    { issueId, body },
+  );
+  if (!data.commentCreate.success) throw new Error("linear_comment_failed");
+  return data.commentCreate.comment.id;
 }

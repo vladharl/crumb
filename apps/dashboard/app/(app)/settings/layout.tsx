@@ -19,6 +19,8 @@ const HEADS: Record<string, { title: string }> = {
   "/settings/api-keys":        { title: "API keys" },
   "/settings/team":            { title: "Team & roles" },
   "/settings/account-mapping": { title: "Account mapping" },
+  "/settings/privacy":         { title: "Privacy and AI" },
+  "/settings/sso":             { title: "SSO and SCIM" },
   "/settings/audit":           { title: "Audit log" },
   "/settings/billing":         { title: "Billing" },
   "/settings/notifications":   { title: "Notifications" },

@@ -9,6 +9,8 @@ import { EVENT_TYPES, isEventType, type EventType } from "./event-catalog";
 import { LOOP_CLOSED_STATUSES, ticketDone } from "./loop";
 import { notifyEngDone } from "./vendor-notify";
 import { log } from "./log";
+import type { auditJson } from "./audit";
+type AuditJson = ReturnType<typeof auditJson>;
 
 // Re-export the client-safe catalog so server callers can keep importing it
 // from here (the historical home).
@@ -138,13 +140,36 @@ export type CrumbEvent =
       initiative: { short_id: string; name: string; status: string; roadmap_column: string | null };
       changes: string[];
     })
+  // A customer voted for a public initiative from the widget (followed it), or
+  // took the vote back. voted is false for a removed vote.
+  | (CrumbEventBase & {
+      type: "initiative.voted";
+      initiative: { short_id: string; name: string };
+      vote: { voted: boolean; email: string; account: string; votes: number };
+    })
+  // An initiative moved into Shipped (once per move, not on every save).
+  | (CrumbEventBase & {
+      type: "initiative.shipped";
+      initiative: { short_id: string; name: string; roadmap_column: string | null };
+      requests: number;
+      accounts: number;
+    })
+  // A changelog entry was published. initiative is set when the entry
+  // announces one.
+  | (CrumbEventBase & {
+      type: "changelog.published";
+      entry: { id: string; title: string; is_public: boolean };
+      initiative: { short_id: string; name: string } | null;
+    })
   // A new inbound capture (email, Slack, extension, connector) is waiting for
   // triage. Only pending captures send it (lib/captures), so status is always
   // "pending"; one Autopilot lands already accepted or dismissed doesn't.
   | (CrumbEventBase & {
       type: "capture.created";
       capture: { id: string; source: string; subject: string | null; status: string };
-    });
+    })
+  // One row of the security log (lib/audit.ts auditJson), for a SIEM.
+  | (CrumbEventBase & { type: "audit.event"; audit: AuditJson });
 
 // Compile-time guard: the runtime EVENT_TYPES catalog and the CrumbEvent union
 // must name exactly the same set of types. If they drift, this stops building.
@@ -338,86 +363,7 @@ export async function sendTestEvent(
 }
 
 // ─── tracker status sync ─────────────────────────────────────
-// The linked items a tracker event is about: those holding the ticket's
-// stable id, plus rows linked before ids were stored (no uid yet) that match
-// `legacy`, the route's old key (or URL) match. A key never matches a row
-// that has an id, so a key that moved on can't pull in the wrong item.
-export function byTicket(uid: string | null | undefined, legacy: SQL): SQL {
-  return uid
-    ? or(eq(items.externalTicketUid, uid), and(isNull(items.externalTicketUid), legacy))!
-    : legacy;
-}
-
-// The Linear/Jira/GitHub status webhooks: set external_status on the items
-// `where` matches (the route's tenant scoping) and emit
-// item.external_status_changed for each one whose status actually moved. When
-// it moved to a done state on a loop that's still open, the team hears it
-// (notifyEngDone): engineering finished, so someone should tell the customer.
-// `ticket` is the ticket as the tracker describes it now. Its uid fills in
-// rows linked before ids were stored; its key and URL replace the stored ones,
-// which a move or rename changes (an https URL only: the thread links to it).
-// ponytail: read-then-update, so two near-simultaneous deliveries for one
-// ticket can report a stale from_status. Fine for a notification.
-export async function syncExternalStatus(
-  where: SQL | undefined,
-  toStatus: string | null,
-  ticket?: { uid?: string | null; key: string; url?: string | null },
-): Promise<void> {
-  const linked = await db
-    .select({
-      id: items.id,
-      status: items.status,
-      workspaceId: items.workspaceId,
-      slug: workspaces.slug,
-      shortId: items.shortId,
-      title: items.title,
-      type: items.type,
-      provider: items.externalProvider,
-      ticketId: items.externalTicketId,
-      ticketUrl: items.externalTicketUrl,
-      fromStatus: items.externalStatus,
-    })
-    .from(items)
-    .innerJoin(workspaces, eq(workspaces.id, items.workspaceId))
-    .where(where);
-  if (linked.length === 0) return;
-
-  const url = ticket?.url && URL.canParse(ticket.url) && new URL(ticket.url).protocol === "https:" ? ticket.url : null;
-  await db
-    .update(items)
-    .set({
-      externalStatus: toStatus,
-      // When the tracker's status last moved, not when it last wrote: Linear
-      // and GitHub send every label or description edit too, and "Eng done,
-      // not told" (engDoneUntold) reads this as when it went done.
-      externalSyncedAt: sql`CASE WHEN ${items.externalStatus} IS DISTINCT FROM ${toStatus}::text THEN now() ELSE ${items.externalSyncedAt} END`,
-      updatedAt: new Date(),
-      ...(ticket ? { externalTicketId: ticket.key } : {}),
-      ...(ticket?.uid ? { externalTicketUid: ticket.uid } : {}),
-      ...(url ? { externalTicketUrl: url } : {}),
-    })
-    .where(where);
-
-  const at = new Date().toISOString();
-  const engDone: string[] = [];
-  for (const r of linked) {
-    if (r.fromStatus === toStatus) continue;
-    void emitEvent(r.workspaceId, {
-      type: "item.external_status_changed",
-      workspace: r.slug,
-      item: { short_id: r.shortId, title: r.title, type: r.type },
-      ticket: { provider: r.provider ?? "", id: ticket?.key ?? r.ticketId ?? "", url: url ?? r.ticketUrl },
-      from_status: r.fromStatus,
-      to_status: toStatus,
-      at,
-    });
-    // Reaching done, not moving between done states (Jira's Resolved to Closed).
-    if (ticketDone(r.provider, toStatus) && !ticketDone(r.provider, r.fromStatus) && !LOOP_CLOSED_STATUSES.has(r.status)) {
-      engDone.push(r.id);
-    }
-  }
-  if (engDone.length) void notifyEngDone({ itemIds: engDone });
-}
+// Moved to lib/item-tickets.ts (many tickets per item).
 
 // ─── docs ────────────────────────────────────────────────────
 // What each event means plus a sample payload: rendered on the settings page
@@ -485,12 +431,49 @@ export const EVENT_DOCS: { [K in EventType]: { when: string; sample: Extract<Cru
       changes: ["roadmap_column"], at: AT,
     },
   },
+  "initiative.voted": {
+    when: "A customer voted for a public roadmap initiative from the widget, or took the vote back (voted false). votes is the count after the change.",
+    sample: {
+      type: "initiative.voted", workspace: "acme",
+      initiative: { short_id: "IN-7", name: "Faster exports" },
+      vote: { voted: true, email: "sam@globex.com", account: "Globex", votes: 12 }, at: AT,
+    },
+  },
+  "initiative.shipped": {
+    when: "An initiative moved to Shipped. requests and accounts count the requests linked to it and the accounts behind them.",
+    sample: {
+      type: "initiative.shipped", workspace: "acme",
+      initiative: { short_id: "IN-7", name: "Faster exports", roadmap_column: "now" },
+      requests: 9, accounts: 6, at: AT,
+    },
+  },
+  "changelog.published": {
+    when: "A changelog entry was published. initiative is set when the entry announces a shipped initiative.",
+    sample: {
+      type: "changelog.published", workspace: "acme",
+      entry: { id: "3c9e1a47-6b2d-4f80-9e15-7a4d2c8b0f63", title: "Exports are 10x faster", is_public: true },
+      initiative: { short_id: "IN-7", name: "Faster exports" }, at: AT,
+    },
+  },
   "capture.created": {
     when: "Feedback was captured from email, Slack, the browser extension or a connector, ready for triage.",
     sample: {
       type: "capture.created", workspace: "acme",
       capture: { id: "9a3e5c71-2b84-4d6f-8e10-6c4b2a9d7f58", source: "email", subject: "Exports keep failing", status: "pending" },
       at: AT,
+    },
+  },
+  "audit.event": {
+    when: "Someone signed in, changed a role, made or revoked an API key, or took another action the security log records. Point a SIEM here.",
+    sample: {
+      type: "audit.event", workspace: "acme", at: AT,
+      audit: {
+        id: "5d1c7e2a-9b40-4f8e-a3c6-1e7b2d9f4a60", seq: 42, at: AT, action: "member.role_changed",
+        actor: { type: "user", id: "0b6f3d2e-1c48-4a7e-9f25-3e8d1a7c6b90", label: "Lina Ruiz <lina@acme.com>" },
+        target: { type: "member", id: "7e2a9c41-5d3b-4f80-b6e1-2c9d8a4f7b13", label: "Sam Lee" },
+        meta: { from: "viewer", to: "pm" }, ip: "203.0.113.7", user_agent: "Mozilla/5.0",
+        prev_hash: "9f2c…", hash: "4b7e…",
+      },
     },
   },
 };

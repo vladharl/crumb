@@ -8,7 +8,7 @@ import { useConfirm } from "@/components/confirm";
 import { useToast } from "@/components/toast";
 import { errorMessage } from "@/lib/action-error";
 import { gmailTime } from "@/lib/timefmt";
-import { externalStatusSetup, unlinkExternalTicket } from "./actions";
+import { externalStatusSetup, linkExistingTicket, unlinkExternalTicket } from "./actions";
 import { demoTicketApi } from "./demo-tickets";
 import { ExternalTicketModal } from "./ExternalTicketModal";
 
@@ -50,7 +50,21 @@ export type ExternalTicketTileProps = {
     externalTicketUrl: string | null;
     externalStatus: string | null;
     externalSyncedAt: string | null;
+    tickets: TicketView[];
   };
+};
+
+/** One linked ticket, as the thread page loads it from item_tickets. */
+export type TicketView = {
+  id: string;
+  provider: "linear" | "jira" | "github";
+  key: string;
+  url: string | null;
+  status: string | null;
+  done: boolean;
+  project: string | null;
+  release: string | null;
+  syncedAt: string | null;
 };
 
 const PROVIDER_LABEL: Record<"linear" | "jira" | "github", string> = {
@@ -78,11 +92,12 @@ function syncFix(provider: "linear" | "jira" | "github", cloud: boolean, isAdmin
 export function ExternalTicketTile({
   itemShortId, itemTitle, itemBody, aiAvailable, aiUpgrade, focusLinkRef, isAdmin = false, workspace, item: savedItem, demo = false,
 }: ExternalTicketTileProps & { demo?: boolean }) {
-  // The public demo links a created ticket in this page only (demo-tickets).
-  const [demoTicket, setDemoTicket] = useState<{ provider: "linear" | "jira" | "github"; id: string } | null>(null);
-  const item = demoTicket
-    ? { ...savedItem, externalProvider: demoTicket.provider, externalTicketId: demoTicket.id, externalTicketUrl: null, externalStatus: "To do", externalSyncedAt: null }
-    : savedItem;
+  // The public demo links created tickets in this page only (demo-tickets).
+  const [demoTickets, setDemoTickets] = useState<TicketView[]>([]);
+  const tickets = demo ? [...savedItem.tickets, ...demoTickets] : savedItem.tickets;
+  // The modal stays one "create" form whether this is the first ticket or a
+  // later one; linking an existing ticket is an inline field instead.
+  const [linking, setLinking] = useState(false);
   const router = useRouter();
   const confirm = useConfirm();
   const toast = useToast();
@@ -95,10 +110,11 @@ export function ExternalTicketTile({
   const jiraReady = !!workspace.jiraInstalledAt;
   const githubReady = !!workspace.githubInstalledAt;
   const anyConnected = linearReady || jiraReady || githubReady;
-  const linked = !!(item.externalProvider && item.externalTicketId);
+  const linked = tickets.length > 0;
 
-  // Whether the linked ticket's tracker can push status updates here.
-  const linkedProvider = linked ? item.externalProvider : null;
+  // Whether the linked tickets' tracker can push status updates here (the
+  // first ticket's; mixing trackers on one item is rare).
+  const linkedProvider = linked ? tickets[0]!.provider : null;
   const [sync, setSync] = useState<{ setUp: boolean; cloud: boolean } | null>(null);
   useEffect(() => {
     setSync(null);
@@ -119,20 +135,63 @@ export function ExternalTicketTile({
   const defaultProvider: "linear" | "jira" | "github" =
     linearReady ? "linear" : jiraReady ? "jira" : "github";
 
-  // ── State (c): ticket linked ──────────────────────────────
-  if (linked) {
-    const providerLabel = PROVIDER_LABEL[item.externalProvider!];
+  const modal = modalOpen !== null && (
+    <ExternalTicketModal
+      open={modalOpen}
+      itemShortId={itemShortId}
+      connectedProviders={connectedProviders}
+      defaultProvider={defaultProvider}
+      initialTitle={itemTitle}
+      initialBody={itemBody}
+      aiAvailable={aiAvailable}
+      aiUpgrade={aiUpgrade}
+      onCreated={(t) => {
+        if (focusLinkRef) focusLinkRef.current = true;
+        if (demo) setDemoTickets(ts => [...ts, demoView(t.provider, t.externalTicketId)]);
+        setModalOpen(null);
+      }}
+      api={demo ? demoTicketApi({ shortId: itemShortId, title: itemTitle, body: itemBody }) : undefined}
+      onClose={() => setModalOpen(false)}
+    />
+  );
 
-    async function onUnlink() {
+  const linkField = linking && (
+    <LinkExistingField
+      demo={demo}
+      onCancel={() => setLinking(false)}
+      onLink={async (ref) => {
+        if (demo) {
+          const key = ref.trim().split("/").filter(Boolean).pop()?.toUpperCase() || "ENG-1";
+          setDemoTickets(ts => [...ts, demoView(defaultProvider, key)]);
+          setLinking(false);
+          return null;
+        }
+        const r = await linkExistingTicket(itemShortId, ref);
+        if (!r.ok) return errorMessage(r.error);
+        setLinking(false);
+        router.refresh();
+        return null;
+      }}
+    />
+  );
+
+  // ── State (c): tickets linked ─────────────────────────────
+  if (linked) {
+    async function onUnlink(t: TicketView) {
+      const providerLabel = PROVIDER_LABEL[t.provider];
       if (!(await confirm({
-        title: `Unlink ${item.externalTicketId}?`,
+        title: `Unlink ${t.key}?`,
         body: `The ticket in ${providerLabel} stays; only the link from this Crumb request is removed.`,
         confirmLabel: "Unlink",
         destructive: true,
       }))) return;
-      if (demo) { setDemoTicket(null); return; }
+      if (demo && !savedItem.tickets.some(s => s.id === t.id)) {
+        setDemoTickets(ts => ts.filter(x => x.id !== t.id));
+        return;
+      }
+      if (demo) return;
       startTransition(async () => {
-        const r = await unlinkExternalTicket(itemShortId);
+        const r = await unlinkExternalTicket(itemShortId, t.id);
         if (r.ok) router.refresh();
         else toast.show({ message: errorMessage(r.error), tone: "error" });
       });
@@ -146,45 +205,82 @@ export function ExternalTicketTile({
       el.focus();
     };
 
+    const doneCount = tickets.filter(t => t.done).length;
+    const head = tickets.length > 1
+      ? <Pill solid={doneCount === tickets.length}>{doneCount} of {tickets.length} done</Pill>
+      : tickets[0]!.status ? <Pill solid>{tickets[0]!.status}</Pill> : null;
+    const providerLabel = PROVIDER_LABEL[linkedProvider!];
+    const lastSync = tickets.map(t => t.syncedAt).filter((x): x is string => !!x).sort().pop() ?? null;
+
     return (
       <Card>
-        <CardHead title="Engineering" after={item.externalStatus ? <Pill solid>{item.externalStatus}</Pill> : null} />
+        <CardHead title="Engineering" after={head} />
         <div className="card-body col gap-2">
-          <div className="row gap-2 center">
-            {item.externalTicketUrl ? (
-              <a
-                ref={focusIfCreated}
-                href={item.externalTicketUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="mono text-sm"
-                style={{ color: "var(--ink)" }}
-              >
-                {item.externalTicketId}
-              </a>
-            ) : (
-              <span ref={focusIfCreated} tabIndex={-1} className="mono text-sm">{item.externalTicketId}</span>
-            )}
-            <Pill>{providerLabel}</Pill>
-          </div>
+          <ul className="ticket-list col gap-2" style={{ listStyle: "none", margin: 0, padding: 0 }}>
+            {tickets.map((t, i) => (
+              <li key={t.id} className="col" style={{ gap: 2 }}>
+                <div className="row gap-2 center" style={{ minWidth: 0 }}>
+                  {t.url ? (
+                    <a
+                      ref={i === tickets.length - 1 ? focusIfCreated : undefined}
+                      href={t.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mono text-sm"
+                      style={{ color: "var(--ink)" }}
+                    >
+                      {t.key}
+                    </a>
+                  ) : (
+                    <span ref={i === tickets.length - 1 ? focusIfCreated : undefined} tabIndex={-1} className="mono text-sm">{t.key}</span>
+                  )}
+                  <Pill>{PROVIDER_LABEL[t.provider]}</Pill>
+                  {tickets.length > 1 && t.status ? <Pill solid={t.done}>{t.status}</Pill> : null}
+                  <span style={{ flex: 1 }} />
+                  <Btn
+                    sm
+                    iconOnly
+                    variant="ghost"
+                    aria-label={`Unlink ${t.key}`}
+                    title={`Unlink ${t.key}`}
+                    icon={<Ic.x style={{ width: 11, height: 11 }} />}
+                    disabled={pending}
+                    onClick={() => onUnlink(t)}
+                  />
+                </div>
+                {(t.project || t.release) && (
+                  <span className="text-xs muted">
+                    {[t.project, t.release && `Release: ${t.release}`].filter(Boolean).join(" · ")}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
           {sync && !sync.setUp ? (
             <span className="text-xs muted" style={{ lineHeight: 1.55 }}>
-              Status updates aren&apos;t set up for {providerLabel} yet. {syncFix(item.externalProvider!, sync.cloud, isAdmin)}
+              Status updates aren&apos;t set up for {providerLabel} yet. {syncFix(linkedProvider!, sync.cloud, isAdmin)}
             </span>
-          ) : item.externalSyncedAt ? (
+          ) : lastSync ? (
             // Local time: the server's render and the browser's can differ.
             <span className="text-xs muted" suppressHydrationWarning>
-              Status last changed in {providerLabel}: {gmailTime(item.externalSyncedAt)}
+              Status last changed in {providerLabel}: {gmailTime(lastSync)}
             </span>
           ) : sync ? (
             <span className="text-xs muted">No updates from {providerLabel} yet. Its status changes show up here.</span>
           ) : null}
-          <div className="row gap-2">
-            <Btn sm onClick={onUnlink} disabled={pending}>
-              {pending ? "Unlinking…" : "Unlink"}
-            </Btn>
-          </div>
+          {linkField}
+          {workspace.integrationsAllowed && !linking && (
+            <div className="row gap-2">
+              <Btn sm icon={<Ic.plus style={{ width: 11, height: 11 }} />} disabled={pending} onClick={() => setModalOpen(true)}>
+                New ticket
+              </Btn>
+              <Btn sm icon={<Ic.link style={{ width: 11, height: 11 }} />} disabled={pending} onClick={() => setLinking(true)}>
+                Link existing
+              </Btn>
+            </div>
+          )}
         </div>
+        {modal}
       </Card>
     );
   }
@@ -246,37 +342,69 @@ export function ExternalTicketTile({
               : `Push this request out as a ${providerLabel} ticket.`
             : "Connect a provider in Settings to create a ticket from here."}
         </p>
-        <div className="row gap-2">
-          <Btn
-            sm
-            variant="primary"
-            icon={<Ic.send style={{ width: 11, height: 11 }} />}
-            disabled={!createReady || pending}
-            onClick={() => setModalOpen(true)}
-          >
-            {multiProvider ? "Create ticket" : `Create ${providerLabel} ticket`}
-          </Btn>
-        </div>
+        {linkField}
+        {!linking && (
+          <div className="row gap-2">
+            <Btn
+              sm
+              variant="primary"
+              icon={<Ic.send style={{ width: 11, height: 11 }} />}
+              disabled={!createReady || pending}
+              onClick={() => setModalOpen(true)}
+            >
+              {multiProvider ? "Create ticket" : `Create ${providerLabel} ticket`}
+            </Btn>
+            <Btn sm icon={<Ic.link style={{ width: 11, height: 11 }} />} disabled={!createReady || pending} onClick={() => setLinking(true)}>
+              Link existing
+            </Btn>
+          </div>
+        )}
       </div>
-
-      {modalOpen !== null && (
-        <ExternalTicketModal
-          open={modalOpen}
-          itemShortId={itemShortId}
-          connectedProviders={connectedProviders}
-          defaultProvider={defaultProvider}
-          initialTitle={itemTitle}
-          initialBody={itemBody}
-          aiAvailable={aiAvailable}
-          aiUpgrade={aiUpgrade}
-          onCreated={(t) => {
-            if (focusLinkRef) focusLinkRef.current = true;
-            if (demo) setDemoTicket({ provider: t.provider, id: t.externalTicketId });
-          }}
-          api={demo ? demoTicketApi({ shortId: itemShortId, title: itemTitle, body: itemBody }) : undefined}
-          onClose={() => setModalOpen(false)}
-        />
-      )}
+      {modal}
     </Card>
+  );
+}
+
+function demoView(provider: TicketView["provider"], key: string): TicketView {
+  return { id: `demo-${key}-${Math.random().toString(36).slice(2, 7)}`, provider, key, url: null, status: "To do", done: false, project: null, release: null, syncedAt: null };
+}
+
+// Paste a ticket URL (or a key) and link it. Returns an error message to show,
+// or null when it linked.
+function LinkExistingField({ onLink, onCancel, demo }: {
+  onLink: (ref: string) => Promise<string | null>;
+  onCancel: () => void;
+  demo: boolean;
+}) {
+  const [ref, setRef] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, startBusy] = useTransition();
+  return (
+    <form
+      className="col gap-1"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!ref.trim()) return;
+        startBusy(async () => { setError(await onLink(ref)); });
+      }}
+    >
+      <label className="eyebrow" htmlFor="ticket-link-ref">Ticket URL or key</label>
+      <input
+        autoFocus
+        id="ticket-link-ref"
+        className="input"
+        value={ref}
+        placeholder={demo ? "ENG-42" : "https://linear.app/…/issue/ENG-42"}
+        onChange={e => { setRef(e.target.value); setError(null); }}
+        onKeyDown={e => { if (e.key === "Escape") onCancel(); }}
+        aria-invalid={!!error}
+        aria-describedby={error ? "ticket-link-error" : undefined}
+      />
+      {error && <span id="ticket-link-error" className="text-xs" style={{ color: "var(--danger, #b42318)" }}>{error}</span>}
+      <div className="row gap-2">
+        <Btn sm variant="primary" type="submit" disabled={busy || !ref.trim()}>{busy ? "Linking…" : "Link"}</Btn>
+        <Btn sm type="button" onClick={onCancel} disabled={busy}>Cancel</Btn>
+      </div>
+    </form>
   );
 }

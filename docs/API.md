@@ -100,7 +100,8 @@ API keys let an AI assistant read and triage your workspace over [MCP](#mcp-serv
 - The full key (`crumb_sk_…`) is shown once, with a Copy button. Crumb stores only a SHA-256 hash.
 - A key acts as the teammate who created it, with that person's **current** role: admins and PMs can read and write, viewers can read and post internal notes. Status changes and replies made with the key are attributed to its creator. Demoting the creator narrows the key at once.
 - Revoking a key takes effect on the next request. Removing the creator from the team deletes their keys, and the remove dialog lists them first.
-- Keys work only on `/api/mcp`. The customer API does not accept them.
+- Each key has scopes, picked when it is made: **Read only** (`read`), **Read and write** (`read`, `write`) or **Full admin** (`read`, `write`, `admin`). Keys made before scopes existed have `read` and `write`. A scope never gives more than the creator's role allows, and a custom role that hides ARR also hides it from the key.
+- Keys work on the [REST API v2](#rest-api-v2), `/api/mcp`, [`POST /api/v1/accounts/attributes`](#post-apiv1accountsattributes) (`write`) and [`GET /api/v1/audit-events`](#get-apiv1audit-events) (`admin`). The customer API does not accept them.
 
 ```
 Authorization: Bearer crumb_sk_…
@@ -618,6 +619,102 @@ Errors: `400 bad_json`, `400 empty`, `401 unauthorized` (wrong token, or `CRUMB_
 
 The unsubscribe link in customer emails: `GET /api/v1/unsubscribe?u=<person id>&t=<token>&scope=all|replies|status|roadmap`. `GET` shows a confirmation page and changes nothing (mail scanners open links); the page's button `POST`s back to the same URL. Mail clients' one-click unsubscribe (RFC 8058, `List-Unsubscribe=One-Click`) is honored on `POST`. You only need this to know what the link does.
 
+### `POST /api/v1/accounts/attributes`
+
+Sets ARR and custom-field values on many accounts at once, for a nightly job from a CRM or a warehouse. Auth: a [workspace API key](#workspace-api-keys-mcp) whose creator is an admin or PM. Viewers get `403 forbidden`. Up to 5,000 records and 5 MB per call, 10 calls in a burst per key.
+
+The body is NDJSON (one object per line), a JSON array, or CSV with a header row. Each record names its account by `id` (Crumb's), `crm_id` (the CRM record id a CRM sync stored) or `name` (case-insensitive), tried in that order. `arr` is in dollars (`arr_cents` takes cents). Every other key is an account custom field, by its label (case-insensitive) or its id. A nested `"fields": {…}` object works too.
+
+- A key that is left out keeps its value. An empty value clears it.
+- Pick-several values take a list or a `;`- or `,`-separated string.
+- A record with a value its field can't hold is skipped whole. The other records still apply.
+- Imported ARR counts as entered by hand: a CRM sync does not overwrite it unless the workspace lets the CRM win.
+
+Query: `?dry_run=1` reports what would change and writes nothing. `?create=1` adds an account for a `name` that matches none.
+
+```
+curl -X POST https://<your Crumb>/api/v1/accounts/attributes?dry_run=1 \
+  -H "Authorization: Bearer crumb_sk_…" \
+  -H "Content-Type: application/x-ndjson" \
+  --data-binary $'{"crm_id":"001Hs00002","arr":120000,"Segment":"Enterprise"}\n{"name":"Pinedrop","Region":""}'
+```
+
+```json
+{
+  "dry_run": true, "created": 0, "updated": 2, "unchanged": 0, "failed": 0,
+  "ignored_keys": [],
+  "errors": [],
+  "changes": [
+    { "line": 1, "account": "Acme Co", "is_new": false,
+      "changes": [{ "field": "ARR", "from": "$48,000", "to": "$120,000" }, { "field": "Segment", "from": "Mid-market", "to": "Enterprise" }] }
+  ]
+}
+```
+
+`errors` lists up to 100 `{ line, error }`. `changes` lists up to 50 rows. `ignored_keys` names keys that match no field. Errors: `400 bad_input` (the body can't be read), `401 unauthorized`, `403 forbidden`, `413 too_large`, `429 rate_limited`. The same import is in the app under **Accounts → Import data**, with a preview.
+
+### `GET /api/v1/audit-events`
+
+The security log, oldest first, for a SIEM that pulls. Auth: a [workspace API key](#workspace-api-keys-mcp) whose creator is an admin. Query: `after_seq` (default 0) and `limit` (1 to 1,000, default 500). Keep the last `seq` you received and pass it back as `after_seq`.
+
+```json
+{
+  "events": [{
+    "id": "5d1c7e2a-…", "seq": 42, "at": "2026-12-20T06:13:00.000Z", "action": "member.role_changed",
+    "actor": { "type": "user", "id": "0b6f…", "label": "Lina Ruiz <lina@acme.com>" },
+    "target": { "type": "member", "id": "7e2a…", "label": "Sam Lee <sam@acme.com>" },
+    "meta": { "from": "viewer", "to": "pm" }, "ip": "203.0.113.7", "user_agent": "Mozilla/5.0 …",
+    "prev_hash": "9f2c…", "hash": "4b7e…"
+  }],
+  "next_after_seq": 42,
+  "has_more": false
+}
+```
+
+Actions: `auth.signed_in`, `auth.signed_out`, `member.invited`, `member.role_changed`, `member.removed`, `api_key.created`, `api_key.revoked`, `webhook.created`, `webhook.updated`, `webhook.deleted`, `field.created`, `field.updated`, `field.deleted`, `accounts.imported`, `data.exported`, `audit.exported`. `actor.type` is `user`, `api_key` or `system`.
+
+Each entry's `hash` is SHA-256 over the previous entry's hash and the entry's own fields, so a changed, missing or reordered entry breaks every hash after it. The database refuses edits and deletes. Entries are kept for at least 6 years. For push delivery, subscribe a webhook to `audit.event`. Errors: `401 unauthorized`, `403 forbidden` (not an admin's key), `429 rate_limited`.
+
+---
+
+## REST API v2
+
+The same operations as the [MCP tools](#tools), as plain HTTP under `/api/v2`. A call runs the matching tool, so the checks, webhooks and emails are the same. The OpenAPI 3.1 spec is at `GET /api/v2/openapi.json` and needs no key.
+
+| Method | Path | Tool | Scope |
+| --- | --- | --- | --- |
+| GET | `/items` | `list_items` | read |
+| GET | `/items/search?q=` | `search_items` | read |
+| POST | `/items` | `create_item` | write |
+| GET | `/items/{short_id}` | `get_item` | read |
+| PATCH | `/items/{short_id}/status` | `update_item_status` | write |
+| PATCH | `/items/{short_id}/assignee` | `assign_item` | write |
+| POST | `/items/{short_id}/replies` | `reply_to_item` | write |
+| GET | `/roadmap` | `list_roadmap` | read |
+| GET | `/accounts` | `list_accounts` | read |
+
+GET arguments go in the query string (`q` is the search text). POST and PATCH take a JSON object with the tool's arguments, without `short_id`. Errors are `{"error": "<code>"}` with 400, 401, 403 (`forbidden`, also when the key lacks the scope), 404, 405 or 429. A missing argument is `{"error": "bad_request", "message": "status is required"}`. Each key gets 120 calls in a burst, then 2 a second.
+
+```
+curl -H "Authorization: Bearer crumb_sk_…" "https://crumb.example/api/v2/items?status=open&limit=20"
+curl -X PATCH -H "Authorization: Bearer crumb_sk_…" -H "content-type: application/json" \
+  -d '{"status":"planned"}' https://crumb.example/api/v2/items/FB-42/status
+```
+
+---
+
+## OAuth apps
+
+For a third-party app that acts for each person who connects it, instead of one shared key. OAuth 2.0 authorization code with PKCE (RFC 6749, RFC 7636). Metadata: `GET /.well-known/oauth-authorization-server` (RFC 8414).
+
+1. An admin registers the app on **Settings → API keys → OAuth apps** with its redirect URLs (https, or http on localhost). Crumb shows the `client_id` and the secret once.
+2. The app sends the person to `GET /oauth/authorize?response_type=code&client_id=…&redirect_uri=…&scope=read%20write&state=…&code_challenge=…&code_challenge_method=S256`. They sign in if needed and choose Allow. Crumb redirects to `redirect_uri?code=…&state=…`. The redirect URL must match a registered one exactly.
+3. The app calls `POST /oauth/token` (form-encoded) with `grant_type=authorization_code`, `code`, `redirect_uri`, `client_id` and either `code_verifier` or the secret (HTTP Basic or `client_secret`). A code works once and lives 10 minutes.
+4. The answer has `access_token` (1 hour, use it like an API key on the REST API and MCP), `refresh_token` (90 days) and `scope`. `grant_type=refresh_token` gives a new pair, and the old refresh token stops working.
+5. `POST /oauth/revoke` with `token` and `client_id` revokes a token (RFC 7009).
+
+Scopes are `read`, `write` and `admin`, as for keys. The token acts as the person who allowed it, with their live role. They can disconnect the app on the API keys page. Deleting the app revokes every token it holds.
+
 ---
 
 ## MCP server
@@ -966,7 +1063,11 @@ app.post("/crumb-webhook", express.raw({ type: "application/json" }), (req, res)
 | [`ticket.unlinked`](#ticketunlinked) | An item's tracker ticket was unlinked. |
 | [`customer.notified`](#customernotified) | The customer was emailed about an item. |
 | [`initiative.updated`](#initiativeupdated) | An initiative was edited, moved on the roadmap, or made public or private. |
+| [`initiative.voted`](#initiativevoted) | A customer voted for a public roadmap initiative from the widget, or took the vote back. |
+| [`initiative.shipped`](#initiativeshipped) | An initiative moved to Shipped. |
+| [`changelog.published`](#changelogpublished) | A changelog entry was published. |
 | [`capture.created`](#capturecreated) | Feedback was captured from email, Slack, the extension or a connector, ready for triage. |
+| [`audit.event`](#auditevent) | A new security log entry: a sign-in, a role change, an API key, an export and the like. Point a SIEM here. |
 
 Many payloads share an item reference, `"item": { "short_id": "FB-42", "title": "…", "type": "bug" }`, and a ticket reference, `"ticket": { "provider": "linear", "id": "ENG-128", "url": "https://…" }` (`provider` is `linear`, `jira` or `github`; `url` can be `null`). The samples below leave out `id`, `workspace` and `at`.
 
@@ -1048,6 +1149,30 @@ The statuses are the tracker's own names. Either can be `null`.
 
 `initiative` is the state after the edit. `changes` names the fields it touched: `name`, `description`, `internal_notes`, `status`, `color`, `owner`, `tracked_events`, `roadmap_column` or `is_public` (shown on, or taken off, the public roadmap). `roadmap_column` is `now`, `next`, `later` or `null`.
 
+#### `initiative.voted`
+
+```json
+{ "type": "initiative.voted", "initiative": { "short_id": "IN-7", "name": "Faster exports" }, "vote": { "voted": true, "email": "sam@globex.com", "account": "Globex", "votes": 12 } }
+```
+
+A vote is a customer following a public initiative from the widget. `voted` is `false` when they take it back. `votes` is the count after the change. Following twice sends nothing.
+
+#### `initiative.shipped`
+
+```json
+{ "type": "initiative.shipped", "initiative": { "short_id": "IN-7", "name": "Faster exports", "roadmap_column": "now" }, "requests": 9, "accounts": 6 }
+```
+
+It fires once when an initiative moves into Shipped, not on later saves. `requests` counts the requests linked to it (merged duplicates left out), and `accounts` the accounts behind them.
+
+#### `changelog.published`
+
+```json
+{ "type": "changelog.published", "entry": { "id": "3c9e1a47-6b2d-4f80-9e15-7a4d2c8b0f63", "title": "Exports are 10x faster", "is_public": true }, "initiative": { "short_id": "IN-7", "name": "Faster exports" } }
+```
+
+`initiative` is `null` for an entry that announces no initiative.
+
 #### `capture.created`
 
 ```json
@@ -1056,7 +1181,39 @@ The statuses are the tracker's own names. Either can be `null`.
 
 `source` says where it came from: `email`, `slack`, `extension`, or a connector (`gong`, `zendesk`, `intercom`, `freshdesk`, `freshchat`). It fires only for captures waiting for review, so `status` is always `pending`; ones Autopilot lands already accepted or dismissed don't send it.
 
+#### `audit.event`
+
+```json
+{ "type": "audit.event", "audit": { "seq": 42, "action": "member.role_changed", "actor": { "type": "user", "label": "Lina Ruiz <lina@acme.com>" }, "target": { "type": "member", "label": "Sam Lee" }, "meta": { "from": "viewer", "to": "pm" }, "hash": "4b7e…" } }
+```
+
+`audit` is one security log entry, in the same shape as [`GET /api/v1/audit-events`](#get-apiv1audit-events) returns. Delivery is retried twice. If your receiver misses entries, fill the gap from that endpoint with `after_seq`.
+
 ---
+
+## Privacy (data subject requests)
+
+Find, export or erase everything a workspace holds about one end user, by email (the widget identity's `sub`). Authenticate with a workspace API key (`Authorization: Bearer crumb_sk_…`) whose owner is a workspace admin. Server to server only: no CORS.
+
+| Method | Path | Returns |
+|---|---|---|
+| `GET` | `/api/v1/privacy/subject?email=jo@acme.com` | Counts: `people`, `requests`, `messages`, `files`, `captures`, `replays`, `usageEvents`, `follows`, and `found` |
+| `GET` | `/api/v1/privacy/subject?email=jo@acme.com&export=1` | Every record as JSON (files and recordings listed by name and size) |
+| `DELETE` | `/api/v1/privacy/subject?email=jo@acme.com` | `{ "deleted": { …counts }, "backup_window_days": 30 }` |
+
+`DELETE` removes the person, the requests they filed (with messages, files and recordings), their messages elsewhere, captured emails and connector records from their address, session replays, usage events and follows. Their company account stays. The deletion log (Settings > Privacy and AI) records the counts and a SHA-256 of the email, never the email. Backups keep deleted rows until they roll off (`backup_window_days`, from `CRUMB_BACKUP_RETENTION_DAYS`).
+
+Errors: `401 unauthorized`, `403 admin_only`, `400 invalid_email`, `429` with `Retry-After`.
+
+## SSO and SCIM (Enterprise)
+
+Set up in **Settings > SSO and SCIM**. On Crumb Cloud they come with an Enterprise contract. Self-hosted, set `CRUMB_LICENSE_KEY` to your Enterprise key. Crumb supports SAML 2.0 and OpenID Connect sign-in, and SCIM 2.0 provisioning.
+
+- **SAML**: give your IdP the ACS URL `/api/v1/sso/<workspace>/saml/acs` and the entity ID `/api/v1/sso/<workspace>/saml/metadata`. Assertions must be signed. Crumb rejects a replayed assertion.
+- **OIDC**: the redirect URI is `/api/v1/sso/<workspace>/oidc/callback`. Crumb uses PKCE and checks `email_verified`.
+- **Domains**: an IdP may sign in only addresses on a domain the workspace verified with a DNS TXT record `crumb-verify=<token>`.
+- **Require SSO**: teammates must use the IdP. Admins can still use an email link.
+- **SCIM**: base URL `/api/scim/v2`, bearer token from the settings page. Supports `Users` (GET with `eq` filters on `userName`, `externalId`, `emails.value`; POST; PUT; PATCH; DELETE) and `Groups` (GET, POST, PUT, PATCH, DELETE), plus `ServiceProviderConfig`, `ResourceTypes` and `Schemas`. DELETE or `active: false` turns a teammate off: their sessions end and their API keys stop working. SCIM can't turn off the last admin. Groups are stored with their members. Group-to-role mapping is not built yet.
 
 ## Operator endpoints
 

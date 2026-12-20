@@ -107,18 +107,33 @@ export type CapCheck = { allowed: boolean; used: number; cap: number };
 //
 // Counting before the call means a failed inference still counts — correct
 // for a *cost* ceiling (we bound spend; an attempted call costs money too).
-export async function consumeAi(ws: Pick<Workspace, "id" | "planId" | "subscriptionStatus">): Promise<{ ok: boolean; cap: number }> {
-  const cap = aiCap(ws);
-  if (cap <= 0) return { ok: false, cap };
-  const rows = await db.execute(sql`
+export async function consumeAi(ws: Pick<Workspace, "id" | "planId" | "subscriptionStatus">): Promise<{ ok: boolean; cap: number; noFallback: boolean }> {
+  return consumeAiMetric(ws, "ai", aiCap(ws));
+}
+
+// One unit of an AI metric ("ai", or Autopilot's "autopilot_ai"), atomically.
+// Refused, with nothing counted, when the workspace turned AI off
+// (workspaces.ai_disabled): this is the one gate every AI call passes, so the
+// off switch holds even where a page still offers an AI button. noFallback
+// carries workspaces.ai_fallback_disabled to runAiScoped (lib/ai/scope).
+export async function consumeAiMetric(
+  ws: Pick<Workspace, "id">,
+  metric: string,
+  cap: number,
+): Promise<{ ok: boolean; cap: number; noFallback: boolean }> {
+  if (cap <= 0) return { ok: false, cap, noFallback: false };
+  const rows = (await db.execute(sql`
+    with w as (
+      select ai_fallback_disabled from workspaces where id = ${ws.id}::uuid and not ai_disabled
+    )
     insert into usage_counters (workspace_id, metric, period, count)
-    values (${ws.id}::uuid, 'ai', ${currentPeriod()}, 1)
+    select ${ws.id}::uuid, ${metric}, ${currentPeriod()}, 1 from w
     on conflict (workspace_id, metric, period)
     do update set count = usage_counters.count + 1, updated_at = now()
     where usage_counters.count < ${cap}
-    returning count
-  `);
-  return { ok: (rows as unknown as unknown[]).length > 0, cap };
+    returning count, (select ai_fallback_disabled from w) as no_fallback
+  `)) as unknown as Array<{ count: number; no_fallback: boolean | null }>;
+  return { ok: rows.length > 0, cap, noFallback: rows[0]?.no_fallback === true };
 }
 
 // "Is there budget for `addBytes` more replay data this month?"

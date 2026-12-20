@@ -17,6 +17,9 @@ import { splitTerms, matchesTerms } from "@/lib/fuzzy";
 import { errorMessage } from "@/lib/action-error";
 import { statusEmailsCustomer } from "@/lib/notify/customer-plan";
 import { useToast } from "@/components/toast";
+import type { CustomValues } from "@crumb/db";
+import type { FieldDef } from "@/lib/custom-fields";
+import { ARR_BANDS, EMPTY_ACCOUNT_FILTERS, NOT_SET, hasAccountFilters, withFieldFilter, type ArrBand } from "@/lib/account-filters";
 import { useConfirm } from "@/components/confirm";
 import { cancelWaitingMove } from "@/components/ReplyComposer";
 import { bulkAssign, bulkUpdateStatus, acceptTriageAssignee, dismissTriage } from "./actions";
@@ -73,6 +76,10 @@ export type InboxRow = {
   createdAtIso: string;
   accountId: string;
   accountName: string;
+  // Who is asking, for the ARR band and custom-field filters.
+  accountArrCents: number;
+  accountFields: CustomValues;
+  itemFields: CustomValues;
   // Revenue priority: ARR summed over the distinct accounts asking (this item +
   // its merged duplicates), in cents, and how many that is. The dollar figure
   // is the visible unit; lib/priority derives the composite sort from it.
@@ -230,9 +237,13 @@ const RENDER_WINDOW = 60;
 
 export function InboxTable({
   rows, assignees, meId, canWrite, isAdmin, views, aiEntitled, initiatives, canManageInitiatives, clusterEnabled, emailConfigured,
-  nowMs: serverNowMs, aiUpgrade,
+  nowMs: serverNowMs, aiUpgrade, filterFields = { account: [], item: [] }, arrHidden = false,
 }: {
+  // The role can't see ARR: amounts are stand-ins and the ARR filter is off.
+  arrHidden?: boolean;
   rows: InboxRow[];
+  // The workspace's pick-one and pick-several fields, offered as filters.
+  filterFields?: { account: FieldDef[]; item: FieldDef[] };
   assignees: Assignee[];
   meId: string;
   canWrite: boolean;
@@ -291,7 +302,9 @@ export function InboxTable({
   // inbox", a saved view) opens the same rows. The search is local state for
   // instant typing, mirrored into the URL without a new entry per keystroke.
   const filters = useMemo(() => readFilters(searchParams), [searchParams]);
-  const { tab, sort } = filters;
+  const { tab } = filters;
+  // A role that can't see ARR can't rank by it either.
+  const sort = arrHidden ? "newest" : filters.sort;
   const [query, setQuery] = useState(() => searchParams.get("q") ?? "");
 
   // Read the live URL, not `filters`: Next applies a push a frame later, and a
@@ -301,6 +314,9 @@ export function InboxTable({
     const qs = withFilters(now, { ...readFilters(now), ...patch }).toString();
     if (qs === now.toString()) return;
     window.history.pushState(null, "", `${window.location.pathname}${qs ? `?${qs}` : ""}`);
+  }
+  function setAcct(fn: (a: InboxFilters["acct"]) => InboxFilters["acct"]) {
+    setFilters({ acct: fn(readFilters(new URLSearchParams(window.location.search)).acct) });
   }
   // Merged duplicates (feature 4) are hidden from the default view — they live
   // under their canonical item. Toggle to audit them.
@@ -462,14 +478,20 @@ export function InboxTable({
   // The filters + search narrow the whole table BEFORE the tabs bucket it, so
   // the tab counts answer "of what I'm looking at, whose turn is it?" instead
   // of quietly reporting the unfiltered workspace.
+  const knownFields = useMemo(
+    () => new Set([...filterFields.account, ...filterFields.item].map(f => f.id)),
+    [filterFields],
+  );
   const scopedRows = useMemo(() => {
     // Fuzzy, multi-term search across the whole item — title, body, account,
     // people, initiative, status, and every comment — with typo tolerance
     // (lib/fuzzy). Terms split once here, not per row.
     const terms = splitTerms(query);
+    // Stand-in amounts can't be banded: the ARR filter is off for this role.
+    const f = arrHidden ? { ...filters, acct: { ...filters.acct, arr: null } } : filters;
     return baseRows.filter(r =>
-      matchesFilters(r, filters, meId) && (terms.length === 0 || matchesTerms(terms, r.searchText)));
-  }, [baseRows, query, filters, meId]);
+      matchesFilters(r, f, meId, knownFields) && (terms.length === 0 || matchesTerms(terms, r.searchText)));
+  }, [baseRows, query, filters, meId, knownFields, arrHidden]);
 
   const turnCounts = useMemo(() => {
     const counts = { yours: 0, waiting: 0, closed: 0 };
@@ -639,7 +661,8 @@ export function InboxTable({
   const pageSelected = renderedRows.length > 0 && renderedRows.every(r => selected.has(r.id));
   const someSelected = selected.size > 0 && !pageSelected;
   const filtersActive = query.trim() !== "" || filters.status !== null || filters.type !== null
-    || filters.assignee !== null || filters.account !== null || filters.initiative !== null;
+    || filters.assignee !== null || filters.account !== null || filters.initiative !== null
+    || hasAccountFilters(filters.acct);
 
   function toggle(id: string) {
     setSelected(prev => {
@@ -664,7 +687,7 @@ export function InboxTable({
 
   function clearFilters() {
     setQuery("");
-    setFilters({ status: null, type: null, assignee: null, account: null, initiative: null });
+    setFilters({ status: null, type: null, assignee: null, account: null, initiative: null, acct: EMPTY_ACCOUNT_FILTERS });
   }
 
   // ── Saved views: the current filters + search under a name, per member. ──
@@ -1128,7 +1151,7 @@ export function InboxTable({
               options: [
                 // Your turn's default order is the queue: longest wait first.
                 { value: "newest", label: tab === "yours" ? "Longest waiting" : "Newest" },
-                { value: "revenue", label: "By revenue" },
+                ...(arrHidden ? [] : [{ value: "revenue", label: "By revenue" }]),
               ],
             }}
             groups={[
@@ -1169,6 +1192,21 @@ export function InboxTable({
                   ...initiatives.map(i => ({ value: i.id, label: i.name })),
                 ],
               }] : []),
+              ...(arrHidden ? [] : [{
+                key: "arr", label: "ARR", any: ANY, value: filters.acct.arr ?? ANY,
+                onChange: (v: string) => setAcct(a => ({ ...a, arr: v === ANY ? null : (v as ArrBand) })),
+                options: [{ value: ANY, label: "Any ARR" }, ...ARR_BANDS.map(b => ({ value: b.value, label: b.label }))],
+              }]),
+              ...[...filterFields.account, ...filterFields.item].map(f => ({
+                key: `cf.${f.id}`, label: f.label, any: ANY, value: filters.acct.fields[f.id] ?? ANY,
+                onChange: (v: string) => setAcct(a => withFieldFilter(a, f.id, v === ANY ? null : v)),
+                searchable: f.options.length > 8,
+                options: [
+                  { value: ANY, label: `Any ${f.label.toLowerCase()}` },
+                  ...f.options.map(o => ({ value: o, label: o })),
+                  { value: NOT_SET, label: "Not set" },
+                ],
+              })),
             ]}
             toggles={mergedTotal > 0 || showMerged ? [
               { key: "merged", label: `Show merged · ${mergedTotal}`, on: showMerged, onChange: setShowMerged },
@@ -1176,7 +1214,7 @@ export function InboxTable({
             resultCount={visibleRows.length}
             onReset={() => {
               setShowMerged(false);
-              setFilters({ sort: "newest", status: null, type: null, assignee: null, account: null, initiative: null });
+              setFilters({ sort: "newest", status: null, type: null, assignee: null, account: null, initiative: null, acct: EMPTY_ACCOUNT_FILTERS });
             }}
           />
           <div ref={viewTools} className={css.filtersEnd}>
@@ -1506,7 +1544,7 @@ export function InboxTable({
                         </span>
                       )}
                     </span>
-                    {it.arrAtStakeCents > 0 && (
+                    {it.arrAtStakeCents > 0 && !arrHidden && (
                       <ArrMeter cents={it.arrAtStakeCents} max={maxArrAtStake} reach={it.reachAccounts} />
                     )}
                   </span>

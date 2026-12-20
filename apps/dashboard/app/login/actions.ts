@@ -3,6 +3,7 @@
 import { headers } from "next/headers";
 import { issueMagicLink, safeNextPath } from "@/lib/auth";
 import { log } from "@/lib/log";
+import { ssoRouteFor } from "@/lib/sso-gate";
 import { originFromHeaders } from "@/lib/origin";
 import { callerIpFromHeaders, checkRateLimitAsync } from "@/lib/rate-limit";
 
@@ -11,7 +12,7 @@ const HOUR = 60 * 60;
 let warnedNoClientIp = false;
 
 export type LoginResult =
-  | { ok: true }
+  | { ok: true; sso?: string }
   | { ok: false; error: string };
 
 export async function requestMagicLink(formData: FormData): Promise<LoginResult> {
@@ -51,6 +52,15 @@ export async function requestMagicLink(formData: FormData): Promise<LoginResult>
     return { ok: true };
   }
 
-  await issueMagicLink(email, origin, safeNextPath(formData.get("next")));
+  // A verified company domain with SSO signs in at its identity provider.
+  const next = safeNextPath(formData.get("next"));
+  const sso = await ssoRouteFor(email);
+  if (sso) {
+    const q = new URLSearchParams({ login_hint: email });
+    if (next) q.set("next", next);
+    return { ok: true, sso: `/api/v1/sso/${encodeURIComponent(sso.slug)}/login?${q}` };
+  }
+
+  await issueMagicLink(email, origin, next);
   return { ok: true };
 }

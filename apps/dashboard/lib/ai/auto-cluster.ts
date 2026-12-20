@@ -5,6 +5,7 @@ import type { Workspace } from "@crumb/db";
 import { suggestInitiative, clusterConfigured, CLUSTER_MODEL } from "@/lib/ai/cluster";
 import { hasFeature } from "@/lib/entitlements";
 import { consumeAi } from "@/lib/usage";
+import { runAiScoped } from "@/lib/ai/scope";
 import { log } from "@/lib/log";
 
 type WorkspaceLite = Pick<Workspace, "id" | "planId" | "subscriptionStatus">;
@@ -48,7 +49,8 @@ export async function autoClusterItem(
       return;
     }
 
-    const guess = await suggestInitiative({ title: item.title, body: item.body, type: item.type }, candidates);
+    const guess = await runAiScoped({ noFallback: consumed.noFallback }, () =>
+      suggestInitiative({ title: item.title, body: item.body, type: item.type }, candidates));
     if (!guess) return;
 
     await db.insert(initiativeSuggestions).values({

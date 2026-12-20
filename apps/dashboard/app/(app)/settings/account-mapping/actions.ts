@@ -4,6 +4,8 @@ import { and, eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db, accounts, accountUsers, items, statusEvents } from "@crumb/db";
 import { requireSession } from "@/lib/auth";
+import { can } from "@/lib/permissions";
+import { permsFor } from "@/lib/permissions-db";
 import { parseCsv } from "@/lib/csv";
 import { readRequestRows } from "@/lib/import/requests";
 import { createItem, SubmitterBlockedError } from "@/lib/items/create";
@@ -116,6 +118,7 @@ export type ImportResult =
 export async function importAccountsCsv(text: string): Promise<ImportResult> {
   const { workspace, user } = await requireSession();
   if (!canManage(user.role)) return { ok: false, error: "Only admins and PMs can manage accounts." };
+  if (!can(await permsFor(user), "accounts.import")) return { ok: false, error: "Your role cannot import account data." };
 
   let rows = parseCsv(text);
   if (rows.length === 0) return { ok: false, error: "No rows found in the file." };
@@ -184,6 +187,7 @@ export type ImportRequestsResult =
 export async function importRequestsCsv(text: string): Promise<ImportRequestsResult> {
   const { workspace, user } = await requireSession();
   if (!canManage(user.role)) return { ok: false, error: "Only admins and PMs can import requests." };
+  if (!can(await permsFor(user), "accounts.import")) return { ok: false, error: "Your role cannot import account data." };
   const { map, requests, skipped } = readRequestRows(parseCsv(text));
   if (map.title == null || map.email == null) {
     return { ok: false, error: "The file needs a title column and an author email column (for example Title and Author Email)." };
