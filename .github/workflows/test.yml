@@ -124,8 +124,15 @@ jobs:
       - name: build + start dashboard
         run: |
           pnpm --filter dashboard build:cloud
-          pnpm --filter dashboard start &
-          npx wait-on http://localhost:3000 -t 120000
+          pnpm --filter dashboard start > /tmp/dashboard.log 2>&1 &
+          # Wait on the liveness probe (GET, IPv4) and show why if it never answers.
+          for i in $(seq 1 60); do
+            curl -fsS http://127.0.0.1:3000/api/health && exit 0
+            sleep 2
+          done
+          curl -sSv http://127.0.0.1:3000/api/health || true
+          cat /tmp/dashboard.log
+          exit 1
       - name: run e2e (self_host)
         run: pnpm --filter dashboard test:e2e
       - uses: actions/upload-artifact@v4
