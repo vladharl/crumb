@@ -366,6 +366,9 @@ const WEBHOOK_PATH = "/api/integrations/jira/webhook";
 // Dynamic-webhook JQL has no OR and no EMPTY, so "every issue, new projects
 // included" is one webhook per operator against one existing project.
 const ANCHOR_OPS = ["=", "!="];
+// The issue fields whose changes reach the webhook: status, and fix versions
+// for the release shown on the Engineering tile (and auto-ship on release).
+const SYNC_FIELDS = ["status", "fixVersions"];
 
 function webhookToken(workspaceId: string): string | null {
   const secret = JIRA_CLIENT_SECRET();
@@ -414,14 +417,16 @@ export async function ensureWebhook(
   try {
     const list = await call("GET", "");
     if (!list.ok) return notSetUp(workspaceId, `list_failed_${list.status}`);
-    const { values = [] } = (await list.json()) as { values?: Array<{ id: number; url: string; jqlFilter: string }> };
+    const { values = [] } = (await list.json()) as { values?: Array<{ id: number; url: string; jqlFilter: string; fieldIdsFilter?: string[] }> };
     const ours = values.filter(w => URL.canParse(w.url) && new URL(w.url).searchParams.get("ws") === workspaceId);
     const ids = ours.map(w => w.id);
     const url = origin ? webhookUrl(origin, workspaceId) : null;
     const projects = await listProjectsWithToken(t.cloudId, t.accessToken);
 
     // Jira may hand the filter back normalized: match the anchor by key or id.
+    // Registered before fix versions synced: register again with the new filter.
     const inPlace = ours.length === ANCHOR_OPS.length && ours.every(w => w.url === url)
+      && ours.every(w => !w.fieldIdsFilter || SYNC_FIELDS.every(f => w.fieldIdsFilter!.includes(f)))
       && projects.some(p => ours.every(w => new RegExp(`\\b(${p.key}|${p.id})\\b`).test(w.jqlFilter)));
     if (inPlace || (!url && ids.length)) {
       const r = await call("PUT", "/refresh", { webhookIds: ids });
@@ -439,7 +444,7 @@ export async function ensureWebhook(
       url,
       webhooks: ANCHOR_OPS.map(op => ({
         events: ["jira:issue_updated"],
-        fieldIdsFilter: ["status"],
+        fieldIdsFilter: SYNC_FIELDS,
         jqlFilter: `project ${op} "${anchor.key}"`,
       })),
     });
@@ -555,4 +560,114 @@ export function verifyWebhook(rawBody: string, signatureHeader: string | null): 
   } catch {
     return false;
   }
+}
+
+// ─── two-way sync ────────────────────────────────────────────
+
+type JiraWs = Parameters<typeof getValidToken>[0] & { jiraSiteUrl: string | null };
+
+async function jiraFetch(workspace: JiraWs, path: string, init?: RequestInit): Promise<Response> {
+  const t = await getValidToken(workspace);
+  if (!t) throw new Error("jira_not_authenticated");
+  return fetch(`${apiBase(t.cloudId)}${path}`, {
+    ...init,
+    headers: {
+      authorization: `Bearer ${t.accessToken}`,
+      accept: "application/json",
+      ...(init?.body ? { "content-type": "application/json" } : {}),
+    },
+  });
+}
+
+// Jira's status category key as Crumb's todo | doing | done.
+export function statusCategory(key: string | null | undefined): "todo" | "doing" | "done" | null {
+  if (key === "done") return "done";
+  if (key === "indeterminate") return "doing";
+  if (key === "new") return "todo";
+  return null;
+}
+
+// Fix versions as one display string; released when every one of them is.
+export function fixVersionsLabel(versions: Array<{ name: string; released?: boolean }> | null | undefined): {
+  release: string | null; released: boolean;
+} {
+  const v = versions ?? [];
+  return { release: v.length ? v.map(x => x.name).join(", ") : null, released: v.length > 0 && v.every(x => x.released) };
+}
+
+export type JiraIssueDetail = JiraIssueRef & {
+  statusCategory: "todo" | "doing" | "done" | null;
+  project: string | null;
+  release: string | null;
+  released: boolean;
+};
+
+export async function fetchIssueDetail(workspace: JiraWs, key: string): Promise<JiraIssueDetail | null> {
+  const t = await getValidToken(workspace);
+  if (!t) throw new Error("jira_not_authenticated");
+  const resp = await jiraFetch(workspace, `/issue/${encodeURIComponent(key)}?fields=summary,status,project,fixVersions`);
+  if (resp.status === 404) return null;
+  if (!resp.ok) throw new Error(`jira_issue_fetch_failed: ${resp.status}`);
+  const i = (await resp.json()) as {
+    id: string; key: string; self: string;
+    fields: {
+      summary: string;
+      status?: { name: string; statusCategory?: { key: string } };
+      project?: { key: string };
+      fixVersions?: Array<{ name: string; released?: boolean }>;
+    };
+  };
+  const fv = fixVersionsLabel(i.fields.fixVersions);
+  return {
+    uid: issueUid(t.cloudId, i.id),
+    key: i.key,
+    url: workspace.jiraSiteUrl ? `${workspace.jiraSiteUrl}/browse/${i.key}` : i.self,
+    title: i.fields.summary,
+    statusName: i.fields.status?.name ?? "—",
+    statusCategory: statusCategory(i.fields.status?.statusCategory?.key),
+    project: i.fields.project?.key ?? null,
+    release: fv.release,
+    released: fv.released,
+  };
+}
+
+// The statuses a project's issues can be in (all issue types, deduplicated by
+// name), for the status mapping picker.
+export async function listProjectStatuses(workspace: JiraWs, projectKey: string): Promise<Array<{ name: string; category: string | null }>> {
+  const resp = await jiraFetch(workspace, `/project/${encodeURIComponent(projectKey)}/statuses`);
+  if (!resp.ok) throw new Error(`jira_statuses_failed: ${resp.status}`);
+  const types = (await resp.json()) as Array<{ statuses: Array<{ name: string; statusCategory?: { key: string } }> }>;
+  const seen = new Map<string, string | null>();
+  for (const t of types) for (const s of t.statuses) if (!seen.has(s.name)) seen.set(s.name, s.statusCategory?.key ?? null);
+  return [...seen].map(([name, category]) => ({ name, category }));
+}
+
+// Move an issue to the status named `target`, through whichever transition
+// leads there from where it is now. False when no transition does (the
+// workflow doesn't allow that move from the current status).
+export async function transitionTo(workspace: JiraWs, key: string, target: string): Promise<boolean> {
+  const list = await jiraFetch(workspace, `/issue/${encodeURIComponent(key)}/transitions`);
+  if (!list.ok) throw new Error(`jira_transitions_failed: ${list.status}`);
+  const { transitions } = (await list.json()) as { transitions: Array<{ id: string; to: { name: string } }> };
+  const tr = transitions.find(t => t.to.name.toLowerCase() === target.toLowerCase());
+  if (!tr) return false;
+  const resp = await jiraFetch(workspace, `/issue/${encodeURIComponent(key)}/transitions`, {
+    method: "POST",
+    body: JSON.stringify({ transition: { id: tr.id } }),
+  });
+  if (!resp.ok) throw new Error(`jira_transition_failed: ${resp.status}`);
+  return true;
+}
+
+// The evidence comment: create once, then edit in place (ADF body).
+export async function upsertComment(workspace: JiraWs, key: string, commentId: string | null, body: string): Promise<string> {
+  const payload = JSON.stringify({ body: bodyToAdf(body) });
+  if (commentId) {
+    const r = await jiraFetch(workspace, `/issue/${encodeURIComponent(key)}/comment/${encodeURIComponent(commentId)}`, { method: "PUT", body: payload });
+    if (r.ok) return commentId;
+    if (r.status !== 404) throw new Error(`jira_comment_update_failed: ${r.status}`);
+  }
+  const r = await jiraFetch(workspace, `/issue/${encodeURIComponent(key)}/comment`, { method: "POST", body: payload });
+  if (!r.ok) throw new Error(`jira_comment_failed: ${r.status}`);
+  return ((await r.json()) as { id: string }).id;
 }

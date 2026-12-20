@@ -17,8 +17,10 @@ import { isCloud } from "@/lib/tier";
 import * as Linear from "@/lib/integrations/linear";
 import * as Jira from "@/lib/integrations/jira";
 import * as Github from "@/lib/integrations/github";
+import { linkTicket, listTickets, unlinkTicket, type TicketInput } from "@/lib/item-tickets";
+import { parseTicketRef } from "@/lib/ticket-ref";
+import { refreshEvidence } from "@/lib/ticket-sync";
 import { suggestTicket, ticketSuggestionConfigured, TICKET_MODEL } from "@/lib/ai/ticket";
-import { open } from "@/lib/crypto-at-rest";
 import { IntegrationAuthError, clearProviderInstall } from "@/lib/integrations/revoke";
 import { emitEvent } from "@/lib/webhooks";
 import {
@@ -187,13 +189,11 @@ export async function createExternalTicket(input: CreateExternalTicketInput): Pr
       shortId: items.shortId,
       title: items.title,
       type: items.type,
-      currentTicketId: items.externalTicketId,
     })
     .from(items)
     .where(and(eq(items.workspaceId, workspace.id), eq(items.shortId, input.itemShortId)))
     .limit(1);
   if (!row) return { ok: false, error: "not_found" };
-  if (row.currentTicketId) return { ok: false, error: "already_linked" };
 
   // ponytail: Linear takes label ids and lib/integrations/jira doesn't send
   // fields.labels yet, so their labels ride in the description. Pass them
@@ -209,7 +209,7 @@ export async function createExternalTicket(input: CreateExternalTicketInput): Pr
       if (!token) return { ok: false, error: "linear_not_connected" };
       const teamId = input.target ?? workspace.linearTeamId;
       if (!teamId) return { ok: false, error: "no_team" };
-      const issue = await Linear.createIssue(open(token), { teamId, title, description });
+      const issue = await Linear.createIssue((await Linear.liveToken(workspace))!, { teamId, title, description });
       ticket = { id: issue.identifier, uid: issue.id, url: issue.url, status: issue.stateName };
     } else if (input.provider === "jira") {
       if (!workspace.jiraAccessToken || !workspace.jiraRefreshToken) {
@@ -239,30 +239,11 @@ export async function createExternalTicket(input: CreateExternalTicketInput): Pr
     return { ok: false, error: "provider_create_failed" };
   }
 
-  // Only while still unlinked: two creates racing past the check above (two
-  // teammates, two tabs) both made a ticket, and the first link stands.
-  const linked = await db
-    .update(items)
-    .set({
-      externalProvider:  input.provider,
-      externalTicketId:  ticket.id,
-      externalTicketUid: ticket.uid,
-      externalTicketUrl: ticket.url,
-      externalStatus:    ticket.status,
-      // Stamped by the status webhooks only, so it says when the tracker last
-      // reported (the Engineering tile shows it); null until it first does.
-      externalSyncedAt:  null,
-      updatedAt:         new Date(),
-    })
-    .where(and(eq(items.id, row.id), isNull(items.externalTicketId)))
-    .returning({ id: items.id });
-  if (linked.length === 0) {
-    log.warn(`${input.provider} ticket created for an item linked meanwhile; it stays in the tracker unlinked`, {
-      scope: `crumb/${input.provider}`, item: row.shortId, ticket: ticket.url,
-    });
+  // An item can hold many tickets; the same ticket twice is a double submit.
+  if (!(await linkTicket(workspace.id, row.id, { provider: input.provider, key: ticket.id, uid: ticket.uid, url: ticket.url, status: ticket.status }))) {
     return { ok: false, error: "already_linked" };
   }
-
+  void refreshEvidence(workspace.id, [row.id]).catch(() => {});
   void emitEvent(workspace.id, {
     type: "ticket.linked",
     workspace: workspace.slug,
@@ -277,46 +258,29 @@ export async function createExternalTicket(input: CreateExternalTicketInput): Pr
 }
 
 // Unlinking stays open after a downgrade: it's cleanup, and the ticket itself
-// stays in the tracker.
-export async function unlinkExternalTicket(itemShortId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+// stays in the tracker. `linkId` picks one of the item's tickets; without it
+// the first one goes (the one-ticket tile).
+export async function unlinkExternalTicket(itemShortId: string, linkId?: string): Promise<{ ok: true } | { ok: false; error: string }> {
   const { workspace, user } = await getActiveSession();
   if (user.role !== "admin" && user.role !== "pm") return { ok: false, error: "forbidden" };
 
   const [row] = await db
-    .select({
-      id: items.id,
-      title: items.title,
-      type: items.type,
-      provider: items.externalProvider,
-      ticketId: items.externalTicketId,
-      ticketUrl: items.externalTicketUrl,
-    })
+    .select({ id: items.id, title: items.title, type: items.type })
     .from(items)
     .where(and(eq(items.workspaceId, workspace.id), eq(items.shortId, itemShortId)))
     .limit(1);
   if (!row) return { ok: false, error: "not_found" };
 
-  // Only the call that actually clears a link reports it, so a double click
+  const id = linkId ?? (await listTickets(row.id))[0]?.id;
+  // Only the call that actually removes a link reports it, so a double click
   // doesn't send two ticket.unlinked events.
-  const cleared = await db
-    .update(items)
-    .set({
-      externalProvider:  null,
-      externalTicketId:  null,
-      externalTicketUid: null,
-      externalTicketUrl: null,
-      externalStatus:    null,
-      externalSyncedAt:  null,
-      updatedAt:         new Date(),
-    })
-    .where(and(eq(items.id, row.id), isNotNull(items.externalTicketId)))
-    .returning({ id: items.id });
-  if (cleared.length > 0 && row.provider && row.ticketId) {
+  const gone = id ? await unlinkTicket(row.id, id) : null;
+  if (gone) {
     void emitEvent(workspace.id, {
       type: "ticket.unlinked",
       workspace: workspace.slug,
       item: { short_id: itemShortId, title: row.title, type: row.type },
-      ticket: { provider: row.provider, id: row.ticketId, url: row.ticketUrl },
+      ticket: { provider: gone.provider, id: gone.ticketKey, url: gone.url },
       at: new Date().toISOString(),
     });
   }
@@ -324,6 +288,71 @@ export async function unlinkExternalTicket(itemShortId: string): Promise<{ ok: t
   revalidatePath(`/thread/${itemShortId}`);
   revalidatePath("/inbox");
   return { ok: true };
+}
+
+// Link a ticket that already exists, by its URL (or a Linear/Jira key on the
+// one connected tracker). The tracker is asked for it, so the link holds its
+// real status and stable id, and a typo fails here rather than syncing nothing.
+export async function linkExistingTicket(itemShortId: string, ref: string): Promise<CreateExternalTicketResult> {
+  const { workspace, user } = await getActiveSession();
+  if (user.role !== "admin" && user.role !== "pm") return { ok: false, error: "forbidden" };
+  if (!integrationsAllowed(workspace)) return { ok: false, error: "plan_required" };
+  const parsed = parseTicketRef(ref, {
+    linear: !!workspace.linearAccessToken,
+    jira: !!workspace.jiraAccessToken,
+  });
+  if (!parsed) return { ok: false, error: "ticket_ref_invalid" };
+
+  const [row] = await db
+    .select({ id: items.id, shortId: items.shortId, title: items.title, type: items.type })
+    .from(items)
+    .where(and(eq(items.workspaceId, workspace.id), eq(items.shortId, itemShortId)))
+    .limit(1);
+  if (!row) return { ok: false, error: "not_found" };
+
+  let t: TicketInput | null = null;
+  try {
+    if (parsed.provider === "linear") {
+      const token = await Linear.liveToken(workspace);
+      if (!token) return { ok: false, error: "linear_not_connected" };
+      const i = await Linear.fetchIssueDetail(token, parsed.key);
+      if (i) t = { provider: "linear", key: i.identifier, uid: i.id, url: i.url, status: i.stateName,
+        statusCategory: Linear.stateCategory(i.stateType), project: i.project, release: i.release };
+    } else if (parsed.provider === "jira") {
+      if (!workspace.jiraAccessToken) return { ok: false, error: "jira_not_connected" };
+      if (parsed.site && workspace.jiraSiteUrl && new URL(workspace.jiraSiteUrl).origin !== parsed.site) {
+        return { ok: false, error: "jira_other_site" };
+      }
+      const i = await Jira.fetchIssueDetail(workspace, parsed.key);
+      if (i) t = { provider: "jira", key: i.key, uid: i.uid, url: i.url, status: i.statusName,
+        statusCategory: i.statusCategory, project: i.project, release: i.release };
+    } else {
+      if (!workspace.githubAppInstallId) return { ok: false, error: "github_not_connected" };
+      const repo = parsed.repo;
+      const i = await Github.fetchIssue(workspace.githubAppInstallId, repo, parsed.number);
+      if (i) t = { provider: "github", key: Github.issueTicketRef(repo, i.number), uid: i.nodeId, url: i.url, status: i.state,
+        statusCategory: i.state === "closed" ? "done" : "todo" };
+    }
+  } catch (err) {
+    const rv = await handleRevoke(err, workspace.id);
+    if (rv) return rv;
+    log.error(`${parsed.provider} fetch issue failed`, { scope: `crumb/${parsed.provider}`, err });
+    return { ok: false, error: "provider_fetch_failed" };
+  }
+  if (!t) return { ok: false, error: "ticket_not_found" };
+  if (!(await linkTicket(workspace.id, row.id, t))) return { ok: false, error: "already_linked" };
+  void refreshEvidence(workspace.id, [row.id]).catch(() => {});
+
+  void emitEvent(workspace.id, {
+    type: "ticket.linked",
+    workspace: workspace.slug,
+    item: { short_id: row.shortId, title: row.title, type: row.type },
+    ticket: { provider: t.provider, id: t.key, url: t.url },
+    at: new Date().toISOString(),
+  });
+  revalidatePath(`/thread/${itemShortId}`);
+  revalidatePath("/inbox");
+  return { ok: true, externalTicketId: t.key, externalTicketUrl: t.url ?? "" };
 }
 
 // Whether `provider` can push status updates to this workspace, for the
@@ -355,7 +384,7 @@ export async function listProviderTargets(provider: Provider): Promise<
     const token = workspace.linearAccessToken;
     if (!token) return { ok: false, error: "linear_not_connected" };
     try {
-      const teams = await Linear.listTeams(open(token));
+      const teams = await Linear.listTeams((await Linear.liveToken(workspace))!);
       return {
         ok: true,
         targets: teams.map(t => ({ id: t.id, label: `${t.name} (${t.key})` })),
@@ -423,7 +452,7 @@ async function recentTickets(
   target: string,
 ): Promise<Array<{ identifier: string; title: string; stateName: string }>> {
   try {
-    if (provider === "linear") return await Linear.listRecentIssues(open(workspace.linearAccessToken!), target, 10);
+    if (provider === "linear") return await Linear.listRecentIssues((await Linear.liveToken(workspace))!, target, 10);
     if (provider === "jira") return await Jira.listRecentIssues(workspace, target, 10);
     return await Github.listRecentIssues(workspace.githubAppInstallId!, target, 10);
   } catch (err) {
@@ -556,7 +585,7 @@ export async function updateProviderDefault(provider: Provider, target: string):
     // Re-fetch the team name to keep the cached label fresh.
     let teams: Awaited<ReturnType<typeof Linear.listTeams>>;
     try {
-      teams = await Linear.listTeams(open(workspace.linearAccessToken));
+      teams = await Linear.listTeams((await Linear.liveToken(workspace))!);
     } catch (err) {
       return (await handleRevoke(err, workspace.id)) ?? { ok: false, error: "provider_list_failed" };
     }

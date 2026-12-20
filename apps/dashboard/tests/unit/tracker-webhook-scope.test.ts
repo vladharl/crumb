@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { createHmac, randomInt, randomUUID } from "node:crypto";
 import { eq, inArray, sql } from "drizzle-orm";
+import { mirrorTickets } from "./shims/item-tickets";
 import { db, accounts, accountUsers, items, workspaces } from "@crumb/db";
 import { POST as linearWebhook } from "@/app/api/integrations/linear/webhook/route";
 import { GET as linearCallback } from "@/app/api/integrations/linear/callback/route";
@@ -49,6 +50,7 @@ async function workspace(cols: Partial<typeof workspaces.$inferInsert>) {
       seq, shortId: `FB-${seq}`, title: "Linked item", type: "bug",
       externalProvider: provider, externalTicketId, externalTicketUrl, externalStatus: "untouched",
     }).returning({ id: items.id });
+    await mirrorTickets(item.id);
     return item.id;
   };
 }

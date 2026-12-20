@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
 import { and, eq, inArray, or } from "drizzle-orm";
-import { db, items, workspaces } from "@crumb/db";
+import { db, itemTickets, workspaces } from "@crumb/db";
 import { issueTicketRef, verifyWebhook } from "@/lib/integrations/github";
 import { clearProviderInstall } from "@/lib/integrations/revoke";
 import { callerIpFromRequest, checkRateLimitAsync, tooManyRequests } from "@/lib/rate-limit";
 import { log } from "@/lib/log";
-import { byTicket, syncExternalStatus } from "@/lib/webhooks";
+import { byTicket, syncExternalStatus } from "@/lib/item-tickets";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -103,18 +103,18 @@ export async function POST(req: Request) {
 
   try {
     await syncExternalStatus(and(
-      inArray(items.workspaceId, db
+      inArray(itemTickets.workspaceId, db
         .select({ id: workspaces.id })
         .from(workspaces)
         .where(eq(workspaces.githubAppInstallId, String(installationId)))),
-      eq(items.externalProvider, "github"),
+      eq(itemTickets.provider, "github"),
       byTicket(event.issue.node_id, or(
-        eq(items.externalTicketId, ticketRef),
+        eq(itemTickets.ticketKey, ticketRef),
         // ponytail: rows linked before refs were repo-qualified hold a bare
         // "#N"; their stored issue URL pins the repo. Drop once none remain.
         and(
-          eq(items.externalTicketId, `#${event.issue.number}`),
-          eq(items.externalTicketUrl, event.issue.html_url),
+          eq(itemTickets.ticketKey, `#${event.issue.number}`),
+          eq(itemTickets.url, event.issue.html_url),
         ),
       )!),
     ), newStatus, { uid: now.issue.node_id, key: now.ref, url: now.issue.html_url });

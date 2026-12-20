@@ -294,6 +294,16 @@ export async function createIssue(
   };
 }
 
+// One issue, for linking an existing one by URL. Null when the installation
+// can't see it (another repo, or no such issue).
+export async function fetchIssue(installationId: string, ownerRepo: string, issueNumber: number): Promise<GithubIssueRef | null> {
+  const resp = await ghFetch(installationId, `/repos/${ownerRepo}/issues/${issueNumber}`);
+  if (resp.status === 404 || resp.status === 410) return null;
+  if (!resp.ok) throw new Error(`github_issue_fetch_failed: ${resp.status}`);
+  const data = (await resp.json()) as { number: number; node_id: string; html_url: string; title: string; state: string };
+  return { number: data.number, nodeId: data.node_id, url: data.html_url, title: data.title, state: data.state };
+}
+
 export async function listRecentIssues(
   installationId: string,
   ownerRepo: string,
