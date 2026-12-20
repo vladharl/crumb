@@ -16,6 +16,7 @@ export default function AccountsListPage() {
         actions={
           <>
             {/* Links styled as buttons: a <button> inside <a> is invalid HTML. */}
+            <a href="/accounts/import" className="btn" style={{ textDecoration: "none" }}><Ic.doc style={{ width: 12, height: 12 }} />Import data</a>
             <a href="/settings/account-mapping/export" className="btn" style={{ textDecoration: "none" }}><Ic.doc style={{ width: 12, height: 12 }} />Export</a>
             <a href="/settings/account-mapping" className="btn primary" style={{ textDecoration: "none" }}><Ic.plus style={{ width: 12, height: 12 }} />Add account</a>
           </>

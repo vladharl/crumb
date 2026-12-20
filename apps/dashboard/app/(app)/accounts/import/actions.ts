@@ -1,0 +1,17 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { requireSession } from "@/lib/auth";
+import { importAccountAttributes, type AttrResult } from "@/lib/account-attributes-db";
+
+/** Preview (dryRun) or apply an attribute import. Admins and PMs only. */
+export async function runAttributeImport(text: string, opts: { create: boolean; apply: boolean }): Promise<AttrResult | { ok: false; error: string }> {
+  const { workspace, user } = await requireSession();
+  if (user.role !== "admin" && user.role !== "pm") return { ok: false, error: "Only admins and PMs can import account data." };
+  const r = await importAccountAttributes(workspace.id, text, { dryRun: !opts.apply, create: opts.create });
+  if (opts.apply && r.ok) {
+    revalidatePath("/accounts");
+    revalidatePath("/inbox");
+  }
+  return r;
+}
