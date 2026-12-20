@@ -32,6 +32,8 @@ export async function GET(req: Request) {
         id: e.id,
         title: e.title,
         body: e.body,
+        version: e.version,
+        links: e.links,
         published_at: e.publishedAt?.toISOString() ?? null,
       })),
     }),

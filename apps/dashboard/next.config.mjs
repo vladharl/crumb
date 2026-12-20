@@ -134,7 +134,7 @@ const nextConfig = {
       { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
       { key: "Content-Security-Policy", value: "frame-ancestors 'self'; base-uri 'self'; object-src 'none'" },
     ];
-    // The roadmap embed (/<slug>/roadmap/embed) is made to be framed on the
+    // The roadmap and changelog embeds (/<slug>/{roadmap,changelog}/embed) are made to be framed on the
     // vendor's own site, so it drops the anti-framing pair and allows any
     // ancestor. It is read-only (no forms), so framing it can't be abused.
     const embedHeaders = [
@@ -142,8 +142,9 @@ const nextConfig = {
       { key: "Content-Security-Policy", value: "frame-ancestors *; base-uri 'self'; object-src 'none'" },
     ];
     return [
-      { source: "/:path((?!.+/roadmap/embed$).*)", headers: securityHeaders },
+      { source: "/:path((?!.+/(?:roadmap|changelog)/embed$).*)", headers: securityHeaders },
       { source: "/:slug/roadmap/embed", headers: embedHeaders },
+      { source: "/:slug/changelog/embed", headers: embedHeaders },
     ];
   },
 

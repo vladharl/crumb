@@ -657,6 +657,9 @@ textarea.field.reply-box { flex: 1; min-height: 0; max-height: 160px; resize: no
 .news-entry + .news-entry { border-top: 1px solid var(--c-line); }
 .news-top { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--c-ink-2); }
 .news-title { margin: 0; font-size: 14px; font-weight: 600; line-height: 1.4; letter-spacing: -0.01em; color: var(--c-ink); overflow-wrap: anywhere; }
+.news-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 2px; font-size: 12px; }
+.news-meta a { color: var(--c-ink); text-decoration: underline; text-underline-offset: 2px; }
+.news-version { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--c-line); color: var(--c-ink-2); }
 .news-body { margin: 0; font-size: 13px; line-height: 1.55; color: var(--c-ink-2); white-space: pre-wrap; overflow-wrap: anywhere; }
 
 .set-row { display: flex; align-items: center; gap: 12px; padding: 11px 0; }

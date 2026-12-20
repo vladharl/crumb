@@ -122,3 +122,19 @@ Output ONLY the body text.`;
   const out = await aistackChat(prompt, { maxTokens: 600, temperature: 0.4, scope: "crumb/ai" });
   return out?.trim() || null;
 }
+
+// Release notes for everything that shipped in a period, from the shipped
+// requests' titles (never who asked). A short intro and one bullet per
+// customer-visible change; the vendor edits it before publishing.
+export async function draftReleaseNotes(input: { version: string | null; shipped: string[] }): Promise<string | null> {
+  if (!aistackConfigured() || input.shipped.length === 0) return null;
+  const list = input.shipped.slice(0, 40).map((r) => `- ${r.slice(0, 200)}`).join("\n");
+  const prompt = `Write release notes for customers from the list of requests that shipped. Start with one plain sentence that sums up the release. Then one bullet per change ("- " then what customers can now do), merging requests that describe the same change. At most 10 bullets. No headline, no greeting, no sign-off, no marketing language, no customer or company names. Write in English. ${NO_EM_DASH_RULE}
+${input.version ? `\nVersion: ${input.version.slice(0, 40)}\n` : ""}
+Shipped requests:
+${list}
+
+Output ONLY the release notes.`;
+  const out = await aistackChat(prompt, { maxTokens: 900, temperature: 0.3, scope: "crumb/ai" });
+  return out?.trim() || null;
+}

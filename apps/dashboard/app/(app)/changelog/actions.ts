@@ -4,11 +4,14 @@ import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { db, changelogEntries, initiatives, items } from "@crumb/db";
-import { draftChangelog, replyConfigured } from "@/lib/ai/reply";
+import { draftChangelog, draftReleaseNotes, replyConfigured } from "@/lib/ai/reply";
+import { hasFeature } from "@/lib/entitlements";
+import { cleanLinks, cleanVersion } from "@/lib/changelog-release";
+import type { ChangelogLink } from "@crumb/db";
 import { withAiBudget } from "@/lib/ai/run";
 import { getActiveSession } from "@/lib/server";
 import { originFromHeaders } from "@/lib/origin";
-import { publishChangelogEntry, type PublishResult } from "@/lib/changelog";
+import { publishChangelogEntry, shippedSinceLastEntry, type PublishResult } from "@/lib/changelog";
 import type { VendorRole } from "@/lib/items/mutations";
 
 function canManage(role: string): boolean {
@@ -24,6 +27,8 @@ export async function createChangelogEntry(input: {
   title: string;
   body?: string;
   isPublic?: boolean;
+  version?: string | null;
+  links?: ChangelogLink[];
 }): Promise<ChangelogActionResult> {
   const { workspace, user } = await getActiveSession();
   if (!canManage(user.role)) return { ok: false, error: "forbidden" };
@@ -35,6 +40,8 @@ export async function createChangelogEntry(input: {
     title,
     body: (input.body ?? "").trim().slice(0, BODY_MAX),
     isPublic: input.isPublic ?? true,
+    version: cleanVersion(input.version),
+    links: cleanLinks(input.links),
     createdByWorkspaceUserId: user.id,
   });
   revalidatePath("/changelog");
@@ -43,7 +50,7 @@ export async function createChangelogEntry(input: {
 
 export async function updateChangelogEntry(
   id: string,
-  patch: { title?: string; body?: string; isPublic?: boolean },
+  patch: { title?: string; body?: string; isPublic?: boolean; version?: string | null; links?: ChangelogLink[] },
 ): Promise<ChangelogActionResult> {
   const { workspace, user } = await getActiveSession();
   if (!canManage(user.role)) return { ok: false, error: "forbidden" };
@@ -56,6 +63,8 @@ export async function updateChangelogEntry(
   }
   if (patch.body !== undefined) updates.body = patch.body.trim().slice(0, BODY_MAX);
   if (patch.isPublic !== undefined) updates.isPublic = patch.isPublic;
+  if (patch.version !== undefined) updates.version = cleanVersion(patch.version);
+  if (patch.links !== undefined) updates.links = cleanLinks(patch.links);
 
   const r = await db
     .update(changelogEntries)
@@ -120,4 +129,30 @@ export async function draftChangelogBody(id: string): Promise<{ ok: true; body: 
   if (!r.ok) return { ok: false, error: r.error };
   if (!r.value) return { ok: false, error: "draft_failed" };
   return { ok: true, body: r.value.slice(0, BODY_MAX) };
+}
+
+// A draft entry covering every request moved to Shipped since the last
+// published entry. With AI, the body is written release notes; without it,
+// a plain list of the requests to edit. Saved as a draft, never published.
+export async function draftFromShipped(): Promise<{ ok: true; count: number } | { ok: false; error: string }> {
+  const { workspace, user } = await getActiveSession();
+  if (!canManage(user.role)) return { ok: false, error: "forbidden" };
+  const { since, titles } = await shippedSinceLastEntry(workspace.id);
+  if (titles.length === 0) return { ok: false, error: "nothing_shipped" };
+
+  let body = titles.map((t) => `- ${t}`).join("\n");
+  if (replyConfigured() && hasFeature(workspace, "ai")) {
+    const r = await withAiBudget(workspace, () => draftReleaseNotes({ version: null, shipped: titles }));
+    if (r.ok && r.value) body = r.value;
+  }
+  const day = (d: Date) => d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  await db.insert(changelogEntries).values({
+    workspaceId: workspace.id,
+    title: `What's new since ${day(since)}`,
+    body: body.slice(0, BODY_MAX),
+    isPublic: true,
+    createdByWorkspaceUserId: user.id,
+  });
+  revalidatePath("/changelog");
+  return { ok: true, count: titles.length };
 }

@@ -29,6 +29,7 @@ export function errorMessage(code: string | undefined | null): string {
     case "title_required":
     case "missing_title":         return "Add a title first.";
     case "name_required":         return "Give it a name first.";
+    case "nothing_shipped":       return "Nothing moved to Shipped since the last entry.";
     case "name_too_long":         return "That name is too long.";
     case "description_too_long":  return "That description is too long.";
     case "already_decided":       return "This was already handled.";

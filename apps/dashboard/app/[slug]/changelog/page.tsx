@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { listPublicChangelog } from "@/lib/changelog";
 import { FollowForm } from "../FollowForm";
+import { EntryMeta } from "./EntryMeta";
 import { PublicShell, dayLabel, loadPublicWorkspace, publicMetadata } from "../PublicShell";
 
 // Fresh on every request: turning the pages off takes effect at once.
@@ -9,7 +10,19 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
   const ws = await loadPublicWorkspace(params.slug);
-  return ws ? publicMetadata(ws, "changelog", `What ${ws.name} shipped and changed, newest first.`) : {};
+  if (!ws) return {};
+  const meta = publicMetadata(ws, "changelog", `What ${ws.name} shipped and changed, newest first.`);
+  // Feed readers find the feeds from the page.
+  return {
+    ...meta,
+    alternates: {
+      ...meta.alternates,
+      types: {
+        "application/rss+xml": [{ url: `/${ws.slug}/changelog/rss.xml`, title: `${ws.name} changelog` }],
+        "application/atom+xml": [{ url: `/${ws.slug}/changelog/atom.xml`, title: `${ws.name} changelog` }],
+      },
+    },
+  };
 }
 
 export default async function PublicChangelogPage({ params }: { params: { slug: string } }) {
@@ -27,6 +40,9 @@ export default async function PublicChangelogPage({ params }: { params: { slug: 
           </p>
         </div>
         <FollowForm slug={ws.slug} initiativeId={null} label="Your email" cta="Email me updates" />
+        <p className="text-xs muted" style={{ margin: 0 }}>
+          Or follow in a feed reader: <a href={`/${ws.slug}/changelog/rss.xml`} style={{ color: "var(--text)", textDecoration: "underline" }}>RSS</a>
+        </p>
       </section>
 
       {entries.length === 0 ? (
@@ -34,7 +50,7 @@ export default async function PublicChangelogPage({ params }: { params: { slug: 
       ) : (
         <ol style={{ listStyle: "none", margin: 0, padding: 0 }}>
           {entries.map(e => (
-            <li key={e.id} style={{ borderTop: "var(--border)", padding: "28px 0" }}>
+            <li key={e.id} id={e.id} style={{ borderTop: "var(--border)", padding: "28px 0", scrollMarginTop: 16 }}>
               <article className="col gap-2" style={{ overflowWrap: "anywhere" }}>
                 {e.publishedAt && (
                   <time className="eyebrow" dateTime={new Date(e.publishedAt).toISOString()}>{dayLabel(e.publishedAt)}</time>
@@ -43,6 +59,7 @@ export default async function PublicChangelogPage({ params }: { params: { slug: 
                 {e.body.trim() && (
                   <p className="text-md note" style={{ whiteSpace: "pre-wrap", maxWidth: "64ch" }}>{e.body.trim()}</p>
                 )}
+                <EntryMeta version={e.version} links={e.links} />
               </article>
             </li>
           ))}

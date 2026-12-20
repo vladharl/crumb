@@ -25,6 +25,8 @@ export async function ChangelogTile() {
         body: e.body,
         isPublic: e.isPublic,
         publishedAt: e.publishedAt ? e.publishedAt.toISOString() : null,
+        version: e.version,
+        links: e.links,
         audience: draftAudience(e, audiences.get(e.id)),
       }))}
     />

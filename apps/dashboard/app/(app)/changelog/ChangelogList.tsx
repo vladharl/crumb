@@ -6,7 +6,9 @@ import { formatDate } from "@/lib/timefmt";
 import { runAction } from "@/components/ReplyComposer";
 import { useToast } from "@/components/toast";
 import { useConfirm } from "@/components/confirm";
-import { createChangelogEntry, updateChangelogEntry, publishEntry, deleteChangelogEntry, draftChangelogBody } from "./actions";
+import { createChangelogEntry, updateChangelogEntry, publishEntry, deleteChangelogEntry, draftChangelogBody, draftFromShipped } from "./actions";
+import { cleanLinks } from "@/lib/changelog-release";
+import type { ChangelogLink } from "@crumb/db";
 import { AnnounceControls, publishedMessage } from "./Announce";
 
 export type ChangelogRow = {
@@ -15,6 +17,8 @@ export type ChangelogRow = {
   body: string;
   isPublic: boolean;
   publishedAt: string | null;
+  version: string | null;
+  links: ChangelogLink[];
   // A draft's audience: who publishing it would email (an initiative's
   // askers and followers, and the public followers). Null when publishing
   // emails no one, and once published.
@@ -27,7 +31,12 @@ export function ChangelogList({ entries, canManage, aiDraft = false }: { entries
 
   return (
     <div className="col gap-4">
-      {canManage && <NewEntry />}
+      {canManage && (
+        <div className="row gap-2 center" style={{ flexWrap: "wrap" }}>
+          <NewEntry />
+          <FromShipped ai={aiDraft} />
+        </div>
+      )}
 
       {drafts.length > 0 && (
         <section className="col gap-2">
@@ -56,11 +65,67 @@ export function ChangelogList({ entries, canManage, aiDraft = false }: { entries
   );
 }
 
+// Links are typed one per line; each gets a label from its address
+// ("Pull request #42", "docs.acme.com").
+const linksText = (links: ChangelogLink[]) => links.map((l) => l.url).join("\n");
+const parseLinks = (text: string) => cleanLinks(text.split(/\s+/).filter(Boolean).map((url) => ({ url, label: "" })));
+
+function ReleaseFields({ version, setVersion, links, setLinks, disabled }: {
+  version: string; setVersion: (v: string) => void; links: string; setLinks: (v: string) => void; disabled: boolean;
+}) {
+  return (
+    <div className="row gap-3" style={{ flexWrap: "wrap" }}>
+      <label className="col gap-1" style={{ flex: "0 1 140px", minWidth: 0 }}>
+        <span className="eyebrow">Version</span>
+        <input className="input mono" value={version} onChange={(e) => setVersion(e.target.value)} disabled={disabled} placeholder="2.4.0" maxLength={40} />
+      </label>
+      <label className="col gap-1" style={{ flex: "1 1 260px", minWidth: 0 }}>
+        <span className="eyebrow">Links, one per line</span>
+        <textarea className="input" rows={2} value={links} onChange={(e) => setLinks(e.target.value)} disabled={disabled} placeholder="Pull request, docs page" />
+      </label>
+    </div>
+  );
+}
+
+function EntryLinks({ version, links }: { version: string | null; links: ChangelogLink[] }) {
+  if (!version && links.length === 0) return null;
+  return (
+    <div className="row gap-3 center" style={{ flexWrap: "wrap" }}>
+      {version && <span className="pill mono text-xs">{version}</span>}
+      {links.map((l) => (
+        <a key={l.url} href={l.url} target="_blank" rel="noreferrer" className="text-xs" style={{ color: "var(--text)", textDecoration: "underline" }}>{l.label}</a>
+      ))}
+    </div>
+  );
+}
+
+function FromShipped({ ai }: { ai: boolean }) {
+  const toast = useToast();
+  const [pending, start] = useTransition();
+  return (
+    <button
+      type="button"
+      className="btn sm ghost"
+      disabled={pending}
+      onClick={() =>
+        start(async () => {
+          const r = await runAction(toast, () => draftFromShipped());
+          if (r) toast.show({ message: `Draft made from ${r.count} shipped ${r.count === 1 ? "request" : "requests"}.` });
+        })
+      }
+    >
+      {pending ? "Drafting…" : ai ? "Draft from what shipped, with AI" : "Draft from what shipped"}
+    </button>
+  );
+}
+
 function NewEntry() {
   const toast = useToast();
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
+  const [version, setVersion] = useState("");
+  const [links, setLinks] = useState("");
   const [pending, start] = useTransition();
 
   if (!open) {
@@ -71,7 +136,7 @@ function NewEntry() {
     );
   }
   return (
-    <div className="card">
+    <div className="card" style={{ flex: "1 1 100%" }}>
       <div className="card-body col gap-3">
         <label className="col gap-1">
           <span className="eyebrow">Title</span>
@@ -81,6 +146,7 @@ function NewEntry() {
           <span className="eyebrow">Body</span>
           <textarea className="input" rows={4} value={body} onChange={(e) => setBody(e.target.value)} disabled={pending}  />
         </label>
+        <ReleaseFields version={version} setVersion={setVersion} links={links} setLinks={setLinks} disabled={pending} />
         <div className="row gap-2">
           <button
             type="button"
@@ -88,10 +154,12 @@ function NewEntry() {
             disabled={pending || !title.trim()}
             onClick={() =>
               start(async () => {
-                if (!(await runAction(toast, () => createChangelogEntry({ title, body })))) return;
+                if (!(await runAction(toast, () => createChangelogEntry({ title, body, version, links: parseLinks(links) })))) return;
                 toast.show({ message: "Draft created." });
                 setTitle("");
                 setBody("");
+                setVersion("");
+                setLinks("");
                 setOpen(false);
               })
             }
@@ -114,6 +182,8 @@ function EntryCard({ entry, canManage, aiDraft }: { entry: ChangelogRow; canMana
   const [title, setTitle] = useState(entry.title);
   const [body, setBody] = useState(entry.body);
   const [isPublic, setIsPublic] = useState(entry.isPublic);
+  const [version, setVersion] = useState(entry.version ?? "");
+  const [links, setLinks] = useState(linksText(entry.links));
   const [pending, start] = useTransition();
   const isPublished = !!entry.publishedAt;
 
@@ -175,6 +245,7 @@ function EntryCard({ entry, canManage, aiDraft }: { entry: ChangelogRow; canMana
               <span className="eyebrow">Body</span>
               <textarea className="input" rows={4} value={body} onChange={(e) => setBody(e.target.value)} disabled={pending} />
             </label>
+            <ReleaseFields version={version} setVersion={setVersion} links={links} setLinks={setLinks} disabled={pending} />
             {/* A private initiative's entry is drafted internal; this is how it goes public. */}
             <div className="col gap-1">
               <label className="row gap-2 center text-sm">
@@ -194,7 +265,7 @@ function EntryCard({ entry, canManage, aiDraft }: { entry: ChangelogRow; canMana
                 disabled={pending || !title.trim()}
                 onClick={() =>
                   start(async () => {
-                    if (!(await runAction(toast, () => updateChangelogEntry(entry.id, { title, body, isPublic })))) return;
+                    if (!(await runAction(toast, () => updateChangelogEntry(entry.id, { title, body, isPublic, version, links: parseLinks(links) })))) return;
                     toast.show({ message: "Saved." });
                     setEditing(false);
                   })
@@ -220,11 +291,14 @@ function EntryCard({ entry, canManage, aiDraft }: { entry: ChangelogRow; canMana
             </div>
           </div>
         ) : (
-          entry.body && (
-            <p className="text-sm muted" style={{ margin: 0, whiteSpace: "pre-wrap" }}>
-              {entry.body}
-            </p>
-          )
+          <>
+            {entry.body && (
+              <p className="text-sm muted" style={{ margin: 0, whiteSpace: "pre-wrap" }}>
+                {entry.body}
+              </p>
+            )}
+            <EntryLinks version={entry.version} links={entry.links} />
+          </>
         )}
 
         {canManage && !isPublished && entry.audience && !editing && (
