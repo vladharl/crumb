@@ -1,0 +1,52 @@
+<template>
+    <lightning-card title="Crumb requests" icon-name="custom:custom55">
+        <lightning-button slot="actions" label={formLabel} onclick={toggleForm}></lightning-button>
+
+        <div class="slds-p-horizontal_medium">
+            <template lwc:if={showForm}>
+                <div class="crumb-form slds-p-bottom_medium">
+                    <lightning-radio-group name="type" label="Type" options={typeOptions} value={type}
+                        type="button" onchange={onType}></lightning-radio-group>
+                    <lightning-input label="What do they need?" value={title} max-length="200" required onchange={onTitle}></lightning-input>
+                    <lightning-textarea label="Their words" value={body} onchange={onBody}></lightning-textarea>
+                    <lightning-combobox label="Customer contact" options={contacts} value={contactEmail}
+                        placeholder="Pick a contact" onchange={onContact} required></lightning-combobox>
+                    <div class="slds-m-top_small">
+                        <lightning-button variant="brand" label="Log request" onclick={submit} disabled={sending}></lightning-button>
+                    </div>
+                </div>
+            </template>
+
+            <template lwc:if={loading}>
+                <lightning-spinner size="small" alternative-text="Loading"></lightning-spinner>
+            </template>
+            <template lwc:elseif={error}>
+                <p class="slds-text-color_error">{error}</p>
+            </template>
+            <template lwc:elseif={notSynced}>
+                <p class="slds-text-color_weak">This account isn't in Crumb yet. It comes in with the next hourly sync.</p>
+            </template>
+            <template lwc:elseif={empty}>
+                <p class="slds-text-color_weak">No requests from this customer yet.</p>
+            </template>
+            <template lwc:else>
+                <ul class="crumb-list">
+                    <template for:each={rows} for:item="r">
+                        <li key={r.short_id} class="crumb-row">
+                            <div class="crumb-main">
+                                <a href={r.url} target="_blank" class="crumb-title">{r.title}</a>
+                                <div class="crumb-meta">
+                                    <span class="crumb-id">{r.short_id}</span>
+                                    <template lwc:if={r.linked_to_opportunity}><span class="crumb-tag">On this deal</span></template>
+                                    <span>{r.asking}</span>
+                                    <template lwc:if={r.arr}><span>· {r.arr} at stake</span></template>
+                                </div>
+                            </div>
+                            <span class={r.statusClass}>{r.status_label}</span>
+                        </li>
+                    </template>
+                </ul>
+            </template>
+        </div>
+    </lightning-card>
+</template>

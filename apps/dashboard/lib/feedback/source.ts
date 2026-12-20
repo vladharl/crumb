@@ -21,6 +21,8 @@ export const WIDGET_SOURCE = "widget";
 // same value Slack message captures carry.
 export const SLACK_SOURCE = "slack";
 export const MCP_SOURCE = "mcp";
+// Logged by a sales or support rep from a Salesforce record (the Crumb app).
+export const SALESFORCE_SOURCE = "salesforce";
 
 // Inbound feedback connectors (the pulled sources). Mirrors FEEDBACK_PROVIDERS.
 export const PULLED_CONNECTOR_SOURCES = new Set(["gong", "zendesk", "intercom", "freshdesk", "freshchat"]);

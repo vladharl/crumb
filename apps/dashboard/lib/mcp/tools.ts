@@ -15,6 +15,7 @@ import { itemSearchText } from "@/lib/search";
 import { shippedAtSql } from "@/lib/roadmap";
 import { can } from "@/lib/permissions";
 import { keyPerms } from "@/lib/permissions-db";
+import { SALESFORCE_TOOLS } from "./salesforce-tools";
 
 // MCP tool registry. Each tool is a JSON-RPC-callable function exposed to a
 // connected AI client (Claude/Cursor) over the /api/mcp endpoint. Read tools
@@ -92,7 +93,7 @@ const itemsAfter = (c: { key: string; id: string }) =>
 const CURSOR_PROP = { type: "string", description: "next_cursor from the previous call, to fetch the next page." };
 
 /** The scope a tool needs: the read tools need read, the rest write. */
-const WRITE_TOOLS = new Set(["update_item_status", "reply_to_item", "create_item", "assign_item"]);
+const WRITE_TOOLS = new Set(["update_item_status", "reply_to_item", "create_item", "assign_item", "salesforce_log_feedback"]);
 export const toolScope = (name: string): "read" | "write" => (WRITE_TOOLS.has(name) ? "write" : "read");
 
 export const TOOLS: ToolDef[] = [
@@ -464,4 +465,6 @@ export const TOOLS: ToolDef[] = [
       return { ok: true, short_id: shortId, assignee_email: email ?? null };
     },
   },
+  // The Crumb app for Salesforce (lib/mcp/salesforce-tools.ts).
+  ...SALESFORCE_TOOLS,
 ];

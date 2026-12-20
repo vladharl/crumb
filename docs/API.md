@@ -692,6 +692,8 @@ The same operations as the [MCP tools](#tools), as plain HTTP under `/api/v2`. A
 | POST | `/items/{short_id}/replies` | `reply_to_item` | write |
 | GET | `/roadmap` | `list_roadmap` | read |
 | GET | `/accounts` | `list_accounts` | read |
+| GET | `/salesforce/requests?sf_account_id=` or `?sf_opportunity_id=` | `salesforce_record_requests` | read |
+| POST | `/salesforce/feedback` | `salesforce_log_feedback` | write |
 
 GET arguments go in the query string (`q` is the search text). POST and PATCH take a JSON object with the tool's arguments, without `short_id`. Errors are `{"error": "<code>"}` with 400, 401, 403 (`forbidden`, also when the key lacks the scope), 404, 405 or 429. A missing argument is `{"error": "bad_request", "message": "status is required"}`. Each key gets 120 calls in a burst, then 2 a second.
 
@@ -1263,7 +1265,7 @@ X-Crumb-Sweep-Secret: <CRUMB_INTERNAL_SWEEP_SECRET>
 | Job | Does | Suggested cadence |
 | --- | --- | --- |
 | `replay-sweep` | Prunes unlinked replay sessions, expired replays, unattached uploads, aged usage events and public-page follows left unconfirmed (or unsubscribed) once their 7-day confirmation link lapses, and renews Jira status webhooks on Cloud. Optional body `{ "graceMs": 86400000, "limit": 500 }`. | Hourly |
-| `crm-sync` | Refreshes accounts and ARR from connected HubSpot or Salesforce. | Every 6 hours |
+| `crm-sync` | Refreshes accounts and ARR from connected HubSpot or Salesforce. For Salesforce it also syncs contacts, opportunities, renewals and parent accounts, and writes request status back. | Hourly |
 | `feedback-sync` | Pulls new conversations from connected feedback sources (Autopilot). | Every 15 to 60 minutes |
 | `digest` | Emails each teammate's daily or weekly digest (at most one per period), then embeds items AI-entitled workspaces still lack on Cloud. | Daily |
 
