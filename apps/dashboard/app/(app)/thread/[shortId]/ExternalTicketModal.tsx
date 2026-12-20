@@ -388,7 +388,7 @@ function humanError(code: string, provider: Provider): string {
     case "no_team":                return "Pick a team first.";
     case "no_project":             return "Pick a project first.";
     case "no_repo":                return "Pick a repository first.";
-    case "already_linked":         return "This request is already linked to a ticket.";
+    case "already_linked":         return "That ticket is already linked to this request.";
     case "provider_create_failed": return `${name} didn't create the ticket. Check the integration's permissions and try again.`;
     case "provider_list_failed":   return `Couldn't load targets from ${name}.`;
     case "targets_timeout":        return `${name} took too long to answer.`;

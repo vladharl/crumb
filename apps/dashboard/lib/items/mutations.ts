@@ -1,4 +1,5 @@
 import "server-only";
+import { pushTicketStatus } from "@/lib/ticket-sync";
 import { and, desc, eq, inArray, isNull, or } from "drizzle-orm";
 import {
   db, items, replies, replyMentions, attachments, statusEvents,
@@ -254,6 +255,10 @@ export async function updateItemStatus(
     reason,
     at: new Date().toISOString(),
   });
+
+  // Two-way sync: move the linked Linear/Jira tickets (when the workspace maps
+  // this status) and refresh their evidence. Fire-and-forget.
+  void pushTicketStatus(workspace.id, row.id, input.status).catch(() => {});
 
   // Chat cards: the vendor's Teams firehose hears every move; the customer's
   // own account channels hear the same statuses their email does, never triage.

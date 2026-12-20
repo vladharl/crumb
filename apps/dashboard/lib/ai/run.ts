@@ -3,6 +3,7 @@ import type { Workspace } from "@crumb/db";
 import { isCloud } from "@/lib/tier";
 import { hasFeature } from "@/lib/entitlements";
 import { consumeAi } from "@/lib/usage";
+import { runAiScoped } from "@/lib/ai/scope";
 
 // Shared AI gate→meter→run plumbing for the Cloud-only AI features. This module
 // imports only tier/entitlements/usage (no aistack client), so it's safe in the
@@ -28,7 +29,7 @@ export async function withAiBudget<T>(
   if (!isCloud() || !hasFeature(ws, "ai")) return { ok: false, error: "not_entitled" };
   const consumed = await consumeAi(ws);
   if (!consumed.ok) return { ok: false, error: "ai_cap_reached" };
-  const value = await fn();
+  const value = await runAiScoped({ noFallback: consumed.noFallback }, fn);
   return { ok: true, value };
 }
 

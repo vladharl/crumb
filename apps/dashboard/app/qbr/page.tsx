@@ -11,6 +11,8 @@ import { qbrActivity } from "./activity";
 import { PrintButton } from "./PrintButton";
 import { AccountQbr } from "./AccountQbr";
 import { parseScope } from "@/lib/insights/scope";
+import { can } from "@/lib/permissions";
+import { permsFor } from "@/lib/permissions-db";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "QBR" };
@@ -32,6 +34,16 @@ function humanDuration(seconds: number): string {
 
 export default async function QbrPage({ searchParams }: { searchParams?: Record<string, string | string[] | undefined> }) {
   const { workspace, user } = await requireSession();
+  // The review is built on ARR, so a role that hides ARR does not get it.
+  if (!can(await permsFor(user), "arr.view")) {
+    return (
+      <main style={{ maxWidth: 560, margin: "64px auto", padding: "0 24px", fontFamily: "system-ui, sans-serif" }}>
+        <h1 style={{ fontSize: 20 }}>QBR not available</h1>
+        <p>Your role does not show ARR, and this report is built on it. Ask an admin if you need it.</p>
+        <p><Link href="/insights">Back to Insights</Link></p>
+      </main>
+    );
+  }
   // ?account= (from Insights' More menu): the review for one customer.
   const scope = parseScope(searchParams ?? {});
   if (scope.account) return <AccountQbr workspace={workspace} me={user.id} scope={scope} />;

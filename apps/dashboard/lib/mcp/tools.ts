@@ -13,6 +13,8 @@ import { MCP_SOURCE } from "@/lib/feedback/source";
 import { likeContains } from "@/lib/like";
 import { itemSearchText } from "@/lib/search";
 import { shippedAtSql } from "@/lib/roadmap";
+import { can } from "@/lib/permissions";
+import { keyPerms } from "@/lib/permissions-db";
 
 // MCP tool registry. Each tool is a JSON-RPC-callable function exposed to a
 // connected AI client (Claude/Cursor) over the /api/mcp endpoint. Read tools
@@ -88,6 +90,10 @@ const itemsAfter = (c: { key: string; id: string }) =>
   sql`(${CREATED_US}, ${items.id}) < (${c.key}::bigint, ${c.id}::uuid)`;
 
 const CURSOR_PROP = { type: "string", description: "next_cursor from the previous call, to fetch the next page." };
+
+/** The scope a tool needs: the read tools need read, the rest write. */
+const WRITE_TOOLS = new Set(["update_item_status", "reply_to_item", "create_item", "assign_item"]);
+export const toolScope = (name: string): "read" | "write" => (WRITE_TOOLS.has(name) ? "write" : "read");
 
 export const TOOLS: ToolDef[] = [
   // ─── read ──────────────────────────────────────────────────
@@ -285,7 +291,7 @@ export const TOOLS: ToolDef[] = [
   },
   {
     name: "list_accounts",
-    description: "List customer accounts in the workspace with their ARR (US dollars) and start date, highest ARR first, plus next_cursor when more remain (pass it back as cursor for the next page).",
+    description: "List customer accounts in the workspace with their ARR (US dollars) and start date, highest ARR first (when your role hides ARR, arr_usd is null and the order is oldest first), plus next_cursor when more remain (pass it back as cursor for the next page).",
     inputSchema: {
       type: "object",
       properties: {
@@ -295,9 +301,14 @@ export const TOOLS: ToolDef[] = [
       additionalProperties: false,
     },
     async handler(args, ctx) {
+      // arr_usd is null when the key's creator may not see ARR.
+      const showArr = can(await keyPerms(ctx), "arr.view");
       const conds = [eq(accounts.workspaceId, ctx.workspaceId)];
       const after = readCursor(args.cursor);
-      if (after) conds.push(sql`(${accounts.arrCents}, ${accounts.id}) < (${after.key}::bigint, ${after.id}::uuid)`);
+      // Highest ARR first; oldest first when ARR is hidden, so the order
+      // shows no revenue rank either.
+      const sortKey = showArr ? sql`${accounts.arrCents}` : sql`(-extract(epoch from ${accounts.createdAt}) * 1000000)::bigint`;
+      if (after) conds.push(sql`(${sortKey}, ${accounts.id}) < (${after.key}::bigint, ${after.id}::uuid)`);
       const limit = clampLimit(args.limit, 100);
 
       const rows = await db
@@ -305,17 +316,17 @@ export const TOOLS: ToolDef[] = [
           name: accounts.name,
           arr_cents: accounts.arrCents,
           since: accounts.since,
-          _key: sql<string>`${accounts.arrCents}::text`,
+          _key: sql<string>`${sortKey}::text`,
           _id: accounts.id,
         })
         .from(accounts)
         .where(and(...conds))
-        .orderBy(desc(accounts.arrCents), desc(accounts.id))
+        .orderBy(desc(sortKey), desc(accounts.id))
         .limit(limit + 1);
       const p = page(rows, limit);
       return {
         count: p.rows.length,
-        accounts: p.rows.map(r => ({ name: r.name, arr_usd: r.arr_cents / 100, since: r.since })),
+        accounts: p.rows.map(r => ({ name: r.name, arr_usd: showArr ? r.arr_cents / 100 : null, since: r.since })),
         next_cursor: p.next_cursor,
       };
     },

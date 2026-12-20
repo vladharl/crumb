@@ -122,6 +122,11 @@ export const workspaces = pgTable("workspaces", {
   // webhook scopes those by the org's URL key in each item's issue URL.
   linearOrganizationId: text("linear_organization_id"),
   linearInstalledAt: timestamp("linear_installed_at", { withTimezone: true }),
+  // Linear access tokens last 24 hours (refresh tokens for every OAuth app
+  // since 2026-04-01). Sealed at rest like the access token. Null for installs
+  // connected before refresh was stored: those reconnect once.
+  linearRefreshToken:   text("linear_refresh_token"),
+  linearTokenExpiresAt: timestamp("linear_token_expires_at", { withTimezone: true }),
 
   // ── Jira install (Atlassian Cloud 3LO) ───────────────────────
   // cloud_id is discovered from /accessible-resources after token exchange
@@ -134,6 +139,12 @@ export const workspaces = pgTable("workspaces", {
   jiraSiteUrl:            text("jira_site_url"),
   jiraDefaultProjectKey:  text("jira_default_project_key"),
   jiraInstalledAt:        timestamp("jira_installed_at", { withTimezone: true }),
+
+  // ── Two-way ticket sync settings (Linear + Jira) ─────────────
+  // Status mapping per Linear team and Jira project, the evidence comment and
+  // the auto-ship rule. Shape and defaults live in lib/ticket-sync-config.ts;
+  // null means every default (push off, evidence off, auto-ship off).
+  ticketSync: jsonb("ticket_sync").$type<TicketSyncConfig>(),
 
   // ── GitHub App install ───────────────────────────────────────
   // No access_token here — installation tokens expire in 1h, we mint per
@@ -207,6 +218,23 @@ export const workspaces = pgTable("workspaces", {
   // Feeds the weekly growth scoreboard; null for operator-made workspaces.
   signupSource:         text("signup_source"),
 
+  // ── Privacy and AI controls (lib/privacy) ─────────────────────
+  // ai_disabled turns every AI feature off for the workspace, whatever the
+  // plan: lib/usage consumeAi refuses the unit, so nothing reaches a model.
+  // ai_off_sources turns it off for items from those sources only ("native"
+  // stands for the widget, the dashboard and the API, whose source is null).
+  // ai_fallback_disabled keeps AI on the primary model only: the backup AI
+  // server (AISTACK_FALLBACK_*) never sees this workspace's text.
+  aiDisabled:         boolean("ai_disabled").notNull().default(false),
+  aiOffSources:       text("ai_off_sources").array(),
+  aiFallbackDisabled: boolean("ai_fallback_disabled").notNull().default(false),
+  // What lib/privacy/redact removes from customer text before it is stored
+  // or sent to AI: card | ssn | bank | email | phone. Empty = redaction off.
+  // Enterprise contract (set by the operator, not Stripe): unlocks SSO and
+  // SCIM (ee/lib/sso). Self-host gets them with a license instead.
+  enterprise: boolean("enterprise").notNull().default(false),
+  redactKinds: text("redact_kinds").array().notNull().default(sql`'{card,ssn,bank}'::text[]`),
+
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -216,6 +244,9 @@ export const workspaceUsers = pgTable("workspace_users", {
   email: text("email").notNull(),
   name: text("name").notNull(),
   role: varchar("role", { length: 16 }).notNull().default("pm"), // admin | pm | viewer
+  // A custom role narrows the built-in `role` (lib/permissions.ts). Null: the
+  // built-in role as is.
+  customRoleId: uuid("custom_role_id").references((): AnyPgColumn => customRoles.id, { onDelete: "set null" }),
   initials: varchar("initials", { length: 4 }).notNull(),
   // Watermark used to compute the unread count on /notifications. NULL ⇒
   // never marked read, treat as epoch (everything is unread).
@@ -229,6 +260,14 @@ export const workspaceUsers = pgTable("workspace_users", {
   // Failed lookups stamp slack_lookup_failed_at so we don't retry constantly.
   slackUserId:           text("slack_user_id"),
   slackLookupFailedAt:   timestamp("slack_lookup_failed_at", { withTimezone: true }),
+  // ── Identity provider (ee/lib/sso) ───────────────────────────
+  // scim_external_id: the IdP's id for this person (SCIM externalId). Set on
+  // users the IdP provisioned; null for everyone invited by hand.
+  // deactivated_at: the IdP turned the person off (SCIM active=false or
+  // DELETE). They can't sign in and their sessions are gone; their history
+  // stays attributed. Null = active.
+  scimExternalId: text("scim_external_id"),
+  deactivatedAt:  timestamp("deactivated_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({
   uniqEmail: unique().on(t.workspaceId, t.email),
@@ -288,6 +327,36 @@ export const insightViews = pgTable("insight_views", {
 export type InsightView = typeof insightViews.$inferSelect;
 
 // ─── accounts (customer side) ────────────────────────────────
+// ─── custom fields ───────────────────────────────────────────
+// Fields a workspace adds to its requests (items) or accounts: segment, plan,
+// region, "deal blocker", competitor. The values live on the row itself, in a
+// custom_values jsonb keyed by the field's id, so a field rename never touches
+// the values and a filter is one jsonb lookup. Shapes per type:
+//   text: string · number: number · date: "YYYY-MM-DD" · select: string
+//   (one of options) · multi_select: string[] (each one of options).
+export type CustomFieldType = "text" | "number" | "date" | "select" | "multi_select";
+export type CustomFieldEntity = "item" | "account";
+export type CustomValue = string | number | string[];
+export type CustomValues = Record<string, CustomValue>;
+
+export const customFields = pgTable("custom_fields", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  entity: varchar("entity", { length: 16 }).notNull().$type<CustomFieldEntity>(),
+  label: varchar("label", { length: 60 }).notNull(),
+  type: varchar("type", { length: 16 }).notNull().$type<CustomFieldType>(),
+  // Choices for select and multi_select, in display order. Empty otherwise.
+  options: text("options").array().notNull().default(sql`'{}'::text[]`),
+  // Order among the entity's fields, lower first.
+  position: integer("position").notNull().default(0),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  byWs: index("custom_fields_workspace_idx").on(t.workspaceId, t.entity, t.position),
+  uniqLabel: unique("custom_fields_label_uniq").on(t.workspaceId, t.entity, t.label),
+}));
+
+export type CustomField = typeof customFields.$inferSelect;
+
 export const accounts = pgTable("accounts", {
   id: uuid("id").primaryKey().defaultRandom(),
   workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
@@ -319,6 +388,8 @@ export const accounts = pgTable("accounts", {
   notifyChatStatus:  boolean("notify_chat_status").notNull().default(true),
   notifyChatRoadmap: boolean("notify_chat_roadmap").notNull().default(true),
   since: timestamp("since", { withTimezone: true, mode: "date" }),
+  // Values of the workspace's account custom fields, keyed by custom_fields.id.
+  customValues: jsonb("custom_values").$type<CustomValues>().notNull().default({}),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({
   byWs: index("accounts_workspace_idx").on(t.workspaceId),
@@ -356,6 +427,22 @@ export const accountUsers = pgTable("account_users", {
 // ─── items (feedback) ────────────────────────────────────────
 // Submission context the widget captures (items.context). Wire names, since
 // it is stored as the widget sent it (after validation).
+// Two-way ticket sync settings (workspaces.ticket_sync). Every key is optional;
+// lib/ticket-sync-config.ts fills defaults.
+export type TicketSyncConfig = {
+  // Move the tracker ticket when the Crumb status changes, per the maps below.
+  pushStatus?: boolean;
+  // Crumb status → Linear workflow state id, per Linear team id.
+  linear?: Record<string, Record<string, string>>;
+  // Crumb status → Jira status name, per Jira project key.
+  jira?: Record<string, Record<string, string>>;
+  // The comment Crumb keeps current on linked tickets.
+  evidence?: { enabled?: boolean; fields?: Array<"count" | "arr" | "accounts" | "quotes"> };
+  // off: flag "Eng done, not told" (default). tickets_done / release: mark the
+  // item shipped (and email customers) when every ticket is done / released.
+  autoShip?: "off" | "tickets_done" | "release";
+};
+
 export type ItemContext = {
   page_url?: string;
   page_title?: string;
@@ -445,6 +532,9 @@ export const items = pgTable("items", {
   // Where a widget submission was written: page, browser, app build. Null for
   // every other path. Capped and secret-redacted in lib/validation.ts.
   context: jsonb("context").$type<ItemContext>(),
+
+  // Values of the workspace's request custom fields, keyed by custom_fields.id.
+  customValues: jsonb("custom_values").$type<CustomValues>().notNull().default({}),
 
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -589,6 +679,45 @@ export const initiativeSuggestions = pgTable("initiative_suggestions", {
 }, (t) => ({
   byItemStatus: index("init_sugg_item_status_idx").on(t.itemId, t.status),
   byInitiativeStatus: index("init_sugg_initiative_status_idx").on(t.initiativeId, t.status),
+}));
+
+// ─── item tickets (many tickets per item, many items per ticket) ───
+// One row per link between an item and a tracker ticket. The same ticket can
+// link to many items (one row each) and an item to many tickets. The legacy
+// items.external_* columns stay as a rolled-up cache of these rows (the
+// least-finished ticket), so the inbox, loop and notify code keep reading one
+// status per item. lib/item-tickets.ts owns both writes.
+export const itemTickets = pgTable("item_tickets", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  itemId: uuid("item_id").notNull().references(() => items.id, { onDelete: "cascade" }),
+  provider: varchar("provider", { length: 16 }).notNull(), // linear | jira | github
+  // The key people see (ENG-42, PROJ-7, owner/repo#12) and the tracker's
+  // stable id (see items.external_ticket_uid).
+  ticketKey: text("ticket_key").notNull(),
+  ticketUid: text("ticket_uid"),
+  url: text("url"),
+  status: text("status"),
+  // todo | doing | done, from Linear's state type or Jira's status category
+  // when the tracker sends it; null falls back to the status name.
+  statusCategory: varchar("status_category", { length: 8 }),
+  // Linear project (or Jira project key) and the release it ships in: Linear
+  // cycle or project milestone, Jira fix version(s). Display only.
+  project: text("project"),
+  release: text("release"),
+  releasedAt: timestamp("released_at", { withTimezone: true }),
+  // The evidence comment Crumb keeps current on the ticket, and a hash of
+  // what it last wrote, so an unchanged rollup never re-posts.
+  evidenceCommentId: text("evidence_comment_id"),
+  evidenceHash: varchar("evidence_hash", { length: 64 }),
+  // When the tracker last moved the status (not its last write).
+  syncedAt: timestamp("synced_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  uniqItemTicket: unique("item_tickets_item_ticket_uniq").on(t.itemId, t.provider, t.ticketKey),
+  byItem: index("item_tickets_item_idx").on(t.itemId),
+  byUid: index("item_tickets_uid_idx").on(t.workspaceId, t.provider, t.ticketUid),
+  byKey: index("item_tickets_key_idx").on(t.workspaceId, t.provider, t.ticketKey),
 }));
 
 // ─── ticket suggestions (AI-drafted external tickets) ───────
@@ -751,6 +880,8 @@ export const productAreas = pgTable("product_areas", {
   source: varchar("source", { length: 8 }).notNull().default("manual"),
   // Repo paths the scan used as evidence, so a human can check the AI.
   evidence: text("evidence").array(),
+  // The teammate who answers for this theme or area. Unset when they leave.
+  ownerWorkspaceUserId: uuid("owner_workspace_user_id").references((): AnyPgColumn => workspaceUsers.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({
@@ -1067,6 +1198,8 @@ export type Initiative = typeof initiatives.$inferSelect;
 export type NewInitiative = typeof initiatives.$inferInsert;
 export type InitiativeSuggestion = typeof initiativeSuggestions.$inferSelect;
 export type NewInitiativeSuggestion = typeof initiativeSuggestions.$inferInsert;
+export type ItemTicket = typeof itemTickets.$inferSelect;
+export type NewItemTicket = typeof itemTickets.$inferInsert;
 export type TicketSuggestion = typeof ticketSuggestions.$inferSelect;
 export type NewTicketSuggestion = typeof ticketSuggestions.$inferInsert;
 export type ReplaySession = typeof replaySessions.$inferSelect;
@@ -1189,6 +1322,13 @@ export const apiKeys = pgTable("api_keys", {
   name: text("name").notNull(),                         // human label
   tokenHash: varchar("token_hash", { length: 128 }).notNull().unique(), // sha256 hex of the raw key
   prefix: varchar("prefix", { length: 24 }).notNull(),  // first visible chars, for display
+  // What the key may do: read, write, admin (lib/api-scopes). Keys made
+  // before scopes existed get read + write, which is what they could do then.
+  scopes: text("scopes").array().notNull().default(sql`'{read,write}'::text[]`),
+  // Set on an access token issued to an OAuth app (lib/oauth). It expires;
+  // a key made on the API keys page has neither.
+  oauthClientId: uuid("oauth_client_id").references((): AnyPgColumn => oauthClients.id, { onDelete: "cascade" }),
+  expiresAt: timestamp("expires_at", { withTimezone: true }),
   lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
   // Soft-revoke (keeps the row for the audit/list). A revoked key fails resolution.
   revokedAt: timestamp("revoked_at", { withTimezone: true }),
@@ -1198,6 +1338,49 @@ export const apiKeys = pgTable("api_keys", {
 }));
 
 export type ApiKey = typeof apiKeys.$inferSelect;
+
+// ─── OAuth apps (lib/oauth) ─────────────────────────────────
+// A third-party app an admin registers. People in the workspace then grant
+// it access through /oauth/authorize (authorization code + PKCE). The app
+// gets short access tokens (api_keys rows with oauth_client_id) and a
+// rotating refresh token.
+export const oauthClients = pgTable("oauth_clients", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  name: varchar("name", { length: 80 }).notNull(),
+  clientId: varchar("client_id", { length: 64 }).notNull().unique(),
+  secretHash: varchar("secret_hash", { length: 128 }).notNull(),
+  redirectUris: text("redirect_uris").array().notNull(),
+  createdByWorkspaceUserId: uuid("created_by_workspace_user_id").references(() => workspaceUsers.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+}, (t) => ({
+  byWorkspace: index("oauth_clients_workspace_idx").on(t.workspaceId),
+}));
+
+export const oauthCodes = pgTable("oauth_codes", {
+  codeHash: varchar("code_hash", { length: 128 }).primaryKey(),
+  clientId: uuid("client_id").notNull().references(() => oauthClients.id, { onDelete: "cascade" }),
+  workspaceUserId: uuid("workspace_user_id").notNull().references(() => workspaceUsers.id, { onDelete: "cascade" }),
+  scopes: text("scopes").array().notNull(),
+  redirectUri: text("redirect_uri").notNull(),
+  codeChallenge: varchar("code_challenge", { length: 128 }),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  usedAt: timestamp("used_at", { withTimezone: true }),
+});
+
+export const oauthRefreshTokens = pgTable("oauth_refresh_tokens", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tokenHash: varchar("token_hash", { length: 128 }).notNull().unique(),
+  clientId: uuid("client_id").notNull().references(() => oauthClients.id, { onDelete: "cascade" }),
+  workspaceUserId: uuid("workspace_user_id").notNull().references(() => workspaceUsers.id, { onDelete: "cascade" }),
+  scopes: text("scopes").array().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+}, (t) => ({
+  byGrant: index("oauth_refresh_grant_idx").on(t.clientId, t.workspaceUserId),
+}));
 
 // ─── roadmap follows (customer subscribes to a public initiative) ────
 // One row per (account_user, initiative). When a vendor moves a followed
@@ -1270,4 +1453,165 @@ export type NewReplaySummary = typeof replaySummaries.$inferInsert;
 export type FeedbackAnswer = typeof feedbackAnswers.$inferSelect;
 export type NewFeedbackAnswer = typeof feedbackAnswers.$inferInsert;
 
+// ─── retention rules and the deletion log (lib/privacy) ─────
+// One rule per (workspace, kind, source): delete records of that kind older
+// than `days`. kind: feedback (requests with their messages and files, by
+// last activity) | captures (inbound captures) | replays (session replays).
+// source applies to feedback and captures: "*" for every source, or one
+// source key ("native", "email", "slack", "zendesk", ...). A rule for a
+// source wins over the "*" rule of the same kind.
+export const retentionRules = pgTable("retention_rules", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  kind: varchar("kind", { length: 16 }).notNull(),
+  source: varchar("source", { length: 16 }).notNull().default("*"),
+  days: integer("days").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  uniq: unique("retention_rules_uniq").on(t.workspaceId, t.kind, t.source),
+}));
+export type RetentionRule = typeof retentionRules.$inferSelect;
+
+// Proof that data was deleted: one row per deletion run, never the deleted
+// content. reason: retention | subject_request. subject is a SHA-256 of the
+// lowercased email or external id for a subject request (so the log itself
+// holds no personal data), null for retention. counts maps a record kind to
+// how many rows went.
+export const deletionLog = pgTable("deletion_log", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  reason: varchar("reason", { length: 24 }).notNull(),
+  ruleId: uuid("rule_id").references(() => retentionRules.id, { onDelete: "set null" }),
+  subjectHash: varchar("subject_hash", { length: 64 }),
+  counts: jsonb("counts").$type<Record<string, number>>().notNull(),
+  byWorkspaceUserId: uuid("by_workspace_user_id").references(() => workspaceUsers.id, { onDelete: "set null" }),
+  byApiKeyId: uuid("by_api_key_id"),
+  at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  byWs: index("deletion_log_ws_idx").on(t.workspaceId, t.at),
+}));
+export type DeletionLogEntry = typeof deletionLog.$inferSelect;
+
+// ─── single sign-on and provisioning (ee/lib/sso) ───────────
+// One identity provider per workspace, SAML 2.0 or OIDC. SAML keeps the
+// IdP's entity id, sign-in URL and signing certificate (PEM); OIDC keeps the
+// issuer, client id and the client secret sealed at rest (lib/crypto-at-rest).
+// enforced: people on the workspace's verified domains must sign in through
+// the IdP; magic links still work for admins, so a broken IdP can't lock the
+// workspace out. jitRole: the role a person gets on their first SSO sign-in
+// when nobody provisioned them (null = refuse unknown people).
+export const ssoConnections = pgTable("sso_connections", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().unique().references(() => workspaces.id, { onDelete: "cascade" }),
+  protocol: varchar("protocol", { length: 8 }).notNull(), // saml | oidc
+  samlEntityId: text("saml_entity_id"),
+  samlSsoUrl: text("saml_sso_url"),
+  samlCert: text("saml_cert"),
+  oidcIssuer: text("oidc_issuer"),
+  oidcClientId: text("oidc_client_id"),
+  oidcClientSecret: text("oidc_client_secret"),
+  enforced: boolean("enforced").notNull().default(false),
+  jitRole: varchar("jit_role", { length: 16 }).default("viewer"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+export type SsoConnection = typeof ssoConnections.$inferSelect;
+
+// Email domains a workspace has proved it owns, by a DNS TXT record
+// "crumb-verify=<token>" on the domain. A verified domain sends its people to
+// the workspace's IdP from the sign-in page, and the IdP may only sign in
+// addresses on these domains. A domain verifies for one workspace at most.
+export const ssoDomains = pgTable("sso_domains", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  domain: text("domain").notNull(),
+  token: varchar("token", { length: 64 }).notNull().default(sql`encode(gen_random_bytes(16), 'hex')`),
+  verifiedAt: timestamp("verified_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  uniq: unique("sso_domains_ws_domain_uniq").on(t.workspaceId, t.domain),
+  // At most one workspace holds a domain verified.
+  oneVerified: uniqueIndex("sso_domains_verified_uniq").on(t.domain).where(sql`verified_at is not null`),
+}));
+export type SsoDomain = typeof ssoDomains.$inferSelect;
+
+// SCIM bearer tokens, shown once and stored as a SHA-256 (like api_keys).
+export const scimTokens = pgTable("scim_tokens", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  tokenHash: varchar("token_hash", { length: 64 }).notNull().unique(),
+  prefix: varchar("prefix", { length: 24 }).notNull(),
+  createdByWorkspaceUserId: uuid("created_by_workspace_user_id").references(() => workspaceUsers.id, { onDelete: "set null" }),
+  lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+// SCIM groups pushed by the IdP, with their members. Stored so the IdP's
+// view round-trips; mapping a group to a role waits for custom roles.
+export const scimGroups = pgTable("scim_groups", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  displayName: text("display_name").notNull(),
+  externalId: text("external_id"),
+  memberIds: uuid("member_ids").array().notNull().default(sql`'{}'::uuid[]`),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  byWs: index("scim_groups_ws_idx").on(t.workspaceId),
+}));
+
 export const __sql = sql; // re-export for convenience
+
+// ─── audit events (security audit log) ──────────────────────
+// Who did what to the workspace's security and admin settings: sign-ins,
+// members and roles, API keys, fields, imports, exports. Append-only: rows
+// are never updated or deleted by the app (kept at least 6 years; the
+// workspace's cascade delete is the only way out). Each row carries the hash
+// of the one before it in the same workspace, so a changed or missing row
+// breaks the chain (lib/audit.ts verifyChain). Streamed to a SIEM as the
+// "audit.event" webhook.
+export const auditEvents = pgTable("audit_events", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  // Position in the workspace's chain, from 1.
+  seq: integer("seq").notNull(),
+  at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+  // "member.role_changed", "api_key.created", … (lib/audit-catalog.ts)
+  action: varchar("action", { length: 64 }).notNull(),
+  actorType: varchar("actor_type", { length: 16 }).notNull(), // user | api_key | system
+  actorId: uuid("actor_id"),
+  actorLabel: text("actor_label").notNull(),
+  targetType: varchar("target_type", { length: 32 }),
+  targetId: text("target_id"),
+  targetLabel: text("target_label"),
+  meta: jsonb("meta").$type<Record<string, unknown>>().notNull().default({}),
+  ip: varchar("ip", { length: 64 }),
+  userAgent: text("user_agent"),
+  prevHash: varchar("prev_hash", { length: 64 }).notNull(),
+  hash: varchar("hash", { length: 64 }).notNull(),
+}, (t) => ({
+  byWsAt: index("audit_events_ws_at_idx").on(t.workspaceId, t.at),
+  uniqSeq: unique("audit_events_ws_seq_uniq").on(t.workspaceId, t.seq),
+}));
+
+export type AuditEvent = typeof auditEvents.$inferSelect;
+
+// ─── custom roles ────────────────────────────────────────────
+// A workspace's own roles. Each one starts from a built-in role (admin, pm,
+// viewer: what the person can do) and takes permissions away (`deny`, from
+// lib/permissions.ts: "arr.view", "data.export", …). `areaIds` is kept for
+// scoping by product line (empty: the whole product).
+export const customRoles = pgTable("custom_roles", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  name: varchar("name", { length: 60 }).notNull(),
+  baseRole: varchar("base_role", { length: 16 }).notNull(),
+  deny: text("deny").array().notNull().default(sql`'{}'::text[]`),
+  areaIds: uuid("area_ids").array().notNull().default(sql`'{}'::uuid[]`),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  uniqName: unique("custom_roles_ws_name_uniq").on(t.workspaceId, t.name),
+}));
+
+export type CustomRole = typeof customRoles.$inferSelect;

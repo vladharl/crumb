@@ -35,7 +35,7 @@ export function initialsFrom(name: string): string {
 // (tests/unit/reserved-slugs keeps this in step), plus a few to grow into.
 export const RESERVED_SLUGS: ReadonlySet<string> = new Set([
   "accounts", "api", "areas", "ask", "captures", "changelog", "demo", "fonts", "inbox", "initiatives", "insights", "items",
-  "login", "logout", "notifications", "onboard", "qbr", "roadmap", "settings", "signup", "t", "thread",
+  "login", "logout", "notifications", "oauth", ".well-known", "onboard", "qbr", "roadmap", "settings", "signup", "t", "thread",
   "admin", "app", "auth", "billing", "dashboard", "docs", "help", "invite", "legal", "pricing", "privacy",
   "public", "status", "support", "terms", "widget",
 ]);

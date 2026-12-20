@@ -7,8 +7,7 @@ const RULES = `Rules:
 - Leave out build, CI, tests, migrations, internal tooling and shared libraries, unless customers use them directly.
 - Group the areas into 3 to 8 themes. Give each theme 2 to 8 areas.
 - Name things the way a customer would, in 1 to 3 words: "Invoices", not "InvoiceServiceV2"; "Team settings", not "settings/members".
-- Each area belongs to one theme. No duplicates, no "Misc" or "Other".
-- Two levels only: themes, then areas.`;
+- Each area belongs to one theme. No duplicates, no "Misc" or "Other".`;
 
 /** For the user's own coding agent (Claude Code, Cursor, Copilot…). Output: a Mermaid mindmap. */
 export function agentPrompt(productName: string): string {
@@ -16,12 +15,13 @@ export function agentPrompt(productName: string): string {
   return `Read this codebase and draw a map of ${name} as customers see it, so we can sort their feedback by product area.
 
 ${RULES}
+- Themes, then areas. Only when an area is large and has clearly separate parts, add up to 6 sub-areas under it (a third level). Never go deeper.
 
 How to work:
 1. Look at the routes or pages, the navigation, the settings screens, the public API and the README.
 2. List the customer-facing areas you find, then group them into themes.
 
-Reply with only a Mermaid mindmap in a code block, with ${name} as the root, then themes, then areas. For example:
+Reply with only a Mermaid mindmap in a code block, with ${name} as the root, then themes, then areas (and sub-areas, if any). For example:
 
 \`\`\`mermaid
 mindmap
@@ -40,6 +40,7 @@ export function scanSystemPrompt(): string {
   return `You map a software product from its repository, so its team can sort customer feedback by product area.
 
 ${RULES}
+- Two levels only: themes, then areas.
 - For each area, give up to 3 repository paths from the listing that show it exists.
 - Use only paths that appear in the listing. If the listing shows too little, return fewer areas rather than guessing.
 

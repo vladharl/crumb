@@ -4,19 +4,20 @@ import {
   type InboxFilters,
 } from "@/app/(app)/inbox/view-query";
 import type { InboxRow } from "@/app/(app)/inbox/InboxTable";
+import { EMPTY_ACCOUNT_FILTERS, NOT_SET } from "@/lib/account-filters";
 
 // The inbox view lives in the URL: the tab, sort and filters (and the search,
 // which saved views keep too). These pin the URL round trip, the canonical
 // string a saved view is stored and matched by, and the row filters behind the
 // tab counts.
 
-const NONE: InboxFilters = { tab: "yours", sort: "newest", status: null, type: null, assignee: null, account: null, initiative: null };
+const NONE: InboxFilters = { tab: "yours", sort: "newest", status: null, type: null, assignee: null, account: null, initiative: null, acct: EMPTY_ACCOUNT_FILTERS };
 
 function row(over: Partial<InboxRow>): InboxRow {
   return {
     id: "i1", shortId: "FB-1", title: "t", preview: null, searchText: "", type: "idea", status: "open",
     source: null, sourceUrl: null, tags: [], assigneeId: null, createdAtIso: "2026-10-01T00:00:00.000Z",
-    accountId: "acct-1", accountName: "Acme", arrAtStakeCents: 0, reachAccounts: 1, submitterName: "Maya", previewSubmitter: false,
+    accountId: "acct-1", accountName: "Acme", accountArrCents: 0, accountFields: {}, itemFields: {}, arrAtStakeCents: 0, reachAccounts: 1, submitterName: "Maya", previewSubmitter: false,
     assigneeInitials: null, replyCount: 0, lastReplySide: null, lastExternalReplyAtIso: null, vendorReplied: false,
     externalProvider: null, externalStatus: null, externalSyncedAtIso: null, lastNotifiedAtIso: null,
     initiativeId: null, initiativeName: null, initiativeColor: null, suggestion: null,
@@ -30,7 +31,7 @@ describe("inbox view URL", () => {
   it("reads known values and drops junk", () => {
     expect(readFilters(new URLSearchParams(""))).toEqual(NONE);
     expect(readFilters(new URLSearchParams("tab=mine&sort=revenue&status=shipped&type=bug&assignee=me&account=a1&initiative=__none")))
-      .toEqual({ tab: "mine", sort: "revenue", status: "shipped", type: "bug", assignee: "me", account: "a1", initiative: INITIATIVE_NONE });
+      .toEqual({ ...NONE, tab: "mine", sort: "revenue", status: "shipped", type: "bug", assignee: "me", account: "a1", initiative: INITIATIVE_NONE });
     expect(readFilters(new URLSearchParams(`tab=nope&sort=up&status=toString&type=praise&account=${"x".repeat(65)}`)))
       .toEqual(NONE);
   });
@@ -74,5 +75,44 @@ describe("inbox row filters", () => {
     expect(inTab(shipped, "all", "me-id")).toBe(true);
     expect(inTab(row({ lastReplySide: "vendor" }), "waiting", "me-id")).toBe(true);
     expect(inTab(row({}), "yours", "me-id")).toBe(true);
+  });
+});
+
+describe("account filters in the inbox view", () => {
+  const SEG = "11111111-1111-1111-1111-111111111111";
+  const TAG = "22222222-2222-2222-2222-222222222222";
+
+  it("round-trips the ARR band and field filters in a stable order", () => {
+    const f = readFilters(new URLSearchParams(`cf.${TAG}=Yes&arr=50k-250k&cf.${SEG}=SMB&cf.junk=1&arr2=x`));
+    expect(f.acct).toEqual({ arr: "50k-250k", fields: { [SEG]: "SMB", [TAG]: "Yes" } });
+    const again = readFilters(withFilters(new URLSearchParams(), f));
+    expect(again).toEqual(f);
+    expect(viewQuery(`cf.${TAG}=Yes&cf.${SEG}=SMB`)).toBe(viewQuery(`cf.${SEG}=SMB&cf.${TAG}=Yes`));
+    expect(readFilters(new URLSearchParams("arr=huge")).acct.arr).toBeNull();
+  });
+
+  it("matches the ARR band on the account's ARR, lower edge in, upper edge out", () => {
+    const f = { ...NONE, acct: { arr: "50k-250k" as const, fields: {} } };
+    expect(matchesFilters(row({ accountArrCents: 50_000_00 }), f, "me")).toBe(true);
+    expect(matchesFilters(row({ accountArrCents: 250_000_00 }), f, "me")).toBe(false);
+    expect(matchesFilters(row({ accountArrCents: 9_000_00 }), f, "me")).toBe(false);
+  });
+
+  it("matches pick-one, pick-several and Not set on account or request values", () => {
+    const seg = (v: string) => ({ ...NONE, acct: { arr: null, fields: { [SEG]: v } } });
+    const known = new Set([SEG, TAG]);
+    expect(matchesFilters(row({ accountFields: { [SEG]: "SMB" } }), seg("SMB"), "me", known)).toBe(true);
+    expect(matchesFilters(row({ accountFields: { [SEG]: "SMB" } }), seg("Enterprise"), "me", known)).toBe(false);
+    expect(matchesFilters(row({ accountFields: { [SEG]: ["SMB", "EMEA"] } }), seg("EMEA"), "me", known)).toBe(true);
+    expect(matchesFilters(row({}), seg(NOT_SET), "me", known)).toBe(true);
+    expect(matchesFilters(row({ accountFields: { [SEG]: "SMB" } }), seg(NOT_SET), "me", known)).toBe(false);
+    const tag = { ...NONE, acct: { arr: null, fields: { [TAG]: "Yes" } } };
+    expect(matchesFilters(row({ itemFields: { [TAG]: "Yes" } }), tag, "me", known)).toBe(true);
+    expect(matchesFilters(row({ itemFields: { [TAG]: "No" } }), tag, "me", known)).toBe(false);
+  });
+
+  it("ignores a filter on a field the workspace no longer has", () => {
+    const f = { ...NONE, acct: { arr: null, fields: { [SEG]: "SMB" } } };
+    expect(matchesFilters(row({}), f, "me", new Set())).toBe(true);
   });
 });

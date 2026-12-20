@@ -18,8 +18,11 @@ import { autoNotifiesSubmitter } from "@/lib/feedback/source";
 import { formatArr } from "@/lib/priority";
 import { InitiativePanel, type ThreadInitiativeOption } from "./InitiativePanel";
 import { AreaPanel, type AreaPanelData } from "./AreaPanel";
+import { CustomFieldsCard } from "@/components/CustomFieldsCard";
+import type { FieldDef } from "@/lib/custom-fields";
+import type { CustomValues } from "@crumb/db";
 import { ThreadSuggestionCard, type ThreadSuggestion } from "./ThreadSuggestionCard";
-import { ExternalTicketTile } from "./ExternalTicketTile";
+import { ExternalTicketTile, type TicketView } from "./ExternalTicketTile";
 import { ReplaySessionCard, type ReplayCardData } from "./ReplaySessionCard";
 import { UsageBreadcrumbCard, type UsageBreadcrumbEntry } from "./UsageBreadcrumbCard";
 import { MergePanel, type ThreadMergeData } from "./MergePanel";
@@ -134,6 +137,8 @@ export type ThreadData = {
     externalTicketUrl: string | null;
     externalStatus: string | null;
     externalSyncedAt: string | null;
+    /** Every linked ticket, oldest first (the external* fields above are their rollup). */
+    tickets: TicketView[];
     createdAt: string;
     detectedLang: string | null;
     titleTranslated: string | null;
@@ -170,6 +175,7 @@ export type ThreadData = {
   initiativeOptions: ThreadInitiativeOption[];
   canManageInitiatives: boolean;
   area: AreaPanelData;
+  fields: { defs: FieldDef[]; values: CustomValues };
   suggestion: ThreadSuggestion | null;
   workspaceIntegrations: {
     linearInstalledAt: string | null;
@@ -214,7 +220,7 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
   // linked (its key) without the button that had focus, so the new ticket's
   // link takes it instead of <body>.
   const focusTicketLink = useRef(false);
-  const { item, notifyPlan, mergedReach, account, submitter, assignee, messages, events, notices, teammates, initiative, initiativeOptions, canManageInitiatives, area, suggestion, workspaceIntegrations, aiTicketAvailable, aiReplyAvailable, replay, usageBreadcrumb, merge } = data;
+  const { item, notifyPlan, mergedReach, account, submitter, assignee, messages, events, notices, teammates, initiative, initiativeOptions, canManageInitiatives, area, fields, suggestion, workspaceIntegrations, aiTicketAvailable, aiReplyAvailable, replay, usageBreadcrumb, merge } = data;
   const teammateNames = useMemo(() => teammates.map(t => t.name), [teammates]);
   const first = firstName(submitter.name);
   // Who an outcome email reaches: the submitter (by their plan) and the merged requesters.
@@ -770,6 +776,15 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
 
           <AreaPanel itemShortId={item.shortId} data={area} canManage={canManageInitiatives} />
 
+          <CustomFieldsCard
+            entity="item"
+            target={item.shortId}
+            fields={fields.defs}
+            values={fields.values}
+            canEdit={canManageInitiatives && !demo}
+            isAdmin={isAdmin && !demo}
+          />
+
           {!initiative && suggestion && canManageInitiatives && (
             <ThreadSuggestionCard suggestion={suggestion} itemShortId={item.shortId} />
           )}
@@ -782,7 +797,7 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
               starts the tile afresh: an unlink doesn't bring back the closed
               create modal (and its tracker call) from before the link. */}
           <ExternalTicketTile
-            key={item.externalTicketId ? "linked" : "unlinked"}
+            key={item.tickets.length ? "linked" : "unlinked"}
             itemShortId={item.shortId}
             itemTitle={item.title}
             itemBody={item.body}
@@ -798,6 +813,7 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
               externalTicketUrl: item.externalTicketUrl,
               externalStatus:    item.externalStatus,
               externalSyncedAt:  item.externalSyncedAt,
+              tickets:           item.tickets,
             }}
           />
 

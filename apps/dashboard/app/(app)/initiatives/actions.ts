@@ -10,6 +10,7 @@ import { originFromHeaders } from "@/lib/origin";
 import { suggestInitiative, clusterConfigured, CLUSTER_MODEL } from "@/lib/ai/cluster";
 import { autoClusterItem } from "@/lib/ai/auto-cluster";
 import { aiCap, consumeAi } from "@/lib/usage";
+import { runAiScoped } from "@/lib/ai/scope";
 import { notifyRoadmapFollowers } from "@/lib/roadmap-notify";
 import { announcementAudience, draftChangelogForInitiative, type Announce } from "@/lib/changelog";
 import { emitEvent } from "@/lib/webhooks";
@@ -243,6 +244,24 @@ export async function updateInitiative(
       changes,
       at: new Date().toISOString(),
     });
+  }
+
+  if (shippedNow) {
+    // How many requests (and accounts behind them) this ship answers.
+    void (async () => {
+      const [c] = await db
+        .select({ requests: sql<number>`count(*)::int`, accounts: sql<number>`count(distinct ${items.accountId})::int` })
+        .from(items)
+        .where(and(eq(items.workspaceId, workspace.id), eq(items.initiativeId, id), isNull(items.mergedIntoId)));
+      await emitEvent(workspace.id, {
+        type: "initiative.shipped",
+        workspace: workspace.slug,
+        initiative: { short_id: row.shortId, name: row.name, roadmap_column: row.roadmapColumn },
+        requests: c?.requests ?? 0,
+        accounts: c?.accounts ?? 0,
+        at: new Date().toISOString(),
+      });
+    })().catch(() => {});
   }
 
   // Just shipped → draft the announcement (idempotent) and hand back what the
@@ -609,12 +628,13 @@ export async function clusterItems(itemIds: string[]): Promise<{ ok: true; sugge
 
     // Atomically consume one unit of monthly AI budget. Once exhausted, stop
     // and count the remaining items as skipped.
-    if (!(await consumeAi(workspace)).ok) { skipped += eligible.length - idx; break; }
+    const consumed = await consumeAi(workspace);
+    if (!consumed.ok) { skipped += eligible.length - idx; break; }
 
-    const guess = await suggestInitiative(
+    const guess = await runAiScoped({ noFallback: consumed.noFallback }, () => suggestInitiative(
       { title: it.title, body: it.body, type: it.type },
       initiativeRows.map(i => ({ id: i.id, name: i.name, description: i.description })),
-    );
+    ));
     if (!guess) { skipped++; continue; }
 
     await db.insert(initiativeSuggestions).values({

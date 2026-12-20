@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createHmac, randomUUID } from "node:crypto";
 import { eq, inArray, sql } from "drizzle-orm";
+import { mirrorTickets } from "./shims/item-tickets";
 import { db, accounts, accountUsers, items, workspaces } from "@crumb/db";
 import { POST as jiraWebhook } from "@/app/api/integrations/jira/webhook/route";
 import { GET as jiraCallback } from "@/app/api/integrations/jira/callback/route";
@@ -42,6 +43,7 @@ async function linkedWorkspace(site: string) {
     seq: 1, shortId: "FB-1", title: "Linked item", type: "bug",
     externalProvider: "jira", externalTicketId: "PROJ-7", externalStatus: "untouched",
   }).returning({ id: items.id });
+  await mirrorTickets(item.id);
   return { id: ws.id, item: item.id };
 }
 
@@ -134,7 +136,7 @@ describe("jira status webhooks", () => {
     expect(await statusOf(b.item)).toBe("untouched");
   });
 
-  it("ensureWebhook registers a status-only pair at the workspace URL, then only extends it", async () => {
+  it("ensureWebhook registers a status and fix-version pair at the workspace URL, then only extends it", async () => {
     const ws = randomUUID();
     let hooks = [
       // Ours at a stale origin, and another workspace's on the same site.
@@ -158,7 +160,7 @@ describe("jira status webhooks", () => {
       return Response.json({ webhookRegistrationResult: [{ createdWebhookId: 10 }, { createdWebhookId: 11 }] });
     }));
     const t = { accessToken: "tok", cloudId: "cloud-1" };
-    const statusOnly = { events: ["jira:issue_updated"], fieldIdsFilter: ["status"] };
+    const statusOnly = { events: ["jira:issue_updated"], fieldIdsFilter: ["status", "fixVersions"] };
 
     expect(await ensureWebhook(ws, t, APP)).toEqual({ ok: true });
     expect(writes).toEqual([

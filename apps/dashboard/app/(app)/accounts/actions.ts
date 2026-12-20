@@ -1,5 +1,7 @@
 "use server";
 
+import { permsFor } from "@/lib/permissions-server";
+import { can } from "@/lib/permissions";
 import { revalidatePath } from "next/cache";
 import { and, eq } from "drizzle-orm";
 import { db, accounts } from "@crumb/db";
@@ -22,6 +24,7 @@ export async function setAccountArr(
 
   const { workspace, user } = await getActiveSession();
   if (!canManage(user.role)) return { ok: false, error: "forbidden" };
+  if (!can(await permsFor(user), "arr.view")) return { ok: false, error: "forbidden" };
 
   // Mark the ARR as manually curated so a later CRM sync (feature 1) won't
   // overwrite it — see lib/integrations/crm/sync.ts.

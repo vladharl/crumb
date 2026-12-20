@@ -7,7 +7,8 @@ import { accountRiskSignals, atRiskAccounts, atRiskArrCents } from "@/lib/insigh
 import {
   compareScope, requestsHref, insightsHref, rangeLabel, sourceLabel, TIERS, TYPES, type Scope,
 } from "@/lib/insights/scope";
-import * as D from "@/lib/insights/data";
+import * as Raw from "@/lib/insights/data";
+import { HIDDEN_ARR, maskArrDeep } from "@/lib/arr-mask";
 import { ChartOrTable, Info, LineChart, Spark, TrendBars, type TrendPoint } from "./charts";
 import { MakeInitiative, NotifyAllButton, NotifyButton, TargetPicker } from "./Actions";
 import s from "./insights.module.css";
@@ -15,6 +16,28 @@ import s from "./insights.module.css";
 // Every Insights card. Each is an async server component that loads its own
 // data, so the page streams them in one by one behind skeletons and a slow
 // query holds up only its own card.
+
+// Every loader takes the Ctx first. When the viewer may not see ARR, its
+// result passes through maskArrDeep before any card renders it, so no card
+// can forget to hide an amount.
+const D = new Proxy(Raw, {
+  get(t, k) {
+    const v = Reflect.get(t, k);
+    if (typeof v !== "function") return v;
+    return (...args: unknown[]) => {
+      const out = v(...args);
+      const hide = (args[0] as Raw.Ctx | undefined)?.hideArr === true;
+      return hide && out instanceof Promise ? out.then(maskArrDeep) : out;
+    };
+  },
+}) as typeof Raw;
+declare namespace D { type Ctx = Raw.Ctx; type Pair = Raw.Pair; type Kpis = Raw.Kpis; type ThemeRow = Raw.ThemeRow }
+
+/** The churn signals, masked like the loaders when ARR is hidden. */
+const riskSignals = async (ctx: Raw.Ctx)=> {
+  const sig = await accountRiskSignals(ctx.ws);
+  return ctx.hideArr ? maskArrDeep(sig) : sig;
+};
 
 export type CardProps = { ctx: D.Ctx; canManage: boolean };
 
@@ -113,7 +136,7 @@ export async function KpiGrid({ ctx, targetHours, aiEntitled }: CardProps & { ta
   const [k, c, risk] = await Promise.all([
     D.loadKpis(ctx, targetHours),
     cmp ? D.loadKpis(D.withScope(ctx, cmp.patch), targetHours) : null,
-    aiEntitled ? accountRiskSignals(ctx.ws) : null,
+    aiEntitled ? riskSignals(ctx) : null,
   ]);
   const tiles = (x: D.Kpis, link: boolean) => [
     { label: "Median loop time", value: dur(x.loop.cur), info: "From a customer speaking up to hearing the outcome: shipped or declined.", delta: durDelta(x.loop, x.hasPrev), spark: x.spark.loop, down: true, sub: x.loop.curN ? `${x.loop.curN} closed loops` : "no closed loops yet", href: requestsHref(ctx.s, "told") },
@@ -128,7 +151,7 @@ export async function KpiGrid({ ctx, targetHours, aiEntitled }: CardProps & { ta
       {cmp && <div className={s.kpiLabel}>This view</div>}
       <div className={s.kpis}>
         {tiles(k, true).map(t => <Kpi key={t.label} {...t} />)}
-        {aiEntitled && !cmp && <Kpi label="ARR at risk" value={formatArr(riskArr, "", "$0")} info="ARR of accounts trending negative on sentiment, or with open severe issues. Cloud AI." sub="accounts trending negative" href={insightsHref(ctx.s, { section: "revenue" })} delta={null} spark={[]} down={false} />}
+        {aiEntitled && !cmp && <Kpi label="ARR at risk" value={ctx.hideArr ? HIDDEN_ARR : formatArr(riskArr, "", "$0")} info="ARR of accounts trending negative on sentiment, or with open severe issues. Cloud AI." sub="accounts trending negative" href={insightsHref(ctx.s, { section: "revenue" })} delta={null} spark={[]} down={false} />}
       </div>
       {cmp && c && (
         <>
@@ -293,7 +316,7 @@ export async function TopRequestsCard({ ctx }: CardProps) {
         ))}
         {conc && conc.share > 0 && (
           <p className={s.note}>
-            <span className="fw-med">{Math.round(conc.share * 100)}%</span> of the open demand&apos;s ARR ({formatArr(conc.total, "", "$0")}) sits with the accounts behind the top {conc.k} requests.
+            <span className="fw-med">{Math.round(conc.share * 100)}%</span> of the open demand&apos;s ARR ({ctx.hideArr ? HIDDEN_ARR : formatArr(conc.total, "", "$0")}) sits with the accounts behind the top {conc.k} requests.
             <Info label="About concentration">When a few requests carry most of the revenue, shipping them closes the most loops for the most money.</Info>
           </p>
         )}
@@ -625,12 +648,12 @@ export async function QuietCard({ ctx }: CardProps) {
 }
 
 export async function AtRiskCard({ ctx }: CardProps) {
-  const sig = await accountRiskSignals(ctx.ws);
+  const sig = await riskSignals(ctx);
   const list = atRiskAccounts(sig).slice(0, 8);
   if (!list.length) return null;
   return (
     <Card>
-      <CardHead title={<>Accounts at risk <Info>High-ARR accounts trending negative on sentiment, or with open severe issues. Cloud AI.</Info></>} after={<Pill ring>{formatArr(atRiskArrCents(sig), " ARR", "$0 ARR")}</Pill>} />
+      <CardHead title={<>Accounts at risk <Info>High-ARR accounts trending negative on sentiment, or with open severe issues. Cloud AI.</Info></>} after={<Pill ring>{ctx.hideArr ? `${HIDDEN_ARR} ARR` : formatArr(atRiskArrCents(sig), " ARR", "$0 ARR")}</Pill>} />
       <div className="card-body col gap-1">
         {list.map(a => (
           <RowLink key={a.accountId} href={insightsHref(ctx.s, { account: a.accountId })}

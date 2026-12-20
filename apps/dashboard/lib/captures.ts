@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { db, accounts, inboundCaptures, type Workspace } from "@crumb/db";
 import { matchAccountConfigured, suggestAccount } from "@/lib/ai/match-account";
 import { withAiBudget } from "@/lib/ai/run";
-import { hasFeature } from "@/lib/entitlements";
+import { aiAllowedFor, redactFor, redactNullable } from "@/lib/privacy/policy";
 import { isBlockedSender } from "@/lib/items/delete";
 import { log } from "@/lib/log";
 import { emitEvent } from "@/lib/webhooks";
@@ -48,10 +48,12 @@ export type CaptureInput = {
 // the same record can't collide. Captures without an external_id never conflict.
 // Also null, with nothing stored, when the sender's feedback was marked as spam
 // (lib/items/delete), whichever route it came in by.
-export async function createInboundCapture(ws: Workspace, input: CaptureInput): Promise<string | null> {
-  if (await isBlockedSender(ws.id, input.fromEmail)) return null;
+export async function createInboundCapture(ws: Workspace, rawInput: CaptureInput): Promise<string | null> {
+  if (await isBlockedSender(ws.id, rawInput.fromEmail)) return null;
+  // Redacted before the account suggester or the database sees it.
+  const input = { ...rawInput, subject: redactNullable(ws, rawInput.subject), body: redactFor(ws, rawInput.body) };
   let suggestion = input.suggestion ?? null;
-  if (suggestion === null && matchAccountConfigured() && hasFeature(ws, "ai")) {
+  if (suggestion === null && matchAccountConfigured() && aiAllowedFor(ws, input.source)) {
     // A provider retry of a record already captured would come back null from
     // the insert anyway: check first, so it doesn't spend an AI unit.
     if (input.externalId) {

@@ -1,9 +1,10 @@
 "use server";
 
+import { auditAs } from "@/lib/audit-server";
 import { headers } from "next/headers";
 import { randomBytes } from "node:crypto";
 import { and, eq, isNull } from "drizzle-orm";
-import { db, magicTokens, workspaceUsers } from "@crumb/db";
+import { db, customRoles, magicTokens, workspaceUsers } from "@crumb/db";
 import { requireSession } from "@/lib/auth";
 import { sendInvite } from "@/lib/email";
 import { originFromHeaders } from "@/lib/origin";
@@ -73,6 +74,7 @@ export async function inviteTeammate(formData: FormData): Promise<InviteResult> 
   // Email it too, when email is set up. Either way the admin gets the link to
   // copy, and the form says whether it was emailed.
   const emailed = await sendInvite({ to: email, link, ttlMinutes: INVITE_TTL_DAYS * 24 * 60, workspaceName: workspace.name, inviterName: me.name });
+  await auditAs(workspace.id, me, { action: "member.invited", target: { type: "member", id: invitee.id, label: `${invitee.name} <${email}>` }, meta: { role: invitee.role } });
 
   return { ok: true, link, email, emailed };
 }
@@ -111,14 +113,26 @@ export async function resendInvite(workspaceUserId: string): Promise<InviteResul
 
 export type MutationResult = { ok: true } | { ok: false; error: string };
 
-export async function changeRole(workspaceUserId: string, role: string): Promise<MutationResult> {
+// `role` is a built-in role ("admin", "pm", "viewer") or "custom:<id>". A
+// custom role sets the built-in role to its base, so every check that reads
+// workspace_users.role follows it.
+export async function changeRole(workspaceUserId: string, choice: string): Promise<MutationResult> {
   const { workspace, user: me } = await requireSession();
   if (me.role !== "admin") return { ok: false, error: "Only admins can change roles." };
+  let role = choice;
+  let customRoleId: string | null = null;
+  let customName: string | null = null;
+  if (choice.startsWith("custom:")) {
+    const [cr] = await db.select().from(customRoles)
+      .where(and(eq(customRoles.workspaceId, workspace.id), eq(customRoles.id, choice.slice(7)))).limit(1);
+    if (!cr) return { ok: false, error: "That role is gone." };
+    role = cr.baseRole; customRoleId = cr.id; customName = cr.name;
+  }
   if (!VALID_ROLES.has(role)) return { ok: false, error: "Pick a valid role." };
   if (workspaceUserId === me.id) return { ok: false, error: "You can't change your own role." };
 
   const [target] = await db
-    .select({ id: workspaceUsers.id, role: workspaceUsers.role })
+    .select({ id: workspaceUsers.id, role: workspaceUsers.role, name: workspaceUsers.name, email: workspaceUsers.email, customRoleId: workspaceUsers.customRoleId })
     .from(workspaceUsers)
     .where(and(eq(workspaceUsers.workspaceId, workspace.id), eq(workspaceUsers.id, workspaceUserId)))
     .limit(1);
@@ -135,8 +149,14 @@ export async function changeRole(workspaceUserId: string, role: string): Promise
 
   await db
     .update(workspaceUsers)
-    .set({ role })
+    .set({ role, customRoleId })
     .where(and(eq(workspaceUsers.workspaceId, workspace.id), eq(workspaceUsers.id, workspaceUserId)));
+  if (target.role !== role || target.customRoleId !== customRoleId) {
+    const from = target.customRoleId
+      ? (await db.select({ name: customRoles.name }).from(customRoles).where(eq(customRoles.id, target.customRoleId)).limit(1))[0]?.name ?? target.role
+      : target.role;
+    await auditAs(workspace.id, me, { action: "member.role_changed", target: { type: "member", id: target.id, label: `${target.name} <${target.email}>` }, meta: { from, to: customName ?? role } });
+  }
 
   return { ok: true };
 }
@@ -147,7 +167,7 @@ export async function removeMember(workspaceUserId: string): Promise<MutationRes
   if (workspaceUserId === me.id) return { ok: false, error: "You can't remove yourself." };
 
   const [target] = await db
-    .select({ id: workspaceUsers.id, role: workspaceUsers.role })
+    .select({ id: workspaceUsers.id, role: workspaceUsers.role, name: workspaceUsers.name, email: workspaceUsers.email })
     .from(workspaceUsers)
     .where(and(eq(workspaceUsers.workspaceId, workspace.id), eq(workspaceUsers.id, workspaceUserId)))
     .limit(1);
@@ -170,6 +190,7 @@ export async function removeMember(workspaceUserId: string): Promise<MutationRes
   await db
     .delete(workspaceUsers)
     .where(and(eq(workspaceUsers.workspaceId, workspace.id), eq(workspaceUsers.id, workspaceUserId)));
+  await auditAs(workspace.id, me, { action: "member.removed", target: { type: "member", id: target.id, label: `${target.name} <${target.email}>` }, meta: { role: target.role } });
 
   return { ok: true };
 }

@@ -1,6 +1,7 @@
 import { STATUS_LABELS } from "@crumb/ui";
 import { engDoneUntold, loopTurn } from "@/lib/loop";
 import type { InboxRow } from "./InboxTable";
+import { matchesAccountFilters, readAccountFilters, withAccountFilters, type AccountFilters } from "@/lib/account-filters";
 
 // The inbox's working view lives in the URL, so a link or Back lands on the
 // same rows: the tab, the sort, the filters (here) and the search (`q`, kept
@@ -22,6 +23,8 @@ export type InboxFilters = {
   assignee: string | null;   // ASSIGNEE_ME, ASSIGNEE_NONE or a member id
   account: string | null;
   initiative: string | null; // an initiative id or INITIATIVE_NONE
+  // ARR band and custom-field filters (lib/account-filters).
+  acct: AccountFilters;
 };
 
 const TABS: ReadonlySet<string> = new Set<Tab>(["yours", "waiting", "closed", "mine", "all", "eng-done"]);
@@ -46,12 +49,13 @@ export function readFilters(p: URLSearchParams): InboxFilters {
     assignee: idParam(p.get("assignee")),
     account: idParam(p.get("account")),
     initiative: idParam(p.get("initiative")),
+    acct: readAccountFilters(p),
   };
 }
 
 /** `params` with the filters written in, defaults left out. Anything else in it (the search, compose=1) is kept. */
 export function withFilters(params: URLSearchParams, f: InboxFilters): URLSearchParams {
-  const out = new URLSearchParams(params);
+  const out = withAccountFilters(params, f.acct);
   for (const k of FILTER_KEYS) out.delete(k);
   if (f.tab !== "yours") out.set("tab", f.tab);
   if (f.status) out.set("status", f.status);
@@ -73,7 +77,7 @@ export function viewQuery(search: string | URLSearchParams): string {
 }
 
 /** The filters narrow the table before the tabs bucket it, so every tab count answers for what's shown. */
-export function matchesFilters(r: InboxRow, f: InboxFilters, meId: string): boolean {
+export function matchesFilters(r: InboxRow, f: InboxFilters, meId: string, known?: ReadonlySet<string>): boolean {
   if (f.status && r.status !== f.status) return false;
   if (f.type && r.type !== f.type) return false;
   if (f.account && r.accountId !== f.account) return false;
@@ -82,6 +86,7 @@ export function matchesFilters(r: InboxRow, f: InboxFilters, meId: string): bool
   else if (f.assignee && r.assigneeId !== f.assignee) return false;
   if (f.initiative === INITIATIVE_NONE) { if (r.initiativeId !== null) return false; }
   else if (f.initiative && r.initiativeId !== f.initiative) return false;
+  if (!matchesAccountFilters(r, f.acct, known)) return false;
   return true;
 }
 
