@@ -16,7 +16,10 @@ import { emailConfigured } from "@/lib/email";
 import { customerNotifyPlan } from "@/lib/notify/customer-plan";
 import { mergedReach } from "@/lib/items/mutations";
 import { UpgradeNotice } from "@/components/UpgradeNotice";
+import { listTickets } from "@/lib/item-tickets";
+import { rowDone } from "@/lib/item-tickets-rollup";
 import { ThreadView, type ThreadData } from "./ThreadView";
+import type { TicketView } from "./ExternalTicketTile";
 
 // Combined ARR + follower count over a merge group {canonical} ∪ {its
 // duplicates}. Summed over DISTINCT accounts so two duplicates from the same
@@ -177,6 +180,7 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
   // the customers those replies cite) and the replay summary chain off their
   // inputs further down.
   const [
+    ticketRows,
     mergedIntoRow,
     mergedCount,
     mergeGroup,
@@ -192,6 +196,7 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
     reach,
     areaNodes,
   ] = await Promise.all([
+    listTickets(head.id),
     head.mergedIntoId
       ? db
           .select({ shortId: mergedIntoItem.shortId, title: mergedIntoItem.title })
@@ -414,6 +419,17 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
       externalTicketUrl: head.externalTicketUrl,
       externalStatus:    head.externalStatus,
       externalSyncedAt:  head.externalSyncedAt ? head.externalSyncedAt.toISOString() : null,
+      tickets: ticketRows.map(t => ({
+        id: t.id,
+        provider: t.provider as TicketView["provider"],
+        key: t.ticketKey,
+        url: t.url,
+        status: t.status,
+        done: rowDone(t),
+        project: t.project,
+        release: t.release,
+        syncedAt: t.syncedAt ? t.syncedAt.toISOString() : null,
+      })),
       createdAt: head.createdAt.toISOString(),
       detectedLang: head.detectedLang,
       titleTranslated: head.titleTranslated,

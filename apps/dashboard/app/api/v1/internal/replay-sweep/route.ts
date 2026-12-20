@@ -5,6 +5,7 @@ import { sweepOrphanAttachments } from "@/lib/attachments/sweep";
 import { sweepAgedUsageEvents } from "@/lib/usage/sweep";
 import { sweepUnconfirmedFollows } from "@/lib/public-follows";
 import { refreshWebhooks as refreshJiraWebhooks } from "@/lib/integrations/jira";
+import { sweepEvidence } from "@/lib/ticket-sync";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -57,5 +58,7 @@ export async function POST(req: Request) {
   const publicFollows = await sweepUnconfirmedFollows();
   // Cloud's per-install Jira status webhooks lapse after 30 days unrefreshed.
   const jiraWebhooks = await refreshJiraWebhooks();
-  return NextResponse.json({ ...result, retention, attachments, usageEvents, publicFollows, jiraWebhooks });
+  // The evidence comments on linked tickets, where a workspace turned them on.
+  const ticketEvidence = await sweepEvidence();
+  return NextResponse.json({ ...result, retention, attachments, usageEvents, publicFollows, jiraWebhooks, ticketEvidence });
 }

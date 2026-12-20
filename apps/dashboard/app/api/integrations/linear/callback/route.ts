@@ -67,6 +67,8 @@ export async function GET(req: Request) {
     .update(workspaces)
     .set({
       linearAccessToken: seal(token.access_token),
+      linearRefreshToken: token.refresh_token ? seal(token.refresh_token) : null,
+      linearTokenExpiresAt: token.expires_in ? new Date(Date.now() + token.expires_in * 1000) : null,
       linearTeamId:      info?.team?.id   ?? null,
       linearTeamName:    info?.team?.name ?? null,
       // Set on every connect: a reconnect may point at a different Linear org.

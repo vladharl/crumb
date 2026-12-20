@@ -32,6 +32,8 @@ import { FeedbackConnectors } from "./FeedbackConnectors";
 import { listConnections } from "@/lib/integrations/feedback/connections";
 import { disconnectNotice } from "@/lib/integrations/revoke";
 import { UpgradeNotice } from "@/components/UpgradeNotice";
+import { TwoWaySync } from "./TwoWaySync";
+import { resolveSyncConfig } from "@/lib/ticket-sync-config";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Integrations · Settings" };
@@ -390,6 +392,11 @@ export default async function IntegrationsPage({
           )}
         </div>
       </Card>
+
+      {/* ─── Two-way sync (Crumb → Linear / Jira) ────────────── */}
+      {isAdmin && integrationsEntitled && (linearInstalled || (jiraInstalled && !!ws.jiraCloudId)) && (
+        <TwoWaySync linear={linearInstalled} jira={jiraInstalled && !!ws.jiraCloudId} config={resolveSyncConfig(ws.ticketSync)} />
+      )}
 
       {/* ─── GitHub ─────────────────────────────────────────── */}
       <Card>

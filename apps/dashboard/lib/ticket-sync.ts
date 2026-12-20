@@ -1,0 +1,162 @@
+import "server-only";
+import { createHash } from "node:crypto";
+import { and, eq, inArray, isNotNull, or, sql } from "drizzle-orm";
+import { db, accounts, items, itemTickets, workspaces, type Workspace } from "@crumb/db";
+import * as Linear from "./integrations/linear";
+import * as Jira from "./integrations/jira";
+import { clearProviderInstall, IntegrationAuthError } from "./integrations/revoke";
+import { resolveSyncConfig } from "./ticket-sync-config";
+import { evidenceText, type Evidence } from "./ticket-evidence";
+import { originFromHeaders } from "./origin";
+import { log } from "./log";
+
+// Crumb → tracker: move linked Linear and Jira tickets when a request's status
+// changes, and keep the evidence comment on each ticket current. Both are
+// opt-in per workspace (Settings, Integrations, Two-way sync) and
+// fire-and-forget: a tracker that is down never fails the Crumb write.
+// GitHub links are left alone (its issues have no workflow to map).
+
+type Ws = Pick<Workspace,
+  | "id" | "ticketSync" | "linearAccessToken" | "linearRefreshToken" | "linearTokenExpiresAt"
+  | "jiraAccessToken" | "jiraRefreshToken" | "jiraTokenExpiresAt" | "jiraSiteUrl">;
+
+async function loadWs(workspaceId: string): Promise<Ws | null> {
+  const [ws] = await db.select({
+    id: workspaces.id, ticketSync: workspaces.ticketSync,
+    linearAccessToken: workspaces.linearAccessToken, linearRefreshToken: workspaces.linearRefreshToken,
+    linearTokenExpiresAt: workspaces.linearTokenExpiresAt,
+    jiraAccessToken: workspaces.jiraAccessToken, jiraRefreshToken: workspaces.jiraRefreshToken,
+    jiraTokenExpiresAt: workspaces.jiraTokenExpiresAt, jiraSiteUrl: workspaces.jiraSiteUrl,
+  }).from(workspaces).where(eq(workspaces.id, workspaceId)).limit(1);
+  return ws ?? null;
+}
+
+async function onError(ws: Ws, err: unknown, what: string): Promise<void> {
+  if (err instanceof IntegrationAuthError) {
+    await clearProviderInstall(ws.id, err.provider);
+    return;
+  }
+  log.warn(`ticket sync: ${what} failed`, { scope: "crumb/ticket-sync", workspaceId: ws.id, err });
+}
+
+// The Jira project a key belongs to: PROJ-7 → PROJ.
+const jiraProject = (key: string) => key.replace(/-\d+$/, "");
+
+// ─── status push ─────────────────────────────────────────────
+
+export async function pushTicketStatus(workspaceId: string, itemId: string, status: string): Promise<void> {
+  const ws = await loadWs(workspaceId);
+  if (!ws) return;
+  const cfg = resolveSyncConfig(ws.ticketSync);
+  if (!cfg.pushStatus) return;
+  const tickets = await db.select().from(itemTickets).where(eq(itemTickets.itemId, itemId));
+  for (const t of tickets) {
+    try {
+      if (t.provider === "linear" && ws.linearAccessToken) {
+        const token = await Linear.liveToken(ws);
+        if (!token) continue;
+        const issue = await Linear.fetchIssueDetail(token, t.ticketUid ?? t.ticketKey);
+        const stateId = issue?.teamId ? cfg.linear[issue.teamId]?.[status] : undefined;
+        if (issue && stateId) await Linear.moveIssue(token, issue.id, stateId);
+      } else if (t.provider === "jira" && ws.jiraAccessToken) {
+        const target = cfg.jira[t.project ?? jiraProject(t.ticketKey)]?.[status];
+        if (target && t.status?.toLowerCase() !== target.toLowerCase()) {
+          const moved = await Jira.transitionTo(ws, t.ticketKey, target);
+          if (!moved) log.info("ticket sync: no Jira transition leads there", { scope: "crumb/ticket-sync", key: t.ticketKey, target });
+        }
+      }
+    } catch (err) {
+      await onError(ws, err, `push ${t.provider} ${t.ticketKey}`);
+    }
+  }
+}
+
+// ─── evidence comment ────────────────────────────────────────
+
+// Every request linked to the same ticket, with the requests merged into them.
+async function evidenceFor(workspaceId: string, provider: string, ticketUid: string | null, ticketKey: string): Promise<Evidence> {
+  const sameTicket = ticketUid ? eq(itemTickets.ticketUid, ticketUid) : eq(itemTickets.ticketKey, ticketKey);
+  const linked = await db.select({ itemId: itemTickets.itemId }).from(itemTickets)
+    .where(and(eq(itemTickets.workspaceId, workspaceId), eq(itemTickets.provider, provider), sameTicket));
+  const heads = linked.map(l => l.itemId);
+  if (heads.length === 0) return { requests: 0, accounts: [], quotes: [], links: [] };
+  const group = await db.select({
+    id: items.id, shortId: items.shortId, body: items.body, title: items.title, accountId: items.accountId,
+    accountName: accounts.name, arrCents: accounts.arrCents, isHead: sql<boolean>`${inArray(items.id, heads)}`,
+  }).from(items)
+    .innerJoin(accounts, eq(accounts.id, items.accountId))
+    .where(and(eq(items.workspaceId, workspaceId), or(inArray(items.id, heads), inArray(items.mergedIntoId, heads))));
+  const byAccount = new Map<string, { name: string; arrCents: number }>();
+  for (const r of group) byAccount.set(r.accountId, { name: r.accountName, arrCents: Number(r.arrCents ?? 0) });
+  const origin = originFromHeaders(new Headers());
+  // Quotes from the biggest accounts first, one per account.
+  const seen = new Set<string>();
+  const quotes = [...group]
+    .sort((a, b) => Number(b.arrCents ?? 0) - Number(a.arrCents ?? 0))
+    .filter(r => (r.body || r.title).trim() && !seen.has(r.accountId) && seen.add(r.accountId))
+    .map(r => ({ text: r.body || r.title, account: r.accountName }));
+  return {
+    requests: group.length,
+    accounts: [...byAccount.values()],
+    quotes,
+    links: group.filter(r => r.isHead).map(r => ({ shortId: r.shortId, url: origin ? `${origin}/thread/${r.shortId}` : null })),
+  };
+}
+
+// Post or update the evidence comment on the tickets linked to `itemIds`.
+// Unchanged text (same hash) never calls the tracker.
+export async function refreshEvidence(workspaceId: string, itemIds: string[]): Promise<number> {
+  if (itemIds.length === 0) return 0;
+  const ws = await loadWs(workspaceId);
+  if (!ws) return 0;
+  const cfg = resolveSyncConfig(ws.ticketSync);
+  if (!cfg.evidence.enabled || cfg.evidence.fields.length === 0) return 0;
+  const rows = await db.select().from(itemTickets)
+    .where(and(eq(itemTickets.workspaceId, workspaceId), inArray(itemTickets.itemId, itemIds), inArray(itemTickets.provider, ["linear", "jira"])));
+  // One comment per ticket, however many requests link to it.
+  const tickets = new Map<string, typeof rows>();
+  for (const r of rows) {
+    const k = `${r.provider}:${r.ticketUid ?? r.ticketKey}`;
+    tickets.set(k, [...(tickets.get(k) ?? []), r]);
+  }
+  let posted = 0;
+  for (const group of tickets.values()) {
+    const t = group[0]!;
+    try {
+      const text = evidenceText(await evidenceFor(workspaceId, t.provider, t.ticketUid, t.ticketKey), cfg.evidence.fields);
+      const hash = createHash("sha256").update(text).digest("hex");
+      const commentId = group.find(g => g.evidenceCommentId)?.evidenceCommentId ?? null;
+      if (commentId && group.every(g => g.evidenceHash === hash)) continue;
+      let id: string;
+      if (t.provider === "linear") {
+        const token = await Linear.liveToken(ws);
+        if (!token) continue;
+        id = await Linear.upsertComment(token, t.ticketUid ?? t.ticketKey, commentId, text);
+      } else {
+        if (!ws.jiraAccessToken) continue;
+        id = await Jira.upsertComment(ws, t.ticketKey, commentId, text);
+      }
+      await db.update(itemTickets).set({ evidenceCommentId: id, evidenceHash: hash })
+        .where(inArray(itemTickets.id, group.map(g => g.id)));
+      posted++;
+    } catch (err) {
+      await onError(ws, err, `evidence ${t.provider} ${t.ticketKey}`);
+    }
+  }
+  return posted;
+}
+
+// The daily sweep: every workspace with evidence on, every linked request.
+// ARR moves with CRM syncs and new requests merge in, so this catches what
+// the link-time refresh didn't.
+export async function sweepEvidence(): Promise<{ workspaces: number; posted: number }> {
+  const on = await db.select({ id: workspaces.id }).from(workspaces)
+    .where(sql`(${workspaces.ticketSync} -> 'evidence' ->> 'enabled')::boolean IS TRUE`);
+  let posted = 0;
+  for (const w of on) {
+    const linked = await db.selectDistinct({ itemId: itemTickets.itemId }).from(itemTickets)
+      .where(and(eq(itemTickets.workspaceId, w.id), isNotNull(itemTickets.ticketKey)));
+    posted += await refreshEvidence(w.id, linked.map(l => l.itemId));
+  }
+  return { workspaces: on.length, posted };
+}

@@ -122,6 +122,11 @@ export const workspaces = pgTable("workspaces", {
   // webhook scopes those by the org's URL key in each item's issue URL.
   linearOrganizationId: text("linear_organization_id"),
   linearInstalledAt: timestamp("linear_installed_at", { withTimezone: true }),
+  // Linear access tokens last 24 hours (refresh tokens for every OAuth app
+  // since 2026-04-01). Sealed at rest like the access token. Null for installs
+  // connected before refresh was stored: those reconnect once.
+  linearRefreshToken:   text("linear_refresh_token"),
+  linearTokenExpiresAt: timestamp("linear_token_expires_at", { withTimezone: true }),
 
   // ── Jira install (Atlassian Cloud 3LO) ───────────────────────
   // cloud_id is discovered from /accessible-resources after token exchange
@@ -134,6 +139,12 @@ export const workspaces = pgTable("workspaces", {
   jiraSiteUrl:            text("jira_site_url"),
   jiraDefaultProjectKey:  text("jira_default_project_key"),
   jiraInstalledAt:        timestamp("jira_installed_at", { withTimezone: true }),
+
+  // ── Two-way ticket sync settings (Linear + Jira) ─────────────
+  // Status mapping per Linear team and Jira project, the evidence comment and
+  // the auto-ship rule. Shape and defaults live in lib/ticket-sync-config.ts;
+  // null means every default (push off, evidence off, auto-ship off).
+  ticketSync: jsonb("ticket_sync").$type<TicketSyncConfig>(),
 
   // ── GitHub App install ───────────────────────────────────────
   // No access_token here — installation tokens expire in 1h, we mint per
@@ -356,6 +367,22 @@ export const accountUsers = pgTable("account_users", {
 // ─── items (feedback) ────────────────────────────────────────
 // Submission context the widget captures (items.context). Wire names, since
 // it is stored as the widget sent it (after validation).
+// Two-way ticket sync settings (workspaces.ticket_sync). Every key is optional;
+// lib/ticket-sync-config.ts fills defaults.
+export type TicketSyncConfig = {
+  // Move the tracker ticket when the Crumb status changes, per the maps below.
+  pushStatus?: boolean;
+  // Crumb status → Linear workflow state id, per Linear team id.
+  linear?: Record<string, Record<string, string>>;
+  // Crumb status → Jira status name, per Jira project key.
+  jira?: Record<string, Record<string, string>>;
+  // The comment Crumb keeps current on linked tickets.
+  evidence?: { enabled?: boolean; fields?: Array<"count" | "arr" | "accounts" | "quotes"> };
+  // off: flag "Eng done, not told" (default). tickets_done / release: mark the
+  // item shipped (and email customers) when every ticket is done / released.
+  autoShip?: "off" | "tickets_done" | "release";
+};
+
 export type ItemContext = {
   page_url?: string;
   page_title?: string;
@@ -589,6 +616,45 @@ export const initiativeSuggestions = pgTable("initiative_suggestions", {
 }, (t) => ({
   byItemStatus: index("init_sugg_item_status_idx").on(t.itemId, t.status),
   byInitiativeStatus: index("init_sugg_initiative_status_idx").on(t.initiativeId, t.status),
+}));
+
+// ─── item tickets (many tickets per item, many items per ticket) ───
+// One row per link between an item and a tracker ticket. The same ticket can
+// link to many items (one row each) and an item to many tickets. The legacy
+// items.external_* columns stay as a rolled-up cache of these rows (the
+// least-finished ticket), so the inbox, loop and notify code keep reading one
+// status per item. lib/item-tickets.ts owns both writes.
+export const itemTickets = pgTable("item_tickets", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  itemId: uuid("item_id").notNull().references(() => items.id, { onDelete: "cascade" }),
+  provider: varchar("provider", { length: 16 }).notNull(), // linear | jira | github
+  // The key people see (ENG-42, PROJ-7, owner/repo#12) and the tracker's
+  // stable id (see items.external_ticket_uid).
+  ticketKey: text("ticket_key").notNull(),
+  ticketUid: text("ticket_uid"),
+  url: text("url"),
+  status: text("status"),
+  // todo | doing | done, from Linear's state type or Jira's status category
+  // when the tracker sends it; null falls back to the status name.
+  statusCategory: varchar("status_category", { length: 8 }),
+  // Linear project (or Jira project key) and the release it ships in: Linear
+  // cycle or project milestone, Jira fix version(s). Display only.
+  project: text("project"),
+  release: text("release"),
+  releasedAt: timestamp("released_at", { withTimezone: true }),
+  // The evidence comment Crumb keeps current on the ticket, and a hash of
+  // what it last wrote, so an unchanged rollup never re-posts.
+  evidenceCommentId: text("evidence_comment_id"),
+  evidenceHash: varchar("evidence_hash", { length: 64 }),
+  // When the tracker last moved the status (not its last write).
+  syncedAt: timestamp("synced_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  uniqItemTicket: unique("item_tickets_item_ticket_uniq").on(t.itemId, t.provider, t.ticketKey),
+  byItem: index("item_tickets_item_idx").on(t.itemId),
+  byUid: index("item_tickets_uid_idx").on(t.workspaceId, t.provider, t.ticketUid),
+  byKey: index("item_tickets_key_idx").on(t.workspaceId, t.provider, t.ticketKey),
 }));
 
 // ─── ticket suggestions (AI-drafted external tickets) ───────
@@ -1067,6 +1133,8 @@ export type Initiative = typeof initiatives.$inferSelect;
 export type NewInitiative = typeof initiatives.$inferInsert;
 export type InitiativeSuggestion = typeof initiativeSuggestions.$inferSelect;
 export type NewInitiativeSuggestion = typeof initiativeSuggestions.$inferInsert;
+export type ItemTicket = typeof itemTickets.$inferSelect;
+export type NewItemTicket = typeof itemTickets.$inferInsert;
 export type TicketSuggestion = typeof ticketSuggestions.$inferSelect;
 export type NewTicketSuggestion = typeof ticketSuggestions.$inferInsert;
 export type ReplaySession = typeof replaySessions.$inferSelect;
