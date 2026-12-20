@@ -12,7 +12,7 @@ import { installSnippets } from "./snippets";
 import { TEST_CUSTOMER_ACCOUNT } from "./test-customer";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Install widget · Settings" };
+export const metadata = { title: "Widget · Settings" };
 
 export default async function InstallPage() {
   const { workspace, user } = await getActiveSession();

@@ -11,7 +11,7 @@ import { listViews } from "@/lib/roadmap-views";
 import { formatDate } from "@/lib/timefmt";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Branding · Settings" };
+export const metadata = { title: "Widget look and feel · Settings" };
 
 export default async function BrandingPage() {
   const { workspace: ws, user } = await getActiveSession();

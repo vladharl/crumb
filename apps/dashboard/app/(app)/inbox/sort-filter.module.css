@@ -61,7 +61,7 @@
   transition: background var(--dur-fast) var(--ease-out-quart), border-color var(--dur-fast) var(--ease-out-quart);
   animation: chip-in var(--dur-base) var(--ease-out-quint);
 }
-@media (hover: hover) { .chip:hover { border-color: rgba(28, 27, 34, 0.3); } }
+@media (hover: hover) { .chip:hover { border-color: var(--brown-30); } }
 .chipKey { color: var(--mute); }
 .chipVal { overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
 .chipX { width: 10px; height: 10px; flex-shrink: 0; opacity: .6; }
@@ -245,7 +245,7 @@
     position: fixed;
     inset: 0;
     z-index: 200;
-    background: rgba(28, 27, 34, 0.28);
+    background: var(--brown-30);
     animation: scrim-in var(--dur-slow) var(--ease-out-quart);
   }
   .panel {

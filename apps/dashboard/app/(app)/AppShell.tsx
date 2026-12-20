@@ -11,9 +11,11 @@ import { TourProvider, TourLauncher, useTour } from "@/components/tour";
 import { CommandProvider, CommandButton, type CommandGroup, type CommandItem } from "@/components/CommandPalette";
 import { HelpProvider, HelpButton, useHelp } from "@/components/HelpPanel";
 import { NeedsYouProvider, NeedsCount } from "@/components/NeedsYou";
+import { NavGlide } from "@/components/NavGlide";
 import type { NeedsItem, NeedsSection } from "@/lib/needs-you";
-import { SettingsSideList } from "./settings/SettingsNav";
+import { SettingsSideList, settingsGroups } from "./settings/SettingsNav";
 import { DemoContext } from "@/components/demo-context";
+import { useTheme, THEME_LABELS, type ThemePref } from "@/components/theme";
 
 type NavLink = {
   id: string;
@@ -91,24 +93,14 @@ const ACTIONS: CommandItem[] = [
 // Settings sub-pages surfaced in the ⌘K palette (journey order, matching
 // SettingsNav). Billing is Cloud-only, as there: the community build has no
 // such route.
-const SETTINGS_ITEMS: CommandItem[] = [
-  { label: "Needs you", href: "/needs-you", keywords: "notifications bell activity mentions replies todo" },
-  { label: "Settings → General", href: "/settings", keywords: "overview workspace setup checklist status" },
-  { label: "Settings → Install widget", href: "/settings/install", keywords: "embed snippet" },
-  { label: "Settings → Branding", href: "/settings/branding", keywords: "widget theme" },
-  { label: "Settings → Integrations", href: "/settings/integrations", keywords: "slack github jira linear salesforce hubspot" },
-  { label: "Settings → Webhooks", href: "/settings/webhooks", keywords: "api events" },
-  { label: "Settings → API keys", href: "/settings/api-keys", keywords: "mcp token claude cursor" },
-  { label: "Settings → Team & roles", href: "/settings/team", keywords: "members invite roles" },
-  { label: "Settings → Account mapping", href: "/settings/account-mapping", keywords: "crm" },
-  { label: "Settings → Product lines", href: "/settings/product-lines", keywords: "portfolio products lines themes" },
-  { label: "Settings → Workflow", href: "/settings/workflow", keywords: "routing rules queues sla reply target decision log" },
-  { label: "Settings → Audit log", href: "/settings/audit", keywords: "history activity" },
-  ...(process.env.NEXT_PUBLIC_CRUMB_EDITION === "cloud"
-    ? [{ label: "Settings → Billing", href: "/settings/billing", keywords: "plan subscription invoice upgrade" }]
-    : []),
-  { label: "Settings → Notifications", href: "/settings/notifications", keywords: "preferences digest email slack" },
-];
+// Every settings page in the ⌘K palette, from the same list the Settings
+// sidebar shows (SettingsNav), so old names and keywords find them too. A page
+// that shares an entry (Webhooks under Integrations) gets its own row.
+const SETTINGS_ITEMS: CommandItem[] = settingsGroups().flatMap(g => g.items.flatMap(n => [
+  { label: `Settings → ${n.label}`, href: n.href, keywords: `${g.title} ${n.keywords ?? ""} ${(n.parts ?? []).map(p => p.label).join(" ")}` },
+  ...(n.parts ?? []).slice(1).map(p => ({ label: `Settings → ${n.label} → ${p.label}`, href: p.href, keywords: `${g.title} ${n.keywords ?? ""}` })),
+]));
+const NEEDS_ITEM: CommandItem = { label: "Needs you", href: "/needs-you", keywords: "notifications bell activity mentions replies todo" };
 
 export type ShellUser = {
   name: string;
@@ -139,10 +131,18 @@ function greetTheConsole() {
 // Tabs the phone bar shows; the rest wait under More.
 const BAR_IDS = new Set(["inbox", "initiatives", "insights"]);
 
-export function AppShell({ user, showAsk = false, portalHref = null, tourDone = true, supportEnabled = false, demo = false, needs = [], children }: { user: ShellUser; showAsk?: boolean; portalHref?: string | null; tourDone?: boolean; supportEnabled?: boolean; demo?: boolean; needs?: NeedsItem[]; children: ReactNode }) {
+export function AppShell({ user, showAsk = false, portalHref = null, tourDone = true, supportEnabled = false, demo = false, needs = [], sideMini = false, children }: { user: ShellUser; showAsk?: boolean; portalHref?: string | null; tourDone?: boolean; supportEnabled?: boolean; demo?: boolean; needs?: NeedsItem[]; sideMini?: boolean; children: ReactNode }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  // Wide screens: the sidebar folds to its icons. Settings always opens wide,
+  // since its sections have no icons.
+  const [mini, setMini] = useState(sideMini);
+  const toggleMini = () => setMini(m => {
+    document.cookie = `crumb_side=${m ? "full" : "mini"}; path=/; max-age=31536000; samesite=lax`;
+    return !m;
+  });
   const burgerRef = useRef<HTMLButtonElement>(null);
+  const theme = useTheme();
 
   // Greet anyone who opens the console — once, on first mount.
   useEffect(() => { greetTheConsole(); }, []);
@@ -182,8 +182,9 @@ export function AppShell({ user, showAsk = false, portalHref = null, tourDone = 
     { label: "Actions", items: ACTIONS },
     { label: "Go to", items: [
       ...tabs.filter(n => !n.external).flatMap(n => [{ label: n.label, href: n.href }, ...(n.subs ?? []).map(s => ({ label: s.label, href: s.href }))]),
-      ...SETTINGS_ITEMS,
+      NEEDS_ITEM,
     ] },
+    { label: "Settings", items: SETTINGS_ITEMS },
   ];
 
   return (
@@ -193,22 +194,30 @@ export function AppShell({ user, showAsk = false, portalHref = null, tourDone = 
     <CommandProvider groups={paletteGroups}>
     <HelpProvider supportEnabled={supportEnabled} userEmail={user.email}>
     <NeedsYouProvider initial={needs}>
-    <div className="app">
+    <div className="app" data-side={mini && !onSettings ? "mini" : undefined}>
       <SkipLink />
 
       {/* Wide screens: one sidebar. Settings opens into its sections. */}
       <aside className="side" aria-label="App">
-        <Link href="/inbox" className="side-brand">
-          <BrandMark width={24} height={24} />
-          <span className="side-brand-text">
-            <span className="topbar-name">Crumb</span>
-            <span className="side-ws">{user.workspaceName}</span>
-          </span>
-        </Link>
+        <div className="side-head">
+          <Link href="/inbox" className="side-brand">
+            <BrandMark width={24} height={24} />
+            <span className="side-brand-text">
+              <span className="topbar-name">Crumb</span>
+              <span className="side-ws">{user.workspaceName}</span>
+            </span>
+          </Link>
+          {!onSettings && (
+            <button type="button" className="side-fold" onClick={toggleMini} aria-expanded={!mini} aria-label={mini ? "Expand sidebar" : "Collapse sidebar"} title={mini ? "Expand sidebar" : "Collapse sidebar"}>
+              <Ic.chevR className="ic" />
+            </button>
+          )}
+        </div>
         <CommandButton />
         {onSettings ? (
           // In Settings the sidebar lists its sections, with one way back.
           <nav className="side-nav" aria-label="Settings">
+            <NavGlide watch={pathname} />
             <Link href={backHref} className="side-item side-back">
               <Ic.chevR className="ic flip" />
               <span>Back to Crumb</span>
@@ -217,7 +226,8 @@ export function AppShell({ user, showAsk = false, portalHref = null, tourDone = 
           </nav>
         ) : (
           <nav className="side-nav" aria-label="Sections">
-            <Link href="/needs-you" className="side-item needs" data-tour="notifs" {...current(onNeeds)}>
+            <NavGlide watch={`${pathname}|${mini}`} />
+            <Link href="/needs-you" className="side-item needs" data-tour="notifs" title={mini ? "Needs you" : undefined} {...current(onNeeds)}>
               <Ic.check className="ic" />
               <span>Needs you</span>
               <NeedsCount strong />
@@ -226,10 +236,10 @@ export function AppShell({ user, showAsk = false, portalHref = null, tourDone = 
               <div key={g.title} className="side-group" role="group" aria-label={g.title}>
                 <span className="side-group-title" aria-hidden="true">{g.title}</span>
                 {g.links.map(n => (
-                  <div key={n.id} className="side-group-links">
-                    <NavItem n={n} className="side-item" on={n === active} />
+                  <div key={n.id} className="side-group-links" data-glide-parent="">
+                    <NavItem n={n} className="side-item" on={n === active} tip={mini} />
                     {n.subs && (
-                      <div className="side-sub">
+                      <div className="side-sub" data-folded={mini ? "" : undefined} {...inert(mini)}>
                         {n.subs.map(sub => (
                           <Link key={sub.href} href={sub.href} className="side-sub-item" {...current(sub === activeSub)}>{sub.label}</Link>
                         ))}
@@ -240,7 +250,7 @@ export function AppShell({ user, showAsk = false, portalHref = null, tourDone = 
               </div>
             ))}
             <div className="side-rule" />
-            <Link href="/settings" className="side-item" data-tour="settings">
+            <Link href="/settings" className="side-item" data-tour="settings" title={mini ? "Settings" : undefined}>
               <Ic.settings className="ic" />
               <span>Settings</span>
               <NeedsCount section="settings" />
@@ -248,7 +258,7 @@ export function AppShell({ user, showAsk = false, portalHref = null, tourDone = 
           </nav>
         )}
         <div className="side-foot">
-          <UserMenu user={user} up />
+          <UserMenu user={user} theme={theme} up />
           <HelpButton />
         </div>
       </aside>
@@ -263,7 +273,7 @@ export function AppShell({ user, showAsk = false, portalHref = null, tourDone = 
         <div className="topbar-right">
           <CommandButton />
           <HelpButton />
-          <UserMenu user={user} />
+          <UserMenu user={user} theme={theme} />
         </div>
       </header>
 
@@ -306,6 +316,7 @@ export function AppShell({ user, showAsk = false, portalHref = null, tourDone = 
       </main>
 
       <nav className="tabbar" aria-label="Sections">
+        <NavGlide inner=".tab-pill" watch={`${pathname}|${open}`} />
         <Link href="/needs-you" className="tab needs" data-tour="notifs" {...current(onNeeds)}>
           <span className="tab-pill"><Ic.check className="ic" /><NeedsCount strong /></span>
           <span>Needs you</span>
@@ -344,7 +355,7 @@ export function AppShell({ user, showAsk = false, portalHref = null, tourDone = 
 }
 
 // One destination: a link in the app, or a public page in a new tab.
-function NavItem({ n, className, on, onClick, tour = true }: { n: NavLink; className: string; on: boolean; onClick?: () => void; tour?: boolean }) {
+function NavItem({ n, className, on, onClick, tour = true, tip = false }: { n: NavLink; className: string; on: boolean; onClick?: () => void; tour?: boolean; tip?: boolean }) {
   const Icon = n.icon;
   const inner = (
     <>
@@ -356,13 +367,13 @@ function NavItem({ n, className, on, onClick, tour = true }: { n: NavLink; class
   );
   if (n.external) {
     return (
-      <a href={n.href} target="_blank" rel="noopener noreferrer" className={className} onClick={onClick} aria-label={`${n.label} (opens in a new tab)`}>
+      <a href={n.href} target="_blank" rel="noopener noreferrer" className={className} onClick={onClick} aria-label={`${n.label} (opens in a new tab)`} title={tip ? n.label : undefined}>
         {inner}
       </a>
     );
   }
   return (
-    <Link href={n.href} className={className} data-tour={tour ? n.id : undefined} aria-current={on ? "page" : undefined} onClick={onClick}>
+    <Link href={n.href} className={className} data-tour={tour ? n.id : undefined} aria-current={on ? "page" : undefined} onClick={onClick} title={tip ? n.label : undefined}>
       {inner}
     </Link>
   );
@@ -412,10 +423,10 @@ function SkipLink() {
   );
 }
 
-// Avatar dropdown: identity + Getting started (relaunch tour) + Help + Sign
-// out. Settings lives in the sidebar and the More sheet, not here too. A disclosure, not an ARIA menu: the trigger says whether it's
+// Avatar dropdown: identity + Getting started (relaunch tour) + Help + Theme +
+// Sign out. Settings lives in the sidebar and the More sheet, not here too. A disclosure, not an ARIA menu: the trigger says whether it's
 // open, and the buttons and links inside are plain Tab stops.
-function UserMenu({ user, up = false }: { user: ShellUser; up?: boolean }) {
+function UserMenu({ user, theme, up = false }: { user: ShellUser; theme: ReturnType<typeof useTheme>; up?: boolean }) {
   const { start } = useTour();
   const { open: openHelp } = useHelp();
   const [open, setOpen] = useState(false);
@@ -464,6 +475,19 @@ function UserMenu({ user, up = false }: { user: ShellUser; up?: boolean }) {
           <button type="button" className="usermenu-item" onClick={() => { setOpen(false); triggerRef.current?.focus(); openHelp(); }}>
             Help &amp; support
           </button>
+          {/* Theme: one dropdown (native, so the phone gets its own picker). */}
+          <label className="usermenu-item usermenu-row">
+            <span>Theme</span>
+            <select
+              className="usermenu-select"
+              value={theme.pref}
+              onChange={e => theme.setPref(e.target.value as ThemePref)}
+            >
+              {(Object.keys(THEME_LABELS) as ThemePref[]).map(k => (
+                <option key={k} value={k}>{THEME_LABELS[k]}</option>
+              ))}
+            </select>
+          </label>
           <a href="/logout" className="usermenu-item">Sign out</a>
           <div className="text-xs muted" style={{ display: "flex", gap: 10, padding: "8px 12px", borderTop: "var(--border)" }}>
             <a href="https://crumb.localhostlabs.net/terms" target="_blank" rel="noopener noreferrer" style={{ color: "inherit" }}>Terms</a>
