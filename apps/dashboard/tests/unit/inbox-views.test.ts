@@ -12,7 +12,7 @@ import { EMPTY_ACCOUNT_FILTERS, NOT_SET } from "@/lib/account-filters";
 // string a saved view is stored and matched by, and the row filters behind the
 // tab counts.
 
-const NONE: InboxFilters = { tab: "yours", sort: "newest", status: null, type: null, assignee: null, account: null, initiative: null, acct: EMPTY_ACCOUNT_FILTERS, pipe: null, closes: null, renews: null };
+const NONE: InboxFilters = { tab: "yours", sort: "newest", status: null, type: null, assignee: null, account: null, initiative: null, queue: null, acct: EMPTY_ACCOUNT_FILTERS, pipe: null, closes: null, renews: null };
 
 function row(over: Partial<InboxRow>): InboxRow {
   return {

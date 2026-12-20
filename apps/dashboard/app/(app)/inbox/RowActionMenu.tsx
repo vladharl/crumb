@@ -4,7 +4,8 @@ import { useIsDemo, noteDemoChange } from "@/components/demo-context";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { Btn, Ic, REASON_PLACEHOLDER, REASON_REQUIRED, VENDOR_STATUS_OPTIONS, statusLabel } from "@crumb/ui";
+import { needsReason, REASON_PLANNED } from "@/lib/workflow";
+import { Btn, Ic, REASON_PLACEHOLDER, VENDOR_STATUS_OPTIONS, statusLabel } from "@crumb/ui";
 import type { VendorStatus } from "@crumb/ui";
 import { useToast } from "@/components/toast";
 import { Haptic } from "@/lib/haptics";
@@ -116,7 +117,7 @@ export function ReasonForm({ status, count, emailConfigured, reach, pending, onC
         rows={3}
         autoFocus
         aria-label={`Reason for ${label}`}
-        placeholder={REASON_PLACEHOLDER[status]}
+        placeholder={REASON_PLACEHOLDER[status] ?? REASON_PLANNED}
         value={text}
         onChange={e => setText(e.target.value)}
         disabled={pending}
@@ -144,7 +145,9 @@ export function openRowMenu(row: HTMLElement, req: RowMenuRequest) {
 export function RowActionMenu({
   itemId, shortId, assigneeId, status, initiativeId, merged = false, source, mergedCount,
   assignees, initiatives, canWrite, canManageInitiatives, emailConfigured, onStatusOptimistic, onDelete,
+  decisionLog = false,
 }: {
+  decisionLog?: boolean;
   itemId: string;
   shortId: string;
   assigneeId: string | null;
@@ -318,7 +321,7 @@ export function RowActionMenu({
   // customer (mayEmail) confirms first, like the bulk bar.
   async function setStatus(next: VendorStatus) {
     if (next === status) { close(); return; }
-    if (REASON_REQUIRED.has(next)) { setReasonFor(next); setPane("reason"); return; }
+    if (needsReason(next, decisionLog)) { setReasonFor(next); setPane("reason"); return; }
     close();
     if (demo) { onStatusOptimistic?.(next); noteDemoChange(toast.show); return; }
     if (mayEmail(next, reach)) {

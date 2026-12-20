@@ -7,8 +7,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { navigateWithTrailMorph } from "@/lib/view-transition";
 import {
   Avatar, BrandMark, Btn, Card, Dropdown, Ic, Pill, StatusPill, TypeChip, trailProgress, statusLabel,
-  REASON_REQUIRED, STATUS_LABELS, VENDOR_STATUS_OPTIONS,
+  STATUS_LABELS, VENDOR_STATUS_OPTIONS,
 } from "@crumb/ui";
+import { needsReason } from "@/lib/workflow";
 import type { Status, TypeKind } from "@crumb/ui";
 import { engDoneUntold, loopTurn, waitingDays, waitingSince, type LoopTurn, type ReplySide } from "@/lib/loop";
 import { priority, byPriorityDesc, formatArr, type Priority } from "@/lib/priority";
@@ -76,6 +77,9 @@ export type InboxRow = {
   // Auto-categorize tags applied on ingest (or by hand), shown as inbox chips.
   tags: string[];
   assigneeId: string | null;
+  // Its queue (routing rules) and when its first reply falls due.
+  queueId?: string | null;
+  replyDueAtIso?: string | null;
   createdAtIso: string;
   accountId: string;
   accountName: string;
@@ -241,10 +245,23 @@ function InboxEmpty({
 // subtrees are built into the DOM, with more revealed on scroll.
 const RENDER_WINDOW = 60;
 
+/** "Reply in 3h" or "Overdue 2h" while a queued request waits for its first public reply. */
+function dueLabel(r: InboxRow, now: number): { text: string; over: boolean } | null {
+  if (!r.replyDueAtIso || r.vendorReplied || loopTurn(r) === "closed") return null;
+  const ms = new Date(r.replyDueAtIso).getTime() - now;
+  const span = (x: number) => (x >= 86_400_000 ? `${Math.round(x / 86_400_000)}d` : x >= 3_600_000 ? `${Math.round(x / 3_600_000)}h` : `${Math.max(1, Math.round(x / 60_000))}m`);
+  return ms <= 0 ? { text: `Overdue ${span(-ms)}`, over: true } : { text: `Reply in ${span(ms)}`, over: false };
+}
+
 export function InboxTable({
   rows, assignees, meId, canWrite, isAdmin, views, aiEntitled, initiatives, canManageInitiatives, clusterEnabled, emailConfigured,
   nowMs: serverNowMs, aiUpgrade, filterFields = { account: [], item: [] }, arrHidden = false, pipelineOn = false, scoring = null,
+  decisionLog = false, queues = [],
 }: {
+  // The workspace's queues, offered as a filter (Settings > Workflow).
+  queues?: Array<{ id: string; name: string }>;
+  // Planned, Set aside and Won't ship ask for a reason (decision log).
+  decisionLog?: boolean;
   // The workspace's own score (Settings > Scoring), or null for revenue only.
   scoring?: ClientScoring | null;
   // The role can't see ARR: amounts are stand-ins and the ARR filter is off.
@@ -705,7 +722,7 @@ export function InboxTable({
   const pageSelected = renderedRows.length > 0 && renderedRows.every(r => selected.has(r.id));
   const someSelected = selected.size > 0 && !pageSelected;
   const filtersActive = query.trim() !== "" || filters.status !== null || filters.type !== null
-    || filters.assignee !== null || filters.account !== null || filters.initiative !== null
+    || filters.assignee !== null || filters.account !== null || filters.initiative !== null || filters.queue !== null
     || hasAccountFilters(filters.acct);
 
   function toggle(id: string) {
@@ -731,7 +748,7 @@ export function InboxTable({
 
   function clearFilters() {
     setQuery("");
-    setFilters({ status: null, type: null, assignee: null, account: null, initiative: null, acct: EMPTY_ACCOUNT_FILTERS });
+    setFilters({ status: null, type: null, assignee: null, account: null, initiative: null, queue: null, acct: EMPTY_ACCOUNT_FILTERS });
   }
 
   // ── Saved views: the current filters + search under a name, per member. ──
@@ -938,7 +955,7 @@ export function InboxTable({
   // pipeline needs one, and a bulk move that can email confirms first, plainly.
   function chooseStatus(status: string) {
     if (!status || selected.size === 0) return;
-    if (REASON_REQUIRED.has(status)) { setBulkReason(status); return; }
+    if (needsReason(status, decisionLog)) { setBulkReason(status); return; }
     setBulkReason(null);
     const reach = emailReach(movingRows);
     if (!mayEmail(status, reach)) { applyStatus(status); return; }
@@ -1238,6 +1255,11 @@ export function InboxTable({
                   ...initiatives.map(i => ({ value: i.id, label: i.name })),
                 ],
               }] : []),
+              ...(queues.length > 0 ? [{
+                key: "queue", label: "Queue", any: ANY, value: filters.queue ?? ANY,
+                onChange: (v: string) => setFilters({ queue: v === ANY ? null : v }),
+                options: [{ value: ANY, label: "Any queue" }, ...queues.map(q => ({ value: q.id, label: q.name }))],
+              }] : []),
               ...(arrHidden ? [] : [{
                 key: "arr", label: "ARR", any: ANY, value: filters.acct.arr ?? ANY,
                 onChange: (v: string) => setAcct(a => ({ ...a, arr: v === ANY ? null : (v as ArrBand) })),
@@ -1277,7 +1299,7 @@ export function InboxTable({
             resultCount={visibleRows.length}
             onReset={() => {
               setShowMerged(false);
-              setFilters({ sort: "newest", status: null, type: null, assignee: null, account: null, initiative: null, acct: EMPTY_ACCOUNT_FILTERS, pipe: null, closes: null, renews: null });
+              setFilters({ sort: "newest", status: null, type: null, assignee: null, account: null, initiative: null, queue: null, acct: EMPTY_ACCOUNT_FILTERS, pipe: null, closes: null, renews: null });
             }}
           />
           <div ref={viewTools} className={css.filtersEnd}>
@@ -1632,6 +1654,11 @@ export function InboxTable({
                         )}
                       </span>
                     )}
+                    {dueLabel(it, nowMs) && (
+                      <span className={`inbox-due${dueLabel(it, nowMs)!.over ? " over" : ""}`} title="First reply target for its queue">
+                        {dueLabel(it, nowMs)!.text}
+                      </span>
+                    )}
                     {it.arrAtStakeCents > 0 && !arrHidden && (
                       <ArrMeter cents={it.arrAtStakeCents} max={maxArrAtStake} reach={it.reachAccounts} />
                     )}
@@ -1714,6 +1741,7 @@ export function InboxTable({
                         merged={it.mergedIntoId !== null}
                         source={it.source}
                         mergedCount={it.mergedCount}
+                        decisionLog={decisionLog}
                         onStatusOptimistic={s => setOptimisticStatus([it.id], s)}  // s===null reverts
                         onDelete={isAdmin ? mode => deleteItems([{ shortId: it.shortId, title: it.title }], mode) : undefined}
                       />

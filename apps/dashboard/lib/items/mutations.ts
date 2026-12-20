@@ -16,6 +16,7 @@ import { notifyAssigned } from "@/lib/vendor-notify";
 import { buildReplyAddress } from "@/lib/reply-token";
 import { hostedThreadPath } from "@/lib/hosted-thread";
 import { log } from "@/lib/log";
+import { decisionLogOn, needsOwner, needsReason } from "@/lib/workflow";
 
 // Session-free cores of the vendor-side item mutations (status / reply /
 // assign). The cookie-bound server actions (thread/[shortId]/actions.ts) and
@@ -214,7 +215,7 @@ async function repeatsFanOut(row: ItemRow, status: string, message: string | nul
 // addresses its announcement reached, so none of them gets a second email.
 export async function updateItemStatus(
   actor: VendorActor,
-  input: { itemShortId: string; status: Status; reason?: string; origin?: string | null },
+  input: { itemShortId: string; status: Status; reason?: string; ownerId?: string | null; origin?: string | null },
   opts: { customerEmail?: boolean; customerMessage?: string; alreadyTold?: ReadonlySet<string> } = {},
 ): Promise<{ ok: true; emailed: boolean; mergedEmailed: number } | { ok: false; error: string }> {
   if (!ALLOWED_STATUSES.includes(input.status)) return { ok: false, error: "bad_status" };
@@ -225,6 +226,19 @@ export async function updateItemStatus(
 
   const { workspace, user } = await loadActor(actor);
   if (!workspace || !user) return { ok: false, error: "not_found" };
+  // The decision log: Planned, Set aside and Won't ship each need a reason
+  // and an owner (the person moving it unless they name a teammate).
+  const decisionLog = decisionLogOn(workspace.workflow);
+  if (needsReason(input.status, decisionLog) && !reason) return { ok: false, error: "reason_required" };
+  let ownerId: string | null = null;
+  if (needsOwner(input.status, decisionLog)) {
+    ownerId = input.ownerId ?? actor.actorWorkspaceUserId;
+    if (ownerId && ownerId !== actor.actorWorkspaceUserId) {
+      const [m] = await db.select({ id: workspaceUsers.id }).from(workspaceUsers)
+        .where(and(eq(workspaceUsers.id, ownerId), eq(workspaceUsers.workspaceId, workspace.id))).limit(1);
+      if (!m) return { ok: false, error: "bad_owner" };
+    }
+  }
 
   const row = await loadItem(workspace.id, input.itemShortId);
   if (!row) return { ok: false, error: "not_found" };
@@ -240,6 +254,7 @@ export async function updateItemStatus(
     fromStatus,
     toStatus: input.status,
     reason,
+    ownerWorkspaceUserId: ownerId,
     byWorkspaceUserId: actor.actorWorkspaceUserId,
   });
 

@@ -273,9 +273,9 @@ export function useStatusMove({ itemShortId, status, first, source, plan, merged
     return w.undo();
   }
 
-  async function commit(next: VendorStatus, reason?: string) {
+  async function commit(next: VendorStatus, reason?: string, ownerId?: string | null) {
     setSaving(true);
-    const res = await runAction(toast, () => updateStatus({ itemShortId, status: next, reason }));
+    const res = await runAction(toast, () => updateStatus({ itemShortId, status: next, reason, ownerId }));
     setSaving(false);
     if (!res) { setOptimistic(null); return; }
     router.refresh();
@@ -286,7 +286,7 @@ export function useStatusMove({ itemShortId, status, first, source, plan, merged
   const who = statusEmailees(first, plan.willEmail, mergedReach);
   const undone = `Undone. ${mergedReach > 0 ? "Nobody was" : `${first} wasn't`} emailed.`;
 
-  async function move(next: VendorStatus, reason?: string) {
+  async function move(next: VendorStatus, reason?: string, ownerId?: string | null) {
     if (next === (optimistic ?? status)) return;
     // Back to where the server already is: that's an undo, nothing to write.
     if (next === status) {
@@ -306,7 +306,7 @@ export function useStatusMove({ itemShortId, status, first, source, plan, merged
     // another control, never sends.
     cancelWaitingMove(itemShortId);
     setOptimistic(next);
-    if (!emails) { await commit(next, reason); return; }
+    if (!emails) { await commit(next, reason, ownerId); return; }
 
     const pending = sendAfterDelay(() => {
       // Sending, on time or early (page hidden or left): Undo is over.
@@ -314,7 +314,7 @@ export function useStatusMove({ itemShortId, status, first, source, plan, merged
       waiting.current = null;
       waitingMoves.delete(itemShortId);
       if (w) toast.dismiss(w.toastId);
-      void commit(next, reason);
+      void commit(next, reason, ownerId);
     }, STATUS_EMAIL_DELAY_MS);
     const toastId = toast.show({
       message: `Marked ${statusLabel(next)}. Emailing ${who} in ${STATUS_EMAIL_DELAY_MS / 1000} seconds.`,

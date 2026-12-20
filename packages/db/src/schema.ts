@@ -203,6 +203,9 @@ export const workspaces = pgTable("workspaces", {
   // The public idea portal (/<slug>/ideas). Shape and defaults live in
   // apps/dashboard/lib/portal/config.ts; null means off.
   portal: jsonb("portal").$type<PortalConfig>(),
+  // Decision log rules (apps/dashboard/lib/workflow.ts). null: today's rules,
+  // a reason only for Won't ship, Set aside and Duplicate.
+  workflow: jsonb("workflow").$type<WorkflowConfig>(),
 
   // ── MS Teams incoming webhook (vendor channel firehose; sealed) ──────
   // A Teams "Workflows"/incoming-webhook URL the workspace pastes; key events
@@ -500,6 +503,10 @@ export type PortalConfig = {
   boards?: string[];
 };
 
+// requireDecision: Planned, Set aside and Won't ship each need a reason and a
+// decision owner (status_events.owner_workspace_user_id).
+export type WorkflowConfig = { requireDecision?: boolean };
+
 export type ScoringConfig = { preset: "revenue" | "rice" | "custom"; name?: string; formula?: string };
 
 export type CrmSyncConfig = {
@@ -624,6 +631,12 @@ export const items = pgTable("items", {
   accountId: uuid("account_id").notNull().references(() => accounts.id, { onDelete: "cascade" }),
   submitterId: uuid("submitter_id").notNull().references(() => accountUsers.id, { onDelete: "restrict" }),
   assigneeId: uuid("assignee_id").references(() => workspaceUsers.id, { onDelete: "set null" }),
+  // The queue a routing rule (or a teammate) put it in, and when its first
+  // reply falls due (that queue's target, else the workspace's). Reminders
+  // already sent for this due date: 1 due soon, 2 overdue.
+  queueId: uuid("queue_id").references((): AnyPgColumn => queues.id, { onDelete: "set null" }),
+  replyDueAt: timestamp("reply_due_at", { withTimezone: true }),
+  replyReminded: integer("reply_reminded").notNull().default(0),
   initiativeId: uuid("initiative_id").references(() => initiatives.id, { onDelete: "set null" }),
   // Where in the product map this request belongs (a theme or an area).
   productAreaId: uuid("product_area_id").references((): AnyPgColumn => productAreas.id, { onDelete: "set null" }),
@@ -720,6 +733,8 @@ export const items = pgTable("items", {
   // Tracker webhooks find the linked item by its stable id.
   byExternalTicketUid: index("items_external_ticket_uid_idx").on(t.workspaceId, t.externalProvider, t.externalTicketUid),
   byPortal: index("items_portal_idx").on(t.workspaceId, t.portalState),
+  // The reminder sweep reads only requests with a due date.
+  byReplyDue: index("items_reply_due_idx").on(t.replyDueAt),
 }));
 
 // ─── replies ─────────────────────────────────────────────────
@@ -764,6 +779,8 @@ export const statusEvents = pgTable("status_events", {
   toStatus: varchar("to_status", { length: 16 }).notNull(),
   // Optional explanation captured for "won't ship" / "set aside" / "duplicate".
   reason: text("reason"),
+  // Who owns the decision, when the workspace asks for one (decision log).
+  ownerWorkspaceUserId: uuid("owner_workspace_user_id").references(() => workspaceUsers.id, { onDelete: "set null" }),
   byWorkspaceUserId: uuid("by_workspace_user_id").references(() => workspaceUsers.id, { onDelete: "set null" }),
   at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({
@@ -1813,3 +1830,46 @@ export const customRoles = pgTable("custom_roles", {
 }));
 
 export type CustomRole = typeof customRoles.$inferSelect;
+
+// ─── queues and routing rules ────────────────────────────────
+// A queue is a named list of requests with its own first-reply target
+// ("Support", 4 hours). Routing rules run in order on every new request; the
+// first match sets its queue, assignee and type. Matching lives in
+// apps/dashboard/lib/routing.ts.
+export const queues = pgTable("queues", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  name: varchar("name", { length: 60 }).notNull(),
+  // First reply due this many hours after the request arrives. null: the
+  // workspace's first_reply_target_hours.
+  replyTargetHours: integer("reply_target_hours"),
+  // Who hears the Slack reminder for an unassigned request.
+  ownerWorkspaceUserId: uuid("owner_workspace_user_id").references(() => workspaceUsers.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  uniqName: unique("queues_ws_name_uniq").on(t.workspaceId, t.name),
+}));
+export type Queue = typeof queues.$inferSelect;
+
+export type RoutingMatch = {
+  areaIds?: string[];   // product map node or any node under it
+  keywords?: string[];  // any word in the title or body, case ignored
+  types?: string[];     // bug | idea | question | integration
+  sources?: string[];   // items.source ("widget" for null)
+};
+
+export const routingRules = pgTable("routing_rules", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  position: integer("position").notNull().default(0),
+  name: varchar("name", { length: 80 }).notNull(),
+  match: jsonb("match").$type<RoutingMatch>().notNull().default({}),
+  queueId: uuid("queue_id").references(() => queues.id, { onDelete: "set null" }),
+  assigneeId: uuid("assignee_id").references(() => workspaceUsers.id, { onDelete: "set null" }),
+  setType: varchar("set_type", { length: 16 }),
+  enabled: boolean("enabled").notNull().default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  byWs: index("routing_rules_ws_idx").on(t.workspaceId, t.position),
+}));
+export type RoutingRule = typeof routingRules.$inferSelect;

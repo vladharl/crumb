@@ -1,15 +1,16 @@
 import { notFound } from "next/navigation";
-import { db, items, accounts, accountUsers, workspaceUsers, replies, statusEvents, attachments, initiatives, initiativeSuggestions, dedupeSuggestions, replaySummaries, customerNotifications, productAreas, type ItemContext } from "@crumb/db";
+import { db, items, accounts, accountUsers, workspaceUsers, replies, statusEvents, attachments, initiatives, initiativeSuggestions, dedupeSuggestions, replaySummaries, customerNotifications, productAreas, queues, type ItemContext } from "@crumb/db";
 import { and, asc, desc, eq, inArray, isNotNull, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { getActiveSession } from "@/lib/server";
+import { decisionLogOn } from "@/lib/workflow";
 import { getPerms } from "@/lib/permissions-server";
 import { can } from "@/lib/permissions";
 import { maskArrDeep } from "@/lib/arr-mask";
 import { loadThreadPipeline } from "@/lib/pipeline-db";
 import { voteSummary } from "@/lib/portal/server";
 import { loadItemScore } from "@/lib/scoring-db";
-import type { ScoringConfig } from "@crumb/db";
+import type { ScoringConfig, WorkflowConfig } from "@crumb/db";
 import { ticketSuggestionConfigured } from "@/lib/ai/ticket";
 import { isDemo } from "@/lib/demo";
 import { embeddingsConfigured } from "@/lib/ai/embeddings";
@@ -100,6 +101,7 @@ type WorkspaceForThread = {
   id: string;
   slug: string;
   scoring: ScoringConfig | null;
+  workflow: WorkflowConfig | null;
   linearInstalledAt: Date | null;
   jiraInstalledAt: Date | null;
   githubInstalledAt: Date | null;
@@ -154,6 +156,8 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
       submitterNotifyReplies: accountUsers.notifyReplies,
       submitterNotifyStatus: accountUsers.notifyStatus,
       assigneeId: items.assigneeId,
+      queueId: items.queueId,
+      replyDueAt: items.replyDueAt,
       assigneeInitials: workspaceUsers.initials,
       assigneeName: workspaceUsers.name,
       externalProvider: items.externalProvider,
@@ -263,6 +267,7 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
         reason: statusEvents.reason,
         at: statusEvents.at,
         byWorkspaceUserId: statusEvents.byWorkspaceUserId,
+        ownerWorkspaceUserId: statusEvents.ownerWorkspaceUserId,
       })
       .from(statusEvents)
       .where(eq(statusEvents.itemId, head.id))
@@ -378,6 +383,7 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
     toStatus: e.toStatus,
     reason: e.reason,
     byName: e.byWorkspaceUserId ? (wsAuthorById[e.byWorkspaceUserId]?.name ?? null) : null,
+    ownerName: e.ownerWorkspaceUserId ? (wsAuthorById[e.ownerWorkspaceUserId]?.name ?? null) : null,
     at: e.at.toISOString(),
   }));
 
@@ -492,6 +498,13 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
     events,
     notices,
     teammates: wsAuthor, // for @-mention autocomplete + highlight (internal notes)
+    decisionLog: decisionLogOn(workspace.workflow),
+    queue: {
+      id: head.queueId,
+      replyDueAt: head.replyDueAt?.toISOString() ?? null,
+      options: await db.select({ value: queues.id, label: queues.name }).from(queues)
+        .where(eq(queues.workspaceId, workspace.id)).orderBy(asc(queues.name)),
+    },
     initiative: head.initiativeId
       ? { id: head.initiativeId, name: head.initiativeName ?? "", color: head.initiativeColor }
       : null,

@@ -67,6 +67,7 @@ const SETTINGS_ITEMS: CommandItem[] = [
   { label: "Settings → API keys", href: "/settings/api-keys", keywords: "mcp token claude cursor" },
   { label: "Settings → Team & roles", href: "/settings/team", keywords: "members invite roles" },
   { label: "Settings → Account mapping", href: "/settings/account-mapping", keywords: "crm" },
+  { label: "Settings → Workflow", href: "/settings/workflow", keywords: "routing rules queues sla reply target decision log" },
   { label: "Settings → Audit log", href: "/settings/audit", keywords: "history activity" },
   ...(process.env.NEXT_PUBLIC_CRUMB_EDITION === "cloud"
     ? [{ label: "Settings → Billing", href: "/settings/billing", keywords: "plan subscription invoice upgrade" }]

@@ -463,6 +463,7 @@ export async function TargetCard({ ctx, canManage, targetHours }: CardProps & { 
               <span className="text-xs muted">Shipped {k.decided.shipped} · Planned or in progress {k.decided.planned} · Declined {k.decided.declined} · Open {k.decided.of - k.decided.n}</span>
             </>
           )}
+          <Link href="/insights/decisions" className="text-xs">Decision log →</Link>
         </div>
       </div>
     </Card>

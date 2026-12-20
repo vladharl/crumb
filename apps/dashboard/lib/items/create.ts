@@ -17,6 +17,7 @@ import { findDuplicateCandidates } from "@/lib/ai/dedup";
 import { withAiBudget } from "@/lib/ai/run";
 import { aiAllowedFor, privacyFields, redactFor } from "@/lib/privacy/policy";
 import { log } from "@/lib/log";
+import { routeItem } from "@/lib/routing-db";
 
 // The one way an item is born, whatever the source. The widget POST
 // (app/api/v1/items) calls it once it has resolved the identified customer;
@@ -140,6 +141,10 @@ export async function createItem(input: CreateItemInput): Promise<Item> {
         ));
     }
   }
+
+  // Routing rules: queue, reply timer, type and assignee, before anyone is
+  // told about it. Never fails the create.
+  await routeItem(input.workspaceId, created.id);
 
   // The insert above can't succeed without the workspace row, so bumped is set.
   const announce = input.announce !== false;

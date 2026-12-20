@@ -24,6 +24,7 @@ export type InboxFilters = {
   assignee: string | null;   // ASSIGNEE_ME, ASSIGNEE_NONE or a member id
   account: string | null;
   initiative: string | null; // an initiative id or INITIATIVE_NONE
+  queue: string | null;      // a queue id (Settings > Workflow)
   // ARR band and custom-field filters (lib/account-filters).
   acct: AccountFilters;
   // CRM deals and renewals (lib/pipeline): deal kind, open deal closing
@@ -40,7 +41,7 @@ const CLOSES: ReadonlySet<string> = new Set(CLOSE_WINDOWS.map(f => f.value));
 const RENEWS: ReadonlySet<string> = new Set(RENEW_WINDOWS.map(f => f.value));
 const STATUSES: ReadonlySet<string> = new Set(Object.keys(STATUS_LABELS));
 const TYPES: ReadonlySet<string> = new Set(["bug", "idea", "question"]);
-const FILTER_KEYS = ["tab", "status", "type", "assignee", "account", "initiative", "sort", "pipe", "closes", "renews"] as const;
+const FILTER_KEYS = ["tab", "status", "type", "assignee", "account", "initiative", "queue", "sort", "pipe", "closes", "renews"] as const;
 
 // Ids are uuids; anything longer is junk from a hand-edited URL.
 const idParam = (v: string | null) => (v && v.length <= 64 ? v : null);
@@ -58,6 +59,7 @@ export function readFilters(p: URLSearchParams): InboxFilters {
     assignee: idParam(p.get("assignee")),
     account: idParam(p.get("account")),
     initiative: idParam(p.get("initiative")),
+    queue: idParam(p.get("queue")),
     acct: readAccountFilters(p),
     pipe: pick(p.get("pipe"), PIPES),
     closes: pick(p.get("closes"), CLOSES),
@@ -77,6 +79,7 @@ export function withFilters(params: URLSearchParams, f: InboxFilters): URLSearch
   if (f.assignee) out.set("assignee", f.assignee);
   if (f.account) out.set("account", f.account);
   if (f.initiative) out.set("initiative", f.initiative);
+  if (f.queue) out.set("queue", f.queue);
   if (f.pipe) out.set("pipe", f.pipe);
   if (f.closes) out.set("closes", f.closes);
   if (f.renews) out.set("renews", f.renews);
@@ -103,6 +106,7 @@ export function matchesFilters(r: InboxRow, f: InboxFilters, meId: string, known
   else if (f.assignee && r.assigneeId !== f.assignee) return false;
   if (f.initiative === INITIATIVE_NONE) { if (r.initiativeId !== null) return false; }
   else if (f.initiative && r.initiativeId !== f.initiative) return false;
+  if (f.queue && r.queueId !== f.queue) return false;
   if (!matchesAccountFilters(r, f.acct, known)) return false;
   if ((f.pipe || f.closes || f.renews) && !matchesPipeline(r.pipeline, f, now)) return false;
   return true;
