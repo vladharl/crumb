@@ -54,7 +54,7 @@ const PROVIDERS: ProviderDef[] = [
   {
     id: "intercom",
     name: "Intercom",
-    blurb: "Conversations",
+    blurb: "Conversations, and ARR from company monthly spend",
     fields: [{ key: "accessToken", label: "Access token", secret: true }],
     credential: "access token",
     noun: "conversations",
@@ -204,7 +204,7 @@ function ConnectorRow({
     });
 
   return (
-    <div className="card" style={{ background: "var(--surface-2, transparent)" }}>
+    <div id={def.id} className="card" style={{ background: "var(--surface-2, transparent)" }}>
       <div className="card-body col gap-2">
         <div className="row between center" style={{ flexWrap: "wrap", gap: 8 }}>
           <div className="col" style={{ gap: 2 }}>

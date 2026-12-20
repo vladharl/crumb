@@ -19,7 +19,7 @@ function stripeError(code: string): string {
     case "publishable_key": return "That's a publishable key. Paste a secret or restricted key (rk_… or sk_…).";
     case "bad_key":         return "That doesn't look like a Stripe secret key. It starts with rk_ or sk_.";
     case "key_rejected":    return "Stripe didn't accept that key. Check it wasn't rolled or expired.";
-    case "key_permission":  return "That key can't read subscriptions. Give it Subscriptions: Read and Customers: Read.";
+    case "key_permission":  return "That key can't read subscriptions. In Stripe, set Customers and Subscriptions to Read.";
     case "unreachable":     return "Couldn't reach Stripe. Try again in a minute.";
     case "plan_required":   return "Stripe sync is paused on your current plan.";
     case "failed":          return "Stripe stopped answering, so nothing updated. It tries again within the hour.";
@@ -64,9 +64,11 @@ export function StripeConnectForm() {
           {pending ? "Checking…" : "Connect Stripe"}
         </Btn>
       </div>
-      <span className="text-xs muted">
-        <a href="https://dashboard.stripe.com/apikeys/create" target="_blank" rel="noopener noreferrer">Create a restricted key</a> with Subscriptions and Customers set to Read.
-      </span>
+      <ol className="text-xs muted" style={{ margin: 0, paddingLeft: 18, lineHeight: 1.6 }}>
+        <li><a href="https://dashboard.stripe.com/apikeys/create" target="_blank" rel="noopener noreferrer">Create a key in Stripe</a></li>
+        <li>Pick <b>Vendor</b>, then <b>Custom permissions</b></li>
+        <li>Set <b>Customers</b> and <b>Subscriptions</b> to <b>Read</b>, then paste the key here</li>
+      </ol>
       {error && <span className="text-xs" style={errStyle}>{error}</span>}
     </form>
   );
