@@ -1,0 +1,191 @@
+import "server-only";
+import { createHash } from "node:crypto";
+import { and, eq, inArray, sql } from "drizzle-orm";
+import {
+  db, accountUsers, accounts, items, replies, attachments, inboundCaptures, replaySessions,
+  usageEvents, publicFollows, replayChunks, roadmapFollows, customerNotifications, deletionLog,
+} from "@crumb/db";
+import { deleteItems } from "@/lib/items/delete";
+import { deleteBytes } from "@/lib/storage";
+import { log } from "@/lib/log";
+
+// Data subject requests (GDPR articles 15 and 17, CCPA): find, export and
+// delete everything a workspace holds about one end user, by email. The
+// widget's identity is the email (the JWT `sub`), so the email is the
+// external id too. Used by Settings > Privacy and AI and by the API
+// (app/api/v1/privacy/subject).
+//
+// What "everything" means here: the person's customer record (account_users),
+// the requests they filed with their messages, files and recordings, their
+// messages on other requests, forwarded emails and connector records from
+// their address (inbound_captures), session replays, product usage events,
+// public-page follows and roadmap follows. Their account (the company) stays:
+// it belongs to the workspace's customer, not to the person.
+//
+// Backups: a deleted row stays in the database backups until they roll off,
+// CRUMB_BACKUP_RETENTION_DAYS after the deletion (see backupWindowDays).
+
+export function normalizeSubject(email: string): string | null {
+  const e = email.trim().toLowerCase();
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) && e.length <= 320 ? e : null;
+}
+
+export function subjectHash(email: string): string {
+  return createHash("sha256").update(email.trim().toLowerCase()).digest("hex");
+}
+
+export function backupWindowDays(): number | null {
+  const n = Number(process.env.CRUMB_BACKUP_RETENTION_DAYS);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : null;
+}
+
+export type SubjectSummary = {
+  email: string;
+  found: boolean;
+  people: number;
+  requests: number;
+  messages: number;
+  files: number;
+  captures: number;
+  replays: number;
+  usageEvents: number;
+  follows: number;
+};
+
+async function people(workspaceId: string, email: string) {
+  return db
+    .select({ id: accountUsers.id, name: accountUsers.name, email: accountUsers.email, accountName: accounts.name, createdAt: accountUsers.createdAt })
+    .from(accountUsers)
+    .innerJoin(accounts, eq(accounts.id, accountUsers.accountId))
+    .where(and(eq(accountUsers.workspaceId, workspaceId), sql`lower(${accountUsers.email}) = ${email}`));
+}
+
+async function count(q: Promise<Array<{ n: number }>>): Promise<number> {
+  const [row] = await q;
+  return Number(row?.n ?? 0);
+}
+
+export async function findSubject(workspaceId: string, email: string): Promise<SubjectSummary> {
+  const who = await people(workspaceId, email);
+  const ids = who.map(p => p.id);
+  const none = ids.length === 0;
+  const n = sql<number>`count(*)::int`;
+  const [requests, messages, files, replays, events, roadmap] = none ? [0, 0, 0, 0, 0, 0] : await Promise.all([
+    count(db.select({ n }).from(items).where(and(eq(items.workspaceId, workspaceId), inArray(items.submitterId, ids)))),
+    count(db.select({ n }).from(replies).where(inArray(replies.accountUserId, ids))),
+    count(db.select({ n }).from(attachments).where(inArray(attachments.uploadedByAccountUserId, ids))),
+    count(db.select({ n }).from(replaySessions).where(inArray(replaySessions.accountUserId, ids))),
+    count(db.select({ n }).from(usageEvents).where(inArray(usageEvents.accountUserId, ids))),
+    count(db.select({ n }).from(roadmapFollows).where(inArray(roadmapFollows.accountUserId, ids))),
+  ]);
+  const [captures, publicF] = await Promise.all([
+    count(db.select({ n }).from(inboundCaptures).where(and(eq(inboundCaptures.workspaceId, workspaceId), sql`lower(${inboundCaptures.fromEmail}) = ${email}`))),
+    count(db.select({ n }).from(publicFollows).where(and(eq(publicFollows.workspaceId, workspaceId), sql`lower(${publicFollows.email}) = ${email}`))),
+  ]);
+  const summary = {
+    email, people: ids.length, requests, messages, files, captures, replays, usageEvents: events, follows: roadmap + publicF,
+  };
+  return { ...summary, found: Object.entries(summary).some(([k, v]) => k !== "email" && (v as number) > 0) };
+}
+
+// Everything above as one JSON document, for the person's access request.
+// Files and recordings are listed by name and size: the bytes stay in
+// storage, and a teammate can download them from each request.
+export async function exportSubject(workspaceId: string, email: string) {
+  const who = await people(workspaceId, email);
+  const ids = who.map(p => p.id);
+  const none = ids.length === 0;
+  const [reqs, msgs, files, replays, events, roadmap, captures, publicF] = await Promise.all([
+    none ? [] : db.select({ id: items.shortId, title: items.title, body: items.body, type: items.type, status: items.status, source: items.source, context: items.context, createdAt: items.createdAt, updatedAt: items.updatedAt })
+      .from(items).where(and(eq(items.workspaceId, workspaceId), inArray(items.submitterId, ids))),
+    none ? [] : db.select({ request: items.shortId, body: replies.body, createdAt: replies.createdAt })
+      .from(replies).innerJoin(items, eq(items.id, replies.itemId)).where(and(inArray(replies.accountUserId, ids), eq(replies.internal, false))),
+    none ? [] : db.select({ name: attachments.filename, bytes: attachments.sizeBytes, createdAt: attachments.createdAt })
+      .from(attachments).where(inArray(attachments.uploadedByAccountUserId, ids)),
+    none ? [] : db.select({ startedAt: replaySessions.startedAt })
+      .from(replaySessions).where(inArray(replaySessions.accountUserId, ids)),
+    none ? [] : db.select({ name: usageEvents.name, at: usageEvents.ts })
+      .from(usageEvents).where(inArray(usageEvents.accountUserId, ids)).limit(10_000),
+    none ? [] : db.select({ at: roadmapFollows.createdAt }).from(roadmapFollows).where(inArray(roadmapFollows.accountUserId, ids)),
+    db.select({ source: inboundCaptures.source, subject: inboundCaptures.subject, body: inboundCaptures.body, createdAt: inboundCaptures.createdAt })
+      .from(inboundCaptures).where(and(eq(inboundCaptures.workspaceId, workspaceId), sql`lower(${inboundCaptures.fromEmail}) = ${email}`)),
+    db.select({ initiativeId: publicFollows.initiativeId, confirmedAt: publicFollows.confirmedAt, createdAt: publicFollows.createdAt })
+      .from(publicFollows).where(and(eq(publicFollows.workspaceId, workspaceId), sql`lower(${publicFollows.email}) = ${email}`)),
+  ]);
+  return {
+    subject: email,
+    exportedAt: new Date().toISOString(),
+    profiles: who.map(p => ({ name: p.name, email: p.email, account: p.accountName, createdAt: p.createdAt })),
+    requests: reqs,
+    messages: msgs,
+    files,
+    sessionReplays: replays,
+    usageEvents: events,
+    roadmapFollows: roadmap,
+    publicFollows: publicF,
+    forwardedAndConnectorRecords: captures,
+  };
+}
+
+export type SubjectDeleteResult = { counts: Record<string, number>; backupWindowDays: number | null };
+
+// Erase the person. Their requests go through deleteItems (files, recordings
+// and merges handled there); then their remaining rows; then the person.
+// Logged in deletion_log by a hash of the email, never the email itself.
+export async function deleteSubject(
+  workspaceId: string,
+  email: string,
+  by: { workspaceUserId?: string | null; apiKeyId?: string | null },
+): Promise<SubjectDeleteResult> {
+  const who = await people(workspaceId, email);
+  const ids = who.map(p => p.id);
+  const counts: Record<string, number> = {};
+
+  if (ids.length) {
+    const theirs = await db.select({ shortId: items.shortId }).from(items)
+      .where(and(eq(items.workspaceId, workspaceId), inArray(items.submitterId, ids)));
+    let deleted = 0;
+    for (let i = 0; i < theirs.length; i += 50) {
+      const r = await deleteItems(
+        { workspaceId, actorWorkspaceUserId: by.workspaceUserId ?? null, role: "admin" },
+        { shortIds: theirs.slice(i, i + 50).map(t => t.shortId), mode: "delete" },
+      );
+      if (r.ok) deleted += r.deleted;
+    }
+    counts.requests = deleted;
+    // Bytes of what's left of theirs (files on others' requests, recordings
+    // not tied to their requests), gathered before the rows go.
+    const keys = [
+      ...(await db.select({ key: attachments.storageKey }).from(attachments).where(inArray(attachments.uploadedByAccountUserId, ids))),
+      ...(await db.select({ key: replayChunks.storageKey }).from(replayChunks)
+        .innerJoin(replaySessions, eq(replaySessions.id, replayChunks.sessionId))
+        .where(inArray(replaySessions.accountUserId, ids))),
+    ].map(r => r.key);
+    counts.messages = (await db.delete(replies).where(inArray(replies.accountUserId, ids)).returning({ id: replies.id })).length;
+    counts.files = (await db.delete(attachments).where(inArray(attachments.uploadedByAccountUserId, ids)).returning({ id: attachments.id })).length;
+    counts.replays = (await db.delete(replaySessions).where(inArray(replaySessions.accountUserId, ids)).returning({ id: replaySessions.id })).length;
+    counts.usageEvents = (await db.delete(usageEvents).where(inArray(usageEvents.accountUserId, ids)).returning({ id: usageEvents.id })).length;
+    await db.delete(customerNotifications).where(inArray(customerNotifications.accountUserId, ids));
+    let failed = 0;
+    for (const key of keys) await deleteBytes(key).catch(() => { failed++; });
+    if (failed) log.warn("subject delete left files in storage", { scope: "crumb/privacy", workspaceId, failed });
+    counts.people = (await db.delete(accountUsers).where(inArray(accountUsers.id, ids)).returning({ id: accountUsers.id })).length;
+  }
+  counts.captures = (await db.delete(inboundCaptures)
+    .where(and(eq(inboundCaptures.workspaceId, workspaceId), sql`lower(${inboundCaptures.fromEmail}) = ${email}`))
+    .returning({ id: inboundCaptures.id })).length;
+  counts.follows = (await db.delete(publicFollows)
+    .where(and(eq(publicFollows.workspaceId, workspaceId), sql`lower(${publicFollows.email}) = ${email}`))
+    .returning({ id: publicFollows.id })).length;
+
+  await db.insert(deletionLog).values({
+    workspaceId,
+    reason: "subject_request",
+    subjectHash: subjectHash(email),
+    counts,
+    byWorkspaceUserId: by.workspaceUserId ?? null,
+    byApiKeyId: by.apiKeyId ?? null,
+  });
+  log.info("subject deleted", { scope: "crumb/privacy", workspaceId, counts });
+  return { counts, backupWindowDays: backupWindowDays() };
+}

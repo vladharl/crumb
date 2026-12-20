@@ -1,0 +1,105 @@
+// PII and card-number redaction for customer text, run before the text is
+// stored or sent to AI (lib/privacy/policy redactForWorkspace). Pure, so the
+// unit tests and every intake path share one set of patterns.
+//
+// Each kind swaps a match for a fixed marker, so a reader still sees that
+// something was there:
+//   card   13 to 19 digits (spaces or dashes allowed) that pass the Luhn check
+//   ssn    US social security numbers written 123-45-6789
+//   bank   IBANs that pass the mod-97 check, and digits after a label such as
+//          "account number", "acct #" or "routing"
+//   email  email addresses
+//   phone  phone numbers with 10 to 15 digits
+// ponytail: patterns, not a model. A number written in words, or a bank
+// account number with no label, stays.
+
+export const REDACT_KINDS = ["card", "ssn", "bank", "email", "phone"] as const;
+export type RedactKind = (typeof REDACT_KINDS)[number];
+
+export const REDACT_MARKERS: Record<RedactKind, string> = {
+  card: "[card number removed]",
+  ssn: "[SSN removed]",
+  bank: "[bank number removed]",
+  email: "[email removed]",
+  phone: "[phone removed]",
+};
+
+export function isRedactKind(k: unknown): k is RedactKind {
+  return typeof k === "string" && (REDACT_KINDS as readonly string[]).includes(k);
+}
+
+export function luhnValid(digits: string): boolean {
+  let sum = 0;
+  let double = false;
+  for (let i = digits.length - 1; i >= 0; i--) {
+    let d = digits.charCodeAt(i) - 48;
+    if (d < 0 || d > 9) return false;
+    if (double) { d *= 2; if (d > 9) d -= 9; }
+    sum += d;
+    double = !double;
+  }
+  return sum % 10 === 0;
+}
+
+export function ibanValid(raw: string): boolean {
+  const s = raw.replace(/\s+/g, "").toUpperCase();
+  if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(s)) return false;
+  const moved = s.slice(4) + s.slice(0, 4);
+  let rem = 0;
+  for (const ch of moved) {
+    const v = ch >= "A" ? String(ch.charCodeAt(0) - 55) : ch;
+    for (const c of v) rem = (rem * 10 + (c.charCodeAt(0) - 48)) % 97;
+  }
+  return rem === 1;
+}
+
+const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+// Digit runs with single spaces or dashes between groups. Not touching a
+// letter, digit or decimal point on either side.
+const CARD = /(?<![\w.])\d(?:[ -]?\d){12,18}(?![\w.])/g;
+const IBAN = /\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]){11,30}\b/g;
+const BANK_LABELED = /\b(account|acct|routing|aba|sort code|bsb)(\s*(?:no\.?|number|num|#))?(\s*[:#]?\s*)(\d[\d -]{4,20}\d)/gi;
+const SSN = /(?<![\w-])\d{3}-\d{2}-\d{4}(?![\w-])/g;
+const PHONE = /(?<![\w+])(?:\+\d{1,3}[\s.-]?)?(?:\(\d{2,4}\)[\s.-]?|\d{2,4}[\s.-])\d{3,4}[\s.-]?\d{3,4}(?![\w])/g;
+
+export type RedactResult = { text: string; count: number; kinds: RedactKind[] };
+
+export function redactText(text: string, kinds: readonly string[] | null | undefined): RedactResult {
+  const on = new Set((kinds ?? []).filter(isRedactKind));
+  if (!text || on.size === 0) return { text, count: 0, kinds: [] };
+  let count = 0;
+  const hit = new Set<RedactKind>();
+  let out = text;
+  const swap = (kind: RedactKind) => () => { count++; hit.add(kind); return REDACT_MARKERS[kind]; };
+
+  if (on.has("email")) out = out.replace(EMAIL, swap("email"));
+  if (on.has("card")) {
+    out = out.replace(CARD, (m) => {
+      const digits = m.replace(/[ -]/g, "");
+      if (digits.length < 13 || digits.length > 19 || !luhnValid(digits)) return m;
+      count++; hit.add("card");
+      return REDACT_MARKERS.card;
+    });
+  }
+  if (on.has("bank")) {
+    out = out.replace(IBAN, (m) => {
+      if (!ibanValid(m)) return m;
+      count++; hit.add("bank");
+      return REDACT_MARKERS.bank;
+    });
+    out = out.replace(BANK_LABELED, (_m, label: string, suffix: string | undefined, sep: string) => {
+      count++; hit.add("bank");
+      return `${label}${suffix ?? ""}${sep}${REDACT_MARKERS.bank}`;
+    });
+  }
+  if (on.has("ssn")) out = out.replace(SSN, swap("ssn"));
+  if (on.has("phone")) {
+    out = out.replace(PHONE, (m) => {
+      const n = m.replace(/\D/g, "").length;
+      if (n < 10 || n > 15) return m;
+      count++; hit.add("phone");
+      return REDACT_MARKERS.phone;
+    });
+  }
+  return { text: out, count, kinds: [...hit] };
+}

@@ -36,7 +36,6 @@ END $$;
 CREATE INDEX IF NOT EXISTS "item_tickets_item_idx" ON "item_tickets" USING btree ("item_id");--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "item_tickets_uid_idx" ON "item_tickets" USING btree ("workspace_id","provider","ticket_uid");--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "item_tickets_key_idx" ON "item_tickets" USING btree ("workspace_id","provider","ticket_key");--> statement-breakpoint
--- Backfill: every item's single legacy link becomes its first item_tickets row.
 INSERT INTO "item_tickets" ("workspace_id", "item_id", "provider", "ticket_key", "ticket_uid", "url", "status", "synced_at")
 SELECT "workspace_id", "id", "external_provider", "external_ticket_id", "external_ticket_uid", "external_ticket_url", "external_status", "external_synced_at"
 FROM "items"

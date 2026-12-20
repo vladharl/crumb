@@ -3,6 +3,7 @@
 // or a saved view lands on the same page. Pure (no database), so the parsing
 // is unit-tested; lib/insights/scope-sql.ts turns a Scope into SQL.
 
+import { readAccountFilters, withAccountFilters } from "@/lib/account-filters";
 import { RANGES as MAP_RANGES, resolveRange, rangeText, type Range } from "@/lib/areas-range";
 
 export type Section = "overview" | "loop" | "revenue" | "themes";
@@ -63,10 +64,18 @@ export type Scope = {
   rank: RankBy;
   /** A second scope to compare with: "all", "tier:<t>" or "type:<t>". */
   cmp: string | null;
+  /** Custom-field filters: field id -> choice (lib/account-filters). */
+  fields: Record<string, string>;
 };
 
 type Params = Record<string, string | string[] | undefined>;
 
+/** The params as URLSearchParams (the first of any repeated key). */
+function paramsOf(sp: Params): URLSearchParams {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(sp)) { const x = one(v); if (x !== undefined) p.set(k, x); }
+  return p;
+}
 const one = (v: string | string[] | undefined): string | undefined => (Array.isArray(v) ? v[0] : v);
 // Ids are uuids; anything longer is junk from a hand-edited URL.
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -95,6 +104,7 @@ export function parseScope(sp: Params, now = new Date()): Scope {
     split: pick(g("split"), ["none", "type", "status"] as const) ?? "none",
     rank: pick(g("rank"), ["arr", "accounts"] as const) ?? "arr",
     cmp: cmp && CMP_RE.test(cmp) ? cmp : null,
+    fields: readAccountFilters(paramsOf(sp)).fields,
   };
 }
 
@@ -120,7 +130,7 @@ export function scopeQuery(scope: Scope, patch: ScopePatch = {}): string {
   if (s.split !== "none") p.set("split", s.split);
   if (s.rank !== "arr") p.set("rank", s.rank);
   if (s.cmp) p.set("cmp", s.cmp);
-  return p.toString();
+  return withAccountFilters(p, { arr: null, fields: s.fields }).toString();
 }
 
 export function insightsHref(scope: Scope, patch: ScopePatch = {}): string {
@@ -139,13 +149,14 @@ export function requestsHref(scope: Scope, m: Metric, extra: Record<string, stri
 
 /** How many filters are on (the range and section aside). */
 export function filterCount(s: Scope): number {
-  return [s.account, s.tier, s.type, s.source, s.tag, s.assignee, s.initiative, s.area].filter(Boolean).length;
+  return [s.account, s.tier, s.type, s.source, s.tag, s.assignee, s.initiative, s.area].filter(Boolean).length
+    + Object.keys(s.fields).length;
 }
 
 /** The comparison scope, as filter overrides on top of the current scope. */
 export function compareScope(s: Scope): { label: string; patch: ScopePatch } | null {
   if (!s.cmp) return null;
-  if (s.cmp === "all") return { label: "Whole workspace", patch: { account: null, tier: null, type: null, source: null, tag: null, assignee: null, initiative: null, area: null } };
+  if (s.cmp === "all") return { label: "Whole workspace", patch: { account: null, tier: null, type: null, source: null, tag: null, assignee: null, initiative: null, area: null, fields: {} } };
   const [k, v] = s.cmp.split(":");
   if (k === "tier") return { label: TIERS.find(t => t.key === v)?.label ?? v, patch: { tier: v as Tier } };
   return { label: TYPES.find(t => t.key === v)?.label ?? v, patch: { type: v } };

@@ -6,10 +6,11 @@
 //   - a Mermaid flowchart / graph (A[Mail] --> B[Search]),
 //   - a Markdown outline (# Theme, - Area) or any indented list,
 //   - JSON: { themes: [{ name, areas: [{ name }] }] } or nested { name, children }.
-// The map keeps two levels. A single top node (the product itself) is
-// dropped, and anything deeper than an area is left out with a warning.
+// The map keeps three levels: themes, areas and sub-areas. A single top node
+// (the product itself) is dropped, and anything deeper than a sub-area is
+// left out with a warning.
 
-export type DraftArea = { name: string; evidence?: string[] };
+export type DraftArea = { name: string; evidence?: string[]; subs?: DraftArea[] };
 export type DraftTheme = { name: string; areas: DraftArea[]; evidence?: string[] };
 export type ParseResult = {
   themes: DraftTheme[];
@@ -143,7 +144,7 @@ export function parseMapText(input: string): ParseResult {
   return normalize(forest, format);
 }
 
-// One top node with children is the product itself: drop it. Keep two levels.
+// One top node with children is the product itself: drop it. Keep three levels.
 export function normalize(forest: Raw[], format: ParseResult["format"], dropRoot = true): ParseResult {
   const warnings: string[] = [];
   let tops = forest;
@@ -159,11 +160,17 @@ export function normalize(forest: Raw[], format: ParseResult["format"], dropRoot
     if (!seenThemes.has(key)) { seenThemes.set(key, theme); themes.push(theme); }
     for (const a of t.children) {
       if (!a.name) continue;
-      dropped += count(a);
-      if (!theme.areas.some((x) => x.name.toLowerCase() === a.name.toLowerCase())) theme.areas.push({ name: a.name, evidence: a.evidence });
+      let area = theme.areas.find((x) => x.name.toLowerCase() === a.name.toLowerCase());
+      if (!area) { area = { name: a.name, evidence: a.evidence }; theme.areas.push(area); }
+      for (const sub of a.children) {
+        if (!sub.name) continue;
+        dropped += count(sub);
+        area.subs ??= [];
+        if (!area.subs.some((x) => x.name.toLowerCase() === sub.name.toLowerCase())) area.subs.push({ name: sub.name, evidence: sub.evidence });
+      }
     }
   }
-  if (dropped) warnings.push(`${dropped} item${dropped === 1 ? "" : "s"} below the area level ${dropped === 1 ? "was" : "were"} left out. The map keeps themes and areas.`);
+  if (dropped) warnings.push(`${dropped} item${dropped === 1 ? "" : "s"} below the sub-area level ${dropped === 1 ? "was" : "were"} left out. The map keeps themes, areas and sub-areas.`);
   if (!themes.length) warnings.push("No themes found. Paste a Mermaid mindmap, a flowchart or an indented list.");
   return { themes, format, warnings };
 }

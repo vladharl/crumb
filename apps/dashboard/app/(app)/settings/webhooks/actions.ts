@@ -1,5 +1,6 @@
 "use server";
 
+import { auditAs } from "@/lib/audit-server";
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db, webhookEndpoints } from "@crumb/db";
@@ -59,6 +60,7 @@ export async function createWebhook(formData: FormData): Promise<CreateResult> {
     .insert(webhookEndpoints)
     .values({ workspaceId: workspace.id, url, secret, events })
     .returning({ id: webhookEndpoints.id, url: webhookEndpoints.url });
+  await auditAs(workspace.id, user, { action: "webhook.created", target: { type: "webhook", id: created!.id, label: url }, meta: { events } });
 
   revalidatePath("/settings/webhooks");
   // Return the secret once — the vendor stores it on their receiver to verify
@@ -77,8 +79,9 @@ export async function setWebhookActive(id: string, active: boolean): Promise<Mut
     // instantly re-paused by stale failures.
     .set(active ? { active: true, failureCount: 0 } : { active: false })
     .where(and(eq(webhookEndpoints.id, id), eq(webhookEndpoints.workspaceId, workspace.id)))
-    .returning({ id: webhookEndpoints.id });
+    .returning({ id: webhookEndpoints.id, url: webhookEndpoints.url });
   if (r.length === 0) return { ok: false, error: "Endpoint not found." };
+  await auditAs(workspace.id, user, { action: "webhook.updated", target: { type: "webhook", id, label: r[0]!.url }, meta: { active } });
   revalidatePath("/settings/webhooks");
   return { ok: true };
 }
@@ -92,8 +95,9 @@ export async function setWebhookEvents(id: string, events: string[]): Promise<Mu
     .update(webhookEndpoints)
     .set({ events: valid })
     .where(and(eq(webhookEndpoints.id, id), eq(webhookEndpoints.workspaceId, workspace.id)))
-    .returning({ id: webhookEndpoints.id });
+    .returning({ id: webhookEndpoints.id, url: webhookEndpoints.url });
   if (r.length === 0) return { ok: false, error: "Endpoint not found." };
+  await auditAs(workspace.id, user, { action: "webhook.updated", target: { type: "webhook", id, label: r[0]!.url }, meta: { events: valid } });
   revalidatePath("/settings/webhooks");
   return { ok: true };
 }
@@ -101,9 +105,11 @@ export async function setWebhookEvents(id: string, events: string[]): Promise<Mu
 export async function deleteWebhook(id: string): Promise<MutationResult> {
   const { workspace, user } = await requireSession();
   if (user.role !== "admin") return { ok: false, error: "Only admins can manage webhooks." };
-  await db
+  const gone = await db
     .delete(webhookEndpoints)
-    .where(and(eq(webhookEndpoints.id, id), eq(webhookEndpoints.workspaceId, workspace.id)));
+    .where(and(eq(webhookEndpoints.id, id), eq(webhookEndpoints.workspaceId, workspace.id)))
+    .returning({ url: webhookEndpoints.url });
+  if (gone[0]) await auditAs(workspace.id, user, { action: "webhook.deleted", target: { type: "webhook", id, label: gone[0].url } });
   revalidatePath("/settings/webhooks");
   return { ok: true };
 }
@@ -130,8 +136,9 @@ export async function rotateWebhookSecret(id: string): Promise<{ ok: true; secre
     .update(webhookEndpoints)
     .set({ secret })
     .where(and(eq(webhookEndpoints.id, id), eq(webhookEndpoints.workspaceId, workspace.id)))
-    .returning({ id: webhookEndpoints.id });
+    .returning({ id: webhookEndpoints.id, url: webhookEndpoints.url });
   if (r.length === 0) return { ok: false, error: "Endpoint not found." };
+  await auditAs(workspace.id, user, { action: "webhook.updated", target: { type: "webhook", id, label: r[0]!.url }, meta: { secret: "rotated" } });
   return { ok: true, secret };
 }
 

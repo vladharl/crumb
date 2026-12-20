@@ -3,7 +3,8 @@
 // tree, or strip them back out.
 //
 //   node scripts/apply-ee.mjs apply   # copy ee/app/** -> app/**  (cloud + dev)
-//   node scripts/apply-ee.mjs strip   # remove the overlaid files (community)
+//   node scripts/apply-ee.mjs strip   # remove the overlaid files (community),
+//                                      # except the license-key ones (LICENSED)
 //
 // Why: the community / self-host edition must ship WITHOUT the cloud-only
 // surfaces (Stripe billing, session-replay APIs). Their canonical source lives
@@ -65,11 +66,24 @@ async function apply() {
   console.log(`[apply-ee] apply: overlaid ${files.length} cloud file(s) into app/`);
 }
 
+// Enterprise (license-key) routes: they ship in every build, community too,
+// and stay off until lib/license finds a valid key (self-host) or the
+// workspace is on an Enterprise contract (cloud). Paths relative to ee/app.
+const LICENSED = ["api/v1/sso/", "api/scim/", "(app)/settings/sso/"];
+const isLicensed = (rel) => LICENSED.some(p => rel.split(path.sep).join("/").startsWith(p));
+
 async function strip() {
   const files = await walk(eeAppRoot);
-  let removed = 0;
+  let removed = 0, kept = 0;
   for (const src of files) {
-    const dest = path.join(appRoot, path.relative(eeAppRoot, src));
+    const rel = path.relative(eeAppRoot, src);
+    const dest = path.join(appRoot, rel);
+    if (isLicensed(rel)) {
+      await fs.mkdir(path.dirname(dest), { recursive: true });
+      await fs.copyFile(src, dest);
+      kept++;
+      continue;
+    }
     try {
       await fs.rm(dest);
       removed++;
@@ -78,7 +92,7 @@ async function strip() {
     }
     await pruneEmptyDirs(path.dirname(dest), appRoot);
   }
-  console.log(`[apply-ee] strip: removed ${removed} cloud file(s) from app/`);
+  console.log(`[apply-ee] strip: removed ${removed} cloud file(s) from app/, kept ${kept} license-key file(s)`);
 }
 
 const mode = process.argv[2];

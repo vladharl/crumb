@@ -11,6 +11,7 @@ export function errorMessage(code: string | undefined | null): string {
   if (code && /\s/.test(code)) return code;
   switch (code) {
     case "forbidden":             return "You don't have permission to do that.";
+    case "bad_value":             return "That value doesn't fit this field.";
     case "admin_only":            return "Only workspace admins can do that.";
     case "not_found":             return "We couldn't find that. It may have been deleted.";
     case "no_item":

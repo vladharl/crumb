@@ -1,5 +1,6 @@
 import "server-only";
 import { log } from "@/lib/log";
+import { aiScope } from "@/lib/ai/scope";
 
 // Shared client for the aistack OpenAI-compatible chat endpoint. Both
 // lib/ai/cluster.ts and lib/ai/ticket.ts (the cloud-edition wrappers) call
@@ -78,7 +79,9 @@ export function chatEndpoints(): AiEndpoint[] {
   }
   const fbBase = env("AISTACK_FALLBACK_BASE_URL");
   const fbKey = env("AISTACK_FALLBACK_API_KEY");
-  if (fbBase && fbKey) {
+  // A workspace that turned the backup server off (workspaces.
+  // ai_fallback_disabled) waits for the primary instead.
+  if (fbBase && fbKey && !aiScope()?.noFallback) {
     out.push({
       name: "fallback",
       base: fbBase.replace(/\/+$/, ""),

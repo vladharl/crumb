@@ -2,7 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Btn, Pill } from "@crumb/ui";
+import { Btn, Dropdown, Pill } from "@crumb/ui";
+import { SCOPE_PRESETS, scopeLabel } from "@/lib/api-scopes";
 import { useConfirm } from "@/components/confirm";
 import { useToast } from "@/components/toast";
 import { errorMessage } from "@/lib/action-error";
@@ -16,6 +17,8 @@ export type KeyView = {
   prefix: string;
   /** The teammate who created the key. The key acts as them. */
   creator: string;
+  /** What the key may do: read, write, admin. */
+  scopes: string[];
   lastUsedAt: string | null;
   createdAt: string;
 };
@@ -30,6 +33,7 @@ export function ApiKeysPanel({ initial, isAdmin }: { initial: KeyView[]; isAdmin
   const confirm = useConfirm();
   const toast = useToast();
   const [name, setName] = useState("");
+  const [scopes, setScopes] = useState<string>("read,write");
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<{ name: string; raw: string } | null>(null);
   const [pending, startTransition] = useTransition();
@@ -38,6 +42,7 @@ export function ApiKeysPanel({ initial, isAdmin }: { initial: KeyView[]; isAdmin
     setError(null);
     const fd = new FormData();
     fd.set("name", name);
+    fd.set("scopes", scopes);
     startTransition(async () => {
       const r = await createApiKey(fd);
       if (r.ok) { setCreated({ name: r.name, raw: r.raw }); setName(""); router.refresh(); }
@@ -82,6 +87,7 @@ export function ApiKeysPanel({ initial, isAdmin }: { initial: KeyView[]; isAdmin
             placeholder="Key name"
             style={{ flex: 1, minWidth: 260 }}
           />
+          <Dropdown ariaLabel="Access" value={scopes} onChange={setScopes} options={SCOPE_PRESETS.map(p => ({ value: p.value, label: p.label }))} buttonStyle={{ width: "auto" }} />
           <Btn variant="primary" onClick={add} disabled={pending || !name.trim()}>{pending ? "Creating…" : "Create key"}</Btn>
         </div>
       )}
@@ -96,7 +102,7 @@ export function ApiKeysPanel({ initial, isAdmin }: { initial: KeyView[]; isAdmin
               <div className="col gap-1" style={{ flex: 1, minWidth: 200 }}>
                 <span className="text-sm fw-med">{k.name}</span>
                 <span className="text-xs muted" style={{ wordBreak: "break-all" }}>
-                  <span className="mono">{k.prefix}…</span> · Created by {k.creator}
+                  <span className="mono">{k.prefix}…</span> · {scopeLabel(k.scopes)} · Created by {k.creator}
                 </span>
               </div>
               <div className="row gap-2 center">

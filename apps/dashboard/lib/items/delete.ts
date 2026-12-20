@@ -29,8 +29,10 @@ export type DeleteMode = "delete" | "spam";
 // One selection's worth: the inbox bulk cap, and errorMessage's "Select up to 50".
 const DELETE_MAX = 50;
 
+// actorWorkspaceUserId is null for deletions no teammate made: retention
+// (lib/privacy/retention) and data subject requests by API key.
 export async function deleteItems(
-  actor: VendorActor,
+  actor: Omit<VendorActor, "actorWorkspaceUserId"> & { actorWorkspaceUserId: string | null },
   input: { shortIds: string[]; mode: DeleteMode },
 ): Promise<{ ok: true; deleted: number; restored: number; blocked: number } | { ok: false; error: string }> {
   const { shortIds, mode } = input;
