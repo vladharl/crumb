@@ -100,7 +100,7 @@ API keys let an AI assistant read and triage your workspace over [MCP](#mcp-serv
 - The full key (`crumb_sk_…`) is shown once, with a Copy button. Crumb stores only a SHA-256 hash.
 - A key acts as the teammate who created it, with that person's **current** role: admins and PMs can read and write, viewers can read and post internal notes. Status changes and replies made with the key are attributed to its creator. Demoting the creator narrows the key at once.
 - Revoking a key takes effect on the next request. Removing the creator from the team deletes their keys, and the remove dialog lists them first.
-- Keys work only on `/api/mcp`. The customer API does not accept them.
+- Keys work on `/api/mcp` and on [`POST /api/v1/accounts/attributes`](#post-apiv1accountsattributes). The customer API does not accept them.
 
 ```
 Authorization: Bearer crumb_sk_…
@@ -617,6 +617,40 @@ Errors: `400 bad_json`, `400 empty`, `401 unauthorized` (wrong token, or `CRUMB_
 ### `/api/v1/unsubscribe`
 
 The unsubscribe link in customer emails: `GET /api/v1/unsubscribe?u=<person id>&t=<token>&scope=all|replies|status|roadmap`. `GET` shows a confirmation page and changes nothing (mail scanners open links); the page's button `POST`s back to the same URL. Mail clients' one-click unsubscribe (RFC 8058, `List-Unsubscribe=One-Click`) is honored on `POST`. You only need this to know what the link does.
+
+### `POST /api/v1/accounts/attributes`
+
+Sets ARR and custom-field values on many accounts at once, for a nightly job from a CRM or a warehouse. Auth: a [workspace API key](#workspace-api-keys-mcp) whose creator is an admin or PM. Viewers get `403 forbidden`. Up to 5,000 records and 5 MB per call, 10 calls in a burst per key.
+
+The body is NDJSON (one object per line), a JSON array, or CSV with a header row. Each record names its account by `id` (Crumb's), `crm_id` (the CRM record id a CRM sync stored) or `name` (case-insensitive), tried in that order. `arr` is in dollars (`arr_cents` takes cents). Every other key is an account custom field, by its label (case-insensitive) or its id. A nested `"fields": {…}` object works too.
+
+- A key that is left out keeps its value. An empty value clears it.
+- Pick-several values take a list or a `;`- or `,`-separated string.
+- A record with a value its field can't hold is skipped whole. The other records still apply.
+- Imported ARR counts as entered by hand: a CRM sync does not overwrite it unless the workspace lets the CRM win.
+
+Query: `?dry_run=1` reports what would change and writes nothing. `?create=1` adds an account for a `name` that matches none.
+
+```
+curl -X POST https://<your Crumb>/api/v1/accounts/attributes?dry_run=1 \
+  -H "Authorization: Bearer crumb_sk_…" \
+  -H "Content-Type: application/x-ndjson" \
+  --data-binary $'{"crm_id":"001Hs00002","arr":120000,"Segment":"Enterprise"}\n{"name":"Pinedrop","Region":""}'
+```
+
+```json
+{
+  "dry_run": true, "created": 0, "updated": 2, "unchanged": 0, "failed": 0,
+  "ignored_keys": [],
+  "errors": [],
+  "changes": [
+    { "line": 1, "account": "Acme Co", "isNew": false,
+      "changes": [{ "field": "ARR", "from": "$48,000", "to": "$120,000" }, { "field": "Segment", "from": "Mid-market", "to": "Enterprise" }] }
+  ]
+}
+```
+
+`errors` lists up to 100 `{ line, error }`. `changes` lists up to 50 rows. `ignored_keys` names keys that match no field. Errors: `400 bad_input` (the body can't be read), `401 unauthorized`, `403 forbidden`, `413 too_large`, `429 rate_limited`. The same import is in the app under **Accounts → Import data**, with a preview.
 
 ---
 
