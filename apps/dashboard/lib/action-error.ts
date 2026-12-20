@@ -25,6 +25,7 @@ export function errorMessage(code: string | undefined | null): string {
     case "no_initiatives":        return "Create an initiative first.";
     case "no_suggestion":         return "There's no suggestion to accept.";
     case "reason_required":       return "Add a short reason first.";
+    case "bad_owner":             return "Pick a teammate in this workspace as the owner.";
     case "empty":                 return "Write a message first.";
     case "title_required":
     case "missing_title":         return "Add a title first.";

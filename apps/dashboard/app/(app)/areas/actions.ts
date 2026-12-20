@@ -1,5 +1,6 @@
 "use server";
 
+import { routeItem } from "@/lib/routing-db";
 import { revalidatePath } from "next/cache";
 import { and, eq, inArray, isNull, notInArray, sql } from "drizzle-orm";
 import { db, items, productAreas, workspaceUsers } from "@crumb/db";
@@ -177,6 +178,7 @@ async function placeOpenRequests(workspace: Awaited<ReturnType<typeof editor>>):
   for (const [itemId, areaId] of run.value) {
     await db.update(items).set({ productAreaId: areaId, productAreaSource: "ai" })
       .where(and(eq(items.id, itemId), eq(items.workspaceId, workspace.id), isNull(items.productAreaId)));
+    await routeItem(workspace.id, itemId);
   }
   return run.value.size;
 }
@@ -202,6 +204,8 @@ export async function setItemArea(itemShortId: string, areaId: string | null): P
   const r = await db.update(items).set({ productAreaId: areaId, productAreaSource: areaId ? "human" : null })
     .where(and(eq(items.workspaceId, workspace.id), eq(items.shortId, itemShortId))).returning({ id: items.id });
   if (!r.length) return { ok: false, error: "not_found" };
+  // An area rule can route it now (only when it isn't in a queue yet).
+  if (areaId) await routeItem(workspace.id, r[0].id);
   revalidatePath(`/thread/${itemShortId}`);
   done();
   return { ok: true };

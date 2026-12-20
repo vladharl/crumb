@@ -1826,6 +1826,8 @@ details > summary::-webkit-details-marker { display: none; }
 .inbox-pipe, .inbox-renew { padding: 1px 6px; border-radius: 999px; white-space: nowrap; }
 .inbox-pipe { background: var(--tint-blue); color: var(--ember-deep, #1E44D8); }
 .inbox-renew { background: var(--amber-soft); color: var(--amber-deep); }
+.inbox-due { padding: 1px 6px; border-radius: 999px; white-space: nowrap; font-size: var(--fs-2xs, 10px); background: var(--surface-2); color: var(--mute); align-self: flex-start; }
+.inbox-due.over { background: var(--rust-soft); color: var(--rust-deep); }
 .inbox-score { padding: 1px 6px; border-radius: 999px; white-space: nowrap; background: var(--tint-lilac); color: var(--ink); }
 
 /* Horizontal scroll is the floor: columns drop first (below); only the
@@ -3258,4 +3260,17 @@ html:has(.sheet-scrim, .cmdk-scrim, .mobile-nav.open) { overflow: hidden; }
   .roll > .roll-in, .roll > .roll-out { animation: none; }
   .roll > .roll-out { display: none; }
   .btn[data-done] > svg:first-child { animation: none; }
+}
+
+/* Settings > Workflow: queue and rule rows, and their inline forms. */
+.wf-row { padding: 8px 0; border-bottom: var(--border); flex-wrap: wrap; }
+.wf-row:last-child { border-bottom: 0; }
+.wf-form { padding: 12px; border: var(--border); border-radius: var(--r-sm); background: var(--surface-2); }
+.wf-grid { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 8px 12px; align-items: center; max-width: 620px; }
+.wf-span { grid-column: 1 / -1; margin-top: 4px; }
+@media (max-width: 640px) {
+  .wf-grid { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .wf-row > .col.grow { flex-basis: calc(100% - 32px); }
+  .wf-row > .col.grow .truncate { white-space: normal; }
+  .wf-grid > .input, .wf-grid > .dd-inline, .wf-grid > div { margin-bottom: 6px; }
 }

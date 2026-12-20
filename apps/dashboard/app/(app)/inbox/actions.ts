@@ -9,6 +9,7 @@ import { getActiveSession } from "@/lib/server";
 import { originFromHeaders } from "@/lib/origin";
 import { assignItemTo, updateItemStatus, type VendorActor, type VendorRole } from "@/lib/items/mutations";
 import { notifyAssignedMany } from "@/lib/vendor-notify";
+import { decisionLogOn, needsReason } from "@/lib/workflow";
 import { log } from "@/lib/log";
 
 // Status changes + assignment are manage actions — viewers are read-only.
@@ -62,6 +63,7 @@ export async function bulkUpdateStatus(itemIds: string[], status: string, reason
 
   const { workspace: ws, user } = await getActiveSession();
   if (!canManage(user.role)) return { ok: false, error: "forbidden" };
+  if (needsReason(status, decisionLogOn(ws.workflow)) && !why) return { ok: false, error: "reason_required" };
 
   const ids = [...new Set(itemIds)];
   const rows = await db

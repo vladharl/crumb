@@ -1,10 +1,11 @@
+import { decisionLogOn } from "@/lib/workflow";
 import { listFields } from "@/lib/custom-fields-db";
 import { getPerms } from "@/lib/permissions-server";
 import { can } from "@/lib/permissions";
 import { maskArrDeep } from "@/lib/arr-mask";
 import { filterable } from "@/lib/account-filters";
 import {
-  db, items, accounts, accountUsers, workspaceUsers, initiatives, initiativeSuggestions, inboundCaptures, inboxViews,
+  db, items, accounts, accountUsers, workspaceUsers, initiatives, initiativeSuggestions, inboundCaptures, inboxViews, queues,
 } from "@crumb/db";
 import { and, asc, desc, eq, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
@@ -138,6 +139,8 @@ export async function loadItems(workspaceId: string): Promise<InboxRow[]> {
       sourceUrl: items.sourceUrl,
       tags: tagNames,
       assigneeId: items.assigneeId,
+      queueId: items.queueId,
+      replyDueAt: items.replyDueAt,
       createdAt: items.createdAt,
       accountId: items.accountId,
       accountName: accounts.name,
@@ -210,6 +213,8 @@ export async function loadItems(workspaceId: string): Promise<InboxRow[]> {
     sourceUrl: r.sourceUrl,
     tags: r.tags ?? [],
     assigneeId: r.assigneeId,
+    queueId: r.queueId,
+    replyDueAtIso: r.replyDueAt?.toISOString() ?? null,
     createdAtIso: r.createdAt.toISOString(),
     accountId: r.accountId,
     accountName: r.accountName,
@@ -331,7 +336,7 @@ async function loadAssignees(workspaceId: string): Promise<Assignee[]> {
 
 export async function InboxTableTile() {
   const { workspace, user: me } = await getActiveSession();
-  const [rawRows, assignees, initiativeOptions, captureData, samples, aiUsage, views, accountFieldDefs, itemFieldDefs, perms, pipelineOn] = await Promise.all([
+  const [rawRows, assignees, initiativeOptions, captureData, samples, aiUsage, views, accountFieldDefs, itemFieldDefs, perms, pipelineOn, queueOptions] = await Promise.all([
     loadItems(workspace.id),
     loadAssignees(workspace.id),
     loadInitiativeOptions(workspace.id),
@@ -343,6 +348,7 @@ export async function InboxTableTile() {
     listFields(workspace.id, "item"),
     getPerms(),
     workspaceHasPipeline(workspace.id),
+    db.select({ id: queues.id, name: queues.name }).from(queues).where(eq(queues.workspaceId, workspace.id)).orderBy(asc(queues.name)),
   ]);
   // A role without "See ARR" gets ranked stand-ins (lib/arr-mask).
   const arrHidden = !can(perms, "arr.view");
@@ -378,6 +384,8 @@ export async function InboxTableTile() {
         initiatives={initiativeOptions}
         arrHidden={arrHidden}
         pipelineOn={pipelineOn}
+        decisionLog={decisionLogOn(workspace.workflow)}
+        queues={queueOptions}
         scoring={clientScoring(workspace.scoring, scoreFields(itemFieldDefs, accountFieldDefs), arrHidden)}
         filterFields={{ account: accountFieldDefs.filter(filterable), item: itemFieldDefs.filter(filterable) }}
         canManageInitiatives={canManageInitiatives}

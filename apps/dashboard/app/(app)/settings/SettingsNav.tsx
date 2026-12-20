@@ -42,6 +42,7 @@ const GROUPS: NavGroup[] = [
       { href: "/settings/account-mapping", label: "Account mapping", icon: Ic.building },
       { href: "/settings/fields",          label: "Custom fields",   icon: Ic.doc },
       { href: "/settings/scoring",         label: "Scoring",         icon: Ic.chart },
+      { href: "/settings/workflow",        label: "Workflow",        icon: Ic.inbox },
       { href: "/settings/privacy",         label: "Privacy and AI",  icon: Ic.lock },
       { href: "/settings/sso",             label: "SSO and SCIM",    icon: Ic.lock },
       { href: "/settings/audit",           label: "Activity log",    icon: Ic.lock },

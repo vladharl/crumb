@@ -29,6 +29,7 @@ import {
 } from "@/lib/items/mutations";
 import type { NotifyPlan } from "@/lib/notify/customer-plan";
 import { log } from "@/lib/log";
+import { setItemQueue } from "@/lib/routing-db";
 
 // On a provider auth failure (revoked/expired token), clear the install so
 // Settings shows "disconnected", and return a typed `<provider>_revoked`
@@ -70,6 +71,7 @@ export async function updateStatus(input: {
   itemShortId: string;
   status: Status;
   reason?: string;
+  ownerId?: string | null;
 }) {
   const { workspace, user } = await getActiveSession();
   const r = await updateItemStatus(
@@ -1024,5 +1026,17 @@ export async function translateItem(
     .set({ titleTranslated: title, bodyTranslated: body, translatedAt: new Date() })
     .where(eq(items.id, item.id));
   revalidatePath(`/thread/${itemShortId}`);
+  return { ok: true };
+}
+
+/** Moves the request into a queue (or out of one); its reply timer restarts from arrival. */
+export async function setQueue(itemShortId: string, queueId: string | null): Promise<{ ok: true } | { ok: false; error: string }> {
+  const { workspace, user } = await getActiveSession();
+  if (user.role === "viewer") return { ok: false, error: "forbidden" };
+  const [it] = await db.select({ id: items.id }).from(items)
+    .where(and(eq(items.workspaceId, workspace.id), eq(items.shortId, itemShortId))).limit(1);
+  if (!it || !(await setItemQueue(workspace.id, it.id, queueId))) return { ok: false, error: "not_found" };
+  revalidatePath(`/thread/${itemShortId}`);
+  revalidatePath("/inbox");
   return { ok: true };
 }

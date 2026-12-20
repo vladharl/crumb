@@ -616,3 +616,52 @@ export async function sendDigests(now = Date.now(), scope?: SQL): Promise<
     digestRunning = false;
   }
 }
+
+// ─── first-reply timer (queues) ──────────────────────────────
+// A request in a queue nears or passes its first-reply due time with no
+// public reply yet. The assignee hears it; an unassigned one goes to the
+// queue's owner. Sent by the reply-timers cron (lib/reply-timers.ts).
+export async function notifyReplyDue(input: {
+  workspaceId: string;
+  itemId: string;
+  stage: 1 | 2;
+  dueAt: Date;
+  queueName: string;
+  assigneeId: string | null;
+  queueOwnerId: string | null;
+}): Promise<boolean> {
+  const pools = [input.assigneeId, input.queueOwnerId].filter((x): x is string => !!x).map(id => eq(workspaceUsers.id, id));
+  if (!pools.length) return false;
+  const [it] = await db
+    .select({ shortId: items.shortId, title: items.title, accountName: accounts.name })
+    .from(items)
+    .innerJoin(accounts, eq(accounts.id, items.accountId))
+    .where(and(eq(items.id, input.itemId), eq(items.workspaceId, input.workspaceId)))
+    .limit(1);
+  if (!it) return false;
+  const url = threadUrl(it.shortId);
+  const mins = Math.max(0, Math.round((input.dueAt.getTime() - Date.now()) / 60_000));
+  const left = mins >= 120 ? `${Math.round(mins / 60)} hours` : `${mins} minutes`;
+  const headline = input.stage === 2
+    ? `${it.shortId} is past its first-reply target in ${input.queueName}`
+    : `${it.shortId} needs a first reply in ${left} (${input.queueName})`;
+  await nudge({
+    workspaceId: input.workspaceId,
+    pref: "assignedRealtime",
+    pools,
+    slack: {
+      text: `${input.stage === 2 ? ":rotating_light:" : ":hourglass_flowing_sand:"} *${esc(headline)}*\n_${esc(it.title)}_ · ${esc(it.accountName)}` + slackLink(url),
+    },
+    email: (to, workspaceName) => sendVendorNudge({
+      to,
+      workspaceName,
+      subject: `${input.stage === 2 ? "Overdue" : "Reply due soon"} · ${it.shortId} ${it.title}`,
+      headline,
+      itemShortId: it.shortId,
+      itemTitle: it.title,
+      accountName: it.accountName,
+      dashboardThreadUrl: url,
+    }),
+  });
+  return true;
+}

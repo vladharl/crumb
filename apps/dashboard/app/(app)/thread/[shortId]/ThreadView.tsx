@@ -5,10 +5,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Avatar, Btn, Card, CardHead, Dropdown, Ic, PageHead, Pill, StatusDot, StatusPill, TrailDots, trailProgress,
-  CLOSED_STATUSES, REASON_PLACEHOLDER, REASON_REQUIRED, VENDOR_STATUS_OPTIONS, statusLabel,
+  CLOSED_STATUSES, REASON_PLACEHOLDER, VENDOR_STATUS_OPTIONS, statusLabel,
 } from "@crumb/ui";
 import type { Status, VendorStatus } from "@crumb/ui";
-import { translateItem, assignItem, updateType } from "./actions";
+import { translateItem, assignItem, updateType, setQueue } from "./actions";
 import { useToast } from "@/components/toast";
 import {
   ReplyComposer, useStatusMove, runAction, firstName, sourceLabel, noEmailNote, statusWillEmail, statusEmailees, reasonNote, type ItemNotifyPlan,
@@ -16,6 +16,7 @@ import {
 import { useDeleteItems } from "@/components/useDeleteItems";
 import { autoNotifiesSubmitter } from "@/lib/feedback/source";
 import { formatArr } from "@/lib/priority";
+import { needsOwner, needsReason, REASON_PLANNED } from "@/lib/workflow";
 import { InitiativePanel, type ThreadInitiativeOption } from "./InitiativePanel";
 import { AreaPanel, type AreaPanelData } from "./AreaPanel";
 import { CustomFieldsCard } from "@/components/CustomFieldsCard";
@@ -107,6 +108,8 @@ export type ThreadStatusEvent = {
   toStatus: string;
   reason: string | null;
   byName: string | null;
+  // The decision owner, when the decision log asked for one.
+  ownerName?: string | null;
   at: string;
 };
 
@@ -176,6 +179,10 @@ export type ThreadData = {
   events: ThreadStatusEvent[];
   notices: ThreadNotice[];
   teammates: { id: string; name: string; initials: string }[];
+  // Planned, Set aside and Won't ship ask for a reason and an owner.
+  decisionLog?: boolean;
+  // Its queue (Settings > Workflow), first-reply due time and the choices.
+  queue?: { id: string | null; replyDueAt: string | null; options: Array<{ value: string; label: string }> };
   initiative: ThreadInitiativeOption | null;
   initiativeOptions: ThreadInitiativeOption[];
   canManageInitiatives: boolean;
@@ -200,6 +207,14 @@ export type ThreadData = {
   // Posted on the public ideas portal; null for every other request.
   portal: PortalPanelData | null;
 };
+
+// "First reply due in 3h" or "First reply 2h overdue".
+function dueText(iso: string): string {
+  const ms = new Date(iso).getTime() - Date.now();
+  const h = Math.abs(ms) / 3_600_000;
+  const span = h >= 48 ? `${Math.round(h / 24)}d` : h >= 1 ? `${Math.round(h)}h` : `${Math.max(1, Math.round(h * 60))}m`;
+  return ms > 0 ? `First reply due in ${span}` : `First reply ${span} overdue`;
+}
 
 function relAge(iso: string): string {
   const d = Date.now() - new Date(iso).getTime();
@@ -257,6 +272,9 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
   const [reasonFor, setReasonFor] = useState<{ status: VendorStatus; at: "bar" | "card" } | null>(null);
   // Kept until the move lands, so an undone one reopens with its reason.
   const [reasonText, setReasonText] = useState("");
+  // The decision owner picked in the reason form; null is "me".
+  const [ownerId, setOwnerId] = useState<string | null>(null);
+  const decisionLog = !!data.decisionLog;
   const [showTranslation, setShowTranslation] = useState(false);
 
   // Status moves show at once; one that emails the customer waits behind an
@@ -287,14 +305,14 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
     const reason = reasonText.trim();
     if (!reasonFor || !reason) return;
     setReasonFor(null);
-    void statusMove.move(reasonFor.status, reason);
+    void statusMove.move(reasonFor.status, reason, needsOwner(reasonFor.status, decisionLog) ? ownerId : undefined);
   };
 
   // A status pick from the Status card or the compact bar. Going back to the
   // saved status is an undo, so it never asks for a reason.
   function pickStatus(s: VendorStatus, at: "bar" | "card") {
     if (s === shown) return;
-    if (REASON_REQUIRED.has(s) && s !== item.status) { setReasonFor({ status: s, at }); return; }
+    if (needsReason(s, decisionLog) && s !== item.status) { setReasonFor({ status: s, at }); return; }
     setReasonFor(null);
     void statusMove.move(s);
   }
@@ -357,12 +375,26 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
           className="input"
           rows={3}
           aria-label={`Reason for ${l}`}
-          placeholder={REASON_PLACEHOLDER[s]}
+          placeholder={REASON_PLACEHOLDER[s] ?? REASON_PLANNED}
           value={reasonText}
           onChange={e => setReasonText(e.target.value)}
           disabled={statusMove.saving}
           autoFocus
         />
+        {needsOwner(s, decisionLog) && (
+          <div className="row gap-2 center">
+            <span className="text-xs muted">Decision owner</span>
+            <Dropdown
+              size="sm"
+              ariaLabel="Decision owner"
+              value={ownerId ?? "__me"}
+              disabled={statusMove.saving}
+              searchable={teammates.length > 8}
+              onChange={v => setOwnerId(v === "__me" ? null : v)}
+              options={[{ value: "__me", label: "Me" }, ...teammates.map(t => ({ value: t.id, label: t.name }))]}
+            />
+          </div>
+        )}
         {note && <span className="text-xs muted">{note}</span>}
         <div className="row gap-2">
           <Btn sm onClick={() => { setReasonFor(null); setReasonText(""); }} disabled={statusMove.saving}>Cancel</Btn>
@@ -530,6 +562,9 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
                           <p className="text-sm muted" style={{ margin: 0, lineHeight: 1.55, fontStyle: "italic" }}>
                             "{entry.event.reason}"
                           </p>
+                        )}
+                        {entry.event.ownerName && (
+                          <span className="text-xs muted">Decision owner: {entry.event.ownerName}</span>
                         )}
                       </div>
                       <span className="trail-node-age text-xs muted mono">{relAge(entry.at)}</span>
@@ -706,6 +741,28 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
               ) : (
                 <span className="text-sm muted">Unassigned</span>
               )}
+              {data.queue && data.queue.options.length > 0 && (
+                <>
+                  <span className="eyebrow">Queue</span>
+                  {canWrite ? (
+                    <Dropdown
+                      size="sm"
+                      ariaLabel="Queue"
+                      value={data.queue.id ?? "__none"}
+                      disabled={pending}
+                      onChange={v => startTransition(async () => {
+                        if (await runAction(toast, () => setQueue(item.shortId, v === "__none" ? null : v))) router.refresh();
+                      })}
+                      options={[{ value: "__none", label: "No queue" }, ...data.queue.options]}
+                    />
+                  ) : (
+                    <span className="text-sm">{data.queue.options.find(o => o.value === data.queue?.id)?.label ?? "No queue"}</span>
+                  )}
+                  {data.queue.replyDueAt && !messages.some(m => m.kind === "vendor" && !m.internal) && (
+                    <span className="text-xs muted">{dueText(data.queue.replyDueAt)}</span>
+                  )}
+                </>
+              )}
               <span className="eyebrow">Type</span>
               {canWrite ? (
                 <Dropdown
@@ -751,10 +808,10 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
               {VENDOR_STATUS_OPTIONS.map(({ value: s, label: l }) => {
                 const isCurrent = shown === s;
                 // Going back to the saved status is an undo, so no reason.
-                const needsReason = REASON_REQUIRED.has(s) && s !== item.status;
+                const askReason = needsReason(s, decisionLog) && s !== item.status;
                 const emails = statusWillEmail(s, item.status, notifyPlan.status, mergedReach);
                 const hint = isCurrent ? "" : [
-                  needsReason && "say why",
+                  askReason && "say why",
                   emails && `emails ${emailees}`,
                 ].filter(Boolean).join(" · ");
                 return (
