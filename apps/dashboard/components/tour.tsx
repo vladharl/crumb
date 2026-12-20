@@ -71,15 +71,15 @@ const STEPS: TourStep[] = [
   },
   {
     target: "notifs",
-    icon: "bell",
+    icon: "check",
     title: "When the ball comes back",
-    body: "New feedback, replies and @mentions show up under this bell. Choose which ones also reach you by email or Slack in Settings → Notifications.",
+    body: "Replies to answer, @mentions and fixes that wait on you collect under Needs you, each with the one button that does it. Choose what also reaches you by email or Slack in Settings → Notifications.",
   },
   {
     target: "settings",
     icon: "settings",
     title: "Close your first loop",
-    body: "Open this menu to install the widget, connect Slack or your CRM, and invite teammates. When something ships, mark it Shipped: Crumb tells the customer, and that closes the loop. Follow the trail.",
+    body: "Install the widget, connect Slack or your CRM, and invite teammates from here. When something ships, mark it Shipped: Crumb tells the customer, and that closes the loop. Follow the trail.",
   },
 ];
 
@@ -192,7 +192,10 @@ function SpotlightOverlay({
   useLayoutEffect(() => {
     let raf = 0;
     const measure = () => {
-      const el = document.querySelector<HTMLElement>(`[data-tour="${current.target}"]`);
+      // The sidebar and the phone tab bar both carry the targets; take the
+      // one on screen.
+      const el = [...document.querySelectorAll<HTMLElement>(`[data-tour="${current.target}"]`)]
+        .find(e => e.getClientRects().length > 0);
       if (!el) { onNext(); return; }
       el.scrollIntoView({ block: "nearest" });
       const r = el.getBoundingClientRect();

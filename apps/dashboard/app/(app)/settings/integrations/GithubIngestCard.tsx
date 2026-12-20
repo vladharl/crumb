@@ -42,7 +42,7 @@ export function GithubIngestCard({ initial, account }: { initial: GithubIngest; 
   };
 
   return (
-    <Card>
+    <Card id="github-community">
       <CardHead title="GitHub community" />
       <div className="card-body col gap-4">
         <p className="text-sm note">
