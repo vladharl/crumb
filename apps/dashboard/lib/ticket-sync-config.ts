@@ -13,15 +13,16 @@ export type ResolvedSyncConfig = {
   autoShip: "off" | "tickets_done" | "release";
 };
 
-// Off unless an admin turns it on: pushing moves other teams' tickets, and
-// evidence puts account names and ARR where everyone in the tracker sees them.
+// Pushing status is off unless an admin turns it on: it moves other teams'
+// tickets. Evidence is on with every field (Vlad, 2026-12-20): an admin can turn
+// it off or trim the fields, since it puts account names and ARR in the tracker.
 export function resolveSyncConfig(c: TicketSyncConfig | null | undefined): ResolvedSyncConfig {
   return {
     pushStatus: c?.pushStatus ?? false,
     linear: c?.linear ?? {},
     jira: c?.jira ?? {},
     evidence: {
-      enabled: c?.evidence?.enabled ?? false,
+      enabled: c?.evidence?.enabled ?? true,
       fields: (c?.evidence?.fields ?? EVIDENCE_FIELDS).filter(f => EVIDENCE_FIELDS.includes(f)),
     },
     autoShip: c?.autoShip ?? "off",

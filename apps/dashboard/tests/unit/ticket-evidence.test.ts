@@ -34,10 +34,11 @@ describe("evidence comment", () => {
 });
 
 describe("sync config", () => {
-  it("is off by default", () => {
+  it("pushes nothing by default and posts evidence with every field", () => {
     const c = resolveSyncConfig(null);
     expect(c.pushStatus).toBe(false);
-    expect(c.evidence.enabled).toBe(false);
+    expect(c.evidence).toEqual({ enabled: true, fields: ["count", "arr", "accounts", "quotes"] });
+    expect(resolveSyncConfig({ evidence: { enabled: false } }).evidence.enabled).toBe(false);
     expect(c.autoShip).toBe("off");
   });
 

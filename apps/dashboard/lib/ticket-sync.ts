@@ -11,8 +11,8 @@ import { originFromHeaders } from "./origin";
 import { log } from "./log";
 
 // Crumb → tracker: move linked Linear and Jira tickets when a request's status
-// changes, and keep the evidence comment on each ticket current. Both are
-// opt-in per workspace (Settings, Integrations, Two-way sync) and
+// changes, and keep the evidence comment on each ticket current. Status push is
+// opt-in, evidence is on unless turned off (Settings, Integrations, Two-way sync), and both are
 // fire-and-forget: a tracker that is down never fails the Crumb write.
 // GitHub links are left alone (its issues have no workflow to map).
 
@@ -151,7 +151,7 @@ export async function refreshEvidence(workspaceId: string, itemIds: string[]): P
 // the link-time refresh didn't.
 export async function sweepEvidence(): Promise<{ workspaces: number; posted: number }> {
   const on = await db.select({ id: workspaces.id }).from(workspaces)
-    .where(sql`(${workspaces.ticketSync} -> 'evidence' ->> 'enabled')::boolean IS TRUE`);
+    .where(sql`(${workspaces.ticketSync} -> 'evidence' ->> 'enabled')::boolean IS NOT FALSE`);
   let posted = 0;
   for (const w of on) {
     const linked = await db.selectDistinct({ itemId: itemTickets.itemId }).from(itemTickets)

@@ -12,7 +12,7 @@ import { loadTrackerStates, saveStatusMapping, saveSyncOptions, type TrackerStat
 
 // Settings, Integrations: what flows from Crumb to Linear and Jira. Tracker to
 // Crumb (status, project, release) is always on once the webhook is set up;
-// this card is the other direction, off until an admin turns it on.
+// this card is the other direction. Status push starts off, evidence starts on.
 
 type Tracker = "linear" | "jira";
 const NAME: Record<Tracker, string> = { linear: "Linear", jira: "Jira" };
