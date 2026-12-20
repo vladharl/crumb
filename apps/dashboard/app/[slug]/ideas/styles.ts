@@ -3,6 +3,8 @@ export const PORTAL_CSS = `
 .portal-post > summary, .portal-signin > summary { list-style: none; display: inline-flex; }
 .portal-post > summary::-webkit-details-marker, .portal-signin > summary::-webkit-details-marker { display: none; }
 .portal-post, .portal-signin { padding: 16px; }
+/* The board menu opens below the form: let it out of the card. */
+.portal-post, .portal-post::details-content { overflow: visible; }
 .portal-post:not([open]), .portal-signin:not([open]) { padding: 0; border: 0; background: none; box-shadow: none; }
 .portal-row { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 14px; padding: 16px 0; border-top: var(--border); align-items: start; }
 .portal-row:first-child { border-top: 0; }

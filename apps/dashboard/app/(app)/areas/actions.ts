@@ -114,9 +114,10 @@ export async function importProductMap(themes: DraftTheme[], mode: "replace" | "
       }
     }
   });
-  const placed = await placeOpenRequests(workspace);
+  // Placing is a bonus on import: the map saves whatever the AI says.
+  const run = await placeOpenRequests(workspace);
   done();
-  return { ok: true, placed };
+  return { ok: true, placed: run.ok ? run.placed : 0 };
 }
 
 // ─── Crumb AI: scan a connected GitHub repo ───────────────────
@@ -156,9 +157,14 @@ export async function listScanRepos(): Promise<Result<{ repos: string[]; default
 // ─── Put requests on the map ──────────────────────────────────
 const PLACE_BATCH = 40;
 
-/** Crumb AI places open requests that aren't on the map yet. Returns how many it placed. */
-async function placeOpenRequests(workspace: Awaited<ReturnType<typeof editor>>): Promise<number> {
-  if (!productMapAiConfigured()) return 0;
+/**
+ * Crumb AI places open requests that aren't on the map yet. `tried` is how
+ * many it sent to the model, so the page can tell "no area fits" (tried > 0,
+ * placed 0) from "nothing to place". A refused budget or a failed model call
+ * is an error, never "no matches".
+ */
+async function placeOpenRequests(workspace: Awaited<ReturnType<typeof editor>>): Promise<Result<{ placed: number; tried: number }>> {
+  if (!productMapAiConfigured()) return { ok: false, error: "ai_off" };
   const nodes = await db.select().from(productAreas).where(eq(productAreas.workspaceId, workspace.id));
   const byId = new Map(nodes.map((n) => [n.id, n]));
   // Every area and sub-area, by its full path ("Theme / Area / Sub-area").
@@ -168,28 +174,32 @@ async function placeOpenRequests(workspace: Awaited<ReturnType<typeof editor>>):
     return parts.join(" / ");
   };
   const targets = nodes.filter((n) => n.parentId).map((n) => ({ id: n.id, path: pathOf(n) }));
-  if (!targets.length) return 0;
+  if (!targets.length) return { ok: false, error: "no_areas" };
   const open = await db.select({ id: items.id, title: items.title, summary: items.aiSummary }).from(items)
     .where(and(eq(items.workspaceId, workspace.id), isNull(items.productAreaId), isNull(items.mergedIntoId), notInArray(items.status, [...CLOSED_STATUSES])))
     .orderBy(sql`${items.createdAt} desc`).limit(PLACE_BATCH);
-  if (!open.length) return 0;
+  if (!open.length) return { ok: true, placed: 0, tried: 0 };
   const run = await withAiBudget(workspace, () => placeRequests(open, targets));
-  if (!run.ok || !run.value) return 0;
+  if (!run.ok) return { ok: false, error: run.error };
+  if (!run.value) {
+    log.error("product map placement got no answer", { scope: "crumb/areas", requests: open.length });
+    return { ok: false, error: "ai_failed" };
+  }
   for (const [itemId, areaId] of run.value) {
     await db.update(items).set({ productAreaId: areaId, productAreaSource: "ai" })
       .where(and(eq(items.id, itemId), eq(items.workspaceId, workspace.id), isNull(items.productAreaId)));
     await routeItem(workspace.id, itemId);
   }
-  return run.value.size;
+  log.info("product map placed requests", { scope: "crumb/areas", requests: open.length, placed: run.value.size });
+  return { ok: true, placed: run.value.size, tried: open.length };
 }
 
-export async function placeRequestsWithAi(): Promise<Result<{ placed: number }>> {
+export async function placeRequestsWithAi(): Promise<Result<{ placed: number; tried: number }>> {
   let workspace;
   try { workspace = await editor(); } catch { return { ok: false, error: "forbidden" }; }
-  if (!productMapAiConfigured()) return { ok: false, error: "ai_off" };
-  const placed = await placeOpenRequests(workspace);
-  done();
-  return { ok: true, placed };
+  const r = await placeOpenRequests(workspace);
+  if (r.ok && r.placed) done();
+  return r;
 }
 
 /** Manual placement from the request's thread. null takes it off the map. */

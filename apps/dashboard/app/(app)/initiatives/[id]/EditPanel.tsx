@@ -6,6 +6,7 @@ import { Btn, Ic } from "@crumb/ui";
 import type { Announce } from "@/lib/changelog";
 import { AnnouncePrompt } from "@/app/(app)/changelog/Announce";
 import { setInitiativePublic, updateInitiative } from "../actions";
+import { CONFIDENCE, CONFIDENCE_LABEL, quarterLabel, quarterOptions } from "@/lib/roadmap-timeline";
 import { PUBLIC_HINT, PublicSwitch, type BoardCol } from "../InitiativesBoard";
 import { PRESET_COLORS } from "../presetColors";
 import { useColumnMove } from "../useColumnMove";
@@ -28,6 +29,8 @@ type Patch = {
   color?: string | null;
   ownerWorkspaceUserId?: string | null;
   trackedEventNames?: string[] | null;
+  targetQuarter?: string | null;
+  confidence?: string | null;
 };
 
 // A throw (a dropped connection, a stale action after a redeploy) is handled
@@ -41,6 +44,8 @@ function humanError(code: string): string {
     case "description_too_long": return "Description is too long.";
     case "notes_too_long":       return "Internal notes are too long.";
     case "bad_color":            return "That's not a valid color.";
+    case "bad_quarter":          return "Pick a quarter from the list.";
+    case "bad_confidence":       return "Pick a confidence from the list.";
     case "bad_owner":            return "That teammate isn't in this workspace.";
     case "forbidden":            return "Only admins and PMs can edit initiatives.";
     default:                     return "Couldn't save. Try again.";
@@ -78,6 +83,8 @@ export function EditPanel({
     roadmapColumn: BoardCol | null;
     isPublic: boolean;
     followers: number;
+    targetQuarter: string | null;
+    confidence: string | null;
   };
   members: Array<{ id: string; name: string }>;
   eventOptions: Array<{ name: string; count: number }>;
@@ -99,6 +106,8 @@ export function EditPanel({
   const [pending, startTransition] = useTransition();
   const router = useRouter();
   const [isPublic, setIsPublic] = useState(initiative.isPublic);
+  const [quarter, setQuarter] = useState(initiative.targetQuarter ?? "");
+  const [confidence, setConfidence] = useState(initiative.confidence ?? "");
   // The board's Now / Next / Later without a drag. Moving a public initiative
   // waits behind Undo before its followers are emailed, as a drop does.
   const column = useColumnMove({
@@ -283,6 +292,22 @@ export function EditPanel({
             Moving it to Now, Next or Later emails its {initiative.followers} {initiative.followers === 1 ? "follower" : "followers"}, after a few seconds to undo.
           </span>
         )}
+      </div>
+      <div className="row gap-3" style={{ flexWrap: "wrap" }}>
+        <div className="col gap-1" style={{ flex: "1 1 140px" }}>
+          <label className="eyebrow" htmlFor="ed-quarter">Quarter</label>
+          <select id="ed-quarter" value={quarter} onChange={e => { setQuarter(e.target.value); persist({ targetQuarter: e.target.value || null }); }} className="input">
+            <option value="">Not dated</option>
+            {quarterOptions(new Date(), initiative.targetQuarter).map(q => <option key={q} value={q}>{quarterLabel(q)}</option>)}
+          </select>
+        </div>
+        <div className="col gap-1" style={{ flex: "1 1 140px" }}>
+          <label className="eyebrow" htmlFor="ed-confidence">Confidence</label>
+          <select id="ed-confidence" value={confidence} onChange={e => { setConfidence(e.target.value); persist({ confidence: e.target.value || null }); }} className="input">
+            <option value="">Not set</option>
+            {CONFIDENCE.map(c => <option key={c} value={c}>{CONFIDENCE_LABEL[c].replace(" confidence", "")}</option>)}
+          </select>
+        </div>
       </div>
       <div className="col gap-1">
         <span className="eyebrow">Public</span>

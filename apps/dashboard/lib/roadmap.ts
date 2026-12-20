@@ -17,6 +17,10 @@ export type PublicRoadmapEntry = {
   lane: RoadmapLane;
   status: string;
   shippedAt: string | null; // ISO; null unless the lane is "shipped"
+  targetQuarter: string | null;
+  confidence: string | null;
+  // On an audience roadmap for one account: someone there asked for it.
+  asked?: boolean;
 };
 
 // What customers can see: a public initiative that's scheduled or shipped. A
@@ -81,8 +85,18 @@ export function voteArrSql() {
  */
 export async function listPublicRoadmap(
   workspaceId: string,
-  opts: { shippedLimit?: number } = {},
+  opts: {
+    shippedLimit?: number;
+    // Audience roadmaps (lib/roadmap-views): also scheduled initiatives that
+    // aren't public, and which ones the audience's account asked for.
+    includeUnpublished?: boolean;
+    askedByAccountId?: string | null;
+  } = {},
 ): Promise<PublicRoadmapEntry[]> {
+  const visible = opts.includeUnpublished ? undefined : eq(initiatives.isPublic, true);
+  const asked = opts.askedByAccountId
+    ? sql<boolean>`EXISTS (SELECT 1 FROM items WHERE items.initiative_id = initiatives.id AND items.account_id = ${opts.askedByAccountId})`
+    : sql<boolean>`false`;
   const fields = {
     id: initiatives.id,
     shortId: initiatives.shortId,
@@ -91,13 +105,18 @@ export async function listPublicRoadmap(
     status: initiatives.status,
     column: initiatives.roadmapColumn,
     shippedAt: shippedAtSql(),
+    targetQuarter: initiatives.targetQuarter,
+    confidence: initiatives.confidence,
+    asked,
   };
   const [scheduled, shipped] = await Promise.all([
     db.select(fields).from(initiatives)
       .where(and(
         eq(initiatives.workspaceId, workspaceId),
-        eq(initiatives.isPublic, true),
+        visible,
         ne(initiatives.status, "shipped"),
+        // Set aside work stays off an audience roadmap that shows unpublished ones.
+        opts.includeUnpublished ? ne(initiatives.status, "parked") : undefined,
         inArray(initiatives.roadmapColumn, SCHEDULED_COLUMNS),
       ))
       // The board's order (InitiativesBoard sortCards).
@@ -105,7 +124,7 @@ export async function listPublicRoadmap(
     db.select(fields).from(initiatives)
       .where(and(
         eq(initiatives.workspaceId, workspaceId),
-        eq(initiatives.isPublic, true),
+        visible,
         eq(initiatives.status, "shipped"),
       ))
       .orderBy(desc(fields.shippedAt), desc(initiatives.seq))
@@ -120,6 +139,9 @@ export async function listPublicRoadmap(
     lane,
     status: r.status,
     shippedAt: r.shippedAt?.toISOString() ?? null,
+    targetQuarter: r.targetQuarter,
+    confidence: r.confidence,
+    ...(opts.askedByAccountId ? { asked: !!r.asked } : {}),
   });
   return [
     ...scheduled.map(r => entry(r, r.column as RoadmapLane)),

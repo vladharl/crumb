@@ -29,6 +29,8 @@ async function loadHeader(workspaceId: string, id: string) {
       trackedEventNames: initiatives.trackedEventNames,
       roadmapColumn: initiatives.roadmapColumn,
       isPublic: initiatives.isPublic,
+      targetQuarter: initiatives.targetQuarter,
+      confidence: initiatives.confidence,
       // Everyone a public move emails, as on the board.
       followers: followerCountSql(),
       ownerName: workspaceUsers.name,
@@ -94,6 +96,8 @@ export async function InitiativeHeaderTile({ id }: { id: string }) {
               trackedEventNames: initiative.trackedEventNames,
               roadmapColumn: (initiative.roadmapColumn as BoardCol | null) ?? null,
               isPublic: initiative.isPublic,
+              targetQuarter: initiative.targetQuarter,
+              confidence: initiative.confidence,
               followers: initiative.followers,
             }}
             members={members}

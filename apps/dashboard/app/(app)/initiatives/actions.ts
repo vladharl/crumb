@@ -15,6 +15,7 @@ import { notifyRoadmapFollowers } from "@/lib/roadmap-notify";
 import { announcementAudience, draftChangelogForInitiative, type Announce } from "@/lib/changelog";
 import { emitEvent } from "@/lib/webhooks";
 import { log } from "@/lib/log";
+import { cleanConfidence, cleanQuarter } from "@/lib/roadmap-timeline";
 
 const ROADMAP_COLUMNS = new Set(["now", "next", "later"]);
 const ROADMAP_COLUMN_LABEL: Record<string, string> = { now: "Now", next: "Next", later: "Later" };
@@ -144,6 +145,8 @@ export async function updateInitiative(
     color?: string | null;
     ownerWorkspaceUserId?: string | null;
     trackedEventNames?: string[] | null;
+    targetQuarter?: string | null;
+    confidence?: string | null;
   },
 ): Promise<{ ok: true; announce?: Announce } | { ok: false; error: string }> {
   if (!id || typeof id !== "string") return { ok: false, error: "no_id" };
@@ -209,6 +212,18 @@ export async function updateInitiative(
     } else {
       updates.ownerWorkspaceUserId = null;
     }
+  }
+
+  // Timeline: the quarter it should land in, and how sure the team is.
+  if (patch.targetQuarter !== undefined) {
+    const q = patch.targetQuarter ? cleanQuarter(patch.targetQuarter) : null;
+    if (patch.targetQuarter && !q) return { ok: false, error: "bad_quarter" };
+    updates.targetQuarter = q;
+  }
+  if (patch.confidence !== undefined) {
+    const c = patch.confidence ? cleanConfidence(patch.confidence) : null;
+    if (patch.confidence && !c) return { ok: false, error: "bad_confidence" };
+    updates.confidence = c;
   }
 
   if (patch.trackedEventNames !== undefined) {
