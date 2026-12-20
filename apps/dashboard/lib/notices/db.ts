@@ -177,15 +177,19 @@ const EMAIL_CONCURRENCY = 8;
 
 type Claimed = { accountUserId: string; ownItemId: string | null; lang: string };
 
+// The pick runs once, in a materialized CTE: as an IN (... LIMIT n) subquery
+// Postgres can run it again per row and claim more than n.
 async function claim(noticeId: string, n: number, now: Date): Promise<Claimed[]> {
   const stale = new Date(now.getTime() - STALE_MS);
   const r = await db.execute<{ account_user_id: string; own_item_id: string | null; lang: string }>(sql`
-    UPDATE notice_recipients r SET state = 'working', done_at = ${now.toISOString()}::timestamptz
-    WHERE (r.notice_id, r.account_user_id) IN (
+    WITH picked AS MATERIALIZED (
       SELECT notice_id, account_user_id FROM notice_recipients
       WHERE notice_id = ${noticeId}
         AND (state = 'pending' OR (state = 'working' AND done_at < ${stale.toISOString()}::timestamptz))
       LIMIT ${n} FOR UPDATE SKIP LOCKED)
+    UPDATE notice_recipients r SET state = 'working', done_at = ${now.toISOString()}::timestamptz
+    FROM picked p
+    WHERE r.notice_id = p.notice_id AND r.account_user_id = p.account_user_id
     RETURNING r.account_user_id, r.own_item_id, r.lang`);
   return r.map(x => ({ accountUserId: x.account_user_id, ownItemId: x.own_item_id, lang: x.lang }));
 }
