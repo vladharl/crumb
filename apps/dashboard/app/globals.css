@@ -1826,6 +1826,7 @@ details > summary::-webkit-details-marker { display: none; }
 .inbox-pipe, .inbox-renew { padding: 1px 6px; border-radius: 999px; white-space: nowrap; }
 .inbox-pipe { background: var(--tint-blue); color: var(--ember-deep, #1E44D8); }
 .inbox-renew { background: var(--amber-soft); color: var(--amber-deep); }
+.inbox-score { padding: 1px 6px; border-radius: 999px; white-space: nowrap; background: var(--tint-lilac); color: var(--ink); }
 
 /* Horizontal scroll is the floor: columns drop first (below); only the
    narrowest viewports fall back to scrolling the remaining columns. */

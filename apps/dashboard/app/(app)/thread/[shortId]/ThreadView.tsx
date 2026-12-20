@@ -28,6 +28,8 @@ import { UsageBreadcrumbCard, type UsageBreadcrumbEntry } from "./UsageBreadcrum
 import { MergePanel, type ThreadMergeData } from "./MergePanel";
 import { PipelinePanel } from "./PipelinePanel";
 import type { ThreadPipeline } from "@/lib/pipeline-db";
+import type { ItemScore } from "@/lib/scoring-db";
+import { ScoreCard } from "./ScoreCard";
 
 const reEscape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -192,6 +194,8 @@ export type ThreadData = {
   merge: ThreadMergeData;
   // CRM deals and renewals; null when the workspace has none.
   pipeline: (ThreadPipeline & { nowMs: number }) | null;
+  // The workspace's own score (Settings > Scoring); null for the revenue default.
+  score: ItemScore | null;
 };
 
 function relAge(iso: string): string {
@@ -770,6 +774,8 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
               })}
             </div>
           </Card>
+
+          {data.score && <ScoreCard score={data.score} />}
 
           {data.pipeline && (
             <PipelinePanel itemShortId={item.shortId} data={data.pipeline} canManage={canManageInitiatives && !demo} nowMs={data.pipeline.nowMs} />

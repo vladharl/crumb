@@ -13,6 +13,7 @@ import { getActiveSession } from "@/lib/server";
 import { lastTurnSideSql } from "@/lib/loop-sql";
 import { pipelineJsonSql, readPipeline } from "@/lib/pipeline-sql";
 import { workspaceHasPipeline } from "@/lib/pipeline-db";
+import { clientScoring, scoreFields } from "@/lib/scoring-config";
 import { itemSearchText } from "@/lib/search";
 import { clusterConfigured } from "@/lib/ai/cluster";
 import { emailConfigured } from "@/lib/email";
@@ -377,6 +378,7 @@ export async function InboxTableTile() {
         initiatives={initiativeOptions}
         arrHidden={arrHidden}
         pipelineOn={pipelineOn}
+        scoring={clientScoring(workspace.scoring, scoreFields(itemFieldDefs, accountFieldDefs), arrHidden)}
         filterFields={{ account: accountFieldDefs.filter(filterable), item: itemFieldDefs.filter(filterable) }}
         canManageInitiatives={canManageInitiatives}
         clusterEnabled={aiEntitled && clusterConfigured() && initiativeOptions.length > 0}
