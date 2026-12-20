@@ -14,6 +14,11 @@ import { sizeRequest, type SizeRequestResult } from "@/lib/ai/size-request";
 import { getRepoContext } from "@/lib/integrations/github";
 import { formatArr } from "@/lib/priority";
 import { log } from "@/lib/log";
+import { integrationsAllowed } from "@/lib/entitlements";
+import { createInboundCapture } from "@/lib/captures";
+import {
+  author, CAPTURE_REACTIONS, channelName, fetchMessage, permalink, plainText, provenance, titleFrom,
+} from "@/lib/slack/message-capture";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -57,6 +62,9 @@ export async function POST(req: Request) {
   if (body.type === "event_callback" && event?.type === "app_mention" && !event.bot_id) {
     void processAppMention(body.team_id, event);
   }
+  if (body.type === "event_callback" && event?.type === "reaction_added" && CAPTURE_REACTIONS.has(event.reaction ?? "")) {
+    void processCaptureReaction(body.team_id, event);
+  }
 
   return new NextResponse("", { status: 200 });
 }
@@ -73,6 +81,10 @@ type SlackMentionEvent = {
   ts?: string;
   thread_ts?: string;
   bot_id?: string;
+  // reaction_added
+  reaction?: string;
+  item?: { type?: string; channel?: string; ts?: string };
+  item_user?: string;
 };
 
 type SlackEnvelope = {
@@ -288,4 +300,53 @@ function buildSizingBlocks(a: Analysis): { text: string; blocks: SlackBlock[] } 
 // Strip all <@U…> mentions (the bot's plus any others) and collapse whitespace.
 function stripMentions(text: string): string {
   return text.replace(/<@[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+}
+
+// A teammate reacted :crumb: to a message: file it as a capture for triage in
+// the inbox, with the author, channel and permalink, and tell the reactor (to
+// them only). The same message twice stays one capture (channel:ts is its id).
+// Works in Slack Connect channels: the reactor must be a teammate of this
+// workspace, and the author, often the customer, can be from the other org.
+async function processCaptureReaction(teamId: string | undefined, event: SlackMentionEvent) {
+  try {
+    const channel = event.item?.channel;
+    const ts = event.item?.ts;
+    if (!teamId || !channel || !ts || event.item?.type !== "message" || !event.user) return;
+    const ws = await workspaceForSlackTeam(teamId);
+    if (!ws || !ws.slackBotToken || !integrationsAllowed(ws)) return;
+    const botToken = open(ws.slackBotToken);
+    const reactor = await author(botToken, event.user);
+    const teammate = await slackTeammate({
+      workspaceId: ws.id, installTeamId: teamId, botToken, slackUserId: event.user, userTeamId: reactor.teamId ?? undefined,
+    });
+    if (!teammate) return; // a customer's own reaction files nothing
+
+    const msg = await fetchMessage(botToken, channel, ts);
+    const tell = (text: string) => sendDirectMessage({ botToken, slackUserId: channel, text, ephemeralTo: event.user });
+    if (!msg) {
+      await tell("Crumb couldn't read that message. A Crumb admin may need to reconnect Slack to grant message access.");
+      return;
+    }
+    const [link, who, chName] = await Promise.all([
+      permalink(botToken, channel, ts),
+      msg.user ? author(botToken, msg.user) : null,
+      channelName(botToken, channel),
+    ]);
+    const external = !!who?.teamId && who.teamId !== teamId;
+    const text = plainText(msg.text);
+    const id = await createInboundCapture(ws, {
+      source: "slack",
+      fromEmail: who?.email ?? null,
+      fromName: who?.name ?? null,
+      subject: titleFrom(msg.text) || "Slack message",
+      body: [text, provenance({ channel: chName, authorName: who?.name ?? null, permalink: link, external })].filter(Boolean).join("\n\n"),
+      externalId: `${channel}:${ts}`,
+      rawMeta: { permalink: link, channel, channelName: chName, ts, author: msg.user, external, reactedBy: event.user },
+    });
+    await tell(id
+      ? "Logged to Crumb. It's waiting in the inbox for triage."
+      : "This message is already in Crumb.");
+  } catch (err) {
+    log.error("slack reaction capture failed", { scope: "crumb/slack", err });
+  }
 }
