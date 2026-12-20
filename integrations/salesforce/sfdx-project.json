@@ -1,7 +1,20 @@
 {
-  "packageDirectories": [{ "path": "force-app", "default": true, "package": "Crumb", "versionName": "Spring 2027", "versionNumber": "1.0.0.NEXT" }],
+  "packageDirectories": [
+    {
+      "path": "force-app",
+      "default": true,
+      "package": "Crumb",
+      "versionName": "Spring 2027",
+      "versionNumber": "1.0.0.NEXT",
+      "versionDescription": "Crumb requests on Account, Opportunity and Case pages, and Crumb's sign-in app."
+    }
+  ],
   "name": "crumb-salesforce",
-  "namespace": "",
+  "namespace": "Crumb",
   "sfdcLoginUrl": "https://login.salesforce.com",
-  "sourceApiVersion": "59.0"
+  "sourceApiVersion": "62.0",
+  "packageAliases": {
+    "Crumb": "0HogL00000064XBSAY",
+    "Crumb@1.0.0-1": "04tgL000000pzmDQAQ"
+  }
 }

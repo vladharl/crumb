@@ -1,0 +1,4 @@
+# The sign-in app's global OAuth settings (consumer key, secret, callback URL)
+# live only in Crumb's Dev Hub org. Never package or commit them.
+**/extlClntAppGlobalOauthSets/**
+**/*.ecaGlblOauth-meta.xml

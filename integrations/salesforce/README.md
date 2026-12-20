@@ -31,10 +31,26 @@ Needs the Salesforce CLI (`sf`).
 5. Assign the `Crumb User` permission set to your reps.
 6. Open an Account, Opportunity or Case page, then Edit Page, and drag "Crumb requests" onto it.
 
+## Managed package
+
+The package is `Crumb` (namespace `Crumb`, id `0HogL00000064XBSAY`) in Crumb's
+Dev Hub org. It also has `externalClientApps/Crumb_Connect`, Crumb's sign-in
+app. Its OAuth consumer (key, secret, callback URL) lives only in the Dev Hub,
+in the `Crumb_Connect` external client app there. `oauthLink` in
+`Crumb_Connect_oauth` points at it. If that app is deleted from the Dev Hub,
+sign-in breaks in every org that installed the package. `.forceignore` keeps
+any global OAuth settings file out of the package.
+
+Build a beta version:
+
+```bash
+sf package version create --package Crumb --installation-key-bypass --code-coverage --definition-file config/project-scratch-def.json --wait 60 --target-dev-hub <dev hub>
+```
+
 ## Status
 
-Deployed to a Developer Edition org on 2026-12-20: all 15 components, Apex
-tests 4 of 4, CrumbController coverage 92%. The component on an Account page
-reached Crumb Cloud with the org's API key. The managed package and the AppExchange listing need
-a Salesforce partner account, a Dev Hub with a namespace (Crumb's write-back
-already reads a `crumb__` prefix), and the AppExchange security review.
+Beta 1.0.0.1 (`04tgL000000pzmDQAQ`) built on 2026-12-20: Apex tests 5 of 5,
+CrumbController coverage 92%. It installed in a scratch org without a
+namespace, with the Crumb sign-in app, the component, the object, the
+permission set and the named credential. It is not promoted. The AppExchange
+listing needs the security review.
