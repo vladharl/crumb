@@ -16,7 +16,11 @@ function exec(cmd: string): string {
 }
 
 function psql(sql: string): string {
-  return exec(`docker exec -i crumb-postgres psql -tA -U crumb -d crumb -c "${sql.replace(/"/g, '\\"')}"`);
+  const q = sql.replace(/"/g, '\\"');
+  // CI has Postgres as a service (DATABASE_URL); locally it's the compose container.
+  return process.env.DATABASE_URL
+    ? exec(`psql "${process.env.DATABASE_URL}" -tA -c "${q}"`)
+    : exec(`docker exec -i crumb-postgres psql -tA -U crumb -d crumb -c "${q}"`);
 }
 
 export default async function globalSetup(): Promise<void> {
