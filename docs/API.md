@@ -1063,6 +1063,9 @@ app.post("/crumb-webhook", express.raw({ type: "application/json" }), (req, res)
 | [`ticket.unlinked`](#ticketunlinked) | An item's tracker ticket was unlinked. |
 | [`customer.notified`](#customernotified) | The customer was emailed about an item. |
 | [`initiative.updated`](#initiativeupdated) | An initiative was edited, moved on the roadmap, or made public or private. |
+| [`initiative.voted`](#initiativevoted) | A customer voted for a public roadmap initiative from the widget, or took the vote back. |
+| [`initiative.shipped`](#initiativeshipped) | An initiative moved to Shipped. |
+| [`changelog.published`](#changelogpublished) | A changelog entry was published. |
 | [`capture.created`](#capturecreated) | Feedback was captured from email, Slack, the extension or a connector, ready for triage. |
 | [`audit.event`](#auditevent) | A new security log entry: a sign-in, a role change, an API key, an export and the like. Point a SIEM here. |
 
@@ -1145,6 +1148,30 @@ The statuses are the tracker's own names. Either can be `null`.
 ```
 
 `initiative` is the state after the edit. `changes` names the fields it touched: `name`, `description`, `internal_notes`, `status`, `color`, `owner`, `tracked_events`, `roadmap_column` or `is_public` (shown on, or taken off, the public roadmap). `roadmap_column` is `now`, `next`, `later` or `null`.
+
+#### `initiative.voted`
+
+```json
+{ "type": "initiative.voted", "initiative": { "short_id": "IN-7", "name": "Faster exports" }, "vote": { "voted": true, "email": "sam@globex.com", "account": "Globex", "votes": 12 } }
+```
+
+A vote is a customer following a public initiative from the widget. `voted` is `false` when they take it back. `votes` is the count after the change. Following twice sends nothing.
+
+#### `initiative.shipped`
+
+```json
+{ "type": "initiative.shipped", "initiative": { "short_id": "IN-7", "name": "Faster exports", "roadmap_column": "now" }, "requests": 9, "accounts": 6 }
+```
+
+It fires once when an initiative moves into Shipped, not on later saves. `requests` counts the requests linked to it (merged duplicates left out), and `accounts` the accounts behind them.
+
+#### `changelog.published`
+
+```json
+{ "type": "changelog.published", "entry": { "id": "3c9e1a47-6b2d-4f80-9e15-7a4d2c8b0f63", "title": "Exports are 10x faster", "is_public": true }, "initiative": { "short_id": "IN-7", "name": "Faster exports" } }
+```
+
+`initiative` is `null` for an entry that announces no initiative.
 
 #### `capture.created`
 

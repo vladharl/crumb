@@ -140,6 +140,27 @@ export type CrumbEvent =
       initiative: { short_id: string; name: string; status: string; roadmap_column: string | null };
       changes: string[];
     })
+  // A customer voted for a public initiative from the widget (followed it), or
+  // took the vote back. voted is false for a removed vote.
+  | (CrumbEventBase & {
+      type: "initiative.voted";
+      initiative: { short_id: string; name: string };
+      vote: { voted: boolean; email: string; account: string; votes: number };
+    })
+  // An initiative moved into Shipped (once per move, not on every save).
+  | (CrumbEventBase & {
+      type: "initiative.shipped";
+      initiative: { short_id: string; name: string; roadmap_column: string | null };
+      requests: number;
+      accounts: number;
+    })
+  // A changelog entry was published. initiative is set when the entry
+  // announces one.
+  | (CrumbEventBase & {
+      type: "changelog.published";
+      entry: { id: string; title: string; is_public: boolean };
+      initiative: { short_id: string; name: string } | null;
+    })
   // A new inbound capture (email, Slack, extension, connector) is waiting for
   // triage. Only pending captures send it (lib/captures), so status is always
   // "pending"; one Autopilot lands already accepted or dismissed doesn't.
@@ -487,6 +508,30 @@ export const EVENT_DOCS: { [K in EventType]: { when: string; sample: Extract<Cru
       type: "initiative.updated", workspace: "acme",
       initiative: { short_id: "IN-7", name: "Faster exports", status: "in_progress", roadmap_column: "now" },
       changes: ["roadmap_column"], at: AT,
+    },
+  },
+  "initiative.voted": {
+    when: "A customer voted for a public roadmap initiative from the widget, or took the vote back (voted false). votes is the count after the change.",
+    sample: {
+      type: "initiative.voted", workspace: "acme",
+      initiative: { short_id: "IN-7", name: "Faster exports" },
+      vote: { voted: true, email: "sam@globex.com", account: "Globex", votes: 12 }, at: AT,
+    },
+  },
+  "initiative.shipped": {
+    when: "An initiative moved to Shipped. requests and accounts count the requests linked to it and the accounts behind them.",
+    sample: {
+      type: "initiative.shipped", workspace: "acme",
+      initiative: { short_id: "IN-7", name: "Faster exports", roadmap_column: "now" },
+      requests: 9, accounts: 6, at: AT,
+    },
+  },
+  "changelog.published": {
+    when: "A changelog entry was published. initiative is set when the entry announces a shipped initiative.",
+    sample: {
+      type: "changelog.published", workspace: "acme",
+      entry: { id: "3c9e1a47-6b2d-4f80-9e15-7a4d2c8b0f63", title: "Exports are 10x faster", is_public: true },
+      initiative: { short_id: "IN-7", name: "Faster exports" }, at: AT,
     },
   },
   "capture.created": {
