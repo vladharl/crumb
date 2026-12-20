@@ -3351,7 +3351,7 @@ html:has(.sheet-scrim, .cmdk-scrim, .mobile-nav.open) { overflow: hidden; }
     position: absolute; top: 3px; left: 26px;
     min-width: 16px; padding: 0 4px; border-radius: 999px;
     font-size: 10px; line-height: 15px; text-align: center;
-    background: var(--rust-deep); color: #fff;
+    background: var(--alert-fill); color: #fff;
   }
   .app[data-side="mini"] .side-head { flex-direction: column; align-items: flex-start; gap: 6px; }
   .app[data-side="mini"] .side-fold .ic { transform: rotate(0deg); }
