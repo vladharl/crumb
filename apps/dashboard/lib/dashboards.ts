@@ -5,7 +5,7 @@ import type { DashboardSchedule } from "@crumb/db";
 export type CardKey =
   | "kpis" | "funnel" | "top" | "untold" | "trend" | "aging" | "oldest" | "spread" | "status"
   | "team" | "segment" | "statusArr" | "tier" | "topAccounts" | "shippedMonth" | "shippedList"
-  | "themes" | "mix" | "heatmap";
+  | "themes" | "movers" | "mix" | "heatmap";
 
 /** Every card a dashboard can hold, in the order the picker lists them. `arr`: needs arr.view. */
 export const CARDS: ReadonlyArray<{ key: CardKey; label: string; arr?: boolean; wide?: boolean }> = [
@@ -26,6 +26,7 @@ export const CARDS: ReadonlyArray<{ key: CardKey; label: string; arr?: boolean; 
   { key: "shippedMonth", label: "Shipped ARR by month", arr: true },
   { key: "shippedList", label: "Shipped for customers" },
   { key: "themes", label: "Top themes" },
+  { key: "movers", label: "Biggest changes" },
   { key: "mix", label: "By type and source" },
   { key: "heatmap", label: "Themes by week", wide: true },
 ];

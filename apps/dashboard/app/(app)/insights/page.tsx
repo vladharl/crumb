@@ -157,8 +157,9 @@ export default async function InsightsPage({ searchParams }: { searchParams?: Re
             <Slot title="Requests over time" lines={6}><C.TrendCard {...p} /></Slot>
             <div className={s.grid2}>
               <Slot title="Top themes"><C.ThemesCard {...p} /></Slot>
-              <Slot title="By type and source"><C.MixCard {...p} /></Slot>
+              <Slot title="Biggest changes"><C.MoversCard {...p} /></Slot>
             </div>
+            <Slot title="By type and source"><C.MixCard {...p} /></Slot>
             <Slot><C.HeatmapCard {...p} /></Slot>
             {ai && (
               <div className={s.grid2}>

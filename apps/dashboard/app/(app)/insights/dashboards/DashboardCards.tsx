@@ -29,6 +29,7 @@ function card(key: CardKey, p: { ctx: Ctx; canManage: boolean }, targetHours: nu
     case "shippedMonth": return <C.ShippedMonthCard {...p} />;
     case "shippedList": return <C.ShippedListCard {...p} />;
     case "themes": return <C.ThemesCard {...p} />;
+    case "movers": return <C.MoversCard {...p} />;
     case "mix": return <C.MixCard {...p} />;
     case "heatmap": return <C.HeatmapCard {...p} />;
   }

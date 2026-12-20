@@ -13,6 +13,7 @@ import { ChartOrTable, Info, LineChart, Spark, TrendBars, type TrendPoint } from
 import { MakeInitiative, NotifyAllButton, NotifyButton, TargetPicker } from "./Actions";
 import { SegmentPick } from "./SegmentPick";
 import s from "./insights.module.css";
+import { changeText, rankMovers } from "@/lib/insights/trends";
 
 // Every Insights card. Each is an async server component that loads its own
 // data, so the page streams them in one by one behind skeletons and a slow
@@ -808,6 +809,31 @@ export async function ThemesCard({ ctx }: CardProps) {
             <span className={s.barSub}><Delta d={arrow(r)} /></span>
           </Link>
         ))}
+      </div>
+    </Card>
+  );
+}
+
+// ─── Biggest changes ─────────────────────────────────────────
+
+export async function MoversCard({ ctx }: CardProps) {
+  const m = await D.loadMoverCounts(ctx);
+  const movers = rankMovers(m.rows, 8);
+  const unit = m.from === "map" ? "area" : "initiative";
+  return (
+    <Card>
+      <CardHead title={<>Biggest changes <Info>{`Requests per ${unit} against the period before. "Clear change" means a split this uneven would happen by chance less than 1 time in 20.`}</Info></>} />
+      <div className="card-body col gap-1">
+        {!m.hasPrev ? <Empty>Pick a date range to compare with the period before.</Empty>
+          : movers.length === 0 ? <Empty>No {unit} moved enough to compare yet.</Empty>
+          : movers.map(r => (
+            <Link key={r.id} href={insightsHref(ctx.s, m.from === "map" ? { area: r.id } : { initiative: r.id })} className={s.moverRow}>
+              <span className={s.barLabel}>{r.name}</span>
+              <span className={s.num}>{r.prev} → {r.cur}</span>
+              <span className={s.delta} style={{ color: r.significant ? TONE[r.cur > r.prev ? "bad" : "good"] : TONE.muted }}>{changeText(r.cur, r.prev)}</span>
+              {r.significant ? <Pill>Clear change</Pill> : <span className="text-xs muted">Could be noise</span>}
+            </Link>
+          ))}
       </div>
     </Card>
   );

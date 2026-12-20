@@ -506,6 +506,31 @@ export async function loadThemes(ctx: Ctx): Promise<{ from: "map" | "initiatives
 }
 const themeRow = (r: Record<string, unknown>): ThemeRow => ({ id: String(r.id), name: String(r.name), cur: num(r.cur), prev: num(r.prev) });
 
+/** Every product area (each counts the areas below it), or initiatives when there is no map, in both periods. */
+export async function loadMoverCounts(ctx: Ctx): Promise<{ from: "map" | "initiatives"; hasPrev: boolean; rows: ThemeRow[] }> {
+  const w = windows(ctx);
+  if (!w.hasPrev) return { from: "map", hasPrev: false, rows: [] };
+  const f = F(ctx);
+  const map = await rows<Record<string, unknown>>(sql`
+    with recursive tree as (
+      select id as root, id from product_areas where workspace_id = ${ctx.ws}::uuid
+      union all select t.root, p.id from product_areas p join tree t on p.parent_id = t.id
+    )
+    select a.id, a.name,
+      count(i.id) filter (where ${w.cur})::int as cur, count(i.id) filter (where ${w.prev})::int as prev
+    from product_areas a join tree t on t.root = a.id
+    left join items i on i.product_area_id = t.id and ${f}
+    where a.workspace_id = ${ctx.ws}::uuid
+    group by a.id, a.name`);
+  if (map.length) return { from: "map", hasPrev: true, rows: map.map(themeRow) };
+  const ini = await rows<Record<string, unknown>>(sql`
+    select n.id, n.name,
+      count(*) filter (where ${w.cur})::int as cur, count(*) filter (where ${w.prev})::int as prev
+    from items i join initiatives n on n.id = i.initiative_id where ${f}
+    group by n.id, n.name`);
+  return { from: "initiatives", hasPrev: true, rows: ini.map(themeRow) };
+}
+
 /** Requests per product area per bucket (the last 8 buckets of the range), busiest areas first. */
 export async function loadHeatmap(ctx: Ctx): Promise<{ unit: "week" | "month"; cols: string[]; rows: Array<{ id: string; name: string; cells: number[] }> }> {
   const unit = bucketUnit(ctx.s.range, ctx.now);
