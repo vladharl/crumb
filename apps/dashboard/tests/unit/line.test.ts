@@ -25,7 +25,7 @@ describe("Crumb Line agent protocol", () => {
   });
 
   it("stops offering questions once the asks are used up", () => {
-    expect(buildAgentPrompt(base)).toContain("ask ONE short question");
+    expect(buildAgentPrompt(base)).toContain("Ask ONE short question");
     expect(buildAgentPrompt({ ...base, asksSoFar: 2 })).toContain("Do not ask any more questions");
   });
 

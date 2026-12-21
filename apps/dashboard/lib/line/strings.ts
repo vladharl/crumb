@@ -19,6 +19,14 @@ type Strings = {
   // A request that matched a public roadmap entry: what we say, by its lane,
   // so a shipped feature is never described as a new request.
   matched: (lane: "now" | "next" | "later" | "shipped", name: string) => string;
+  // Price, plans, a demo or a contract: never answered by the assistant.
+  sales: (contact: string | null) => string;
+  // Anything that is not product feedback.
+  outside: (contact: string | null) => string;
+  // Used when a reply the model wrote fails the check (lib/line/grader.ts).
+  safeAsk: string;
+  safeFiled: string;
+  safeAdded: string;
 };
 
 const EN: Strings = {
@@ -33,6 +41,11 @@ const EN: Strings = {
   busy: "We're getting a lot of messages today. I've passed yours to the team and a person will read it.",
   closed: "This conversation was closed. Write again any time.",
   matched: (lane, n) => lane === "shipped" ? `Good news: "${n}" is already available.` : lane === "now" ? `We're building "${n}" right now. I added your vote to it.` : lane === "next" ? `"${n}" is planned next. I added your vote to it.` : `"${n}" is on our list for later. I added your vote to it.`,
+  sales: c => c ? `I can't help with prices, plans or contracts, but our team can: ${c}. I've also passed your message to them.` : "I can't help with prices, plans or contracts. I've passed your message to our team and a person will reply here.",
+  outside: c => c ? `I only collect feedback about the product: problems, ideas and what's coming. For anything else, please contact ${c}.` : "I only collect feedback about the product: problems, ideas and what's coming. For anything else, ask for a person.",
+  safeAsk: "Can you tell me a bit more: what were you trying to do, and what happened?",
+  safeFiled: "Thanks, I've passed this to the team.",
+  safeAdded: "Thanks, I've added this to your request.",
 };
 
 const ES: Strings = {
@@ -47,6 +60,11 @@ const ES: Strings = {
   busy: "Hoy recibimos muchos mensajes. Le pasé el suyo al equipo y una persona lo leerá.",
   closed: "Esta conversación se cerró. Escríbanos cuando quiera.",
   matched: (lane, n) => lane === "shipped" ? `Buenas noticias: "${n}" ya está disponible.` : lane === "now" ? `Estamos construyendo "${n}" ahora mismo. Sumé su voto.` : lane === "next" ? `"${n}" es lo próximo que haremos. Sumé su voto.` : `"${n}" está en nuestra lista para más adelante. Sumé su voto.`,
+  sales: c => c ? `No puedo ayudar con precios, planes o contratos, pero nuestro equipo sí: ${c}. También les pasé su mensaje.` : "No puedo ayudar con precios, planes o contratos. Le pasé su mensaje a nuestro equipo y una persona le responderá aquí.",
+  outside: c => c ? `Solo recojo comentarios sobre el producto: problemas, ideas y lo que viene. Para todo lo demás, escriba a ${c}.` : "Solo recojo comentarios sobre el producto: problemas, ideas y lo que viene. Para todo lo demás, pida hablar con una persona.",
+  safeAsk: "¿Me cuenta un poco más: qué intentaba hacer y qué pasó?",
+  safeFiled: "Gracias, le pasé esto al equipo.",
+  safeAdded: "Gracias, lo agregué a su solicitud.",
 };
 
 const PT: Strings = {
@@ -61,6 +79,11 @@ const PT: Strings = {
   busy: "Estamos recebendo muitas mensagens hoje. Passei a sua para a equipe e uma pessoa vai ler.",
   closed: "Esta conversa foi encerrada. Escreva quando quiser.",
   matched: (lane, n) => lane === "shipped" ? `Boa notícia: "${n}" já está disponível.` : lane === "now" ? `Estamos construindo "${n}" agora. Adicionei seu voto.` : lane === "next" ? `"${n}" é o próximo da lista. Adicionei seu voto.` : `"${n}" está na nossa lista para depois. Adicionei seu voto.`,
+  sales: c => c ? `Não posso ajudar com preços, planos ou contratos, mas nossa equipe pode: ${c}. Também passei sua mensagem para eles.` : "Não posso ajudar com preços, planos ou contratos. Passei sua mensagem para a nossa equipe e uma pessoa vai responder aqui.",
+  outside: c => c ? `Eu só recebo comentários sobre o produto: problemas, ideias e o que vem por aí. Para qualquer outra coisa, fale com ${c}.` : "Eu só recebo comentários sobre o produto: problemas, ideias e o que vem por aí. Para qualquer outra coisa, peça para falar com uma pessoa.",
+  safeAsk: "Pode me contar um pouco mais: o que você estava tentando fazer e o que aconteceu?",
+  safeFiled: "Obrigado, passei isto para a equipe.",
+  safeAdded: "Obrigado, adicionei isto ao seu pedido.",
 };
 
 const FR: Strings = {
@@ -75,6 +98,11 @@ const FR: Strings = {
   busy: "Nous recevons beaucoup de messages aujourd'hui. J'ai transmis le vôtre à l'équipe et une personne va le lire.",
   closed: "Cette conversation est fermée. Écrivez-nous quand vous voulez.",
   matched: (lane, n) => lane === "shipped" ? `Bonne nouvelle : "${n}" est déjà disponible.` : lane === "now" ? `Nous construisons "${n}" en ce moment. J'ai ajouté votre vote.` : lane === "next" ? `"${n}" est prévu juste après. J'ai ajouté votre vote.` : `"${n}" est sur notre liste pour plus tard. J'ai ajouté votre vote.`,
+  sales: c => c ? `Je ne peux pas vous aider pour les prix, les offres ou les contrats, mais notre équipe peut le faire : ${c}. Je leur ai aussi transmis votre message.` : "Je ne peux pas vous aider pour les prix, les offres ou les contrats. J'ai transmis votre message à notre équipe et une personne vous répondra ici.",
+  outside: c => c ? `Je recueille seulement vos retours sur le produit : problèmes, idées et nouveautés à venir. Pour tout le reste, contactez ${c}.` : "Je recueille seulement vos retours sur le produit : problèmes, idées et nouveautés à venir. Pour tout le reste, demandez une personne.",
+  safeAsk: "Pouvez-vous m'en dire un peu plus : qu'essayiez-vous de faire, et que s'est-il passé ?",
+  safeFiled: "Merci, j'ai transmis ceci à l'équipe.",
+  safeAdded: "Merci, je l'ai ajouté à votre demande.",
 };
 
 const ALL: Record<LineLang, Strings> = { en: EN, es: ES, pt: PT, fr: FR };
