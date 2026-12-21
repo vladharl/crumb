@@ -1,3 +1,4 @@
+import { publicBase } from "@/lib/public-base";
 import { NextResponse } from "next/server";
 import { followFromUnsubscribeLink, unsubscribePublicFollows } from "@/lib/public-follows";
 import { followPage, invalidLink } from "../follow-page";
@@ -46,6 +47,6 @@ export async function POST(req: Request) {
     ws: f.ws,
     title: t.unsubscribedTitle,
     text: t.unsubscribedText(f.ws.name),
-    link: f.ws.pagesOn ? { href: `/${f.ws.slug}/roadmap`, label: t.backToRoadmap } : undefined,
+    link: f.ws.pagesOn ? { href: `${publicBase(f.ws.slug)}/roadmap`, label: t.backToRoadmap } : undefined,
   });
 }
