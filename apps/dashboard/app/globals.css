@@ -3746,3 +3746,25 @@ html:has(.sheet-scrim, .cmdk-scrim, .mobile-nav.open) { overflow: hidden; }
 }
 .int-show { display: flex; justify-content: flex-end; margin: -8px 0 12px; }
 @media (max-width: 1024px) { .int-show { justify-content: flex-start; margin-top: 0; } }
+
+/* ── Room pages (components/RoomNav): the Roadmap's tabs, the Reports picker ── */
+.room-nav { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; min-width: 0; }
+.room-nav .seg { max-width: 100%; overflow-x: auto; }
+.room-pick { position: relative; }
+.room-pick > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.room-pick > summary::-webkit-details-marker { display: none; }
+.room-pick b { font-weight: 600; }
+.room-chev { font-size: 10px; opacity: .55; }
+.room-menu {
+  position: absolute; left: 0; top: calc(100% + 4px); z-index: 60; min-width: 250px; max-width: calc(100vw - 32px);
+  display: flex; flex-direction: column; padding: 4px;
+  background: var(--surface); border: 1px solid var(--hair); border-radius: var(--r-md, 10px); box-shadow: var(--sh-soft);
+  animation: pop-in var(--dur-base) var(--ease-out-quint);
+}
+.room-menu-item { color: var(--text); text-decoration: none; padding: 8px 10px; border-radius: 6px; min-height: 36px; display: flex; align-items: center; }
+.room-menu-item[aria-current="page"] { background: var(--hover); font-weight: 600; }
+@media (hover: hover) { .room-menu-item:hover { background: var(--hover); } }
+.room-menu-item:focus-visible { background: var(--hover); }
+.room-menu-head { font-size: var(--fs-xs); color: var(--mute); padding: 10px 10px 4px; border-top: 1px solid var(--hair); margin-top: 4px; }
+@media (prefers-reduced-motion: reduce) { .room-menu { animation: none; } }
+.needs-more { display: inline-block; margin-top: 8px; font-size: var(--fs-sm); color: var(--accent-deep, var(--accent)); }

@@ -3,6 +3,11 @@ import type { SVGProps } from "react";
 type IconProps = SVGProps<SVGSVGElement>;
 
 export const Ic = {
+  home: (p: IconProps) => (
+    <svg {...p} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M2 7.5 8 2.5l6 5M3.5 6.3V13a1 1 0 0 0 1 1h2.5v-3.5h2V14h2.5a1 1 0 0 0 1-1V6.3" />
+    </svg>
+  ),
   inbox: (p: IconProps) => (
     <svg {...p} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">
       <path d="M2 9.5V13a1.5 1.5 0 0 0 1.5 1.5h9A1.5 1.5 0 0 0 14 13V9.5M2 9.5l2-6h8l2 6M2 9.5h3.5l1 1.5h3l1-1.5H14" />

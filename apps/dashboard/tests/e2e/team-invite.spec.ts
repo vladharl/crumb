@@ -50,7 +50,7 @@ test("an invited teammate signs in from the emailed link and lands in the worksp
   expect(spent()).toBe("f");
 
   await invitee.getByRole("button", { name: "Continue to Crumb" }).click();
-  await expect(invitee).toHaveURL(/\/inbox$/);
+  await expect(invitee).toHaveURL(/\/home$/);
   expect(spent()).toBe("t");
   await expect(invitee.locator(".topbar-ws")).toHaveText(workspace);
   await expect(invitee.getByRole("button", { name: "Account menu" })).toContainText("II"); // initials, then the name

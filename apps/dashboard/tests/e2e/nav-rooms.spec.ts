@@ -1,26 +1,47 @@
 import { test, expect } from "@playwright/test";
 
-// The app's menus, grouped by job: Listen, Plan, Learn, Tell. Insights' own
-// pages sit under it, Settings takes the sidebar over with a way back, and the
-// avatar menu no longer repeats Settings. Phone: Initiatives is a tab, and
-// the More sheet keeps the same groups.
+// The five rooms: Home, Inbox, Roadmap, Customers, Reports, the same for
+// everyone. A room's own pages are tabs (Roadmap) or one dropdown (Reports)
+// above the page, not sidebar entries. Settings takes the sidebar over with a
+// way back, and the avatar menu does not repeat Settings.
 
-test("wide sidebar groups pages by job", async ({ page }) => {
+test("the sidebar holds the five rooms and Settings", async ({ page }) => {
+  await page.goto("/home");
+  const side = page.locator("aside.side");
+  for (const room of ["Home", "Inbox", "Roadmap", "Customers", "Reports", "Settings"]) {
+    await expect(side.getByRole("link", { name: new RegExp(`^${room}`) })).toBeVisible();
+  }
+  for (const gone of ["Signals", "Initiatives", "Map", "Insights", "Needs you"]) {
+    await expect(side.getByRole("link", { name: new RegExp(`^${gone}`) })).toHaveCount(0);
+  }
+  await expect(side.getByRole("link", { name: /^Home/ })).toHaveAttribute("aria-current", "page");
+});
+
+test("Roadmap's pages are tabs, and the room stays lit on each", async ({ page }) => {
+  await page.goto("/initiatives");
+  const side = page.locator("aside.side");
+  const tabs = page.getByRole("navigation", { name: "Roadmap" });
+  await tabs.getByRole("link", { name: "Areas" }).click();
+  await expect(page).toHaveURL(/\/areas$/);
+  await expect(tabs.getByRole("link", { name: "Areas" })).toHaveAttribute("aria-current", "page");
+  await expect(side.getByRole("link", { name: /^Roadmap/ })).toHaveAttribute("aria-current", "page");
+  await tabs.getByRole("link", { name: "Changelog" }).click();
+  await expect(page).toHaveURL(/\/changelog$/);
+  // Ideas portal: its settings while the portal is unpublished (seed default).
+  await expect(tabs.getByRole("link", { name: /Ideas portal/ })).toHaveAttribute("href", /\/settings\/portal$|\/ideas$/);
+});
+
+test("Reports: one dropdown holds every report", async ({ page }) => {
   await page.goto("/insights");
   const side = page.locator("aside.side");
-  for (const group of ["Listen", "Plan", "Learn", "Tell"]) {
-    await expect(side.getByRole("group", { name: group })).toBeVisible();
-  }
-  // Insights' pages are one click away.
-  await side.getByRole("link", { name: "Dashboards" }).click();
-  await expect(page).toHaveURL(/\/insights\/dashboards$/);
-  await expect(side.getByRole("link", { name: "Dashboards" })).toHaveAttribute("aria-current", "page");
-  await expect(side.getByRole("link", { name: "Insights", exact: true })).not.toHaveAttribute("aria-current", "page");
-  await side.getByRole("link", { name: "Decision log" }).click();
+  await page.getByText("Report:").click();
+  await page.getByRole("group", { name: "Reports" }).getByRole("link", { name: "Why we said no" }).click();
   await expect(page).toHaveURL(/\/insights\/decisions$/);
-
-  // Ideas portal: its settings while the portal is unpublished (seed default).
-  await expect(side.getByRole("link", { name: /Ideas portal/ })).toHaveAttribute("href", /\/settings\/portal$|\/ideas$/);
+  await expect(side.getByRole("link", { name: /^Reports/ })).toHaveAttribute("aria-current", "page");
+  await page.getByText("Report:").click();
+  await page.getByRole("group", { name: "Reports" }).getByRole("link", { name: "App releases and reviews" }).click();
+  await expect(page).toHaveURL(/\/signals\/releases$/);
+  await expect(page.getByText("Report:")).toContainText("App releases and reviews");
 });
 
 test("Settings takes the sidebar over and Back returns", async ({ page }) => {
@@ -28,7 +49,7 @@ test("Settings takes the sidebar over and Back returns", async ({ page }) => {
   const side = page.locator("aside.side");
   await side.getByRole("link", { name: /^Settings/ }).click();
   await expect(page).toHaveURL(/\/settings$/);
-  await expect(side.getByRole("group", { name: "Listen" })).toHaveCount(0);
+  await expect(side.getByRole("link", { name: /^Roadmap/ })).toHaveCount(0);
   await expect(side.locator(".side-sub-title", { hasText: "Connections" })).toBeVisible();
   await side.getByRole("link", { name: "Integrations" }).click();
   await expect(page).toHaveURL(/\/settings\/integrations$/);
@@ -50,19 +71,13 @@ test.describe("phone", () => {
   test("tab bar and More sheet", async ({ page }) => {
     await page.goto("/inbox");
     const bar = page.locator("nav.tabbar");
-    for (const tab of ["Needs you", "Inbox", "Initiatives", "Insights"]) {
+    for (const tab of ["Home", "Inbox", "Roadmap", "Customers"]) {
       await expect(bar.getByRole("link", { name: new RegExp(tab) })).toBeVisible();
     }
     await bar.getByRole("button", { name: /More/ }).click();
     const sheet = page.locator("#mobile-nav");
-    for (const group of ["Listen", "Plan", "Learn", "Tell"]) {
-      await expect(sheet.getByRole("group", { name: group })).toBeVisible();
-    }
-    await expect(sheet.getByRole("link", { name: "Accounts" })).toBeVisible();
-    await sheet.getByRole("link", { name: "Dashboards" }).click();
-    await expect(page).toHaveURL(/\/insights\/dashboards$/);
-    // Insights' tab stays lit on its own pages.
-    await expect(bar.getByRole("link", { name: /Insights/ })).toHaveAttribute("aria-current", "page");
+    await sheet.getByRole("link", { name: /^Reports/ }).click();
+    await expect(page).toHaveURL(/\/insights$/);
   });
 });
 
@@ -75,12 +90,12 @@ test("the selection pill slides to the picked item", async ({ page }) => {
   const inbox = await box(nav.getByRole("link", { name: /^Inbox/ }));
   await expect.poll(async () => Math.round((await box(pill)).y)).toBe(Math.round(inbox.y));
 
-  await nav.getByRole("link", { name: "Map" }).click();
-  await expect(page).toHaveURL(/\/areas$/);
-  const map = await box(nav.getByRole("link", { name: "Map" }));
-  // Once the slide ends, it sits on Map, sized like it.
-  await expect.poll(async () => Math.round((await box(pill)).y)).toBe(Math.round(map.y));
-  await expect.poll(async () => Math.round((await box(pill)).height)).toBe(Math.round(map.height));
+  await nav.getByRole("link", { name: /^Roadmap/ }).click();
+  await expect(page).toHaveURL(/\/initiatives$/);
+  const road = await box(nav.getByRole("link", { name: /^Roadmap/ }));
+  // Once the slide ends, it sits on Roadmap, sized like it.
+  await expect.poll(async () => Math.round((await box(pill)).y)).toBe(Math.round(road.y));
+  await expect.poll(async () => Math.round((await box(pill)).height)).toBe(Math.round(road.height));
 });
 
 test("Settings: global search finds settings, and pages that share an entry", async ({ page }) => {
@@ -108,15 +123,15 @@ test("the sidebar folds to its icons and remembers it", async ({ page }) => {
   await side.getByRole("button", { name: "Collapse sidebar" }).click();
   await expect(app).toHaveAttribute("data-side", "mini");
   await expect.poll(async () => Math.round((await side.boundingBox())!.width)).toBeLessThan(90);
-  // Dashboards is folded away, so its parent Insights carries the pill.
+  // Dashboards is a report, so Reports carries the pill.
   const pill = side.locator(".nav-glide");
-  const insights = side.getByRole("link", { name: "Insights", exact: true });
+  const reports = side.getByRole("link", { name: /^Reports/ });
   const gap = async (a: typeof pill, b: typeof pill) => Math.round((await a.boundingBox())!.y - (await b.boundingBox())!.y);
-  await expect.poll(() => gap(pill, insights)).toBe(0);
+  await expect.poll(() => gap(pill, reports)).toBe(0);
   // The pill still slides when folded.
-  await side.getByRole("link", { name: "Accounts" }).click();
+  await side.getByRole("link", { name: /^Customers/ }).click();
   await expect(page).toHaveURL(/\/accounts$/);
-  await expect.poll(() => gap(pill, side.getByRole("link", { name: "Accounts" }))).toBe(0);
+  await expect.poll(() => gap(pill, side.getByRole("link", { name: /^Customers/ }))).toBe(0);
   // Remembered on the next load.
   await page.reload();
   await expect(app).toHaveAttribute("data-side", "mini");

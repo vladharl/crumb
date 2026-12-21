@@ -8,7 +8,7 @@ import { SortFilter, type SortFilterGroup } from "../inbox/SortFilter";
 import { useToast } from "@/components/toast";
 import { NOT_SET } from "@/lib/account-filters";
 import {
-  parseScope, scopeQuery, insightsHref, rangeLabel, RANGE_OPTIONS, TIERS, TYPES, sourceLabel, SECTIONS, type Scope, type ScopePatch,
+  parseScope, scopeQuery, insightsHref, rangeLabel, RANGE_OPTIONS, TIERS, TYPES, sourceLabel, type Scope, type ScopePatch,
 } from "@/lib/insights/scope";
 import { resolveRange } from "@/lib/areas-range";
 import { saveInsightView, deleteInsightView } from "./actions";
@@ -171,12 +171,7 @@ export function Toolbar({ query, options, views, canManage, isAdmin, arrHidden =
           <button type="submit" className="btn sm primary" disabled={!from && !to}>Apply</button>
         </form>
       )}
-      <nav className={`seg ${s.sections}`} aria-label="Insights sections">
-        {SECTIONS.filter(x => !(arrHidden && x.key === "revenue")).map(x => (
-          <Link key={x.key} href={insightsHref(scope, { section: x.key })} scroll={false} prefetch={false}
-            aria-current={scope.section === x.key ? "page" : undefined}>{x.label}</Link>
-        ))}
-      </nav>
+      {/* Which report: the Reports picker above the page (components/RoomNav). */}
     </div>
   );
 }

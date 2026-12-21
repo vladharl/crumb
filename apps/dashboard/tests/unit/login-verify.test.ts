@@ -77,7 +77,7 @@ describe("magic-link sign-in", () => {
   });
 
   it("POST drops a foreign next and refuses a cross-site or sibling-subdomain form", async () => {
-    expect((await post({ token: "tok", next: "//evil.example/x" })).headers.get("location")).toBe(`${APP}/inbox`);
+    expect((await post({ token: "tok", next: "//evil.example/x" })).headers.get("location")).toBe(`${APP}/home`);
 
     h.claimed = false;
     for (const site of ["cross-site", "same-site"]) {

@@ -61,15 +61,16 @@ test.describe("a brand-new workspace", () => {
     psql(`DELETE FROM workspaces WHERE slug = '${SLUG}'`);
   });
 
-  test("its empty inbox leads with the setup checklist; accounts point to the widget", async ({ page }) => {
+  test("Home leads with the setup checklist; the empty inbox and accounts point to the widget", async ({ page }) => {
     await page.goto(mintMagicLink(EMAIL));
     await page.getByRole("button", { name: "Continue to Crumb" }).click();
-    await expect(page).toHaveURL(/\/inbox$/);
+    await expect(page).toHaveURL(/\/home$/);
 
     const checklist = page.locator(".card").filter({ has: page.getByRole("heading", { name: "Setup", exact: true }) });
     const install = checklist.getByRole("link", { name: /Install the widget/ });
     await expect(install).toHaveAttribute("href", "/settings/install");
     await expect(install).toContainText("Set up");
+    await page.goto("/inbox");
     await expect(page.getByText(/Nothing.s landed yet/)).toBeVisible();
 
     await page.goto("/accounts");
