@@ -85,11 +85,11 @@ export function FixPanel({ itemShortId, fix, merged }: { itemShortId: string; fi
 function Diff({ diff, lines }: { diff: string; lines: number }) {
   return (
     <details>
-      <summary className="text-xs" style={{ cursor: "pointer", color: "var(--ink)" }}>{lines} changed lines</summary>
+      <summary className="text-xs" style={{ cursor: "pointer", color: "var(--ink)" }}>See the change ({lines} lines)</summary>
       <pre className="code" style={{ margin: "8px 0 0", overflowX: "auto", whiteSpace: "pre", fontSize: 11 }}>
-        {diff.split("\n").filter((l) => !/^(diff --git|---|\+\+\+) /.test(l) || l.startsWith("+++ ")).map((l, i) => (
-          <div key={i} style={l.startsWith("+++ ") ? { color: "var(--mute)" } : l.startsWith("+") ? { background: "color-mix(in srgb, #2da44e 18%, transparent)" } : l.startsWith("-") ? { background: "color-mix(in srgb, #cf222e 16%, transparent)" } : l.startsWith("@@") ? { color: "var(--mute)" } : undefined}>
-            {l.startsWith("+++ b/") ? l.slice(6) : l || " "}
+        {diff.split("\n").filter((l) => !/^(diff --git|---) /.test(l)).map((l, i) => (
+          <div key={i} style={l.startsWith("+++ ") || l.startsWith("@@") ? { opacity: 0.65 } : l.startsWith("+") ? { background: "color-mix(in srgb, #2da44e 18%, transparent)" } : l.startsWith("-") ? { background: "color-mix(in srgb, #cf222e 16%, transparent)" } : undefined}>
+            {l.startsWith("+++ b/") ? l.slice(6) : l.startsWith("@@") ? "…" : l || " "}
           </div>
         ))}
       </pre>

@@ -51,7 +51,7 @@ export async function startFix(ws: Workspace, user: WorkspaceUser, itemShortId: 
     if (!(await hasFixWorkflow(ws.githubAppInstallId!, repo))) return { ok: false, error: "no_fix_workflow" };
   } catch (err) {
     log.error("fix workflow check failed", { scope: "crumb/fix", err });
-    return { ok: false, error: "provider_fetch_failed" };
+    return { ok: false, error: "fix_github" };
   }
   await expire(item.id);
 

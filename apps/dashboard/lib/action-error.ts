@@ -47,6 +47,7 @@ export function errorMessage(code: string | undefined | null): string {
     case "no_fix_repo":           return "Pick a default GitHub repository first.";
     case "no_fix_workflow":       return "The repository doesn't have the Crumb fix workflow yet.";
     case "fix_running":           return "A fix for this request is already running.";
+    case "fix_github":            return "GitHub didn't answer. Try again in a moment.";
     case "provider_fetch_failed": return "The tracker didn't answer. Try again in a moment.";
     case "rate_limited":          return "Too many attempts at once. Wait a moment and try again.";
     // Cloud only (the cap is a plan's). "Check", not "raise": Growth, the top

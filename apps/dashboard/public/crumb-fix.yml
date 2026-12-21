@@ -18,6 +18,10 @@ on:
 
 permissions: {}
 
+defaults:
+  run:
+    shell: bash
+
 concurrency:
   group: crumb-fix-${{ github.event.issue.number }}
 
