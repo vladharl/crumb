@@ -17,6 +17,8 @@ export type CaptureSource =
   | "intercom"
   | "freshdesk"
   | "freshchat"
+  | "pendo"
+  | "qualtrics"
   | "github"
   | "discord";
 

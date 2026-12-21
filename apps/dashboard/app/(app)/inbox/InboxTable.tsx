@@ -2067,6 +2067,8 @@ const SOURCE_LABEL: Record<string, string> = {
   intercom: "Intercom",
   freshdesk: "Freshdesk",
   freshchat: "Freshchat",
+  pendo: "Pendo",
+  qualtrics: "Qualtrics",
   portal: "Portal",
   github: "GitHub",
   discord: "Discord",

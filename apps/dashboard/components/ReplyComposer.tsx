@@ -38,7 +38,7 @@ function humanBytes(b: number): string {
 // Where an item came in, for the thread's "via Zendesk" and the no-email copy.
 const SOURCE_LABELS: Record<string, string> = {
   widget: "the widget", email: "email", slack: "Slack", extension: "the browser extension",
-  gong: "Gong", zendesk: "Zendesk", intercom: "Intercom", freshdesk: "Freshdesk", freshchat: "Freshchat",
+  gong: "Gong", zendesk: "Zendesk", intercom: "Intercom", freshdesk: "Freshdesk", freshchat: "Freshchat", pendo: "Pendo", qualtrics: "Qualtrics",
   mcp: "an AI assistant (MCP)", import: "an import from another tool", salesforce: "Salesforce",
   portal: "the ideas portal", github: "GitHub", discord: "Discord",
 };

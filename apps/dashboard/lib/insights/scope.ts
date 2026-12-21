@@ -39,6 +39,8 @@ export const SOURCE_LABELS: Record<string, string> = {
   gong: "Gong",
   freshdesk: "Freshdesk",
   freshchat: "Freshchat",
+  pendo: "Pendo",
+  qualtrics: "Qualtrics",
   portal: "Ideas portal",
   github: "GitHub",
   discord: "Discord",
