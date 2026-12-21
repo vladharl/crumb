@@ -3,6 +3,7 @@ import { isCloud } from "@/lib/tier";
 import { log } from "@/lib/log";
 import { aistackChat, aistackConfigured, AISTACK_MODEL, NO_EM_DASH_RULE } from "@/lib/ai/aistack";
 import { parseJsonLine } from "@/lib/ai/run";
+import { newGuard } from "@/lib/ai/guard";
 
 // Slack Phase-0 request sizing. One model call: restate the request, T-shirt
 // size it (S/M/L/XL) against the connected repo's shape, and rate confidence.
@@ -55,20 +56,22 @@ export async function sizeRequest(input: SizeRequestInput): Promise<SizeRequestR
   const readme = input.repoContext?.readme ? input.repoContext.readme.slice(0, README_MAX) : null;
   const tree = input.repoContext?.topLevelTree ? input.repoContext.topLevelTree.slice(0, TREE_MAX) : null;
   const hasRepo = !!(readme || tree);
+  const g = newGuard();
 
   const repoBlock = hasRepo
     ? [
         `Connected repository: ${input.repoContext?.repo ?? "unknown"}`,
-        readme ? `Project README (truncated):\n"""\n${readme}\n"""` : "",
-        tree ? `Repo top-level paths: ${tree}` : "",
+        readme ? `Project README (truncated):\n${g.data(readme)}` : "",
+        tree ? `Repo top-level paths: ${g.data(tree)}` : "",
       ].filter(Boolean).join("\n")
     : "(no repository connected: size from the request description alone)";
 
   const similarBlock = input.similar.length
-    ? input.similar.slice(0, SIMILAR_MAX).map(s => `- [${s.status}] ${s.title}`).join("\n")
+    ? input.similar.slice(0, SIMILAR_MAX).map(s => `- [${s.status}] ${g.data(s.title, 200)}`).join("\n")
     : "(no similar existing requests found)";
 
   const prompt = `You size incoming product requests for the engineering team that owns the product below. Estimate the engineering effort as a T-shirt size, grounded in what the repository implies the product is.
+${g.rule}
 
 ${repoBlock}
 
@@ -76,9 +79,7 @@ Similar existing requests (for whether this is an extension of a known area or n
 ${similarBlock}
 
 Request to size:
-"""
-${request}
-"""
+${g.data(request)}
 
 Respond with a single line of JSON only, no prose and no code fences. Schema:
 {"restatement":"<neutral one-line restatement of the request, ≤120 chars>","size":"S"|"M"|"L"|"XL","rationale":"<1-2 sentences on why this size>","confidence":"low"|"medium"|"high"}
@@ -89,7 +90,7 @@ Rules:
 - If no repository is connected, size from the request text alone and set confidence to "low".
 - ${NO_EM_DASH_RULE}`;
 
-  const text = await aistackChat(prompt, { maxTokens: 700, temperature: 0.2, scope: "crumb/ai/size" });
+  const text = await aistackChat(prompt, { maxTokens: 700, temperature: 0.2, scope: "crumb/ai/size", guard: g });
   if (!text) return null;
 
   const parsed = parseJsonLine<{
