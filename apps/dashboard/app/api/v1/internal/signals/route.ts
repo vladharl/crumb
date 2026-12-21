@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { timingSafeEqual } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { db, workspaces, signalSources } from "@crumb/db";
 import { integrationsAllowed } from "@/lib/entitlements";
 import { sourceDue, syncSignalSource } from "@/lib/signals/sync";
@@ -45,17 +45,28 @@ export async function POST(req: Request) {
     results.push({ workspace: ws.slug, kind: src.kind, source: src.name, ...r });
   }
   // Crumb AI (Cloud): embed, place, read and find topics, within a shared
-  // 4-minute budget so runs 5 minutes apart never overlap.
+  // 4-minute budget so runs 5 minutes apart never overlap. The workspace whose
+  // signals have waited longest goes first, and each gets a fair share of what
+  // is left, so one big backlog can't starve the rest.
   const deadline = Date.now() + 4 * 60_000;
-  const due = await db.select().from(workspaces).where(sql`EXISTS (
-    SELECT 1 FROM signals s WHERE s.workspace_id = ${workspaces.id} AND (s.embedded_at IS NULL OR s.read_at IS NULL OR s.topic_id IS NULL)
-      AND s.created_at >= now() - interval '60 days')`);
+  const order = await db.execute<{ id: string }>(sql`
+    SELECT w.id FROM workspaces w
+    CROSS JOIN LATERAL (
+      SELECT least(
+        (SELECT min(s.created_at) FROM signals s WHERE s.workspace_id = w.id AND s.embedded_at IS NULL),
+        (SELECT min(s.created_at) FROM signals s WHERE s.workspace_id = w.id AND s.read_at IS NULL AND s.embedded_at IS NOT NULL)) AS waiting) q
+    WHERE q.waiting IS NOT NULL OR EXISTS (
+      SELECT 1 FROM signals s WHERE s.workspace_id = w.id AND s.topic_id IS NULL AND s.created_at >= now() - interval '60 days')
+    ORDER BY q.waiting ASC NULLS LAST`);
+  const byId = new Map((order.length ? await db.select().from(workspaces).where(inArray(workspaces.id, order.map(o => o.id))) : []).map(w => [w.id, w]));
+  const due = order.map(o => byId.get(o.id)).filter((w): w is NonNullable<typeof w> => !!w && signalsAiReady(w));
   const ai: Array<Record<string, unknown>> = [];
-  for (const ws of due) {
+  for (let i = 0; i < due.length; i++) {
+    const ws = due[i]!;
     const left = deadline - Date.now();
     if (left < 10_000) break;
-    if (!signalsAiReady(ws)) continue;
-    const r = await processWorkspace(ws, Math.min(left, 90_000)).catch(err => {
+    const share = Math.max(15_000, Math.floor(left / (due.length - i)));
+    const r = await processWorkspace(ws, Math.min(share, 90_000)).catch(err => {
       log.error("signals processing failed", { scope: "crumb/signals", workspaceId: ws.id, err: String(err) });
       return null;
     });

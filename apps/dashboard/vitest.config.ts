@@ -21,7 +21,8 @@ export default defineConfig({
     ],
   },
   test: {
-    include: ["tests/unit/**/*.test.ts"],
+    // tests/load runs only when asked (pnpm test:load): it writes many rows.
+    include: ["tests/unit/**/*.test.ts", ...(process.env.CRUMB_LOAD_TEST === "1" ? ["tests/load/**/*.test.ts"] : [])],
     environment: "node",
     globals: false,
   },

@@ -15,6 +15,7 @@
     "start": "next start",
     "lint": "next lint",
     "test": "vitest run",
+    "test:load": "CRUMB_LOAD_TEST=1 vitest run tests/load",
     "test:e2e": "playwright test",
     "test:e2e:ai": "playwright test -c playwright.ai.config.ts",
     "test:e2e:hosted": "playwright test -c playwright.hosted.config.ts"

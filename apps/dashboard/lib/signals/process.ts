@@ -66,17 +66,20 @@ export async function processWorkspace(ws: Workspace, budgetMs = 60_000): Promis
       const batch = todo.slice(0, granted);
       const vecs = await embedBatch(batch.map(r => [r.title, r.body].filter(Boolean).join("\n").slice(0, 2000)));
       if (vecs.every(v => !v)) { res.skipped = "embed_failed"; break; }
+      // One statement per batch: the vectors, and the topic each lands in.
+      const rows: Array<{ id: string; e: string; t: string | null; sc: number | null }> = [];
       for (let i = 0; i < batch.length; i++) {
         const v = vecs[i];
         if (!v) continue;
         const hit = nearest(v, topics, PLACE_MIN());
-        await db.update(signals).set({ embedding: v, embeddedAt: new Date() }).where(eq(signals.id, batch[i]!.id));
-        // A teammate's placement stays.
-        if (hit) await db.update(signals).set({ topicId: hit.id, topicScore: hit.score, topicSource: "ai" })
-          .where(and(eq(signals.id, batch[i]!.id), sql`${signals.topicSource} IS DISTINCT FROM 'human'`));
+        rows.push({ id: batch[i]!.id, e: `[${v.join(",")}]`, t: hit?.id ?? null, sc: hit?.score ?? null });
         if (hit) res.placed++;
         res.embedded++;
       }
+      await saveEmbeddings(rows);
+      // A text the model could not embed waits for the next run, so this one
+      // doesn't spend the allowance on it again and again.
+      if (rows.length < batch.length) { res.skipped = "embed_partial"; break; }
     }
 
     // 3. Find new topics, at most hourly, before the read so it can name them.
@@ -98,23 +101,47 @@ export async function processWorkspace(ws: Workspace, budgetMs = 60_000): Promis
       const out = await readSignals(batch.map(r => ({ id: r.id, text: [r.title, r.body].filter(Boolean).join(". "), lang: r.lang })), names);
       if (!out) { res.skipped = "read_failed"; break; }
       const got = new Map(out.map(o => [o.id, o]));
-      for (const r of batch) {
+      await saveReads(batch.map(r => {
         const o = got.get(r.id);
-        await db.update(signals).set({
-          readAt: new Date(),
-          ...(o ? {
-            sentiment: o.sentiment,
-            aspects: o.aspects.map(a => ({ t: byName.get(a.topic)!, s: a.sentiment })).filter(a => a.t),
-            gist: r.lang && r.lang !== "en" ? o.gist : null,
-          } : {}),
-        }).where(eq(signals.id, r.id));
-        res.read++;
-      }
+        return o ? {
+          id: r.id, sentiment: o.sentiment,
+          aspects: o.aspects.map(a => ({ t: byName.get(a.topic)!, s: a.sentiment })).filter(a => a.t),
+          gist: r.lang && r.lang !== "en" ? o.gist : null,
+        } : { id: r.id, sentiment: null, aspects: null, gist: null, missed: true };
+      }));
+      res.read += batch.length;
     }
 
     log.info("signals processed", { scope: "crumb/signals", workspaceId: ws.id, model: EMBEDDINGS_MODEL, ...res });
     return res;
   });
+}
+
+// Writes a batch of embeddings, and the topic each landed in. A teammate's
+// placement stays.
+async function saveEmbeddings(rows: Array<{ id: string; e: string; t: string | null; sc: number | null }>) {
+  if (!rows.length) return;
+  await db.execute(sql`
+    UPDATE signals s SET embedding = v.e::vector, embedded_at = now(),
+      topic_id    = CASE WHEN v.t IS NOT NULL AND s.topic_source IS DISTINCT FROM 'human' THEN v.t ELSE s.topic_id END,
+      topic_score = CASE WHEN v.t IS NOT NULL AND s.topic_source IS DISTINCT FROM 'human' THEN v.sc ELSE s.topic_score END,
+      topic_source = CASE WHEN v.t IS NOT NULL AND s.topic_source IS DISTINCT FROM 'human' THEN 'ai' ELSE s.topic_source END
+    FROM jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) AS v(id uuid, e text, t uuid, sc float8)
+    WHERE s.id = v.id`);
+}
+
+// Writes a batch of reads. A signal the model skipped is marked read with no
+// sentiment. A sentiment a teammate set stays.
+async function saveReads(rows: Array<{ id: string; sentiment: number | null; aspects: Array<{ t: string; s: number }> | null; gist: string | null; missed?: boolean }>) {
+  if (!rows.length) return;
+  await db.execute(sql`
+    UPDATE signals s SET read_at = now(),
+      sentiment = CASE WHEN v.missed OR s.sentiment_source = 'human' THEN s.sentiment ELSE v.sentiment END,
+      aspects   = CASE WHEN v.missed THEN s.aspects ELSE v.aspects END,
+      gist      = CASE WHEN v.missed THEN s.gist ELSE v.gist END
+    FROM jsonb_to_recordset(${JSON.stringify(rows.map(r => ({ ...r, missed: !!r.missed })))}::jsonb)
+      AS v(id uuid, sentiment float8, aspects jsonb, gist text, missed boolean)
+    WHERE s.id = v.id`);
 }
 
 async function discoverTopics(ws: Workspace, topics: Array<TopicVec & { name: string; parentId: string | null; n: number }>): Promise<string[]> {

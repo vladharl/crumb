@@ -169,4 +169,21 @@ describe("topic pipeline", () => {
     const topics = await db.select().from(signalTopics).where(eq(signalTopics.workspaceId, ws.id));
     expect(topics.map(t => `${t.name}:${t.status}`).sort()).toEqual(["Crashes:retired", "Dark mode:active"]);
   });
+
+  it("writes in batches and keeps what a teammate set before the AI got there", async () => {
+    const ws = await workspace();
+    const [mine] = await db.insert(signalTopics).values({ workspaceId: ws.id, name: "Mine" }).returning();
+    await db.insert(signals).values(Array.from({ length: 70 }, (_, i) => ({
+      workspaceId: ws.id, kind: "api", externalId: `b${i}`, body: i % 2 ? "the app crashes on launch" : "battery drains fast",
+      occurredAt: new Date(), ...(i === 0 ? { topicId: mine!.id, topicSource: "human", sentiment: 0.5, sentimentSource: "human" } : {}),
+    })));
+    const r = await processWorkspace(ws);
+    expect(r.embedded).toBe(70);
+    expect(r.read).toBe(70);
+    const rows = await db.select().from(signals).where(eq(signals.workspaceId, ws.id));
+    expect(rows.every(x => x.embeddedAt && x.readAt && x.embedding?.length === 1024)).toBe(true);
+    const first = rows.find(x => x.externalId === "b0")!;
+    expect(first).toMatchObject({ topicId: mine!.id, topicSource: "human", sentiment: 0.5 });
+    expect(rows.find(x => x.externalId === "b2")!.sentiment).toBeCloseTo(-0.7, 5);
+  });
 });

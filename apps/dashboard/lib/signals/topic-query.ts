@@ -27,9 +27,9 @@ export async function topicTable(ws: string, s: SignalScope): Promise<{ rows: To
   const prev = scopeWhere(ws, s, { skip: ["topic"], window: { from: s.days * 2, to: s.days } });
   const raw = await db.execute<Raw>(sql`
     WITH c AS (
-      SELECT s.topic_id, count(*)::int AS n, avg(${SENT(sql`s.topic_id`)})::float AS sent,
-             count(*) FILTER (WHERE ${SENT(sql`s.topic_id`)} < -0.25)::int AS neg
-      FROM signals s WHERE ${cur} AND s.topic_id IS NOT NULL GROUP BY 1),
+      -- Each row's sentiment is worked out once (it reads the aspects JSON).
+      SELECT x.topic_id, count(*)::int AS n, avg(x.v)::float AS sent, count(*) FILTER (WHERE x.v < -0.25)::int AS neg
+      FROM (SELECT s.topic_id, ${SENT(sql`s.topic_id`)} AS v FROM signals s WHERE ${cur} AND s.topic_id IS NOT NULL) x GROUP BY 1),
     p AS (SELECT s.topic_id, count(*)::int AS n FROM signals s WHERE ${prev} AND s.topic_id IS NOT NULL GROUP BY 1)
     SELECT t.id, t.parent_id, t.name, t.description, t.status, t.origin,
            coalesce(c.n, 0) AS cur, coalesce(p.n, 0) AS prev, c.sent, coalesce(c.neg, 0) AS neg
