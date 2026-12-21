@@ -1,7 +1,7 @@
 import { loadPhiPanel } from "@/lib/privacy/phi-panel";
 import { notFound } from "next/navigation";
 import { sentLater } from "@/lib/sent-later";
-import { db, items, itemRecords, accounts, accountUsers, workspaceUsers, replies, statusEvents, attachments, initiatives, initiativeSuggestions, dedupeSuggestions, replaySummaries, customerNotifications, productAreas, queues, type ItemContext, type TrackerConfig } from "@crumb/db";
+import { db, conversations, conversationMessages, items, itemRecords, accounts, accountUsers, workspaceUsers, replies, statusEvents, attachments, initiatives, initiativeSuggestions, dedupeSuggestions, replaySummaries, customerNotifications, productAreas, queues, type ItemContext, type TrackerConfig } from "@crumb/db";
 import { and, asc, desc, eq, inArray, isNotNull, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { getActiveSession } from "@/lib/server";
@@ -417,6 +417,38 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
     at: n.sentAt.toISOString(),
   }));
 
+  // An assistant line whose model-written words failed the check: what the
+  // model wrote and why it was held back (lib/line/turn.ts).
+  const replacedNote = (meta: unknown): string | null => {
+    const m = meta as { check?: { ok?: boolean; problems?: string[] }; modelReply?: string } | null;
+    if (!m?.check || m.check.ok !== false || !m.modelReply) return null;
+    return `Held back: "${m.modelReply}" (${(m.check.problems ?? []).join("; ") || "failed the check"})`;
+  };
+
+  // Crumb Line chats that ended in this request: a log for the Trail tab, so
+  // a teammate can read what the customer and the assistant said.
+  const chatRows = await db
+    .select({ id: conversations.id, channel: conversations.channel, status: conversations.status, handoffReason: conversations.handoffReason, safety: conversations.safety, createdAt: conversations.createdAt })
+    .from(conversations)
+    .where(eq(conversations.itemId, head.id))
+    .orderBy(asc(conversations.createdAt))
+    .limit(5);
+  const chatLines = chatRows.length
+    ? await db
+        .select({ conversationId: conversationMessages.conversationId, role: conversationMessages.role, body: conversationMessages.body, meta: conversationMessages.meta, at: conversationMessages.createdAt })
+        .from(conversationMessages)
+        .where(inArray(conversationMessages.conversationId, chatRows.map(c => c.id)))
+        .orderBy(asc(conversationMessages.createdAt))
+    : [];
+  const chats = chatRows.map(c => ({
+    id: c.id,
+    channel: c.channel,
+    handedOff: c.status === "human",
+    handoffReason: c.safety ? "safety" : c.handoffReason,
+    at: c.createdAt.toISOString(),
+    lines: chatLines.filter(l => l.conversationId === c.id).map(l => ({ role: l.role, body: l.body, at: l.at.toISOString(), replaced: replacedNote(l.meta) })),
+  }));
+
   // Linked replay session (one item ↔ at most one session). The card
   // disappears if there's nothing recorded for this item — including the
   // common case where session record is disabled for the workspace.
@@ -517,6 +549,7 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
     messages,
     events,
     notices,
+    chats,
     teammates: wsAuthor, // for @-mention autocomplete + highlight (internal notes)
     decisionLog: decisionLogOn(workspace.workflow),
     impact,
