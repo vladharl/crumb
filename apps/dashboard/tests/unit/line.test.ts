@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildAgentPrompt, parseDecision, type TurnInput } from "@/lib/line/protocol";
+import { buildAgentPrompt, guessLang, parseDecision, type TurnInput } from "@/lib/line/protocol";
 import { safetyCheck } from "@/lib/line/safety";
 import { extractContact, isPlaceholderEmail, normalizePhone, phonePlaceholderEmail, visitorPlaceholderEmail, whoLabel } from "@/lib/line/contacts-parse";
 import { DEFAULT_ACCOUNT, DEFAULT_GREETING, readLine, toStored } from "@/lib/line/config";
@@ -163,5 +163,24 @@ describe("Crumb Line: lessons from the qwen3.5:9b check", () => {
     expect(safetyCheck("el chofer me siguió hasta mi casa")).toBe("violence");
     expect(safetyCheck("please follow up with me about the invoice")).toBeNull();
     expect(safetyCheck("I'm following the steps in the guide")).toBeNull();
+  });
+});
+
+describe("Crumb Line: second 9B check", () => {
+  const roadmap = [{ id: "11111111-1111-4111-8111-111111111111", name: "Alerts", lane: "now" as const }];
+  it("file with a listed roadmap id becomes a match, unknown ids stay file", () => {
+    expect(parseDecision(`{"action":"file","reply":"Filed.","roadmapId":"${roadmap[0]!.id}"}`, { roadmap, asksSoFar: 0, maxAsks: 2, filed: null })?.action).toBe("match");
+    expect(parseDecision('{"action":"file","reply":"Filed.","roadmapId":"nope"}', { roadmap, asksSoFar: 0, maxAsks: 2, filed: null })?.action).toBe("file");
+  });
+  it("an answer with handoffReason asked stays an answer", () => {
+    expect(parseDecision('{"action":"answer","reply":"Still in progress.","handoffReason":"asked"}', { roadmap, asksSoFar: 0, maxAsks: 2, filed: null })?.action).toBe("answer");
+  });
+  it("guesses the customer's language for the prompt", () => {
+    expect(guessLang("necesito avisos en tiempo real cuando un chofer cancela")).toBe("es");
+    expect(guessLang("ola o aplicativo nao mostra o mapa quando to sem sinal na fazenda")).toBe("pt");
+    expect(guessLang("the app is broken when I end a trip")).toBeNull();
+    expect(guessLang("hola")).toBeNull();
+    const p = buildAgentPrompt({ workspaceName: "X", roadmap, own: [], asksSoFar: 0, maxAsks: 2, filed: null, history: [{ role: "customer", body: "necesito avisos en tiempo real cuando un chofer cancela" }] });
+    expect(p).toContain('Write "reply" in Spanish');
   });
 });

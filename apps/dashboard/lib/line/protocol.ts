@@ -41,7 +41,8 @@ const ACTIONS = new Set<AgentAction>(["ask", "file", "match", "answer", "handoff
 const TYPES = new Set(["bug", "idea", "question"]);
 const REASONS = new Set<HandoffReason>(["asked", "angry", "cancel", "unclear", "safety", "limit", "billing"]);
 // Reasons that hand off even when the model picked another action.
-const STRONG_REASONS = new Set<HandoffReason>(["asked", "angry", "cancel", "billing", "safety"]);
+// ("asked" is not one: the 9B model sets it on plain answers.)
+const STRONG_REASONS = new Set<HandoffReason>(["cancel", "billing", "safety"]);
 const LANE_WORDS: Record<RoadmapRef["lane"], string> = {
   now: "being built now", next: "planned next", later: "planned for later", shipped: "already shipped",
 };
@@ -87,7 +88,7 @@ ${i.filed ? `Already filed in this conversation: "${oneLine(i.filed.title, 120)}
 Conversation so far, oldest first:
 ${history}
 
-Answer with one line of JSON only, no prose and no code fences:
+${langLine(i.history)}Answer with one line of JSON only, no prose and no code fences:
 {"action":"ask|file|match|answer|handoff","reply":"<what you say to the customer>","title":"<file/match: short title for the team, in English>","body":"<file/match: the customer's point in English, 1 to 4 sentences, their details kept>","type":"bug|idea|question","roadmapId":"<match only: an id from the roadmap list>","handoffReason":"asked|angry|cancel|unclear|safety|billing","lang":"<ISO 639-1 code of the customer's language>","safety":false}`;
 }
 
@@ -114,6 +115,11 @@ export function parseDecision(text: string | null | undefined, i: Pick<TurnInput
     const id = typeof o.roadmapId === "string" ? o.roadmapId.trim() : "";
     if (i.roadmap.some(r => r.id === id)) d.roadmapId = id;
     else action = d.action = "file"; // an id it wasn't shown: file instead
+  }
+  // "file" with an id from the roadmap list is a match the model mislabeled.
+  if (action === "file" && typeof o.roadmapId === "string" && i.roadmap.some(r => r.id === (o.roadmapId as string).trim())) {
+    action = d.action = "match";
+    d.roadmapId = (o.roadmapId as string).trim();
   }
   if (action === "ask" && i.asksSoFar >= i.maxAsks) action = d.action = "file";
   if ((action === "file" || action === "match") && i.filed) {
@@ -151,4 +157,33 @@ function cleanReply(v: unknown): string {
 
 function oneLine(s: string, max: number): string {
   return s.replace(/\s+/g, " ").trim().slice(0, max);
+}
+
+// The customer's language, guessed from common words in their last message,
+// for the line that tells a small model, right before the JSON, which
+// language to write in. English (or unsure) adds nothing.
+const LANG_WORDS: Record<"es" | "pt" | "fr", { name: string; re: RegExp }> = {
+  es: { name: "Spanish", re: /\b(el|la|los|las|que|de|en|y|no|me|mi|un|una|por|para|con|cuando|pero|necesito|quiero|hola|gracias|ahora|ningún|está)\b/gi },
+  pt: { name: "Portuguese", re: /\b(o|a|os|as|que|de|em|e|não|nao|me|meu|um|uma|por|para|com|quando|mas|preciso|quero|olá|ola|obrigad[oa]|agora|você|voce|aí|ai|tô|to)\b/gi },
+  fr: { name: "French", re: /\b(le|la|les|que|de|en|et|ne|pas|je|mon|un|une|pour|avec|quand|mais|besoin|veux|bonjour|merci|maintenant|est)\b/gi },
+};
+const EN_WORDS = /\b(the|and|is|are|my|i|you|it|to|of|in|on|for|with|when|but|need|want|can|not|this|that)\b/gi;
+
+export function guessLang(text: string): "es" | "pt" | "fr" | null {
+  const words = text.split(/\s+/).filter(Boolean).length;
+  if (words < 3) return null;
+  const en = text.match(EN_WORDS)?.length ?? 0;
+  let best: "es" | "pt" | "fr" | null = null;
+  let top = 0;
+  for (const [k, v] of Object.entries(LANG_WORDS) as Array<["es" | "pt" | "fr", { re: RegExp }]>) {
+    const n = text.match(v.re)?.length ?? 0;
+    if (n > top) { top = n; best = k; }
+  }
+  return best && top >= 2 && top > en ? best : null;
+}
+
+function langLine(history: TurnInput["history"]): string {
+  const last = [...history].reverse().find(m => m.role === "customer");
+  const l = last ? guessLang(last.body) : null;
+  return l ? `The customer writes in ${LANG_WORDS[l].name}. Write "reply" in ${LANG_WORDS[l].name}, not English.\n\n` : "";
 }
