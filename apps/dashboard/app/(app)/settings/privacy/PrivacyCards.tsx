@@ -177,7 +177,7 @@ const DAY_PRESETS = [
 const daysLabel = (d: number) => DAY_PRESETS.find(p => p.value === String(d))?.label ?? `${d} days`;
 
 function countsText(c: Record<string, number>): string {
-  const parts = Object.entries(c).filter(([, n]) => n > 0).map(([k, n]) => `${n} ${k === "feedback" ? "requests" : k === "usageEvents" ? "usage events" : k}`);
+  const parts = Object.entries(c).filter(([, n]) => n > 0).map(([k, n]) => `${n} ${k === "feedback" ? "requests" : k === "usageEvents" ? "usage events" : k === "outcomes" ? "churn and conversion records" : k}`);
   return parts.length ? parts.join(", ") : "nothing found";
 }
 
@@ -251,7 +251,7 @@ export function RetentionCard({ rules, log, isAdmin }: { rules: Rule[]; log: Log
 }
 
 // ─── Data requests ─────────────────────────────────────────
-type Summary = { email: string; found: boolean; people: number; requests: number; messages: number; files: number; captures: number; replays: number; usageEvents: number; follows: number };
+type Summary = { email: string; found: boolean; people: number; requests: number; messages: number; files: number; captures: number; replays: number; usageEvents: number; follows: number; signals: number; outcomes: number };
 
 export function SubjectCard({ isAdmin, backupDays }: { isAdmin: boolean; backupDays: number | null }) {
   const [email, setEmail] = useState("");
@@ -297,6 +297,7 @@ export function SubjectCard({ isAdmin, backupDays }: { isAdmin: boolean; backupD
   const rows: Array<[string, number]> = found ? [
     ["Requests", found.requests], ["Messages", found.messages], ["Files", found.files], ["Captured emails and records", found.captures],
     ["Session replays", found.replays], ["Usage events", found.usageEvents], ["Follows", found.follows],
+    ["Signals", found.signals], ["Churn and conversion records", found.outcomes],
   ] : [];
 
   return (

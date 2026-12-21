@@ -1,0 +1,33 @@
+name: sdks
+
+# The mobile SDKs: Kotlin core tests + the Android library build, the Swift
+# package tests (Linux, so UIKit and Network wiring is compiled out), and the
+# shared React Native core (covered by the dashboard unit suite).
+on:
+  pull_request:
+    paths: ["sdks/**", ".github/workflows/sdks.yml"]
+  push:
+    branches: [main]
+    paths: ["sdks/**", ".github/workflows/sdks.yml"]
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.14.3"
+      # ubuntu-latest has the Android SDK (ANDROID_HOME), so :crumb builds too.
+      - run: gradle -p sdks/android :crumb-core:test :crumb:assembleRelease --console=plain
+
+  swift:
+    runs-on: ubuntu-latest
+    container: swift:5.10
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test --package-path sdks/ios

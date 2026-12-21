@@ -44,6 +44,7 @@ export const SOURCE_LABEL: Record<string, string> = {
   x: "X",
   discourse: "Discourse",
   crumb: "Crumb requests",
+  reaction: "In-app reactions",
   api: "API upload",
 };
 

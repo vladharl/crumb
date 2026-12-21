@@ -2072,6 +2072,7 @@ const SOURCE_LABEL: Record<string, string> = {
   portal: "Portal",
   github: "GitHub",
   discord: "Discord",
+  servicenow: "ServiceNow",
 };
 const CONNECTOR_SOURCES = new Set(Object.keys(SOURCE_LABEL));
 

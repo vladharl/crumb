@@ -139,6 +139,7 @@ Buckets live in the app's memory (shared through Redis when `CRUMB_REDIS_URL` is
 | `POST /api/v1/items` | default | 600 / 10 |
 | `POST /api/v1/items/{shortId}` | default | 600 / 10 |
 | `POST /api/v1/items/{shortId}/close` | default | 600 / 10 |
+| `POST /api/v1/reactions` | default | 600 / 10 |
 | `POST /api/v1/uploads` | 20 / 0.33 | |
 | `GET`, `POST /api/v1/roadmap` | 120 / 2 | |
 | `GET /api/v1/changelog` | 120 / 2 | |
@@ -171,6 +172,7 @@ Endpoints:
 - [`GET /api/v1/items/{shortId}`](#get-apiv1itemsshortid): one request's thread
 - [`POST /api/v1/items/{shortId}`](#post-apiv1itemsshortid): reply on a request
 - [`POST /api/v1/items/{shortId}/close`](#post-apiv1itemsshortidclose): the customer closes their own request
+- [`POST /api/v1/reactions`](#post-apiv1reactions): a one-tap reaction from an app
 - [`POST /api/v1/uploads`](#post-apiv1uploads), [`GET /api/v1/uploads/{id}`](#get-apiv1uploadsid): attachments
 - [`GET`, `POST /api/v1/roadmap`](#get-apiv1roadmap): public roadmap and following
 - [`GET /api/v1/changelog`](#get-apiv1changelog): published changelog
@@ -302,6 +304,11 @@ Request:
 | `attachment_ids` | no | Up to 50 ids from [`POST /api/v1/uploads`](#post-apiv1uploads). Only files the same person uploaded and hasn't attached yet are linked; other ids are ignored. |
 | `context` | no | Where the customer was. Best effort: over-long text is cut, malformed fields are dropped, only `http(s)` URLs are kept, and secret-looking query values (`token`, `password`, `code`, `…key` and similar) are replaced with `[redacted]`. Shown to your team on the item. |
 | `session_token` | no | Cloud: the 32-hex replay session to link. The widget sends it. |
+| `client_ref` | no | Your own id for this submission, 8 to 64 of `A-Z a-z 0-9 _ -`. A second POST from the same customer with the same ref returns the first item with `200` and `"duplicate": true`. The mobile SDKs send one so a queued retry never makes a duplicate. |
+
+`context` can also carry `os` ("iOS 26.1") and `written_at` (ISO time the customer wrote it). Crumb shows "Written offline, sent 3 hours later" when `written_at` is more than 5 minutes before the item was created.
+
+`voice: true` files a voice note: put the audio's upload id in `attachment_ids` (audio files up to 10 MB: m4a, aac, mp3, ogg, webm, wav) and a placeholder `title` such as "Voice note". On Crumb Cloud with AI on, Crumb transcribes the audio into the first message and replaces the placeholder title. Workspaces with health information redaction on never send audio to a model. Error: `400 missing_audio`.
 
 Response `201`:
 
@@ -309,7 +316,25 @@ Response `201`:
 { "id": "c2d4…", "short_id": "FB-43", "status": "open", "created_at": "2026-01-04T10:00:00.000Z" }
 ```
 
-Errors: `400 invalid_json`, `invalid_type`, `missing_title`, `title_too_long`, `body_too_long`, `invalid_attachment_id`, `invalid_session_token`, `403 submitter_blocked` (your team marked this person's feedback as spam), the token errors, `429 rate_limited`.
+Errors: `400 invalid_json`, `invalid_type`, `missing_title`, `title_too_long`, `body_too_long`, `invalid_attachment_id`, `invalid_session_token`, `invalid_client_ref`, `403 submitter_blocked` (your team marked this person's feedback as spam), the token errors, `429 rate_limited`.
+
+### `POST /api/v1/reactions`
+
+A one-tap reaction from an app: thumbs up or down on a screen or feature. Same auth as `POST /api/v1/items`. It shows in Signals as an in-app reaction, with the customer's account.
+
+```json
+{ "target": "Checkout", "reaction": "down", "comment": "Too many steps", "client_ref": "4b1d…", "context": { "platform": "ios", "app_version": "4.2.1" } }
+```
+
+| Field | Required | Notes |
+| --- | --- | --- |
+| `target` | yes | The screen or feature, 1 to 80 characters. |
+| `reaction` | yes | `up` or `down`. |
+| `comment` | no | Up to 2,000 characters. Read by Crumb AI like other signals; a bare tap is not. |
+| `client_ref` | no | As on items: a resend with the same ref returns `200` and `"duplicate": true`. |
+| `context` | no | As on items. |
+
+Response `201`: `{ "id": "…" }`. Errors: `400 missing_target`, `target_too_long`, `invalid_reaction`, `comment_too_long`, `403 submitter_blocked`, the token errors, `429 rate_limited`.
 
 ### `GET /api/v1/items/{shortId}`
 
@@ -713,6 +738,8 @@ The same operations as the [MCP tools](#tools), as plain HTTP under `/api/v2`. A
 | POST | `/zendesk/feedback` | `zendesk_log_feedback` | write |
 | GET | `/outlook/requests` | `outlook_sender_requests` | read |
 | POST | `/outlook/feedback` | `outlook_log_feedback` | write |
+| GET | `/extension/requests` | `extension_customer_requests` | read |
+| POST | `/extension/feedback` | `extension_log_feedback` | write |
 
 GET arguments go in the query string (`q` is the search text). POST and PATCH take a JSON object with the tool's arguments, without `short_id`. Errors are `{"error": "<code>"}` with 400, 401, 403 (`forbidden`, also when the key lacks the scope), 404, 405 or 429. A missing argument is `{"error": "bad_request", "message": "status is required"}`. Each key gets 120 calls in a burst, then 2 a second.
 
@@ -1245,11 +1272,11 @@ Find, export or erase everything a workspace holds about one end user, by email 
 
 | Method | Path | Returns |
 |---|---|---|
-| `GET` | `/api/v1/privacy/subject?email=jo@acme.com` | Counts: `people`, `requests`, `messages`, `files`, `captures`, `replays`, `usageEvents`, `follows`, and `found` |
+| `GET` | `/api/v1/privacy/subject?email=jo@acme.com` | Counts: `people`, `requests`, `messages`, `files`, `captures`, `replays`, `usageEvents`, `follows`, `signals` (signals whose author is the email), `outcomes` (churn and conversion records), and `found` |
 | `GET` | `/api/v1/privacy/subject?email=jo@acme.com&export=1` | Every record as JSON (files and recordings listed by name and size) |
 | `DELETE` | `/api/v1/privacy/subject?email=jo@acme.com` | `{ "deleted": { …counts }, "backup_window_days": 30 }` |
 
-`DELETE` removes the person, the requests they filed (with messages, files and recordings), their messages elsewhere, captured emails and connector records from their address, session replays, usage events and follows. Their company account stays. The deletion log (Settings > Privacy and AI) records the counts and a SHA-256 of the email, never the email. Backups keep deleted rows until they roll off (`backup_window_days`, from `CRUMB_BACKUP_RETENTION_DAYS`).
+`DELETE` removes the person, the requests they filed (with messages, files and recordings), their messages elsewhere, captured emails and connector records from their address, session replays, usage events, follows, signals whose author is their email (signals mirrored from their requests go with the requests) and churn or conversion records uploaded for them. Their company account stays. The deletion log (Settings > Privacy and AI) records the counts and a SHA-256 of the email, never the email. Backups keep deleted rows until they roll off (`backup_window_days`, from `CRUMB_BACKUP_RETENTION_DAYS`).
 
 Errors: `401 unauthorized`, `403 admin_only`, `400 invalid_email`, `429` with `Retry-After`.
 

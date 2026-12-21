@@ -50,7 +50,7 @@ export async function processWorkspace(ws: Workspace, budgetMs = 60_000): Promis
   const deadline = Date.now() + budgetMs;
   const cap = signalsAiCap(ws);
   // Sources an admin turned AI off for (Settings > Privacy and AI) are never sent.
-  const offKinds = [...new Set((ws.aiOffSources ?? []).flatMap(s => (s === "native" ? ["crumb", "api"] : s === "appstore" ? ["appstore", "testflight"] : [s])))];
+  const offKinds = [...new Set((ws.aiOffSources ?? []).flatMap(s => (s === "native" ? ["crumb", "api", "reaction"] : s === "appstore" ? ["appstore", "testflight"] : [s])))];
   const notOff = offKinds.length ? sql`${signals.kind} NOT IN (${sql.join(offKinds.map(k => sql`${k}`), sql`, `)})` : sql`true`;
   return runAiScoped({ noFallback: ws.aiFallbackDisabled === true }, async () => {
     const topics = await activeTopics(ws.id);

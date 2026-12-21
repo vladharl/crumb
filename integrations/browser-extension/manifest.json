@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "Crumb",
+  "version": "1.0.0",
+  "description": "Send customer feedback from any web page to Crumb, and see what that customer already asked for.",
+  "action": { "default_popup": "popup.html", "default_title": "Send to Crumb", "default_icon": { "16": "icons/16.png", "32": "icons/32.png" } },
+  "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" },
+  "background": { "service_worker": "background.js" },
+  "permissions": ["activeTab", "scripting", "storage", "contextMenus"],
+  "optional_host_permissions": ["https://*/*", "http://localhost/*"],
+  "commands": { "_execute_action": { "suggested_key": { "default": "Alt+Shift+C" } } }
+}

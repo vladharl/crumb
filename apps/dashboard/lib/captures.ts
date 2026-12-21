@@ -20,7 +20,8 @@ export type CaptureSource =
   | "pendo"
   | "qualtrics"
   | "github"
-  | "discord";
+  | "discord"
+  | "servicenow";
 
 export type CaptureInput = {
   source: CaptureSource;

@@ -102,6 +102,11 @@ const nextConfig = {
           /^@\/lib\/ai\/reply$/,
           resolve(__dirname, "lib/ai/reply.community.ts"),
         ),
+        // Voice note transcription (mobile SDKs). Cloud only.
+        new webpack.NormalModuleReplacementPlugin(
+          /^@\/lib\/ai\/transcribe$/,
+          resolve(__dirname, "lib/ai/transcribe.community.ts"),
+        ),
         new webpack.NormalModuleReplacementPlugin(
           /^@\/lib\/ai\/summarize$/,
           resolve(__dirname, "lib/ai/summarize.community.ts"),
