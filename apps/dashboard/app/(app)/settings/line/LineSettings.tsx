@@ -1,0 +1,109 @@
+"use client";
+
+import Link from "next/link";
+import { useState, useTransition } from "react";
+import { Card, CardHead, Switch } from "@crumb/ui";
+import { errorMessage } from "@/lib/action-error";
+import type { Line } from "@/lib/line/config";
+import { CopySnippetButton } from "../install/CopySnippetButton";
+import { saveLine } from "./actions";
+
+export function LineSettings({ initial, isAdmin, cloud, entitled, modelReady, url }: {
+  initial: Line;
+  isAdmin: boolean;
+  cloud: boolean;
+  entitled: boolean;
+  modelReady: boolean;
+  url: string;
+}) {
+  const [cfg, setCfg] = useState(initial);
+  const [draft, setDraft] = useState({ greeting: initial.greeting, safety: initial.safetyEmails.join(", "), account: initial.accountName, cap: String(initial.dailyCap) });
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [pending, start] = useTransition();
+  const locked = !isAdmin || !cloud || !entitled;
+
+  const save = (next: Line) => {
+    const before = cfg;
+    setCfg(next);
+    setError(null);
+    setSaved(false);
+    start(async () => {
+      const r = await saveLine(next);
+      if (!r.ok) { setCfg(before); setError(errorMessage(r.error)); }
+      else setSaved(true);
+    });
+  };
+
+  const saveText = () => save({
+    ...cfg,
+    greeting: draft.greeting,
+    safetyEmails: draft.safety.split(/[\s,;]+/).filter(Boolean),
+    accountName: draft.account,
+    dailyCap: Number(draft.cap) || cfg.dailyCap,
+  });
+
+  return (
+    <>
+      <Card>
+        <CardHead title="Crumb Line" />
+        <div className="card-body col gap-4">
+          <p className="text-sm note" style={{ margin: 0 }}>
+            An assistant your customers talk to instead of filling in a form. It asks one or two questions, files the request,
+            answers from your public roadmap, and hands the conversation to a person when it should.
+          </p>
+          {!cloud && <p className="text-sm note" style={{ margin: 0 }}>Crumb Line runs on Crumb Cloud only.</p>}
+          {cloud && !entitled && <p className="text-sm note" style={{ margin: 0 }}>Crumb Line needs a plan with AI. <Link href="/settings/billing">See plans</Link></p>}
+          {cloud && entitled && !modelReady && <p className="text-sm note" style={{ margin: 0 }}>The AI service isn&apos;t reachable right now. Messages still reach your team.</p>}
+          <label className="row gap-3 center" style={{ opacity: pending ? 0.55 : 1, cursor: locked ? "default" : "pointer" }}>
+            <Switch on={cfg.enabled} onClick={() => !pending && !locked && save({ ...cfg, enabled: !cfg.enabled })} disabled={locked} />
+            <span className="text-sm fw-med">Turn on Crumb Line</span>
+          </label>
+          {!isAdmin && <p className="text-xs muted note" style={{ margin: 0 }}>Only workspace admins can change this.</p>}
+          {cfg.enabled && (
+            <div className="row gap-3 center">
+              <span className="eyebrow" style={{ width: 72, flexShrink: 0 }}>Chat link</span>
+              <a href={url} target="_blank" rel="noreferrer" className="mono text-xs truncate grow" style={{ color: "var(--text)" }}>{url}</a>
+              <CopySnippetButton snippet={url} label="Copy the chat link" />
+            </div>
+          )}
+          {cfg.enabled && <p className="text-2xs muted" style={{ margin: 0 }}>No sign-in. Share it on receipts, invoices, texts or a printed sign.</p>}
+        </div>
+      </Card>
+
+      <Card>
+        <CardHead title="How it talks" />
+        <div className="card-body col gap-4">
+          <label className="col gap-2">
+            <span className="field-label">First message</span>
+            <textarea className="input" rows={2} maxLength={300} disabled={locked || pending} value={draft.greeting}
+              onChange={e => setDraft({ ...draft, greeting: e.target.value })} />
+            <span className="text-2xs muted">It always starts by saying it&apos;s an automated assistant and that a person is one message away.</span>
+          </label>
+          <label className="col gap-2">
+            <span className="field-label">Safety alerts go to</span>
+            <input className="input" disabled={locked || pending} value={draft.safety} placeholder="Every admin"
+              onChange={e => setDraft({ ...draft, safety: e.target.value })} />
+            <span className="text-2xs muted">Emailed at once when a customer may be in danger. Separate addresses with commas.</span>
+          </label>
+          <label className="col gap-2">
+            <span className="field-label">Account for people who name no business</span>
+            <input className="input" maxLength={120} disabled={locked || pending} value={draft.account}
+              onChange={e => setDraft({ ...draft, account: e.target.value })} />
+          </label>
+          <label className="col gap-2">
+            <span className="field-label">New conversations a day</span>
+            <input className="input" inputMode="numeric" style={{ maxWidth: 140 }} disabled={locked || pending} value={draft.cap}
+              onChange={e => setDraft({ ...draft, cap: e.target.value.replace(/\D/g, "") })} />
+            <span className="text-2xs muted">Past this, messages go straight to your team without the assistant.</span>
+          </label>
+          <div className="row gap-3 center">
+            <button className="btn primary sm" disabled={locked || pending} onClick={saveText}>Save</button>
+            {saved && !pending && <span className="text-xs muted" role="status">Saved</span>}
+            {error && <span role="alert" className="text-sm" style={{ color: "var(--err-text)" }}>{error}</span>}
+          </div>
+        </div>
+      </Card>
+    </>
+  );
+}

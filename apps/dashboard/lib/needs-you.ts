@@ -1,5 +1,5 @@
 import "server-only";
-import { db, items, accounts, accountUsers, replies, replyMentions, workspaceUsers, billingCustomers, phiIncidents, type Workspace, type WorkspaceUser } from "@crumb/db";
+import { db, items, accounts, accountUsers, replies, replyMentions, workspaceUsers, billingCustomers, phiIncidents, conversations, type Workspace, type WorkspaceUser } from "@crumb/db";
 import { and, desc, eq, gt, isNotNull, isNull, notInArray, or, sql } from "drizzle-orm";
 import { CLOSED_STATUSES } from "@crumb/ui";
 import { lastTurnSideSql } from "./loop-sql";
@@ -23,7 +23,7 @@ export type NeedsSection = "inbox" | "settings";
 
 export type NeedsItem = {
   key: string;
-  kind: "reply" | "mention" | "shipped" | "portal" | "integration" | "billing" | "phi";
+  kind: "reply" | "mention" | "shipped" | "portal" | "integration" | "billing" | "phi" | "line";
   section: NeedsSection;
   title: string;
   sub: string;
@@ -33,6 +33,12 @@ export type NeedsItem = {
 };
 
 const CLOSED = [...CLOSED_STATUSES];
+// Why the assistant handed a Crumb Line conversation over, as the end of
+// "<customer> …".
+const LINE_REASON: Record<string, string> = {
+  asked: "asked for a person", angry: "is upset", cancel: "wants to cancel", billing: "has a billing problem",
+  unclear: "needs a person to read their message", limit: "is still talking after 8 messages", safety: "may need help now",
+};
 const MAX_PER_KIND = 12;
 const MENTION_DAYS = 14;
 
@@ -70,7 +76,9 @@ export async function loadNeedsYou(ws: Workspace, user: WorkspaceUser): Promise<
     })
       .from(items)
       .innerJoin(accounts, eq(accounts.id, items.accountId))
-      .where(and(openMine, sql`${lastTurnSideSql(items.id)} = 'customer'`))
+      // A Crumb Line conversation waiting on a person shows once, as itself.
+      .where(and(openMine, sql`${lastTurnSideSql(items.id)} = 'customer'`,
+        sql`NOT EXISTS (SELECT 1 FROM conversations c WHERE c.item_id = ${items.id} AND c.status = 'human')`))
       .orderBy(desc(customerAt))
       .limit(MAX_PER_KIND),
 
@@ -240,6 +248,33 @@ export async function loadNeedsYou(ws: Workspace, user: WorkspaceUser): Promise<
     }
   }
 
-  out.sort((a, b) => b.at.localeCompare(a.at));
+  // Crumb Line conversations the assistant handed to a person. Safety ones
+  // first and to everyone who can act; the rest to admins and PMs.
+  const lineRows = await db.select({
+    id: conversations.id, reason: conversations.handoffReason, safety: conversations.safety,
+    at: conversations.updatedAt, who: accountUsers.name, business: conversations.visitor,
+  })
+    .from(conversations)
+    .leftJoin(accountUsers, eq(accountUsers.id, conversations.accountUserId))
+    .where(and(eq(conversations.workspaceId, ws.id), eq(conversations.status, "human")))
+    .orderBy(desc(conversations.safety), desc(conversations.updatedAt))
+    .limit(MAX_PER_KIND);
+  for (const c of lineRows) {
+    if (!c.safety && !lead) continue;
+    const who = c.who && c.who !== "Visitor" ? c.who : (c.business as { name?: string } | null)?.name ?? "A customer";
+    out.push({
+      key: `line:${c.id}:${iso(c.at)}`,
+      kind: "line", section: "inbox",
+      title: c.safety ? `Safety: ${who} may need help now` : `${who} ${LINE_REASON[c.reason ?? "asked"] ?? "needs a person"}`,
+      sub: "Crumb Line conversation",
+      href: `/line/${c.id}`,
+      action: c.safety ? "Open now" : "Answer",
+      at: iso(c.at),
+    });
+  }
+
+  // Newest first, with Crumb Line safety alerts always on top.
+  const urgent = (n: NeedsItem) => (n.kind === "line" && n.action === "Open now" ? 1 : 0);
+  out.sort((a, b) => urgent(b) - urgent(a) || b.at.localeCompare(a.at));
   return out;
 }

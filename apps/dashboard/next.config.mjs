@@ -110,6 +110,11 @@ const nextConfig = {
           /^@\/lib\/ai\/replay-summary$/,
           resolve(__dirname, "lib/ai/replay-summary.community.ts"),
         ),
+        // Crumb Line's agent (the AI end customers talk to). Cloud only.
+        new webpack.NormalModuleReplacementPlugin(
+          /^@\/lib\/ai\/line$/,
+          resolve(__dirname, "lib/ai/line.community.ts"),
+        ),
         new webpack.NormalModuleReplacementPlugin(
           /^@\/lib\/ai\/match-account$/,
           resolve(__dirname, "lib/ai/match-account.community.ts"),
