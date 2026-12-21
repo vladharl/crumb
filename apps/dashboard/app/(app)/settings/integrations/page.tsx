@@ -337,6 +337,7 @@ export default async function IntegrationsPage({
       { name: "Gong", href: "#gong", state: state(feedbackOn.has("gong")) },
       { name: "Pendo", href: "#pendo", state: state(feedbackOn.has("pendo")) },
       { name: "Qualtrics", href: "#qualtrics", state: state(feedbackOn.has("qualtrics")) },
+      { name: "Outlook", href: "#outlook", state: "link" },
     ] },
     { id: "reviews", title: "Reviews", tint: "lilac", apps: [
       { name: "App Store and TestFlight", href: "/settings/signals", state: "link" },
@@ -413,7 +414,7 @@ export default async function IntegrationsPage({
       : cardState[id] === show;
   const hidden = show === "all" ? [] : [
     ...Object.keys(cardState).filter((id) => cardState[id] !== show),
-    ...["session-record", "feedback-sources"].filter((id) => !keep(id)),
+    ...["session-record", "feedback-sources", "outlook"].filter((id) => !keep(id)),
     ...Object.keys(groupIds).filter((g) => !groupIds[g].some(keep)),
   ];
   const tileApps = tiles.flatMap((t) => t.apps).filter((a) => a.state !== "link");
@@ -510,6 +511,24 @@ export default async function IntegrationsPage({
               {isAdmin && discordCanInstall && integrationsEntitled && <div className="row gap-2"><ConnectDiscordButton /></div>}
             </>
           )}
+        </div>
+      </Card>
+      {/* ─── Outlook add-in (reps log emails as requests) ───── */}
+      <Card id="outlook">
+        <CardHead title="Outlook" after={<Pill>Add-in</Pill>} />
+        <div className="card-body col gap-3">
+          <p className="text-sm note">See what a sender&apos;s account asked for, and log an email as a request, from the reading pane.</p>
+          <div className="row gap-2">
+            <a className="btn sm" href="/addins/outlook/manifest.xml" download="crumb-outlook.xml">Download add-in</a>
+          </div>
+          <details>
+            <summary className="text-xs" style={{ cursor: "pointer", color: "var(--ink)" }}>How to add it</summary>
+            <ol className="text-xs muted" style={{ margin: "8px 0 0", paddingLeft: 18, lineHeight: 1.6 }}>
+              <li>For your whole company: Microsoft 365 admin center, Settings, Integrated apps, Upload custom apps.</li>
+              <li>For yourself: Outlook, Get add-ins, My add-ins, Add a custom add-in, Add from file.</li>
+              <li>Open an email, click Crumb, and paste a key from <a href="/settings/api-keys" style={{ color: "var(--ink)" }}>API keys</a>.</li>
+            </ol>
+          </details>
         </div>
       </Card>
       {githubInstalled && isAdmin && integrationsEntitled && (

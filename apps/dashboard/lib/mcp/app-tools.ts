@@ -9,15 +9,21 @@ import { keyPerms } from "@/lib/permissions-db";
 import { originFromHeaders } from "@/lib/origin";
 import type { ToolDef } from "./tools";
 
-// The Crumb app for Zendesk (integrations/zendesk) runs in the ticket
-// sidebar and calls these through REST v2:
-//   GET  /api/v2/zendesk/requests  what this ticket's customer has asked for
-//   POST /api/v2/zendesk/feedback  log the ticket as a request, or add it to one
-// The customer is named by the ticket's requester email and organization.
-// Logged requests carry source "zendesk" and the ticket link, so the
-// customer is never emailed by Crumb; the agent answers in Zendesk.
+// Crumb apps that sit beside a customer conversation in another tool and call
+// these through REST v2. Each app gets the same two tools:
+//   GET  /api/v2/<app>/requests  what this customer has asked for
+//   POST /api/v2/<app>/feedback  log the conversation as a request, or add it to one
+// Zendesk (integrations/zendesk): the ticket sidebar; customer = requester
+// email + organization, link = the ticket.
+// Outlook (public/addins/outlook): the reading pane; customer = sender email,
+// link = the message's Outlook on the web link.
+// Logged requests carry the app as source and the link, so the customer is
+// never emailed by Crumb; the rep answers in their own tool.
 
 const TICKET_URL = /^https:\/\/([a-z0-9][a-z0-9-]{0,62})\.zendesk\.com\/agent\/tickets\/(\d{1,12})$/;
+// Outlook on the web read link (work: outlook.office.com / office365.com,
+// personal: outlook.live.com). The id part is case-sensitive.
+const MESSAGE_URL = /^https:\/\/outlook\.(office|office365|live)\.com\/mail\/deeplink\/read\/[A-Za-z0-9%_.-]{16,512}$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
 
@@ -25,6 +31,34 @@ export function ticketUrl(v: unknown): string | null {
   const s = str(v)?.toLowerCase();
   return s && TICKET_URL.test(s) ? s : null;
 }
+
+export function messageUrl(v: unknown): string | null {
+  const s = str(v);
+  if (!s) return null;
+  const fixed = s.replace(/^https:\/\/OUTLOOK\.[A-Z0-9]+\.COM\//i, m => m.toLowerCase());
+  return MESSAGE_URL.test(fixed) ? fixed : null;
+}
+
+type AppSpec = {
+  app: "zendesk" | "outlook";
+  label: string; // "Zendesk"
+  thing: string; // "ticket"
+  link: (v: unknown) => string | null;
+  linkHint: string;
+  hasOrg: boolean;
+  toolRequests: string;
+  toolLog: string;
+  linkArg: string; // "ticket_url"
+  emailArg: string; // "requester_email"
+  nameArg: string; // "requester_name"
+};
+
+const APPS: Record<AppSpec["app"], AppSpec> = {
+  zendesk: { app: "zendesk", label: "Zendesk", thing: "ticket", link: ticketUrl, linkHint: "https://<subdomain>.zendesk.com/agent/tickets/<id>", hasOrg: true,
+    toolRequests: "zendesk_ticket_requests", toolLog: "zendesk_log_feedback", linkArg: "ticket_url", emailArg: "requester_email", nameArg: "requester_name" },
+  outlook: { app: "outlook", label: "Outlook", thing: "email", link: messageUrl, linkHint: "https://outlook.office.com/mail/deeplink/read/<id>", hasOrg: false,
+    toolRequests: "outlook_sender_requests", toolLog: "outlook_log_feedback", linkArg: "message_url", emailArg: "sender_email", nameArg: "sender_name" },
+};
 
 // The Crumb account a ticket belongs to: the requester's email, their
 // company domain, then the Zendesk organization name.
@@ -47,41 +81,43 @@ export function newAccountName(email: string | null, org: string | null): string
   return root.charAt(0).toUpperCase() + root.slice(1);
 }
 
-export const ZENDESK_TOOLS: ToolDef[] = [
+function appTools(a: AppSpec): ToolDef[] {
+  const who = a.app === "zendesk" ? "requester" : "sender";
+  return [
   {
-    name: "zendesk_ticket_requests",
+    name: a.toolRequests,
     description:
-      "What a Zendesk ticket's customer has asked for, for the Crumb app in Zendesk. Give the requester's email and organization; ticket_url marks the requests already logged from this ticket. Each request has its status, how many accounts ask for it, ARR at stake (null when your role hides ARR) and a link.",
+      `What the customer on a ${a.label} ${a.thing} has asked for, for the Crumb app in ${a.label}. Give the ${who}'s email${a.hasOrg ? " and organization" : ""}; ${a.linkArg} marks the requests already logged from this ${a.thing}. Each request has its status, how many accounts ask for it, ARR at stake (null when your role hides ARR) and a link.`,
     inputSchema: {
       type: "object",
       properties: {
-        requester_email: { type: "string" },
-        organization: { type: "string", description: "The ticket's Zendesk organization name." },
-        ticket_url: { type: "string", description: "https://<subdomain>.zendesk.com/agent/tickets/<id>" },
+        [a.emailArg]: { type: "string" },
+        ...(a.hasOrg ? { organization: { type: "string", description: `The ${a.thing}'s ${a.label} organization name.` } } : {}),
+        [a.linkArg]: { type: "string", description: a.linkHint },
       },
       additionalProperties: false,
     },
     async handler(args, ctx) {
       const showArr = can(await keyPerms(ctx), "arr.view");
-      const email = str(args.requester_email)?.toLowerCase() ?? null;
-      const org = str(args.organization);
-      const ticket = ticketUrl(args.ticket_url);
-      if (!email && !org) throw new Error("requester_required");
+      const email = str(args[a.emailArg])?.toLowerCase() ?? null;
+      const org = a.hasOrg ? str(args.organization) : null;
+      const link = a.link(args[a.linkArg]);
+      if (!email && !org) throw new Error(`${who}_required`);
       const acct = await findAccount(ctx.workspaceId, email && EMAIL.test(email) ? email : null, org);
 
-      // From this ticket (any account), and everything the account asked for.
-      // A duplicate shows as the request it was merged into.
+      // From this conversation (any account), and everything the account
+      // asked for. A duplicate shows as the request it was merged into.
       const rows = await db
         .selectDistinct({
           id: sql<string>`COALESCE(${items.mergedIntoId}, ${items.id})`,
-          fromTicket: sql<boolean>`${ticket ? eq(items.sourceUrl, ticket) : sql`false`}`,
+          fromLink: sql<boolean>`${link ? eq(items.sourceUrl, link) : sql`false`}`,
         })
         .from(items)
         .where(and(
           eq(items.workspaceId, ctx.workspaceId),
-          or(acct ? eq(items.accountId, acct.id) : sql`false`, ticket ? eq(items.sourceUrl, ticket) : sql`false`),
+          or(acct ? eq(items.accountId, acct.id) : sql`false`, link ? eq(items.sourceUrl, link) : sql`false`),
         ));
-      const fromTicket = new Set(rows.filter(r => r.fromTicket).map(r => r.id));
+      const fromLink = new Set(rows.filter(r => r.fromLink).map(r => r.id));
       const ids = [...new Set(rows.map(r => r.id))];
       const account = acct ? { name: acct.name, matched: true } : { name: newAccountName(email, org), matched: false };
       if (!ids.length) return { account, requests: [] };
@@ -98,47 +134,48 @@ export const ZENDESK_TOOLS: ToolDef[] = [
         .from(items)
         .where(inArray(items.id, ids));
       const origin = ctx.origin ?? originFromHeaders(new Headers());
+      const here = a.app === "zendesk" ? "from_this_ticket" : "from_this_email";
       const requests = heads
+        .sort((x, y) => Number(fromLink.has(y.id)) - Number(fromLink.has(x.id)) || +y.updated_at - +x.updated_at)
         .map(h => ({
           short_id: h.short_id,
           title: h.title,
           type: h.type,
           status: h.status,
           status_label: statusLabel(h.status),
-          from_this_ticket: fromTicket.has(h.id),
+          [here]: fromLink.has(h.id),
           accounts_asking: h.accounts_asking,
           arr_at_stake_usd: showArr ? Number(h.arr_at_stake) / 100 : null,
           url: origin ? `${origin}/thread/${h.short_id}` : null,
           updated_at: h.updated_at,
-        }))
-        .sort((a, b) => Number(b.from_this_ticket) - Number(a.from_this_ticket) || +b.updated_at - +a.updated_at);
+        }));
       return { account, requests };
     },
   },
   {
-    name: "zendesk_log_feedback",
+    name: a.toolLog,
     description:
-      "Log a Zendesk ticket as a customer request, for the Crumb app in Zendesk. With add_to (a request id like FB-12) the ticket counts toward that request instead of starting a new one. The customer is not emailed about it; the agent follows up in Zendesk.",
+      `Log a ${a.label} ${a.thing} as a customer request, for the Crumb app in ${a.label}. With add_to (a request id like FB-12) the ${a.thing} counts toward that request instead of starting a new one. The customer is not emailed about it; the rep follows up in ${a.label}.`,
     inputSchema: {
       type: "object",
       properties: {
-        ticket_url: { type: "string", description: "https://<subdomain>.zendesk.com/agent/tickets/<id>" },
-        requester_email: { type: "string" },
-        requester_name: { type: "string" },
-        organization: { type: "string" },
+        [a.linkArg]: { type: "string", description: a.linkHint },
+        [a.emailArg]: { type: "string" },
+        [a.nameArg]: { type: "string" },
+        ...(a.hasOrg ? { organization: { type: "string" } } : {}),
         type: { type: "string", enum: ["bug", "idea", "question"] },
         title: { type: "string" },
         body: { type: "string" },
-        add_to: { type: "string", description: "Request id to add this ticket to, like FB-12." },
+        add_to: { type: "string", description: `Request id to add this ${a.thing} to, like FB-12.` },
       },
-      required: ["ticket_url", "requester_email", "type", "title"],
+      required: [a.linkArg, a.emailArg, "type", "title"],
       additionalProperties: false,
     },
     async handler(args, ctx) {
       if (ctx.role !== "admin" && ctx.role !== "pm") throw new Error("forbidden");
-      const ticket = ticketUrl(args.ticket_url) ?? (() => { throw new Error("bad_ticket_url"); })();
-      const email = str(args.requester_email)?.toLowerCase() ?? "";
-      const org = str(args.organization);
+      const link = a.link(args[a.linkArg]) ?? (() => { throw new Error(`bad_${a.linkArg}`); })();
+      const email = str(args[a.emailArg])?.toLowerCase() ?? "";
+      const org = a.hasOrg ? str(args.organization) : null;
       const type = str(args.type);
       if (!type || !COMPOSE_ALLOWED_TYPES.has(type)) throw new Error("bad_type");
 
@@ -163,12 +200,12 @@ export const ZENDESK_TOOLS: ToolDef[] = [
         workspaceId: ctx.workspaceId,
         accountName,
         submitterEmail: email,
-        submitterName: str(args.requester_name) ?? undefined,
+        submitterName: str(args[a.nameArg]) ?? undefined,
         type,
         title: str(args.title) ?? "",
         body: str(args.body) ?? undefined,
-        source: "zendesk",
-        sourceUrl: ticket,
+        source: a.app,
+        sourceUrl: link,
         announce: !target,
         triage: !target,
         actorWorkspaceUserId: ctx.actorWorkspaceUserId,
@@ -179,11 +216,16 @@ export const ZENDESK_TOOLS: ToolDef[] = [
         await db.update(items)
           .set({ mergedIntoId: target.id, mergedAt: new Date(), status: "duplicate" })
           .where(eq(items.id, r.itemId));
-        await db.insert(replies).values({ itemId: target.id, body: `Also raised in Zendesk (${ticket}) by ${r.accountName}.`, internal: true });
+        const where = a.app === "zendesk" ? `in Zendesk (${link})` : `in an email in Outlook`;
+        await db.insert(replies).values({ itemId: target.id, body: `Also raised ${where} by ${r.accountName}.`, internal: true });
       }
       const shortId = target?.shortId ?? r.shortId;
       const origin = ctx.origin ?? originFromHeaders(new Headers());
       return { ok: true, short_id: shortId, added_to_existing: !!target, account: r.accountName, url: origin ? `${origin}/thread/${shortId}` : null };
     },
   },
-];
+  ];
+}
+
+export const ZENDESK_TOOLS = appTools(APPS.zendesk);
+export const OUTLOOK_TOOLS = appTools(APPS.outlook);

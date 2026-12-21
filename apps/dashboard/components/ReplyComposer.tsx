@@ -39,7 +39,7 @@ function humanBytes(b: number): string {
 const SOURCE_LABELS: Record<string, string> = {
   widget: "the widget", email: "email", slack: "Slack", extension: "the browser extension",
   gong: "Gong", zendesk: "Zendesk", intercom: "Intercom", freshdesk: "Freshdesk", freshchat: "Freshchat", pendo: "Pendo", qualtrics: "Qualtrics",
-  mcp: "an AI assistant (MCP)", import: "an import from another tool", salesforce: "Salesforce",
+  mcp: "an AI assistant (MCP)", import: "an import from another tool", salesforce: "Salesforce", outlook: "Outlook",
   portal: "the ideas portal", github: "GitHub", discord: "Discord",
   productboard: "a Productboard import", aha: "an Aha! import", canny: "a Canny import", experience_cloud: "an Experience Cloud import",
 };
