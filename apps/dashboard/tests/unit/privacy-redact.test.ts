@@ -42,6 +42,35 @@ describe("redactText", () => {
     }
   });
 
+  it("removes a card with other digits or a full stop beside it", () => {
+    const M = "[card number removed]";
+    const cases: Array<[text: string, want: string]> = [
+      ["4242 4242 4242 4242 12/27", `${M} 12/27`],
+      ["4242424242424242 12/27 123", `${M} 12/27 123`],
+      ["4242-4242-4242-4242 123", `${M} 123`],
+      ["12/27 4242 4242 4242 4242", `12/27 ${M}`],
+      ["order 88 4242 4242 4242 4242 12 27 123", `order 88 ${M} 12 27 123`],
+      ["amex 3782 822463 10005 1234", `amex ${M} 1234`],
+      ["4242 4242 4242 4242 4111 1111 1111 1111", `${M} ${M}`],
+      ["My card is 4242 4242 4242 4242.", `My card is ${M}.`],
+      ["4111111111111111. Thanks", `${M}. Thanks`],
+      ["4242 4242 4242 4242 12th", `${M} 12th`],
+    ];
+    for (const [text, want] of cases) expect(redactText(text, ["card"]).text).toBe(want);
+    expect(redactText("4242 4242 4242 4242 4111 1111 1111 1111", ["card"]).count).toBe(2);
+  });
+
+  it("keeps lists of short numbers and digits inside a longer number", () => {
+    for (const t of ["10 20 30 40 50 60 70 80 90 100", "call 212-555-0100 or 212-555-0199", "99994242424242424242999999", "v4.4242424242424242"]) {
+      expect(redactText(t, ["card"]).text).toBe(t);
+    }
+    // A pasted table stays fast.
+    const t = "1 ".repeat(100_000) + "x";
+    const start = Date.now();
+    expect(redactText(t, ["card"]).text).toBe(t);
+    expect(Date.now() - start).toBeLessThan(2000);
+  });
+
   it("removes SSNs written with dashes only", () => {
     expect(redactText("ssn 123-45-6789.", ["ssn"]).text).toBe("ssn [SSN removed].");
     expect(redactText("ref 123456789", ["ssn"]).text).toBe("ref 123456789");
