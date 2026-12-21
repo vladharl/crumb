@@ -184,3 +184,11 @@ describe("Crumb Line: second 9B check", () => {
     expect(p).toContain('Write "reply" in Spanish');
   });
 });
+
+describe("Crumb Line: third 9B check", () => {
+  it("plain English with 'a' and 'to' is not Portuguese", () => {
+    expect(guessLang("I don't want to talk to a robot, get me a real person")).toBeNull();
+    expect(guessLang("can you send me a copy of the receipt to my email")).toBeNull();
+    expect(guessLang("ola o aplicativo nao mostra o mapa quando to sem sinal na fazenda")).toBe("pt");
+  });
+});
