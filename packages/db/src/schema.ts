@@ -207,6 +207,8 @@ export const workspaces = pgTable("workspaces", {
   // The public idea portal (/<slug>/ideas). Shape and defaults live in
   // apps/dashboard/lib/portal/config.ts; null means off.
   portal: jsonb("portal").$type<PortalConfig>(),
+  // Crumb Line, the AI feedback agent end customers talk to (lib/line/config.ts).
+  line: jsonb("line").$type<LineConfig>(),
   // Decision log rules (apps/dashboard/lib/workflow.ts). null: today's rules,
   // a reason only for Won't ship, Set aside and Duplicate.
   workflow: jsonb("workflow").$type<WorkflowConfig>(),
@@ -543,9 +545,15 @@ export const accountUsers = pgTable("account_users", {
   // workspace's default (workspaces.locale), then English. A widget token's
   // locale claim also sets it.
   locale: varchar("locale", { length: 16 }),
+  // E.164 mobile number ("+15551234567"), for people who reach the team by
+  // text or phone (Crumb Line). Someone known only by phone gets a placeholder
+  // email on the reserved .invalid domain (lib/line/contacts.ts), which the
+  // email door refuses, so no path can mail them.
+  phone: varchar("phone", { length: 20 }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({
   uniqEmail: unique().on(t.workspaceId, t.email),
+  uniqPhone: uniqueIndex("account_users_ws_phone_uniq").on(t.workspaceId, t.phone).where(sql`phone IS NOT NULL`),
 }));
 
 // ─── CRM opportunities (pipeline revenue) ────────────────────
@@ -577,6 +585,24 @@ export type DiscordConfig = {
   emoji?: string;
   // Per channel: the newest message or thread id already read (snowflake).
   cursors?: Record<string, string>;
+};
+
+export type LineConfig = {
+  enabled?: boolean;
+  // Shown as the agent's first message, after the AI disclosure.
+  greeting?: string | null;
+  // Who is emailed at once when a conversation is flagged for safety. Empty:
+  // every admin.
+  safetyEmails?: string[];
+  // The account a caller lands in when they name no business.
+  accountName?: string | null;
+  // Conversations a day before new ones get the human-only path.
+  dailyCap?: number;
+  // Where the assistant points people with a sales question (price, plans,
+  // a demo, a contract) and with anything outside product feedback. An email
+  // or an https link. null: it says a person will reply.
+  salesContact?: string | null;
+  supportContact?: string | null;
 };
 
 export type PortalConfig = {
@@ -2565,3 +2591,53 @@ export const signalOutcomes = pgTable("signal_outcomes", {
 
 // Sentiment per topic a signal mentions: [{ t: topic id, s: -1..1 }].
 export type SignalAspect = { t: string; s: number };
+
+
+// ─── Crumb Line (AI feedback agent) ──────────────────────────
+// A conversation between an end customer and the agent, on one channel. The
+// agent files at most one request per conversation (item_id). status: open
+// (the agent is talking), human (handed to a teammate, shows in Needs you),
+// closed. safety is set when a message looked like harm or abuse; the team is
+// paged at once. The web channel resumes by a token kept in the visitor's
+// browser; only its sha256 is stored.
+export const conversations = pgTable("conversations", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  channel: varchar("channel", { length: 12 }).notNull(), // web | email | sms | whatsapp | voice
+  accountUserId: uuid("account_user_id").references(() => accountUsers.id, { onDelete: "set null" }),
+  itemId: uuid("item_id").references(() => items.id, { onDelete: "set null" }),
+  status: varchar("status", { length: 8 }).notNull().default("open"),
+  handoffReason: varchar("handoff_reason", { length: 24 }),
+  safety: boolean("safety").notNull().default(false),
+  lang: varchar("lang", { length: 8 }),
+  // What the customer said they are, until a contact exists: name, business.
+  visitor: jsonb("visitor").$type<{ name?: string; business?: string }>().notNull().default({}),
+  tokenHash: varchar("token_hash", { length: 64 }),
+  agentTurns: integer("agent_turns").notNull().default(0),
+  lastCustomerAt: timestamp("last_customer_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  byWsStatus: index("conversations_ws_status_idx").on(t.workspaceId, t.status, t.updatedAt),
+  byToken: uniqueIndex("conversations_token_uniq").on(t.tokenHash),
+  byItem: index("conversations_item_idx").on(t.itemId),
+}));
+
+export type Conversation = typeof conversations.$inferSelect;
+
+// One message. role: customer | agent | teammate | system. A teammate's
+// message names them. meta: what the agent did on that turn (action, the
+// request it filed or matched), for the transcript and the security log.
+export const conversationMessages = pgTable("conversation_messages", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  conversationId: uuid("conversation_id").notNull().references(() => conversations.id, { onDelete: "cascade" }),
+  role: varchar("role", { length: 10 }).notNull(),
+  body: text("body").notNull(),
+  workspaceUserId: uuid("workspace_user_id").references(() => workspaceUsers.id, { onDelete: "set null" }),
+  meta: jsonb("meta").$type<Record<string, unknown>>(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  byConversation: index("conversation_messages_conv_idx").on(t.conversationId, t.createdAt),
+}));
+
+export type ConversationMessage = typeof conversationMessages.$inferSelect;

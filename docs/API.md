@@ -706,6 +706,17 @@ Each entry's `hash` is SHA-256 over the previous entry's hash and the entry's ow
 
 ---
 
+### `/api/v1/line/{slug}` (Crumb Line, Cloud)
+
+The web channel of Crumb Line, the assistant end customers talk to instead of a form. The no-login chat page (`/{slug}/talk`) uses it, and so can your own app. No identity token: a conversation is resumed by the `token` the first answer returns. Answers `404` while an admin has Crumb Line off (Settings, Crumb Line). CORS is open.
+
+- `POST` with `{ "token"?, "text"?, "lang"?, "name"?, "business"? }`. Without a `token` it starts a conversation and returns the assistant's greeting. With `text` it returns the assistant's answer. `lang` is a BCP 47 tag (the browser's language) for the assistant's fixed lines.
+- `GET ?token=…` returns the conversation so far, for a page that waits on a teammate's reply.
+
+Both answer `{ "token"?, "status": "assistant" | "person" | "closed", "messages": [{ "id", "from": "you" | "assistant" | "team", "body", "at" }] }`. Rate limited per IP.
+
+The assistant files one request per conversation (`source: "line"`), can add the customer as a follower of a public roadmap entry, and hands the conversation to a person (Needs you) when asked, when the customer is upset, or when a message may mean someone is in danger. An email address or mobile number typed in the chat becomes the customer's contact; someone known only by phone gets a placeholder email on the reserved `.invalid` domain, which Crumb never sends to.
+
 ## REST API v2
 
 The same operations as the [MCP tools](#tools), as plain HTTP under `/api/v2`. A call runs the matching tool, so the checks, webhooks and emails are the same. The OpenAPI 3.1 spec is at `GET /api/v2/openapi.json` and needs no key.

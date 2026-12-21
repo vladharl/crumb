@@ -207,11 +207,11 @@ export async function aiPost<T>(
 // Callers treat null as "no suggestion" and never throw (AI is best-effort).
 export async function aistackChat(
   prompt: string,
-  opts: { maxTokens: number; temperature: number; scope: string },
+  opts: { maxTokens: number; temperature: number; scope: string; endpoints?: AiEndpoint[] },
 ): Promise<string | null> {
   const res = await aiPost<{ choices?: Array<{ message?: { content?: string } }> }>(
     "/chat/completions",
-    chatEndpoints(),
+    opts.endpoints ?? chatEndpoints(),
     (ep) => ({
       model: ep.model,
       max_tokens: opts.maxTokens,

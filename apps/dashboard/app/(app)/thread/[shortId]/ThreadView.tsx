@@ -148,6 +148,17 @@ export type ThreadNotice = {
   at: string;
 };
 
+// A Crumb Line chat that ended in this request, shown as a log in the Trail.
+export type ThreadChat = {
+  id: string;
+  channel: string;
+  handedOff: boolean;
+  handoffReason: string | null;
+  at: string;
+  // replaced: the model's own words, held back by the check, and why.
+  lines: Array<{ role: string; body: string; at: string; replaced?: string | null }>;
+};
+
 export type ThreadData = {
   item: {
     shortId: string;
@@ -197,6 +208,7 @@ export type ThreadData = {
   messages: ThreadMessage[];
   events: ThreadStatusEvent[];
   notices: ThreadNotice[];
+  chats?: ThreadChat[];
   teammates: { id: string; name: string; initials: string }[];
   // Planned, Set aside and Won't ship ask for a reason and an owner.
   decisionLog?: boolean;
@@ -256,10 +268,29 @@ function relAge(iso: string): string {
   return "now";
 }
 
+function chatSpeaker(role: string, customer: string): string {
+  return role === "customer" ? customer : role === "agent" ? "Crumb Line" : "Team";
+}
+
+// Why the assistant stopped and left the request to the team.
+function chatHandoffLabel(reason: string | null): string {
+  switch (reason) {
+    case "safety": return "safety alert, needs a person now";
+    case "asked": return "asked for a person";
+    case "angry": return "upset, needs a person";
+    case "cancel": return "wants to cancel";
+    case "billing": return "billing question";
+    case "sales": return "sales question";
+    case "limit": return "long chat, needs a person";
+    default: return "needs a person";
+  }
+}
+
 type TrailEntry =
   | { kind: "message"; at: string; msg: ThreadMessage }
   | { kind: "event";   at: string; event: ThreadStatusEvent }
-  | { kind: "notice";  at: string; notice: ThreadNotice };
+  | { kind: "notice";  at: string; notice: ThreadNotice }
+  | { kind: "chat";    at: string; chat: ThreadChat };
 
 // `aiUpgrade`: the server-rendered upgrade notice, on a Cloud plan without AI;
 // the AI draft shows locked and opens it. `ticketAiUpgrade` is the same for
@@ -273,7 +304,7 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
   // linked (its key) without the button that had focus, so the new ticket's
   // link takes it instead of <body>.
   const focusTicketLink = useRef(false);
-  const { item, notifyPlan, mergedReach, account, submitter, assignee, messages, events, notices, teammates, initiative, initiativeOptions, canManageInitiatives, area, fields, suggestion, workspaceIntegrations, aiTicketAvailable, aiReplyAvailable, replay, usageBreadcrumb, merge } = data;
+  const { item, notifyPlan, mergedReach, account, submitter, assignee, messages, events, notices, chats, teammates, initiative, initiativeOptions, canManageInitiatives, area, fields, suggestion, workspaceIntegrations, aiTicketAvailable, aiReplyAvailable, replay, usageBreadcrumb, merge } = data;
   const teammateNames = useMemo(() => teammates.map(t => t.name), [teammates]);
   const first = firstName(submitter.name);
   // Who an outcome email reaches: the submitter (by their plan) and the merged requesters.
@@ -287,10 +318,11 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
       ...messages.filter(m => !m.internal).map(msg => ({ kind: "message" as const, at: msg.createdAt, msg })),
       ...events.map(event => ({ kind: "event" as const, at: event.at, event })),
       ...notices.map(notice => ({ kind: "notice" as const, at: notice.at, notice })),
+      ...(chats ?? []).map(chat => ({ kind: "chat" as const, at: chat.at, chat })),
     ];
     all.sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime());
     return all;
-  }, [messages, events, notices]);
+  }, [messages, events, notices, chats]);
 
   const [tab, setTab] = useState<"customer" | "internal" | "trail">("customer");
   const [pending, startTransition] = useTransition();
@@ -549,7 +581,35 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
                       ledger, which records emails a real provider accepted, so
                       "was told" and "loop closed" never show for an email that
                       didn't go out. */}
-                  {trail.map((entry, i) => entry.kind === "notice" ? (
+                  {trail.map((entry, i) => entry.kind === "chat" ? (
+                    <div key={`c:${entry.chat.id}`} className="trail-node" style={{ "--i": i } as CSSProperties}>
+                      <span className="trail-crumb message" aria-hidden />
+                      <div className="trail-node-body col grow gap-1">
+                        <span className="text-sm">
+                          <span className="fw-med">{submitter.name}</span>
+                          <span className="muted"> talked with Crumb Line</span>
+                          {entry.chat.handedOff && (
+                            <strong style={{ fontWeight: 500, color: entry.chat.handoffReason === "safety" ? "var(--danger, var(--ember))" : undefined }}>
+                              {" · "}{chatHandoffLabel(entry.chat.handoffReason)}
+                            </strong>
+                          )}
+                        </span>
+                        <details className="chat-log">
+                          <summary className="text-xs muted">Read the chat ({entry.chat.lines.filter(l => l.role !== "system").length} messages)</summary>
+                          <div className="col gap-2" style={{ marginTop: 8 }}>
+                            {entry.chat.lines.map((l, j) => (
+                              <p key={j} className={`text-sm${l.role === "system" ? " muted" : ""}`} style={{ margin: 0, lineHeight: 1.55, whiteSpace: "pre-wrap", fontStyle: l.role === "system" ? "italic" : undefined }}>
+                                {l.role !== "system" && <span className="fw-med">{chatSpeaker(l.role, submitter.name)}: </span>}
+                                {l.body}
+                                {l.replaced && <span className="text-xs muted" style={{ display: "block", marginTop: 2 }}>{l.replaced}</span>}
+                              </p>
+                            ))}
+                          </div>
+                        </details>
+                      </div>
+                      <span className="trail-node-age text-xs muted mono">{relAge(entry.at)}</span>
+                    </div>
+                  ) : entry.kind === "notice" ? (
                     <div key={`n:${entry.notice.id}`} className="trail-node" style={{ "--i": i } as CSSProperties}>
                       <span className="trail-crumb notice" aria-hidden />
                       <div className="trail-node-body col grow gap-1">

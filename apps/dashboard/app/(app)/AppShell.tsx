@@ -60,6 +60,7 @@ function navGroups(showAsk: boolean, portalHref: string | null): NavGroup[] {
         match: p => p === "/inbox" || p.startsWith("/thread"), needs: "inbox" },
       { id: "accounts", href: "/accounts", label: "Accounts", icon: Ic.building,
         match: p => p.startsWith("/accounts") },
+      // Crumb Line: what customers told the assistant, on Cloud (as Ask).
     ] },
     { title: "Plan", links: [
       { id: "initiatives", href: "/initiatives", label: "Initiatives", icon: Ic.road,
