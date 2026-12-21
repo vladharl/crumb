@@ -5,6 +5,7 @@
 //
 // `seedDemo` drops and rebuilds only the workspace with this slug, and refuses
 // to touch one that isn't the demo (checked by name).
+import { DEMO_AGE_DAYS, DEMO_NAME } from "./demo-dates";
 import { eq } from "drizzle-orm";
 import { db } from "./client";
 import {
@@ -14,7 +15,6 @@ import {
 import { seedFeatures } from "./demo-features";
 import { seedSignals } from "./demo-signals";
 
-export const DEMO_NAME = "Googol";
 const DAY = 86_400_000;
 
 export async function seedDemo(slug: string): Promise<string> {
@@ -47,7 +47,7 @@ export async function seedDemo(slug: string): Promise<string> {
     discord: { guildId: "100000000000000001", guildName: "Googol community", installedAt: ago(130).toISOString() },
     success: { gainsight: { baseUrl: "https://googol.example", key: "", healthField: "Health", renewalField: "Renewal_Date", riskField: "Risk_Reason", activityType: "", author: "", syncedAt: ago(0.02).toISOString(), matched: 9 } },
     githubInstalledAt: ago(150), githubAppInstallAccount: "googol", githubDefaultRepo: "googol/mail-web",
-    createdAt: ago(200),
+    createdAt: ago(DEMO_AGE_DAYS), // demo-dates.ts reads the demo's day from this
   }).returning();
   if (!ws) throw new Error("workspace insert failed");
 
@@ -156,7 +156,7 @@ export async function seedDemo(slug: string): Promise<string> {
       "Decline by default, but let my editor and my manager through."],
     ["Audit logs only go back 6 months", "question", "review", "Dr. Amara Obi", 16, "audit", "PR",
       "Our regulator asks for 3 years of access logs. Is longer retention possible in the Googol admin console?",
-      [["v:PR", "Not today. We're scoping 3-year retention for regulated customers. Can I put your team down for the early access?", 1], ["Dr. Amara Obi", "Yes please. Our renewal is in March, so timing matters.", 2]]],
+      [["v:PR", "Not today. We're scoping 3-year retention for regulated customers. Can I put your team down for the early access?", 1], ["Dr. Amara Obi", "Yes please. Our renewal is three months out, so timing matters.", 2]]],
     ["Keep audit logs for e-discovery", "question", "open", "Martin Cole", 7, "audit", null,
       "How long do you keep Drive and Mail audit events? We need them for litigation holds."],
     ["XLOOKUP into another spreadsheet", "idea", "shipped", "Sofia Marino", 75, "xlookup", "HS",

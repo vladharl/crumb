@@ -8,6 +8,8 @@ import { sweepUnconfirmedFollows } from "@/lib/public-follows";
 import { refreshWebhooks as refreshJiraWebhooks } from "@/lib/integrations/jira";
 import { sweepEvidence } from "@/lib/ticket-sync";
 import { sweepRetention } from "@/lib/privacy/retention";
+import { freshenDemo } from "@crumb/db";
+import { demoSlug } from "@/lib/demo";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -49,6 +51,10 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "invalid_json" }, { status: 400 });
   }
 
+  // The public demo's dates, moved to today once a day. First, so the sweeps
+  // below never see the demo's rows as old.
+  const demo = demoSlug() ? await freshenDemo(demoSlug()!) : null;
+
   // Run both sweeps. The replay fields stay at the top level for back-compat
   // with any existing cron that reads them; attachment results nest under a
   // new `attachments` key.
@@ -66,5 +72,5 @@ export async function POST(req: Request) {
   const ticketEvidence = await sweepEvidence();
   // Health information originals past the workspace's vault days.
   const phiVault = await sweepVault({ limit: opts.limit });
-  return NextResponse.json({ ...result, retention, attachments, usageEvents, publicFollows, jiraWebhooks, privacyRetention, ticketEvidence, phiVault });
+  return NextResponse.json({ ...result, retention, attachments, usageEvents, publicFollows, jiraWebhooks, privacyRetention, ticketEvidence, phiVault, ...(demo ? { demo } : {}) });
 }

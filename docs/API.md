@@ -1341,7 +1341,7 @@ X-Crumb-Sweep-Secret: <CRUMB_INTERNAL_SWEEP_SECRET>
 
 | Job | Does | Suggested cadence |
 | --- | --- | --- |
-| `replay-sweep` | Prunes unlinked replay sessions, expired replays, unattached uploads, aged usage events and public-page follows left unconfirmed (or unsubscribed) once their 7-day confirmation link lapses, and renews Jira status webhooks on Cloud. Optional body `{ "graceMs": 86400000, "limit": 500 }`. | Hourly |
+| `replay-sweep` | Prunes unlinked replay sessions, expired replays, unattached uploads, aged usage events and public-page follows left unconfirmed (or unsubscribed) once their 7-day confirmation link lapses, and renews Jira status webhooks on Cloud. With `CRUMB_DEMO_WORKSPACE` set, it also moves the demo's dates to today once a day. Optional body `{ "graceMs": 86400000, "limit": 500 }`. | Hourly |
 | `crm-sync` | Refreshes accounts and ARR from connected HubSpot or Salesforce. For Salesforce it also syncs contacts, opportunities, renewals and parent accounts, and writes request status back. | Hourly |
 | `feedback-sync` | Pulls new conversations from connected feedback sources (Autopilot). | Every 15 to 60 minutes |
 | `digest` | Emails each teammate's daily or weekly digest (at most one per period), then embeds items AI-entitled workspaces still lack on Cloud. | Daily |
