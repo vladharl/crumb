@@ -8,8 +8,9 @@
 // Whatever doesn't fit goes to people, with the reason.
 //
 // A small model is often sure and wrong, so it never decides alone: only a
-// clear bug report starts a change, two separate tries must come to nearly the
-// same change, and a third call checks the result against the customer's example.
+// clear bug report starts a change, two of three separate tries must write the
+// same one, and then it has to tell the old code from the new without being
+// told which is which.
 
 import type { Guard } from "@/lib/ai/guard";
 import { excerpt, rankFiles, type RepoFile } from "./find";
@@ -102,25 +103,40 @@ Problem with it: ${g.code(last.problem.slice(0, 1500))}
 Answer again in the same format.` : ""}`;
 }
 
-export function checkPrompt(req: FixRequest, diff: string, cause: string, g: Guard): string {
-  return `You review a small code change before a person sees it.
+// The two versions of the changed code, unlabeled. A reader who is told "this is
+// the fix" agrees with it; one who has to find the broken version can't.
+export function comparePrompt(req: FixRequest, a: string, b: string, g: Guard): string {
+  return `A customer reported a problem. Below are two versions of the same code. Find out which version causes exactly what they reported.
 ${g.rule}
 
-The problem a customer reported:
+The report:
 ${g.data(`${req.title}\n${req.body}`, 1500)}
 
-What the author says was wrong:
-${g.data(cause, 400)}
+Version A:
+${g.code(a)}
 
-The change:
-${g.code(diff)}
+Version B:
+${g.code(b)}
 
-The author is often wrong. Work it out yourself, in at most four short sentences:
-1. With the old code, what does the customer's example give? Is that what they reported?
-2. With the new code, what does the same example give? Is that what they want?
-3. Does anything else change, or does the code use a name that doesn't fit?
+Take the customer's own example. In one or two short sentences each, say what a person sees with version A and what they see with version B. If the changed lines are not what makes the thing the customer describes, say so.
 
-Then end with one line: VERDICT: YES if the old code causes exactly the reported problem and the new code fixes it and does nothing else, or VERDICT: NO if any of that is false or you can't tell.`;
+Then end with one line, one of:
+ANSWER: A (only version A has the reported problem, and B shows what the customer wants)
+ANSWER: B (only version B has the reported problem, and A shows what the customer wants)
+ANSWER: NEITHER (both have it, none has it, you can't tell, or the better one has a new problem)`;
+}
+
+// Asked twice, with the versions swapped, so a habit of answering "A" fails.
+export async function tellsApart(req: FixRequest, patch: Patch, chat: FixChat, newGuard: () => Guard): Promise<boolean> {
+  const side = (drop: string) => patch.wide.split("\n").filter((l) => !/^(diff --git |--- |\+\+\+ |@@ |\\ )/.test(l) && !l.startsWith(drop)).map((l) => l.slice(1)).join("\n");
+  const before = side("+"), after = side("-");
+  for (const broken of ["A", "B"]) {
+    const g = newGuard();
+    const answer = await chat(broken === "A" ? comparePrompt(req, before, after, g) : comparePrompt(req, after, before, g), { maxTokens: 350, temperature: 0, guard: g });
+    const said = [...(answer ?? "").matchAll(/ANSWER\W*:\W*(A|B|NEITHER)\b/gi)].pop()?.[1]?.toUpperCase();
+    if (said !== broken) return false;
+  }
+  return true;
 }
 
 function showCode(files: RepoFile[], req: FixRequest, g: Guard): string {
@@ -184,15 +200,25 @@ export async function writeFix(req: FixRequest, repo: RepoFile[], chat: FixChat,
   const files = paths.map((p) => sources.find((f) => f.path === p)!);
   const everywhere = sources.map((f) => f.text).join("\n");
 
-  const first = await tryFix(req, files, everywhere, 0, chat, newGuard);
-  if ("kind" in first) return first;
-  // The second try sees the files in the other order, so it can't just repeat
-  // a habit of picking what comes first.
-  const second = await tryFix(req, [...files].reverse(), everywhere, 0.4, chat, newGuard);
-  if ("kind" in second || !sameFix(first.patch, second.patch)) return people("unsure", "Two tries didn't come to the same change.");
-
-  g = newGuard();
-  const verdict = await chat(checkPrompt(req, first.patch.wide, first.cause, g), { maxTokens: 350, temperature: 0, guard: g });
-  if (!/VERDICT\W*:\W*YES\b/i.test(verdict ?? "") || /VERDICT\W*:\W*NO\b/i.test(verdict ?? "")) return people("unsure", "The second check didn't agree with the change.");
-  return { kind: "fix", patch: first.patch, summary: first.cause };
+  // Each try sees the files in another order, so it can't just repeat a habit
+  // of picking what comes first. Right answers to a small bug come out the same
+  // twice; made-up ones rarely do.
+  const tries: Array<{ patch: Patch; cause: string }> = [];
+  let agreed: { patch: Patch; cause: string } | undefined;
+  let stopped: Extract<FixResult, { kind: "people" }> | undefined;
+  for (const [order, temperature] of [[files, 0], [[...files].reverse(), 0.4], [files, 0.6]] as const) {
+    const t = await tryFix(req, [...order], everywhere, temperature, chat, newGuard);
+    if ("kind" in t) {
+      // Two tries without a change end it, and so does a rule.
+      if (stopped || t.why === "sensitive" || t.why === "too_big") return t;
+      stopped = t;
+    } else {
+      agreed = tries.find((o) => sameFix(o.patch, t.patch));
+      if (agreed) break;
+      tries.push(t);
+    }
+  }
+  if (!agreed) return people("unsure", "Three tries didn't come to the same change.");
+  if (!(await tellsApart(req, agreed.patch, chat, newGuard))) return people("unsure", "The last check didn't agree with the change.");
+  return { kind: "fix", patch: agreed.patch, summary: agreed.cause };
 }

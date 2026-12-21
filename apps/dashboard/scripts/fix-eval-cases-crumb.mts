@@ -15,7 +15,7 @@ export const CASES: FixCase[] = [
     accept: /Couldn't make the roadmap item/ },
   { id: "c-made-one", kind: "real", title: "\"with 1 requests\" after making a roadmap item",
     body: "When I click Make roadmap item on a topic that has a single request, the message at the bottom says it was made \"with 1 requests\".",
-    accept: /with \$\{shortIds\.length\} (request\$\{shortIds\.length (=== 1 \? "" : "s"|!== 1 \? "s" : "")\}|\$\{shortIds\.length === 1 \? "request" : "requests"\})/ },
+    accept: /with \$\{shortIds\.length === 1 \? "1 request" : `\$\{shortIds\.length\} requests`\}|with \$\{shortIds\.length\} (request\$\{shortIds\.length (=== 1 \? "" : "s"|!== 1 \? "s" : "")\}|\$\{shortIds\.length === 1 \? "request" : "requests"\})/ },
   { id: "c-digest-one", kind: "bug", file: `${D}lib/insights/digest.ts`,
     from: "w.cur === 1 ? \"request\" : \"requests\"", to: "w.cur === 1 ? \"requests\" : \"request\"",
     title: "Weekly email grammar", body: "The Insights this week email says \"12 new request\" and last month it said \"1 new requests\". It is the wrong way round." },

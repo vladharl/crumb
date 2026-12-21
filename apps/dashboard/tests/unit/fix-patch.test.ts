@@ -107,18 +107,18 @@ describe("writeFix", () => {
     return writeFix(req, [{ path: FILE, text: TEXT }], async (p) => { prompts.push(p); return answers[prompts.length - 1] ?? null; }, newGuard).then((r) => ({ r, prompts }));
   };
   it("picks, edits and checks", async () => {
-    const { r, prompts } = await run("BUG", "1", good, good, "The old code gives 5. VERDICT: YES");
+    const { r, prompts } = await run("BUG", "1", good, good, "A gives 5. ANSWER: A", "ANSWER: B");
     expect(r).toMatchObject({ kind: "fix", summary: "It adds one.", patch: { changed: 2 } });
-    expect(prompts).toHaveLength(5);
+    expect(prompts).toHaveLength(6);
   });
   it("tries once more after an unusable edit, then gives up", async () => {
-    expect((await run("BUG", "1", good.replace("n + 1", "n + 9"), good, good, "VERDICT: YES")).r.kind).toBe("fix");
-    expect((await run("BUG", "1", "VERDICT: FIX", "VERDICT: FIX")).r).toMatchObject({ kind: "people", why: "failed" });
+    expect((await run("BUG", "1", good.replace("n + 1", "n + 9"), good, good, "ANSWER: A", "ANSWER: B")).r.kind).toBe("fix");
+    expect((await run("BUG", "1", "VERDICT: FIX", "VERDICT: FIX", "VERDICT: FIX", "VERDICT: FIX")).r).toMatchObject({ kind: "people", why: "failed" });
   });
   it("goes to people when the model or the second check says so", async () => {
     expect((await run("BUG", "0")).r).toMatchObject({ why: "no_code" });
-    expect((await run("BUG", "1", "VERDICT: PEOPLE\nCAUSE: Not here.")).r).toMatchObject({ why: "unsure", detail: "Not here." });
-    expect((await run("BUG", "1", good, good, "VERDICT: NO")).r).toMatchObject({ why: "unsure" });
+    expect((await run("BUG", "1", "VERDICT: PEOPLE\nCAUSE: Not here.", "VERDICT: PEOPLE\nCAUSE: Not here.")).r).toMatchObject({ why: "unsure", detail: "Not here." });
+    expect((await run("BUG", "1", good, good, "ANSWER: A", "ANSWER: A")).r).toMatchObject({ why: "unsure" });
     expect((await run("BUG", "1", good, good, null)).r).toMatchObject({ why: "unsure" });
   });
 });
@@ -140,15 +140,22 @@ describe("a small model never decides alone", () => {
     expect(await run("check private count", "BUG", "1", put(drop, ""))).toMatchObject({ kind: "people", why: "sensitive" });
     expect(removesCheck(["  if a < 3 {"], ["  if a <= 3 {"])).toBe(false);
   });
-  it("needs two tries that come to nearly the same change", async () => {
+  it("needs two of three tries to write the same change", async () => {
     const a = put("  let n = o.count + 1", "  let n = o.count");
     const b = put("func check(o: Post) -> String? {", "func check(o: Post) -> String {");
-    const c = put("  let n = o.count + 1", "  let n = o.branded ? 0 : max(o.count - 7, 3)");
-    for (const other of [b, c]) expect(await run("check private count", "BUG", "1", a, other)).toMatchObject({ kind: "people", detail: "Two tries didn't come to the same change." });
+    const c = put("  let n = o.count + 1", "  let n = o.count - 1");
+    expect(await run("check private count", "BUG", "1", a, b, c)).toMatchObject({ kind: "people", detail: "Three tries didn't come to the same change." });
+    expect(await run("check private count", "BUG", "1", a, c, a, "ANSWER: A", "ANSWER: B")).toMatchObject({ kind: "fix" });
+  });
+  it("finds a passage that the model indented too much or too little", () => {
+    for (const pad of ["", "      "]) {
+      const r = buildPatch([{ path: "a.swift", find: `${pad}let n = o.count + 1`, replace: `${pad}let n = o.count` }], new Map([["a.swift", src]]));
+      expect(r.ok && r.patch.added).toEqual(["  let n = o.count"]);
+    }
   });
   it("refuses a name that is nowhere in the code", async () => {
     const a = put("  let n = o.count + 1", "  let n = o.total");
-    expect(await run("check private count", "BUG", "1", a, a)).toMatchObject({ kind: "people", why: "failed" });
+    expect(await run("check private count", "BUG", "1", a, a, a, a)).toMatchObject({ kind: "people", why: "failed" });
   });
 });
 

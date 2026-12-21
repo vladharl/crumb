@@ -49,23 +49,36 @@ function diffLines(a: string[], b: string[]): Op[] {
   return ops;
 }
 
-// A file's lines, and where one passage sits in them. The passage may be
-// indented differently from the file as long as every line is off by the same
-// amount; the replacement then moves with it.
-function locate(lines: string[], find: string[]): { at: number; indent: string } | "missing" | "twice" {
-  const hits: Array<{ at: number; indent: string }> = [];
+// A line moved by `by` spaces of indentation, or null if it can't move that far.
+function shift(line: string, by: number, fill: string): string | null {
+  if (!line.trim()) return line;
+  if (by >= 0) return fill + line;
+  return /^\s*$/.test(line.slice(0, -by)) ? line.slice(-by) : null;
+}
+
+type Hit = { at: number; by: number; fill: string };
+
+// Where one passage sits in a file. The passage may be indented differently
+// from the file, as long as every line is off by the same amount; the
+// replacement then moves with it.
+function locate(lines: string[], find: string[]): Hit | "missing" | "twice" {
+  const hits: Hit[] = [];
   const first = find.findIndex((l) => l.trim());
   for (let i = 0; i + find.length <= lines.length; i++) {
-    if (find.every((l, k) => loose(l) === loose(lines[i + k]!))) hits.push({ at: i, indent: "" });
+    if (find.every((l, k) => loose(l) === loose(lines[i + k]!))) hits.push({ at: i, by: 0, fill: "" });
   }
   if (hits.length === 0 && first >= 0) {
+    const lead = (l: string) => l.length - l.trimStart().length;
     for (let i = 0; i + find.length <= lines.length; i++) {
       const have = lines[i + first]!;
-      const want = find[first]!;
-      const pad = have.length - have.trimStart().length - (want.length - want.trimStart().length);
-      if (pad <= 0) continue;
-      const indent = have.slice(0, pad);
-      if (find.every((l, k) => (l.trim() ? loose(indent + l) === loose(lines[i + k]!) : !lines[i + k]!.trim()))) hits.push({ at: i, indent });
+      const by = lead(have) - lead(find[first]!);
+      if (by === 0) continue;
+      const fill = have.slice(0, Math.max(0, by));
+      if (find.every((l, k) => {
+        if (!l.trim()) return !lines[i + k]!.trim();
+        const moved = shift(l, by, fill);
+        return moved !== null && loose(moved) === loose(lines[i + k]!);
+      })) hits.push({ at: i, by, fill });
     }
   }
   return hits.length === 0 ? "missing" : hits.length > 1 ? "twice" : hits[0]!;
@@ -73,13 +86,11 @@ function locate(lines: string[], find: string[]): { at: number; indent: string }
 
 export type Patch = {
   diff: string;
-  // The same change with more of the code around it, for the second check.
+  // The same change with more of the code around it, for the last check.
   wide: string;
   files: string[];
   changed: number;
   after: Map<string, string>;
-  // Which lines of the old file each change replaces, as [from, to).
-  spots: Array<{ path: string; from: number; to: number }>;
   added: string[];
 };
 export type PatchResult = { ok: true; patch: Patch } | { ok: false; why: PeopleWhy; detail: string; retry: boolean };
@@ -111,7 +122,6 @@ export function buildPatch(edits: Edit[], files: Map<string, string>): PatchResu
   let diff = "";
   let wide = "";
   let changed = 0;
-  const where: Patch["spots"] = [];
   const allAdded: string[] = [];
   const after = new Map<string, string>();
   for (const [path, list] of byFile) {
@@ -130,7 +140,7 @@ export function buildPatch(edits: Edit[], files: Map<string, string>): PatchResu
       if (hit === "twice") return bad(`This FIND text is in ${path} more than once. Include more lines around it:\n${e.find}`);
       const old = lines.slice(hit.at, hit.at + find.length);
       const next = (e.replace.trim() ? e.replace.replace(/^\n+|\n+$/g, "").split("\n") : [])
-        .map((l) => (l.trim() ? hit.indent + l : l))
+        .map((l) => shift(l, hit.by, hit.fill) ?? l.trimStart())
         // A line the model only copied keeps the file's own characters.
         .map((l) => old.find((o) => loose(o) === loose(l)) ?? l);
       spots.push({ at: hit.at, len: find.length, ops: diffLines(old, next) });
@@ -155,16 +165,6 @@ export function buildPatch(edits: Edit[], files: Map<string, string>): PatchResu
     if (removesCheck(gone, added)) return { ok: false, why: "sensitive", detail: `It removes a check in ${path}.`, retry: false };
     changed += added.length + removed;
     allAdded.push(...added);
-    for (const s of spots) {
-      let line = s.at;
-      let from = -1, to = -1;
-      for (const o of s.ops) {
-        if (o.t !== " ") { if (from < 0) from = line; to = line; }
-        if (o.t !== "+") line++;
-        if (o.t === "-") to = line;
-      }
-      if (from >= 0) where.push({ path, from, to });
-    }
     after.set(path, ops.filter((o) => o.t !== "-").map((o) => o.l).join("\n"));
     diff += unified(path, ops, text.endsWith("\n"));
     wide += unified(path, ops, text.endsWith("\n"), 14);
@@ -172,19 +172,13 @@ export function buildPatch(edits: Edit[], files: Map<string, string>): PatchResu
   if (byFile.size > MAX_FILES || changed > MAX_CHANGED_LINES) {
     return { ok: false, why: "too_big", detail: `${changed} lines in ${byFile.size} ${byFile.size === 1 ? "file" : "files"}`, retry: false };
   }
-  return { ok: true, patch: { diff, wide, files: [...byFile.keys()], changed, after, spots: where, added: allAdded } };
+  return { ok: true, patch: { diff, wide, files: [...byFile.keys()], changed, after, added: allAdded } };
 }
 
-const tokens = (lines: string[]) => new Set(lines.join(" ").match(/\w+|[^\s\w]+/g) ?? []);
-
-// Two answers to the same request that change the same place in much the same
-// way. Right answers to a small bug come out nearly the same twice; made-up
-// ones rarely do.
+// Two answers that make the same change, spaces aside.
 export function sameFix(a: Patch, b: Patch): boolean {
-  if (!a.spots.some((x) => b.spots.some((y) => x.path === y.path && x.from <= y.to + 1 && y.from <= x.to + 1))) return false;
-  const x = tokens(a.added), y = tokens(b.added);
-  const both = [...x].filter((t) => y.has(t)).length;
-  return x.size + y.size === 0 || both / (x.size + y.size - both) >= 0.6;
+  const squash = (t: string) => t.replace(/\s+/g, "");
+  return a.after.size === b.after.size && [...a.after].every(([path, text]) => b.after.has(path) && squash(b.after.get(path)!) === squash(text));
 }
 
 function unified(path: string, all: Op[], newlineAtEnd: boolean, C = 3): string {

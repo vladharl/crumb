@@ -110,7 +110,7 @@ describe.skipIf(!reachable && !process.env.CI)("fix with AI", () => {
 
   it("goes from the click to a pull request to telling the customer", async () => {
     const it = await request();
-    answers.list = ["BUG", "1", FIX, FIX, "VERDICT: YES"];
+    answers.list = ["BUG", "1", FIX, FIX, "ANSWER: A", "ANSWER: B"];
     expect(await startFix(ws, pm, it.shortId, "https://crumb.test")).toEqual({ ok: true });
     const run = await settled(it.id);
     expect(run).toMatchObject({ status: "testing", changedLines: 2, repo: "acme/app" });
@@ -140,7 +140,7 @@ describe.skipIf(!reachable && !process.env.CI)("fix with AI", () => {
 
   it("sends a failed test run to a person, until someone takes it", async () => {
     const it = await request();
-    answers.list = ["BUG", "1", FIX, FIX, "VERDICT: YES"];
+    answers.list = ["BUG", "1", FIX, FIX, "ANSWER: A", "ANSWER: B"];
     await startFix(ws, pm, it.shortId, null);
     const run = await settled(it.id);
     await deliver(ws.githubAppInstallId!, run.issueKey!, "crumb-needs-person");
@@ -153,11 +153,11 @@ describe.skipIf(!reachable && !process.env.CI)("fix with AI", () => {
   it("opens no issue when the model isn't sure, and can be tried again", async () => {
     const it = await request();
     gh.calls.length = 0;
-    answers.list = ["BUG", "1", "VERDICT: PEOPLE\nCAUSE: The list looks right."];
+    answers.list = ["BUG", "1", "VERDICT: PEOPLE\nCAUSE: The list looks right.", "VERDICT: PEOPLE\nCAUSE: The list looks right."];
     await startFix(ws, pm, it.shortId, null);
     expect(await settled(it.id)).toMatchObject({ status: "people", why: "unsure", detail: "The list looks right." });
     expect(gh.calls.some((c) => c.method === "POST")).toBe(false);
-    answers.list = ["BUG", "1", FIX, FIX, "VERDICT: YES"];
+    answers.list = ["BUG", "1", FIX, FIX, "ANSWER: A", "ANSWER: B"];
     expect(await startFix(ws, pm, it.shortId, null)).toEqual({ ok: true });
     await settled(it.id);
     expect(await startFix(ws, pm, it.shortId, null)).toEqual({ ok: false, error: "fix_running" });
