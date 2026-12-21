@@ -3355,7 +3355,13 @@ html:has(.sheet-scrim, .cmdk-scrim, .mobile-nav.open) { overflow: hidden; }
   .app[data-side="mini"] .nav-ext { opacity: 0; }
   .app[data-side="mini"] .side-group-title { opacity: 0; max-height: 6px; padding-top: 3px; padding-bottom: 3px; }
   .app[data-side="mini"] .side-group-links > .side-sub { max-height: 0; opacity: 0; margin-top: 0; margin-bottom: 0; }
-  .app[data-side="mini"] .side-item { padding: 0 15px; }
+  /* Folded, every icon sits on the bar's center line: the hidden labels
+     take no width and each row centers what is left. */
+  .app[data-side="mini"] .side-item { padding: 0; gap: 0; justify-content: center; }
+  .app[data-side="mini"] .side-item > span:not(.needs-count),
+  .app[data-side="mini"] .side-brand-text,
+  .app[data-side="mini"] .side-user { width: 0; overflow: hidden; }
+  .app[data-side="mini"] .side-brand { gap: 0; padding-left: 0; padding-right: 0; justify-content: center; }
   .app[data-side="mini"] .side .cmdk-btn { justify-content: center; gap: 0; padding: 0; }
   .app[data-side="mini"] .side .cmdk-btn-label,
   .app[data-side="mini"] .side .cmdk-btn-kbd { width: 0; overflow: hidden; margin: 0; }
@@ -3365,9 +3371,12 @@ html:has(.sheet-scrim, .cmdk-scrim, .mobile-nav.open) { overflow: hidden; }
     font-size: 10px; line-height: 15px; text-align: center;
     background: var(--alert-fill); color: #fff;
   }
-  .app[data-side="mini"] .side-head { flex-direction: column; align-items: flex-start; gap: 6px; }
+  .app[data-side="mini"] .side-head { flex-direction: column; align-items: center; gap: 6px; }
   .app[data-side="mini"] .side-fold .ic { transform: rotate(0deg); }
-  .app[data-side="mini"] .side-foot { flex-direction: column; align-items: flex-start; }
+  .app[data-side="mini"] .side-foot { flex-direction: column; align-items: center; }
+  .app[data-side="mini"] .side-foot .usermenu { flex: none; align-self: stretch; }
+  .app[data-side="mini"] .side-foot .usermenu > .topbar-icon-btn { justify-content: center; gap: 0; padding: 4px 0; }
+  .app[data-side="mini"] .side-fold { margin-left: 0; }
   /* The folded bar clips what overflows it, so the avatar menu opens beside
      the bar instead of inside it. */
   .app[data-side="mini"] .side-foot .usermenu-pop.up { position: fixed; left: 88px; bottom: 16px; top: auto; }
