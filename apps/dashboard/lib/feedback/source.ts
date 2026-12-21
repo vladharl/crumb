@@ -23,6 +23,8 @@ export const SLACK_SOURCE = "slack";
 export const MCP_SOURCE = "mcp";
 // Logged by a sales or support rep from a Salesforce record (the Crumb app).
 export const SALESFORCE_SOURCE = "salesforce";
+// Logged by a rep from an email in Outlook (Crumb for Outlook add-in).
+export const OUTLOOK_SOURCE = "outlook";
 
 // Inbound feedback connectors (the pulled sources). Mirrors FEEDBACK_PROVIDERS.
 // GitHub and Discord community posts come in the same way; their authors have
