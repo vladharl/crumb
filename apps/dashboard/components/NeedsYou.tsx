@@ -114,7 +114,10 @@ function ProposalRow({ item, compact }: { item: NeedsItem; compact?: boolean }) 
       const res = await fetch(`/api/v1/agent/proposals/${item.proposal!.id}`, {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ decision }),
       });
-      if (!res.ok) throw new Error(String(res.status));
+      // The public demo answers "demo" and saves nothing: the row goes on
+      // screen and is back on the next refresh, like every demo gesture.
+      const demo = res.status === 403 && (await res.json().catch(() => null))?.error === "demo";
+      if (!res.ok && !demo) throw new Error(String(res.status));
       drop(item.key);
     } catch {
       setError("That didn’t go through. Try again.");

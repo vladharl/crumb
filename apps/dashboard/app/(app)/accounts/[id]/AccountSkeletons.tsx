@@ -4,7 +4,7 @@ import {
   SkeletonCard, SkeletonCircle, SkeletonKpiStrip, SkeletonLine, SkeletonPill, SkeletonRow,
 } from "@crumb/ui";
 
-const FEEDBACK_GRID = "64px 86px 1fr 120px 110px 90px 56px";
+const FEEDBACK_GRID = "60px minmax(0, 1fr) 110px 40px";
 
 export function AccountHeroSkeleton() {
   return (
@@ -40,7 +40,7 @@ export function AccountFeedbackSkeleton() {
           <SkeletonRow
             key={i}
             gridTemplateColumns={FEEDBACK_GRID}
-            columns={["line", "pill", "line", "line", "pill", "line", "line"]}
+            columns={["line", "line", "pill", "line"]}
           />
         ))}
       </div>

@@ -10,6 +10,7 @@ import type { Provider } from "./integrations/state";
 import { permsFor } from "./permissions-db";
 import { isPhiReviewer } from "./privacy/phi-gate";
 import { loadProposals } from "./agent/proposals";
+import { isDemo } from "./demo";
 
 // "Needs you": the things that wait on this teammate to act, in place of the
 // old notification bell. Each one says what to do and links to where it's
@@ -54,7 +55,9 @@ const PROVIDER_LABEL: Record<Provider, string> = {
 
 export async function loadNeedsYou(ws: Workspace, user: WorkspaceUser): Promise<NeedsItem[]> {
   const { role } = await permsFor(user);
-  const lead = role === "admin" || role === "pm";
+  // The demo's visitor is a viewer, but sees the list a PM would: it's the
+  // point of the page. Acting on it stays refused (lib/auth, the routes).
+  const lead = role === "admin" || role === "pm" || isDemo(ws);
   const admin = role === "admin";
 
   // Open, not merged, and yours: assigned to you, or unassigned for a lead.

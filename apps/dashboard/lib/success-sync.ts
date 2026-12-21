@@ -1,4 +1,5 @@
 import "server-only";
+import { isDemo } from "@/lib/demo";
 import { and, eq, notInArray, or, sql } from "drizzle-orm";
 import { db, accounts, accountUsers, items, workspaces, type AccountSuccess, type SuccessConfig, type Workspace } from "@crumb/db";
 import { integrationsAllowed } from "@/lib/entitlements";
@@ -82,7 +83,7 @@ export async function syncGainsight(ws: Workspace): Promise<GainsightSyncResult>
 export async function sweepGainsight(): Promise<Array<{ workspace: string } & GainsightSyncResult>> {
   const rows = await db.select().from(workspaces).where(sql`${workspaces.success}->'gainsight' is not null`);
   const out: Array<{ workspace: string } & GainsightSyncResult> = [];
-  for (const ws of rows) out.push({ workspace: ws.slug, ...(await syncGainsight(ws)) });
+  for (const ws of rows) if (!isDemo(ws)) out.push({ workspace: ws.slug, ...(await syncGainsight(ws)) });
   return out;
 }
 

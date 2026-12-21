@@ -1,3 +1,4 @@
+import { isDemo } from "@/lib/demo";
 import type { ReactNode } from "react";
 import { headers } from "next/headers";
 import { and, eq, isNotNull, sql } from "drizzle-orm";
@@ -223,7 +224,9 @@ export async function IntegrationsView({
   // self-host "set ENV creds" message.
   const integrationsPlanLocked = cloud && !integrationsEntitled;
 
-  const slackInstalled = !!ws.slackBotToken;
+  // The demo has no tokens; its install dates alone show these as connected.
+  const demo = isDemo(ws);
+  const slackInstalled = !!ws.slackBotToken || (demo && !!ws.slackInstalledAt);
   const slackCanInstall = slackConfigured();
   const slackBanner = bannerFor(SLACK_BANNER, searchParams.slack, "Slack", cloud);
 
@@ -231,12 +234,12 @@ export async function IntegrationsView({
   const linearCanInstall = linearConfigured();
   const linearBanner = bannerFor(LINEAR_BANNER, searchParams.linear, "Linear", cloud);
 
-  const jiraInstalled = !!ws.jiraAccessToken;
+  const jiraInstalled = !!ws.jiraAccessToken || (demo && !!ws.jiraInstalledAt);
   const jiraCanInstall = jiraConfigured();
   const jiraStatusSync = jiraStatusSyncReady(ws);
   const jiraBanner = bannerFor(JIRA_BANNER, searchParams.jira, "Jira", cloud);
 
-  const githubInstalled = !!ws.githubAppInstallId;
+  const githubInstalled = !!ws.githubAppInstallId || (demo && !!ws.githubInstalledAt);
   const githubCanInstall = githubConfigured();
   const githubBanner = bannerFor(GITHUB_BANNER, searchParams.github, "GitHub", cloud);
 
@@ -278,7 +281,7 @@ export async function IntegrationsView({
   const hubspotArrField = getCrmAdapter("hubspot").arrField(ws);
   const hubspotBanner = bannerFor(CRM_BANNER, searchParams.hubspot, "HubSpot", cloud);
 
-  const salesforceInstalled = !!ws.salesforceAccessToken;
+  const salesforceInstalled = !!ws.salesforceAccessToken || (demo && !!ws.salesforceInstalledAt);
   const salesforceCanInstall = crmConfigured("salesforce");
   const salesforceArrField = getCrmAdapter("salesforce").arrField(ws);
   const salesforceBanner = bannerFor(CRM_BANNER, searchParams.salesforce, "Salesforce", cloud);

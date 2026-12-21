@@ -54,6 +54,7 @@ export const de: PublicStrings = {
 
   invalidEmail: "Gib eine gültige E-Mail-Adresse ein.",
   checkInboxSignIn: "Schau in dein Postfach: Dort wartet ein Anmeldelink.",
+  demoNoSignIn: "Das ist eine Demo, die Anmeldung ist hier aus. In einem echten Portal käme jetzt ein Anmeldelink per E-Mail.",
   pageClosed: "Diese Seite ist geschlossen.",
   signInToPost: "Melde dich an, um zu posten.",
   postedTooMuch: "Du hast in der letzten Stunde viel gepostet. Versuch es später noch einmal.",
