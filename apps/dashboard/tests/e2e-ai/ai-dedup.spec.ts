@@ -1,12 +1,13 @@
 import { test, expect } from "@playwright/test";
 import { submitWidgetItem } from "./helpers";
+import { uniqueTag } from "../e2e/helpers/unique";
 
 // Dedup + smart merge (#4). Two near-identical items (the stub embeddings make
 // them ~identical) from DIFFERENT accounts → a capture-time dedupe suggestion →
 // merge → the canonical shows the combined ARR rollup.
 
 test("near-duplicate items merge and combine ARR", async ({ page, request }) => {
-  const tag = Date.now();
+  const tag = uniqueTag();
   const a = await submitWidgetItem(request, {
     email: `ann+${tag}@acme.co`, accountName: "Acme Co", name: "Ann",
     type: "idea", title: `Export cohort data to CSV ${tag}`, body: "We need cohort CSV export.",

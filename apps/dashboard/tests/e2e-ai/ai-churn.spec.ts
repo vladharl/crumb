@@ -1,12 +1,13 @@
 import { test, expect } from "@playwright/test";
 import { submitWidgetItem } from "./helpers";
+import { uniqueTag } from "../e2e/helpers/unique";
 
 // Churn-risk (#6): a frustrated item (the stub returns sentiment -0.7 / high
 // severity for negative wording) pushes its account into the Insights
 // "Accounts at risk" card. Fire-and-forget triage → poll by reloading.
 
 test("a negative item surfaces its account in the at-risk card", async ({ page, request }) => {
-  const tag = Date.now();
+  const tag = uniqueTag();
   await submitWidgetItem(request, {
     email: `irate+${tag}@acme.co`, accountName: "Acme Co", name: "Irate",
     type: "bug", title: `Export is broken and we are frustrated ${tag}`,

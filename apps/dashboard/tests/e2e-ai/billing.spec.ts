@@ -75,7 +75,7 @@ test("back from a paid Checkout, it says the plan is activating and polls until 
   await page.goto("/settings/billing?stripe=success");
   await expect(page.getByRole("status")).toHaveText("Payment received. Activating your plan…");
   // No picker while it waits, so a slow activation can't invite a second payment.
-  await expect(page.getByRole("group", { name: "Billing interval" })).toHaveCount(0);
+  await expect(intervalMenu(page)).toHaveCount(0);
   await expect.poll(() => refreshes, { timeout: 10_000 }).toBeGreaterThanOrEqual(2);
 
   // What the Stripe webhook writes; the next poll picks it up.
@@ -97,8 +97,10 @@ test("on Free, AI shows locked with the way to upgrade, not hidden", async ({ pa
   const notice = page.getByRole("note").filter({ hasText: AI });
   await expect(notice.getByRole("link", { name: "See plans" })).toHaveAttribute("href", "/settings/billing?plan=team");
 
-  // Ask stays in the nav and opens on the same notice.
-  await page.getByRole("link", { name: "Ask", exact: true }).click();
+  // Ask stays in the Reports list and opens on the same notice.
+  await page.goto("/insights");
+  await page.getByText("Report:").click();
+  await page.getByRole("group", { name: "Reports" }).getByRole("link", { name: "Ask", exact: true }).click();
   await expect(page).toHaveURL(/\/ask$/);
   await page.getByRole("note").filter({ hasText: AI }).getByRole("link", { name: "See plans" }).click();
   await expect(page).toHaveURL(/\/settings\/billing\?plan=team$/);
@@ -113,7 +115,8 @@ test("integrations shows the admin a neutral upgrade notice with See plans", asy
   await expect(notice.getByRole("link", { name: "See plans" })).toHaveAttribute("href", "/settings/billing?plan=team");
   // Neutral: the card surface, not the success or error banner.
   expect(await notice.evaluate((el) => (el as HTMLElement).style.background)).toBe("var(--surface)");
-  // Session replay names the plan that has it.
+  // Session replay, under Sources, names the plan that has it.
+  await page.goto("/settings/sources");
   await expect(
     page.getByRole("note").filter({ hasText: "The Growth plan adds session replay." }).getByRole("link", { name: "See plans" }),
   ).toHaveAttribute("href", "/settings/billing?plan=growth");
@@ -121,7 +124,7 @@ test("integrations shows the admin a neutral upgrade notice with See plans", asy
 
 test("a Team subscriber's notice says Change plan, and billing offers Growth above it", async ({ page }) => {
   psql(`UPDATE workspaces SET plan_id = 'team', subscription_status = 'active' WHERE ${WS}`);
-  await page.goto("/settings/integrations");
+  await page.goto("/settings/sources");
   await page.getByRole("note").filter({ hasText: "The Growth plan adds session replay." })
     .getByRole("link", { name: "Change plan" }).click();
 

@@ -3,7 +3,7 @@ import { test, expect } from "@playwright/test";
 test("insights renders KPIs and the trend from seeded data", async ({ page }) => {
   await page.goto("/insights");
 
-  await expect(page.getByRole("heading", { name: /^Insights$/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Overview", exact: true })).toBeVisible();
 
   // KPI labels are static chrome; values come from SQL over the seed.
   await expect(page.getByText("Median loop time")).toBeVisible();
@@ -26,4 +26,11 @@ test("the loop section shows the status breakdown", async ({ page }) => {
 test("a KPI drills down to the requests behind it", async ({ page }) => {
   await page.goto("/insights/requests?m=open");
   await expect(page.getByRole("link", { name: /Insights/ }).first()).toBeVisible();
+});
+
+test("the decision log's Insights link opens the loop report", async ({ page }) => {
+  await page.goto("/insights/decisions");
+  await page.getByRole("main").getByRole("link", { name: "Insights", exact: true }).click();
+  await expect(page).toHaveURL(/\/insights\?v=loop$/);
+  await expect(page.getByRole("heading", { name: "How fast we answer", exact: true })).toBeVisible();
 });

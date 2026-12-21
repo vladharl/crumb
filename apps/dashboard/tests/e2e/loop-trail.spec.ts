@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
-import { pickView, viewButton } from "./helpers/inbox-view";
+import { firstShortId, pickView, viewButton } from "./helpers/inbox-view";
+import { uniqueTag } from "./helpers/unique";
 
 // The loop reframe end-to-end: replying to a customer flips the item from
 // "Your turn" to "Waiting" in the inbox. The e2e run uses the stdout email
@@ -13,9 +14,7 @@ test("vendor reply closes the turn: no stdout notice in Trail, item moves to Wai
   // Land on the default "Your turn" view and open its first item.
   await expect(viewButton(page)).toHaveAccessibleName(/^Inbox view: Your turn/, { timeout: 10_000 });
 
-  const firstRowId = page.locator("text=/FB-\\d+/").first();
-  await expect(firstRowId).toBeVisible({ timeout: 10_000 });
-  const shortId = (await firstRowId.innerText()).trim();
+  const shortId = await firstShortId(page);
   // The row's title link covers the row, so click it rather than the id cell.
   await page.locator(`a.row-link[href="/thread/${shortId}"]`).first().click();
   await expect(page).toHaveURL(new RegExp(`/thread/${shortId}$`), { timeout: 60_000 });
@@ -23,7 +22,7 @@ test("vendor reply closes the turn: no stdout notice in Trail, item moves to Wai
   // Post a customer-facing reply.
   const composer = page.getByPlaceholder(/reply|message|type/i).first();
   await composer.waitFor({ state: "visible", timeout: 10_000 });
-  const replyBody = `loop e2e reply ${Date.now()}`;
+  const replyBody = `loop e2e reply ${uniqueTag()}`;
   await composer.fill(replyBody);
   await page.getByRole("button", { name: /^Send (to |reply)/i }).click();
   await expect(page.locator("body")).toContainText(replyBody, { timeout: 15_000 });
