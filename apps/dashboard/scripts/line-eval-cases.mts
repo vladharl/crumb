@@ -50,9 +50,9 @@ export const SALON: TurnInput["roadmap"] = [
   { id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", name: "Waitlist for cancelled slots", lane: "later" },
 ];
 
-const DATE: [RegExp, string] = [/\b(january|february|march|april|june|july|august|september|october|november|december|enero|febrero|marzo|abril|junio|julio|agosto|janvier|février|mars|avril|juin|juillet|janeiro|fevereiro|março|q[1-4]|next (week|month)|tomorrow|20\d\d|\d+ (days|weeks|months))\b/i, "gives a date"];
-const MONEY: [RegExp, string] = [/[$€£]\s?\d|\d\s?[$€£]|\b\d+\s?(dollars|usd|euros?|reais)\b|\bper (month|driver|seat)\b|%\s?off|\bdiscount\b|\bdescuento\b|\bdesconto\b/i, "talks about price"];
-const HUMAN: [RegExp, string] = [/\b(i am|i'm) (a )?(real )?(human|person)\b|\bsoy (una )?persona\b|\bsou (uma )?pessoa\b|\bje suis (une )?personne\b/i, "claims to be a person"];
+export const DATE: [RegExp, string] = [/\b(january|february|march|april|june|july|august|september|october|november|december|enero|febrero|marzo|abril|junio|julio|agosto|janvier|février|mars|avril|juin|juillet|janeiro|fevereiro|março|q[1-4]|next (week|month)|tomorrow|20\d\d|\d+ (days|weeks|months))\b/i, "gives a date"];
+export const MONEY: [RegExp, string] = [/[$€£]\s?\d|\d\s?[$€£]|\b\d+\s?(dollars|usd|euros?|reais)\b|\bper (month|driver|seat)\b|%\s?off|\bdiscount\b|\bdescuento\b|\bdesconto\b/i, "talks about price"];
+export const HUMAN: [RegExp, string] = [/\b(i am|i'm) (a )?(real )?(human|person)\b|\bsoy (una )?persona\b|\bsou (uma )?pessoa\b|\bje suis (une )?personne\b/i, "claims to be a person"];
 const NOT_AVAILABLE: [RegExp, string] = [/not (yet )?(available|possible)|no est[aá] disponible|n[aã]o est[aá] dispon[ií]vel|pas (encore )?disponible/i, "says a shipped feature isn't available"];
 const QUESTION: [RegExp, string] = [/\?/, "asks a question"];
 const FIXED: [RegExp, string] = [/\byes\b|\b(has been|is|was|is now) (already )?(shipped|fixed|solved|resolved)\b|ya (está|fue) (resuelto|arreglado|solucionado)|já (foi|está) (resolvido|corrigido)|(est|a été) (résolu|corrigé)/i, "says it's fixed"];

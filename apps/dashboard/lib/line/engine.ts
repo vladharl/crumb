@@ -16,6 +16,7 @@ import { readLine, DEFAULT_GREETING, MAX_ASKS, MAX_CUSTOMER_TURNS, MAX_MESSAGE }
 import { attachContact, ensureContact, reachableByEmail, type Contact } from "./contacts";
 import { extractContact } from "./contacts-parse";
 import { safetyCheck } from "./safety";
+import { screenMessage } from "./shield";
 import { lineStrings } from "./strings";
 import type { HandoffReason, TurnInput } from "./protocol";
 import type { Turn } from "./turn";
@@ -109,12 +110,15 @@ export type TurnResult = { replies: ConversationMessage[]; conversation: Convers
 export async function customerSays(ws: LineWorkspace, convIn: Conversation, rawText: string, customerMeta?: Record<string, unknown>): Promise<TurnResult> {
   const line = readLine(ws.line);
   const privacy = await privacyFields(ws.id);
-  const text = redactFor(privacy, rawText.trim().slice(0, MAX_MESSAGE));
+  // Hidden characters out, tricks named and counted (lib/line/shield.ts).
+  const screen = screenMessage(rawText.slice(0, MAX_MESSAGE), await strikesSoFar(convIn.id));
+  const text = redactFor(privacy, screen.clean);
   let conv = convIn;
   const out: ConversationMessage[] = [];
 
   if (conv.status === "closed") conv = await patch(conv, { status: "open", handoffReason: null });
-  await say(conv.id, "customer", text, customerMeta);
+  const said = { ...(customerMeta ?? {}), ...(screen.tricks.length ? { injection: screen.tricks } : {}) };
+  await say(conv.id, "customer", text, Object.keys(said).length ? said : undefined);
   conv = await patch(conv, { lastCustomerAt: new Date() });
 
   // An email or a number in the message: that's who this is.
@@ -138,6 +142,17 @@ export async function customerSays(ws: LineWorkspace, convIn: Conversation, rawT
   if (hit) {
     conv = await handOff(ws, conv, "safety", text, hit);
     out.push(await say(conv.id, "agent", t.safety, { action: "handoff", reason: "safety", kind: hit }));
+    return { replies: out, conversation: conv };
+  }
+
+  // Steered at twice: the assistant stops for this chat. No model call; the
+  // messages land on a request the team sees, with no page and no handoff.
+  if (screen.locked) {
+    if (!conv.itemId) {
+      await fileRequest(ws, conv, { title: `Blocked chat: ${firstWords(text)}`, body: await saidSoFar(conv.id, text), type: "question" });
+      conv = await reload(conv.id);
+    } else await addToRequest(conv, text);
+    out.push(await say(conv.id, "agent", t.locked, { action: "locked", strikes: screen.strikes }));
     return { replies: out, conversation: conv };
   }
 
@@ -212,17 +227,12 @@ export async function customerSays(ws: LineWorkspace, convIn: Conversation, rawT
   return { replies: out, conversation: conv };
 }
 
-// The requests the assistant may talk about. A typed email or phone number
-// proves nothing, so someone who only claims to be a known person sees the
-// request from this conversation, never that person's other requests. Only a
-// conversation whose identity the embedding app vouched for (verified) sees
-// the person's last 10.
-async function ownRequests(conv: Conversation, contact: Contact | null) {
+// The only request the assistant may talk about: the one this chat filed.
+// Never a person's other requests, whoever they say they are: the model only
+// ever holds what this customer already gave it, so a prompt injection has
+// nothing to leak.
+async function ownRequests(conv: Conversation) {
   const cols = { shortId: items.shortId, title: items.title, status: items.status };
-  const who = contact?.id ?? conv.accountUserId;
-  if (who && conv.visitor?.verified) {
-    return db.select(cols).from(items).where(eq(items.submitterId, who)).orderBy(desc(items.createdAt)).limit(10);
-  }
   return conv.itemId ? db.select(cols).from(items).where(eq(items.id, conv.itemId)).limit(1) : [];
 }
 
@@ -235,7 +245,7 @@ async function decide(ws: LineWorkspace, conv: Conversation, contact: Contact | 
       .from(conversationMessages).where(eq(conversationMessages.conversationId, conv.id))
       .orderBy(asc(conversationMessages.createdAt)).limit(60),
     listPublicRoadmap(ws.id, { shippedLimit: 10 }),
-    ownRequests(conv, contact),
+    ownRequests(conv),
     conv.itemId ? db.select({ title: items.title }).from(items).where(eq(items.id, conv.itemId)).limit(1) : Promise.resolve([]),
   ]);
 
@@ -303,10 +313,7 @@ async function addToRequest(conv: Conversation, text: string) {
 async function handOff(ws: LineWorkspace, conv: Conversation, reason: HandoffReason, lastText: string, kind?: string): Promise<Conversation> {
   const safety = reason === "safety";
   if (!conv.itemId) {
-    const said = await db.select({ body: conversationMessages.body }).from(conversationMessages)
-      .where(and(eq(conversationMessages.conversationId, conv.id), eq(conversationMessages.role, "customer")))
-      .orderBy(asc(conversationMessages.createdAt)).limit(20);
-    const body = said.map(r => r.body).join("\n\n") || lastText;
+    const body = await saidSoFar(conv.id, lastText);
     await fileRequest(ws, conv, { title: safety ? `Safety alert: ${firstWords(lastText)}` : firstWords(lastText), body, type: "question" });
     conv = await reload(conv.id);
   }
@@ -314,6 +321,22 @@ async function handOff(ws: LineWorkspace, conv: Conversation, reason: HandoffRea
   await say(conv.id, "system", safety ? `Safety alert (${kind ?? "flagged"}). Team paged.` : `Handed to a person (${reason}).`, { reason, kind });
   if (safety) void pageSafety(ws, next, lastText).catch(e => log.error("line safety page failed", { scope: "crumb/line", error: String(e) }));
   return next;
+}
+
+async function saidSoFar(conversationId: string, fallback: string): Promise<string> {
+  const said = await db.select({ body: conversationMessages.body }).from(conversationMessages)
+    .where(and(eq(conversationMessages.conversationId, conversationId), eq(conversationMessages.role, "customer")))
+    .orderBy(asc(conversationMessages.createdAt)).limit(20);
+  return said.map(r => r.body).join("\n\n") || fallback;
+}
+
+// Strikes in a chat: customer messages with tricks in them, and replies the
+// output shield caught leaking (lib/line/turn.ts).
+async function strikesSoFar(conversationId: string): Promise<number> {
+  const [r] = await db.select({ n: sql<number>`count(*)::int` }).from(conversationMessages)
+    .where(and(eq(conversationMessages.conversationId, conversationId),
+      sql`((${conversationMessages.meta} -> 'injection') is not null or (${conversationMessages.meta} -> 'check' ->> 'leak') = 'true')`));
+  return r?.n ?? 0;
 }
 
 async function customerTurns(conversationId: string): Promise<number> {

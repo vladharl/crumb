@@ -2599,7 +2599,7 @@ export const conversations = pgTable("conversations", {
   safety: boolean("safety").notNull().default(false),
   lang: varchar("lang", { length: 8 }),
   // What the customer said they are, until a contact exists: name, business.
-  visitor: jsonb("visitor").$type<{ name?: string; business?: string; verified?: boolean }>().notNull().default({}),
+  visitor: jsonb("visitor").$type<{ name?: string; business?: string }>().notNull().default({}),
   tokenHash: varchar("token_hash", { length: 64 }),
   agentTurns: integer("agent_turns").notNull().default(0),
   lastCustomerAt: timestamp("last_customer_at", { withTimezone: true }),
