@@ -117,7 +117,7 @@ export async function loadAreaTree(
     }).from(items)
       .innerJoin(accounts, eq(accounts.id, items.accountId))
       .where(and(eq(items.workspaceId, workspaceId), isNull(items.mergedIntoId),
-        ...(opts.acct ? accountFiltersSql(opts.acct, sql`${accounts.arrCents}`, sql`(${accounts.customValues} || ${items.customValues})`) : []))),
+        ...(opts.acct ? accountFiltersSql(opts.acct, sql`${accounts.arrCents}`, sql`(${accounts.customValues} || ${items.customValues})`, sql`${items.submitterId}`) : []))),
     db.select({ id: initiatives.id, shortId: initiatives.shortId, name: initiatives.name, status: initiatives.status, column: initiatives.roadmapColumn })
       .from(initiatives).where(eq(initiatives.workspaceId, workspaceId)),
     db.selectDistinct({ itemId: replies.itemId }).from(replies)

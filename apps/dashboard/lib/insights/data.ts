@@ -623,7 +623,7 @@ export async function hasAnyFeedback(ws: string): Promise<boolean> {
 
 /** The choices the filter menus offer. */
 export async function loadFilterOptions(ws: string) {
-  const [accounts, tags, members, inis, areas, sources, fields, lines] = await Promise.all([
+  const [accounts, tags, members, inis, areas, sources, fields, lines, cohorts] = await Promise.all([
     rows<{ id: string; name: string; arr: unknown }>(sql`select id, name, arr_cents as arr from accounts where workspace_id = ${ws}::uuid order by arr_cents desc, name limit 500`),
     rows<{ id: string; name: string }>(sql`select id, name from tags where workspace_id = ${ws}::uuid order by name`),
     rows<{ id: string; name: string }>(sql`select id, name from workspace_users where workspace_id = ${ws}::uuid order by name`),
@@ -638,10 +638,11 @@ export async function loadFilterOptions(ws: string) {
       where workspace_id = ${ws}::uuid and type in ('select', 'multi_select')
       order by case entity when 'account' then 0 else 1 end, position, created_at`),
     rows<{ id: string; name: string }>(sql`select id, name from product_lines where workspace_id = ${ws}::uuid order by position, name`),
+    rows<{ id: string; name: string }>(sql`select id, name from cohorts where workspace_id = ${ws}::uuid and selected order by name`),
   ]);
   return {
     accounts: accounts.map(a => ({ id: a.id, name: a.name, arr: num(a.arr) })),
-    tags, members, initiatives: inis, areas, sources: sources.map(s => s.k), fields, lines,
+    tags, members, initiatives: inis, areas, sources: sources.map(s => s.k), fields, lines, cohorts,
   };
 }
 

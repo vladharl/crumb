@@ -31,8 +31,8 @@ export function filtersSql(ws: string, s: Scope, meId: string): SQL {
   if (s.line === "none") parts.push(sql`(i.product_area_id is null or crumb_area_line(i.product_area_id) is null)`);
   else if (s.line) parts.push(sql`crumb_area_line(i.product_area_id) = ${s.line}::uuid`);
   if (s.area) parts.push(sql`i.product_area_id in (select pa.id from product_areas pa where pa.id = ${s.area}::uuid or pa.parent_id = ${s.area}::uuid)`);
-  for (const f of accountFiltersSql({ arr: null, fields: s.fields }, sql`0`,
-    sql`((select a.custom_values from accounts a where a.id = i.account_id) || i.custom_values)`)) parts.push(f);
+  for (const f of accountFiltersSql({ arr: null, cohort: s.cohort ?? null, fields: s.fields }, sql`0`,
+    sql`((select a.custom_values from accounts a where a.id = i.account_id) || i.custom_values)`, sql`i.submitter_id`)) parts.push(f);
   return sql.join(parts, sql` and `);
 }
 

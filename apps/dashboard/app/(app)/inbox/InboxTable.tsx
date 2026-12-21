@@ -89,6 +89,8 @@ export type InboxRow = {
   accountArrCents: number;
   accountFields: CustomValues;
   itemFields: CustomValues;
+  // The submitter's product analytics cohorts (cohorts.id), for the cohort filter.
+  cohorts?: string[];
   // Revenue priority: ARR summed over the distinct accounts asking (this item +
   // its merged duplicates), in cents, and how many that is. The dollar figure
   // is the visible unit; lib/priority derives the composite sort from it.
@@ -258,8 +260,10 @@ function dueLabel(r: InboxRow, now: number): { text: string; over: boolean } | n
 export function InboxTable({
   rows, assignees, meId, canWrite, isAdmin, views, aiEntitled, initiatives, canManageInitiatives, clusterEnabled, emailConfigured,
   nowMs: serverNowMs, aiUpgrade, filterFields = { account: [], item: [] }, arrHidden = false, pipelineOn = false, scoring = null,
-  decisionLog = false, queues = [], lines = [],
+  decisionLog = false, queues = [], lines = [], cohorts = [],
 }: {
+  // Product analytics cohorts picked in Settings > Integrations, offered as a filter.
+  cohorts?: Array<{ id: string; name: string }>;
   // The workspace's queues, offered as a filter (Settings > Workflow).
   queues?: Array<{ id: string; name: string }>;
   // The workspace's product lines, offered as a filter (Settings > Product lines).
@@ -527,8 +531,8 @@ export function InboxTable({
   // the tab counts answer "of what I'm looking at, whose turn is it?" instead
   // of quietly reporting the unfiltered workspace.
   const knownFields = useMemo(
-    () => new Set([...filterFields.account, ...filterFields.item].map(f => f.id)),
-    [filterFields],
+    () => new Set([...filterFields.account, ...filterFields.item].map(f => f.id).concat(cohorts.map(c => c.id))),
+    [filterFields, cohorts],
   );
   const scopedRows = useMemo(() => {
     // Fuzzy, multi-term search across the whole item — title, body, account,
@@ -1291,6 +1295,12 @@ export function InboxTable({
                   options: [{ value: ANY, label: "Any time" }, ...RENEW_WINDOWS],
                 },
               ] : []),
+              ...(cohorts.length > 0 ? [{
+                key: "cohort", label: "Cohort", any: ANY, value: filters.acct.cohort ?? ANY,
+                searchable: cohorts.length > 8,
+                onChange: (v: string) => setAcct(a => ({ ...a, cohort: v === ANY ? null : v })),
+                options: [{ value: ANY, label: "Any cohort" }, ...cohorts.map(c => ({ value: c.id, label: c.name }))],
+              }] : []),
               ...[...filterFields.account, ...filterFields.item].map(f => ({
                 key: `cf.${f.id}`, label: f.label, any: ANY, value: filters.acct.fields[f.id] ?? ANY,
                 onChange: (v: string) => setAcct(a => withFieldFilter(a, f.id, v === ANY ? null : v)),

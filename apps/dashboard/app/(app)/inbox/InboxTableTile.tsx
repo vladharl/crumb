@@ -25,6 +25,7 @@ import { AiUsageNotice, UpgradeNotice } from "@/components/UpgradeNotice";
 import { hasSampleData } from "@/lib/samples";
 import { SetupChecklist } from "@/components/SetupChecklist";
 import { TEST_CUSTOMER_ACCOUNT } from "@/app/(app)/settings/install/test-customer";
+import { filterCohorts } from "@/lib/integrations/analytics/cohorts";
 import { InboxTable, type InboxRow, type Assignee, type InitiativeOption } from "./InboxTable";
 import { CaptureTriage, type CaptureRow, type AccountOption } from "./CaptureTriage";
 import type { SavedView } from "./views-actions";
@@ -91,6 +92,14 @@ export async function loadItems(workspaceId: string): Promise<InboxRow[]> {
     WHERE item_tags.item_id = items.id
   )`.as("tag_names");
 
+  // The submitter's product analytics cohorts (selected ones), for the cohort filter.
+  const cohortIds = sql<string[]>`(
+    SELECT COALESCE(array_agg(cohort_members.cohort_id::text), '{}')
+    FROM cohort_members
+    JOIN cohorts ON cohorts.id = cohort_members.cohort_id AND cohorts.selected
+    WHERE cohort_members.account_user_id = items.submitter_id
+  )`.as("cohort_ids");
+
   // Suggested-initiative join: aliasing initiatives a second time so the
   // primary join (current assignment) and the secondary join (AI guess)
   // don't collide.
@@ -145,6 +154,7 @@ export async function loadItems(workspaceId: string): Promise<InboxRow[]> {
       accountArrCents: accounts.arrCents,
       accountFields: accounts.customValues,
       itemFields: items.customValues,
+      cohortIds,
       arrAtStake,
       reachAccounts,
       pipeline: pipelineJsonSql.as("pipeline"),
@@ -220,6 +230,7 @@ export async function loadItems(workspaceId: string): Promise<InboxRow[]> {
     accountArrCents: Number(r.accountArrCents),
     accountFields: r.accountFields ?? {},
     itemFields: r.itemFields ?? {},
+    cohorts: r.cohortIds ?? [],
     arrAtStakeCents: Number(r.arrAtStake),
     reachAccounts: r.reachAccounts,
     pipeline: readPipeline(r.pipeline),
@@ -335,7 +346,7 @@ async function loadAssignees(workspaceId: string): Promise<Assignee[]> {
 
 export async function InboxTableTile() {
   const { workspace, user: me } = await getActiveSession();
-  const [rawRows, assignees, initiativeOptions, captureData, samples, aiUsage, views, accountFieldDefs, itemFieldDefs, perms, pipelineOn, queueOptions, lineOptions] = await Promise.all([
+  const [rawRows, assignees, initiativeOptions, captureData, samples, aiUsage, views, accountFieldDefs, itemFieldDefs, perms, pipelineOn, queueOptions, lineOptions, cohortOptions] = await Promise.all([
     loadItems(workspace.id),
     loadAssignees(workspace.id),
     loadInitiativeOptions(workspace.id),
@@ -349,6 +360,7 @@ export async function InboxTableTile() {
     workspaceHasPipeline(workspace.id),
     db.select({ id: queues.id, name: queues.name }).from(queues).where(eq(queues.workspaceId, workspace.id)).orderBy(asc(queues.name)),
     db.select({ id: productLines.id, name: productLines.name }).from(productLines).where(eq(productLines.workspaceId, workspace.id)).orderBy(asc(productLines.position), asc(productLines.name)),
+    filterCohorts(workspace.id),
   ]);
   // A role without "See ARR" gets ranked stand-ins (lib/arr-mask).
   const arrHidden = !can(perms, "arr.view");
@@ -387,6 +399,7 @@ export async function InboxTableTile() {
         decisionLog={decisionLogOn(workspace.workflow)}
         queues={queueOptions}
         lines={lineOptions}
+        cohorts={cohortOptions}
         scoring={clientScoring(workspace.scoring, scoreFields(itemFieldDefs, accountFieldDefs), arrHidden)}
         filterFields={{ account: accountFieldDefs.filter(filterable), item: itemFieldDefs.filter(filterable) }}
         canManageInitiatives={canManageInitiatives}

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { headers } from "next/headers";
 import { and, eq, isNotNull, sql } from "drizzle-orm";
-import { db, accounts, billingCustomers, itemTickets } from "@crumb/db";
+import { db, accounts, analyticsConnections, billingCustomers, cohorts as cohortsTable, itemTickets } from "@crumb/db";
 import { Card, CardHead, Pill } from "@crumb/ui";
 import { getActiveSession } from "@/lib/server";
 import { isCloud } from "@/lib/tier";
@@ -55,6 +55,8 @@ import { describeKey } from "@/lib/integrations/billing/stripe";
 import { StripeConnectForm, StripeSyncButton, DisconnectStripeButton, StripeUnmatched } from "./StripeCard";
 import { AzureDevopsConnectForm, ServicenowConnectForm, DisconnectTrackerButton } from "./TrackerCards";
 import { SN_TABLES } from "@/lib/integrations/servicenow";
+import { AnalyticsConnectForm, AnalyticsConnection, type AnalyticsView } from "./CohortCard";
+import type { AnalyticsConfig, AnalyticsProvider } from "@/lib/integrations/analytics/types";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Integrations · Settings" };
@@ -282,6 +284,28 @@ export default async function IntegrationsPage({
   // plan without integrations, existing connections still show, paused, so
   // they can be disconnected.
   const feedbackConnections = await listConnections(ws.id);
+
+  // Product analytics (PostHog, Amplitude): cohorts to filter requests by.
+  const [analyticsRows, cohortRows] = await Promise.all([
+    db.select().from(analyticsConnections).where(eq(analyticsConnections.workspaceId, ws.id)),
+    db.select().from(cohortsTable).where(eq(cohortsTable.workspaceId, ws.id)),
+  ]);
+  const analytics: AnalyticsView[] = analyticsRows
+    .sort((a, b) => a.provider.localeCompare(b.provider))
+    .map((c) => {
+      const cfg = (c.config ?? {}) as AnalyticsConfig;
+      return {
+        provider: c.provider as AnalyticsProvider,
+        region: cfg.region ?? "us",
+        projectId: cfg.projectId ?? null,
+        lastSynced: fmtSync(c.lastSyncedAt),
+        error: c.error,
+        cohorts: cohortRows.filter((k) => k.connectionId === c.id)
+          .sort((a, b) => Number(b.selected) - Number(a.selected) || a.name.localeCompare(b.name))
+          .map((k) => ({ id: k.id, name: k.name, size: k.size, matched: k.matched, selected: k.selected, error: k.error })),
+      };
+    });
+  const analyticsOn = new Set(analytics.map((a) => a.provider));
   const aiEnabled = hasFeature(ws, "ai");
 
   // An integration Crumb disconnected on its own (its access was revoked):
@@ -326,6 +350,10 @@ export default async function IntegrationsPage({
       { name: "Stripe", href: "#stripe", state: state(!!stripe) },
       { name: "HubSpot", href: "#hubspot", state: state(hubspotInstalled, "hubspot") },
     ] },
+    { id: "usage", title: "Usage", tint: "blue", apps: [
+      { name: "PostHog", href: "#product-analytics", state: state(analyticsOn.has("posthog")) },
+      { name: "Amplitude", href: "#product-analytics", state: state(analyticsOn.has("amplitude")) },
+    ] },
     { id: "alerts", title: "Alerts", tint: "butter", apps: [
       { name: "Slack", href: "#slack", state: state(slackInstalled, "slack") },
       { name: "Microsoft Teams", href: "#teams", state: state(teamsConnected) },
@@ -357,6 +385,7 @@ export default async function IntegrationsPage({
     hubspot: state(hubspotInstalled, "hubspot"),
     stripe: state(!!stripe),
     teams: state(teamsConnected),
+    "product-analytics": state(analytics.length > 0),
   };
   // Cards that render only in some setups count only when they are there.
   if (isAdmin && integrationsEntitled && (linearInstalled || (jiraInstalled && !!ws.jiraCloudId))) cardState["two-way-sync"] = "on";
@@ -366,6 +395,7 @@ export default async function IntegrationsPage({
     "grp-capture": ["slack", "discord", "github-community", "feedback-sources", "session-record"],
     "grp-ship": ["linear", "jira", "two-way-sync", "github", "azure-devops", "servicenow"],
     "grp-revenue": ["salesforce", "hubspot", "stripe"],
+    "grp-usage": ["product-analytics"],
     "grp-alerts": ["teams"],
   };
   const keep = (id: string) =>
@@ -940,6 +970,21 @@ export default async function IntegrationsPage({
                 : !isAdmin ? <p className="text-xs muted note">Ask a workspace admin to connect Stripe.</p> : null}
             </>
           )}
+        </div>
+      </Card>
+      </section>
+
+      <section id="grp-usage" className="int-group" aria-labelledby="g-usage">
+        <h2 id="g-usage" className="int-group-title">Usage</h2>
+      {/* ─── Product analytics (cohorts to filter requests by) ─── */}
+      <Card id="product-analytics">
+        <CardHead title="Product analytics" after={connectionPill(analytics.length > 0, true, !integrationsEntitled)} />
+        <div className="card-body col gap-4">
+          {analytics.length === 0 && <p className="text-sm muted note">Read-only. Filter requests by PostHog or Amplitude cohorts.</p>}
+          {analytics.map((a) => <AnalyticsConnection key={a.provider} v={a} canEdit={isAdmin && integrationsEntitled} />)}
+          {isAdmin && integrationsEntitled
+            ? <AnalyticsConnectForm taken={analytics.map((a) => a.provider)} />
+            : !isAdmin && analytics.length === 0 ? <p className="text-xs muted note">Ask a workspace admin to connect a tool.</p> : null}
         </div>
       </Card>
       </section>

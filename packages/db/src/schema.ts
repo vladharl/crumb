@@ -1216,6 +1216,56 @@ export const integrationConnections = pgTable("integration_connections", {
 export type IntegrationConnection = typeof integrationConnections.$inferSelect;
 export type NewIntegrationConnection = typeof integrationConnections.$inferInsert;
 
+// ─── product analytics cohorts (PostHog, Amplitude) ──────────
+// A workspace's product analytics tool, for its behavioral cohorts: who used
+// a feature, who churned from it. Separate from integration_connections so
+// the feedback sync never treats it as a source of requests.
+export const analyticsConnections = pgTable("analytics_connections", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  provider: varchar("provider", { length: 16 }).notNull(), // posthog | amplitude
+  // Non-secret: PostHog { host, projectId }, Amplitude { region }.
+  config: jsonb("config").notNull().default({}),
+  // Sealed: the PostHog personal API key, or Amplitude's "apiKey:secretKey".
+  secret: text("secret").notNull(),
+  lastSyncedAt: timestamp("last_synced_at", { withTimezone: true }),
+  error: text("error"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  uniqProvider: unique("analytics_connections_ws_provider_uniq").on(t.workspaceId, t.provider),
+}));
+
+// One cohort in the tool. Only `selected` ones are pulled (Amplitude counts
+// each download against a monthly quota) and offered as a filter.
+export const cohorts = pgTable("cohorts", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  connectionId: uuid("connection_id").notNull().references(() => analyticsConnections.id, { onDelete: "cascade" }),
+  externalId: varchar("external_id", { length: 64 }).notNull(),
+  name: varchar("name", { length: 200 }).notNull(),
+  // People in the cohort per the tool, and how many of them Crumb knows by email.
+  size: integer("size"),
+  matched: integer("matched").notNull().default(0),
+  selected: boolean("selected").notNull().default(false),
+  syncedAt: timestamp("synced_at", { withTimezone: true }),
+  error: text("error"),
+}, (t) => ({
+  uniqExternal: unique("cohorts_connection_external_uniq").on(t.connectionId, t.externalId),
+  byWorkspace: index("cohorts_workspace_idx").on(t.workspaceId),
+}));
+
+// Requesters (account_users) in a cohort, matched by email.
+export const cohortMembers = pgTable("cohort_members", {
+  cohortId: uuid("cohort_id").notNull().references(() => cohorts.id, { onDelete: "cascade" }),
+  accountUserId: uuid("account_user_id").notNull().references(() => accountUsers.id, { onDelete: "cascade" }),
+}, (t) => ({
+  pk: primaryKey({ columns: [t.cohortId, t.accountUserId] }),
+  byUser: index("cohort_members_user_idx").on(t.accountUserId),
+}));
+
+export type AnalyticsConnection = typeof analyticsConnections.$inferSelect;
+export type Cohort = typeof cohorts.$inferSelect;
+
 // ─── product map (themes → areas) ─────────────────────────────
 // The workspace's map of its own product: themes at the top (parent_id null),
 // areas under them. Built from a repo scan, a pasted outline, or by hand.
