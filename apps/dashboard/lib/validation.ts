@@ -75,6 +75,9 @@ export const submissionContextSchema = z
     viewport: z.object({ w: ctxPx, h: ctxPx }).strip().optional().catch(undefined),
     locale: ctxText(CONTEXT_LIMITS.locale),
     app_version: ctxText(CONTEXT_LIMITS.appVersion),
+    channel: z.enum(["beta", "production"]).optional().catch(undefined),
+    platform: z.enum(["ios", "android", "web"]).optional().catch(undefined),
+    device: ctxText(80),
     errors: z.array(z.object({
       t: ctxText(40),
       kind: z.enum(["error", "console", "network"]).catch("error"),

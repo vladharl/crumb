@@ -704,6 +704,11 @@ export type ItemContext = {
   viewport?: { w: number; h: number };
   locale?: string;
   app_version?: string;
+  // Set by the host app through crumb.setContext: its release channel, the
+  // platform a web view runs on, and the device model.
+  channel?: "beta" | "production";
+  platform?: "ios" | "android" | "web";
+  device?: string;
   // Bug reports only: the page's last few errors, scrubbed by the widget.
   errors?: Array<{ t: string; kind: "error" | "console" | "network"; msg: string }>;
 };
@@ -2155,3 +2160,80 @@ export const routingRules = pgTable("routing_rules", {
   byWs: index("routing_rules_ws_idx").on(t.workspaceId, t.position),
 }));
 export type RoutingRule = typeof routingRules.$inferSelect;
+
+// ─── signals (feedback analytics at volume) ───────────────────
+// High-volume feedback records for analytics: app store reviews, TestFlight
+// notes, social posts, survey answers, bulk uploads. A signal is one thing a
+// person said. It is counted, segmented and (later) sorted into topics; it is
+// not a request, has no status and nobody replies to it. Requests (items) are
+// mirrored in as kind "crumb" so the analytics see everything.
+
+export type SignalSourceKind = "appstore" | "testflight" | "googleplay" | "reddit" | "x" | "discourse";
+
+// Non-secret settings per source. The secret (an App Store Connect .p8 key, a
+// Google service account JSON, a bearer token) is sealed in signal_sources.secret.
+export type SignalSourceConfig = {
+  appId?: string;        // App Store Connect app id (appstore, testflight)
+  keyId?: string;        // App Store Connect key id
+  issuerId?: string;     // App Store Connect issuer id
+  packageName?: string;  // Google Play package name
+  query?: string;        // keywords for social sources
+  baseUrl?: string;      // Discourse forum URL
+  subreddits?: string[]; // Reddit communities to search
+};
+
+export const signalSources = pgTable("signal_sources", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  kind: varchar("kind", { length: 16 }).notNull(),
+  name: varchar("name", { length: 80 }).notNull(),
+  config: jsonb("config").$type<SignalSourceConfig>().notNull().default({}),
+  secret: text("secret"), // sealed
+  cursor: text("cursor"),
+  status: varchar("status", { length: 12 }).notNull().default("active"), // active | error | paused
+  error: text("error"),
+  // Failure streak for the backoff, and the claim a running sync holds.
+  failures: integer("failures").notNull().default(0),
+  syncingSince: timestamp("syncing_since", { withTimezone: true }),
+  lastSyncedAt: timestamp("last_synced_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  byWs: index("signal_sources_ws_idx").on(t.workspaceId),
+}));
+export type SignalSource = typeof signalSources.$inferSelect;
+
+export const signals = pgTable("signals", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  sourceId: uuid("source_id").references(() => signalSources.id, { onDelete: "set null" }),
+  // appstore | testflight | googleplay | reddit | x | discourse | crumb | api
+  kind: varchar("kind", { length: 16 }).notNull(),
+  // The source's own id, so a re-pull or a re-upload updates instead of adding.
+  externalId: text("external_id").notNull(),
+  // production | beta. Beta is TestFlight, Play testing tracks and any upload
+  // or widget build marked beta; analytics leave it out unless asked.
+  channel: varchar("channel", { length: 12 }).notNull().default("production"),
+  title: text("title"),
+  body: text("body").notNull(),
+  lang: varchar("lang", { length: 8 }),
+  rating: integer("rating"), // 1..5 stars where the source has them
+  author: text("author"),
+  url: text("url"),
+  occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull(),
+  platform: varchar("platform", { length: 12 }), // ios | android | web | other
+  appVersion: varchar("app_version", { length: 40 }),
+  osVersion: varchar("os_version", { length: 40 }),
+  device: varchar("device", { length: 80 }),
+  country: varchar("country", { length: 8 }),
+  accountId: uuid("account_id").references(() => accounts.id, { onDelete: "set null" }),
+  itemId: uuid("item_id").references(() => items.id, { onDelete: "cascade" }),
+  meta: jsonb("meta").$type<Record<string, unknown>>().notNull().default({}),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  uniqExternal: unique("signals_ws_kind_external_uniq").on(t.workspaceId, t.kind, t.externalId),
+  byWsTime: index("signals_ws_time_idx").on(t.workspaceId, t.occurredAt),
+  byWsVersion: index("signals_ws_version_idx").on(t.workspaceId, t.platform, t.appVersion),
+}));
+export type Signal = typeof signals.$inferSelect;
+export type NewSignal = typeof signals.$inferInsert;

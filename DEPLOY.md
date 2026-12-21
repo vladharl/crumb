@@ -171,6 +171,8 @@ reads the secret from it (adjust the path if you cloned somewhere other than
 * * * * * curl -fsS -X POST -H "X-Crumb-Sweep-Secret: $(sed -n 's/^CRUMB_INTERNAL_SWEEP_SECRET=//p' $HOME/crumb/.env)" http://127.0.0.1:3000/api/v1/internal/notices
 # Every 15 minutes, at :07: read linked Azure DevOps and ServiceNow tickets and move requests whose ticket changed state; no-op until one is connected
 7-59/15 * * * * curl -fsS -X POST -H "X-Crumb-Sweep-Secret: $(sed -n 's/^CRUMB_INTERNAL_SWEEP_SECRET=//p' $HOME/crumb/.env)" http://127.0.0.1:3000/api/v1/internal/tracker-sync
+# Every 5 minutes: copy new requests into Signals and pull App Store, TestFlight and Google Play sources that are due (each every 30 minutes); no-op until a source exists
+*/5 * * * * curl -fsS -X POST -H "X-Crumb-Sweep-Secret: $(sed -n 's/^CRUMB_INTERNAL_SWEEP_SECRET=//p' $HOME/crumb/.env)" http://127.0.0.1:3000/api/v1/internal/signals
 # Hourly, at :30: email new admins whose workspace has gone quiet for 24 hours in its first 3 days (only lists who's due until CRUMB_CHECKIN_EMAILS=1)
 30 * * * * curl -fsS -X POST -H "X-Crumb-Sweep-Secret: $(sed -n 's/^CRUMB_INTERNAL_SWEEP_SECRET=//p' $HOME/crumb/.env)" http://127.0.0.1:3000/api/v1/internal/checkins
 ```

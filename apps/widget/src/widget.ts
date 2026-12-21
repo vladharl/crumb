@@ -89,7 +89,15 @@ type CrumbApi = {
   onTokenExpired: (cb: () => void) => void;
   /** Which build of your app the customer is on (same as data-app-version);
    *  sent with each new request. The page and browser are read for you. */
-  setContext: (ctx: { app_version?: string | null }) => void;
+  setContext: (ctx: {
+    app_version?: string | null;
+    /** "beta" for TestFlight, Play testing tracks and internal builds. */
+    channel?: "beta" | "production" | null;
+    /** ios | android | web, for apps that wrap the widget in a web view. */
+    platform?: "ios" | "android" | "web" | null;
+    /** The device model, like "iPhone16,2" or "Pixel 9". */
+    device?: string | null;
+  }) => void;
   /** Internal: queued calls awaiting mount; drained by init(). */
   q?: Array<[keyof CrumbApi, unknown[]]>;
   /** Internal: guards against a double-injected snippet. */
@@ -834,6 +842,9 @@ function init(config: Config) {
     && (document as Document & { featurePolicy?: { allowsFeature(f: string): boolean } }).featurePolicy?.allowsFeature("display-capture") !== false;
   // The host app's build: data-app-version, or crumb.setContext().
   let appVersion = config.appVersion ?? "";
+  let appChannel = "";
+  let appPlatform = "";
+  let appDevice = "";
   let listState: AsyncState = { kind: "idle" };
   let view: View = { kind: "list" };
   let thread: ThreadData | null = null;
@@ -1427,6 +1438,9 @@ function init(config: Config) {
       viewport: { w: window.innerWidth, h: window.innerHeight },
       locale: navigator.language,
       app_version: appVersion || undefined,
+      channel: appChannel || undefined,
+      platform: appPlatform || undefined,
+      device: appDevice || undefined,
     };
   }
 
@@ -2844,6 +2858,10 @@ function init(config: Config) {
     setContext: (ctx) => {
       const v = ctx?.app_version;
       if (typeof v === "string" || v === null) appVersion = v?.trim() ?? "";
+      const pick = (x: unknown): string | undefined => (typeof x === "string" ? x.trim() : x === null ? "" : undefined);
+      appChannel = pick(ctx?.channel) ?? appChannel;
+      appPlatform = pick(ctx?.platform) ?? appPlatform;
+      appDevice = pick(ctx?.device) ?? appDevice;
     },
     __mounted: true,
   };
