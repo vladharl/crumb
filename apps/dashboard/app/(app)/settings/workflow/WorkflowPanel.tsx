@@ -21,7 +21,7 @@ const SOURCES: Opt[] = [
   { value: "widget", label: "Widget" }, { value: "email", label: "Email" }, { value: "slack", label: "Slack" },
   { value: "portal", label: "Ideas portal" }, { value: "salesforce", label: "Salesforce" }, { value: "zendesk", label: "Zendesk" }, { value: "outlook", label: "Outlook" },
   { value: "intercom", label: "Intercom" }, { value: "freshdesk", label: "Freshdesk" }, { value: "gong", label: "Gong" },
-  { value: "github", label: "GitHub" }, { value: "discord", label: "Discord" }, { value: "extension", label: "Browser extension" },
+  { value: "github", label: "GitHub" }, { value: "discord", label: "Discord" }, { value: "line", label: "Crumb Line" }, { value: "extension", label: "Browser extension" },
   { value: "mcp", label: "AI assistant (MCP)" }, { value: "import", label: "Import" },
 ];
 

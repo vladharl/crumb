@@ -58,6 +58,7 @@ export const en = {
   // Answers to the portal's forms.
   invalidEmail: "Enter a valid email address.",
   checkInboxSignIn: "Check your inbox for a sign-in link.",
+  demoNoSignIn: "This is a demo, so signing in is off. On a live portal you'd get a sign-in link by email.",
   pageClosed: "This page is closed.",
   signInToPost: "Sign in to post.",
   postedTooMuch: "You've posted a lot in the last hour. Try again later.",

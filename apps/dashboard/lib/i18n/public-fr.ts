@@ -55,6 +55,7 @@ export const fr: PublicStrings = {
 
   invalidEmail: "Saisissez une adresse e-mail valide.",
   checkInboxSignIn: "Consultez votre boîte de réception : un lien de connexion vous attend.",
+  demoNoSignIn: "Ceci est une démo, la connexion est désactivée. Sur un vrai portail, vous recevriez un lien par e-mail.",
   pageClosed: "Cette page est fermée.",
   signInToPost: "Connectez-vous pour publier.",
   postedTooMuch: "Vous avez beaucoup publié depuis une heure. Réessayez plus tard.",

@@ -10,6 +10,7 @@ import { clearSession, viewer } from "./session";
 import { cleanLocale } from "@/lib/i18n/locales";
 import { publicStrings, type PublicStrings } from "@/lib/i18n/public";
 import { requestLocale } from "@/lib/i18n/server";
+import { isDemo } from "@/lib/demo";
 
 export type FormResult = { ok: boolean; message: string } | null;
 
@@ -44,6 +45,8 @@ export async function requestSignIn(_prev: FormResult, form: FormData): Promise<
   if (email.length > 254 || !EMAIL_RE.test(email)) return { ok: false, message: t.invalidEmail };
   const h = headers();
   const ws = await portalWorkspace(String(form.get("slug") ?? ""));
+  // The public demo keeps nobody's email and mails no one.
+  if (ws && isDemo(ws)) return { ok: false, message: t.demoNoSignIn };
   const { origin, base } = publicContext(ws?.slug ?? "");
   const next = String(form.get("next") ?? "");
   const [byIp, byAddress] = await Promise.all([

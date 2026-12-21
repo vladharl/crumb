@@ -1,4 +1,5 @@
 import "server-only";
+import { isDemo } from "@/lib/demo";
 import { and, eq, inArray, notInArray, sql } from "drizzle-orm";
 import { db, accountUsers, analyticsConnections, cohortMembers, cohorts, workspaces, type AnalyticsConnection, type Workspace } from "@crumb/db";
 import { open } from "@/lib/crypto-at-rest";
@@ -120,7 +121,7 @@ export async function sweepCohorts(): Promise<{ connections: number; pulled: num
     .innerJoin(workspaces, eq(workspaces.id, analyticsConnections.workspaceId));
   let pulled = 0, failed = 0;
   for (const { conn, ws } of rows) {
-    if (!integrationsAllowed(ws as Workspace)) continue;
+    if (isDemo(ws) || !integrationsAllowed(ws as Workspace)) continue;
     const r = await syncConnection(conn);
     if (r.ok) pulled += r.pulled; else failed++;
   }

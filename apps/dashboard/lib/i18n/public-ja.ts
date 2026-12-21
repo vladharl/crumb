@@ -52,6 +52,7 @@ export const ja: PublicStrings = {
 
   invalidEmail: "有効なメールアドレスを入力してください。",
   checkInboxSignIn: "受信トレイにサインイン用のリンクを送りました。",
+  demoNoSignIn: "これはデモのため、サインインできません。実際のポータルでは、サインイン用リンクがメールで届きます。",
   pageClosed: "このページは公開されていません。",
   signInToPost: "投稿するにはサインインしてください。",
   postedTooMuch: "この1時間に多くの投稿がありました。しばらくしてからお試しください。",

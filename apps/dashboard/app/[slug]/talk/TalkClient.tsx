@@ -76,7 +76,7 @@ export function TalkClient({ slug, name, lang, embed = false }: { slug: string; 
     setError(false);
     setMessages(m => [...m, { id: `local-${Date.now()}`, from: "you", body, at: new Date().toISOString() }]);
     setText("");
-    try { apply(await post({ token, text: body })); }
+    try { apply(await post({ token: token ?? undefined, text: body })); }
     catch { setError(true); setText(body); setMessages(m => m.filter(x => !x.id.startsWith("local-"))); }
     finally { setBusy(false); box.current?.focus(); }
   };
