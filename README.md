@@ -1,68 +1,99 @@
-# Crumb
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/brand/logo-dark.svg">
+    <img src="docs/assets/brand/logo-light.svg" alt="Crumb" width="220">
+  </picture>
+</p>
 
-> Follow the trail.
+<p align="center"><strong>Open-source customer feedback for B2B software teams.</strong><br>
+See who asked, what they pay, and tell them when it ships.</p>
 
-**Feedback ranked by revenue. Closed with the customer.** Crumb is an open-source feedback tool for B2B product teams. It ties every request to the account and ARR behind it, so you build what matters most. When the work ships, the customer who asked hears back.
+<p align="center">
+  <a href="https://crumb-app.localhostlabs.net/demo">Live demo</a> ·
+  <a href="#self-host">Self-host</a> ·
+  <a href="https://crumb.localhostlabs.net/docs">Docs</a> ·
+  <a href="https://crumb.localhostlabs.net/product">All features</a> ·
+  <a href="https://crumb.localhostlabs.net/pricing">Crumb Cloud</a>
+</p>
 
-Open source (AGPL core) · Crumb Cloud from $19 a month for the whole team, or self-host on your own Postgres.
+![The Home page: replies, merges and shipped work that wait on you, and the requests with the most revenue behind them](docs/assets/readme/home.webp)
 
-![The Crumb inbox: summary tiles for loops on your turn, accounts waiting, longest wait and closed, above the revenue-ranked list](docs/assets/screenshots/act2-1-inbox.png)
+```bash
+git clone https://github.com/vladharl/crumb && cd crumb
+docker compose up -d --build
+docker compose logs dashboard   # open the setup link it prints
+```
 
-## Three ways in
+Crumb is free to self-host under AGPL-3.0. [Crumb Cloud](https://crumb.localhostlabs.net/pricing) has a Free plan, and paid plans start at $19 a month for the whole team.
 
-1. **The widget in your app.** One script tag. Customers send an idea or a bug with a screenshot, and their account comes with it.
-2. **Your support and sales tools.** Email, Slack, Intercom, Zendesk, Gong and more feed the same inbox. See [integrations](https://crumb.localhostlabs.net/integrations).
-3. **The API and your AI assistant.** A REST API ([docs/API.md](docs/API.md)) and an MCP server on every plan, self-host included, so Claude, Cursor and other assistants can search, file and update feedback. See the [MCP docs](https://crumb.localhostlabs.net/docs/mcp).
+## What it does
 
-## Why product teams use Crumb
+### Collect
 
-- **Prioritize by revenue, not by volume.** Every item carries the account and its ARR, so you see the dollars behind a request instead of a raw vote count.
-- **Close the loop on every plan.** Reply from the thread or straight from the inbox row, or move the status, and the customer hears back by email or in the widget. The inbox sorts loops by whose turn it is, so nothing waits unseen.
-- **A roadmap customers can see.** Group feedback into initiatives, make them public, and let accounts follow Now, Next and Later.
-- **Ship to where engineering lives.** Push an item to Linear, Jira or GitHub as a ticket drafted from the feedback and your repo context, and read the status back.
-- **Private AI.** On Crumb Cloud, clustering, reply drafts and Ask run on models we host ourselves, not a third-party AI API. Self-hosters keep every byte on their own servers.
-- **One flat price.** Unlimited editors and viewers. No per-seat or per-tracked-user pricing. See [pricing](https://crumb.localhostlabs.net/pricing).
+![The feedback widget open in an app, with the list on the left and a conversation on the right](docs/assets/readme/widget.webp)
 
-## See it in action
+- **Widget:** one script tag, in 8 languages. Customers can add screenshots, voice notes and one-tap reactions.
+- **Ideas portal:** customers post, vote and comment. A board can be public or private to one account.
+- **Your other tools:** email, Slack, Discord, GitHub, Zendesk, Intercom, Freshdesk and Gong. App Store, Google Play, Reddit, X and Discourse are in beta.
+- **Crumb Line** (Cloud): an AI assistant customers can talk to. It files the request, and it is off until an admin turns it on.
 
-Crumb shortens the feedback loop in three steps: from a customer's note to your roadmap to a shipped fix.
+### Sort
 
-### 1 · Your customer drops feedback in-product, and watches the roadmap
+![The Inbox, with messages from Slack, Gong and email that wait for triage](docs/assets/readme/inbox.webp)
 
-A customer hits the embedded widget without leaving your app, shares an idea, and follows the public roadmap.
+- **Five rooms:** Home, Inbox, Roadmap, Customers and Reports.
+- **Whose turn it is:** the inbox puts the longest wait first.
+- **Rules:** send requests to the right queue and owner. Add your own fields.
 
-![Customer submits feedback via the widget and sees the public roadmap](docs/assets/gifs/act1-customer.gif)
+### Decide
 
-### 2 · You reply and put it on the roadmap they can see
+![A request page with the conversation, the account, its revenue and the status](docs/assets/readme/request.webp)
 
-The feedback lands in your inbox. You answer the customer, then flip the initiative public so every account can follow along.
+- **Revenue on every request:** from Salesforce, HubSpot, Stripe or Intercom, from a CSV file, or by hand.
+- **Scoring:** by revenue, by RICE, or by a formula you write.
+- **Product map:** see where the requests are, by area.
+- **Deals and renewals:** link Salesforce opportunities to a request.
 
-![Vendor replies in the thread and makes the initiative public on the roadmap](docs/assets/gifs/act2-vendor-loop.gif)
+### Build and tell
 
-### 3 · Prioritize by revenue, ship to engineering
+![The roadmap board with the revenue at stake on each card](docs/assets/readme/roadmap.webp)
 
-See the ARR behind each ask, then push it to Linear as a ticket drafted from the feedback and your GitHub repo context.
+- **Tickets:** create or link them in Linear, Jira, GitHub, ServiceNow or Azure DevOps (beta). The status comes back.
+- **Roadmap:** a board or a timeline. Share it in public, or by a private link.
+- **Customer updates:** the people who asked get an email or see it in the widget.
+- **Changelog:** a public page, an embed, and RSS and Atom feeds.
 
-![Vendor prioritizes by ARR and the feedback becomes a linked Linear ticket](docs/assets/gifs/act3-prioritize-ship.gif)
+### Learn
 
-> A polished 90-second cut of all three acts lives at `demos/out/landing.{mp4,webm}`.
+![The Reports overview with waiting time and top requests](docs/assets/readme/reports.webp)
 
-These are generated from the seeded app, so they stay in sync with the UI. Regenerate the GIFs, screenshots, and landing video with `pnpm --filter @crumb/demos all` (see [demos/README.md](demos/README.md)). Last regenerated 13 December 2026 in the Bento pastel look.
+- **Dashboards:** sent by email or to a Slack channel each week.
+- **Customer reviews:** a printable page for each account.
+
+### For developers and IT
+
+- [REST API, OAuth apps and webhooks](docs/API.md), and an [MCP server](docs/API.md#mcp-server) for Claude, Cursor and other assistants.
+- Custom roles, an audit log, redaction, retention rules and data requests.
+- Single sign-on, SCIM and [health data protection](docs/HIPAA.md) with an Enterprise license.
+- [iOS, Android and React Native SDKs](sdks/README.md) and a [browser extension](integrations/browser-extension/README.md), all in beta.
+
+"Beta" features are ready to try, and they can still change.
 
 ## What's here
 
 ```
 crumb/
 ├── apps/
-│   ├── dashboard/      # Next.js dashboard (vendor side) + public /api/v1
-│   └── widget/         # The customer-facing embed (vanilla TS → IIFE)
+│   ├── dashboard/      # Next.js app and the public API
+│   └── widget/         # The customer widget (plain TypeScript)
 ├── packages/
-│   ├── db/             # Drizzle schema + Postgres client + seed
-│   └── ui/             # Shared design system (icons, atoms, status)
-└── demos/              # Playwright → Remotion demo pipeline (GIFs, PNGs, video)
+│   ├── db/             # Drizzle schema, Postgres client and sample data
+│   └── ui/             # Shared design system
+├── sdks/               # iOS, Android and React Native
+├── integrations/       # Salesforce app, Zendesk app, browser extension
+├── docs/               # API reference, HIPAA guide
+└── demos/              # Playwright and Remotion scripts for the demo video
 ```
-
-On the roadmap: two-way status sync with engineering trackers (today it's one-way — Crumb reads engineering status back but doesn't push Crumb status changes out) and multiple linked tickets per item.
 
 ## Run locally
 
@@ -85,37 +116,38 @@ The dashboard requires login, and sign-in is invite-only. There are two first-ru
 
 ### Self-host vs. Crumb Cloud
 
-Crumb ships from one repo to two deployment shapes — a **community** build for self-host and a **cloud** build for the hosted tier:
+Crumb ships from one repo to two deployment shapes, a **community** build for self-host and a **cloud** build for the hosted tier:
 
 | Capability | Self-host (default) | Crumb Cloud |
 | --- | --- | --- |
-| Submit / triage / reply / status flow | ✅ | ✅ |
-| Magic-link auth | ✅ | ✅ |
-| Embed widget | ✅ | ✅ |
-| Inbound email (reply-by-email + forward-to-capture) | ✅ | ✅ |
-| Magic-link emails (managed delivery) | stdout only | Resend (or other provider) |
-| Vendor-side Slack notifications | BYO Slack app | one-click OAuth · Team plan |
-| Microsoft Teams notifications | webhook URL | webhook URL |
-| Linear / Jira / GitHub ticket sync | BYO OAuth apps | one-click OAuth · Team plan |
-| CRM account + ARR sync (HubSpot / Salesforce) | BYO OAuth apps | one-click OAuth · Team plan |
-| Insights — usage analytics & churn signals | ✅ | ✅ (AI-enriched) |
-| AI initiative clustering | — (Cloud-only) | Team plan |
-| AI ticket drafting (Linear / Jira / GitHub) | — (Cloud-only) | Team plan |
-| Ask your feedback (plain-English Q&A) | — (Cloud-only) | Team plan |
-| Slack request sizing (@mention → ARR + scope reply) | — (Cloud-only) | Team plan |
-| Session Record (rrweb capture + in-thread replay) | — (Cloud-only) | Growth plan |
+| Widget, ideas portal, public roadmap, changelog | ✅ | ✅ |
+| Inbox, statuses, product map, scoring, custom fields | ✅ | ✅ |
+| Dashboards and customer reviews | ✅ | ✅ |
+| REST API, webhooks, OAuth apps, MCP server | ✅ | ✅ |
+| Roles, audit log, privacy controls | ✅ | ✅ |
+| Inbound email | ✅ | ✅ |
+| Outgoing email | your SMTP server | managed |
+| Microsoft Teams channel | webhook URL | webhook URL |
+| Slack | your own Slack app | Team plan |
+| Linear, Jira, GitHub, ServiceNow, Azure DevOps | your own apps | Team plan |
+| Salesforce, HubSpot, Stripe | your own apps and keys | Team plan |
+| Zendesk, Intercom, Freshdesk, Gong, app reviews | your own keys | Team plan |
+| Usage analytics | ✅ | Team plan |
+| AI: Crumb Line, topics, background reviewer, drafts, Ask | no | Team plan |
+| Session replay | no | Growth plan |
+| Single sign-on, SCIM, health data protection | Enterprise license | Enterprise plan |
 
-Self-host is free and AGPL. The hosted tier is live at **[crumb-app.localhostlabs.net](https://crumb-app.localhostlabs.net)** (the marketing site is [crumb.localhostlabs.net](https://crumb.localhostlabs.net)) — it runs the same source built as the `cloud` edition, plus the API keys we hold so you don't have to.
+Self-host is free and AGPL. The hosted tier is live at **[crumb-app.localhostlabs.net](https://crumb-app.localhostlabs.net)** (the marketing site is [crumb.localhostlabs.net](https://crumb.localhostlabs.net)). It runs the same source built as the `cloud` edition, plus the API keys we hold so you don't have to.
 
-**Build-time edition vs. runtime tier** — two distinct knobs:
-- **`CRUMB_EDITION`** (build-time, default `community`) decides *what compiles in*. The `community` build physically excludes the cloud-only code — the Stripe billing UI + webhook, the session-replay APIs, and the heavy `stripe` SDK and cloud AI client — so the self-host image never ships them (those routes 404). The `cloud` build includes everything. Build with `pnpm --filter dashboard build:community` (default) or `build:cloud`.
-- **`CRUMB_TIER`** (runtime, default self-host) decides *behavior within the cloud edition* — per-workspace plan gating, managed creds, etc.
+**Build-time edition vs. runtime tier**: two distinct knobs:
+- **`CRUMB_EDITION`** (build-time, default `community`) decides *what compiles in*. The `community` build physically excludes the cloud-only code (the Stripe billing UI and webhook, the session-replay APIs, the `stripe` SDK and the cloud AI client), so the self-host image never ships them (those routes 404). The `cloud` build includes everything. Build with `pnpm --filter dashboard build:community` (default) or `build:cloud`.
+- **`CRUMB_TIER`** (runtime, default self-host) decides *behavior within the cloud edition*: per-workspace plan gating, managed creds, etc.
 
-The cloud-only route source lives in `apps/dashboard/ee/` (**licensed under Business Source License 1.1** — see [`apps/dashboard/ee/LICENSE`](./apps/dashboard/ee/LICENSE) for details; automatically converts to AGPL-3.0 on June 21, 2030) and is overlaid into the build by `apps/dashboard/scripts/apply-ee.mjs`: `build:cloud` copies it into `app/`, `build:community` strips it. `pnpm dev` builds the cloud edition so you get every feature locally; the SDK swap relies on webpack, so a Turbopack `next dev --turbo` would behave as cloud regardless.
+The cloud-only route source lives in `apps/dashboard/ee/` (**licensed under Business Source License 1.1**: see [`apps/dashboard/ee/LICENSE`](./apps/dashboard/ee/LICENSE) for details; automatically converts to AGPL-3.0 on June 21, 2030) and is overlaid into the build by `apps/dashboard/scripts/apply-ee.mjs`: `build:cloud` copies it into `app/`, `build:community` strips it. `pnpm dev` builds the cloud edition so you get every feature locally; the SDK swap relies on webpack, so a Turbopack `next dev --turbo` would behave as cloud regardless.
 
-**Two kinds of runtime gating** (within the cloud edition — see `lib/tier.ts` + `lib/entitlements.ts`):
-- **Capability-gated** — integrations and managed email unlock on *credentials present*. A self-hoster who registers their own OAuth app / SMTP relay gets them; Cloud just pre-supplies the creds.
-- **Plan-gated (Cloud-only)** — AI clustering/ticket drafts and Session Record require `CRUMB_TIER=cloud` **and** a workspace plan that includes them. On Cloud, the workspace's Stripe subscription drives this: `plan_id` (`free` | `team` | `growth`) comes from the price's `lookup_key`; an active sub on **Team** unlocks AI + integrations, **Growth** adds Session Record. A BYO key does *not* unlock these on self-host — by design, they're the paid differentiators.
+**Two kinds of runtime gating** (within the cloud edition, see `lib/tier.ts` + `lib/entitlements.ts`):
+- **Capability-gated**: integrations and managed email unlock on *credentials present*. A self-hoster who registers their own OAuth app / SMTP relay gets them; Cloud just pre-supplies the creds.
+- **Plan-gated (Cloud-only)**: AI clustering/ticket drafts and Session Record require `CRUMB_TIER=cloud` **and** a workspace plan that includes them. On Cloud, the workspace's Stripe subscription drives this: `plan_id` (`free` | `team` | `growth`) comes from the price's `lookup_key`; an active sub on **Team** unlocks AI + integrations, **Growth** adds Session Record. A BYO key does *not* unlock these on self-host, by design, they're the paid differentiators.
 
 To run as Cloud yourself (e.g. for the hosted deployment):
 
@@ -151,9 +183,9 @@ If you run the image without the bundled compose file, set `CRUMB_STORAGE_PROVID
 
 ### Email delivery
 
-Magic-link emails (and the rest of the transactional emails) route through a pluggable provider. By default Crumb logs them to stdout — fine for dev, useless for a public deploy. Two real-provider options ship today.
+Magic-link emails (and the rest of the transactional emails) route through a pluggable provider. By default Crumb logs them to stdout, which is fine for development but does not deliver anything. Two real-provider options ship today.
 
-**SMTP** — works against Postmark, SendGrid, SES, Mailgun, or self-hosted Postfix. Free on both tiers; bring your own relay credentials:
+**SMTP**: works against Postmark, SendGrid, SES, Mailgun, or self-hosted Postfix. Free on both tiers; bring your own relay credentials:
 
 ```bash
 CRUMB_EMAIL_PROVIDER=smtp
@@ -165,7 +197,7 @@ SMTP_PASS=your-token
 CRUMB_EMAIL_FROM="Crumb <crumb@yourdomain.com>"
 ```
 
-**Resend** (Cloud-only) — managed; we hold the API key:
+**Resend** (Cloud-only): managed; we hold the API key:
 
 ```bash
 CRUMB_TIER=cloud
@@ -189,7 +221,7 @@ CRUMB_INBOUND_SECRET=optional_shared_secret   # protects the webhook
 
 The dashboard exposes `POST /api/v1/inbound/reply` accepting a generic JSON shape (`{ to, from, text, subject?, message_id? }`). Always send `message_id` (the email's Message-ID): it's how a provider's retry is recognized, so the reply isn't posted twice. Point your provider's inbound parser at that endpoint (Resend Inbound, SendGrid Inbound Parse, Postmark, or a Mailgun route all work). The Reply-To on every notification is `reply+<shortId>.<token>@<CRUMB_INBOUND_DOMAIN>`, signed with the workspace's signing secret.
 
-**Forward-to-capture.** A second inbound flow turns forwarded mail into feedback: point a parser at `POST /api/v1/inbound/email` and any message sent (or forwarded) to your capture address lands as a **pending capture** — a triable item you confirm onto an account or discard, rather than a reply on an existing thread. Same `CRUMB_INBOUND_DOMAIN` / `CRUMB_INBOUND_SECRET` wiring.
+**Forward-to-capture.** A second inbound flow turns forwarded mail into feedback: point a parser at `POST /api/v1/inbound/email` and any message sent (or forwarded) to your capture address lands as a **pending capture**: a triable item you confirm onto an account or discard, rather than a reply on an existing thread. Same `CRUMB_INBOUND_DOMAIN` / `CRUMB_INBOUND_SECRET` wiring.
 
 ### Subscription billing (Cloud)
 
@@ -225,23 +257,23 @@ CRUMB_RATE_LIMIT_CAPACITY=60          # tokens per bucket
 CRUMB_RATE_LIMIT_REFILL_PER_SEC=1     # tokens per second
 ```
 
-Exhausted buckets return `429 rate_limited` with a `Retry-After` header. Sign-in links are limited separately: 5 an hour per address, and 200 an hour per IP (enough for a whole office or VPN behind one address, low enough to stop spraying); a limited request still looks sent (so nobody can probe for accounts) and leaves a `sign-in link rate limited` log line. An IPv6 caller counts as its /64 network. The limiter is process-local — fine for single-VM self-host. Cloud multi-instance swaps in a Redis-backed implementation behind the same helper.
+Exhausted buckets return `429 rate_limited` with a `Retry-After` header. Sign-in links are limited separately: 5 an hour per address, and 200 an hour per IP (enough for a whole office or VPN behind one address, low enough to stop spraying); a limited request still looks sent (so nobody can probe for accounts) and leaves a `sign-in link rate limited` log line. An IPv6 caller counts as its /64 network. The limiter is process-local, fine for single-VM self-host. Cloud multi-instance swaps in a Redis-backed implementation behind the same helper.
 
 The source IP is read from `CF-Connecting-IP`, then `X-Real-IP`, then the last `X-Forwarded-For` hop, and the first two are trusted as sent. So keep the app reachable only through the Cloudflare Tunnel (leave `DASHBOARD_BIND` at `127.0.0.1`). Behind your own proxy instead, have it overwrite both headers with the client address (nginx: `proxy_set_header X-Real-IP $remote_addr;` and `proxy_set_header CF-Connecting-IP $remote_addr;`), or a client can claim a fresh IP on every request.
 
 ### Connecting integrations (one-click on Cloud)
 
 Slack, Linear, Jira, and GitHub all connect through a **single central OAuth app per provider**, read
-from env — there's no per-workspace app to register. So on **Crumb Cloud** (where we set those env vars
-once) connecting is genuinely one-click: a workspace admin opens **Settings → Integrations**, clicks
-*Connect*, approves on the provider, and lands back connected. **Self-host is BYO** — each operator
+from env. There's no per-workspace app to register. So on **Crumb Cloud** (where we set those env vars
+once) connecting takes one click: a workspace admin opens **Settings → Integrations**, clicks
+*Connect*, approves on the provider, and lands back connected. **Self-host is BYO**: each operator
 registers their own provider apps and sets the same env vars (per-provider stanzas below). Connecting
 is gated to workspace admins, and on Cloud it requires the Team plan.
 
-**Redirect URL — one knob:** every OAuth callback is `{origin}/api/integrations/<provider>/callback`.
+**Redirect URL:** every OAuth callback is `{origin}/api/integrations/<provider>/callback`.
 By default the origin is inferred from the request (`x-forwarded-host`). Behind a proxy/load balancer
 that's brittle, so set **`CRUMB_APP_URL`** to the dashboard's public origin (e.g.
-`https://app.yourdomain.com`) — it becomes the canonical origin for all provider callbacks (precedence:
+`https://app.yourdomain.com`). It becomes the canonical origin for all provider callbacks (precedence:
 `CRUMB_APP_URL` → per-provider `*_REDIRECT_URL` → request host). Register that exact callback URL in
 each provider's app. If a connect attempt can't proceed (provider not configured, plan required, not an
 admin), the Connect button now shows the reason inline instead of silently doing nothing.
@@ -250,7 +282,7 @@ admin), the Connect button now shows the reason inline instead of silently doing
 
 Workspace admins can connect Slack from **Settings → Integrations** so teammates get their real-time alerts as Slack DMs instead of email: a customer replies, someone @mentions them in an internal note, new feedback comes in, a request is assigned to them, or a linked Linear, Jira or GitHub ticket is marked done. Under **Settings → Notifications** each member picks which alerts they get and whether they come by email or Slack; Slack falls back to email if the lookup or DM send fails, so no alert is silently dropped.
 
-Cloud comes with a Slack app registered. Self-host needs to bring its own — set:
+Cloud comes with a Slack app registered. Self-host needs to bring its own, set:
 
 ```bash
 SLACK_CLIENT_ID=...
@@ -260,7 +292,7 @@ SLACK_SIGNING_SECRET=...
 
 Then register a Slack app at [api.slack.com/apps](https://api.slack.com/apps) with bot scopes `chat:write`, `im:write`, `users:read`, `users:read.email`, `app_mentions:read`, `commands`, `reactions:read`, `channels:history`, `groups:history`, `channels:read`, `groups:read` (the list in `apps/dashboard/lib/slack/install.ts`, also shown in the setup details under **Settings → Integrations**) and redirect URL `{dashboard origin}/api/integrations/slack/callback`. `SLACK_SIGNING_SECRET` (from the app's Basic Information) verifies the request signature on the `/crumb` command and the events endpoint. Optional: `SLACK_REDIRECT_URL` if the dashboard sits behind a proxy that mangles `x-forwarded-host`; `CRUMB_OAUTH_STATE_SECRET` if you want a dedicated HMAC key for the OAuth `state` of every provider (otherwise it falls back to `CRUMB_INBOUND_SECRET`, then the first provider client secret that's set).
 
-Slack user lookups are by email — each workspace member is matched once to their Slack `user_id` and cached on first DM. Failed lookups (member's Slack email doesn't match their Crumb email) are retried after 24h.
+Slack user lookups are by email. Each workspace member is matched once to their Slack `user_id` and cached on first DM. Failed lookups (member's Slack email doesn't match their Crumb email) are retried after 24h.
 
 **Log a Slack message.** Two ways to turn a message into Crumb feedback without retyping it. The **Log to Crumb** message shortcut (on a message's ⋮ menu) opens the `/crumb` form filled from the message: its first line as the title, its text as the details, and the author's email and account when Crumb knows them. A **:crumb:** reaction files the message as a capture waiting in the inbox for triage. Both keep the message's permalink, author and channel, and both work in Slack Connect channels, where the author is often the customer. Only your teammates can use them (the same rule as `/crumb`). To enable them on a self-hosted Slack app: under **Interactivity & Shortcuts**, add a message shortcut with callback ID `crumb_log_message`; under **Event Subscriptions**, subscribe to the `reaction_added` bot event; add a custom emoji named `crumb` to your Slack workspace; and invite the Crumb bot to the channels you want to log from. The extra scopes mean workspaces connected before this shipped must re-connect from **Settings → Integrations**.
 
@@ -270,9 +302,9 @@ Slack user lookups are by email — each workspace member is matched once to the
 
 ### Engineering integrations
 
-Push Crumb items out as **Linear / Jira / GitHub** tickets from the thread sidebar. Status syncs back via webhook (one-way, provider is canonical for engineering status; Crumb is canonical for the vendor↔customer relationship). On Cloud with `AISTACK_API_KEY` set, the modal also offers **Suggest with AI** — drafts a title + body matched to your team's voice using up to 10 recent ticket titles from the target, plus (if a GitHub repo is connected on the workspace) the repo's README + top-level tree as project context for any provider's draft.
+Push Crumb items out as **Linear / Jira / GitHub** tickets from the thread sidebar. One request can have several tickets. Ticket status comes back by webhook. When a tracker says a ticket is done, Crumb flags the request, and a teammate confirms Shipped. In Linear and Jira, Crumb also keeps a comment on the ticket with the customers who asked and their ARR. An admin can turn that off or choose the fields. An admin can also map statuses so that Crumb moves the ticket; this is off by default. On Cloud with `AISTACK_API_KEY` set, the modal also offers **Suggest with AI**: drafts a title + body matched to your team's voice using up to 10 recent ticket titles from the target, plus (if a GitHub repo is connected on the workspace) the repo's README + top-level tree as project context for any provider's draft.
 
-Cloud comes with all three apps registered. Self-host BYO. See `apps/dashboard/.env.local.example` for the full env stanzas; the short version:
+Cloud comes with these three apps registered. Self-host BYO. See `apps/dashboard/.env.local.example` for the full env stanzas; the short version:
 
 - **Linear**: register an OAuth app at `linear.app/settings/api` → `LINEAR_CLIENT_ID` / `LINEAR_CLIENT_SECRET` (+ optional `LINEAR_WEBHOOK_SECRET`). Redirect URL: `{dashboard origin}/api/integrations/linear/callback`.
 - **Jira**: register a 3LO app at `developer.atlassian.com` with scopes `read:jira-work write:jira-work read:jira-user offline_access` → `JIRA_CLIENT_ID` / `JIRA_CLIENT_SECRET` (+ `JIRA_WEBHOOK_SECRET`). Atlassian's per-tenant `cloud_id` is discovered automatically + re-checked on every token refresh so reinstalls against a different site don't silently 404. **Cloud** also needs the `manage:jira-webhook` scope on the app (add it before deploying, or Jira connect fails at consent): each connection registers its own status webhook, kept alive by the maintenance cron, and the shared `JIRA_WEBHOOK_SECRET` webhook is refused there. Jira connections made before that must reconnect once to keep status sync. Self-host keeps the manual webhook below.
@@ -286,20 +318,24 @@ Webhook URLs (configure inside each provider's app settings):
 {dashboard origin}/api/integrations/github/webhook
 ```
 
-What this **does not** do: write Crumb status changes back to the provider, mirror comments/attachments, support multi-tracker links per item, or read deep repo code (README + tree only). See the phase plan for the deferred list.
+ServiceNow and Azure DevOps (beta) connect from the same page. Crumb does not copy ticket comments or attachments, and it reads only the README and the file tree of your repo.
 
-### CRM sync — accounts & ARR
+### Accounts, ARR and deals
 
-Crumb prioritizes by the revenue behind a request, so every account carries an ARR value. Connect **HubSpot** or **Salesforce** under **Settings → Integrations** and Crumb pulls your companies/accounts and their ARR, then matches incoming feedback to the right account. Like the engineering integrations it's one-click on Cloud (Team plan) and BYO OAuth on self-host:
+Crumb prioritizes by the revenue behind a request, so every account carries an ARR value. Connect **HubSpot** or **Salesforce** under **Settings → Integrations** and Crumb pulls your companies/accounts and their ARR, then matches incoming feedback to the right account. On Cloud it needs the Team plan. On self-host, register your own app:
 
 - **HubSpot**: `HUBSPOT_CLIENT_ID` / `HUBSPOT_CLIENT_SECRET` (+ optional `HUBSPOT_ARR_PROPERTY` to preset the ARR property on self-host). Redirect URL `{dashboard origin}/api/integrations/hubspot/callback`.
 - **Salesforce**: `SALESFORCE_CLIENT_ID` / `SALESFORCE_CLIENT_SECRET` (+ `SALESFORCE_LOGIN_URL` for a sandbox / My Domain). Redirect URL `{dashboard origin}/api/integrations/salesforce/callback`.
 
-After connecting, an admin picks the CRM field that holds ARR (any number or currency field) on the integration's card. Nothing is assumed: the stock annual-revenue field is the customer company's own revenue, not what it pays you, so until a field is picked only account names sync. Line up fields under **Settings → Account mapping**. Connect-time sync and the **Sync now** button work immediately; to keep ARR fresh, hit `POST /api/v1/internal/crm-sync` on a schedule (header `X-Crumb-Sweep-Secret`, e.g. every 6h). ARR you set by hand is marked manual and is never overwritten by a sync.
+After connecting, an admin picks the CRM field that holds ARR (any number or currency field) on the integration's card. Nothing is assumed: the stock annual-revenue field is the customer company's own revenue, not what it pays you, so until a field is picked only account names sync. Line up fields under **Settings → Account mapping**. Connect-time sync and the **Sync now** button work immediately; to keep ARR fresh, hit `POST /api/v1/internal/crm-sync` on a schedule (header `X-Crumb-Sweep-Secret`, every hour for Salesforce). ARR you set by hand is marked manual, and a sync does not overwrite it.
 
-### AI initiative clustering
+Salesforce also syncs parent accounts, contacts, renewal dates and opportunities. Install the [Crumb app for Salesforce](https://login.salesforce.com/packaging/installPackage.apexp?p0=04tgL000000pzmDQAQ) to send requests back as records and to show them on Account, Opportunity and Case pages ([source](integrations/salesforce/README.md)). HubSpot is read-only.
 
-Once a workspace has at least one Initiative, Crumb Cloud can auto-suggest which Initiative new feedback belongs to. Vendors review the guess inline — one click accepts, one click dismisses. Cloud-only; self-host stays untouched.
+ARR can also come from Stripe or Intercom (both in beta), from a CSV file, or from an `arr` claim in the signed widget token.
+
+### AI roadmap suggestions
+
+Once a workspace has at least one roadmap item, Crumb Cloud can auto-suggest which roadmap item new feedback belongs to. Vendors review the guess inline: one click accepts, one click dismisses. Cloud-only; self-host stays untouched.
 
 ```bash
 CRUMB_TIER=cloud
@@ -307,20 +343,20 @@ AISTACK_API_KEY=xxxxxxxxxxxxxxxxxxxx
 ```
 
 Behaviour:
-- **On every new item**: `POST /api/v1/items` fires a background classification against the workspace's non-parked initiatives. If the model picks one with confidence > 0.55, a pending suggestion is stored. The customer never waits — the API responds before the LLM call.
-- **Inbox**: items with a pending suggestion show an `✨ User Management ✓ ✗` chip in the Initiative column. Hover shows the model's one-line reason + confidence.
-- **Thread sidebar**: under the Initiative card, an "AI suggests" panel appears when nothing's set yet — same accept/dismiss controls.
+- **On every new item**: `POST /api/v1/items` fires a background classification against the workspace's non-parked roadmap items. If the model picks one with confidence > 0.55, a pending suggestion is stored. The customer never waits. The API responds before the LLM call.
+- **Inbox**: items with a pending suggestion show an `✨ User Management ✓ ✗` chip in the roadmap item column. Hover shows the model's one-line reason + confidence.
+- **Thread sidebar**: under the roadmap item card, an "AI suggests" panel appears when nothing's set yet, same accept/dismiss controls.
 - **Bulk**: select unclassified items in the inbox and click **Cluster selected** to batch-classify (capped at 25 per click to keep costs bounded).
 
-Runs on **aistack** — an OpenAI-compatible endpoint serving an open-weight model (`qwen-35b-8bit` by default); point `AISTACK_BASE_URL` / `AISTACK_MODEL` at your own inference host to use a different one. Accepted/dismissed history is kept so a later model rerun can supersede an earlier dismissal.
+Runs on **aistack**: an OpenAI-compatible endpoint serving an open-weight model (`qwen-35b-8bit` by default); point `AISTACK_BASE_URL` / `AISTACK_MODEL` at your own inference host to use a different one. Accepted/dismissed history is kept so a later model rerun can supersede an earlier dismissal.
 
 ### Ask your feedback
 
-Ask a plain-English question across your feedback and get an answer grounded in the actual items — not a guess. The question is embedded, matched against the feedback corpus by vector similarity (pgvector), and an answer is composed from the top matches with inline `[FB-N]` citations that resolve back to the source items. Questions about product usage route to your usage data instead. Cloud-only (Team plan); needs `AISTACK_API_KEY` and the pgvector-enabled Postgres image (`pgvector/pgvector:pg16`).
+Ask a plain-English question across your feedback and get an answer grounded in the actual items. The question is embedded, matched against the feedback corpus by vector similarity (pgvector), and an answer is composed from the top matches with inline `[FB-N]` citations that resolve back to the source items. Questions about product usage route to your usage data instead. Cloud-only (Team plan); needs `AISTACK_API_KEY` and the pgvector-enabled Postgres image (`pgvector/pgvector:pg16`).
 
-### Insights — usage analytics & churn signals
+### Reports, usage analytics and churn signals
 
-**Insights** (`/insights` in the sidebar) turns the raw stream into a read on the relationship: median loop time (submission → outcome), open loops and the ARR behind them, first-response time, volume by status, a 12-week trend, and volume by account ARR tier. Stream product usage in via `POST /api/v1/usage-events` (`crumb.track()` from the widget) and accounts that go quiet or trend negative surface as **at-risk** churn signals. Export a per-account, QBR-style CSV with the page's **Export** button (`/insights/export`, signed-in session). The non-AI metrics run on self-host; the AI-enriched churn/sentiment signals need a Cloud Team plan.
+**Reports** (`/insights`) shows median loop time (submission → outcome), open loops and the ARR behind them, first-response time, volume by status, a 12-week trend, and volume by account ARR tier. Stream product usage in via `POST /api/v1/usage-events` (`crumb.track()` from the widget) and accounts that go quiet or trend negative surface as **at-risk** churn signals. Export a per-account, QBR-style CSV with the page's **Export** button (`/insights/export`, signed-in session). The non-AI metrics run on self-host; the AI-enriched churn/sentiment signals need a Cloud Team plan.
 
 ### Recent errors on bug reports
 
@@ -336,7 +372,7 @@ Off by default. An admin turns them on in **Settings** (weekly or monthly). Each
 
 ### Session record (Cloud)
 
-When a customer drops feedback through the widget, Crumb Cloud can attach a video-like replay of the last few minutes of their session — so the vendor sees what they were actually doing, not just what they wrote. Built on [rrweb](https://github.com/rrweb-io/rrweb) (MIT). Cloud-only.
+When a customer drops feedback through the widget, Crumb Cloud can attach a video-like replay of the last few minutes of their session, so the vendor sees what they were actually doing, not just what they wrote. Built on [rrweb](https://github.com/rrweb-io/rrweb) (MIT). Cloud-only.
 
 Enable per-workspace at **Settings → Integrations → Session record**. When on, the widget injects a second small bundle (`/widget-record.js`) after `/me` resolves; the launcher itself stays lean. Captured chunks flush every ~5s via `fetch`, with a `sendBeacon` final-flush on `pagehide`.
 
@@ -362,17 +398,17 @@ The recorder stops itself client-side at each cap; the server returns 413 if exc
 
 ### Try the embed widget
 
-Open **http://localhost:3000/widget-demo.html** — a mock analytics dashboard with Crumb's launcher in the bottom-right.
+Open **http://localhost:3000/widget-demo.html**, a sample app with the Feedback button in the bottom corner.
 
 Customer side (in the widget):
-1. Click the launcher → drop a crumb (bug / idea / question + title + details).
-2. The confirm screen has a "See your feedback" button — opens the customer's inbox.
+1. Click **Feedback** and send a bug, an idea or a question.
+2. "See your feedback" opens the list of requests.
 3. Click any item to read the thread, see vendor replies, and reply back inline.
 
 Vendor side (in the dashboard):
-4. Reload **/inbox** — the new item is at the top. Click in.
+4. Reload **/inbox**: the new item is at the top. Click in.
 5. Type a reply or move it through the status flow.
-6. Reload the widget — the vendor reply is now visible to the customer.
+6. Reload the widget. The vendor reply is now visible to the customer.
 
 To embed it in your own product:
 
@@ -385,15 +421,15 @@ To embed it in your own product:
         defer></script>
 ```
 
-(For trusted identity, pass a signed `data-user-jwt` instead of the plain `data-*` attributes; the API then trusts only the JWT's claims. **On Cloud the signed JWT is required** — the API rejects plain `data-*` identity with `401 jwt_required`; self-host still accepts plain attributes as a fallback.)
+(For trusted identity, pass a signed `data-user-jwt` instead of the plain `data-*` attributes; the API then trusts only the JWT's claims. **On Cloud the signed JWT is required**: the API rejects plain `data-*` identity with `401 jwt_required`; self-host still accepts plain attributes as a fallback.)
 
 In a single-page app, drive identity from JavaScript: `crumb.identify({ jwt })` after sign-in, `crumb.shutdown()` on sign-out, and `crumb.onTokenExpired(cb)` to hand the widget a fresh token when one expires. `data-app-version` (or `crumb.setContext({ app_version })`) sends your build with each new request, and `data-locale` sets the widget's language. **Settings → Install** has copy-paste snippets for these and for `crumb.open()` and `crumb.onUnread()`.
 
 ### Public roadmap and changelog pages
 
-A workspace can also publish two read-only pages that anyone with the link can open, no sign-in needed: `/<workspace-slug>/roadmap` (public initiatives in Now, Next and Later, plus the ones that shipped lately) and `/<workspace-slug>/changelog` (changelog entries published as public). They never show customer names, accounts, feedback or counts. Both are off by default. An admin turns them on under **Settings → Branding → Public pages**, which then shows the two links to share. While they're off, both pages 404 and nobody who follows them is emailed. A workspace whose slug is one of Crumb's own paths (`inbox`, `settings` and so on) can't serve them.
+A workspace can also publish two read-only pages that anyone with the link can open, no sign-in needed: `/<workspace-slug>/roadmap` (public roadmap items in Now, Next and Later, plus the ones that shipped lately) and `/<workspace-slug>/changelog` (changelog entries published as public). They never show customer names, accounts, feedback or counts. Both are off by default. An admin turns them on under **Settings → Branding → Public pages**, which then shows the two links to share. While they're off, both pages 404 and nobody who follows them is emailed. A workspace whose slug is one of Crumb's own paths (`inbox`, `settings` and so on) can't serve them.
 
-Visitors can follow by email: one initiative from the roadmap (emailed when it moves) or every update from the changelog (emailed when a public entry is published). Follows are double opt-in. The form only mails a confirmation link, valid for 7 days, and nothing else is sent until it's clicked. Every update has an unsubscribe link (one-click in mail clients too) that stops all of that workspace's public updates to the address. The `replay-sweep` [maintenance job](#maintenance-cron) forgets follows left unconfirmed or unsubscribed once their confirmation link lapses.
+Visitors can follow by email: one roadmap item from the roadmap (emailed when it moves) or every update from the changelog (emailed when a public entry is published). Follows are double opt-in. The form only mails a confirmation link, valid for 7 days, and nothing else is sent until it's clicked. Every update has an unsubscribe link (one-click in mail clients too) that stops all of that workspace's public updates to the address. The `replay-sweep` [maintenance job](#maintenance-cron) forgets follows left unconfirmed or unsubscribed once their confirmation link lapses.
 
 ### Public API
 
@@ -454,7 +490,7 @@ Reload `/inbox` and the item is there. Click in to reply or move it through the 
 
 The Render button deploys the published community image with a managed Postgres, from `render.yaml`. Render asks for `CRUMB_APP_URL`, then the setup link below appears in the service's logs.
 
-The whole stack — Postgres + the dashboard + the widget bundle it serves — runs from one compose file. From a fresh checkout:
+The whole stack (Postgres, the dashboard and the widget bundle) runs from one compose file. From a fresh checkout:
 
 ```bash
 docker compose up -d --build
@@ -506,14 +542,14 @@ Teams that handle protected health information run Crumb on their own infrastruc
 
 Two probes for load balancers / orchestrators:
 
-- `GET /api/health` — **liveness**: always `200 {ok:true}` while the process is up. Restart the container if this fails.
-- `GET /api/health/ready` — **readiness**: `200` only when Postgres is reachable, else `503`. Route traffic only to ready instances.
+- `GET /api/health`, **liveness**: always `200 {ok:true}` while the process is up. Restart the container if this fails.
+- `GET /api/health/ready`, **readiness**: `200` only when Postgres is reachable, else `503`. Route traffic only to ready instances.
 
 The bundled `docker-compose.yml` already wires the dashboard container healthcheck to `/api/health/ready`.
 
 ### Secrets from files
 
-Every sensitive env var also accepts a `*_FILE` companion pointing at a file whose contents are the value — the Docker/Kubernetes secrets convention. The entrypoint loads `FOO` from `FOO_FILE` at startup (for both the migrate step and the server) unless `FOO` is already set directly. Example with Docker secrets:
+Every sensitive env var also accepts a `*_FILE` companion pointing at a file whose contents are the value. The Docker/Kubernetes secrets convention. The entrypoint loads `FOO` from `FOO_FILE` at startup (for both the migrate step and the server) unless `FOO` is already set directly. Example with Docker secrets:
 
 ```yaml
 services:
@@ -551,7 +587,7 @@ Schedule the dump however you like (host cron, a sidecar) and ship the file off-
 Four internal endpoints do scheduled work. Set `CRUMB_INTERNAL_SWEEP_SECRET`, then `POST` to each with the header `X-Crumb-Sweep-Secret: <secret>` (they return 503 until the secret is set):
 
 - `/api/v1/internal/replay-sweep`, hourly: prunes orphaned uploads and replay sessions, enforces replay retention, drops aged usage events (a bounded batch per run), forgets public-page follows left unconfirmed or unsubscribed once their confirmation link lapses, and on Cloud renews the Jira status webhooks.
-- `/api/v1/internal/crm-sync`, every few hours: refreshes accounts and ARR from a connected CRM.
+- `/api/v1/internal/crm-sync`, every hour: refreshes accounts and ARR from a connected CRM.
 - `/api/v1/internal/feedback-sync`, every 15 to 30 minutes: pulls new tickets and calls from connected feedback sources.
 - `/api/v1/internal/digest`, daily: emails each teammate's daily or weekly digest (at most one per period), then embeds the items AI-entitled workspaces still lack, so dedup and Similar items cover them (Cloud).
 
