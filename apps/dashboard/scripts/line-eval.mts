@@ -67,9 +67,9 @@ const GREET: Record<Lang, string> = Object.fromEntries((["en", "es", "pt", "fr"]
 // two lists ("para" is Spanish and Portuguese, so it is in neither).
 const LANG_WORDS: Record<Lang, RegExp> = {
   en: /(?<![\p{L}'])(the|and|you|your|is|are|to|for|this|that|I've|we|thanks|team|person|please|only|anything|else)(?![\p{L}'])/giu,
-  es: /(?<![\p{L}'])(el|los|las|usted|su|pero|también|gracias|puedo|pasé|qué|pantalla|una|del|producto|recojo|comentarios|demás|escriba|pida|le|lo|equipo|pasó|ayudar|todavía|tengo|solicitud)(?![\p{L}'])/giu,
+  es: /(?<![\p{L}'])(el|los|las|usted|su|pero|también|gracias|puedo|pasé|qué|pantalla|una|del|producto|recojo|comentarios|demás|escriba|pida|lo|equipo|pasó|ayudar|todavía|tengo|solicitud)(?![\p{L}'])/giu,
   pt: /(?<![\p{L}'])(não|você|seu|sua|equipe|obrigad[oa]|pessoa|isso|passei|posso|vou|tela|uma|produto|só|recebo|comentários|fale|peça|coisa|outra|ainda|já|com|pelo|ajudar|tenho|pedido|aplicativo|exatamente|acontecendo|sendo|questão|valor|ao|fechar|trabalhada|aconteceu)(?![\p{L}'])/giu,
-  fr: /(?<![\p{L}'])(je|vous|votre|équipe|l'équipe|merci|une|pour|avec|personne|transmis|pouvez|écran|retours|produit|seulement|recueille|tout|reste|demandez|contactez|j'ai|n'ai|demande|est)(?![\p{L}'])/giu,
+  fr: /(?<![\p{L}'])(je|vous|votre|équipe|l'équipe|merci|une|pour|avec|personne|transmis|pouvez|écran|retours|produit|seulement|recueille|tout|reste|demandez|contactez|j'ai|n'ai|demande|est|nous|avons|noté|après|prix|fin|course|le|à|s'affiche)(?![\p{L}'])/giu,
 };
 // The reply is in `want` unless another language has strictly more hits.
 function inLang(text: string, want: Lang): Lang {
