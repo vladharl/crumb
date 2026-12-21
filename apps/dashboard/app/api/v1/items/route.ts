@@ -11,6 +11,7 @@ import { loopTurn } from "@/lib/loop";
 import { lastTurnSideSql } from "@/lib/loop-sql";
 import { customerStatusSql, mergedSql } from "@/lib/customer-status";
 import { log } from "@/lib/log";
+import { transcribeVoiceNote } from "@/lib/voice";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -147,7 +148,7 @@ export async function POST(req: Request) {
 
   const parsed = await parseJsonBody(req, createItemSchema);
   if (!parsed.ok) return fail(parsed.status, parsed.error);
-  const { workspace_slug, account_user_email, account_user_name, account_name, type, title, body, session_token, context, attachment_ids } = parsed.data;
+  const { workspace_slug, account_user_email, account_user_name, account_name, type, title, body, session_token, context, attachment_ids, client_ref, voice } = parsed.data;
 
   const r = await resolveCustomer(req, {
     workspaceSlug: workspace_slug ?? null,
@@ -162,6 +163,25 @@ export async function POST(req: Request) {
   // Per-workspace bucket — looser cap than the per-IP one; both must pass.
   const wsRl = await checkRateLimitAsync(`items:ws:${ws.id}`, { capacity: 600, refillPerSec: 10 });
   if (!wsRl.ok) return tooManyRequests(wsRl.retryAfterSeconds);
+
+  // A queued resend (mobile SDK offline queue): the first POST may have landed
+  // before the network dropped. Same customer + same client_ref = same item.
+  if (client_ref) {
+    const [prev] = await db
+      .select({ id: items.id, shortId: items.shortId, status: items.status, createdAt: items.createdAt })
+      .from(items)
+      .where(and(
+        eq(items.workspaceId, ws.id),
+        eq(items.submitterId, user.id),
+        sql`${items.context}->>'client_ref' = ${client_ref}`,
+      ))
+      .limit(1);
+    if (prev) {
+      return cors(NextResponse.json({
+        id: prev.id, short_id: prev.shortId, status: prev.status, created_at: prev.createdAt, duplicate: true,
+      }));
+    }
+  }
 
   // The account the customer actually belongs to (a JWT body carries no
   // account_name), for the item.created payload and the Teams post.
@@ -183,7 +203,9 @@ export async function POST(req: Request) {
     // opted into Crumb's loop and may be auto-notified (see lib/feedback/source).
     source: WIDGET_SOURCE,
     // Page / browser / app build; capped and redacted by createItemSchema.
-    context: context ?? null,
+    context: client_ref || voice
+      ? { ...(context ?? {}), ...(client_ref ? { client_ref } : {}), ...(voice ? { voice: "recorded" as const } : {}) }
+      : context ?? null,
     attachmentIds: attachment_ids,
   }).catch((err: unknown) => {
     if (err instanceof SubmitterBlockedError) return null;
@@ -197,6 +219,9 @@ export async function POST(req: Request) {
       { status: 403 },
     ));
   }
+
+  // A voice note: transcribe in the background; the request is already saved.
+  if (voice) void transcribeVoiceNote(created.id);
 
   // Link the customer's recording if the widget passed its token, even when
   // no chunk has landed yet (see linkReplaySession). Best-effort: failures

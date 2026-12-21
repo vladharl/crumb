@@ -27,6 +27,7 @@ export const AUDIT_ACTIONS = {
   "billing.disconnected":    "Disconnected Stripe",
   "tracker.connected":       "Connected a tracker",
   "tracker.disconnected":    "Disconnected a tracker",
+  "tracker.cases_updated":   "Changed ServiceNow case intake",
   "success.connected":       "Connected Gainsight",
   "success.disconnected":    "Disconnected Gainsight",
   "analytics.connected":     "Connected a product analytics tool",

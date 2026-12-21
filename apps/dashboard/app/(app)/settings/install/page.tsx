@@ -6,6 +6,7 @@ import { buildInboxAddress, inboundSecret } from "@/lib/inbound-address";
 import { SecretReveal } from "./SecretReveal";
 import { Snippet } from "./CopySnippetButton";
 import { SigningExamples } from "./SigningExamples";
+import { MobileSdks } from "./MobileSdks";
 import { TryWidget } from "./TryWidget";
 import { WidgetStatus } from "./WidgetStatus";
 import { installSnippets } from "./snippets";
@@ -83,6 +84,16 @@ export default async function InstallPage() {
           </div>
         </Card>
       )}
+
+      <Card>
+        <CardHead title="Mobile apps" after={<Pill ring>iOS · Android · React Native</Pill>} />
+        <div className="card-body col gap-4">
+          <p className="text-md muted note">
+            Reports wait on the phone until there is a network. Each one carries the device, OS and app version.
+          </p>
+          <MobileSdks sdks={s.mobile} />
+        </div>
+      </Card>
 
       <Card>
         <CardHead title="Coexisting with another chat widget" after={<Pill ring>Intercom · Zendesk · …</Pill>} />

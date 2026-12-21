@@ -10,7 +10,8 @@ import { evidenceText, type Evidence } from "./ticket-evidence";
 import { originFromHeaders } from "./origin";
 import { log } from "./log";
 import { writeBackStatus } from "./integrations/github-ingest";
-import { TRACKERS, isTracker, pushTrackerStatus, upsertTrackerEvidence } from "./tracker-sync";
+import { TRACKERS, isTracker, pushCaseStatus, pushTrackerStatus, upsertTrackerEvidence } from "./tracker-sync";
+import { CSM_PROJECT } from "./integrations/servicenow-link";
 
 // Crumb → tracker: move linked Linear and Jira tickets when a request's status
 // changes, and keep the evidence comment on each ticket current. Status push is
@@ -52,6 +53,7 @@ export async function pushTicketStatus(workspaceId: string, itemId: string, stat
   const ws = await loadWs(workspaceId);
   if (!ws) return;
   await writeBackGithub(workspaceId, itemId, status);
+  if (ws.trackers) await pushCaseStatus(ws.id, ws.trackers, itemId, status);
   const cfg = resolveSyncConfig(ws.ticketSync);
   if (!cfg.pushStatus) return;
   if (ws.trackers) await pushTrackerStatus(ws.id, ws.trackers, itemId, status);
@@ -139,6 +141,8 @@ export async function refreshEvidence(workspaceId: string, itemIds: string[]): P
   // One comment per ticket, however many requests link to it.
   const tickets = new Map<string, typeof rows>();
   for (const r of rows) {
+    // No counts or ARR on a customer's own ServiceNow case.
+    if (r.provider === "servicenow" && r.project === CSM_PROJECT) continue;
     const k = `${r.provider}:${r.ticketUid ?? r.ticketKey}`;
     tickets.set(k, [...(tickets.get(k) ?? []), r]);
   }

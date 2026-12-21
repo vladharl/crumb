@@ -36,6 +36,8 @@ export const V2_ROUTES: V2Route[] = [
   { method: "POST",  path: "/zendesk/feedback",         tool: "zendesk_log_feedback",       from: "body",  summary: "Log a Zendesk ticket as a request, or add it to one", status: 201 },
   { method: "GET",   path: "/outlook/requests",         tool: "outlook_sender_requests",    from: "query", summary: "Requests from an email sender's account (Crumb for Outlook)" },
   { method: "POST",  path: "/outlook/feedback",         tool: "outlook_log_feedback",       from: "body",  summary: "Log an email as a request, or add it to one", status: 201 },
+  { method: "GET",   path: "/extension/requests",       tool: "extension_customer_requests", from: "query", summary: "Requests from a customer, for the browser extension" },
+  { method: "POST",  path: "/extension/feedback",       tool: "extension_log_feedback",      from: "body",  summary: "Log feedback from a web page, or add it to a request", status: 201 },
 ];
 
 /** The route for a method and path segments, and the short id it names. */

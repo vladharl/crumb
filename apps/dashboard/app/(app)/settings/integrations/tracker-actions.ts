@@ -100,3 +100,41 @@ export async function disconnectTracker(kind: TrackerKind): Promise<TrackerResul
   revalidatePath("/settings/integrations");
   return { ok: true };
 }
+
+// ServiceNow > Customer cases: file feedback from CSM cases picked by an
+// encoded query. One read checks the query (and that the user can see the
+// case table) before it is saved. startDays: how far back the first read goes.
+export async function saveServicenowCases(input: { on: boolean; query: string; startDays: number }): Promise<TrackerResult> {
+  const s = await adminSession();
+  if (!s.ok) return s;
+  const sn = s.workspace.trackers?.servicenow;
+  if (!sn || sn.brokenAt) return { ok: false, error: "servicenow_not_connected" };
+  const query = (input.query ?? "").trim();
+  if (query.length > 500 || /[\r\n]/.test(query)) return { ok: false, error: "csm_bad_query" };
+  if (input.on) {
+    try {
+      await Sn.listCases(sn, query, null, 0, 1);
+    } catch (err) {
+      if (err instanceof TrackerAuthError) return { ok: false, error: "tracker_rejected" };
+      log.warn("servicenow case query failed", { scope: "crumb/servicenow", workspaceId: s.workspace.id, err: String(err) });
+      return { ok: false, error: / 400 /.test(String(err)) ? "csm_bad_query" : "csm_unreachable" };
+    }
+  }
+  const days = [0, 7, 30].includes(input.startDays) ? input.startDays : 0;
+  const prev = sn.csm;
+  // The first time it goes on, or with a new start: read from that moment on.
+  const restart = input.on && (!prev?.on || prev.query !== query || days > 0);
+  const cursor = restart
+    ? new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 19).replace("T", " ")
+    : prev?.cursor ?? null;
+  await saveTrackers(s.workspace.id, {
+    ...(s.workspace.trackers ?? {}),
+    servicenow: { ...sn, csm: { on: input.on, query, cursor, filed: prev?.filed ?? 0, lastAt: prev?.lastAt ?? null } },
+  });
+  await auditAs(s.workspace.id, s.user, {
+    action: "tracker.cases_updated",
+    target: { type: "integration", label: `ServiceNow cases ${input.on ? "on" : "off"}` },
+  });
+  revalidatePath("/settings/integrations");
+  return { ok: true };
+}

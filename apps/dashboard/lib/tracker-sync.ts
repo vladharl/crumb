@@ -7,6 +7,7 @@ import { TrackerAuthError, markBroken, type TrackerKind } from "./integrations/t
 import { syncExternalStatus, type TicketInput } from "./item-tickets";
 import { statusLabel } from "@crumb/ui";
 import { log } from "./log";
+import { CSM_PROJECT } from "./integrations/servicenow-link";
 
 // Azure DevOps and ServiceNow, next to Linear, Jira and GitHub: create or link
 // a ticket from a request, keep its status in Crumb (a sweep every 15
@@ -128,12 +129,32 @@ export async function pushTrackerStatus(workspaceId: string, c: TrackerConfig | 
         }
         const target = map[status];
         if (target && t.status !== target) await guard(workspaceId, () => Ado.setState(l.ado!, adoId(t.ticketUid, t.ticketKey), target));
-      } else if (t.provider === "servicenow" && l.sn) {
+      } else if (t.provider === "servicenow" && l.sn && t.project !== CSM_PROJECT) {
         const p = snParts(t.ticketUid);
         if (p) await guard(workspaceId, () => Sn.addWorkNote(l.sn!, p.table, p.sysId, `Crumb: the request is now ${statusLabel(status)}.`));
       }
     } catch (err) {
       log.warn("tracker push failed", { scope: "crumb/trackers", workspaceId, key: t.ticketKey, err: String(err) });
+    }
+  }
+}
+
+// A ServiceNow customer case that became this request gets a work note on
+// each status change while Customer cases is on, whatever the ticket-sync
+// push setting says (that setting is about the team's own tickets).
+export async function pushCaseStatus(workspaceId: string, c: TrackerConfig | null | undefined, itemId: string, status: string): Promise<void> {
+  const l = live(c);
+  if (!l.sn || !c?.servicenow?.csm?.on) return;
+  const rows = await db.select().from(itemTickets).where(and(
+    eq(itemTickets.itemId, itemId), eq(itemTickets.provider, "servicenow"), eq(itemTickets.project, CSM_PROJECT),
+  ));
+  for (const t of rows) {
+    const p = snParts(t.ticketUid);
+    if (!p) continue;
+    try {
+      await guard(workspaceId, () => Sn.addWorkNote(l.sn!, p.table, p.sysId, `Crumb: the feedback is now ${statusLabel(status)}.`));
+    } catch (err) {
+      log.warn("case note failed", { scope: "crumb/servicenow", workspaceId, key: t.ticketKey, err: String(err) });
     }
   }
 }
@@ -161,9 +182,9 @@ export async function upsertTrackerEvidence(
 
 // The 15-minute sweep: every linked Azure DevOps and ServiceNow ticket, read
 // in batches, and fed through the same status path the tracker webhooks use.
-export async function sweepTrackers(): Promise<{ workspaces: number; checked: number; moved: number }> {
+export async function sweepTrackers(): Promise<{ workspaces: number; checked: number; moved: number; cases: number }> {
   const ws = await db.select({ id: workspaces.id, trackers: workspaces.trackers }).from(workspaces).where(isNotNull(workspaces.trackers));
-  let checked = 0, moved = 0;
+  let checked = 0, moved = 0, cases = 0;
   for (const w of ws) {
     const l = live(w.trackers);
     if (!l.ado && !l.sn) continue;
@@ -192,7 +213,9 @@ export async function sweepTrackers(): Promise<{ workspaces: number; checked: nu
     // Each tracker on its own: one refusing its token doesn't stop the other.
     try {
       if (l.sn) {
-        const mine = rows.filter(r => r.provider === "servicenow" && (r.ticketUid ?? "").startsWith(`${l.sn!.instance}:`));
+        // A customer case linked as feedback (project "csm") never moves the
+        // request: a closed case is not a shipped feature.
+        const mine = rows.filter(r => r.provider === "servicenow" && r.project !== CSM_PROJECT && (r.ticketUid ?? "").startsWith(`${l.sn!.instance}:`));
         const byTable = new Map<string, string[]>();
         for (const r of mine) { const p = snParts(r.ticketUid); if (p) byTable.set(p.table, [...(byTable.get(p.table) ?? []), p.sysId]); }
         for (const [table, ids] of byTable) {
@@ -210,8 +233,22 @@ export async function sweepTrackers(): Promise<{ workspaces: number; checked: nu
     } catch (err) {
       log.warn("tracker sweep failed", { scope: "crumb/trackers", workspaceId: w.id, tracker: "servicenow", err: String(err) });
     }
+    // Customer cases → feedback, when the admin turned it on. Loaded here, not
+    // imported above: the feedback gate it runs reaches back into this module.
+    if (l.sn && w.trackers?.servicenow?.csm?.on) {
+      try {
+        const { syncCsm } = await import("./integrations/servicenow-csm");
+        const [full] = await db.select().from(workspaces).where(eq(workspaces.id, w.id)).limit(1);
+        if (full) {
+          const r = await guard(w.id, () => syncCsm(full));
+          cases += r.read;
+        }
+      } catch (err) {
+        log.warn("servicenow case pull failed", { scope: "crumb/servicenow", workspaceId: w.id, err: String(err) });
+      }
+    }
   }
-  return { workspaces: ws.length, checked, moved };
+  return { workspaces: ws.length, checked, moved, cases };
 }
 
 // Azure DevOps: Crumb status → state name, from the type's state categories,
