@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { verify } from "@/lib/jwt";
 import { portalWorkspace, readSignInToken, upsertPortalUser } from "@/lib/portal/server";
 import { setSession } from "../session";
+import { pickedLocaleFrom } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
@@ -18,19 +19,20 @@ export async function GET(req: Request, { params }: { params: { slug: string } }
   const next = url.searchParams.get("next") ?? "";
   const back = new URL(next.startsWith(`/${ws.slug}/ideas`) ? next : `/${ws.slug}/ideas`, url);
 
-  let who: { email: string; name: string; account?: string } | null = null;
+  let who: { email: string; name: string; account?: string; locale?: string } | null = null;
   const t = url.searchParams.get("t");
   const jwt = url.searchParams.get("jwt");
   if (t) who = readSignInToken(ws, t);
   else if (jwt) {
     const r = verify(jwt, ws.signingSecret);
-    if (r.ok && r.claims.iss === ws.slug) who = { email: r.claims.sub, name: r.claims.name ?? "", account: r.claims.account_name };
+    if (r.ok && r.claims.iss === ws.slug) who = { email: r.claims.sub, name: r.claims.name ?? "", account: r.claims.account_name, locale: r.claims.locale };
   }
   if (!who) {
     back.searchParams.set("signin", "expired");
     return NextResponse.redirect(back, 303);
   }
-  const id = await upsertPortalUser(ws, who.email, who.name, who.account);
+  const id = await upsertPortalUser(ws, who.email, who.name, who.account,
+    who.locale ? { locale: who.locale, claimed: true } : { locale: pickedLocaleFrom(req) });
   setSession(ws, id);
   return NextResponse.redirect(back, 303);
 }

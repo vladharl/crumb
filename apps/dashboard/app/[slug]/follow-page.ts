@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import type { Locale } from "@/lib/i18n/locales";
+import { publicStrings } from "@/lib/i18n/public";
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -22,6 +24,7 @@ const CSS =
 // the vendor's name and Branding dot. Text in, escaped here; `button` posts
 // back to the same URL, `link` points somewhere on this origin.
 export function followPage(o: {
+  locale?: Locale;
   ws?: { name: string; accent: string };
   title: string;
   text: string;
@@ -29,7 +32,7 @@ export function followPage(o: {
   link?: { href: string; label: string };
 }, status = 200): NextResponse {
   const dot = o.ws && HEX.test(o.ws.accent) ? `<span aria-hidden=true style="color:${o.ws.accent}">&#9679;</span> ` : "";
-  const body = `<!doctype html><html lang=en><head><meta charset=utf-8>` +
+  const body = `<!doctype html><html lang=${o.locale ?? "en"}><head><meta charset=utf-8>` +
     `<meta name=viewport content="width=device-width,initial-scale=1">` +
     // The URL is a capability: keep it out of search results and Referer headers.
     `<meta name=robots content=noindex><meta name=referrer content=no-referrer>` +
@@ -45,7 +48,7 @@ export function followPage(o: {
   });
 }
 
-export const invalidLink = () => followPage({
-  title: "This link doesn’t work",
-  text: "It may be incomplete or out of date.",
-}, 400);
+export const invalidLink = (locale: Locale = "en") => {
+  const t = publicStrings(locale);
+  return followPage({ locale, title: t.linkBroken, text: t.linkBrokenText }, 400);
+};

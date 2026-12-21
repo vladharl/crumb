@@ -1,4 +1,6 @@
 import "server-only";
+import type { Locale } from "@/lib/i18n/locales";
+import { publicStrings } from "@/lib/i18n/public";
 import { createHash, randomUUID } from "node:crypto";
 import type { EmailProvider, OutgoingEmail, SendResult } from "./email/provider";
 import { stdoutProvider } from "./email/stdout";
@@ -673,6 +675,8 @@ ${m.reconnectUrl ? `Reconnect ${m.provider}: ${m.reconnectUrl}` : howTo}`;
 
 // ─── Roadmap update (to a following customer) ────────────────
 export type RoadmapUpdateNotification = {
+  /** The customer's language (lib/i18n); English when unset. */
+  locale?: Locale | null;
   to: string;
   workspaceName: string;
   initiativeName: string;
@@ -703,6 +707,8 @@ export async function sendRoadmapUpdateNotification(m: RoadmapUpdateNotification
 // footer line. Threads with that initiative's roadmap updates, so it keys on
 // the initiative's name, not the entry's (editable) title.
 export type ShippedAnnouncement = {
+  /** The customer's language (lib/i18n); English when unset. */
+  locale?: Locale | null;
   to: string;
   workspaceName: string;
   initiativeName: string;
@@ -722,7 +728,7 @@ export async function sendShippedAnnouncement(m: ShippedAnnouncement): Promise<b
   const result = await deliver("shipped-announcement", {
     to: m.to,
     from: customerFrom(m.workspaceName, noreplyFrom(from)),
-    subject: `Shipped: ${m.title}`,
+    subject: publicStrings(m.locale ?? "en").shippedTitle(m.title),
     html: renderShippedAnnouncementHtml(m),
     text: renderShippedAnnouncementText(m),
     headers: customerHeaders(from, m.workspaceName, `initiative:${m.initiativeName}`, m.unsubscribeUrl),
@@ -763,7 +769,7 @@ export async function sendPublicFollowConfirm(m: PublicFollowConfirm): Promise<v
   await deliver("public-follow-confirm", {
     to: m.to,
     from: customerFrom(m.workspaceName, noreplyFrom(from)),
-    subject: `Confirm updates from ${m.workspaceName}`,
+    subject: publicStrings(m.locale ?? "en").confirmSubject(m.workspaceName),
     html: renderPublicFollowConfirmHtml(m),
     text: renderPublicFollowConfirmText(m),
     previewLine: `confirm a public follow, expires in ${ttlText(m.ttlDays * 1440)}`,
@@ -779,7 +785,7 @@ export async function sendPortalSignIn(m: PortalSignIn): Promise<void> {
   await deliver("portal-sign-in", {
     to: m.to,
     from: customerFrom(m.workspaceName, noreplyFrom(from)),
-    subject: `Sign in to ${m.workspaceName} ideas`,
+    subject: publicStrings(m.locale ?? "en").portalSignInSubject(m.workspaceName),
     html: renderPortalSignInHtml(m),
     text: renderPortalSignInText(m),
     previewLine: `portal sign-in, expires in ${ttlText(m.ttlMinutes)}`,
@@ -796,7 +802,7 @@ export async function sendPublicFollowUpdate(m: PublicFollowUpdate): Promise<boo
   const move = m.kind === "roadmap_move";
   const subject = move
     ? `${m.summary.charAt(0).toUpperCase()}${m.summary.slice(1)}: ${m.title}`
-    : `New from ${m.workspaceName}: ${m.title}`;
+    : publicStrings(m.locale ?? "en").newFrom(m.workspaceName, m.title);
   const result = await deliver("public-follow-update", {
     to: m.to,
     from: customerFrom(m.workspaceName, noreplyFrom(from)),

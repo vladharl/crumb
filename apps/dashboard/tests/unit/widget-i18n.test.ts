@@ -11,14 +11,16 @@ describe("locale", () => {
   it("takes the first tag it has words for, and dates follow that tag", () => {
     expect(pickLocale(["en-GB", "en-US"]).locale).toBe("en-GB");       // data-locale first
     expect(pickLocale([undefined, "", "en-AU"]).locale).toBe("en-AU");  // then the page, then the browser
-    expect(pickLocale(["ja-JP", "en-CA"]).locale).toBe("en-CA");
+    expect(pickLocale(["ko-KR", "en-CA"]).locale).toBe("en-CA");
+    expect(pickLocale(["ja-JP"]).t.send).toBe("送信");
+    expect(pickLocale(["zh-Hans-CN"]).t.send).toBe("发送");
     expect(pickLocale(["de-DE", "en-CA"]).locale).toBe("de-DE");
     expect(pickLocale(["pt-BR"]).t.send).toBe("Enviar");
     expect(pickLocale(["fr-CA"]).t.follow).toBe("Voter");
     expect(pickLocale(["en_US"]).locale).toBe("en-US");                 // underscores read as BCP 47
     expect(pickLocale(["not a tag", "x", null]).locale).toBe("en");     // nothing usable
     // A page in a language we lack: English words and English dates, never a mix.
-    expect(pickLocale(["ko", "ja-JP"])).toEqual({ locale: "en", t: en });
+    expect(pickLocale(["ko", "ko-KR"])).toEqual({ locale: "en", t: en });
   });
 
   it("adds a language with one entry, and a key it lacks stays English", () => {

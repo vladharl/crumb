@@ -5,6 +5,8 @@ import { RESERVED_SLUGS } from "@/lib/provision";
 import { BrandingCard } from "./BrandingCard";
 import { PublicPagesCard } from "./PublicPagesCard";
 import { RoadmapLinksCard } from "./RoadmapLinksCard";
+import { LanguageCard } from "./LanguageCard";
+import { cleanLocale } from "@/lib/i18n/locales";
 import { asc, eq } from "drizzle-orm";
 import { db, accounts } from "@crumb/db";
 import { listViews } from "@/lib/roadmap-views";
@@ -35,6 +37,7 @@ export default async function BrandingPage() {
         initialOffsetY={ws.launcherOffsetY ?? 0}
         initialProductUrl={ws.productUrl}
       />
+      <LanguageCard initial={cleanLocale(ws.locale) ?? "en"} isAdmin={user.role === "admin"} />
       <PublicPagesCard
         enabled={ws.publicPagesEnabled}
         isAdmin={user.role === "admin"}

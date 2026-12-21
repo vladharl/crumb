@@ -2,6 +2,8 @@ import "server-only";
 import { customerStrings, customerStatusLabel, type CustomerLang } from "./customer-i18n";
 import { originFromHeaders } from "@/lib/origin";
 import { isCloud } from "@/lib/tier";
+import type { Locale } from "@/lib/i18n/locales";
+import { publicStrings, type PublicStrings } from "@/lib/i18n/public";
 
 export type MagicLinkVars = {
   workspaceName?: string;
@@ -228,15 +230,26 @@ function viaUrl(app: string | null | undefined): string | null {
   return app || null;
 }
 
+// Customer emails speak the customer's language (lib/i18n); vendor and
+// operator emails stay English.
+const T = (locale?: Locale | null): PublicStrings => publicStrings(locale ?? "en");
+
+// ttlPhrase, in the customer's words.
+function ttlIn(t: PublicStrings, min: number): string {
+  if (min < 60) return t.minutes(min);
+  if (min < 60 * 24) return t.hours(Math.round(min / 60));
+  return t.days(Math.round(min / (60 * 24)));
+}
+
 // Footer fragment: appends a one-click unsubscribe link to the standard
 // "you're getting this because…" line. Empty when no URL is provided.
-function unsubLinkHtml(url?: string | null, label = "Unsubscribe"): string {
+function unsubLinkHtml(url: string | null | undefined, t: PublicStrings): string {
   return url
-    ? ` · <a href="${escapeHtml(url)}" style="color:#85848F;text-decoration:underline">${escapeHtml(label)}</a>`
+    ? ` · <a href="${escapeHtml(url)}" style="color:#85848F;text-decoration:underline">${escapeHtml(t.unsubscribe)}</a>`
     : "";
 }
-function unsubLineText(url?: string | null, label = "Unsubscribe"): string {
-  return url ? `\n\n${label}: ${url}` : "";
+function unsubLineText(url: string | null | undefined, t: PublicStrings): string {
+  return url ? `\n\n${t.unsubscribe}: ${url}` : "";
 }
 
 // Never cut text short without a link to the whole of it.
@@ -277,12 +290,12 @@ function cardHtml(body: string): string {
 }
 
 const sentFor = {
-  item: (ws: string) => `You're getting this because you sent feedback to ${ws}.`,
-  asked: (ws: string) => `You're getting this because you asked ${ws} for this.`,
-  follow: (ws: string) => `You're getting this because you follow this on ${ws}'s roadmap.`,
+  asked: (t: PublicStrings, ws: string) => t.reasonAsked(ws),
+  follow: (t: PublicStrings, ws: string) => t.reasonFollow(ws),
 };
 
 function customerShell(v: {
+  locale?: Locale | null;
   workspaceName: string;
   accent?: string | null;
   rows: string;
@@ -293,10 +306,11 @@ function customerShell(v: {
 }): string {
   const mark = v.accent && HEX_COLOR.test(v.accent) ? `<span style="color:${v.accent};margin-right:8px">&#9679;</span>` : "";
   const app = appOrigin();
-  const t = customerStrings(v.lang);
-  const via = viaUrl(app) ? `${t.via} <a href="${escapeHtml(viaUrl(app)!)}" style="color:#85848F">Crumb</a>.` : `${t.via} Crumb.`;
+  const loc: Locale = v.locale ?? v.lang ?? "en";
+  const t = T(loc);
+  const via = viaUrl(app) ? `${escapeHtml(t.sentVia)} <a href="${escapeHtml(viaUrl(app)!)}" style="color:#85848F">Crumb</a>.` : `${escapeHtml(t.sentVia)} Crumb.`;
   return `<!doctype html>
-<html lang="${v.lang ?? "en"}">
+<html lang="${loc}">
   <head><meta charset="utf-8"></head>
   <body style="margin:0;background:#FAFAF7;font-family:-apple-system,BlinkMacSystemFont,Inter,Segoe UI,Roboto,sans-serif;color:#1C1B22;line-height:1.55">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FAFAF7">
@@ -305,7 +319,7 @@ function customerShell(v: {
           <tr><td style="padding:0 8px 20px;font-size:17px;font-weight:600;letter-spacing:-0.01em">${mark}${escapeHtml(v.workspaceName)}</td></tr>
 ${v.rows}
           <tr><td style="padding:32px 8px 0">
-            <p style="margin:0;padding-top:20px;border-top:1px solid rgba(28,27,34,0.08);font-size:11px;color:#85848F">${escapeHtml(v.reason)} ${via}${unsubLinkHtml(v.unsubscribeUrl, t.unsubscribe)}</p>
+            <p style="margin:0;padding-top:20px;border-top:1px solid rgba(28,27,34,0.08);font-size:11px;color:#85848F">${escapeHtml(v.reason)} ${via}${unsubLinkHtml(v.unsubscribeUrl, t)}</p>
           </td></tr>
         </table>
       </td></tr>
@@ -314,11 +328,10 @@ ${v.rows}
 </html>`;
 }
 
-function customerFooterText(reason: string, unsubscribeUrl?: string | null, lang?: CustomerLang | null): string {
+function customerFooterText(t: PublicStrings, reason: string, unsubscribeUrl?: string | null): string {
   const app = appOrigin();
   const via = viaUrl(app);
-  const t = customerStrings(lang);
-  return `${reason} ${via ? `${t.via} Crumb: ${via}` : `${t.via} Crumb.`}${unsubLineText(unsubscribeUrl, t.unsubscribe)}`;
+  return `${reason} ${via ? `${t.sentVia} Crumb: ${via}` : `${t.sentVia} Crumb.`}${unsubLineText(unsubscribeUrl, t)}`;
 }
 
 // Where the customer goes from an item email. Never a dead end: the product's
@@ -391,7 +404,7 @@ export function renderReplyNotificationText(v: ReplyNotificationVars): string {
     `${t.repliedOn(v.vendorName, v.itemTitle)}${status}${v.replyBody.trim() ? ":" : "."}`,
     v.replyBody.trim(),
     nextStepText(v),
-    customerFooterText(t.sentFor(v.workspaceName), v.unsubscribeUrl, v.lang),
+    customerFooterText(T(v.lang), t.sentFor(v.workspaceName), v.unsubscribeUrl),
   ].filter(Boolean).join("\n\n");
 }
 
@@ -416,7 +429,8 @@ export type StatusChangeVars = NextStep & {
 // The subject and heading. A merge notice is the one status email that reads
 // Duplicate, and to its customer the request isn't one: it was combined.
 export function statusHeadline(toStatus: string, itemTitle: string, lang?: CustomerLang | null): string {
-  return `${toStatus === "duplicate" ? customerStrings(lang).combined : customerStatusLabel(toStatus, lang)}: ${itemTitle}`;
+  const colon = lang === "ja" || lang === "zh" ? "：" : lang === "fr" ? " : " : ": ";
+  return `${toStatus === "duplicate" ? customerStrings(lang).combined : customerStatusLabel(toStatus, lang)}${colon}${itemTitle}`;
 }
 
 // The blurbs state what the status means and never promise anything the
@@ -451,7 +465,7 @@ export function renderStatusChangeText(v: StatusChangeVars): string {
     statusLine(v),
     v.reason?.trim() ?? "",
     nextStepText(v),
-    customerFooterText(customerStrings(v.lang).sentFor(v.workspaceName), v.unsubscribeUrl, v.lang),
+    customerFooterText(T(v.lang), customerStrings(v.lang).sentFor(v.workspaceName), v.unsubscribeUrl),
   ].filter(Boolean).join("\n\n");
 }
 
@@ -824,38 +838,42 @@ ${v.billingUrl ? `Update payment method: ${v.billingUrl}` : "Open your Crumb das
 export type RoadmapUpdateVars = {
   workspaceName: string;
   initiativeName: string;
-  change: string; // e.g. "moved to Now"
+  change: string; // e.g. "moved to Now", in the customer's language
   productUrl?: string | null;
+  locale?: Locale | null;
   unsubscribeUrl?: string | null;
   /** The workspace's Branding dot color (#RRGGBB). */
   accent?: string | null;
 };
 
-const roadmapReason = (ws: string) => `${sentFor.follow(ws)} Unfollow it from the Feedback tab.`;
+const roadmapReason = (t: PublicStrings, ws: string) => `${sentFor.follow(t, ws)} ${t.reasonUnfollow}`;
 
 export function renderRoadmapUpdateHtml(v: RoadmapUpdateVars): string {
+  const t = T(v.locale);
   return customerShell({
+    locale: v.locale,
     workspaceName: v.workspaceName,
     accent: v.accent,
-    reason: roadmapReason(v.workspaceName),
+    reason: roadmapReason(t, v.workspaceName),
     unsubscribeUrl: v.unsubscribeUrl,
     rows: `
           <tr><td style="padding:0 8px">
-            <h1 style="margin:0 0 12px;font-size:18px;font-weight:600;letter-spacing:-0.01em">Something you follow on the roadmap was updated</h1>
+            <h1 style="margin:0 0 12px;font-size:18px;font-weight:600;letter-spacing:-0.01em">${escapeHtml(t.roadmapUpdated)}</h1>
             <p style="margin:0;font-size:14px;color:#3A3946"><strong style="font-weight:600">${escapeHtml(v.initiativeName)}</strong>: ${escapeHtml(v.change)}.</p>
           </td></tr>
           <tr><td style="padding:24px 8px 0">
-            ${v.productUrl ? buttonHtml(v.productUrl, "View the roadmap") : noteHtml(`Open ${v.workspaceName}'s Feedback tab to see the roadmap.`)}
+            ${v.productUrl ? buttonHtml(v.productUrl, t.viewRoadmap) : noteHtml(t.openTabForRoadmap(v.workspaceName))}
           </td></tr>`,
   });
 }
 
 export function renderRoadmapUpdateText(v: RoadmapUpdateVars): string {
+  const t = T(v.locale);
   return [
-    "Something you follow on the roadmap was updated",
+    t.roadmapUpdated,
     `${v.initiativeName}: ${v.change}.`,
-    v.productUrl ? `View the roadmap: ${v.productUrl}` : `Open ${v.workspaceName}'s Feedback tab to see the roadmap.`,
-    customerFooterText(roadmapReason(v.workspaceName), v.unsubscribeUrl),
+    v.productUrl ? `${t.viewRoadmap}: ${v.productUrl}` : t.openTabForRoadmap(v.workspaceName),
+    customerFooterText(t, roadmapReason(t, v.workspaceName), v.unsubscribeUrl),
   ].join("\n\n");
 }
 
@@ -872,36 +890,40 @@ export type ShippedAnnouncementVars = {
   body: string;
   reason: "asked" | "follow";
   productUrl?: string | null;
+  locale?: Locale | null;
   unsubscribeUrl?: string | null;
   /** The workspace's Branding dot color (#RRGGBB). */
   accent?: string | null;
 };
 
-const shippedBody = (v: ShippedAnnouncementVars) => v.body.trim() || "It's live now.";
+const shippedBody = (v: ShippedAnnouncementVars) => v.body.trim() || T(v.locale).liveNow;
 
 export function renderShippedAnnouncementHtml(v: ShippedAnnouncementVars): string {
+  const t = T(v.locale);
   return customerShell({
+    locale: v.locale,
     workspaceName: v.workspaceName,
     accent: v.accent,
-    reason: sentFor[v.reason](v.workspaceName),
+    reason: sentFor[v.reason](t, v.workspaceName),
     unsubscribeUrl: v.unsubscribeUrl,
     rows: `
           <tr><td style="padding:0 8px">
-            <h1 style="margin:0 0 12px;font-size:18px;font-weight:600;letter-spacing:-0.01em">${escapeHtml(`Shipped: ${v.title}`)}</h1>
+            <h1 style="margin:0 0 12px;font-size:18px;font-weight:600;letter-spacing:-0.01em">${escapeHtml(t.shippedTitle(v.title))}</h1>
             ${paragraphsToHtml(shippedBody(v))}
           </td></tr>${v.productUrl ? `
           <tr><td style="padding:12px 8px 0">
-            ${buttonHtml(v.productUrl, `Open ${v.workspaceName}`)}
+            ${buttonHtml(v.productUrl, t.openWorkspace(v.workspaceName))}
           </td></tr>` : ""}`,
   });
 }
 
 export function renderShippedAnnouncementText(v: ShippedAnnouncementVars): string {
+  const t = T(v.locale);
   return [
-    `Shipped: ${v.title}`,
+    t.shippedTitle(v.title),
     shippedBody(v),
-    v.productUrl ? `Open ${v.workspaceName}: ${v.productUrl}` : "",
-    customerFooterText(sentFor[v.reason](v.workspaceName), v.unsubscribeUrl),
+    v.productUrl ? `${t.openWorkspace(v.workspaceName)}: ${v.productUrl}` : "",
+    customerFooterText(t, sentFor[v.reason](t, v.workspaceName), v.unsubscribeUrl),
   ].filter(Boolean).join("\n\n");
 }
 
@@ -919,35 +941,37 @@ export type PublicFollowConfirmVars = {
   ttlDays: number;
   /** The workspace's Branding dot color (#RRGGBB). */
   accent?: string | null;
+  locale?: Locale | null;
 };
 
-const publicFollowAsk = (v: PublicFollowConfirmVars) =>
-  `Confirm to get an email when ${v.initiativeName ? `${v.initiativeName} moves on ${v.workspaceName}'s roadmap` : `${v.workspaceName} posts an update`}. The link expires in ${ttlPhrase(v.ttlDays * 24 * 60)}.`;
-const publicFollowAskReason = (ws: string) =>
-  `You're getting this because someone entered this address on ${ws}'s public pages. Not you? Ignore it and nothing more is sent.`;
+const publicFollowAsk = (t: PublicStrings, v: PublicFollowConfirmVars) =>
+  t.confirmAsk(v.initiativeName ? t.followWhatInitiative(v.initiativeName, v.workspaceName) : t.followWhatAll(v.workspaceName), ttlIn(t, v.ttlDays * 24 * 60));
 
 export function renderPublicFollowConfirmHtml(v: PublicFollowConfirmVars): string {
+  const t = T(v.locale);
   return customerShell({
+    locale: v.locale,
     workspaceName: v.workspaceName,
     accent: v.accent,
-    reason: publicFollowAskReason(v.workspaceName),
+    reason: t.reasonPublicAsk(v.workspaceName),
     rows: `
           <tr><td style="padding:0 8px">
-            <h1 style="margin:0 0 12px;font-size:18px;font-weight:600;letter-spacing:-0.01em">Confirm your email</h1>
-            <p style="margin:0;font-size:14px;color:#3A3946">${escapeHtml(publicFollowAsk(v))}</p>
+            <h1 style="margin:0 0 12px;font-size:18px;font-weight:600;letter-spacing:-0.01em">${escapeHtml(t.confirmTitle)}</h1>
+            <p style="margin:0;font-size:14px;color:#3A3946">${escapeHtml(publicFollowAsk(t, v))}</p>
           </td></tr>
           <tr><td style="padding:24px 8px 0">
-            ${buttonHtml(v.link, "Confirm")}
+            ${buttonHtml(v.link, t.confirmButton)}
           </td></tr>`,
   });
 }
 
 export function renderPublicFollowConfirmText(v: PublicFollowConfirmVars): string {
+  const t = T(v.locale);
   return [
-    "Confirm your email",
-    publicFollowAsk(v),
-    `Confirm: ${v.link}`,
-    customerFooterText(publicFollowAskReason(v.workspaceName)),
+    t.confirmTitle,
+    publicFollowAsk(t, v),
+    `${t.confirmButton}: ${v.link}`,
+    customerFooterText(t, t.reasonPublicAsk(v.workspaceName)),
   ].join("\n\n");
 }
 
@@ -965,20 +989,23 @@ export type PublicFollowUpdateVars = {
   unsubscribeUrl: string;
   /** The workspace's Branding dot color (#RRGGBB). */
   accent?: string | null;
+  locale?: Locale | null;
 };
 
-const publicUpdateReason = (v: PublicFollowUpdateVars) => v.scope === "initiative"
-  ? sentFor.follow(v.workspaceName)
-  : `You're getting this because you asked ${v.workspaceName} for updates.`;
-const publicUpdateCta = (v: PublicFollowUpdateVars) => (v.kind === "roadmap_move" ? "View the roadmap" : "Read the changelog");
+const publicUpdateReason = (v: PublicFollowUpdateVars) => {
+  const t = T(v.locale);
+  return v.scope === "initiative" ? sentFor.follow(t, v.workspaceName) : t.reasonPublicUpdates(v.workspaceName);
+};
+const publicUpdateCta = (v: PublicFollowUpdateVars) => (v.kind === "roadmap_move" ? T(v.locale).viewRoadmap : T(v.locale).readChangelog);
 
 export function renderPublicFollowUpdateHtml(v: PublicFollowUpdateVars): string {
   const lead = v.kind === "roadmap_move"
-    ? `<h1 style="margin:0 0 12px;font-size:18px;font-weight:600;letter-spacing:-0.01em">Something you follow on the roadmap was updated</h1>
+    ? `<h1 style="margin:0 0 12px;font-size:18px;font-weight:600;letter-spacing:-0.01em">${escapeHtml(T(v.locale).roadmapUpdated)}</h1>
             <p style="margin:0;font-size:14px;color:#3A3946"><strong style="font-weight:600">${escapeHtml(v.title)}</strong>: ${escapeHtml(v.summary)}.</p>`
     : `<h1 style="margin:0 0 12px;font-size:18px;font-weight:600;letter-spacing:-0.01em">${escapeHtml(v.title)}</h1>
             ${v.summary.trim() ? paragraphsToHtml(v.summary.trim()) : ""}`;
   return customerShell({
+    locale: v.locale,
     workspaceName: v.workspaceName,
     accent: v.accent,
     reason: publicUpdateReason(v),
@@ -995,11 +1022,12 @@ export function renderPublicFollowUpdateHtml(v: PublicFollowUpdateVars): string 
 
 export function renderPublicFollowUpdateText(v: PublicFollowUpdateVars): string {
   const move = v.kind === "roadmap_move";
+  const t = T(v.locale);
   return [
-    move ? "Something you follow on the roadmap was updated" : v.title,
+    move ? t.roadmapUpdated : v.title,
     move ? `${v.title}: ${v.summary}.` : v.summary.trim(),
     v.url ? `${publicUpdateCta(v)}: ${v.url}` : "",
-    customerFooterText(publicUpdateReason(v), v.unsubscribeUrl),
+    customerFooterText(t, publicUpdateReason(v), v.unsubscribeUrl),
   ].filter(Boolean).join("\n\n");
 }
 
@@ -1286,8 +1314,9 @@ Reply to this email to write to ${v.adminName} directly.`;
 export type AccountDigestVars = {
   workspaceName: string;
   accountName: string;
-  /** "this week" | "this month" */
-  period: string;
+  /** The recap's span. */
+  period: "week" | "month";
+  locale?: Locale | null;
   shipped: string[];
   progress: string[];
   planned: string[];
@@ -1296,16 +1325,20 @@ export type AccountDigestVars = {
   accent?: string | null;
 };
 
-const accountDigestSections = (v: AccountDigestVars): Array<[string, string[]]> =>
-  ([[`Shipped ${v.period}`, v.shipped], ["In progress", v.progress], ["Planned", v.planned]] as Array<[string, string[]]>)
-    .filter(([, t]) => t.length > 0);
+const accountDigestSections = (v: AccountDigestVars): Array<[string, string[]]> => {
+  const t = T(v.locale);
+  return ([[t.digestShipped(v.period), v.shipped], [t.digestInProgress, v.progress], [t.digestPlanned, v.planned]] as Array<[string, string[]]>)
+    .filter(([, titles]) => titles.length > 0);
+};
 
-export const accountDigestSubject = (v: AccountDigestVars) =>
-  v.shipped.length > 0
-    ? `${v.shipped.length} of ${v.accountName}'s requests shipped ${v.period}`
-    : `Where ${v.accountName}'s requests stand`;
+export const accountDigestSubject = (v: AccountDigestVars) => {
+  const t = T(v.locale);
+  return v.shipped.length > 0
+    ? t.digestSubjectShipped(v.shipped.length, v.accountName, v.period)
+    : t.digestSubjectStand(v.accountName);
+};
 
-const accountDigestReason = (ws: string) => `You're getting this because you sent feedback to ${ws}, and ${ws} sends its customers a recap.`;
+const accountDigestReason = (v: AccountDigestVars) => T(v.locale).reasonDigest(v.workspaceName);
 
 export function renderAccountDigestHtml(v: AccountDigestVars): string {
   const sections = accountDigestSections(v).map(([h, titles]) => `
@@ -1314,16 +1347,17 @@ export function renderAccountDigestHtml(v: AccountDigestVars): string {
             <ul style="margin:0;padding-left:18px;font-size:14px">${titles.map(t => `<li style="margin:0 0 4px">${escapeHtml(t)}</li>`).join("")}</ul>
           </td></tr>`).join("");
   return customerShell({
+    locale: v.locale,
     workspaceName: v.workspaceName,
     accent: v.accent,
-    reason: accountDigestReason(v.workspaceName),
+    reason: accountDigestReason(v),
     unsubscribeUrl: v.unsubscribeUrl,
     rows: `
           <tr><td style="padding:0 8px">
             <h1 style="margin:0;font-size:18px;font-weight:600;letter-spacing:-0.01em">${escapeHtml(accountDigestSubject(v))}</h1>
           </td></tr>${sections}${v.productUrl ? `
           <tr><td style="padding:20px 8px 0">
-            ${buttonHtml(v.productUrl, `Open ${v.workspaceName}`)}
+            ${buttonHtml(v.productUrl, T(v.locale).openWorkspace(v.workspaceName))}
           </td></tr>` : ""}`,
   });
 }
@@ -1332,8 +1366,8 @@ export function renderAccountDigestText(v: AccountDigestVars): string {
   return [
     accountDigestSubject(v),
     ...accountDigestSections(v).map(([h, titles]) => `${h}:\n${titles.map(t => `- ${t}`).join("\n")}`),
-    v.productUrl ? `Open ${v.workspaceName}: ${v.productUrl}` : "",
-    customerFooterText(accountDigestReason(v.workspaceName), v.unsubscribeUrl),
+    v.productUrl ? `${T(v.locale).openWorkspace(v.workspaceName)}: ${v.productUrl}` : "",
+    customerFooterText(T(v.locale), accountDigestReason(v), v.unsubscribeUrl),
   ].filter(Boolean).join("\n\n");
 }
 
@@ -1344,34 +1378,38 @@ export type PortalSignInVars = {
   ttlMinutes: number;
   /** The workspace's Branding dot color (#RRGGBB). */
   accent?: string | null;
+  locale?: Locale | null;
 };
 
-const portalSignInAsk = (v: PortalSignInVars) =>
-  `Use this link to sign in to ${v.workspaceName}'s ideas page, where you can post, vote and comment. It expires in ${ttlPhrase(v.ttlMinutes)}.`;
-const portalSignInReason = (ws: string) =>
-  `You're getting this because someone entered this address on ${ws}'s ideas page. Not you? Ignore it and nothing happens.`;
+const portalSignInAsk = (v: PortalSignInVars) => {
+  const t = T(v.locale);
+  return t.portalSignInAsk(v.workspaceName, ttlIn(t, v.ttlMinutes));
+};
 
 export function renderPortalSignInHtml(v: PortalSignInVars): string {
+  const t = T(v.locale);
   return customerShell({
+    locale: v.locale,
     workspaceName: v.workspaceName,
     accent: v.accent,
-    reason: portalSignInReason(v.workspaceName),
+    reason: t.reasonPortal(v.workspaceName),
     rows: `
           <tr><td style="padding:0 8px">
-            <h1 style="margin:0 0 12px;font-size:18px;font-weight:600;letter-spacing:-0.01em">Sign in to vote and post</h1>
+            <h1 style="margin:0 0 12px;font-size:18px;font-weight:600;letter-spacing:-0.01em">${escapeHtml(t.signInSummary)}</h1>
             <p style="margin:0;font-size:14px;color:#3A3946">${escapeHtml(portalSignInAsk(v))}</p>
           </td></tr>
           <tr><td style="padding:24px 8px 0">
-            ${buttonHtml(v.link, "Sign in")}
+            ${buttonHtml(v.link, t.signIn)}
           </td></tr>`,
   });
 }
 
 export function renderPortalSignInText(v: PortalSignInVars): string {
+  const t = T(v.locale);
   return [
-    "Sign in to vote and post",
+    t.signInSummary,
     portalSignInAsk(v),
-    `Sign in: ${v.link}`,
-    customerFooterText(portalSignInReason(v.workspaceName)),
+    `${t.signIn}: ${v.link}`,
+    customerFooterText(t, t.reasonPortal(v.workspaceName)),
   ].join("\n\n");
 }

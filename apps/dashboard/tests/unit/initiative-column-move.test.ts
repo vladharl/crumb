@@ -199,7 +199,7 @@ describe.skipIf(!reachable && !process.env.CI)("moveInitiative (the server side 
     // The public card moving to Next tells its followers; unscheduling it doesn't.
     expect(await moveInitiative(id["IN-9"]!, "next")).toEqual({ ok: true });
     expect(h.notify).toHaveBeenCalledTimes(1);
-    expect(h.notify.mock.calls[0]!.slice(0, 4)).toEqual([expect.objectContaining({ id: ws!.id }), id["IN-9"], "Dark mode", "moved to Next"]);
+    expect(h.notify.mock.calls[0]!.slice(0, 4)).toEqual([expect.objectContaining({ id: ws!.id }), id["IN-9"], "Dark mode", "next"]);
     expect(await moveInitiative(id["IN-9"]!, null)).toEqual({ ok: true });
     expect(await column(null)).toEqual(["IN-9:0"]);
     expect(h.notify).toHaveBeenCalledTimes(1);

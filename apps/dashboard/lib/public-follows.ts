@@ -1,4 +1,6 @@
 import "server-only";
+import { cleanLocale } from "./i18n/locales";
+import { publicStrings } from "./i18n/public";
 import { createHash, randomBytes } from "node:crypto";
 import { and, eq, isNotNull, isNull, lt, or, type SQL } from "drizzle-orm";
 import { db, initiatives, publicFollows, workspaces } from "@crumb/db";
@@ -32,7 +34,7 @@ export async function publicWorkspace(slug: string) {
     .select({
       id: workspaces.id, slug: workspaces.slug, name: workspaces.name, accent: workspaces.accent,
       planId: workspaces.planId, subscriptionStatus: workspaces.subscriptionStatus,
-      portal: workspaces.portal,
+      portal: workspaces.portal, locale: workspaces.locale,
     })
     .from(workspaces)
     .where(and(eq(workspaces.slug, slug), eq(workspaces.publicPagesEnabled, true)))
@@ -66,6 +68,8 @@ export async function requestPublicFollow(input: {
   slug: string;
   initiativeId: string | null;
   email: string;
+  /** The page's language: the confirmation and every update come in it. */
+  locale?: string | null;
   ip: string;
   origin: string | null;
 }): Promise<void> {
@@ -80,6 +84,7 @@ export async function requestPublicFollow(input: {
 
     const ws = await publicWorkspace(input.slug);
     if (!ws) return;
+    const locale = cleanLocale(input.locale) ?? cleanLocale(ws.locale) ?? "en";
     let initiativeName: string | null = null;
     if (input.initiativeId !== null) {
       if (!UUID_RE.test(input.initiativeId)) return;
@@ -99,7 +104,7 @@ export async function requestPublicFollow(input: {
     const { token, hash } = newConfirmToken();
     const [created] = await db
       .insert(publicFollows)
-      .values({ workspaceId: ws.id, initiativeId: input.initiativeId, email, tokenHash: hash })
+      .values({ workspaceId: ws.id, initiativeId: input.initiativeId, email, tokenHash: hash, locale })
       .onConflictDoNothing()
       .returning({ id: publicFollows.id });
     if (!created) {
@@ -109,7 +114,7 @@ export async function requestPublicFollow(input: {
       // an unsubscribe, never the form.
       const [renewed] = await db
         .update(publicFollows)
-        .set({ tokenHash: hash, createdAt: new Date() })
+        .set({ tokenHash: hash, createdAt: new Date(), locale })
         .where(and(
           eq(publicFollows.workspaceId, ws.id),
           input.initiativeId === null ? isNull(publicFollows.initiativeId) : eq(publicFollows.initiativeId, input.initiativeId),
@@ -127,6 +132,7 @@ export async function requestPublicFollow(input: {
       initiativeName,
       link: `${input.origin}/${ws.slug}/confirm?t=${token}`,
       ttlDays: CONFIRM_TTL_DAYS,
+      locale,
     });
   } catch (err) {
     log.error("public follow failed", { scope: "crumb/public-follows", err });
@@ -139,7 +145,9 @@ export type FollowTarget = {
   email: string;
   /** The initiative followed; null for every update. */
   initiativeName: string | null;
-  ws: { name: string; accent: string; slug: string; pagesOn: boolean };
+  /** The language they followed in (null before it was kept). */
+  locale: string | null;
+  ws: { name: string; accent: string; slug: string; pagesOn: boolean; locale: string };
 };
 
 async function findFollow(where: SQL): Promise<(FollowTarget & { secret: string }) | null> {
@@ -149,8 +157,9 @@ async function findFollow(where: SQL): Promise<(FollowTarget & { secret: string 
       workspaceId: publicFollows.workspaceId,
       email: publicFollows.email,
       initiativeName: initiatives.name,
+      locale: publicFollows.locale,
       secret: workspaces.signingSecret,
-      ws: { name: workspaces.name, accent: workspaces.accent, slug: workspaces.slug, pagesOn: workspaces.publicPagesEnabled },
+      ws: { name: workspaces.name, accent: workspaces.accent, slug: workspaces.slug, pagesOn: workspaces.publicPagesEnabled, locale: workspaces.locale },
     })
     .from(publicFollows)
     .innerJoin(workspaces, eq(workspaces.id, publicFollows.workspaceId))
@@ -218,6 +227,8 @@ export async function notifyPublicFollowers(input: {
   kind: "roadmap_move" | "changelog";
   title: string;
   summary: string;
+  /** A move's lane: each follower reads "moved to <lane>" in their language. */
+  lane?: "now" | "next" | "later";
   url: string | null;
   skip?: Iterable<string>;
 }): Promise<number> {
@@ -239,6 +250,8 @@ export async function notifyPublicFollowers(input: {
         id: publicFollows.id,
         email: publicFollows.email,
         initiativeId: publicFollows.initiativeId,
+        locale: publicFollows.locale,
+        wsLocale: workspaces.locale,
         workspaceName: workspaces.name,
         accent: workspaces.accent,
         slug: workspaces.slug,
@@ -265,13 +278,16 @@ export async function notifyPublicFollowers(input: {
     let sent = 0;
     // A publish waits on this for its toast's count.
     await fewAtATime(once, async r => {
+      const locale = cleanLocale(r.locale) ?? cleanLocale(r.wsLocale) ?? "en";
+      const t = publicStrings(locale);
       const accepted = await sendPublicFollowUpdate({
+        locale,
         to: r.email,
         workspaceName: r.workspaceName,
         accent: r.accent,
         kind: input.kind,
         title: input.title,
-        summary: input.summary,
+        summary: input.lane ? t.movedTo(t.lanes[input.lane]) : input.summary,
         url: input.url ?? `${origin}/${r.slug}/${page}`,
         scope: r.initiativeId ? "initiative" : "all",
         unsubscribeUrl: `${origin}${publicUnsubscribePath(r.slug, r.id, r.secret)}`,

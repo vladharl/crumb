@@ -190,7 +190,7 @@ describe.skipIf(!reachable && !process.env.CI)("the public roadmap", () => {
     expect(now[0]!.updatedAt).toEqual(shippedOn);
     expect(h.notify).toHaveBeenCalledTimes(1);
     expect(h.notify).toHaveBeenCalledWith(
-      expect.objectContaining({ id: ws!.id, slug: ws!.slug }), id["IN-3"], "Exports", "moved to Now", "https://crumb.test",
+      expect.objectContaining({ id: ws!.id, slug: ws!.slug }), id["IN-3"], "Exports", "now", "https://crumb.test",
     );
     await settled();
 

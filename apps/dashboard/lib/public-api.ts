@@ -1,4 +1,5 @@
 import "server-only";
+import { cleanLocale } from "./i18n/locales";
 import { NextResponse } from "next/server";
 import { db, workspaces, accounts, accountUsers } from "@crumb/db";
 import { and, eq, sql } from "drizzle-orm";
@@ -90,6 +91,16 @@ export async function resolveCustomer(
   return { ok: true, ctx: { workspace: ws, user: ctx.user, auth: "trusted_email" } };
 }
 
+// A widget token's locale claim is the vendor's record of the customer's
+// language: it sets the language their emails go out in. Without a claim
+// nothing is saved, and each request's browser language is used as sent.
+async function keepLocale<U extends { id: string; locale: string | null }>(user: U, claim: string | null | undefined): Promise<U> {
+  const next = cleanLocale(claim);
+  if (!next || next === user.locale) return user;
+  await db.update(accountUsers).set({ locale: next }).where(eq(accountUsers.id, user.id));
+  return { ...user, locale: next };
+}
+
 async function resolveFromJwt(token: string): Promise<{ ok: true; ctx: CustomerCtx } | { ok: false; status: number; error: string }> {
   // We don't know which workspace yet; peek at the unverified iss claim, look
   // up the secret, then verify.
@@ -115,10 +126,10 @@ async function resolveFromJwt(token: string): Promise<{ ok: true; ctx: CustomerC
     return { ok: false, status, error: `jwt_${result.reason}` };
   }
 
-  const { sub: email, name, account_name, role, arr } = result.claims;
+  const { sub: email, name, account_name, role, arr, locale } = result.claims;
   const ctx = await upsertAccountAndUser(ws.id, email, name ?? null, account_name, role ?? null);
   await applyTokenArr(ws.id, ctx.account, arr);
-  return { ok: true, ctx: { workspace: ws, user: ctx.user, auth: "jwt" } };
+  return { ok: true, ctx: { workspace: ws, user: await keepLocale(ctx.user, locale), auth: "jwt" } };
 }
 
 async function upsertAccountAndUser(

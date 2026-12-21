@@ -3,6 +3,8 @@
 import { useId } from "react";
 import { useFormState, useFormStatus } from "react-dom";
 import { followPublic, type FollowState } from "./actions";
+import type { Locale } from "@/lib/i18n/locales";
+import { publicStrings } from "@/lib/i18n/public";
 
 function Submit({ label }: { label: string }) {
   const { pending } = useFormStatus();
@@ -11,7 +13,8 @@ function Submit({ label }: { label: string }) {
 
 // An email box that follows one initiative (or every update, with no
 // initiative). Works before hydration too: the form posts to the server action.
-export function FollowForm({ slug, initiativeId, label, cta }: {
+export function FollowForm({ slug, initiativeId, label, cta, locale }: {
+  locale: Locale;
   slug: string;
   initiativeId: string | null;
   label: string;
@@ -22,6 +25,7 @@ export function FollowForm({ slug, initiativeId, label, cta }: {
   return (
     <form action={action} className="col gap-2">
       <input type="hidden" name="slug" value={slug} />
+      <input type="hidden" name="locale" value={locale} />
       {initiativeId && <input type="hidden" name="initiative" value={initiativeId} />}
       <label className="field-label" htmlFor={id}>{label}</label>
       <div className="row gap-2">
@@ -32,7 +36,7 @@ export function FollowForm({ slug, initiativeId, label, cta }: {
           required
           maxLength={254}
           autoComplete="email"
-          placeholder="you@company.com"
+          placeholder={publicStrings(locale).emailPlaceholder}
           className="input"
           style={{ minWidth: 0 }}
           aria-describedby={`${id}-status`}

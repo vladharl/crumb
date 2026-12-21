@@ -127,8 +127,8 @@ export async function loadItemsByIds(workspaceId: string, ids: string[]): Promis
 }
 
 // The language this request's customer reads their emails in.
-export const langOf = (r: Pick<ItemRow, "submitterLocale" | "browserLocale" | "detectedLang">) =>
-  pickCustomerLang(r.submitterLocale, r.browserLocale, r.detectedLang);
+export const langOf = (r: Pick<ItemRow, "submitterLocale" | "browserLocale" | "detectedLang">, workspaceDefault?: string | null) =>
+  pickCustomerLang(r.submitterLocale, r.browserLocale, r.detectedLang, workspaceDefault);
 
 // The same plan the thread renders its "will be emailed" copy from.
 function notifyPlanFor(row: ItemRow) {
@@ -175,7 +175,7 @@ export async function emailStatus(
       accent: workspace.accent,
       inboundReplyAddress: inboundReplyAddressFor(row.shortId, workspace.signingSecret),
       unsubscribeUrl: m.origin ? `${m.origin}/api/v1/unsubscribe?u=${row.submitterId}&t=${row.submitterUnsubToken}&scope=status` : null,
-      lang: langOf(row),
+      lang: langOf(row, workspace.locale),
     });
     // Loop ledger: a status notification for a terminal status is the loop
     // actually closing — the customer heard the outcome (see Insights).
@@ -516,13 +516,13 @@ export async function createItemReply(
         itemShortId: input.itemShortId,
         itemTitle: row.title,
         replyBody: body,
-        statusLabel: customerStatusLabel(opts.shownStatus ?? row.status, langOf(row)),
+        statusLabel: customerStatusLabel(opts.shownStatus ?? row.status, langOf(row, workspace.locale)),
         productUrl: workspace.productUrl,
         viewUrl: origin ? origin + hostedThreadPath(input.itemShortId, workspace.signingSecret) : null,
         accent: workspace.accent,
         inboundReplyAddress: inboundReplyAddressFor(input.itemShortId, workspace.signingSecret),
         unsubscribeUrl: origin ? `${origin}/api/v1/unsubscribe?u=${row.submitterId}&t=${row.submitterUnsubToken}&scope=replies` : null,
-        lang: langOf(row),
+        lang: langOf(row, workspace.locale),
       });
       if (emailed) {
         await db.insert(customerNotifications).values({

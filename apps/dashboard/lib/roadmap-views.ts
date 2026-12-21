@@ -35,7 +35,7 @@ export async function viewByToken(token: string) {
     .select({
       id: roadmapViews.id, name: roadmapViews.name, accountId: roadmapViews.accountId,
       includeUnpublished: roadmapViews.includeUnpublished, revokedAt: roadmapViews.revokedAt,
-      ws: { id: workspaces.id, slug: workspaces.slug, name: workspaces.name, accent: workspaces.accent, planId: workspaces.planId, subscriptionStatus: workspaces.subscriptionStatus, portal: workspaces.portal },
+      ws: { id: workspaces.id, slug: workspaces.slug, name: workspaces.name, accent: workspaces.accent, planId: workspaces.planId, subscriptionStatus: workspaces.subscriptionStatus, portal: workspaces.portal, locale: workspaces.locale },
     })
     .from(roadmapViews)
     .innerJoin(workspaces, eq(workspaces.id, roadmapViews.workspaceId))

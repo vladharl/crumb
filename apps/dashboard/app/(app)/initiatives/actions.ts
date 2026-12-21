@@ -11,14 +11,13 @@ import { suggestInitiative, clusterConfigured, CLUSTER_MODEL } from "@/lib/ai/cl
 import { autoClusterItem } from "@/lib/ai/auto-cluster";
 import { aiCap, consumeAi } from "@/lib/usage";
 import { runAiScoped } from "@/lib/ai/scope";
-import { notifyRoadmapFollowers } from "@/lib/roadmap-notify";
+import { notifyRoadmapFollowers, type RoadmapLane } from "@/lib/roadmap-notify";
 import { announcementAudience, draftChangelogForInitiative, type Announce } from "@/lib/changelog";
 import { emitEvent } from "@/lib/webhooks";
 import { log } from "@/lib/log";
 import { cleanConfidence, cleanQuarter } from "@/lib/roadmap-timeline";
 
 const ROADMAP_COLUMNS = new Set(["now", "next", "later"]);
-const ROADMAP_COLUMN_LABEL: Record<string, string> = { now: "Now", next: "Next", later: "Later" };
 
 // updateInitiative's fields as initiative.updated names them in `changes`. The
 // other edits name theirs inline: reorderInitiatives "roadmap_column" and
@@ -396,7 +395,7 @@ export async function reorderInitiatives(
       // A shipped initiative shows in Shipped, so a column change is no news.
       // This emails its widget and public-page followers, each address once.
       if (p && p.isPublic && p.status !== "shipped" && p.roadmapColumn !== column) {
-        void notifyRoadmapFollowers(workspace, id, p.name, `moved to ${ROADMAP_COLUMN_LABEL[column]}`, origin);
+        void notifyRoadmapFollowers(workspace, id, p.name, column as RoadmapLane, origin);
       }
     }
   }

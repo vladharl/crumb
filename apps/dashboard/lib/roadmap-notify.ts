@@ -7,6 +7,10 @@ import { notifyPublicFollowers } from "./public-follows";
 import { customerNotifyPlan, type NotifyPlan } from "./notify/customer-plan";
 import { WIDGET_SOURCE } from "./feedback/source";
 import { log } from "./log";
+import { cleanLocale } from "./i18n/locales";
+import { publicStrings } from "./i18n/public";
+
+export type RoadmapLane = "now" | "next" | "later";
 
 // May this customer get roadmap email (an initiative they follow or asked for
 // moved or shipped)? The shared customer rule (lib/notify/customer-plan), with
@@ -33,13 +37,15 @@ export function roadmapEmailPlan(
 // nobody hears about one move twice. Best-effort, fire-and-forget — never
 // blocks the vendor's edit.
 export async function notifyRoadmapFollowers(
-  workspace: Pick<Workspace, "id" | "slug" | "name" | "productUrl" | "accent">,
+  workspace: Pick<Workspace, "id" | "slug" | "name" | "productUrl" | "accent" | "locale">,
   initiativeId: string,
   initiativeName: string,
-  change: string,
+  lane: RoadmapLane,
   origin: string | null,
 ): Promise<void> {
   const told = new Set<string>();
+  // English for chat cards (Slack, Teams); each email in its reader's language.
+  const change = publicStrings("en").movedTo(publicStrings("en").lanes[lane]);
   try {
     const followers = await db
       .select({
@@ -49,6 +55,7 @@ export async function notifyRoadmapFollowers(
         notifyRoadmap: accountUsers.notifyRoadmap,
         unsubscribedAll: accountUsers.unsubscribedAll,
         unsubToken: accountUsers.unsubToken,
+        locale: accountUsers.locale,
       })
       .from(roadmapFollows)
       .innerJoin(accountUsers, eq(accountUsers.id, roadmapFollows.accountUserId))
@@ -56,15 +63,20 @@ export async function notifyRoadmapFollowers(
     // Honor each follower's prefs (muted, roadmap updates off, no real address).
     const recipients = followers.filter(f => roadmapEmailPlan(f).willEmail);
     for (const f of recipients) told.add(f.email.trim().toLowerCase());
-    await Promise.all(recipients.map(f => sendRoadmapUpdateNotification({
+    await Promise.all(recipients.map(f => {
+      const locale = cleanLocale(f.locale) ?? cleanLocale(workspace.locale) ?? "en";
+      const t = publicStrings(locale);
+      return sendRoadmapUpdateNotification({
+      locale,
       to: f.email,
       workspaceName: workspace.name,
       initiativeName,
-      change,
+      change: t.movedTo(t.lanes[lane]),
       productUrl: workspace.productUrl,
       accent: workspace.accent,
       unsubscribeUrl: origin ? `${origin}/api/v1/unsubscribe?u=${f.id}&t=${f.unsubToken}&scope=roadmap` : null,
-    })));
+      });
+    }));
 
     // Customer-side chat: one card per distinct account that has a follower.
     const accountIds = Array.from(new Set(recipients.map(f => f.accountId)));
@@ -87,6 +99,7 @@ export async function notifyRoadmapFollowers(
     kind: "roadmap_move",
     title: initiativeName,
     summary: change,
+    lane,
     url: origin ? `${origin}/${workspace.slug}/roadmap` : null,
     skip: told,
   });

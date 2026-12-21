@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { followFromUnsubscribeLink, unsubscribePublicFollows } from "@/lib/public-follows";
 import { followPage, invalidLink } from "../follow-page";
+import { cleanLocale } from "@/lib/i18n/locales";
+import { publicStrings } from "@/lib/i18n/public";
+import { requestLocaleFrom } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -15,12 +18,15 @@ const target = (req: Request) => {
 // message, so a GET that wrote would silently unsubscribe people.
 export async function GET(req: Request) {
   const f = await target(req);
-  if (!f) return invalidLink();
+  const locale = cleanLocale(f?.locale) ?? requestLocaleFrom(req, f?.ws.locale ?? null);
+  if (!f) return invalidLink(locale);
+  const t = publicStrings(locale);
   return followPage({
+    locale,
     ws: f.ws,
-    title: `Stop emails from ${f.ws.name}?`,
-    text: `You’ll stop getting roadmap and changelog updates from ${f.ws.name}.`,
-    button: "Unsubscribe",
+    title: t.stopTitle(f.ws.name),
+    text: t.stopText(f.ws.name),
+    button: t.unsubscribeButton,
   });
 }
 
@@ -29,14 +35,17 @@ export async function GET(req: Request) {
 // advertises), which gets no page.
 export async function POST(req: Request) {
   const f = await target(req);
-  if (!f) return invalidLink();
+  const locale = cleanLocale(f?.locale) ?? requestLocaleFrom(req, f?.ws.locale ?? null);
+  if (!f) return invalidLink(locale);
   await unsubscribePublicFollows(f);
+  const t = publicStrings(locale);
   const form = await req.formData().catch(() => null);
   if (form?.get("List-Unsubscribe") === "One-Click") return new NextResponse(null, { status: 200 });
   return followPage({
+    locale,
     ws: f.ws,
-    title: "You’re unsubscribed",
-    text: `${f.ws.name} won’t email you updates anymore. You can follow again from its public pages.`,
-    link: f.ws.pagesOn ? { href: `/${f.ws.slug}/roadmap`, label: "Back to the roadmap" } : undefined,
+    title: t.unsubscribedTitle,
+    text: t.unsubscribedText(f.ws.name),
+    link: f.ws.pagesOn ? { href: `/${f.ws.slug}/roadmap`, label: t.backToRoadmap } : undefined,
   });
 }

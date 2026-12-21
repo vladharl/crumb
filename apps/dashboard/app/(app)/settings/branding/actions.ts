@@ -1,6 +1,7 @@
 "use server";
 
 import { eq } from "drizzle-orm";
+import { cleanLocale } from "@/lib/i18n/locales";
 import { db, workspaces } from "@crumb/db";
 import { revalidatePath } from "next/cache";
 import { requireSession } from "@/lib/auth";
@@ -230,5 +231,16 @@ export async function setAccountDigest(cadence: string | null, newsOnly: boolean
   if (cadence !== null && cadence !== "weekly" && cadence !== "monthly") return { ok: false, error: "Pick weekly or monthly." };
   await db.update(workspaces).set({ accountDigest: cadence, accountDigestNewsOnly: newsOnly === true }).where(eq(workspaces.id, workspace.id));
   revalidatePath("/settings");
+  return { ok: true };
+}
+
+// ─── customer language (lib/i18n) ────────────────────────────
+export async function setCustomerLanguage(value: string): Promise<SaveResult> {
+  const { workspace, user } = await requireSession();
+  if (user.role !== "admin") return { ok: false, error: "Only admins can change the customer language." };
+  const locale = cleanLocale(value);
+  if (!locale) return { ok: false, error: "Pick a language from the list." };
+  await db.update(workspaces).set({ locale }).where(eq(workspaces.id, workspace.id));
+  revalidatePath("/settings/branding");
   return { ok: true };
 }

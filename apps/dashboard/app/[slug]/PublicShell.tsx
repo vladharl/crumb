@@ -7,6 +7,9 @@ import { publicWorkspace } from "@/lib/public-follows";
 import { formatDate } from "@/lib/timefmt";
 import { poweredByUrl, showPoweredBy } from "@/lib/growth";
 import { readPortal } from "@/lib/portal/config";
+import type { Locale } from "@/lib/i18n/locales";
+import { publicDay, publicStrings } from "@/lib/i18n/public";
+import { LanguagePick } from "./LanguagePick";
 
 // The public roadmap and changelog (/<slug>/roadmap, /<slug>/changelog): the
 // vendor's pages for anyone with the link, no session and no dashboard chrome.
@@ -14,7 +17,6 @@ import { readPortal } from "@/lib/portal/config";
 
 type PublicWs = NonNullable<Awaited<ReturnType<typeof publicWorkspace>>>;
 type PageKey = "ideas" | "roadmap" | "changelog";
-const PAGE_LABEL: Record<PageKey, string> = { ideas: "Ideas", roadmap: "Roadmap", changelog: "Changelog" };
 
 // One query per request, shared by the page and its metadata.
 export const loadPublicWorkspace = cache(publicWorkspace);
@@ -36,8 +38,10 @@ export function publicMetadata(ws: PublicWs, page: PageKey, description: string)
 const HEX = /^#[0-9a-f]{6}$/i;
 const ACTIVE = { background: "var(--text)", color: "var(--cream)" };
 
-export function PublicShell({ ws, page, title, lede, width, children, actions, privateLink }: {
+export function PublicShell({ ws, locale, page, title, lede, width, children, actions, privateLink }: {
   ws: Pick<PublicWs, "slug" | "name" | "accent" | "planId" | "subscriptionStatus" | "portal">;
+  // The visitor's language (lib/i18n/server requestLocale).
+  locale: Locale;
   page: PageKey;
   title: string;
   lede?: string;
@@ -51,8 +55,9 @@ export function PublicShell({ ws, page, title, lede, width, children, actions, p
   // Ideas shows first when the portal is on: it's where visitors act.
   const pages: PageKey[] = readPortal(ws.portal).enabled ? ["ideas", "roadmap", "changelog"] : ["roadmap", "changelog"];
   const accent = HEX.test(ws.accent) ? ws.accent : null;
+  const t = publicStrings(locale);
   return (
-    <main style={{ minHeight: "100dvh", padding: "40px 16px 64px" }}>
+    <main lang={locale} style={{ minHeight: "100dvh", padding: "40px 16px 64px" }}>
       <div className="col gap-6" style={{ maxWidth: width, margin: "0 auto" }}>
         <header className="col gap-5">
           <div className="row gap-3" style={{ justifyContent: "space-between", flexWrap: "wrap" }}>
@@ -60,10 +65,10 @@ export function PublicShell({ ws, page, title, lede, width, children, actions, p
               {accent && <span aria-hidden style={{ color: accent }}>&#9679;</span>}
               {ws.name}
             </span>
-            {!privateLink && <nav aria-label={`${ws.name} updates`} className="seg">
+            {!privateLink && <nav aria-label={t.navLabel(ws.name)} className="seg">
               {pages.map(p => (
                 <Link key={p} href={`/${ws.slug}/${p}`} aria-current={p === page ? "page" : undefined} style={p === page ? ACTIVE : undefined}>
-                  {PAGE_LABEL[p]}
+                  {t.nav[p]}
                 </Link>
               ))}
             </nav>}
@@ -77,11 +82,12 @@ export function PublicShell({ ws, page, title, lede, width, children, actions, p
           </div>
         </header>
         {children}
-        {showPoweredBy(ws) && (
-          <footer className="text-xs muted" style={{ textAlign: "center", paddingTop: 24 }}>
-            <a href={poweredByUrl(ws.slug, page === "ideas" ? "roadmap" : page)} style={{ color: "inherit" }}>Powered by Crumb</a>
-          </footer>
-        )}
+        <footer className="row gap-3 text-xs muted" style={{ justifyContent: "center", alignItems: "center", flexWrap: "wrap", paddingTop: 24 }}>
+          <LanguagePick locale={locale} label={t.language} />
+          {showPoweredBy(ws) && (
+            <a href={poweredByUrl(ws.slug, page === "ideas" ? "roadmap" : page)} style={{ color: "inherit" }}>{t.poweredBy}</a>
+          )}
+        </footer>
       </div>
       {/* The Follow disclosure's summary reads as a button, without the marker. */}
       <style dangerouslySetInnerHTML={{ __html: `
@@ -93,4 +99,4 @@ export function PublicShell({ ws, page, title, lede, width, children, actions, p
   );
 }
 
-export const dayLabel = (d: Date | string) => formatDate(d, { utc: true });
+export const dayLabel = (d: Date | string, locale: Locale = "en") => (locale === "en" ? formatDate(d, { utc: true }) : publicDay(locale, d));
