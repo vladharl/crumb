@@ -1,6 +1,7 @@
 import "server-only";
 import { cleanLocale } from "./i18n/locales";
 import { publicStrings } from "./i18n/public";
+import { publicPageUrl } from "@/lib/custom-domain-edge";
 import { createHash, randomBytes } from "node:crypto";
 import { and, eq, isNotNull, isNull, lt, or, type SQL } from "drizzle-orm";
 import { db, initiatives, publicFollows, workspaces } from "@crumb/db";
@@ -35,6 +36,7 @@ export async function publicWorkspace(slug: string) {
       id: workspaces.id, slug: workspaces.slug, name: workspaces.name, accent: workspaces.accent,
       planId: workspaces.planId, subscriptionStatus: workspaces.subscriptionStatus,
       portal: workspaces.portal, locale: workspaces.locale,
+      customDomain: workspaces.customDomain, customDomainStatus: workspaces.customDomainStatus,
     })
     .from(workspaces)
     .where(and(eq(workspaces.slug, slug), eq(workspaces.publicPagesEnabled, true)))
@@ -57,8 +59,10 @@ const hashToken = (token: string) => createHash("sha256").update(token).digest("
 // ponytail: rotating the signing secret retires these links too (the next email
 // carries a fresh one). Give follows their own secret if that ever bites.
 const unsubPayload = (followId: string) => `public-unsub:${followId}`;
+const unsubscribeQuery = (followId: string, secret: string) =>
+  `/unsubscribe?f=${followId}&s=${signReplyToken(unsubPayload(followId), secret)}`;
 export const publicUnsubscribePath = (slug: string, followId: string, secret: string) =>
-  `/${slug}/unsubscribe?f=${followId}&s=${signReplyToken(unsubPayload(followId), secret)}`;
+  `/${slug}${unsubscribeQuery(followId, secret)}`;
 
 // A Follow or "Email me updates" submission (app/[slug]/actions). Silent on
 // purpose: a fresh follow, one already confirmed, a rate limit, pages turned
@@ -130,7 +134,7 @@ export async function requestPublicFollow(input: {
       workspaceName: ws.name,
       accent: ws.accent,
       initiativeName,
-      link: `${input.origin}/${ws.slug}/confirm?t=${token}`,
+      link: publicPageUrl(ws, input.origin ?? "", `/confirm?t=${token}`),
       ttlDays: CONFIRM_TTL_DAYS,
       locale,
     });
@@ -256,6 +260,8 @@ export async function notifyPublicFollowers(input: {
         accent: workspaces.accent,
         slug: workspaces.slug,
         secret: workspaces.signingSecret,
+        customDomain: workspaces.customDomain,
+        customDomainStatus: workspaces.customDomainStatus,
       })
       .from(publicFollows)
       .innerJoin(workspaces, eq(workspaces.id, publicFollows.workspaceId))
@@ -288,9 +294,9 @@ export async function notifyPublicFollowers(input: {
         kind: input.kind,
         title: input.title,
         summary: input.lane ? t.movedTo(t.lanes[input.lane]) : input.summary,
-        url: input.url ?? `${origin}/${r.slug}/${page}`,
+        url: publicPageUrl(r, origin, `/${page}`),
         scope: r.initiativeId ? "initiative" : "all",
-        unsubscribeUrl: `${origin}${publicUnsubscribePath(r.slug, r.id, r.secret)}`,
+        unsubscribeUrl: publicPageUrl(r, origin, unsubscribeQuery(r.id, r.secret)),
       }).catch((err: unknown) => {
         log.error("public follower email failed", { scope: "crumb/public-follows", err });
         return false;

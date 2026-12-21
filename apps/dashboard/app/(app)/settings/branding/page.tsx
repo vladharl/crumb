@@ -7,6 +7,9 @@ import { PublicPagesCard } from "./PublicPagesCard";
 import { RoadmapLinksCard } from "./RoadmapLinksCard";
 import { LanguageCard } from "./LanguageCard";
 import { cleanLocale } from "@/lib/i18n/locales";
+import { DomainCard } from "./DomainCard";
+import { checkDomain, recordsFor, type DomainCheck } from "@/lib/custom-domain";
+import { readPortal } from "@/lib/portal/config";
 import { asc, eq } from "drizzle-orm";
 import { db, accounts } from "@crumb/db";
 import { listViews } from "@/lib/roadmap-views";
@@ -18,7 +21,14 @@ export const metadata = { title: "Widget look and feel · Settings" };
 export default async function BrandingPage() {
   const { workspace: ws, user } = await getActiveSession();
   const origin = originFromHeaders(headers()) ?? "";
-  const pages = `${origin}/${ws.slug}`;
+  const pages = ws.customDomain && ws.customDomainStatus === "active" ? `https://${ws.customDomain}` : `${origin}/${ws.slug}`;
+  // A domain still waiting for DNS is checked again on each visit (at most
+  // once a minute), so the card catches up without a button press.
+  let check: DomainCheck | null = null;
+  if (ws.customDomain && ws.customDomainStatus !== "active" && user.role === "admin"
+      && (!ws.customDomainCheckedAt || Date.now() - ws.customDomainCheckedAt.getTime() > 60_000)) {
+    check = await checkDomain(ws);
+  }
   const [links, accountRows] = await Promise.all([
     user.role === "admin" ? listViews(ws.id) : Promise.resolve([]),
     user.role === "admin"
@@ -46,6 +56,15 @@ export default async function BrandingPage() {
         addressTaken={RESERVED_SLUGS.has(ws.slug)}
         roadmapUrl={`${pages}/roadmap`}
         changelogUrl={`${pages}/changelog`}
+      />
+      <DomainCard
+        isAdmin={user.role === "admin"}
+        domain={ws.customDomain}
+        status={check?.status ?? (ws.customDomainStatus === "active" ? "active" : ws.customDomain ? "pending" : null)}
+        records={ws.customDomain && ws.customDomainToken ? recordsFor(ws.customDomain, ws.customDomainToken, check) : []}
+        error={check ? check.error : ws.customDomainError}
+        checkedAt={check ? "just now" : ws.customDomainCheckedAt ? formatDate(ws.customDomainCheckedAt) : null}
+        pagesOn={ws.publicPagesEnabled || readPortal(ws.portal).enabled}
       />
       <RoadmapLinksCard
         isAdmin={user.role === "admin"}

@@ -239,6 +239,19 @@ export const workspaces = pgTable("workspaces", {
   // Admin opt-in for the public /<slug>/roadmap and /<slug>/changelog pages.
   // Off by default: nothing is served publicly until an admin turns it on.
   publicPagesEnabled: boolean("public_pages_enabled").notNull().default(false),
+  // A customer's own hostname for the public pages (feedback.acme.com), so
+  // /ideas, /roadmap and /changelog are served there without /<slug>.
+  // Lower case, unique. status: pending until the TXT record at
+  // _crumb.<domain> holds "crumb-verify=<token>" (and, on Cloud with
+  // Cloudflare for SaaS set up, the Cloudflare hostname and its TLS are
+  // active); then active. Only an active domain is routed
+  // (apps/dashboard/middleware.ts, lib/custom-domain.ts).
+  customDomain:          varchar("custom_domain", { length: 253 }).unique(),
+  customDomainStatus:    varchar("custom_domain_status", { length: 16 }),
+  customDomainToken:     varchar("custom_domain_token", { length: 64 }),
+  customDomainCfId:      varchar("custom_domain_cf_id", { length: 64 }),
+  customDomainError:     text("custom_domain_error"),
+  customDomainCheckedAt: timestamp("custom_domain_checked_at", { withTimezone: true }),
 
   // ── Stripe (Cloud only; self-host leaves these NULL) ─────────
   // The Stripe webhook handler keeps these in sync from Stripe's

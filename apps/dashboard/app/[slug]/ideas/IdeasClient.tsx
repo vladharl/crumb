@@ -106,7 +106,7 @@ export function VoteButton({ slug, itemId, votes, voted, signedIn, locale }: {
 }
 
 // Email sign-in, in a disclosure the vote buttons open.
-export function SignIn({ slug, next, expired, github, locale }: { slug: string; next: string; expired: boolean; github?: boolean; locale: Locale }) {
+export function SignIn({ slug, base, next, expired, github, locale }: { slug: string; base: string; next: string; expired: boolean; github?: boolean; locale: Locale }) {
   const t = publicStrings(locale);
   const [state, action] = useFormState<FormResult, FormData>(requestSignIn, expired ? { ok: false, message: t.linkExpired } : null);
   const id = useId();
@@ -124,7 +124,7 @@ export function SignIn({ slug, next, expired, github, locale }: { slug: string; 
         </div>
         <Status id={`${id}-s`} state={state} />
         {github && (
-          <a className="btn" href={`/${slug}/ideas/auth/github?next=${encodeURIComponent(next)}`} style={{ alignSelf: "flex-start", textDecoration: "none", gap: 8 }}>
+          <a className="btn" href={`${base}/ideas/auth/github?next=${encodeURIComponent(next)}`} style={{ alignSelf: "flex-start", textDecoration: "none", gap: 8 }}>
             <svg aria-hidden width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
             {t.signInGithub}
           </a>
@@ -148,9 +148,10 @@ export function SignedInAs({ slug, name, locale }: { slug: string; name: string;
 // "Post an idea": a disclosure with the form. While the title is typed, ideas
 // that look the same show above the button, so people vote before posting a
 // duplicate.
-export function PostIdea({ slug, boards, posts, held, locale }: {
+export function PostIdea({ slug, base, boards, posts, held, locale }: {
   locale: Locale;
   slug: string;
+  base: string;
   boards: Array<{ id: string; name: string }>;
   posts: Array<{ shortId: string; title: string; body: string; votes: number }>;
   held: boolean;
@@ -186,7 +187,7 @@ export function PostIdea({ slug, boards, posts, held, locale }: {
           <div className="col gap-2" aria-live="polite">
             <p className="eyebrow" style={{ margin: 0 }}>{t.alreadyPosted}</p>
             {matches.map(m => (
-              <Link key={m.shortId} href={`/${slug}/ideas/${m.shortId}`} className="portal-match">
+              <Link key={m.shortId} href={`${base}/ideas/${m.shortId}`} className="portal-match">
                 <span className="portal-match-votes">{m.votes}</span>
                 <span>{m.title}</span>
               </Link>

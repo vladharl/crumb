@@ -5,6 +5,7 @@ import { getPost, portalBoards, portalWorkspace, postComments } from "@/lib/port
 import { PublicShell, dayLabel, publicMetadata } from "../../PublicShell";
 import { CommentForm, SignIn, SignedInAs, VoteButton } from "../IdeasClient";
 import { PostStatus } from "../PostStatus";
+import { publicContext } from "@/lib/public-base";
 import { viewer } from "../session";
 import { PORTAL_CSS } from "../styles";
 import { requestLocale } from "@/lib/i18n/server";
@@ -24,6 +25,7 @@ export default async function IdeaPage({ params, searchParams }: {
 }) {
   const ws = await portalWorkspace(params.slug);
   if (!ws) notFound();
+  const { base, onDomain } = publicContext(ws.slug);
   const me = await viewer(ws);
   const locale = requestLocale(ws.locale);
   const t = publicStrings(locale);
@@ -34,7 +36,7 @@ export default async function IdeaPage({ params, searchParams }: {
 
   return (
     <PublicShell ws={ws} locale={locale} page="ideas" title={post.title} width={720}>
-      <Link href={`/${ws.slug}/ideas`} className="text-sm muted" style={{ marginTop: -16 }}>{t.allIdeas}</Link>
+      <Link href={`${base}/ideas`} className="text-sm muted" style={{ marginTop: -16 }}>{t.allIdeas}</Link>
       <div className="portal-row" style={{ borderTop: 0, paddingTop: 0 }}>
         <VoteButton locale={locale} slug={ws.slug} itemId={post.id} votes={post.votes} voted={post.voted} signedIn={!!me} />
         <div className="col gap-3" style={{ minWidth: 0, overflowWrap: "anywhere" }}>
@@ -71,7 +73,7 @@ export default async function IdeaPage({ params, searchParams }: {
             <SignedInAs locale={locale} slug={ws.slug} name={me.name} />
           </>
         ) : (
-          <SignIn locale={locale} slug={ws.slug} next={`/${ws.slug}/ideas/${post.shortId}`} expired={searchParams.signin === "expired"} github={!!process.env.GITHUB_APP_CLIENT_ID?.trim()} />
+          <SignIn locale={locale} slug={ws.slug} next={`${base}/ideas/${post.shortId}`} expired={searchParams.signin === "expired"} github={!onDomain && !!process.env.GITHUB_APP_CLIENT_ID?.trim()} base={base} />
         )}
       </section>
       <style dangerouslySetInnerHTML={{ __html: PORTAL_CSS }} />

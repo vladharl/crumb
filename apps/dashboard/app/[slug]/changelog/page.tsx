@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { publicBase } from "@/lib/public-base";
 import { notFound } from "next/navigation";
 import { listPublicChangelog } from "@/lib/changelog";
 import { FollowForm } from "../FollowForm";
@@ -20,8 +21,8 @@ export async function generateMetadata({ params }: { params: { slug: string } })
     alternates: {
       ...meta.alternates,
       types: {
-        "application/rss+xml": [{ url: `/${ws.slug}/changelog/rss.xml`, title: `${ws.name} changelog` }],
-        "application/atom+xml": [{ url: `/${ws.slug}/changelog/atom.xml`, title: `${ws.name} changelog` }],
+        "application/rss+xml": [{ url: `${publicBase(ws.slug)}/changelog/rss.xml`, title: `${ws.name} changelog` }],
+        "application/atom+xml": [{ url: `${publicBase(ws.slug)}/changelog/atom.xml`, title: `${ws.name} changelog` }],
       },
     },
   };
@@ -43,7 +44,7 @@ export default async function PublicChangelogPage({ params }: { params: { slug: 
         </div>
         <FollowForm slug={ws.slug} initiativeId={null} label={t.yourEmail} cta={t.emailMeUpdates} locale={locale} />
         <p className="text-xs muted" style={{ margin: 0 }}>
-          {t.feedReader} <a href={`/${ws.slug}/changelog/rss.xml`} style={{ color: "var(--text)", textDecoration: "underline" }}>RSS</a>
+          {t.feedReader} <a href={`${publicBase(ws.slug)}/changelog/rss.xml`} style={{ color: "var(--text)", textDecoration: "underline" }}>RSS</a>
         </p>
       </section>
 

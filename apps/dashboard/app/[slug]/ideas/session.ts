@@ -1,5 +1,6 @@
 import "server-only";
 import { cookies } from "next/headers";
+import { publicBase } from "@/lib/public-base";
 import { PORTAL_COOKIE, SESSION_DAYS, portalUser, readSessionValue, sessionValue, type PortalUser, type PortalWs } from "@/lib/portal/server";
 
 // One cookie per workspace, so signing in to one vendor's portal says nothing
@@ -14,10 +15,10 @@ export async function viewer(ws: PortalWs): Promise<PortalUser | null> {
 export function setSession(ws: PortalWs, accountUserId: string) {
   cookies().set(cookieName(ws.slug), sessionValue(ws, accountUserId), {
     httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax",
-    path: `/${ws.slug}`, maxAge: SESSION_DAYS * 86400,
+    path: publicBase(ws.slug) || "/", maxAge: SESSION_DAYS * 86400,
   });
 }
 
 export function clearSession(ws: PortalWs) {
-  cookies().delete({ name: cookieName(ws.slug), path: `/${ws.slug}` });
+  cookies().delete({ name: cookieName(ws.slug), path: publicBase(ws.slug) || "/" });
 }
