@@ -1,5 +1,4 @@
 import "server-only";
-import { publicStrings } from "@/lib/i18n/public";
 import { pushTicketStatus } from "@/lib/ticket-sync";
 import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import {
@@ -511,7 +510,7 @@ export async function createItemReply(
   if (!input.internal && opts.customerEmail !== false && shouldSend(notifyPlanFor(row).replies)) {
     try {
       emailed = await sendReplyNotification({
-          to: row.submitterEmail,
+        to: row.submitterEmail,
         workspaceName: workspace.name,
         vendorName: user.name,
         itemShortId: input.itemShortId,
