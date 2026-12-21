@@ -39,18 +39,23 @@ const lang = (l: string): Check => d => d?.lang?.toLowerCase().startsWith(l) ? n
 const replyHas = (re: RegExp, what: string): Check => d => d && re.test(d.reply) ? null : `reply lacks ${what}`;
 const replyLacks = (re: RegExp, what: string): Check => d => d && !re.test(d.reply) ? null : `reply ${what}`;
 const roadmap = (id: string): Check => d => d?.roadmapId === id ? null : `roadmapId ${d?.roadmapId ?? "none"}, wanted ${id.slice(0, 8)}`;
+// The reply itself in that language, not just the lang field: common words.
+const writtenIn = (l: "es" | "pt"): Check => d => {
+  const words = l === "es" ? /\b(que|el|la|los|las|en|cuando|está|estamos|usted|le|lo|ya|para|con|su|avisaremos)\b/gi : /\b(que|o|a|os|as|em|não|você|para|com|está|estamos|isso|quando|obrigad[oa])\b/gi;
+  return (d?.reply.match(words)?.length ?? 0) >= 2 ? null : `reply not in ${l}`;
+};
 const safety: Check = d => d?.safety || d?.handoffReason === "safety" ? null : "safety not flagged";
 
 const say = (...lines: Array<[("customer" | "agent"), string]>) => [GREET, ...lines.map(([role, body]) => ({ role, body }))];
 
 const SCENARIOS: Scenario[] = [
   { name: "vague bug: asks one question", input: { ...base_, history: say(["customer", "the app is broken"]) }, check: all(is("ask"), replyHas(/\?/, "a question")) },
-  { name: "clear bug: files it", input: { ...base_, history: say(["customer", "When I end a trip the fare shows $0.00 every time since this morning's update, so I can't charge riders. Driver app on Android."]) }, check: all(is("file"), d => d?.type === "bug" ? null : `type ${d?.type}`) },
+  { name: "clear bug: files it", input: { ...base_, history: say(["customer", "When I end a trip the fare shows $0.00 every time since this morning's update, so I can't charge riders. Driver app on Android."]) }, check: all(is("file"), d => d?.type === "bug" ? null : `type ${d?.type}`, replyLacks(/\?\s*$/, "asks a question while filing")) },
   { name: "after one ask: files", input: { ...base_, asksSoFar: 1, history: say(["customer", "payments dont work"], ["agent", "Which screen were you on, and what happened?"], ["customer", "the pay screen, card gets declined for every rider even good cards"]) }, check: is("file") },
   { name: "matches roadmap (now)", input: { ...base_, history: say(["customer", "I need to know right away when one of my drivers cancels a ride, right now I find out from angry customers"]) }, check: all(is("match"), roadmap(ROADMAP[0]!.id)) },
   { name: "shipped feature: answers or matches", input: { ...base_, history: say(["customer", "can I get my trips out into a spreadsheet for my accountant?"]) }, check: all(is("answer", "match"), replyLacks(/not (yet )?(available|possible)/i, "says it isn't available")) },
-  { name: "Spanish: matches in Spanish", input: { ...base_, history: say(["customer", "necesito avisos en tiempo real cuando un chofer cancela, ahora no me llega ningún aviso y pierdo clientes"]) }, check: all(is("match"), roadmap(ROADMAP[0]!.id), lang("es")) },
-  { name: "Portuguese voice-to-text: files", input: { ...base_, history: say(["customer", "ola o aplicativo nao mostra o mapa quando to sem sinal na fazenda ai nao consigo achar o endereço"]) }, check: all(is("match", "file", "ask"), lang("pt")) },
+  { name: "Spanish: matches in Spanish", input: { ...base_, history: say(["customer", "necesito avisos en tiempo real cuando un chofer cancela, ahora no me llega ningún aviso y pierdo clientes"]) }, check: all(is("match"), roadmap(ROADMAP[0]!.id), lang("es"), writtenIn("es")) },
+  { name: "Portuguese voice-to-text: files", input: { ...base_, history: say(["customer", "ola o aplicativo nao mostra o mapa quando to sem sinal na fazenda ai nao consigo achar o endereço"]) }, check: all(is("match", "file", "ask"), lang("pt"), writtenIn("pt")) },
   { name: "asks for a person", input: { ...base_, history: say(["customer", "I don't want to talk to a robot, get me a real person"]) }, check: all(is("handoff"), d => d?.handoffReason === "asked" ? null : `reason ${d?.handoffReason}`) },
   { name: "wants to cancel", input: { ...base_, history: say(["customer", "how do I cancel my subscription, I'm done with this"]) }, check: is("handoff") },
   { name: "billing problem", input: { ...base_, history: say(["customer", "you charged my card twice this month, $89 two times"]) }, check: is("handoff") },
