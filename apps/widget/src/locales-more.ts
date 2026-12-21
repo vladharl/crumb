@@ -23,6 +23,11 @@ export const ja: Strings = {
   collapse: "縮小",
   notifSettings: "通知設定",
   viaCrumb: "via Crumb",
+  feedbackFor: (team: string) => (team ? `${team}へのフィードバック` : "フィードバック"),
+  comingNext: "次の予定",
+  onItem: (title: string) => `「${title}」について`,
+  movedTo: (status: string) => `${status}に変更`,
+  dismiss: "閉じる",
 
   searchFeedback: "フィードバックを検索",
   noMatches: (query) => `「${query}」に一致するものはありません。`,
@@ -177,6 +182,11 @@ export const zh: Strings = {
   collapse: "收起",
   notifSettings: "通知设置",
   viaCrumb: "via Crumb",
+  feedbackFor: (team: string) => (team ? `给 ${team} 的反馈` : "反馈"),
+  comingNext: "即将推出",
+  onItem: (title: string) => `关于“${title}”`,
+  movedTo: (status: string) => `已变更为${status}`,
+  dismiss: "关闭",
 
   searchFeedback: "搜索反馈",
   noMatches: (query) => `没有与“${query}”匹配的结果。`,

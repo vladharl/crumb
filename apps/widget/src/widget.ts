@@ -362,6 +362,11 @@ const TYPES: ItemType[] = ["bug", "idea", "question"];
 // Statuses worth interrupting the customer for: their loop moved somewhere
 // meaningful (committed, in motion, or closed with an outcome). open/review/
 // deferred/duplicate are vendor bookkeeping — the launcher stays quiet.
+// Views that live in the left pane of the two-pane layout; the rest (a
+// thread, a new request, settings, the sent note) open on the right.
+type Side = "list" | "roadmap" | "news" | "admin";
+const SIDE_VIEWS = new Set<View["kind"]>(["list", "roadmap", "news", "admin"]);
+
 const NEWS_STATUSES = new Set<Status>(["planned", "progress", "shipped", "declined"]);
 
 // Statuses where the loop is already closed — the customer has nothing left to
@@ -515,6 +520,19 @@ export function readableAccent(color: string | null | undefined): string | null 
     return sum + w * (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
   }, 0);
   return 1.05 / (lum + 0.05) >= 4.5 ? `#${hex}` : null;
+}
+
+// Text on a launcher or badge color: white where it reads at 4.5:1, else ink
+// (#1C1B22). Anything that isn't a hex color gets white, as the pill had.
+export function inkOn(color: string): string {
+  const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(color.trim());
+  if (!m) return "#FFFFFF";
+  const hex = m[1]!.length === 3 ? m[1]!.replace(/./g, "$&$&") : m[1]!;
+  const lum = [0.2126, 0.7152, 0.0722].reduce((sum, w, i) => {
+    const v = parseInt(hex.slice(i * 2, i * 2 + 2), 16) / 255;
+    return sum + w * (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  }, 0);
+  return 1.05 / (lum + 0.05) >= 4.5 ? "#FFFFFF" : "#1C1B22";
 }
 
 // A control's identity across a re-render (render() rebuilds the panel's
@@ -676,33 +694,41 @@ function init(config: Config) {
   style.textContent = css;
   shadow.appendChild(style);
 
-  // launcher — the "edge whisper" tab: a slim flat tab docked to a viewport
-  // edge. Nearly invisible at rest; earns an ember dot (plus a hair of width)
-  // when there's loop news, and a small flag with the latest event slides out
-  // on hover/focus. It reveals immediately using branding cached from a prior
-  // visit (or the right-edge default on first-ever load), then refreshes in
-  // place when /me resolves — first paint never waits on the round-trip.
+  // launcher: a "Feedback" pill in a bottom corner, with a round count badge
+  // while there's loop news. It reveals immediately using branding cached from
+  // a prior visit (or the bottom-right default on first-ever load), then
+  // refreshes in place when /me resolves: first paint never waits on it.
   host.setAttribute("data-edge", "right"); // safe default before cache/me apply
   const launcher = document.createElement("button");
   launcher.className = "launcher";
   launcher.dataset.state = "rest";
-  // Name: "Feedback" plus the unread count (render() keeps it current). The
-  // flag's event text ("Maya replied") is its description.
+  // Name: "Feedback" plus the unread count (render() keeps it current).
   launcher.setAttribute("aria-label", launcherLabel(0));
   launcher.setAttribute("aria-expanded", "false");
   launcher.setAttribute("aria-controls", "crumb-panel");
-  launcher.setAttribute("aria-describedby", "crumb-flag");
   launcher.style.pointerEvents = "none";
   launcher.style.opacity = "0";
   launcher.innerHTML = `
     <span class="l-mark">${LOOP_LAUNCHER}</span>
     <span class="l-label">${t.feedback}</span>
-    <span class="l-dot" hidden></span>
-    <span class="l-flag" aria-hidden="true"><span class="l-flag-text" id="crumb-flag"></span><span class="l-flag-count"></span></span>`;
+    <span class="l-count" aria-hidden="true" hidden></span>`;
   shadow.appendChild(launcher);
-  const flagTextEl = launcher.querySelector(".l-flag-text") as HTMLSpanElement;
-  const flagCountEl = launcher.querySelector(".l-flag-count") as HTMLSpanElement;
-  const newsDotEl = launcher.querySelector(".l-dot") as HTMLSpanElement;
+  const countEl = launcher.querySelector(".l-count") as HTMLSpanElement;
+
+  // The reply note: pops above the pill once per piece of news (remembered
+  // per customer), until they open it, open the panel or dismiss it.
+  const peek = document.createElement("div");
+  peek.className = "peek";
+  peek.innerHTML = `
+    <button class="peek-open" data-peek="open"><span class="peek-who"></span><span class="peek-what"></span></button>
+    <button class="peek-x" data-peek="dismiss" aria-label="${t.dismiss}">${ICONS.x}</button>`;
+  peek.inert = true;
+  peek.setAttribute("aria-hidden", "true");
+  shadow.appendChild(peek);
+  const peekWho = peek.querySelector(".peek-who") as HTMLSpanElement;
+  const peekWhat = peek.querySelector(".peek-what") as HTMLSpanElement;
+  let peekShown = "";     // the news key shown on this page
+  let peekDismissed = ""; // the news key they closed or opened
 
   // One polite live region for everything worth hearing: sends, errors, loop
   // news. It sits outside the panel, so re-renders don't reset it and it can
@@ -731,7 +757,9 @@ function init(config: Config) {
   // panel read, so they move together.
   let cfgOffsetY = config.offsetY ?? 0;
   function applyOffsets() {
-    host.style.setProperty("--crumb-offset-y", `${cfgOffsetY}px`);
+    // The pill sits in a corner: the nudge raises it (and the panel and note
+    // with it) to clear the host's own buttons. Never below the corner.
+    host.style.setProperty("--crumb-lift", `${Math.max(0, Math.min(400, cfgOffsetY))}px`);
   }
 
   // Effective launcher visibility: a per-embed data-launcher override always
@@ -779,7 +807,15 @@ function init(config: Config) {
         panel.style.removeProperty("--c-brand-soft");
       }
     }
-    if (opts.bg)  launcher.style.setProperty("--crumb-launcher-bg", opts.bg);
+    if (opts.bg) {
+      launcher.style.setProperty("--crumb-launcher-bg", opts.bg);
+      launcher.style.setProperty("--crumb-launcher-ink", inkOn(opts.bg));
+    }
+    if (opts.dot) {
+      // The count badge: the dot color, with whichever of white or ink reads on it.
+      launcher.style.setProperty("--crumb-count-bg", opts.dot);
+      launcher.style.setProperty("--crumb-count-ink", inkOn(opts.dot));
+    }
     if (opts.edge === "right" || opts.edge === "left") {
       host.setAttribute("data-edge", opts.edge);
     }
@@ -829,6 +865,16 @@ function init(config: Config) {
   panel.setAttribute("aria-modal", "true");
   panel.setAttribute("aria-labelledby", "crumb-title");
   shadow.appendChild(panel);
+
+  // Two panes on a wide screen (desktop), one view at a time below it.
+  const wideMQ = window.matchMedia?.("(min-width: 900px)");
+  const isWide = () => !!wideMQ?.matches;
+  wideMQ?.addEventListener?.("change", () => { if (open) { expanded = false; render(); } });
+  // Where render functions write: the panel, or one of its two panes.
+  let root: HTMLElement = panel;
+  let mainPane: HTMLElement | null = null;
+  // The left pane's view while a thread or form is open on the right.
+  let side: Side = "list";
 
   // state
   let open = false;
@@ -1001,6 +1047,13 @@ function init(config: Config) {
   // The newest changelog date the customer has seen, per workspace + user;
   // entries published after it light the tab. Set when they leave the tab, so
   // the dots stay while they read. Same best-effort storage as the marks above.
+  function peekKey(): string { return `crumb_peek:${config.workspace}:${userKey()}`; }
+  function peekSeen(): string {
+    try { return localStorage.getItem(peekKey()) ?? ""; } catch { return ""; }
+  }
+  function writePeekSeen(k: string) {
+    try { localStorage.setItem(peekKey(), k); } catch { /* storage blocked */ }
+  }
   function newsSeenKey(): string {
     return `crumb_news_seen:${config.workspace}:${userKey()}`;
   }
@@ -1252,6 +1305,12 @@ function init(config: Config) {
       meState = failed(err);
     }
     render();
+    loadComingNext();
+  }
+
+  // "Coming next" under the list needs the roadmap: load it once on open.
+  function loadComingNext() {
+    if (open && me?.has_roadmap && roadmap === null && roadmapState.kind === "idle") void fetchRoadmap();
   }
 
   // `quiet`: the thread on screen again (fresh file links), without the skeleton.
@@ -1736,9 +1795,10 @@ function init(config: Config) {
     // Phrase the most recent event: "Maya replied" / "Shipped: Dark mode"
     // (the flag's CSS trims a long title; the spoken text keeps it whole).
     let phrase = "";
+    let top: ItemSummary | null = null;
     if (n) {
       const eventAt = (it: ItemSummary) => new Date(it.last_event?.at ?? it.updated_at).getTime();
-      const top = newsItems.reduce((a, b) => (eventAt(b) > eventAt(a) ? b : a));
+      top = newsItems.reduce((a, b) => (eventAt(b) > eventAt(a) ? b : a));
       phrase = newsPhrase(top, newsOf(top));
     }
     // News that arrived since the last look is read out; what was already
@@ -1748,9 +1808,22 @@ function init(config: Config) {
     launcher.setAttribute("aria-label", launcherLabel(n));
     const hasNews = n > 0 && !open;
     launcher.dataset.state = hasNews ? "news" : "rest";
-    newsDotEl.hidden = !hasNews;
-    flagTextEl.textContent = hasNews ? phrase : t.shareFeedback;
-    flagCountEl.textContent = hasNews && n > 1 ? `· ${n}` : "";
+    countEl.hidden = !hasNews;
+    countEl.textContent = hasNews ? (n > 99 ? "99+" : String(n)) : "";
+
+    // The reply note: the newest news, once. Shown on this page until they act
+    // on it; a later page load shows it again only for news it hasn't shown.
+    const newsKey = top ? `${top.short_id}:${top.vendor_reply_count ?? 0}:${top.status}` : "";
+    const seenKey = peekSeen();
+    const showPeek = hasNews && !!top && !launcherHidden() && newsKey !== peekDismissed
+      && (newsKey === peekShown || newsKey !== seenKey);
+    if (showPeek && top && newsKey !== peekShown) { peekShown = newsKey; writePeekSeen(newsKey); }
+    peek.dataset.short = top?.short_id ?? "";
+    peekWho.textContent = phrase;
+    peekWhat.textContent = top && newsOf(top).reply ? t.onItem(top.title) : "";
+    peek.classList.toggle("show", showPeek);
+    peek.inert = !showPeek;
+    if (showPeek) peek.removeAttribute("aria-hidden"); else peek.setAttribute("aria-hidden", "true");
 
     if (!open) return;
     if (opening) lastSaid = ""; // reopened: say what's on screen again
@@ -1765,11 +1838,35 @@ function init(config: Config) {
     const lost = !document.activeElement || document.activeElement === document.body;
     // The same view rebuilt (a follow, a toggle, a role change) keeps its
     // scroll, so an action low in a long list doesn't snap it to the top.
-    const at = view.kind === "thread" || view.kind === "confirm" ? `${view.kind}:${view.shortId}` : view.kind;
-    const scrollTop = !opening && at === renderedAt ? panel.querySelector(".body")?.scrollTop ?? 0 : 0;
+    const wide = isWide();
+    if (wide && SIDE_VIEWS.has(view.kind)) side = view.kind as Side;
+    const at = (view.kind === "thread" || view.kind === "confirm" ? `${view.kind}:${view.shortId}` : view.kind)
+      + (wide ? `|${side}` : "");
+    const scrolls = !opening && at === renderedAt
+      ? Array.from(panel.querySelectorAll(".body"), b => b.scrollTop) : [];
     renderedAt = at;
+    panel.classList.toggle("two", wide);
 
-    if (view.kind === "list") renderList();
+    if (wide) {
+      // Left: requests, roadmap or updates. Right: the open thread or form,
+      // else what's coming next and a way to start a new request.
+      panel.innerHTML = `<div class="pane-side"></div><div class="pane-main"></div>`;
+      root = panel.querySelector(".pane-side") as HTMLElement;
+      mainPane = panel.querySelector(".pane-main") as HTMLElement;
+      if (side === "roadmap") renderRoadmap();
+      else if (side === "news") renderNews();
+      else renderList(side === "admin" ? "admin" : "feedback");
+      root = mainPane;
+      if (view.kind === "admin") renderAdmin();
+      else if (view.kind === "settings") renderSettings();
+      else if (view.kind === "compose") renderCompose(view);
+      else if (view.kind === "thread") renderThread(view);
+      else if (view.kind === "confirm") renderConfirm(view);
+      else renderOverview();
+      root = panel;
+      mainPane = null;
+    }
+    else if (view.kind === "list") renderList();
     else if (view.kind === "admin") renderAdmin();
     else if (view.kind === "roadmap") renderRoadmap();
     else if (view.kind === "news") renderNews();
@@ -1777,8 +1874,8 @@ function init(config: Config) {
     else if (view.kind === "compose") renderCompose(view);
     else if (view.kind === "thread") renderThread(view);
     else if (view.kind === "confirm") renderConfirm(view);
-    const bodyEl = panel.querySelector(".body");
-    if (bodyEl && scrollTop) bodyEl.scrollTop = scrollTop;
+    panel.querySelectorAll(".body").forEach((b, i) => { if (scrolls[i]) b.scrollTop = scrolls[i]!; });
+    const scrollTop = scrolls.some(Boolean) ? 1 : 0;
     // Free Cloud workspaces carry a small "Powered by Crumb" link (the server
     // decides, lib/growth). It sits after the view, outside the tab order's
     // main path, and only an https link the server sent is ever used.
@@ -1790,7 +1887,7 @@ function init(config: Config) {
       a.target = "_blank";
       a.rel = "noopener";
       a.textContent = "Powered by Crumb";
-      panel.appendChild(a);
+      (panel.querySelector(".pane-side") ?? panel).appendChild(a);
     }
 
     // Errors and confirmations (marked data-live) are announced once, when they appear.
@@ -1847,6 +1944,8 @@ function init(config: Config) {
   // The tab strip and its panel. Arrow keys move between tabs (panel keydown);
   // only the selected tab is in the Tab order.
   function tabbed(active: "feedback" | "roadmap" | "news" | "admin", inner: string): string {
+    // The right pane never repeats the left pane's switch.
+    if (mainPane && root === mainPane) return inner;
     const tabs: Array<[string, string]> = [["feedback", t.yourFeedback]];
     if (me?.has_roadmap) tabs.push(["roadmap", t.roadmap]);
     if (news?.length) tabs.push(["news", t.whatsNew]);
@@ -1868,7 +1967,7 @@ function init(config: Config) {
         ${withBack
           ? `<button class="back" aria-label="${t.back}" data-act="back">${ICONS.back}</button>`
           : `<span class="brand-mark">${LOOP_HEAD}</span>`}
-        <div class="title"><span id="crumb-title">${escapeHtml(title)}</span>${sub ? `<div class="sub">${escapeHtml(sub)}</div>` : ""}</div>
+        <div class="title"><span id="${mainPane && root === mainPane ? "crumb-title-main" : "crumb-title"}">${escapeHtml(title)}</span>${sub ? `<div class="sub">${escapeHtml(sub)}</div>` : ""}</div>
         ${(!withBack && me?.email_enabled) ? `<button class="close" aria-label="${t.notifSettings}" data-act="open-settings">${ICONS.gear}</button>` : ""}
         ${expandable ? `<button class="close" aria-label="${expanded ? t.collapse : t.expand}" data-act="toggle-expand">${expanded ? ICONS.collapse : ICONS.expand}</button>` : ""}
         <button class="close" aria-label="${t.close}" data-act="close">${ICONS.x}</button>
@@ -1909,16 +2008,17 @@ function init(config: Config) {
     const news = nw.reply ? t.newReply : nw.status ? t.statusUpdate : "";
     const bottom = [it.merged ? t.combined : "", it.reply_count > 1 ? t.replies(it.reply_count - 1) : ""]
       .filter(Boolean).join(" · ");
+    // Title first, whole; where it stands and when under it, so the title
+    // gets the full width. The open thread is marked in the two-pane list.
+    const current = view.kind === "thread" && view.shortId === it.short_id && isWide();
     return `
-      <button class="item-row" data-act="open-thread" data-short="${escapeHtml(it.short_id)}">
+      <button class="item-row" data-act="open-thread" data-short="${escapeHtml(it.short_id)}"${current ? ` aria-current="true"` : ""}>
+        <div class="title">${news ? `<span class="news-dot" aria-hidden="true"></span><span class="sr-only">${news}.</span>` : ""}${escapeHtml(it.title)}</div>
         <div class="top">
-          ${news ? `<span class="news-dot" aria-hidden="true"></span><span class="sr-only">${news}.</span>` : ""}
-          <span class="short">${escapeHtml(it.short_id)}</span>
           ${statusPillHtml(it.status)}
           ${timeHtml(it.updated_at, "age")}
+          ${bottom ? `<span class="age">· ${bottom}</span>` : ""}
         </div>
-        <div class="title">${escapeHtml(it.title)}</div>
-        ${bottom ? `<div class="bottom">${bottom}</div>` : ""}
       </button>`;
   }
 
@@ -1998,7 +2098,44 @@ function init(config: Config) {
     return html;
   }
 
-  function renderList() {
+  // Coming next on the roadmap: the first of Now, then Next, up to two, with
+  // whether they voted. Empty until the roadmap has loaded or when it has none.
+  function nextStripHtml(limit = 2, link = true): string {
+    const picks = ([] as Array<[RoadmapEntry, string]>)
+      .concat(laneOf("now").map(e => [e, t.columns.now] as [RoadmapEntry, string]))
+      .concat(laneOf("next").map(e => [e, t.columns.next] as [RoadmapEntry, string]))
+      .slice(0, limit);
+    if (!picks.length) return "";
+    return `
+      <div class="next">
+        <div class="next-head">
+          <span class="next-label">${t.comingNext}</span>
+          ${link ? `<button class="next-link" data-act="tab" data-tab="roadmap">${t.roadmap}</button>` : ""}
+        </div>
+        ${picks.map(([e, lane]) => `
+          <div class="next-row"><span class="next-name">${escapeHtml(e.name)}</span><span class="next-when">${e.following ? `${lane} · ${t.following}` : lane}</span></div>`).join("")}
+      </div>`;
+  }
+
+  // The right pane before a thread is picked: a way to start a new request,
+  // and what's coming next.
+  function renderOverview() {
+    root.innerHTML = `
+      ${header(t.shareFeedback)}
+      <div class="body">
+        <div class="overview">
+          <div class="empty">
+            <span class="icon">${ICONS.chat}</span>
+            <h2>${t.emptyTitle}</h2>
+            <p>${t.emptyBody}</p>
+            <button class="primary" data-act="new" style="margin-top:8px">${ICONS.plus}<span>${t.shareFeedback}</span></button>
+          </div>
+          ${nextStripHtml(4)}
+        </div>
+      </div>`;
+  }
+
+  function renderList(active: "feedback" | "admin" = "feedback") {
     const isLoading = listState.kind === "loading" && items === null;
     let bodyHtml = "";
 
@@ -2025,14 +2162,13 @@ function init(config: Config) {
         <div class="results" data-results>${buildResultsHtml()}</div>`;
     }
 
-    panel.innerHTML = `
-      ${header(t.yourFeedback, accountName())}
-      <div class="body">${tabbed("feedback", bodyHtml)}</div>
+    // Titled with the vendor's name, so it reads as their product's, not ours.
+    root.innerHTML = `
+      ${header(t.feedbackFor(me?.workspace.name ?? ""), accountName())}
+      <div class="body">${tabbed(active, bodyHtml)}</div>
       <div class="foot">
-        <div class="row">
-          <span class="meta">${t.viaCrumb}</span>
-          <button class="primary" data-act="new">${ICONS.plus}<span>${t.shareFeedback}</span></button>
-        </div>
+        ${nextStripHtml()}
+        <button class="primary wide" data-act="new">${ICONS.plus}<span>${t.shareFeedback}</span></button>
       </div>`;
 
     // A full re-render (roadmap arrival, follow toggle) rebuilds the input:
@@ -2045,7 +2181,7 @@ function init(config: Config) {
 
   function renderAdmin() {
     if (!me) {
-      panel.innerHTML = `
+      root.innerHTML = `
         ${header(accountName())}
         <div class="body">${meState.kind === "error"
           ? errorStateHtml(meState)
@@ -2100,7 +2236,7 @@ function init(config: Config) {
     }
 
     const count = t.memberCount(me.account.member_count, me.account.name);
-    panel.innerHTML = `
+    root.innerHTML = `
       ${header(me.account.name, count)}
       <div class="body">${tabbed("admin", `
         <section class="admin-card">
@@ -2141,7 +2277,7 @@ function init(config: Config) {
       </div>`;
     const toggleRow = (key: "replies" | "status" | "roadmap", label: string, sub: string) =>
       row(key, label, sub, n[key] && !paused, `data-act="notif-toggle" data-key="${key}"`, paused);
-    panel.innerHTML = `
+    root.innerHTML = `
       ${header(t.notifications, accountName(), true)}
       <div class="body">
         <p class="lede" style="margin:0 0 14px">${t.notifLede(escapeHtml(me?.workspace.name ?? ""))}</p>
@@ -2185,7 +2321,7 @@ function init(config: Config) {
       }
     }
 
-    panel.innerHTML = `
+    root.innerHTML = `
       ${header(t.roadmap, accountName())}
       <div class="body">${tabbed("roadmap", bodyHtml)}</div>`;
   }
@@ -2204,7 +2340,7 @@ function init(config: Config) {
         ${e.body.trim() ? `<p class="news-body">${escapeHtml(e.body.trim())}</p>` : ""}
         ${newsMetaHtml(e)}
       </article>`).join("");
-    panel.innerHTML = `
+    root.innerHTML = `
       ${header(t.whatsNew, accountName())}
       <div class="body">${tabbed("news", `<div class="news-list">${entries}</div>`)}</div>`;
   }
@@ -2229,7 +2365,7 @@ function init(config: Config) {
     // aria-disabled, not disabled, so focus stays put while a file uploads or
     // the request sends (submitNew ignores a click until then).
     const busy = uploadingAttachment ? ` aria-disabled="true"` : "";
-    panel.innerHTML = `
+    root.innerHTML = `
       ${header(t.shareFeedback, undefined, true)}
       <div class="body">
         <div>
@@ -2297,7 +2433,7 @@ function init(config: Config) {
     } else if (threadState.kind === "loading" || thread === null || thread.item.short_id !== v.shortId) {
       body = `<div class="skeleton"><div class="skel row"></div><div class="skel row" style="height:96px"></div><div class="skel row" style="height:64px"></div></div>`;
     } else {
-      const msgs = thread.messages.map(m => {
+      const msgList = thread.messages.map(m => {
         // Signed link: a new tab sends no credentials, so the bare path 403s.
         const atts = (m.attachments ?? []).map(a => `
           <a class="attachment" data-act="attachment" data-id="${escapeHtml(a.id)}" href="${escapeHtml(new URL(a.url ?? `/api/v1/uploads/${a.id}`, config.apiBase).href)}" target="_blank" rel="noreferrer">
@@ -2315,7 +2451,7 @@ function init(config: Config) {
             ${m.body ? `<p>${escapeHtml(m.body)}</p>` : ""}
             ${atts ? `<div class="attachments">${atts}</div>` : ""}
           </div>`;
-      }).join("");
+      });
 
       // Merged into another request: it reads with that one's status.
       const merged = !!thread.item.merged;
@@ -2336,6 +2472,17 @@ function init(config: Config) {
           ${reasonHtml}
         </div>`;
       }).join("");
+
+      // The conversation with each status move in line, by time ("Moved to
+      // In progress"), so it reads like a thread at any width. Expanded, the
+      // side rail shows the history instead and these hide (CSS).
+      const lines: Array<{ at: number; html: string }> = thread.messages.map((m, k) => ({ at: Date.parse(m.created_at), html: msgList[k]! }));
+      for (const e of thread.events) {
+        if (e.from_status === null) continue; // "Submitted" is the first message
+        const label = merged && e.to_status === "duplicate" ? t.combined : (t.statuses[e.to_status as Status] ?? e.to_status);
+        lines.push({ at: Date.parse(e.at), html: `<div class="event-inline">${escapeHtml(t.movedTo(label))} · ${timeHtml(e.at, "event-age")}${e.reason ? `<span class="event-reason">${escapeHtml(e.reason)}</span>` : ""}</div>` });
+      }
+      const msgs = lines.sort((a, b) => a.at - b.at).map(l => l.html).join("");
 
       // Close-the-loop affordance — shown only while the request is still open.
       // Two-tap: "Close this request" reveals a confirm so a stray tap can't
@@ -2370,8 +2517,8 @@ function init(config: Config) {
         <div class="thread-grid">
           <div class="thread-messages">
             <div class="thread-meta">
-              <span class="short-id">${escapeHtml(thread.item.short_id)}</span>
               ${statusPillHtml(thread.item.status)}
+              ${timeHtml(thread.item.created_at, "event-age")}
             </div>
             ${reason ? `<p class="status-note"><strong>${t.statuses[thread.item.status]}.</strong> ${escapeHtml(reason)}${since ? ` ${timeHtml(since, "event-age")}` : ""}</p>` : ""}
             ${msgs || `<p class="lede">${t.noMessages}</p>`}
@@ -2397,7 +2544,7 @@ function init(config: Config) {
     const listRowTitle = items?.find(it => it.short_id === v.shortId)?.title;
     const headerTitle = thread?.item.title ?? listRowTitle ?? v.shortId;
     // No reply box under a thread that didn't load (it may not be theirs).
-    panel.innerHTML = `
+    root.innerHTML = `
       ${header(headerTitle, footMeta || undefined, true, true)}
       <div class="body">${body}</div>
       ${threadState.kind === "error" ? "" : `<div class="foot">
@@ -2427,7 +2574,7 @@ function init(config: Config) {
     // here, and by email when this deployment sends it and they haven't muted it.
     const n = me?.notifications;
     const byEmail = me?.email_enabled && n?.replies && !n.unsubscribed_all;
-    panel.innerHTML = `
+    root.innerHTML = `
       ${header(t.shareFeedback, undefined, false)}
       <div class="body">
         <div class="empty">
@@ -2676,6 +2823,13 @@ function init(config: Config) {
   });
 
   launcher.addEventListener("click", () => { if (open) closeApi(); else openApi(); });
+  peek.addEventListener("click", (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>("[data-peek]");
+    if (!b) return;
+    peekDismissed = peekShown;
+    if (b.dataset.peek === "open" && peek.dataset.short) openApi(peek.dataset.short);
+    else render();
+  });
 
   // First paint must NOT wait on the /me round-trip (which can be 1–3s on a
   // cold serverless function or dev compile). We reveal the launcher
@@ -2749,11 +2903,22 @@ function init(config: Config) {
       moveFocus = true;
     }
     open = true;
+    peekDismissed = peekShown;
+    // Two panes: opening on the list lands on the conversation with news, so
+    // the right pane starts on what brought them here.
+    if (!shortId && isWide() && SIDE_VIEWS.has(view.kind)) {
+      const nw = (items ?? []).filter(it => { const x = newsOf(it); return x.reply || x.status; });
+      if (nw.length) {
+        const at = (it: ItemSummary) => new Date(it.last_event?.at ?? it.updated_at).getTime();
+        shortId = nw.reduce((a, b) => (at(b) > at(a) ? b : a)).short_id;
+      }
+    }
     if (me === null && meState.kind !== "loading") void fetchMe();
     // Refresh on every open so new vendor replies show (unless one's in flight).
     if (listState.kind !== "loading") fetchList();
     // What's new loads once a page (its tab appears with it), not on page load.
     if (news === null && newsState.kind !== "loading") void fetchNews();
+    loadComingNext();
     if (shortId) openThread(shortId);
     else render();
   }

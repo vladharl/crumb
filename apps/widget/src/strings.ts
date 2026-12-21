@@ -31,6 +31,11 @@ export const en = {
   collapse: "Collapse",
   notifSettings: "Notification settings",
   viaCrumb: "via Crumb",
+  feedbackFor: (team: string) => (team ? `${team} feedback` : "Feedback"),
+  comingNext: "Coming next",
+  onItem: (title: string) => `On “${title}”`,
+  movedTo: (status: string) => `Moved to ${status}`,
+  dismiss: "Dismiss",
 
   // the list
   searchFeedback: "Search feedback",
