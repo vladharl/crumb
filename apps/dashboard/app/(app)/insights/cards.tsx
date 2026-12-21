@@ -94,10 +94,10 @@ function Bar({ pct, color = "var(--brown-30)" }: { pct: number; color?: string }
 
 export const STATUS_COLOR: Record<string, string> = {
   open: "color-mix(in oklab, var(--text) 42%, transparent)", review: "color-mix(in oklab, var(--text) 42%, transparent)", duplicate: "color-mix(in oklab, var(--text) 22%, transparent)",
-  planned: "var(--accent)", progress: "var(--accent)", shipped: "var(--green)", declined: "var(--rust)",
+  planned: "color-mix(in oklab, var(--ember) 55%, var(--surface))", progress: "var(--ember)", shipped: "var(--green)", declined: "var(--rust)",
   deferred: "var(--amber)", resolved: "color-mix(in oklab, var(--green) 55%, transparent)",
 };
-const TYPE_COLOR: Record<string, string> = { bug: "var(--rust)", idea: "var(--accent)", question: "var(--amber)", integration: "var(--green)" };
+const TYPE_COLOR: Record<string, string> = { bug: "var(--rust)", idea: "var(--accent)", question: "var(--amber)", integration: "var(--ember)" };
 const TYPE_LABEL = Object.fromEntries(TYPES.map(t => [t.key, t.label]));
 const TIER_LABEL = Object.fromEntries(TIERS.map(t => [t.key, t.label]));
 const STATUS_ORDER = Object.keys(STATUS_LABELS) as Status[];
@@ -864,7 +864,7 @@ export async function HeatmapCard({ ctx }: CardProps) {
             {h.rows.map(r => (
               <tr key={r.id}>
                 <th scope="row"><Link href={insightsHref(ctx.s, { area: r.id })}>{r.name}</Link></th>
-                {r.cells.map((n, i) => <td key={i} style={{ background: n ? `rgba(47,91,255,${0.12 + (n / max) * 0.78})` : undefined, color: n / max > 0.55 ? "#fff" : undefined }}>{n || ""}</td>)}
+                {r.cells.map((n, i) => <td key={i} style={{ background: n ? `rgba(29,85,64,${0.12 + (n / max) * 0.78})` : undefined, color: n / max > 0.55 ? "#fff" : undefined }}>{n || ""}</td>)}
               </tr>
             ))}
           </tbody>

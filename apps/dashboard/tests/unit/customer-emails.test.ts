@@ -187,7 +187,7 @@ describe("team invite email", () => {
     expect(m.text).toContain("Crumb is where Acme keeps customer feedback");
     expect(m.text).toContain(link);
     expect(m.text).toContain("expires in 7 days");
-    expect(m.html.match(/border-radius:8px;background:#1C1B22/g)).toHaveLength(1);
+    expect(m.html.match(/border-radius:8px;background:#18231D/g)).toHaveLength(1);
     expect(m.html).toContain(`href="${link}"`);
     expect(m.subject + m.html + m.text).not.toContain("—");
   });

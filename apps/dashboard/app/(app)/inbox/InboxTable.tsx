@@ -689,7 +689,7 @@ export function InboxTable({
       const prev = prevTops.current.get(id);
       if (prev === undefined) {                    // a freshly entered row — no morph
         if (arrived.current.has(id) && top > -80 && top < vh + 80) {
-          const tint = getComputedStyle(el).getPropertyValue("--accent-soft").trim() || "#E7EEFF";
+          const tint = getComputedStyle(el).getPropertyValue("--accent-soft").trim() || "#E6EEDB";
           el.animate(
             [
               { opacity: 0, transform: "translateY(-8px)", backgroundColor: tint },

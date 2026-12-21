@@ -2,30 +2,30 @@
 name: Crumb
 description: The feedback loop for product teams — warm, attentive, quietly confident. Follow the trail.
 colors:
-  ember: "#2F5BFF"
-  ember-soft: "#E7EEFF"
-  ember-deep: "#1E44D8"
-  brown: "#1C1B22"
-  brown-2: "#3A3946"
-  cream: "#FAFAF7"
+  ember: "#CF470D"
+  ember-soft: "#E6EEDB"
+  ember-deep: "#1D5540"
+  brown: "#18231D"
+  brown-2: "#37443D"
+  cream: "#FAF9F4"
   cream-soft: "#FFFFFF"
-  cream-2: "#F2F1EC"
-  oat-deep: "#15141A"
-  warm-gray: "#85848F"
+  cream-2: "#F1F0E8"
+  oat-deep: "#12241C"
+  warm-gray: "#7F8882"
   green: "#3F9A68"
   green-soft: "#E5F5EC"
   green-deep: "#245C3D"
   amber: "#D9A520"
   amber-soft: "#FFF6D6"
   amber-deep: "#6E5410"
-  rust: "#E0603B"
-  rust-soft: "#FDECE2"
-  rust-deep: "#9A3418"
-  tint-blue: "#E7EEFF"
-  tint-peach: "#FDECE2"
-  tint-mint: "#E5F5EC"
-  tint-lilac: "#F3EBFF"
-  tint-butter: "#FFF6D6"
+  rust: "#C93345"
+  rust-soft: "#FBE5E6"
+  rust-deep: "#9C1F31"
+  tint-blue: "#E3EBD6"
+  tint-peach: "#FCE9DD"
+  tint-mint: "#E1F0E7"
+  tint-lilac: "#F2EBDC"
+  tint-butter: "#FBF1CF"
 typography:
   display:
     fontFamily: "Plus Jakarta Sans, system-ui, sans-serif"
@@ -108,9 +108,9 @@ components:
     padding: "2px 9px"
 ---
 
-> **Bento pastel, December 2026.** The tokens above replace the cream, toasted brown and ember palette. The token names stay, so `ember` is now the blue accent and the trail, `cream` the near-white ground and `brown` the ink. The display face is Plus Jakarta Sans, radii are 8 to 22px, and feature surfaces use the five pastel tints as tiles. The prose below still describes the earlier warm look in places and will be updated screen by screen as each one is restyled. Reference mockups: https://claude.ai/artifact/Q28dy7UXTn1XE2wGDLczVF
+> **Bento pastel, December 2026.** The tokens above replace the cream, toasted brown and ember palette. The token names stay, so `ember` is the logo's tomato (the trail, open work, highlights), `ember-deep` and `--accent` are the logo's green (buttons, links, selected rows, bars), `cream` the near-white ground and `brown` the ink. The display face is Plus Jakarta Sans, radii are 8 to 22px, and feature surfaces use the five pastel tints as tiles. The prose below still describes the earlier warm look in places and will be updated screen by screen as each one is restyled. Reference mockups: https://claude.ai/artifact/Q28dy7UXTn1XE2wGDLczVF
 
-> **Dark mode, December 2026.** The signed-in app has a dark theme: `:root[data-theme="dark"]` in `globals.css` redefines the same tokens (soft charcoal ground `#141418`, cards `#1B1B21`, ink `#ECEBF0`, tiles as low-chroma tints of the same hues, each `-deep` step becomes the light text step). Roles never change, so new CSS must use tokens (`--text`, `--surface`, `--hair`, `--brown-30`, `color-mix(... var(--text) N%, transparent)`) and never raw `rgba(28, 27, 34, …)` or `#fff` grounds. White labels on a red count use `--alert-fill`. The choice (Light by default, Dark, Match device) is per browser in the avatar menu (`components/theme.tsx`); public pages (portal, changelog, sign-in) stay light.
+> **Dark mode, December 2026.** The signed-in app has a dark theme: `:root[data-theme="dark"]` in `globals.css` redefines the same tokens (soft green charcoal ground `#111613`, cards `#191F1B`, ink `#EAEDE6`, tiles as low-chroma tints of the same hues, each `-deep` step becomes the light text step). Roles never change, so new CSS must use tokens (`--text`, `--surface`, `--hair`, `--brown-30`, `color-mix(... var(--text) N%, transparent)`) and never raw `rgba(24, 35, 29, …)` or `#fff` grounds. White labels on a red count use `--alert-fill`. The choice (Light by default, Dark, Match device) is per browser in the avatar menu (`components/theme.tsx`); public pages (portal, changelog, sign-in) stay light.
 
 # Design System: Crumb
 
@@ -208,7 +208,7 @@ Lead with the feel, then the spec. Every interactive component carries default /
 - **Shape:** Soft 4px corners (`--r-sm`); compact by default (8px 14px), with `.sm` (5px 10px) and `.lg` (11px 20px) sizes and a 30px square `.icon-only`.
 - **Outline (default `.btn`):** Transparent fill, 1px brown border, brown text; on hover it *inverts* to brown fill + cream text. The everyday button.
 - **Primary (`.btn.primary`):** Toasted-brown ink fill, cream text; hover lifts to brown-2.
-- **No ember button:** white on ember is 2.9:1, under AA, so there is no ember-filled button. The forward action (submit, send, the loop-closing move) is the brown primary.
+- **No ember button:** white on ember is 2.9:1, under AA, so there is no ember-filled button. The forward action (submit, send, the loop-closing move) is the green primary (`--accent-deep`).
 - **Ghost (`.btn.ghost`):** No border, muted text, hover wash (`--hover`) — for low-emphasis and icon actions.
 - **Danger (`.btn.danger`):** Rust-deep fill, cream text — destructive only.
 
@@ -228,7 +228,7 @@ Lead with the feel, then the spec. Every interactive component carries default /
 - **Style:** Cream-soft fill, hairline border, 4px corners, 9px/12px padding, 13px Inter.
 - **Focus:** One ring for every control, from the global `:focus-visible` rule: a 2px `--focus-ring` outline (ember-deep, 4.6:1 or more on every light surface, where bright ember's 2.7:1 misses the 3:1 a focus indicator needs) inside a 3px ember-soft glow. No component turns it off. A box that wraps a bare input (the inbox and help search) wears it for the input, and segmented controls draw it inside.
 - **Field:** Stacked `field-label` (uppercase 10px) + control + optional `field-help`. Errors derive from rust (`--err-text` / `--err-bg` / `--err-border`).
-- **Controls share the focus vocabulary:** the `switch` (30×16 pill, ember-deep when on, so the track and its white knob clear 3:1; its focus ring sits 2px out so it doesn't merge with that track), the `seg` segmented control (ink-filled selected tab), and the searchable `Dropdown` (cream-soft trigger, soft-shadow menu, ember tick on the selected option).
+- **Controls share the focus vocabulary:** the `switch` (30×16 pill, ember-deep when on, so the track and its white knob clear 3:1; its focus ring sits 2px out so it doesn't merge with that track), the `seg` segmented control (green-filled selected tab), and the searchable `Dropdown` (cream-soft trigger, soft-shadow menu, ember tick on the selected option).
 
 ### Navigation
 - **App shell:** Above 1024px, a 248px sticky sidebar card: `BrandMark` and workspace, the ⌘K search button, then Needs you (one count), the section tabs (each with its own Needs count), and Settings, which expands into its grouped sections (`SETTINGS_GROUPS`) while on /settings. The user menu opens upward from the sidebar foot. At 1024px and below, a slim top bar (brand, ⌘K, help, avatar) and a fixed bottom tab bar: Needs you, Inbox, Accounts, Insights, More (sheet with the rest, Settings, help, tour, sign out). Settings sections there sit in one searchable dropdown.
@@ -238,7 +238,7 @@ Lead with the feel, then the spec. Every interactive component carries default /
 
 ### Signature: The Trail (loop made visible)
 - **TrailDots:** Four dots along an item's trail — *heard → answered → decided → closed* — derived from the item's status and whether a vendor replied. Lit stages are filled ember circles that grow stage by stage; unlit stages are hairline rings. The `aria-label` reads the lit stages and whether the loop is **open** or **closed**. This is the product's thesis rendered as a 36×10 SVG.
-- **BrandMark and BrandName:** The logo is a speech bubble and its crumb, in tomato `#CF470D` and dark green `#17352A` (on dark: `#F5753D` and `#DDE8D0`). `BrandName` is the word in the logo's own letters. These two colors belong to the logo only (`--mark-body`, `--mark-crumb`); buttons and links stay on `ember`. Up to 32px the mark uses a drawing with a bigger crumb. Source files: `docs/assets/brand`. The widget wears the logo colors until a workspace picks its own dot color.
+- **BrandMark and BrandName:** The logo is a speech bubble and its crumb, in tomato `#CF470D` and dark green `#17352A` (on dark: `#F5753D` and `#DDE8D0`). `BrandName` is the word in the logo's own letters. The logo uses `--mark-body` and `--mark-crumb`; the UI uses the same pair through `--ember` (tomato) and `--accent-deep` (green `#1D5540`). Tomato is never a button. Errors and overdue counts are crimson (`--rust`), so they can't be read as tomato. Up to 32px the mark uses a drawing with a bigger crumb. Source files: `docs/assets/brand`. The widget wears the logo colors until a workspace picks its own dot color.
 - **Trail Loader:** Four pulsing ember dots (staggered 0.15s) — the brand's loading state, from the trail.
 - **Skeletons:** A warm shimmer (`crumb-shimmer`, cream-2 → cream-soft → cream-2) for tile-level loading — never a centered spinner. Both the loader and shimmer fully stop under `prefers-reduced-motion`.
 

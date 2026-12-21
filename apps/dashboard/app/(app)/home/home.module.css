@@ -47,7 +47,7 @@
 /* Hold a card to move it. No callout or text pick on the hold. */
 .cell { -webkit-touch-callout: none; }
 .lifted { position: relative; z-index: 20; will-change: transform; }
-.lifted > * { box-shadow: 0 18px 40px -16px rgba(28, 27, 34, 0.32), 0 2px 6px rgba(28, 27, 34, 0.08); border-radius: var(--r-lg, 14px); }
+.lifted > * { box-shadow: 0 18px 40px -16px rgba(24, 35, 29, 0.32), 0 2px 6px rgba(24, 35, 29, 0.08); border-radius: var(--r-lg, 14px); }
 
 /* A card lifts by its top bar: the whole bar, not just its title. */
 .cell :global(.card-head) { cursor: grab; -webkit-user-select: none; user-select: none; }
