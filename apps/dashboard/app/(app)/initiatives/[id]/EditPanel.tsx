@@ -9,7 +9,8 @@ import { setInitiativePublic, updateInitiative } from "../actions";
 import { CONFIDENCE, CONFIDENCE_LABEL, quarterLabel, quarterOptions } from "@/lib/roadmap-timeline";
 import { PUBLIC_HINT, PublicSwitch, type BoardCol } from "../InitiativesBoard";
 import { PRESET_COLORS } from "../presetColors";
-import { useColumnMove } from "../useColumnMove";
+import { moveEmailsFollowers, useColumnMove } from "../useColumnMove";
+import { EmailMoveConfirm, skipEmailConfirm } from "../EmailMoveConfirm";
 
 // "Set aside" (stored as 'parked') is just a status: selecting it here is the
 // same as the old "Park" button, so there's no separate control. It reads like
@@ -47,7 +48,7 @@ function humanError(code: string): string {
     case "bad_quarter":          return "Pick a quarter from the list.";
     case "bad_confidence":       return "Pick a confidence from the list.";
     case "bad_owner":            return "That teammate isn't in this workspace.";
-    case "forbidden":            return "Only admins and PMs can edit initiatives.";
+    case "forbidden":            return "Only admins and PMs can edit roadmap items.";
     default:                     return "Couldn't save. Try again.";
   }
 }
@@ -101,8 +102,10 @@ export function EditPanel({
   const [eventDraft, setEventDraft] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
-  // Set when the initiative just shipped with its changelog entry unsent.
+  // Set when the roadmap item just shipped with its changelog entry unsent.
   const [announce, setAnnounce] = useState<Announce | null>(null);
+  // A Column pick that emails followers, waiting on "Email followers?".
+  const [asking, setAsking] = useState<BoardCol | null>(null);
   const [pending, startTransition] = useTransition();
   const router = useRouter();
   const [isPublic, setIsPublic] = useState(initiative.isPublic);
@@ -188,7 +191,13 @@ export function EditPanel({
   }
   function pickOwner(v: string) { setOwnerId(v); persist({ ownerWorkspaceUserId: v || null }); }
   function pickColor(c: string) { if (c === color) return; setColor(c); persist({ color: c }); }
-  function pickColumn(v: string) { setSaved(false); column.move((v || null) as BoardCol | null); }
+  function pickColumn(v: string) {
+    setSaved(false);
+    const next = (v || null) as BoardCol | null;
+    const from = { column: initiative.roadmapColumn, isPublic, followers: initiative.followers };
+    if (next !== null && moveEmailsFollowers(from, next) && !skipEmailConfirm()) setAsking(next);
+    else column.move(next);
+  }
   function togglePublic() {
     const next = !isPublic;
     setIsPublic(next);
@@ -200,11 +209,10 @@ export function EditPanel({
       else { setIsPublic(!next); setError(humanError(r.error)); }
     });
   }
-  const emailsOnMove = isPublic && initiative.followers > 0;
   // Shipped is a status, so it's the Column too (as on the board): picking it
-  // ships the initiative, and while shipped the Column waits on its Status.
+  // ships the roadmap item, and while shipped the Column waits on its Status.
   const shipped = status === "shipped";
-  // Customers see a public initiative only once it's scheduled or shipped.
+  // Customers see a public roadmap item only once it's scheduled or shipped.
   const locked = !shipped && column.shown === null && !isPublic;
 
   return (
@@ -219,7 +227,7 @@ export function EditPanel({
       }}
     >
       <div className="row between center">
-        <span className="eyebrow">Edit initiative</span>
+        <span className="eyebrow">Edit roadmap item</span>
         <span className="text-2xs muted">{pending || column.saving ? "Saving…" : saved ? "Saved" : "Auto-saves"}</span>
       </div>
 
@@ -274,7 +282,7 @@ export function EditPanel({
           value={shipped ? "shipped" : column.shown ?? ""}
           onChange={e => (e.target.value === "shipped" ? pickStatus("shipped") : pickColumn(e.target.value))}
           disabled={shipped}
-          aria-describedby={shipped || emailsOnMove ? "ed-column-help" : undefined}
+          aria-describedby={shipped ? "ed-column-help" : undefined}
           className="input"
         >
           <option value="">Unscheduled</option>
@@ -287,10 +295,15 @@ export function EditPanel({
           <span id="ed-column-help" className="text-2xs muted">
             It stays in Shipped while its status is Shipped. Change the status to move it back to {COLUMN_NAME[column.shown ?? ""]}.
           </span>
-        ) : emailsOnMove && (
-          <span id="ed-column-help" className="text-2xs muted">
-            Moving it to Now, Next or Later emails its {initiative.followers} {initiative.followers === 1 ? "follower" : "followers"}, after a few seconds to undo.
-          </span>
+        ) : null}
+        {asking && (
+          <EmailMoveConfirm
+            name={initiative.name}
+            followers={initiative.followers}
+            target={asking}
+            onMove={() => { const next = asking; setAsking(null); column.move(next); }}
+            onCancel={() => setAsking(null)}
+          />
         )}
       </div>
       <div className="row gap-3" style={{ flexWrap: "wrap" }}>
@@ -319,7 +332,7 @@ export function EditPanel({
         <span id="ed-public-help" className="text-2xs muted">
           {!shipped && column.shown === null
             ? PUBLIC_HINT
-            : "Public initiatives show on the roadmap in the widget, where customers can follow them."}
+            : "Public roadmap items show on the roadmap in the widget, where customers can follow them."}
         </span>
       </div>
       <div className="col gap-1">

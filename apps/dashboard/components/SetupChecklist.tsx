@@ -81,7 +81,7 @@ export function setupSteps(f: SetupFacts): SetupStep[] {
       done: f.roadmapPublished,
       detail: f.roadmapPublished
         ? "Published."
-        : "Make an initiative public.",
+        : "Make a roadmap item public.",
     },
   ];
 }

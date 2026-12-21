@@ -809,7 +809,7 @@ export async function ThemesCard({ ctx, q }: CardProps) {
   };
   return (
     <Card>
-      <CardHead title={q ?? <>Top themes <Info>{t.from === "map" ? "Requests per theme on your product map (each theme counts its areas), with the change from the period before." : "Requests per initiative, with the change from the period before. Draw a product map to see themes."}</Info></>} after={<Pill ring>{t.from === "map" ? "product map" : "initiatives"}</Pill>} />
+      <CardHead title={q ?? <>Top themes <Info>{t.from === "map" ? "Requests per theme on your product map (each theme counts its areas), with the change from the period before." : "Requests per roadmap item, with the change from the period before. Draw a product map to see themes."}</Info></>} after={<Pill ring>{t.from === "map" ? "product map" : "roadmap items"}</Pill>} />
       <div className="card-body col gap-1">
         {t.rows.length === 0 ? <Empty action={<Link href={t.from === "map" ? "/inbox" : "/areas"} className={s.linkBtn}>{t.from === "map" ? "Open the inbox" : "Map your product"}</Link>}>No themed requests in this range yet.</Empty> : t.rows.map(r => (
           <Link key={r.id} href={insightsHref(ctx.s, t.from === "map" ? { area: r.id } : { initiative: r.id })} className={s.barRow}>
@@ -951,7 +951,7 @@ export async function ImpactCard({ ctx }: CardProps) {
   if (!rows.length) return null;
   return (
     <Card>
-      <CardHead title={<>Did it work? <Info>For shipped initiatives with tracked events: accounts using the feature in the 30 days before and after it shipped.</Info></>} />
+      <CardHead title={<>Did it work? <Info>For shipped roadmap items with tracked events: accounts using the feature in the 30 days before and after it shipped.</Info></>} />
       <div className="card-body col gap-3">
         {rows.map(r => {
           const max = Math.max(1, r.before, r.after);
@@ -972,9 +972,9 @@ export async function EmergingCard({ ctx, canManage }: CardProps) {
   const topics = await D.loadEmerging(ctx);
   return (
     <Card>
-      <CardHead title={<>Emerging topics <Info>Requests from the last 4 weeks that belong to no initiative, grouped by what they say. Make one an initiative to track it. Cloud AI.</Info></>} after={<Pill ring>AI</Pill>} />
+      <CardHead title={<>Emerging topics <Info>Requests from the last 4 weeks that belong to no roadmap item, grouped by what they say. Make one a roadmap item to track it. Cloud AI.</Info></>} after={<Pill ring>AI</Pill>} />
       <div className="card-body col gap-2">
-        {topics.length === 0 ? <Empty>No new topics. Every cluster of recent requests already has an initiative.</Empty> : topics.map(t => (
+        {topics.length === 0 ? <Empty>No new topics. Every cluster of recent requests already has a roadmap item.</Empty> : topics.map(t => (
           <div key={t.name} className={s.topic}>
             <div className="col gap-1" style={{ minWidth: 0 }}>
               <span className="fw-med truncate">{t.name}</span>

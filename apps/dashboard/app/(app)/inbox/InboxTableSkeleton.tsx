@@ -55,7 +55,7 @@ export function InboxTableSkeleton() {
               <span className="inbox-col-type">Type</span>
               <span>Title</span>
               <span className="inbox-col-account">Account · by</span>
-              <span className="inbox-col-initiative">Initiative</span>
+              <span className="inbox-col-initiative">Roadmap item</span>
               <span>Status</span>
               <span className="inbox-col-asg">Asg.</span>
               <span>Activity</span>

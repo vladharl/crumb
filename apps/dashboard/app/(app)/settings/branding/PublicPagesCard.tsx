@@ -38,7 +38,7 @@ export function PublicPagesCard({ enabled, isAdmin, addressTaken, roadmapUrl, ch
       <CardHead title="Public pages" />
       <div className="card-body col gap-4">
         <p className="text-sm note">
-          Anyone with the link can see them. They show only public initiatives and entries, never customer data.
+          Anyone with the link can see them. They show only public roadmap items and entries, never customer data.
         </p>
         <label className="row gap-3 center" style={{ opacity: pending ? 0.55 : 1, cursor: isAdmin ? "pointer" : "default" }}>
           <Switch on={on} onClick={toggle} disabled={!isAdmin} />

@@ -61,7 +61,7 @@ export function RoadmapLinksCard({ links, accounts, isAdmin }: {
             </div>
             <label className="row gap-3 center" style={{ cursor: "pointer" }}>
               <Switch on={unpublished} onClick={() => setUnpublished(v => !v)} />
-              <span className="text-sm">Include initiatives that aren't public</span>
+              <span className="text-sm">Include roadmap items that aren't public</span>
             </label>
             <div className="row gap-2">
               <Btn variant="primary" onClick={add} disabled={pending || !name.trim()}>Create link</Btn>
@@ -78,7 +78,7 @@ export function RoadmapLinksCard({ links, accounts, isAdmin }: {
               {isAdmin && <Btn sm onClick={() => revoke(l.id)} disabled={pending}>Revoke</Btn>}
             </div>
             <span className="text-xs muted">
-              {[l.accountName, l.includeUnpublished ? "Includes non-public" : "Public initiatives only", l.lastViewed ? `Opened ${l.lastViewed}` : "Not opened yet"].filter(Boolean).join(" · ")}
+              {[l.accountName, l.includeUnpublished ? "Includes non-public" : "Public roadmap items only", l.lastViewed ? `Opened ${l.lastViewed}` : "Not opened yet"].filter(Boolean).join(" · ")}
             </span>
           </div>
         ))}

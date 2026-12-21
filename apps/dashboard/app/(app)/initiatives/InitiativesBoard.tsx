@@ -18,6 +18,7 @@ import { sendAfterDelay, STATUS_EMAIL_DELAY_MS } from "@/components/ReplyCompose
 import { useToast } from "@/components/toast";
 import { useFlip } from "@/lib/flip";
 import { useCardDrag } from "@/lib/useCardDrag";
+import { EmailMoveConfirm, skipEmailConfirm } from "./EmailMoveConfirm";
 
 export type BoardCol = "now" | "next" | "later";
 export type BoardKey = BoardCol | "unscheduled" | "shipped";
@@ -115,6 +116,8 @@ export function InitiativesBoard({ initial, canManage }: { initial: BoardItem[];
   const [, startTransition] = useTransition();
   // The ship-and-announce prompt for a card just dropped on Shipped.
   const [announce, setAnnounce] = useState<Announce | null>(null);
+  // A public card dropped in another column, waiting on "Email followers?".
+  const [asking, setAsking] = useState<{ card: BoardItem; base: BoardItem[]; column: BoardCol; orderedIds: string[] } | null>(null);
   // Where Move up / Move down left a card, for screen readers.
   const [placedSay, setPlacedSay] = useState("");
   const held = useRef<Held | null>(null);
@@ -257,8 +260,10 @@ export function InitiativesBoard({ initial, canManage }: { initial: BoardItem[];
     setError(null);
     setItems(placed(base, target, orderedIds));
     if (!canManage) { noteDemoChange(toast.show); return; }
-    if (emails && target !== null) hold(dragged, target, orderedIds);
-    else save(() => reorderInitiatives(target, orderedIds));
+    if (emails && target !== null) {
+      if (skipEmailConfirm()) hold(dragged, target, orderedIds);
+      else setAsking({ card: dragged, base, column: target, orderedIds });
+    } else save(() => reorderInitiatives(target, orderedIds));
   }
 
   const LANE_KEYS = COLUMNS.map(c => c.key);
@@ -353,8 +358,8 @@ export function InitiativesBoard({ initial, canManage }: { initial: BoardItem[];
             <div
               className="col gap-1"
               title={it.arrAtStakeCents > 0
-                ? `${formatArr(it.arrAtStakeCents, " ARR at stake")} across ${it.accountCount} ${it.accountCount === 1 ? "account" : "accounts"}`
-                : `Open feedback from ${it.accountCount} ${it.accountCount === 1 ? "account" : "accounts"}, ARR not set`}
+                ? `${formatArr(it.arrAtStakeCents, " ARR at stake")} across ${it.accountCount} ${it.accountCount === 1 ? "customer" : "customers"}, each counted once`
+                : `${it.accountCount} ${it.accountCount === 1 ? "customer" : "customers"} asked or voted, ARR not set`}
             >
               <div className="row between center gap-2">
                 <span className="text-xs" style={{ color: "var(--text)" }}>
@@ -365,7 +370,7 @@ export function InitiativesBoard({ initial, canManage }: { initial: BoardItem[];
                   )}
                 </span>
                 <span className="text-2xs muted" style={{ flexShrink: 0 }}>
-                  {it.accountCount} {it.accountCount === 1 ? "acct" : "accts"}
+                  {it.accountCount} {it.accountCount === 1 ? "customer" : "customers"}
                 </span>
               </div>
               {it.arrAtStakeCents > 0 && !isMaskedArr(it.arrAtStakeCents) && (
@@ -403,16 +408,6 @@ export function InitiativesBoard({ initial, canManage }: { initial: BoardItem[];
                 <span className="text-xs muted">Public</span>
               </label>
               <span className="row gap-1 center" style={{ marginLeft: "auto" }}>
-                {it.isPublic && it.followers > 0 && (
-                  <span
-                    className="text-xs muted"
-                    style={{ marginRight: 4 }}
-                    title="Customers who voted for this on the roadmap. They get an email when it moves."
-                  >
-                    {it.followers} vote{it.followers === 1 ? "" : "s"}
-                    {it.voteArrCents > 0 && <> · <span className="mono">{formatArr(it.voteArrCents)}</span></>}
-                  </span>
-                )}
                 {/* Reordering without a drag, for keyboards and touch.
                     At an end the button stays focusable and does nothing. */}
                 {movable && colItems.length > 1 && ([-1, 1] as const).map(step => {
@@ -459,20 +454,26 @@ export function InitiativesBoard({ initial, canManage }: { initial: BoardItem[];
       {items.length === 0 && (
         <Card>
           <div className="inbox-empty quiet">
-            <p className="inbox-empty-head">No initiatives yet</p>
+            <p className="inbox-empty-head">No roadmap items yet</p>
             <p className="inbox-empty-sub">
               {canManage ? (
-                <>Start one with <strong style={{ fontWeight: 600 }}>New initiative</strong>.</>
-              ) : "Admins and PMs create initiatives."}
+                <>Start one with <strong style={{ fontWeight: 600 }}>New roadmap item</strong>.</>
+              ) : "Admins and PMs create roadmap items."}
             </p>
           </div>
         </Card>
       )}
       {canDrag && items.length > 0 && (
-        <span className="board-drag-hint text-xs muted">
-          <span className="board-hint-touch">Press and hold a card to move it. </span>
-          {canManage && "Moving a public card emails its followers."}
-        </span>
+        <span className="board-hint-touch text-xs muted">Press and hold a card to move it.</span>
+      )}
+      {asking && (
+        <EmailMoveConfirm
+          name={asking.card.name}
+          followers={asking.card.followers}
+          target={asking.column}
+          onMove={() => { const a = asking; setAsking(null); hold(a.card, a.column, a.orderedIds); }}
+          onCancel={() => { const a = asking; setAsking(null); setItems(a.base); }}
+        />
       )}
       <div className="board-cols" ref={boardRef}>
         {COLUMNS.map(c => {

@@ -24,10 +24,10 @@ const KEY: Record<Tool, { label: string; hint: string } | null> = {
   experience_cloud: null,
 };
 const WHAT: Record<Tool, string> = {
-  productboard: "Notes become requests under their company. Features become initiatives. Products and components become product areas.",
-  aha: "Ideas become initiatives. The person who posted and each voter become requests under their organization. Categories become product areas.",
-  canny: "Posts become initiatives. The author and each voter become requests under their company. Boards and categories become product areas.",
-  experience_cloud: "Ideas from your Salesforce connection become initiatives. The author and each up-voter become requests under their account.",
+  productboard: "Notes become requests under their company. Features become roadmap items. Products and components become product areas.",
+  aha: "Ideas become roadmap items. The person who posted and each voter become requests under their organization. Categories become product areas.",
+  canny: "Posts become roadmap items. The author and each voter become requests under their company. Boards and categories become product areas.",
+  experience_cloud: "Ideas from your Salesforce connection become roadmap items. The author and each up-voter become requests under their account.",
 };
 
 const n = (k: number, word: string) => `${k} ${word}${k === 1 ? "" : "s"}`;
@@ -64,7 +64,7 @@ export function ToolImport({ onClose }: { onClose: () => void }) {
       const r = await run.import().finally(() => setStep(null));
       if (!r.ok) { setError(r.error); return; }
       setPreview(null); setKey("");
-      setDone(`Imported ${n(r.created, "request")}, ${n(r.initiatives, "new initiative")}, ${n(r.areas, "new product area")} and ${n(r.accountsCreated, "new account")}.${r.skipped ? ` Skipped ${r.skipped}.` : ""} Nobody was emailed.`);
+      setDone(`Imported ${n(r.created, "request")}, ${n(r.initiatives, "new roadmap item")}, ${n(r.areas, "new product area")} and ${n(r.accountsCreated, "new account")}.${r.skipped ? ` Skipped ${r.skipped}.` : ""} Nobody was emailed.`);
       router.refresh();
     });
   }

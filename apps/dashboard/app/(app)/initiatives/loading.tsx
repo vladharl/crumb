@@ -5,8 +5,8 @@ export default function Loading() {
   return (
     <>
       <PageHead
-        crumb="Initiatives"
-        title="Initiatives"
+        crumb="Roadmap items"
+        title="Roadmap items"
         // Word for word from initiatives/page.tsx, so the head doesn't reflow.
         actions={<SkeletonPill width={110} />}
       />
