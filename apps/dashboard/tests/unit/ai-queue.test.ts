@@ -28,7 +28,7 @@ beforeEach(() => {
   process.env.AISTACK_RETRY_BASE_MS = "1";
 });
 
-const opts = { maxTokens: 10, temperature: 0, scope: "test" };
+const opts = { maxTokens: 10, temperature: 0, scope: "test", guard: "self" as const };
 
 describe("aistack queue, retry and failover", () => {
   it("retries a busy primary until it answers", async () => {

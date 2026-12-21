@@ -78,7 +78,8 @@ describe("reply drafts", () => {
     });
     expect(r?.draft).toBe("Gracias, ya está en camino.");
     const p = prompts[0];
-    expect(p).toContain("Customer: ¿Hay novedades?\n\nVendor: Lo tenemos planeado.");
+    // The customer's words sit between the guard's markers; the vendor's don't.
+    expect(p).toMatch(/Customer: <<data-[\w-]+>>¿Hay novedades\?<<\/data-[\w-]+>>\n\nVendor: Lo tenemos planeado\./);
     expect(p).toContain("Write the reply in Spanish.");
     expect(p).toContain("Hi [name], [name] gets it on May [number].");
     expect(p).not.toContain("Sarah");
