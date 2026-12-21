@@ -65,7 +65,7 @@ test("a submission carries where it came from into the vendor's Details", async 
   await expect(pageLink).toHaveAttribute("href", `${host.origin}/reports/42?user-jwt=[redacted]&app-version=4.2.1`);
   await expect(from).toContainText("Acme Reports");
   // One device line: browser, OS, viewport, the customer's locale, the host's build.
-  await expect(from).toContainText(/Chrome \d+ · [^·]+ · 1280×720 · en-GB · App 4\.2\.1/);
+  await expect(from).toContainText(/Chrome \d+ · [^·]+ · 760×900 · en-GB · App 4\.2\.1/);
   await expect(from).toContainText("Came from news.example");
   await close();
 });
