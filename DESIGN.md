@@ -180,7 +180,7 @@ A deliberately two-tone palette — cream and toasted brown — with ember as th
 - **Display** (General Sans 600, 40px / `--fs-4xl`, line-height 1.08, -0.015em): Page H1 (`PageHead`) and large KPI numbers. The biggest voice on any screen — fixed, not fluid; drops to 28px under 640px.
 - **Headline** (General Sans 600, 24–30px / `--fs-2xl`–`3xl`, line-height ~1.2): Secondary page and section headings.
 - **Title** (General Sans 600, 16px / `--fs-lg`, line-height 1.3, -0.01em): Sub-section titles and design-system tile titles.
-- **Body** (Inter 400, 13px / `--fs-body`, line-height 1.5): The default. All working copy, list rows, form values. Prose ledes cap at ~64ch; dense tables may run wider.
+- **Body** (Inter 400, 13px / `--fs-body`, line-height 1.5): The default. All working copy, list rows, form values. Copy fills its card or column: no `ch` or pixel width caps on ledes and notes, so short text never breaks with empty room beside it. Headings use `text-wrap: pretty`, not `balance` (balance makes even, short lines that read as an early break). Exceptions: the centered empty-state line (`.inbox-empty-sub`, 42ch) and long-form changelog bodies (64ch).
 - **Overline / Card title** (General Sans 600, 12px / `--fs-sm`, uppercase, +0.10em): Card headers — small, tracked, set in the display face for a quiet editorial stamp.
 - **Label** (Inter 500, 10px / `--fs-2xs`, uppercase, +0.14em): Eyebrows, field labels, nav section headers, KPI captions, breadcrumbs. The most-used "small" treatment in the app.
 

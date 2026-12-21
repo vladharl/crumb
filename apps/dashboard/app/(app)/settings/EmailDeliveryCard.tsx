@@ -47,7 +47,7 @@ export function EmailDeliveryCard({ isAdmin }: { isAdmin: boolean }) {
             <p className="text-sm note">
               Sign-in and notification emails aren't being sent: Crumb writes them to the dashboard's logs instead. Bring your own relay with <span className="mono">CRUMB_EMAIL_PROVIDER=smtp</span> plus <span className="mono">SMTP_HOST</span>, <span className="mono">SMTP_PORT</span>, <span className="mono">SMTP_USER</span>, <span className="mono">SMTP_PASS</span>, and <span className="mono">CRUMB_EMAIL_FROM</span>.
             </p>
-            <p className="text-xs muted" style={{ margin: 0, lineHeight: 1.55, maxWidth: "62ch" }}>
+            <p className="text-xs muted" style={{ margin: 0, lineHeight: 1.55 }}>
               Until then, read sign-in links from <span className="mono">docker compose logs dashboard</span>. Prefer managed delivery? <a href="https://crumb.localhostlabs.net" style={{ color: "var(--ink)" }}>Crumb Cloud</a> includes it.
             </p>
           </>

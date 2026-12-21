@@ -85,7 +85,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 const expected = "sha256=" + createHmac("sha256", SECRET).update(rawBody).digest("hex");
 const ok = timingSafeEqual(Buffer.from(expected), Buffer.from(req.headers["x-crumb-signature"]));`}
           </div>
-          <p className="text-xs muted" style={{ margin: 0, lineHeight: 1.55, maxWidth: "62ch" }}>
+          <p className="text-xs muted" style={{ margin: 0, lineHeight: 1.55 }}>
             Answer with any 2xx within 10 seconds. Timeouts, connection errors, 429 and 5xx answers are retried twice, about 2 and 10 seconds apart. Redirects are not followed. After {MAX_FAILURES} failed events in a row an endpoint pauses itself; turn it back on here once it&apos;s healthy. Send test posts the sample for the endpoint&apos;s first event with an <span className="mono">X-Crumb-Test: 1</span> header.
           </p>
         </div>

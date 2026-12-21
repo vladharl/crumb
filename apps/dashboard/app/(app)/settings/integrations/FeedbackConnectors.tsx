@@ -163,7 +163,7 @@ export function FeedbackConnectors({
         after={<Pill>{paused ? "Paused" : connections.length ? `${connections.length} connected` : "None connected"}</Pill>}
       />
       <div className="col gap-3" style={{ padding: "0 4px 4px" }}>
-        <p className="text-xs muted" style={{ margin: 0, lineHeight: 1.55, maxWidth: "64ch" }}>
+        <p className="text-xs muted" style={{ margin: 0, lineHeight: 1.55 }}>
           {paused
             ? `Paused: your plan no longer includes feedback connectors, so nothing syncs. ${canManage ? "You" : "A workspace admin"} can still disconnect them.`
             : <>{aiEnabled

@@ -159,7 +159,7 @@ export function SyncCrmButton({ provider }: { provider: CrmProvider }) {
       </div>
       {/* After the row's buttons (order), on a line of its own (basis 100%). */}
       {(paused || lastProblem) && (
-        <div className="col gap-1 text-xs" style={{ order: 1, flexBasis: "100%", maxWidth: "62ch", lineHeight: 1.55 }}>
+        <div className="col gap-1 text-xs" style={{ order: 1, flexBasis: "100%", lineHeight: 1.55 }}>
           {paused && <span className="muted">{syncErrorText("plan_required", name)}</span>}
           {lastProblem && <span style={{ color: "var(--err-text)" }}>{lastProblem}</span>}
         </div>

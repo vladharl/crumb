@@ -89,7 +89,7 @@ export default async function ApiKeysPage() {
         <CardHead title="Connect over MCP" />
         <div className="card-body col gap-3">
           <div className="code">{mcpUrl}</div>
-          <p className="text-xs muted" style={{ margin: 0, lineHeight: 1.55, maxWidth: "62ch" }}>
+          <p className="text-xs muted" style={{ margin: 0, lineHeight: 1.55 }}>
             HTTP clients
           </p>
           <div className="code">
@@ -103,7 +103,7 @@ export default async function ApiKeysPage() {
   }
 }`}
           </div>
-          <p className="text-xs muted" style={{ margin: 0, lineHeight: 1.55, maxWidth: "62ch" }}>
+          <p className="text-xs muted" style={{ margin: 0, lineHeight: 1.55 }}>
             stdio clients
           </p>
           <div className="code">

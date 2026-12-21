@@ -57,7 +57,7 @@ export async function AccountHeroTile({ accountId }: { accountId: string }) {
       <Card>
         <div className="card-body row gap-5" style={{ alignItems: "center", flexWrap: "wrap" }}>
           <Avatar kind="ink" size="xl">{account.name[0]}</Avatar>
-          <div className="col gap-2 grow" style={{ minWidth: 220 }}>
+          <div className="col gap-2 grow" style={{ minWidth: "fit-content" }}>
             <div className="row gap-3 center" style={{ flexWrap: "wrap" }}>
               <span className="serif" style={{ fontSize: 32, lineHeight: 1.1 }}>{account.name}</span>
               <AccountArrEdit accountId={account.id} arrCents={arrHidden ? maskOne(account.arrCents) : account.arrCents} canEdit={canEdit} />

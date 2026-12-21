@@ -54,7 +54,7 @@ export default async function SecurityLogPage({ searchParams }: { searchParams?:
         />
         <div className="card-body col" style={{ gap: 12, padding: 0 }}>
           <div className="row" style={{ padding: "12px 14px 0", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
-            <p className="text-sm muted" style={{ margin: 0, maxWidth: 620 }}>
+            <p className="text-sm muted" style={{ margin: 0 }}>
               Sign-ins, roles, API keys, webhooks, fields, imports and exports. Entries can&apos;t be edited or deleted, and each one is sealed to the one before it.
             </p>
             <LogControls action={action} canExport={can(await getPerms(), "data.export")} />
