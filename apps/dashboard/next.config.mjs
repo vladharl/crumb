@@ -168,9 +168,11 @@ const nextConfig = {
       { key: "Content-Security-Policy", value: "frame-ancestors *; base-uri 'self'; object-src 'none'" },
     ];
     return [
-      { source: "/:path((?!.+/(?:roadmap|changelog)/embed$).*)", headers: securityHeaders },
+      { source: "/:path((?!.+/(?:roadmap|changelog|talk)/embed$).*)", headers: securityHeaders },
       { source: "/:slug/roadmap/embed", headers: embedHeaders },
       { source: "/:slug/changelog/embed", headers: embedHeaders },
+      // The Crumb Line chat in the talk.js panel. No sign-in inside it.
+      { source: "/:slug/talk/embed", headers: embedHeaders },
     ];
   },
 

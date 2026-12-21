@@ -8,13 +8,15 @@ import type { Line } from "@/lib/line/config";
 import { CopySnippetButton } from "../install/CopySnippetButton";
 import { saveLine } from "./actions";
 
-export function LineSettings({ initial, isAdmin, cloud, entitled, modelReady, url }: {
+export function LineSettings({ initial, isAdmin, cloud, entitled, modelReady, url, qrSvg, snippet }: {
   initial: Line;
   isAdmin: boolean;
   cloud: boolean;
   entitled: boolean;
   modelReady: boolean;
   url: string;
+  qrSvg: string;
+  snippet: string;
 }) {
   const [cfg, setCfg] = useState(initial);
   const [draft, setDraft] = useState({ greeting: initial.greeting, safety: initial.safetyEmails.join(", "), account: initial.accountName, cap: String(initial.dailyCap) });
@@ -49,8 +51,8 @@ export function LineSettings({ initial, isAdmin, cloud, entitled, modelReady, ur
         <CardHead title="Crumb Line" />
         <div className="card-body col gap-4">
           <p className="text-sm note" style={{ margin: 0 }}>
-            An assistant your customers talk to instead of filling in a form. It asks one or two questions, files the request,
-            answers from your public roadmap, and hands the conversation to a person when it should.
+            An assistant your customers talk to instead of filling in a form. It asks one or two questions, files a request,
+            and answers from your public roadmap. Every chat ends in a request, and the chat is in that request&apos;s Trail.
           </p>
           {!cloud && <p className="text-sm note" style={{ margin: 0 }}>Crumb Line runs on Crumb Cloud only.</p>}
           {cloud && !entitled && <p className="text-sm note" style={{ margin: 0 }}>Crumb Line needs a plan with AI. <Link href="/settings/billing">See plans</Link></p>}
@@ -70,6 +72,32 @@ export function LineSettings({ initial, isAdmin, cloud, entitled, modelReady, ur
           {cfg.enabled && <p className="text-2xs muted" style={{ margin: 0 }}>No sign-in. Share it on receipts, invoices, texts or a printed sign.</p>}
         </div>
       </Card>
+
+      {cfg.enabled && (
+        <Card>
+          <CardHead title="Where customers find it" />
+          <div className="card-body col gap-5">
+            <div className="row gap-4" style={{ alignItems: "flex-start", flexWrap: "wrap" }}>
+              <div aria-label={`QR code for ${url}`} role="img" style={{ width: 132, height: 132, flexShrink: 0, borderRadius: 8, overflow: "hidden", border: "var(--border)" }}
+                dangerouslySetInnerHTML={{ __html: qrSvg }} />
+              <div className="col gap-2 grow" style={{ minWidth: 200 }}>
+                <span className="field-label">QR code</span>
+                <span className="text-sm">Print it on receipts, invoices, a sign at the counter or a sticker in the cab. A phone camera opens the chat.</span>
+                <a className="btn sm" style={{ alignSelf: "flex-start" }} download="crumb-line-qr.svg"
+                  href={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(qrSvg)}`}>Download QR code</a>
+              </div>
+            </div>
+            <div className="col gap-2">
+              <span className="field-label">On your website</span>
+              <span className="text-sm">Paste this before <code>&lt;/body&gt;</code>. It adds a &ldquo;Talk to us&rdquo; button that opens the chat. No sign-in.</span>
+              <div className="row gap-3 center">
+                <code className="mono text-xs truncate grow" style={{ padding: "8px 10px", borderRadius: 8, background: "var(--surface-2)" }}>{snippet}</code>
+                <CopySnippetButton snippet={snippet} label="Copy the snippet" />
+              </div>
+            </div>
+          </div>
+        </Card>
+      )}
 
       <Card>
         <CardHead title="How it talks" />
