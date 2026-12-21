@@ -32,6 +32,8 @@ import type { PhiPanelData } from "@/lib/privacy/phi-panel";
 import { PipelinePanel } from "./PipelinePanel";
 import { RecordsPanel, type LinkedRecordView } from "./RecordsPanel";
 import { EvidencePanel } from "./EvidencePanel";
+import { TellPanel } from "./TellPanel";
+import type { TellPerson } from "@/lib/items/mutations";
 import type { EvidenceRow } from "@/lib/signals/evidence";
 import { PortalPanel, type PortalPanelData } from "./PortalPanel";
 import type { ThreadPipeline } from "@/lib/pipeline-db";
@@ -240,6 +242,7 @@ export type ThreadData = {
   pipeline: (ThreadPipeline & { nowMs: number }) | null;
   linkedRecords?: LinkedRecordView[];
   evidence?: EvidenceRow[];
+  tell?: { status: string; people: TellPerson[] } | null;
   // The workspace's own score (Settings > Scoring); null for the revenue default.
   score: ItemScore | null;
   // Posted on the public ideas portal; null for every other request.
@@ -944,6 +947,8 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
           {data.portal && <PortalPanel itemShortId={item.shortId} data={data.portal} canModerate={canWrite && !demo} />}
 
           {data.score && <ScoreCard score={data.score} />}
+
+          {!!data.tell?.people.length && <TellPanel shortId={item.shortId} status={data.tell.status} people={data.tell.people} canWrite={canWrite && !demo} />}
 
           {!!data.linkedRecords?.length && <RecordsPanel records={data.linkedRecords} />}
 
