@@ -26,6 +26,9 @@ export type Guard = {
   rule: string;
   // Wrap outside text. `max` cuts it before wrapping.
   data: (text: string | null | undefined, max?: number) => string;
+  // Wrap source code unchanged (lib/fix): an edit has to match the file's own
+  // text, so nothing is rewritten. Only the markers are taken out.
+  code: (text: string) => string;
   // Everything wrapped so far, for the output check.
   seen: string[];
   // Tricks found in the wrapped text, for logs.
@@ -48,6 +51,12 @@ export function newGuard(): Guard {
       const cut = max && clean.length > max ? clean.slice(0, max) : clean;
       seen.push(cut);
       return `<<data-${nonce}>>${cut}<</data-${nonce}>>`;
+    },
+    code(text) {
+      for (const t of detectInjection(text)) tricks.add(t);
+      const cut = text.replace(/<<\/?data-[\w-]*>>/gi, " ");
+      seen.push(cut);
+      return `<<data-${nonce}>>\n${cut}\n<</data-${nonce}>>`;
     },
   };
 }

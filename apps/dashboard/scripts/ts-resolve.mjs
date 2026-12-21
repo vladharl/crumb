@@ -1,13 +1,20 @@
 // Lets `node --experimental-strip-types` run scripts that import app modules
-// written without file extensions (import "./protocol"): a relative import
-// that is not found is tried again with ".ts". Used by scripts/line-eval.mts.
+// written without file extensions (import "./protocol") or through the "@/"
+// alias: an import that is not found is tried again with ".ts". The
+// "server-only" marker resolves to nothing. Used by scripts/line-eval.mts and
+// scripts/fix-eval.mts.
 import { register } from "node:module";
 
+const root = new URL("../", import.meta.url).href;
+
 register("data:text/javascript," + encodeURIComponent(`
+const root = ${JSON.stringify(root)};
 export async function resolve(spec, ctx, next) {
-  try { return await next(spec, ctx); }
+  if (spec === "server-only") return { url: "data:text/javascript,", shortCircuit: true };
+  const s = spec.startsWith("@/") ? root + spec.slice(2) : spec;
+  try { return await next(s, ctx); }
   catch (e) {
-    if (e?.code === "ERR_MODULE_NOT_FOUND" && /^\\.\\.?\\//.test(spec) && !/\\.[cm]?[jt]s$/.test(spec)) return next(spec + ".ts", ctx);
+    if (e?.code === "ERR_MODULE_NOT_FOUND" && (s !== spec || /^\\.\\.?\\//.test(s)) && !/\\.[cm]?[jt]s$/.test(s)) return next(s + ".ts", ctx);
     throw e;
   }
 }`));

@@ -1,0 +1,47 @@
+// What an AI-written fix may touch, and how big it may be. Anything past these
+// goes to people. Pure, and checked twice: here when Crumb writes the change,
+// and again by the customer's own workflow (public/crumb-fix.yml) before it
+// opens a pull request.
+
+// Lines added plus lines removed: changing one line counts as two.
+export const MAX_CHANGED_LINES = 20;
+export const MAX_FILES = 2;
+
+export type PeopleWhy = "too_big" | "sensitive" | "unsure" | "no_code" | "failed";
+
+// Never edited, whatever the size: what runs in CI or at install, what holds
+// secrets, and what steers other tools.
+const BLOCKED = [
+  /(^|\/)\.[^/]+(\/|$)/, // .github, .git, .env, .npmrc, .husky …
+  /(^|\/)(package(-lock)?\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|yarn\.lock|bun\.lockb?|Package\.(swift|resolved)|Podfile(\.lock)?|Gemfile(\.lock)?|Cargo\.(toml|lock)|go\.(mod|sum)|requirements[^/]*\.txt|pyproject\.toml|poetry\.lock|composer\.(json|lock)|Makefile|Dockerfile[^/]*|docker-compose[^/]*|wrangler\.[a-z]+|vercel\.json)$/i,
+  /(^|\/)(CLAUDE|AGENTS|GEMINI)\.md$/i,
+  /\.(sh|bash|zsh|ps1|bat|pem|key|p12|entitlements|plist|ya?ml|sql)$/i,
+  /(^|\/)(migrations?|drizzle|scripts|ci|deploy|infra|terraform|vendor|node_modules)\//i,
+];
+
+// Code where a small mistake is expensive. A person writes these.
+const SENSITIVE = /(auth|oauth|login|sign-?in|password|passkey|credential|keychain|secret|token|crypt|billing|payment|checkout|invoice|stripe|permission|entitlement|licen[cs]e|security|privacy|redact|sso|saml|scim|webhook)/i;
+
+const CODE = /\.(ts|tsx|js|jsx|mjs|cjs|vue|svelte|css|scss|less|html|swift|kt|java|rb|py|go|rs|php|cs|dart|m|mm|c|cc|cpp|h|ex|exs|astro)$/i;
+const NOT_SOURCE = /(^|\/)(tests?|__tests__|spec|e2e|fixtures?|__mocks__|dist|build|out|coverage)\/|\.(test|spec|min|d)\.[a-z]+$|Tests?\.swift$/i;
+
+export const blockedPath = (path: string) => path.startsWith("/") || path.split("/").includes("..") || BLOCKED.some((r) => r.test(path));
+export const sensitivePath = (path: string) => SENSITIVE.test(path);
+export const sourcePath = (path: string) => CODE.test(path) && !NOT_SOURCE.test(path) && !blockedPath(path);
+
+// Lines a small bug fix has no reason to add. `before` is the whole file as it
+// was: a link already in it may move, a new one may not arrive.
+const RISKY: RegExp[] = [
+  /\b(eval|exec|execSync|spawn|spawnSync|system|popen|NSTask)\s*\(|\bnew Function\s*\(|\bProcess\s*\(\s*\)|child_process|\bsubprocess\b/,
+  /\bprocess\.env\b|\bos\.environ\b|\bProcessInfo\b/,
+  /dangerouslySetInnerHTML|\.innerHTML\s*=|document\.cookie|<script\b/i,
+  /[A-Za-z0-9+/]{80,}/,
+];
+
+export function riskyAddition(added: string[], before: string): boolean {
+  for (const line of added) {
+    if (RISKY.some((r) => r.test(line)) && !before.includes(line.trim())) return true;
+    for (const url of line.match(/\b(?:https?|wss?|ftp):\/\/[^\s"'`<>)]+/gi) ?? []) if (!before.includes(url)) return true;
+  }
+  return false;
+}
