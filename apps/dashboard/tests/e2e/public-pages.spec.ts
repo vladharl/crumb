@@ -56,6 +56,7 @@ test("the roadmap shows public initiatives by lane, and nothing about customers"
 });
 
 test("a visitor follows by email, confirms from the emailed link, and unsubscribes in one click", async ({ page }) => {
+  test.skip(stdoutEmails() === null, "Set CRUMB_E2E_DEV_LOG to the dev server's log file to read the confirm email.");
   setPages(true);
   const email = `follower+${tag}@example.com`;
   await page.goto(`/${SLUG}/roadmap`);
