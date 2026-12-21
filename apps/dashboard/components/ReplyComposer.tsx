@@ -41,6 +41,7 @@ const SOURCE_LABELS: Record<string, string> = {
   gong: "Gong", zendesk: "Zendesk", intercom: "Intercom", freshdesk: "Freshdesk", freshchat: "Freshchat",
   mcp: "an AI assistant (MCP)", import: "an import from another tool", salesforce: "Salesforce",
   portal: "the ideas portal", github: "GitHub", discord: "Discord",
+  productboard: "a Productboard import", aha: "an Aha! import", canny: "a Canny import", experience_cloud: "an Experience Cloud import",
 };
 
 export function sourceLabel(source: string): string {
