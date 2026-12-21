@@ -177,6 +177,8 @@ export async function customerSays(ws: LineWorkspace, convIn: Conversation, rawT
       if (!conv.itemId) await fileRequest(ws, conv, { title: decision.title || firstWords(text), body: decision.body || text, type: decision.type ?? "question" });
       conv = await handOff(ws, await reload(conv.id), decision.handoffReason ?? "asked", text);
       meta.reason = decision.handoffReason;
+      // Someone may be in danger: our fixed, tested words, not the model's.
+      if (decision.handoffReason === "safety") reply = lineStrings(decision.lang ?? conv.lang).safety;
       break;
   }
 
