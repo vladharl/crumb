@@ -1,44 +1,31 @@
 import React from "react";
 import { useCurrentFrame, useVideoConfig, interpolate, spring } from "remotion";
-import { BRAND } from "./scenes";
 
-// The Crumb "Loop" mark — five ember dots curving into a comma, ported from
-// packages/ui/src/brand.tsx (same coordinates + graded opacity). Animated as a
-// staggered draw-on (each dot springs up in sequence) with a gentle rotation
-// settle, echoing the widget launcher's boot shimmer.
-const DOTS: Array<{ cx: number; cy: number; r: number; o: number }> = [
-  { cx: 16, cy: 5,  r: 2.0, o: 0.45 },
-  { cx: 26, cy: 11, r: 2.4, o: 0.60 },
-  { cx: 27, cy: 22, r: 2.8, o: 0.75 },
-  { cx: 18, cy: 28, r: 3.2, o: 0.88 },
-  { cx: 7,  cy: 22, r: 3.6, o: 1.0 },
-];
-
+// The Crumb logo mark, same drawing as packages/ui/src/brand.tsx. The bubble
+// springs up with a small rotation, then its crumb drops into place.
 export const LoopMark: React.FC<{ size?: number; delay?: number }> = ({ size = 132, delay = 0 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
 
-  // Whole-mark settle: a small counter-rotation easing to 0°.
-  const spin = spring({ frame: frame - delay, fps, config: { damping: 14, stiffness: 90 }, durationInFrames: 40 });
-  const rotate = interpolate(spin, [0, 1], [-22, 0]);
+  const bubble = spring({ frame: frame - delay, fps, config: { damping: 14, stiffness: 90 }, durationInFrames: 40 });
+  const crumb = spring({ frame: frame - delay - 12, fps, config: { damping: 12, stiffness: 120 }, durationInFrames: 30 });
+  const rotate = interpolate(bubble, [0, 1], [-22, 0]);
 
   return (
     <svg
-      viewBox="-4 -4 40 40"
+      viewBox="0 0 100 100"
       width={size}
       height={size}
-      style={{ overflow: "visible", transform: `rotate(${rotate}deg)`, transformOrigin: "center" }}
+      style={{ overflow: "visible", transform: `rotate(${rotate}deg) scale(${bubble})`, transformOrigin: "center" }}
       aria-hidden
     >
-      {DOTS.map((d, i) => {
-        const dotDelay = delay + i * 4;
-        const s = spring({ frame: frame - dotDelay, fps, config: { damping: 12, stiffness: 120 }, durationInFrames: 30 });
-        const scale = interpolate(s, [0, 1], [0, 1]);
-        const opacity = interpolate(s, [0, 1], [0, d.o]);
-        return (
-          <circle key={i} cx={d.cx} cy={d.cy} r={d.r * scale} fill={BRAND.ember} opacity={opacity} />
-        );
-      })}
+      <path d="M91.7 42.3A44 44 0 0 1 35.9 89.8C32 88.7 25 94 17.5 96.2C13.8 97.3 11.3 94.3 12.3 90.8C14 85 13.8 75.4 11.5 72.1A44 44 0 0 1 60.8 5.4A3 3 0 0 1 62.4 9.9A20.4 20.4 0 0 0 87.5 39.9A3 3 0 0 1 91.7 42.3Z" fill="#CF470D" />
+      <circle
+        cx={79.4}
+        cy={interpolate(crumb, [0, 1], [-20, 21.1])}
+        r={13 * crumb}
+        fill="#17352A"
+      />
     </svg>
   );
 };

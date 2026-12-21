@@ -14,8 +14,12 @@ export type MagicLinkVars = {
 const ESC: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ESC[c] ?? c);
 
-// Crumb's mark as text: Gmail and Outlook drop inline SVG.
-const EMBER_MARK = `<span style="color:#2F5BFF;font-size:22px;line-height:1">&#9679;</span>`;
+// Crumb's mark as a hosted PNG: Gmail and Outlook drop inline SVG. Left out
+// when CRUMB_APP_URL is unset, since there is no address to load it from.
+function brandMark(): string {
+  const app = appOrigin();
+  return app ? `<img src="${escapeHtml(app)}/crumb-mark.png" width="26" height="26" alt="" style="display:block;border:0">` : "";
+}
 
 function ttlPhrase(min: number): string {
   if (min < 60) return `${min} minute${min === 1 ? "" : "s"}`;
@@ -40,7 +44,7 @@ export function renderMagicLinkHtml(v: MagicLinkVars): string {
           <tr><td style="padding:0 8px 24px">
             <table role="presentation" cellpadding="0" cellspacing="0">
               <tr>
-                <td style="padding-right:10px">${EMBER_MARK}</td>
+                <td style="padding-right:10px">${brandMark()}</td>
                 <td>
                   <div style="font-weight:600;font-size:18px;letter-spacing:-0.01em">Crumb</div>
                   <div style="font-size:12px;color:#5C5B66">Follow the trail${workspace ? ` ${workspace}` : "."}</div>
@@ -113,7 +117,7 @@ export function renderSignupVerifyHtml(v: SignupVerifyVars): string {
           <tr><td style="padding:0 8px 24px">
             <table role="presentation" cellpadding="0" cellspacing="0">
               <tr>
-                <td style="padding-right:10px">${EMBER_MARK}</td>
+                <td style="padding-right:10px">${brandMark()}</td>
                 <td>
                   <div style="font-weight:600;font-size:18px;letter-spacing:-0.01em">Crumb</div>
                   <div style="font-size:12px;color:#5C5B66">Follow the trail.</div>
@@ -568,7 +572,7 @@ export function renderCustomerReplyNotificationHtml(v: CustomerReplyNotification
           <tr><td style="padding:0 8px 20px">
             <table role="presentation" cellpadding="0" cellspacing="0">
               <tr>
-                <td style="padding-right:10px">${EMBER_MARK}</td>
+                <td style="padding-right:10px">${brandMark()}</td>
                 <td>
                   <div style="font-weight:600;font-size:17px;letter-spacing:-0.01em">${ws}</div>
                   <div style="font-size:11px;color:#5C5B66;font-family:ui-monospace,JetBrains Mono,Menlo,monospace">${shortId} · ${account}</div>
@@ -645,7 +649,7 @@ function vendorShell(v: { workspaceName: string; eyebrow: string; rows: string; 
           <tr><td style="padding:0 8px 20px">
             <table role="presentation" cellpadding="0" cellspacing="0">
               <tr>
-                <td style="padding-right:10px">${EMBER_MARK}</td>
+                <td style="padding-right:10px">${brandMark()}</td>
                 <td>
                   <div style="font-weight:600;font-size:17px;letter-spacing:-0.01em">${escapeHtml(v.workspaceName)}</div>
                   <div style="font-size:11px;color:#5C5B66;font-family:ui-monospace,JetBrains Mono,Menlo,monospace">${escapeHtml(v.eyebrow)}</div>

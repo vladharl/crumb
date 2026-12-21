@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BrandMark } from "@crumb/ui";
+import { BrandMark, BrandName } from "@crumb/ui";
 
 export const metadata = { title: "Not found" };
 
@@ -19,7 +19,7 @@ export default function NotFound() {
           <div className="row gap-3 center">
             <BrandMark width={36} height={36} />
             <div className="col">
-              <span className="serif" style={{ fontSize: 22, lineHeight: 1.05 }}>Crumb</span>
+              <BrandName height={19} />
               <span className="text-xs muted">Follow the trail.</span>
             </div>
           </div>

@@ -194,7 +194,8 @@ describe("team invite email", () => {
 });
 
 describe("sign-in, signup and teammate emails", () => {
-  it("use a text mark, since Gmail and Outlook drop inline SVG", async () => {
+  it("use a hosted PNG mark, since Gmail and Outlook drop inline SVG", async () => {
+    process.env.CRUMB_APP_URL = "https://crumb.acme.test/";
     const link = "https://crumb.acme.test/x";
     await sendMagicLink({ to: "dev@acme.co", link, ttlMinutes: 15 });
     await sendSignupVerify({ to: "dev@acme.co", link, ttlMinutes: 30, workspaceName: "Acme" });
@@ -204,7 +205,8 @@ describe("sign-in, signup and teammate emails", () => {
     });
     for (const m of sent.slice(-3)) {
       expect(m.html).not.toContain("<svg");
-      expect(m.html).toContain("&#9679;");
+      expect(m.html).toContain('src="https://crumb.acme.test/crumb-mark.png"');
     }
+    delete process.env.CRUMB_APP_URL;
   });
 });

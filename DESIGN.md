@@ -238,8 +238,8 @@ Lead with the feel, then the spec. Every interactive component carries default /
 
 ### Signature: The Trail (loop made visible)
 - **TrailDots:** Four dots along an item's trail — *heard → answered → decided → closed* — derived from the item's status and whether a vendor replied. Lit stages are filled ember circles that grow stage by stage; unlit stages are hairline rings. The `aria-label` reads the lit stages and whether the loop is **open** or **closed**. This is the product's thesis rendered as a 36×10 SVG.
-- **BrandMark:** Five ember dots of increasing size and opacity tracing a curve — a crumb trail. Reused at favicon size and in the widget launcher.
-- **Trail Loader:** Four pulsing ember dots (staggered 0.15s) — the brand's loading state, echoing the mark.
+- **BrandMark and BrandName:** The logo is a speech bubble and its crumb, in tomato `#CF470D` and dark green `#17352A` (on dark: `#F5753D` and `#DDE8D0`). `BrandName` is the word in the logo's own letters. These two colors belong to the logo only (`--mark-body`, `--mark-crumb`); buttons and links stay on `ember`. Up to 32px the mark uses a drawing with a bigger crumb. Source files: `docs/assets/brand`. The widget wears the logo colors until a workspace picks its own dot color.
+- **Trail Loader:** Four pulsing ember dots (staggered 0.15s) — the brand's loading state, from the trail.
 - **Skeletons:** A warm shimmer (`crumb-shimmer`, cream-2 → cream-soft → cream-2) for tile-level loading — never a centered spinner. Both the loader and shimmer fully stop under `prefers-reduced-motion`.
 
 ## 6. Do's and Don'ts

@@ -1,5 +1,5 @@
 export { Ic } from "./icons";
-export { BrandMark, FaviconMark } from "./brand";
+export { BrandMark, BrandName } from "./brand";
 export { Card, CardHead, Btn, Pill, Avatar, Switch, Field, PageHead, Phone } from "./atoms";
 export { Dropdown, keepInView } from "./dropdown";
 export type { DropdownOption, DropdownProps } from "./dropdown";
