@@ -36,7 +36,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
   ] },
   { title: "Connections", items: [
     { href: "/settings/integrations", label: "Integrations",
-      keywords: "slack github jira linear salesforce hubspot stripe intercom discord webhooks api keys mcp oauth",
+      keywords: "slack github jira linear salesforce hubspot stripe intercom discord posthog amplitude cohorts webhooks api keys mcp oauth",
       parts: [
         { href: "/settings/integrations", label: "Apps" },
         { href: "/settings/webhooks", label: "Webhooks" },

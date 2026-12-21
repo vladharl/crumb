@@ -29,8 +29,10 @@ const SIZE_OPTIONS: Array<{ value: SizeBy; label: string }> = [
  */
 type PickRow = { key: string; label: string; value: string | null; options: Array<{ value: string; label: string }>; set: (v: string | null) => void };
 
-export function MapControls({ state, statusCounts, areaCount, fields = [], arrHidden = false }: {
+export function MapControls({ state, statusCounts, areaCount, fields = [], arrHidden = false, cohorts = [] }: {
   state: MapState;
+  /** Product analytics cohorts picked in Settings > Integrations. */
+  cohorts?: Array<{ id: string; name: string }>;
   arrHidden?: boolean;
   /** Pick-one and pick-several custom fields, offered as filters. */
   fields?: Array<{ id: string; label: string; options: string[] }>;
@@ -71,6 +73,11 @@ export function MapControls({ state, statusCounts, areaCount, fields = [], arrHi
       options: ARR_BANDS.map((b) => ({ value: b.value, label: b.label })),
       set: (v: string | null) => setAcct({ ...acct, arr: v as ArrBand | null }),
     }]),
+    ...(cohorts.length ? [{
+      key: "cohort", label: "Cohort", value: acct.cohort ?? null,
+      options: cohorts.map((c) => ({ value: c.id, label: c.name })),
+      set: (v: string | null) => setAcct({ ...acct, cohort: v }),
+    }] : []),
     ...fields.map((f) => ({
       key: `cf.${f.id}`, label: f.label, value: acct.fields[f.id] ?? null,
       options: [...f.options.map((o) => ({ value: o, label: o })), { value: NOT_SET, label: "Not set" }],

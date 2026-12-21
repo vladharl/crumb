@@ -6,6 +6,7 @@ import type { CrmProvider } from "@/lib/integrations/crm";
 import { syncCrmAccounts, type SyncResult } from "@/lib/integrations/crm/sync";
 import { syncStripeArr, type BillingSyncResult } from "@/lib/integrations/billing/sync";
 import { syncIntercomArr, type IntercomArrResult } from "@/lib/integrations/feedback/intercom-revenue";
+import { sweepCohorts } from "@/lib/integrations/analytics/sync";
 import { log } from "@/lib/log";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +14,8 @@ export const runtime = "nodejs";
 
 // Operator-facing CRM refresh (feature 1). Pulls accounts + ARR for every
 // workspace with a connected CRM, and ARR from each connected Stripe and
-// from Intercom's company monthly spend where Intercom is connected. Shares the CRUMB_INTERNAL_SWEEP_SECRET auth
+// from Intercom's company monthly spend where Intercom is connected, and
+// product analytics cohorts (lib/integrations/analytics). Shares the CRUMB_INTERNAL_SWEEP_SECRET auth
 // with the replay-sweep cron — no vendor-user context for a cron job.
 //
 //   curl -X POST -H "X-Crumb-Sweep-Secret: $CRUMB_INTERNAL_SWEEP_SECRET" \
@@ -73,6 +75,12 @@ export async function POST(req: Request) {
   const intercom: Array<{ workspace: string } & IntercomArrResult> = [];
   for (const ws of intercomWs) intercom.push({ workspace: ws.slug, ...(await syncIntercomArr(ws)) });
 
+  // Product analytics cohorts (PostHog, Amplitude): who a requester is by what they do.
+  const cohorts = await sweepCohorts().catch(err => {
+    log.warn("cohort sweep failed", { scope: "crumb/cohorts", err: String(err) });
+    return { connections: 0, pulled: 0, failed: 0 };
+  });
+
   const billingFailed = billing.filter((b) => !b.ok && b.error !== "plan_required");
   if (billingFailed.length) {
     log.warn("crm-sync cron: some Stripe syncs didn't complete", {
@@ -91,5 +99,5 @@ export async function POST(req: Request) {
     });
   }
   log.info("crm-sync cron ran", { scope: "crumb/crm", workspaces: rows.length, upserted, failed: failed.length, paused });
-  return NextResponse.json({ workspaces: rows.length, upserted, failed: failed.length, paused, results, billing, intercom });
+  return NextResponse.json({ workspaces: rows.length, upserted, failed: failed.length, paused, results, billing, intercom, cohorts });
 }

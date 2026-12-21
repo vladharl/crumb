@@ -19,6 +19,7 @@ import { FlipStage } from "./MapMotion";
 import s from "./areas.module.css";
 
 import { filterable, hasAccountFilters, readAccountFilters } from "@/lib/account-filters";
+import { filterCohorts } from "@/lib/integrations/analytics/cohorts";
 import { listFields } from "@/lib/custom-fields-db";
 import { getPerms } from "@/lib/permissions-server";
 import { can } from "@/lib/permissions";
@@ -43,10 +44,11 @@ export default async function AreasPage({ searchParams }: { searchParams: Promis
   // A role that can't see ARR can't filter by it either (it would reveal it).
   const acct = arrHidden ? { ...acctRead, arr: null } : acctRead;
   const acctOn = hasAccountFilters(acct);
-  const [treeRaw, fieldDefs, members] = await Promise.all([
+  const [treeRaw, fieldDefs, members, cohorts] = await Promise.all([
     loadAreaTree(workspace.id, { ...(statuses ? { statuses } : {}), since: range.since, until: range.until, ...(acctOn ? { acct } : {}) }),
     Promise.all([listFields(workspace.id, "account"), listFields(workspace.id, "item")]),
     db.select({ id: workspaceUsers.id, name: workspaceUsers.name }).from(workspaceUsers).where(eq(workspaceUsers.workspaceId, workspace.id)).orderBy(asc(workspaceUsers.name)),
+    filterCohorts(workspace.id),
   ]);
   const tree = arrHidden ? maskArrDeep(treeRaw) : treeRaw;
   const filterFields = fieldDefs.flat().filter(filterable).map(({ id, label, options }) => ({ id, label, options }));
@@ -98,7 +100,7 @@ export default async function AreasPage({ searchParams }: { searchParams: Promis
           </>
         ) : null}
       />
-      <MapControls state={state} statusCounts={tree.statusCounts} areaCount={areas.length} fields={filterFields} arrHidden={arrHidden} />
+      <MapControls state={state} statusCounts={tree.statusCounts} areaCount={areas.length} fields={filterFields} arrHidden={arrHidden} cohorts={cohorts} />
       {unplaced > 0 && <UnplacedBar count={unplaced} requests={tree.unplacedItems} ai={canEdit && ai} />}
       <div className={picked ? s.withDetail : undefined}>
         <div className={s.stage} key={view} data-view={view}>{themes.length ? <FlipStage>{body}</FlipStage> : <p className="muted">No requests on the map match these filters.</p>}</div>

@@ -7,10 +7,16 @@ import { ARR_BANDS, NOT_SET, type AccountFilters } from "./account-filters";
  * the server views. `arr` is the account's arr_cents; `values` is the
  * account's custom_values merged with the request's (field ids are unique
  * across both). A filter on a field the workspace no longer has passes, as
- * it does in the inbox, so an old link still opens.
+ * it does in the inbox, so an old link still opens. `submitter` is the
+ * request's submitter_id, for the cohort filter (a cohort that is gone
+ * passes too).
  */
-export function accountFiltersSql(f: AccountFilters, arr: SQL, values: SQL): SQL[] {
+export function accountFiltersSql(f: AccountFilters, arr: SQL, values: SQL, submitter?: SQL): SQL[] {
   const parts: SQL[] = [];
+  if (f.cohort && submitter) {
+    parts.push(sql`(not exists (select 1 from cohorts cx where cx.id = ${f.cohort}::uuid)
+      or exists (select 1 from cohort_members cm where cm.cohort_id = ${f.cohort}::uuid and cm.account_user_id = ${submitter}))`);
+  }
   const band = f.arr ? ARR_BANDS.find(b => b.value === f.arr) : undefined;
   if (band) {
     parts.push(sql`${arr} >= ${band.min}`);

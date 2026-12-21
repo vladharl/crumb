@@ -24,6 +24,8 @@ export type FilterOptions = {
   sources: string[];
   /** Pick-one and pick-several custom fields, on accounts or requests. */
   fields: Array<{ id: string; label: string; options: string[] }>;
+  /** Product analytics cohorts picked in Settings > Integrations. */
+  cohorts?: Array<{ id: string; name: string }>;
 };
 export type SavedView = { id: string; name: string; query: string; shared: boolean; mine: boolean };
 
@@ -79,6 +81,10 @@ export function Toolbar({ query, options, views, canManage, isAdmin, arrHidden =
       key: "area", label: "Product area", value: scope.area ?? ANY, any: ANY, searchable: options.areas.length > 8, onChange: set("area"),
       options: [{ value: ANY, label: "Any area" }, ...options.areas.map(a => ({ value: a.id, label: a.name }))],
     }] : []),
+    ...(options.cohorts?.length ? [{
+      key: "cohort", label: "Cohort", value: scope.cohort ?? ANY, any: ANY, searchable: options.cohorts.length > 8, onChange: set("cohort"),
+      options: [{ value: ANY, label: "Any cohort" }, ...options.cohorts.map(c => ({ value: c.id, label: c.name }))],
+    }] : []),
     ...options.fields.map(f => ({
       key: `cf.${f.id}`, label: f.label, value: scope.fields[f.id] ?? ANY, any: ANY, searchable: f.options.length > 8,
       onChange: (v: string) => {
@@ -100,7 +106,7 @@ export function Toolbar({ query, options, views, canManage, isAdmin, arrHidden =
   ];
 
   const reset = () => start(() => router.push(insightsHref(scope, {
-    account: null, tier: null, type: null, source: null, tag: null, assignee: null, initiative: null, area: null, line: null, cmp: null, rank: "arr", fields: {},
+    account: null, tier: null, type: null, source: null, tag: null, assignee: null, initiative: null, area: null, line: null, cmp: null, rank: "arr", fields: {}, cohort: null,
   }), { scroll: false }));
 
   // The range: presets, or "Custom range" with two dates.

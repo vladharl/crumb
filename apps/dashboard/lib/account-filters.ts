@@ -3,7 +3,8 @@
 // inbox (client side) and the server views read the URL and match rows the
 // same way.
 //
-// URL form: `arr=<band>` and one `cf.<field id>=<choice>` per field filter.
+// URL form: `arr=<band>`, `cohort=<cohort id>` (the requester is in that
+// product analytics cohort) and one `cf.<field id>=<choice>` per field filter.
 // The choice NOT_SET matches rows where the field is empty.
 
 import type { CustomValue, CustomValues } from "@crumb/db";
@@ -25,6 +26,8 @@ const ID_RE = /^[0-9a-f-]{36}$/i;
 
 export type AccountFilters = {
   arr: ArrBand | null;
+  /** A product analytics cohort the requester must be in (cohorts.id). */
+  cohort?: string | null;
   /** field id -> chosen option (or NOT_SET), in id order. */
   fields: Record<string, string>;
 };
@@ -46,15 +49,18 @@ export function readAccountFilters(p: URLSearchParams): AccountFilters {
     if (Object.keys(fields).length >= MAX_FIELD_FILTERS) break;
     fields[id.toLowerCase()] = v;
   }
-  return { arr, fields };
+  const cohort = p.get("cohort");
+  return { arr, ...(cohort && ID_RE.test(cohort) ? { cohort: cohort.toLowerCase() } : {}), fields };
 }
 
 /** `params` with the account filters written in (sorted, so saved views compare equal). */
 export function withAccountFilters(params: URLSearchParams, f: AccountFilters): URLSearchParams {
   const out = new URLSearchParams(params);
   out.delete("arr");
+  out.delete("cohort");
   for (const k of [...out.keys()]) if (k.startsWith(FIELD_PREFIX)) out.delete(k);
   if (f.arr) out.set("arr", f.arr);
+  if (f.cohort) out.set("cohort", f.cohort);
   for (const id of Object.keys(f.fields).sort()) out.set(FIELD_PREFIX + id, f.fields[id]!);
   return out;
 }
@@ -81,14 +87,16 @@ function valueHas(v: CustomValue | undefined, choice: string): boolean {
 /**
  * Whether a row passes. A field id is looked up in the account's values,
  * then the request's (ids are unique across both). A filter on a field the
- * workspace no longer has is ignored, so an old link still opens.
+ * workspace no longer has is ignored, so an old link still opens. So is a
+ * cohort that is gone (`known` holds field and cohort ids).
  */
 export function matchesAccountFilters(
-  row: { accountArrCents: number; accountFields: CustomValues; itemFields?: CustomValues },
+  row: { accountArrCents: number; accountFields: CustomValues; itemFields?: CustomValues; cohorts?: readonly string[] },
   f: AccountFilters,
   known?: ReadonlySet<string>,
 ): boolean {
   if (f.arr && !inArrBand(row.accountArrCents, f.arr)) return false;
+  if (f.cohort && (!known || known.has(f.cohort)) && !(row.cohorts ?? []).includes(f.cohort)) return false;
   for (const [id, choice] of Object.entries(f.fields)) {
     if (known && !known.has(id)) continue;
     const v = id in row.accountFields ? row.accountFields[id] : row.itemFields?.[id];
@@ -97,4 +105,4 @@ export function matchesAccountFilters(
   return true;
 }
 
-export const hasAccountFilters = (f: AccountFilters) => f.arr !== null || Object.keys(f.fields).length > 0;
+export const hasAccountFilters = (f: AccountFilters) => f.arr !== null || !!f.cohort || Object.keys(f.fields).length > 0;
