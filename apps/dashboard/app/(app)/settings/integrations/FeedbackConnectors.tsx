@@ -72,6 +72,28 @@ const PROVIDERS: ProviderDef[] = [
     hostHint: "Use your Freshchat API URL, like https://acme.freshchat.com/v2.",
   },
   {
+    id: "pendo",
+    name: "Pendo",
+    blurb: "Poll answers, and account usage and NPS",
+    fields: [{ key: "integrationKey", label: "Integration key", secret: true }],
+    credential: "integration key",
+    noun: "poll answers",
+  },
+  {
+    id: "qualtrics",
+    name: "Qualtrics",
+    blurb: "Survey answers (NPS, CSAT)",
+    fields: [
+      { key: "datacenter", label: "Datacenter ID", placeholder: "iad1", configKey: "datacenter" },
+      { key: "surveyId", label: "Survey ID", placeholder: "SV_0abc123", configKey: "surveyId" },
+      { key: "scoreQuestion", label: "Score question (optional)", placeholder: "QID1", configKey: "scoreQuestion" },
+      { key: "apiToken", label: "API token", secret: true },
+    ],
+    credential: "API token",
+    noun: "responses",
+    hostHint: "Use the datacenter ID from Account settings > Qualtrics IDs (like iad1), a survey ID like SV_0abc123 and a question ID like QID1.",
+  },
+  {
     id: "gong",
     name: "Gong",
     blurb: "Call transcripts",

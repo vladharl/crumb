@@ -14,6 +14,8 @@ import {
 } from "@/lib/integrations/feedback/types";
 import type { IngestOutcome } from "@/lib/feedback/ingest";
 import { syncIntercomArr } from "@/lib/integrations/feedback/intercom-revenue";
+import { syncPendoUsage } from "@/lib/integrations/feedback/pendo-usage";
+import { validQid, validSurveyId } from "@/lib/integrations/feedback/qualtrics";
 
 // Errors are codes (FeedbackConnectors.tsx words them): unknown_provider,
 // forbidden, not_entitled, missing_fields, invalid_host, not_connected,
@@ -48,6 +50,17 @@ function mapFields(
       if (!v("baseUrl") || !v("apiToken")) return { error: "missing_fields" };
       if (!vendorBaseUrl(v("baseUrl"), "freshchat.com")) return { error: "invalid_host" };
       return { accessToken: v("apiToken"), config: { baseUrl: v("baseUrl") } };
+    case "pendo":
+      if (!v("integrationKey")) return { error: "missing_fields" };
+      return { accessToken: v("integrationKey"), config: {} };
+    case "qualtrics":
+      if (!v("datacenter") || !v("apiToken") || !v("surveyId")) return { error: "missing_fields" };
+      if (!vendorSubdomain(v("datacenter")) || !validSurveyId(v("surveyId"))) return { error: "invalid_host" };
+      if (v("scoreQuestion") && !validQid(v("scoreQuestion"))) return { error: "invalid_host" };
+      return {
+        accessToken: v("apiToken"),
+        config: { datacenter: v("datacenter").toLowerCase(), surveyId: v("surveyId"), scoreQuestion: v("scoreQuestion") || undefined },
+      };
     default:
       return { error: "unknown_provider" };
   }
@@ -86,6 +99,7 @@ export async function connectFeedbackSource(
   // Intercom also fills ARR from company monthly spend; start it now rather
   // than at the next hourly run. Never rejects.
   if (provider === "intercom") void syncIntercomArr(g.workspace);
+  if (provider === "pendo") void syncPendoUsage(g.workspace);
   revalidatePath("/settings/integrations");
   return { ok: true, message: "Connected. Feedback will sync on the next pull." };
 }
