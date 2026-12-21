@@ -248,15 +248,21 @@ export async function loadNeedsYou(ws: Workspace, user: WorkspaceUser): Promise<
     }
   }
 
-  // Crumb Line conversations the assistant handed to a person. Safety ones
-  // first and to everyone who can act; the rest to admins and PMs.
+  // Crumb Line chats the assistant handed to the team. Each one filed a
+  // request, so the entry opens that request (the chat is in its Trail). It
+  // stays until a teammate replies after the customer's last message. Safety
+  // ones go first and to everyone who can act; the rest to admins and PMs.
   const lineRows = await db.select({
     id: conversations.id, reason: conversations.handoffReason, safety: conversations.safety,
-    at: conversations.updatedAt, who: accountUsers.name, business: conversations.visitor,
+    at: conversations.updatedAt, who: accountUsers.name, business: conversations.visitor, shortId: items.shortId,
   })
     .from(conversations)
+    .innerJoin(items, eq(items.id, conversations.itemId))
     .leftJoin(accountUsers, eq(accountUsers.id, conversations.accountUserId))
-    .where(and(eq(conversations.workspaceId, ws.id), eq(conversations.status, "human")))
+    .where(and(
+      eq(conversations.workspaceId, ws.id), eq(conversations.status, "human"),
+      sql`not exists (select 1 from replies r where r.item_id = ${conversations.itemId} and r.workspace_user_id is not null and r.internal = false and r.created_at > coalesce(${conversations.lastCustomerAt}, ${conversations.createdAt}))`,
+    ))
     .orderBy(desc(conversations.safety), desc(conversations.updatedAt))
     .limit(MAX_PER_KIND);
   for (const c of lineRows) {
@@ -266,9 +272,9 @@ export async function loadNeedsYou(ws: Workspace, user: WorkspaceUser): Promise<
       key: `line:${c.id}:${iso(c.at)}`,
       kind: "line", section: "inbox",
       title: c.safety ? `Safety: ${who} may need help now` : `${who} ${LINE_REASON[c.reason ?? "asked"] ?? "needs a person"}`,
-      sub: "Crumb Line conversation",
-      href: `/line/${c.id}`,
-      action: c.safety ? "Open now" : "Answer",
+      sub: `${c.shortId} · from Crumb Line`,
+      href: `/thread/${c.shortId}`,
+      action: c.safety ? "Open now" : "Reply",
       at: iso(c.at),
     });
   }

@@ -61,7 +61,6 @@ function navGroups(showAsk: boolean, portalHref: string | null): NavGroup[] {
       { id: "accounts", href: "/accounts", label: "Accounts", icon: Ic.building,
         match: p => p.startsWith("/accounts") },
       // Crumb Line: what customers told the assistant, on Cloud (as Ask).
-      ...(showAsk ? [{ id: "line", href: "/line", label: "Conversations", icon: Ic.chat, match: (p: string) => p.startsWith("/line") }] : []),
     ] },
     { title: "Plan", links: [
       { id: "initiatives", href: "/initiatives", label: "Initiatives", icon: Ic.road,

@@ -45,7 +45,7 @@ export async function GET(req: Request, { params }: { params: { slug: string } }
   const token = new URL(req.url).searchParams.get("token") ?? "";
   const conv = await conversationByToken(ws.id, token);
   if (!conv) return json({ error: "not_found" }, 404);
-  return json({ status: publicStatus(conv.status), messages: await publicTranscript(conv.id) });
+  return json({ status: publicStatus(conv.status), messages: await publicTranscript(conv) });
 }
 
 export async function POST(req: Request, { params }: { params: { slug: string } }) {
@@ -74,7 +74,7 @@ export async function POST(req: Request, { params }: { params: { slug: string } 
       return json({ error: "server_error" }, 500);
     }
   }
-  return json({ token, status: publicStatus(conv.status), messages: await publicTranscript(conv.id) });
+  return json({ token, status: publicStatus(conv.status), messages: await publicTranscript(conv) });
 }
 
 // What the visitor's page shows: the assistant is answering, or a person is.

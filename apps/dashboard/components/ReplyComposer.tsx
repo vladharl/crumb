@@ -58,7 +58,10 @@ export function noEmailNote(plan: NotifyPlan, kind: "reply" | "status", first: s
   switch (plan.reason) {
     // An AI assistant logged it for the team: there's no conversation to follow up in.
     case "source":         return `This came in through ${source ? sourceLabel(source) : "another tool"}, so ${first} won't be emailed.${source === "mcp" ? "" : " Follow up there too."}`;
-    case "no_email":       return `There's no email address for ${first}, so nothing gets emailed.`;
+    // A Crumb Line chat: the reply shows on the customer's chat page instead.
+    case "no_email":       return source === "line"
+      ? (kind === "reply" ? `There's no email address for ${first}. Your reply shows in their Crumb Line chat.` : `There's no email address for ${first}, so nothing gets emailed.`)
+      : `There's no email address for ${first}, so nothing gets emailed.`;
     case "unsubscribed":   return `${first} unsubscribed from email, so nothing gets emailed.`;
     case "muted":          return `${first} turned off ${kind} emails, so nothing gets emailed.`;
     case "not_configured": return `Email delivery isn't set up yet, so ${first} won't be emailed.`;

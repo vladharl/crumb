@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
-import { and, asc, desc, eq, gt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNotNull, sql } from "drizzle-orm";
 import {
   db, conversations, conversationMessages, items, replies, roadmapFollows, workspaces, workspaceUsers,
   type Conversation, type ConversationMessage, type Workspace,
@@ -54,12 +54,27 @@ export async function conversationByToken(workspaceId: string, token: string): P
 }
 
 // What the customer sees: no system lines, no teammate names.
-export async function publicTranscript(conversationId: string, after?: Date | null) {
-  const rows = await db.select({ id: conversationMessages.id, role: conversationMessages.role, body: conversationMessages.body, at: conversationMessages.createdAt })
-    .from(conversationMessages)
-    .where(and(eq(conversationMessages.conversationId, conversationId), after ? gt(conversationMessages.createdAt, after) : undefined))
-    .orderBy(asc(conversationMessages.createdAt)).limit(200);
-  return rows.filter(r => r.role !== "system").map(r => ({ id: r.id, from: r.role === "customer" ? "you" as const : r.role === "teammate" ? "team" as const : "assistant" as const, body: r.body, at: r.at.toISOString() }));
+// What the customer's page shows: their messages, the assistant's, and the
+// team's public replies on the request this chat filed (teammates answer
+// there, in the request's thread, never in a separate chat tool).
+export async function publicTranscript(conv: Pick<Conversation, "id" | "itemId" | "createdAt">) {
+  const [rows, team] = await Promise.all([
+    db.select({ id: conversationMessages.id, role: conversationMessages.role, body: conversationMessages.body, at: conversationMessages.createdAt })
+      .from(conversationMessages)
+      .where(eq(conversationMessages.conversationId, conv.id))
+      .orderBy(asc(conversationMessages.createdAt)).limit(200),
+    conv.itemId
+      ? db.select({ id: replies.id, body: replies.body, at: replies.createdAt }).from(replies)
+          .where(and(eq(replies.itemId, conv.itemId), eq(replies.internal, false), isNotNull(replies.workspaceUserId), gt(replies.createdAt, conv.createdAt)))
+          .orderBy(asc(replies.createdAt)).limit(100)
+      : Promise.resolve([]),
+  ]);
+  const out = [
+    ...rows.filter(r => r.role !== "system").map(r => ({ id: r.id, from: r.role === "customer" ? "you" as const : r.role === "teammate" ? "team" as const : "assistant" as const, body: r.body, at: r.at })),
+    ...team.map(r => ({ id: r.id, from: "team" as const, body: r.body, at: r.at })),
+  ];
+  out.sort((a, b) => a.at.getTime() - b.at.getTime());
+  return out.map(m => ({ ...m, at: m.at.toISOString() }));
 }
 
 async function say(conversationId: string, role: "customer" | "agent" | "teammate" | "system", body: string, meta?: Record<string, unknown>, workspaceUserId?: string) {
@@ -129,8 +144,7 @@ export async function customerSays(ws: LineWorkspace, convIn: Conversation, rawT
     // No model (Cloud AI off, cap reached, or the model failed): the message
     // still reaches a person.
     const capped = (await startedToday(ws.id)) > line.dailyCap;
-    if (!conv.itemId) await fileRequest(ws, conv, { title: firstWords(text), body: text, type: "question" });
-    conv = await handOff(ws, await reload(conv.id), "unclear", text);
+    conv = await handOff(ws, conv, "unclear", text);
     out.push(await say(conv.id, "agent", capped ? t.busy : t.fallback, { action: "fallback" }));
     return { replies: out, conversation: conv };
   }
@@ -171,6 +185,20 @@ export async function customerSays(ws: LineWorkspace, convIn: Conversation, rawT
   return { replies: out, conversation: conv };
 }
 
+// The requests the assistant may talk about. A typed email or phone number
+// proves nothing, so someone who only claims to be a known person sees the
+// request from this conversation, never that person's other requests. Only a
+// conversation whose identity the embedding app vouched for (verified) sees
+// the person's last 10.
+async function ownRequests(conv: Conversation, contact: Contact | null) {
+  const cols = { shortId: items.shortId, title: items.title, status: items.status };
+  const who = contact?.id ?? conv.accountUserId;
+  if (who && conv.visitor?.verified) {
+    return db.select(cols).from(items).where(eq(items.submitterId, who)).orderBy(desc(items.createdAt)).limit(10);
+  }
+  return conv.itemId ? db.select(cols).from(items).where(eq(items.id, conv.itemId)).limit(1) : [];
+}
+
 async function decide(ws: LineWorkspace, conv: Conversation, contact: Contact | null): Promise<AgentDecision | null> {
   if (!lineAgentConfigured() || !aiAllowedFor(ws, LINE_SOURCE)) return null;
   const line = readLine(ws.line);
@@ -181,10 +209,7 @@ async function decide(ws: LineWorkspace, conv: Conversation, contact: Contact | 
       .from(conversationMessages).where(eq(conversationMessages.conversationId, conv.id))
       .orderBy(asc(conversationMessages.createdAt)).limit(60),
     listPublicRoadmap(ws.id, { shippedLimit: 10 }),
-    (contact?.id ?? conv.accountUserId)
-      ? db.select({ shortId: items.shortId, title: items.title, status: items.status }).from(items)
-          .where(eq(items.submitterId, (contact?.id ?? conv.accountUserId)!)).orderBy(desc(items.createdAt)).limit(10)
-      : Promise.resolve([]),
+    ownRequests(conv, contact),
     conv.itemId ? db.select({ title: items.title }).from(items).where(eq(items.id, conv.itemId)).limit(1) : Promise.resolve([]),
   ]);
 
@@ -246,8 +271,18 @@ async function addToRequest(conv: Conversation, text: string) {
   await db.insert(replies).values({ itemId: conv.itemId, accountUserId: conv.accountUserId, body: text, internal: false });
 }
 
+// The assistant stops answering and the team takes it from the request. Every
+// chat ends in a request, so a handoff with nothing filed files one first.
 async function handOff(ws: LineWorkspace, conv: Conversation, reason: HandoffReason, lastText: string, kind?: string): Promise<Conversation> {
   const safety = reason === "safety";
+  if (!conv.itemId) {
+    const said = await db.select({ body: conversationMessages.body }).from(conversationMessages)
+      .where(and(eq(conversationMessages.conversationId, conv.id), eq(conversationMessages.role, "customer")))
+      .orderBy(asc(conversationMessages.createdAt)).limit(20);
+    const body = said.map(r => r.body).join("\n\n") || lastText;
+    await fileRequest(ws, conv, { title: safety ? `Safety alert: ${firstWords(lastText)}` : firstWords(lastText), body, type: "question" });
+    conv = await reload(conv.id);
+  }
   const next = await patch(conv, { status: "human", handoffReason: reason, safety: conv.safety || safety });
   await say(conv.id, "system", safety ? `Safety alert (${kind ?? "flagged"}). Team paged.` : `Handed to a person (${reason}).`, { reason, kind });
   if (safety) void pageSafety(ws, next, lastText).catch(e => log.error("line safety page failed", { scope: "crumb/line", error: String(e) }));
@@ -268,33 +303,6 @@ async function patch(conv: Conversation, set: Partial<Conversation>): Promise<Co
 async function reload(id: string): Promise<Conversation> {
   const [c] = await db.select().from(conversations).where(eq(conversations.id, id)).limit(1);
   return c!;
-}
-
-// ── The team's side ───────────────────────────────────────────
-
-export async function teammateSays(workspaceId: string, conversationId: string, user: { id: string }, text: string): Promise<ConversationMessage | null> {
-  const body = text.trim().slice(0, MAX_MESSAGE);
-  if (!body) return null;
-  const [conv] = await db.select().from(conversations).where(and(eq(conversations.id, conversationId), eq(conversations.workspaceId, workspaceId))).limit(1);
-  if (!conv) return null;
-  const m = await say(conv.id, "teammate", body, undefined, user.id);
-  await db.update(conversations).set({ status: conv.status === "closed" ? "closed" : "human", updatedAt: new Date() }).where(eq(conversations.id, conv.id));
-  if (conv.itemId) await db.insert(replies).values({ itemId: conv.itemId, workspaceUserId: user.id, body, internal: false });
-  return m;
-}
-
-export async function setConversationStatus(workspaceId: string, conversationId: string, status: "open" | "human" | "closed", user: { id: string; name: string }): Promise<boolean> {
-  const [conv] = await db.update(conversations).set({ status, handoffReason: status === "human" ? "asked" : null, updatedAt: new Date() })
-    .where(and(eq(conversations.id, conversationId), eq(conversations.workspaceId, workspaceId))).returning({ id: conversations.id });
-  if (!conv) return false;
-  const what = status === "closed" ? "closed the conversation" : status === "open" ? "gave the conversation back to the assistant" : "took the conversation";
-  await say(conv.id, "system", `${user.name} ${what}.`, { by: user.id, status });
-  return true;
-}
-
-export async function teammateName(id: string): Promise<string | null> {
-  const [u] = await db.select({ name: workspaceUsers.name }).from(workspaceUsers).where(eq(workspaceUsers.id, id)).limit(1);
-  return u?.name ?? null;
 }
 
 // ── small helpers ─────────────────────────────────────────────
