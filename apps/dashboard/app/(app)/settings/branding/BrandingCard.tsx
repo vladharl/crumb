@@ -27,6 +27,12 @@ function contrastRatio(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
+// Text on a launcher or badge color: white where it reads at 4.5:1, else ink.
+// Same rule as the widget's inkOn (apps/widget/src/widget.ts).
+function inkOn(color: string): string {
+  return /^#[0-9a-f]{6}$/i.test(color.trim()) && contrastRatio("#FFFFFF", color) < 4.5 ? "#1C1B22" : "#FFFFFF";
+}
+
 const SkelTile = ({ h = 28 }: { h?: number }) => (
   <div style={{
     border: "var(--border)",
@@ -54,7 +60,7 @@ function BrandingPreview({
 }: {
   dotColor: string; launcherBg: string; edge: Edge; offsetY: number; visibility: Visibility; initialSite: string;
 }) {
-  // Peek (the hover flag) can't be hovered in a static preview, so the three
+  // The reply note only shows when a reply arrives, so the three
   // launcher states are a toggle instead.
   const [state, setState] = useState<PreviewState>("news");
   const showDot = state !== "rest";
@@ -232,38 +238,48 @@ function BrandingPreview({
           </>
         )}
 
-        {/* The whisper tab, docked to the chosen edge of the preview frame —
-            floats above the site iframe like the real widget does. The
-            vertical nudge applies as on the live tab, clamped so an offset
-            sized for a full viewport can't push it out of this small pane. */}
+        {/* The launcher pill in the chosen bottom corner of the preview
+            frame, floating above the site iframe like the real widget. The
+            lift applies as on the live pill, clamped so a value sized for a
+            full viewport can't push it out of this small pane. */}
         {visibility !== "hidden" && (
         <div className="preview-launcher" data-edge={edge} style={{
           ["--lb" as string]: launcherBg,
           position: "absolute",
           zIndex: 1,
-          ...(edge === "right" ? { right: 0 } : { left: 0 }),
-          top: `clamp(56px, calc(50% + ${offsetY}px), calc(100% - 56px))`,
-          transform: "translateY(-50%)",
-          display: "flex", flexDirection: "column", alignItems: "center", gap: 8,
-          width: showDot ? 30 : 28,
-          padding: "12px 0",
-          fontFamily: "var(--font-body)", fontWeight: 500,
+          ...(edge === "right" ? { right: 12 } : { left: 12 }),
+          bottom: `clamp(12px, ${12 + Math.max(0, offsetY)}px, 60%)`,
+          display: "inline-flex", alignItems: "center", gap: 7,
+          height: 32, padding: "0 6px 0 11px",
+          paddingRight: showDot ? 6 : 13,
+          borderRadius: 999,
+          color: inkOn(launcherBg),
+          fontFamily: "var(--font-body)", fontWeight: 600, fontSize: 12.5,
+          whiteSpace: "nowrap",
         }}>
-          <LoopMark dotColor={dotColor} size={16} />
-          {/* Label follows the dot color — same rule as the widget's .l-label,
-              so the contrast warning below covers it too. */}
-          <span style={{ fontSize: 11, writingMode: "vertical-rl", letterSpacing: "0.04em", color: dotColor }}>Feedback</span>
-          {showDot && <span style={{ width: 6, height: 6, borderRadius: 999, background: dotColor }} />}
+          <LoopMark dotColor={dotColor} size={14} />
+          <span>Feedback</span>
+          {/* The count: a fixed round badge, the number set dead center
+              (same recipe as the widget's .l-count). */}
+          {showDot && (
+            <span style={{
+              display: "inline-grid", placeItems: "center", boxSizing: "border-box",
+              minWidth: 18, height: 18, padding: "0 5px", borderRadius: 999,
+              background: dotColor, color: inkOn(dotColor),
+              fontSize: 10.5, fontWeight: 700, lineHeight: 1,
+              fontVariantNumeric: "tabular-nums", textAlign: "center",
+            }}><span className="preview-count-num">2</span></span>
+          )}
           {showFlag && (
             <span className="preview-flag" style={{
               position: "absolute",
-              ...(edge === "right" ? { right: "calc(100% + 8px)" } : { left: "calc(100% + 8px)" }),
-              top: "50%",
-              transform: "translateY(-50%)",
-              display: "flex", alignItems: "center", gap: 5,
-              whiteSpace: "nowrap",
+              ...(edge === "right" ? { right: 0 } : { left: 0 }),
+              bottom: "calc(100% + 8px)",
+              display: "flex", flexDirection: "column", gap: 2,
+              width: 200, whiteSpace: "normal",
             }}>
-              Maya replied <span style={{ color: "var(--ember)", fontWeight: 600 }}>· 2</span>
+              <span style={{ fontWeight: 600, color: "#1C1B22" }}>New reply</span>
+              <span>On &ldquo;Export to CSV&rdquo;</span>
             </span>
           )}
         </div>
@@ -284,25 +300,27 @@ function BrandingPreview({
         )}
       </div>
 
-      {/* Flat whisper-tab treatment — the same recipe as the widget's .launcher
-          CSS (apps/widget/src/styles.ts), driven by --lb so what the vendor
+      {/* The launcher pill: the same recipe as the widget's .launcher CSS
+          (apps/widget/src/styles.ts), driven by --lb so what the vendor
           picks here is what their customers see. Keep the two in sync.
           dangerouslySetInnerHTML (not a text child) so React doesn't
           HTML-escape the CSS in SSR. */}
       <style dangerouslySetInnerHTML={{ __html: `
         .preview-launcher {
           background: var(--lb);
-          border: 1px solid rgba(255, 255, 255, 0.12);
-          box-shadow: 0 1px 2px rgba(28,27,34, 0.08);
+          border: 1px solid rgba(28,27,34, 0.10);
+          box-shadow: 0 6px 18px rgba(28,27,34, 0.14), 0 1px 2px rgba(28,27,34, 0.08);
         }
-        .preview-launcher[data-edge="right"] { border-right: 0; border-radius: 8px 0 0 8px; }
-        .preview-launcher[data-edge="left"]  { border-left: 0;  border-radius: 0 8px 8px 0; }
+        .preview-count-num { display: block; text-box: trim-both cap alphabetic; }
+        @supports not (text-box: trim-both cap alphabetic) {
+          .preview-count-num { transform: translateY(0.1em); }
+        }
         .preview-flag {
           background: #FAFAF7;
           color: #3A3946;
           border: 1px solid rgba(28,27,34, 0.16);
-          border-radius: 6px;
-          padding: 6px 10px;
+          border-radius: 10px;
+          padding: 8px 10px;
           font-size: 12px;
           font-weight: 500;
           box-shadow: 0 1px 2px rgba(28,27,34, 0.08);
@@ -388,7 +406,7 @@ export function BrandingCard({
     const ratio = contrastRatio(accent, launcherBg);
     if (ratio < 3.0) {
       setContrastWarning(
-        `Heads-up: your dot and launcher colors have a contrast ratio of ${ratio.toFixed(2)}. The loop mark and label may be hard to read. The preview on the right shows the live result.`,
+        `Heads-up: your dot and launcher colors have a contrast ratio of ${ratio.toFixed(2)}. The loop mark may be hard to read. The preview on the right shows the live result.`,
       );
     }
     startTransition(async () => {
@@ -427,14 +445,14 @@ export function BrandingCard({
             <ColorPicker label="Dot color" value={accent} onChange={setAccent} />
           </Field>
 
-          <Field label="Edge">
+          <Field label="Corner">
             <Dropdown
-              ariaLabel="Edge"
+              ariaLabel="Corner"
               value={edge}
               onChange={v => setEdge(v as typeof edge)}
               options={[
-                { value: "right", label: "Right" },
-                { value: "left", label: "Left" },
+                { value: "right", label: "Bottom right" },
+                { value: "left", label: "Bottom left" },
               ]}
             />
           </Field>
@@ -455,11 +473,11 @@ export function BrandingCard({
           </Field>
 
           <Field
-            label="Vertical nudge (px)"
-            help="Positive moves the tab down."
+            label="Lift from bottom (px)"
+            help="Raise it to clear your own buttons."
           >
             <input
-              className="input mono" type="number" aria-label="Vertical nudge"
+              className="input mono" type="number" aria-label="Lift from bottom"
               value={offsetY} onChange={e => setOffsetY(parseInt(e.target.value, 10) || 0)}
               style={{ width: 110 }}
             />
