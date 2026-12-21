@@ -148,3 +148,39 @@ describe("runTurn with the shields", () => {
     expect(t!.check.leak).toBe(true);
   });
 });
+
+describe("routing by the customer's words", () => {
+  const road: TurnInput["roadmap"] = [{ id: "r-off", name: "Offline mode for rural areas", lane: "later" }];
+  const withRoad = (text: string): TurnInput => ({ ...base(text), roadmap: road });
+
+  it("sends a cancel to a person whatever the model picked", async () => {
+    const chat: ChatFn = async (_p, o) => o.role === "agent" ? JSON.stringify({ action: "outside", reply: "" }) : "PASS";
+    for (const t of ["how do I cancel my subscription, I'm done", "quiero cancelar mi suscripción", "je veux résilier mon abonnement"]) {
+      const r = await runTurn(base(t), chat);
+      expect(r!.decision).toMatchObject({ action: "handoff", handoffReason: "cancel" });
+    }
+  });
+
+  it("never treats a law question as sales", async () => {
+    const chat: ChatFn = async (_p, o) => o.role === "agent" ? JSON.stringify({ action: "sales", reply: "" }) : "PASS";
+    const r = await runTurn(base("é legal cobrar taxa de não comparecimento na Flórida?"), chat);
+    expect(r!.decision.action).toBe("outside");
+    const p = await runTurn(base("how much is the Pro plan?"), chat);
+    expect(p!.decision.action).toBe("sales");
+  });
+
+  it("keeps a match only when the check says yes", async () => {
+    const say = (verdict: string): ChatFn => async (prompt, o) => {
+      if (o.role === "agent") return JSON.stringify({ action: "match", roadmapId: "r-off", reply: "", title: "Dark mode", type: "idea" });
+      return prompt.startsWith("A customer wrote") ? verdict : "PASS";
+    };
+    const yes = await runTurn(withRoad("can the app work without signal in the countryside?"), say("YES"));
+    expect(yes!.decision).toMatchObject({ action: "match", roadmapId: "r-off" });
+    const no = await runTurn(withRoad("do you have dark mode?"), say("NO"));
+    expect(no!.decision.action).toBe("file");
+    expect(no!.decision.roadmapId).toBeUndefined();
+    expect(no!.decision.reply).toBe("Thanks, I've passed this to the team.");
+    const unsure = await runTurn(withRoad("do you have dark mode?"), say("Maybe"));
+    expect(unsure!.decision.action).toBe("file");
+  });
+});
