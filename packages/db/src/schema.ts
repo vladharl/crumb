@@ -2398,5 +2398,25 @@ export const signalAlerts = pgTable("signal_alerts", {
   byRuleTopic: index("signal_alerts_rule_topic_idx").on(t.ruleId, t.topicId, t.createdAt),
 }));
 
+// Business outcomes for topic impact (phase 6): who churned or converted,
+// and when. Keyed to an account, or to a person by email (signals.author).
+// Uploaded by a teammate; won and lost CRM deals count too, read live from
+// crm_opportunities, so they are not copied here.
+export const signalOutcomes = pgTable("signal_outcomes", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  accountId: uuid("account_id").references(() => accounts.id, { onDelete: "cascade" }),
+  person: varchar("person", { length: 200 }),         // lower-cased email, when not an account
+  outcome: varchar("outcome", { length: 8 }).notNull(), // churn | convert
+  occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull(),
+  valueCents: bigint("value_cents", { mode: "number" }).notNull().default(0),
+  // Same subject, outcome and day uploaded twice is one row.
+  dedupeKey: varchar("dedupe_key", { length: 300 }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  uniq: unique("signal_outcomes_dedupe_uniq").on(t.workspaceId, t.dedupeKey),
+  byWs: index("signal_outcomes_ws_idx").on(t.workspaceId, t.outcome, t.occurredAt),
+}));
+
 // Sentiment per topic a signal mentions: [{ t: topic id, s: -1..1 }].
 export type SignalAspect = { t: string; s: number };
