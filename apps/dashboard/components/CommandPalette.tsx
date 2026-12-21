@@ -40,7 +40,7 @@ const SEARCHED: Array<[keyof PaletteResults, string]> = [
   ["feedback", "Feedback"],
   ["people", "People"],
   ["accounts", "Accounts"],
-  ["initiatives", "Initiatives"],
+  ["initiatives", "Roadmap items"],
   ["tags", "Tags"],
   ["changelog", "Changelog"],
   ["captures", "Captures"],
@@ -220,7 +220,7 @@ export function CommandProvider({ groups, children }: { groups: CommandGroup[]; 
               aria-controls={`${id}-list`}
               aria-activedescendant={current >= 0 ? optionId(current) : undefined}
               aria-autocomplete="list"
-              aria-label="Search feedback, accounts and initiatives, or jump to a page"
+              aria-label="Search feedback, accounts and roadmap items, or jump to a page"
               placeholder="Search"
               autoComplete="off"
               spellCheck={false}

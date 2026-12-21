@@ -59,7 +59,7 @@ export const HELP_GROUPS: HelpGroup[] = [
       },
       {
         q: "Who hears about a status change?",
-        a: "The customer who sent the request, if it came in through the widget. The widget shows them every change, and they're emailed when it moves to Planned, In progress, Shipped, Won't ship or Set aside, unless they've turned those emails off or email isn't set up yet. Customers whose requests were merged into it get the same emails. People following an initiative on your public roadmap are emailed when it moves to another column.",
+        a: "The customer who sent the request, if it came in through the widget. The widget shows them every change, and they're emailed when it moves to Planned, In progress, Shipped, Won't ship or Set aside, unless they've turned those emails off or email isn't set up yet. Customers whose requests were merged into it get the same emails. People following a roadmap item on your public roadmap are emailed when it moves to another column.",
         keywords: "notify notification email customer told follow follower merged duplicate",
       },
       {
@@ -74,9 +74,9 @@ export const HELP_GROUPS: HelpGroup[] = [
         link: { href: "/settings/sources#slack", label: "Connect Slack" },
       },
       {
-        q: "What's the difference between the Inbox and Initiatives?",
-        a: "The Inbox is the raw stream of incoming loops. Initiatives group related loops into something you're deciding on or building, so the roadmap reflects real demand.",
-        keywords: "initiatives roadmap group cluster theme",
+        q: "What's the difference between the Inbox and Roadmap items?",
+        a: "The Inbox is the raw stream of incoming loops. Roadmap items group related loops into something you're deciding on or building, so the roadmap reflects real demand.",
+        keywords: "roadmap items initiatives group cluster theme",
       },
     ],
   },

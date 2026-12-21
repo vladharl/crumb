@@ -461,7 +461,7 @@ export function RowActionMenu({
               {canWrite && opt({ label: "Assign to…", drill: true, onClick: () => setPane("assign") })}
               {canStatus && !merged && opt({ label: "Set status…", drill: true, onClick: () => setPane("status") })}
               {canManageInitiatives && initiatives.length > 0 &&
-                opt({ label: "Move to initiative…", drill: true, onClick: () => setPane("initiative") })}
+                opt({ label: "Move to roadmap item…", drill: true, onClick: () => setPane("initiative") })}
               {onDelete && opt({ label: "Mark as spam…", onClick: () => remove("spam") })}
               {onDelete && opt({ label: "Delete…", onClick: () => remove("delete") })}
             </>
@@ -511,7 +511,7 @@ export function RowActionMenu({
           {pane === "initiative" && (
             <>
               {backRow}
-              {opt({ key: "__clear", label: "No initiative", selected: initiativeId === null, onClick: () => run(() => bulkSetInitiative([itemId], null)) })}
+              {opt({ key: "__clear", label: "No roadmap item", selected: initiativeId === null, onClick: () => run(() => bulkSetInitiative([itemId], null)) })}
               {initiatives.map(i =>
                 opt({ key: i.id, label: i.name, selected: i.id === initiativeId, onClick: () => run(() => bulkSetInitiative([itemId], i.id)) }),
               )}

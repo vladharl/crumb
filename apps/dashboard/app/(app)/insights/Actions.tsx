@@ -87,10 +87,10 @@ export function MakeInitiative({ name, shortIds, canManage }: { name: string; sh
     <button type="button" className="btn sm" disabled={pending} aria-busy={pending}
       onClick={() => start(async () => {
         const r = await makeInitiativeFromTopic({ name, shortIds });
-        if (r.ok) { setMade({ id: r.id, shortId: r.shortId }); toast.show({ message: `Made initiative ${r.shortId} with ${shortIds.length} requests` }); }
+        if (r.ok) { setMade({ id: r.id, shortId: r.shortId }); toast.show({ message: `Made roadmap item ${r.shortId} with ${shortIds.length} requests` }); }
         else toast.show({ message: "Couldn't make the initiative.", tone: "error" });
       })}>
-      Make initiative
+      Make roadmap item
     </button>
   );
 }

@@ -353,8 +353,8 @@ export function InitiativesBoard({ initial, canManage }: { initial: BoardItem[];
             <div
               className="col gap-1"
               title={it.arrAtStakeCents > 0
-                ? `${formatArr(it.arrAtStakeCents, " ARR at stake")} across ${it.accountCount} ${it.accountCount === 1 ? "account" : "accounts"}`
-                : `Open feedback from ${it.accountCount} ${it.accountCount === 1 ? "account" : "accounts"}, ARR not set`}
+                ? `${formatArr(it.arrAtStakeCents, " ARR at stake")} across ${it.accountCount} ${it.accountCount === 1 ? "customer" : "customers"}, each counted once`
+                : `${it.accountCount} ${it.accountCount === 1 ? "customer" : "customers"} asked or voted, ARR not set`}
             >
               <div className="row between center gap-2">
                 <span className="text-xs" style={{ color: "var(--text)" }}>
@@ -365,7 +365,7 @@ export function InitiativesBoard({ initial, canManage }: { initial: BoardItem[];
                   )}
                 </span>
                 <span className="text-2xs muted" style={{ flexShrink: 0 }}>
-                  {it.accountCount} {it.accountCount === 1 ? "acct" : "accts"}
+                  {it.accountCount} {it.accountCount === 1 ? "customer" : "customers"}
                 </span>
               </div>
               {it.arrAtStakeCents > 0 && !isMaskedArr(it.arrAtStakeCents) && (
@@ -403,16 +403,6 @@ export function InitiativesBoard({ initial, canManage }: { initial: BoardItem[];
                 <span className="text-xs muted">Public</span>
               </label>
               <span className="row gap-1 center" style={{ marginLeft: "auto" }}>
-                {it.isPublic && it.followers > 0 && (
-                  <span
-                    className="text-xs muted"
-                    style={{ marginRight: 4 }}
-                    title="Customers who voted for this on the roadmap. They get an email when it moves."
-                  >
-                    {it.followers} vote{it.followers === 1 ? "" : "s"}
-                    {it.voteArrCents > 0 && <> · <span className="mono">{formatArr(it.voteArrCents)}</span></>}
-                  </span>
-                )}
                 {/* Reordering without a drag, for keyboards and touch.
                     At an end the button stays focusable and does nothing. */}
                 {movable && colItems.length > 1 && ([-1, 1] as const).map(step => {
@@ -459,11 +449,11 @@ export function InitiativesBoard({ initial, canManage }: { initial: BoardItem[];
       {items.length === 0 && (
         <Card>
           <div className="inbox-empty quiet">
-            <p className="inbox-empty-head">No initiatives yet</p>
+            <p className="inbox-empty-head">No roadmap items yet</p>
             <p className="inbox-empty-sub">
               {canManage ? (
-                <>Start one with <strong style={{ fontWeight: 600 }}>New initiative</strong>.</>
-              ) : "Admins and PMs create initiatives."}
+                <>Start one with <strong style={{ fontWeight: 600 }}>New roadmap item</strong>.</>
+              ) : "Admins and PMs create roadmap items."}
             </p>
           </div>
         </Card>

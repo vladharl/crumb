@@ -100,7 +100,7 @@ export function AnnounceControls({ entryId, title, audience, onPublished, childr
         emails ? null : "No one gets this announcement by email.",
         heardLine(alreadyHeard),
         marking
-          ? `The initiative's ${count(openItems, "open request")} move to Shipped too. Customers who get this announcement aren't sent a separate Shipped email. Anyone else who gets Shipped emails still gets one.`
+          ? `The roadmap item's ${count(openItems, "open request")} move to Shipped too. Customers who get this announcement aren't sent a separate Shipped email. Anyone else who gets Shipped emails still gets one.`
           : null,
       ].filter(Boolean).join(" "),
       confirmLabel: emails ? `Publish and email ${reach + followers}` : "Publish and mark Shipped",

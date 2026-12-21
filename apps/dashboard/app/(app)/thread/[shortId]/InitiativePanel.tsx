@@ -70,7 +70,7 @@ export function InitiativePanel({
 
   return (
     <Card>
-      <CardHead title="Initiative" />
+      <CardHead title="Roadmap item" />
       <div className="card-body col gap-3">
         {!editing && (
           <>
@@ -97,7 +97,7 @@ export function InitiativePanel({
               </div>
             ) : (
               <div className="row gap-2 center" style={{ justifyContent: "space-between" }}>
-                <span className="text-sm muted">No initiative set.</span>
+                <span className="text-sm muted">No roadmap item set.</span>
                 {canManage && (
                   <button
                     className="link-back"
@@ -115,8 +115,8 @@ export function InitiativePanel({
         {editing && !creating && (
           <div className="col gap-2">
             <Dropdown
-              ariaLabel="Pick an initiative"
-              placeholder="Pick an initiative…"
+              ariaLabel="Pick a roadmap item"
+              placeholder="Pick a roadmap item…"
               value={current?.id ?? null}
               disabled={pending}
               searchable={options.length > 8}
@@ -127,7 +127,7 @@ export function InitiativePanel({
               }}
               buttonStyle={{ minWidth: 200 }}
               options={[
-                { value: "__none", label: "No initiative" },
+                { value: "__none", label: "No roadmap item" },
                 ...options.map(o => ({ value: o.id, label: o.name })),
                 { value: "__create", label: "+ Create new…" },
               ]}
@@ -142,7 +142,7 @@ export function InitiativePanel({
           <div className="col gap-2">
             <input
               className="input"
-              aria-label="New initiative name"
+              aria-label="New roadmap item name"
               placeholder="e.g. User Management"
               value={newName}
               onChange={e => setNewName(e.target.value)}
@@ -172,7 +172,7 @@ export function InitiativePanel({
 function humanError(code: string): string {
   switch (code) {
     case "name_required": return "Name is required.";
-    case "forbidden":     return "Only admins and PMs can change initiatives.";
+    case "forbidden":     return "Only admins and PMs can change roadmap items.";
     default:              return "Something went wrong. Please try again.";
   }
 }

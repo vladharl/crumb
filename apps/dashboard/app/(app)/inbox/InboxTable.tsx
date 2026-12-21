@@ -1078,7 +1078,7 @@ export function InboxTable({
     if (selected.size === 0) return;
     const ids = Array.from(selected);
     const initiativeId = value === "__clear" ? null : value;
-    const name = initiativeId ? initiatives.find(i => i.id === initiativeId)?.name ?? "initiative" : null;
+    const name = initiativeId ? initiatives.find(i => i.id === initiativeId)?.name ?? "roadmap item" : null;
     const prev = new Map<string, string | null>();
     for (const r of rows) if (selected.has(r.id)) prev.set(r.id, r.initiativeId);
     startTransition(async () => {
@@ -1125,7 +1125,7 @@ export function InboxTable({
       if (res.ok) {
         clearSelection();
         router.refresh();
-        toast.show({ message: res.suggested > 0 ? `Clustered ${plural(res.suggested, "request")} into initiatives.` : "No new clusters found." });
+        toast.show({ message: res.suggested > 0 ? `Clustered ${plural(res.suggested, "request")} into roadmap items.` : "No new clusters found." });
       } else {
         toast.show({ message: errorMessage(res.error), tone: "error" });
       }
@@ -1254,12 +1254,12 @@ export function InboxTable({
                 options: [{ value: ANY, label: "Any account" }, ...accountOptions],
               },
               ...(initiatives.length > 0 ? [{
-                key: "initiative", label: "Initiative", any: ANY, value: filters.initiative ?? ANY,
+                key: "initiative", label: "Roadmap item", any: ANY, value: filters.initiative ?? ANY,
                 onChange: (v: string) => setFilters({ initiative: v === ANY ? null : v }),
                 searchable: initiatives.length > 8,
                 options: [
-                  { value: ANY, label: "Any initiative" },
-                  { value: INITIATIVE_NONE, label: "No initiative" },
+                  { value: ANY, label: "Any roadmap item" },
+                  { value: INITIATIVE_NONE, label: "No roadmap item" },
                   ...initiatives.map(i => ({ value: i.id, label: i.name })),
                 ],
               }] : []),
@@ -1431,17 +1431,17 @@ export function InboxTable({
 
           {canManageInitiatives && (
             <label className="row gap-2 center text-sm" style={{ flex: "0 0 auto" }}>
-              <span className="muted">Initiative</span>
+              <span className="muted">Roadmap item</span>
               <Dropdown
                 size="sm"
-                ariaLabel="Set initiative"
-                placeholder="Set initiative…"
+                ariaLabel="Set roadmap item"
+                placeholder="Set roadmap item…"
                 value={null}
                 disabled={pending}
                 searchable={initiatives.length > 8}
                 onChange={applyInitiative}
                 options={[
-                  { value: "__clear", label: "No initiative" },
+                  { value: "__clear", label: "No roadmap item" },
                   ...initiatives.map(i => ({ value: i.id, label: i.name })),
                 ]}
               />
@@ -1498,7 +1498,7 @@ export function InboxTable({
               <span role="columnheader" className="inbox-col-type">Type</span>
               <span role="columnheader">Title</span>
               <span role="columnheader" className="inbox-col-account">Account · by</span>
-              <span role="columnheader" className="inbox-col-initiative">Initiative</span>
+              <span role="columnheader" className="inbox-col-initiative">Roadmap item</span>
               <span role="columnheader">Status</span>
               <span role="columnheader" className="inbox-col-asg">Asg.</span>
               <span role="columnheader">Activity</span>
@@ -1695,7 +1695,7 @@ export function InboxTable({
                       />
                     ) : it.suggestion && canManageInitiatives ? (
                       // maxWidth caps the chip at the 140px cell so the long
-                      // initiative name truncates instead of overflowing (and,
+                      // roadmap item name truncates instead of overflowing (and,
                       // being row-interactive/z-2, painting over the Status cell).
                       <span className="row-interactive" style={{ display: "inline-flex", minWidth: 0, maxWidth: "100%" }}>
                         <SuggestionChip
@@ -1826,7 +1826,7 @@ export function InboxTable({
             </Btn>
             {!clusterEnabled && (
               <Pill ring title={initiatives.length === 0 ? undefined : "The AI provider key isn't set on this deployment."}>
-                {initiatives.length === 0 ? "Add an initiative first" : "AI clustering not set up"}
+                {initiatives.length === 0 ? "Add a roadmap item first" : "AI clustering not set up"}
               </Pill>
             )}
           </div>

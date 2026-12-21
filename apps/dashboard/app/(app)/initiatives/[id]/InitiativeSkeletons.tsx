@@ -10,7 +10,7 @@ export function InitiativeHeaderSkeleton() {
   return (
     <>
       <PageHead
-        crumb={<Link href="/initiatives" style={{ color: "inherit" }}>Initiatives</Link>}
+        crumb={<Link href="/initiatives" style={{ color: "inherit" }}>Roadmap items</Link>}
         title={<SkeletonLine width="40%" height={26} />}
         actions={<SkeletonPill width={68} />}
       />

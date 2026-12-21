@@ -77,7 +77,7 @@ export function AddItemsButton({ initiativeId }: { initiativeId: string }) {
       {/* Modal (Dialog): Escape or the scrim closes it, except mid-add. */}
       {open && (
         <Dialog
-          label="Add requests to this initiative"
+          label="Add requests to this roadmap item"
           onClose={() => { if (!pending) setOpen(false); }}
           scrimClassName=""
           scrimStyle={{

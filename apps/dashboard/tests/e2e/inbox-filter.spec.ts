@@ -27,10 +27,10 @@ test("initiative filter scopes the view counts, not just the rows", async ({ pag
 
   // Pick the first real initiative from the Sort & filter panel.
   await page.getByRole("button", { name: /^Sort and filter/ }).click();
-  await page.getByRole("dialog", { name: "Sort and filter" }).getByRole("button", { name: /^Initiative/ }).click();
-  await page.getByRole("radiogroup", { name: "Initiative" }).getByRole("radio").nth(2).click(); // 0 = any, 1 = no initiative
+  await page.getByRole("dialog", { name: "Sort and filter" }).getByRole("button", { name: /^Roadmap item/ }).click();
+  await page.getByRole("radiogroup", { name: "Roadmap item" }).getByRole("radio").nth(2).click(); // 0 = any, 1 = no initiative
   // The active filter shows as a chip beside the button.
-  await expect(page.getByRole("button", { name: /^Remove filter Initiative/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Remove filter Roadmap item/ })).toBeVisible();
   await page.keyboard.press("Escape");
 
   // Counts re-scope: the turn buckets still partition All, and All matches

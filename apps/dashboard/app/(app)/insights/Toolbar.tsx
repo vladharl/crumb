@@ -70,8 +70,8 @@ export function Toolbar({ query, options, views, canManage, isAdmin, arrHidden =
       options: [{ value: ANY, label: "Anyone" }, { value: "me", label: "Me" }, { value: "none", label: "Unassigned" }, ...options.members.map(m => ({ value: m.id, label: m.name }))],
     },
     ...(options.initiatives.length ? [{
-      key: "initiative", label: "Initiative", value: scope.initiative ?? ANY, any: ANY, searchable: options.initiatives.length > 8, onChange: set("initiative"),
-      options: [{ value: ANY, label: "Any initiative" }, { value: "none", label: "No initiative" }, ...options.initiatives.map(i => ({ value: i.id, label: i.name }))],
+      key: "initiative", label: "Roadmap item", value: scope.initiative ?? ANY, any: ANY, searchable: options.initiatives.length > 8, onChange: set("initiative"),
+      options: [{ value: ANY, label: "Any roadmap item" }, { value: "none", label: "No roadmap item" }, ...options.initiatives.map(i => ({ value: i.id, label: i.name }))],
     }] : []),
     ...(options.lines.length ? [{
       key: "line", label: "Product line", value: scope.line ?? ANY, any: ANY, onChange: set("line"),

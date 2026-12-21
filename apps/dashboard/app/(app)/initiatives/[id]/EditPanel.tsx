@@ -47,7 +47,7 @@ function humanError(code: string): string {
     case "bad_quarter":          return "Pick a quarter from the list.";
     case "bad_confidence":       return "Pick a confidence from the list.";
     case "bad_owner":            return "That teammate isn't in this workspace.";
-    case "forbidden":            return "Only admins and PMs can edit initiatives.";
+    case "forbidden":            return "Only admins and PMs can edit roadmap items.";
     default:                     return "Couldn't save. Try again.";
   }
 }
@@ -101,7 +101,7 @@ export function EditPanel({
   const [eventDraft, setEventDraft] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
-  // Set when the initiative just shipped with its changelog entry unsent.
+  // Set when the roadmap item just shipped with its changelog entry unsent.
   const [announce, setAnnounce] = useState<Announce | null>(null);
   const [pending, startTransition] = useTransition();
   const router = useRouter();
@@ -202,9 +202,9 @@ export function EditPanel({
   }
   const emailsOnMove = isPublic && initiative.followers > 0;
   // Shipped is a status, so it's the Column too (as on the board): picking it
-  // ships the initiative, and while shipped the Column waits on its Status.
+  // ships the roadmap item, and while shipped the Column waits on its Status.
   const shipped = status === "shipped";
-  // Customers see a public initiative only once it's scheduled or shipped.
+  // Customers see a public roadmap item only once it's scheduled or shipped.
   const locked = !shipped && column.shown === null && !isPublic;
 
   return (
@@ -219,7 +219,7 @@ export function EditPanel({
       }}
     >
       <div className="row between center">
-        <span className="eyebrow">Edit initiative</span>
+        <span className="eyebrow">Edit roadmap item</span>
         <span className="text-2xs muted">{pending || column.saving ? "Saving…" : saved ? "Saved" : "Auto-saves"}</span>
       </div>
 
@@ -319,7 +319,7 @@ export function EditPanel({
         <span id="ed-public-help" className="text-2xs muted">
           {!shipped && column.shown === null
             ? PUBLIC_HINT
-            : "Public initiatives show on the roadmap in the widget, where customers can follow them."}
+            : "Public roadmap items show on the roadmap in the widget, where customers can follow them."}
         </span>
       </div>
       <div className="col gap-1">

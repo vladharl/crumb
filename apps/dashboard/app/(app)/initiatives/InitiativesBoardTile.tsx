@@ -8,6 +8,19 @@ import { loopOpenSql } from "@/lib/loop-sql";
 import { followerCountSql, shippedAtSql, voteArrSql } from "@/lib/roadmap";
 import { InitiativesBoard, type BoardItem } from "./InitiativesBoard";
 
+// The initiative's customers, once each: open requests' accounts and voters' accounts.
+function customersSql() {
+  return sql`
+    SELECT it.account_id FROM items it
+    WHERE it.initiative_id = initiatives.id
+      AND it.merged_into_id IS NULL
+      AND ${loopOpenSql(sql`it.status`)}
+    UNION
+    SELECT au.account_id FROM roadmap_follows rf
+    JOIN account_users au ON au.id = rf.account_user_id
+    WHERE rf.initiative_id = initiatives.id`;
+}
+
 export async function InitiativesBoardTile() {
   const { workspace, user } = await getActiveSession();
 
@@ -30,25 +43,17 @@ export async function InitiativesBoardTile() {
       followers: followerCountSql(),
       voteArr: voteArrSql(),
       shippedAt: shippedAtSql(),
-      // Revenue at stake: ARR over the DISTINCT accounts with OPEN feedback in
-      // this initiative — the same unit the inbox ranks on, rolled up. Open
-      // loops only (not closed, Set aside included: lib/loop-sql); merged dupes
-      // excluded. Same fully-qualified-ref caveat as `followers` above.
+      // Each customer counts once: the DISTINCT accounts with OPEN feedback in
+      // this initiative, plus the accounts whose people voted for it from the
+      // widget. ARR at stake is summed over that one set, so a customer who
+      // both asked and voted is not counted twice. Open loops only (not
+      // closed, Set aside included: lib/loop-sql); merged dupes excluded.
+      // Same fully-qualified-ref caveat as `followers` above.
       // ::bigint → mapper Number()s it (a portfolio sum can exceed int4).
       arrAtStake: sql<string>`(
-        SELECT COALESCE(SUM(a.arr_cents), 0)::bigint FROM (
-          SELECT DISTINCT it.account_id FROM items it
-          WHERE it.initiative_id = initiatives.id
-            AND it.merged_into_id IS NULL
-            AND ${loopOpenSql(sql`it.status`)}
-        ) g JOIN accounts a ON a.id = g.account_id
+        SELECT COALESCE(SUM(a.arr_cents), 0)::bigint FROM (${customersSql()}) g JOIN accounts a ON a.id = g.account_id
       )`,
-      accountCount: sql<number>`(
-        SELECT COUNT(DISTINCT it.account_id)::int FROM items it
-        WHERE it.initiative_id = initiatives.id
-          AND it.merged_into_id IS NULL
-          AND ${loopOpenSql(sql`it.status`)}
-      )`,
+      accountCount: sql<number>`(SELECT COUNT(*)::int FROM (${customersSql()}) g)`,
     })
     .from(initiatives)
     .leftJoin(workspaceUsers, eq(workspaceUsers.id, initiatives.ownerWorkspaceUserId))

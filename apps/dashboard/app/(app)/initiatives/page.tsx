@@ -7,7 +7,7 @@ import { InitiativesBoardSkeleton } from "./InitiativesBoard";
 import { Reveal } from "@/components/Reveal";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Initiatives" };
+export const metadata = { title: "Roadmap items" };
 
 export default async function InitiativesListPage() {
   // Session check is fast (cookie + sessions table) and gates the
@@ -19,8 +19,8 @@ export default async function InitiativesListPage() {
   return (
     <>
       <PageHead
-        crumb="Initiatives"
-        title="Initiatives"
+        crumb="Roadmap items"
+        title="Roadmap items"
         actions={canManage ? <NewInitiativeForm /> : null}
       />
       <Suspense fallback={<InitiativesBoardSkeleton />}>

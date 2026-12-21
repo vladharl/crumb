@@ -34,7 +34,7 @@ export function NewInitiativeForm({ disabled }: { disabled?: boolean }) {
         disabled={disabled}
         onClick={() => setOpen(true)}
       >
-        New initiative
+        New roadmap item
       </Btn>
     );
   }
@@ -132,7 +132,7 @@ export function NewInitiativeForm({ disabled }: { disabled?: boolean }) {
 
       <div className="row gap-2">
         <Btn variant="primary" onClick={submit} disabled={pending}>
-          {pending ? "Creating…" : "Create initiative"}
+          {pending ? "Creating…" : "Create roadmap item"}
         </Btn>
         <Btn onClick={() => { reset(); setOpen(false); }} disabled={pending}>Cancel</Btn>
       </div>
@@ -146,7 +146,7 @@ function humanError(code: string): string {
     case "name_too_long":      return "Name is too long.";
     case "description_too_long": return "Description is too long.";
     case "bad_color":          return "Pick a valid color.";
-    case "forbidden":          return "Only admins and PMs can create initiatives.";
+    case "forbidden":          return "Only admins and PMs can create roadmap items.";
     default:                   return "Something went wrong. Please try again.";
   }
 }
