@@ -11,9 +11,10 @@ import { createPublicKey, verify } from "node:crypto";
 // exp: "YYYY-MM-DD" }. A key keeps working for GRACE_DAYS after exp, so a
 // late renewal doesn't lock a team out.
 
-// Crumb's license public key (SPKI DER, base64). Empty until the keypair is
-// made: then no key verifies and self-host has no Enterprise features.
-export const LICENSE_PUBLIC_KEY = "";
+// Crumb's license public key (Ed25519, SPKI DER, base64). Made 2026-12-21.
+// Its private key is kept by Crumb outside the repo; changing this key voids
+// every license key already signed.
+export const LICENSE_PUBLIC_KEY = "MCowBQYDK2VwAyEAzXyEmkDJJwU2jaeJEVuSD0OY4Xd4Wp5O18E5QFkwFkc=";
 
 export const GRACE_DAYS = 14;
 const DAY = 24 * 60 * 60 * 1000;
