@@ -8,6 +8,7 @@ import { disconnectNotice } from "./integrations/revoke";
 import type { Provider } from "./integrations/state";
 import { permsFor } from "./permissions-db";
 import { isPhiReviewer } from "./privacy/phi-gate";
+import { loadProposals } from "./agent/proposals";
 
 // "Needs you": the things that wait on this teammate to act, in place of the
 // old notification bell. Each one says what to do and links to where it's
@@ -23,13 +24,16 @@ export type NeedsSection = "inbox" | "settings";
 
 export type NeedsItem = {
   key: string;
-  kind: "reply" | "mention" | "shipped" | "portal" | "integration" | "billing" | "phi" | "line";
+  kind: "reply" | "mention" | "shipped" | "portal" | "integration" | "billing" | "phi" | "line" | "agent";
   section: NeedsSection;
   title: string;
   sub: string;
   href: string;
   action: string;
   at: string; // ISO
+  // A background reviewer proposal (lib/agent): answered with Yes or No in
+  // place, through POST /api/v1/agent/proposals/<id>.
+  proposal?: { id: string };
 };
 
 const CLOSED = [...CLOSED_STATUSES];
@@ -278,6 +282,9 @@ export async function loadNeedsYou(ws: Workspace, user: WorkspaceUser): Promise<
       at: iso(c.at),
     });
   }
+
+  // What the background reviewer proposes: a yes or a no each.
+  if (lead) out.push(...(await loadProposals(ws.id, MAX_PER_KIND * 2)));
 
   // Newest first, with Crumb Line safety alerts always on top.
   const urgent = (n: NeedsItem) => (n.kind === "line" && n.action === "Open now" ? 1 : 0);
