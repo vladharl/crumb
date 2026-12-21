@@ -110,7 +110,7 @@ describe.skipIf(!reachable && !process.env.CI)("fix with AI", () => {
 
   it("goes from the click to a pull request to telling the customer", async () => {
     const it = await request();
-    answers.list = ["BUG", "1", FIX, FIX, "ANSWER: A", "ANSWER: B"];
+    answers.list = ["BUG", "1", FIX, FIX, "VERSION A: BROKEN\nVERSION B: GOOD", "VERSION A: GOOD\nVERSION B: BROKEN"];
     expect(await startFix(ws, pm, it.shortId, "https://crumb.test")).toEqual({ ok: true });
     const run = await settled(it.id);
     expect(run).toMatchObject({ status: "testing", changedLines: 2, repo: "acme/app" });
@@ -140,7 +140,7 @@ describe.skipIf(!reachable && !process.env.CI)("fix with AI", () => {
 
   it("sends a failed test run to a person, until someone takes it", async () => {
     const it = await request();
-    answers.list = ["BUG", "1", FIX, FIX, "ANSWER: A", "ANSWER: B"];
+    answers.list = ["BUG", "1", FIX, FIX, "VERSION A: BROKEN\nVERSION B: GOOD", "VERSION A: GOOD\nVERSION B: BROKEN"];
     await startFix(ws, pm, it.shortId, null);
     const run = await settled(it.id);
     await deliver(ws.githubAppInstallId!, run.issueKey!, "crumb-needs-person");
@@ -157,7 +157,7 @@ describe.skipIf(!reachable && !process.env.CI)("fix with AI", () => {
     await startFix(ws, pm, it.shortId, null);
     expect(await settled(it.id)).toMatchObject({ status: "people", why: "unsure", detail: "The list looks right." });
     expect(gh.calls.some((c) => c.method === "POST")).toBe(false);
-    answers.list = ["BUG", "1", FIX, FIX, "ANSWER: A", "ANSWER: B"];
+    answers.list = ["BUG", "1", FIX, FIX, "VERSION A: BROKEN\nVERSION B: GOOD", "VERSION A: GOOD\nVERSION B: BROKEN"];
     expect(await startFix(ws, pm, it.shortId, null)).toEqual({ ok: true });
     await settled(it.id);
     expect(await startFix(ws, pm, it.shortId, null)).toEqual({ ok: false, error: "fix_running" });

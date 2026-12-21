@@ -118,23 +118,26 @@ ${g.code(a)}
 Version B:
 ${g.code(b)}
 
-Take the customer's own example. In one or two short sentences each, say what a person sees with version A and what they see with version B. If the changed lines are not what makes the thing the customer describes, say so.
+Take the customer's own example. In one or two short sentences for each version, say what a person sees. If the lines that differ are not what makes the thing the customer describes, say that.
 
-Then end with one line, one of:
-ANSWER: A (only version A has the reported problem, and B shows what the customer wants)
-ANSWER: B (only version B has the reported problem, and A shows what the customer wants)
-ANSWER: NEITHER (both have it, none has it, you can't tell, or the better one has a new problem)`;
+Then end with these two lines, with one word each:
+VERSION A: BROKEN or GOOD
+VERSION B: BROKEN or GOOD
+
+BROKEN: a person sees exactly the problem in the report, or a new problem.
+GOOD: a person sees what the customer asked for.
+If the lines that differ have nothing to do with the report, both are BROKEN.`;
 }
 
-// Asked twice, with the versions swapped, so a habit of answering "A" fails.
+// Asked twice, with the versions swapped, so a habit of preferring one side fails.
 export async function tellsApart(req: FixRequest, patch: Patch, chat: FixChat, newGuard: () => Guard): Promise<boolean> {
   const side = (drop: string) => patch.wide.split("\n").filter((l) => !/^(diff --git |--- |\+\+\+ |@@ |\\ )/.test(l) && !l.startsWith(drop)).map((l) => l.slice(1)).join("\n");
   const before = side("+"), after = side("-");
   for (const broken of ["A", "B"]) {
     const g = newGuard();
     const answer = await chat(broken === "A" ? comparePrompt(req, before, after, g) : comparePrompt(req, after, before, g), { maxTokens: 350, temperature: 0, guard: g });
-    const said = [...(answer ?? "").matchAll(/ANSWER\W*:\W*(A|B|NEITHER)\b/gi)].pop()?.[1]?.toUpperCase();
-    if (said !== broken) return false;
+    const says = (v: string) => [...(answer ?? "").matchAll(new RegExp(`VERSION ${v}\\W*:\\W*(BROKEN|GOOD)\\b`, "gi"))].pop()?.[1]?.toUpperCase();
+    if (says(broken) !== "BROKEN" || says(broken === "A" ? "B" : "A") !== "GOOD") return false;
   }
   return true;
 }
