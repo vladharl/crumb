@@ -697,3 +697,104 @@ export async function mergeNoticePlan(workspaceId: string, itemShortId: string) 
   const row = await loadItem(workspaceId, itemShortId);
   return row && { name: row.submitterName, accountName: row.accountName, source: row.source, plan: notifyPlanFor(row).status };
 }
+
+// ─── the Tell step ───────────────────────────────────────────
+// Everyone a closed request should tell: its own customer and the customers
+// whose requests were merged into it, once each. For each: how Crumb reaches
+// them (an email, when their plan allows one) or, for a customer who asked in
+// another tool, where to answer them by hand, and whether they were told.
+
+export type TellPerson = {
+  submitterId: string;
+  name: string;
+  accountName: string;
+  // The request they asked on (this one, or theirs merged into it).
+  shortId: string;
+  source: string | null;
+  sourceUrl: string | null;
+  how: "email" | "by_hand";
+  // Why there's no email, for "by_hand".
+  reason?: string;
+  told: boolean;
+};
+
+export async function tellList(workspaceId: string, itemShortId: string): Promise<{ status: string; people: TellPerson[] } | null> {
+  const head = await loadItem(workspaceId, itemShortId);
+  if (!head) return null;
+  const group = await db
+    .select({ id: items.id, sourceUrl: items.sourceUrl })
+    .from(items)
+    .where(and(eq(items.workspaceId, workspaceId), or(eq(items.id, head.id), followersOf(head.id))));
+  const urls = new Map(group.map((g) => [g.id, g.sourceUrl]));
+  const rows = [head, ...(await selectItemsWithSubmitter().where(and(eq(items.workspaceId, workspaceId), followersOf(head.id))))];
+  const toldRows = await db
+    .select({ who: customerNotifications.accountUserId })
+    .from(customerNotifications)
+    .where(and(
+      inArray(customerNotifications.itemId, group.map((g) => g.id)),
+      eq(customerNotifications.kind, "status"),
+      eq(customerNotifications.toStatus, head.status),
+    ));
+  const told = new Set(toldRows.map((t) => t.who));
+  const seen = new Set<string>();
+  const people: TellPerson[] = [];
+  for (const r of rows) {
+    if (seen.has(r.submitterId)) continue;
+    seen.add(r.submitterId);
+    const plan = notifyPlanFor(r).status;
+    people.push({
+      submitterId: r.submitterId,
+      name: r.submitterName,
+      accountName: r.accountName,
+      shortId: r.shortId,
+      source: r.source,
+      sourceUrl: urls.get(r.id) ?? null,
+      how: plan.willEmail ? "email" : "by_hand",
+      reason: plan.willEmail ? undefined : plan.reason,
+      told: told.has(r.submitterId),
+    });
+  }
+  return { status: head.status, people };
+}
+
+/**
+ * Tell people about a closed request: email those Crumb may email, and record
+ * the ones a teammate answered by hand in their own tool ("manual"), so the
+ * loop counts them as told. Each person once.
+ */
+export async function tellPeople(
+  actor: VendorActor,
+  input: { itemShortId: string; email: string[]; byHand: string[]; origin?: string | null },
+): Promise<{ ok: true; emailed: number; marked: number; failed: number } | { ok: false; error: string }> {
+  if (!canManage(actor.role)) return { ok: false, error: "forbidden" };
+  const { workspace, user } = await loadActor(actor);
+  if (!workspace || !user) return { ok: false, error: "not_found" };
+  const head = await loadItem(workspace.id, input.itemShortId);
+  if (!head) return { ok: false, error: "not_found" };
+  if (!CLOSED_STATUSES.has(head.status) || head.status === "duplicate") return { ok: false, error: "not_closed" };
+  const list = await tellList(workspace.id, input.itemShortId);
+  if (!list) return { ok: false, error: "not_found" };
+  const rows = [head, ...(await selectItemsWithSubmitter().where(and(eq(items.workspaceId, workspace.id), followersOf(head.id))))];
+  const rowOf = new Map<string, ItemRow>();
+  for (const r of rows) if (!rowOf.has(r.submitterId)) rowOf.set(r.submitterId, r);
+
+  let emailed = 0, marked = 0, failed = 0;
+  for (const p of list.people) {
+    if (p.told) continue;
+    const r = rowOf.get(p.submitterId);
+    if (!r) continue;
+    if (p.how === "email" && input.email.includes(p.submitterId)) {
+      // Their own request: the head, or theirs merged into it (reads Duplicate, so no "from").
+      const ok = await emailStatus(workspace, user.name, r, {
+        fromStatus: null, toStatus: head.status, reason: null, origin: input.origin ?? null,
+      });
+      if (ok) emailed++; else failed++;
+    } else if (input.byHand.includes(p.submitterId)) {
+      await db.insert(customerNotifications).values({
+        itemId: r.id, accountUserId: r.submitterId, kind: "status", channel: "manual", toStatus: head.status,
+      });
+      marked++;
+    }
+  }
+  return { ok: true, emailed, marked, failed };
+}

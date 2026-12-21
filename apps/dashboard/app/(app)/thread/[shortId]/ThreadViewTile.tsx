@@ -1,4 +1,5 @@
 import { loadPhiPanel } from "@/lib/privacy/phi-panel";
+import { tellList } from "@/lib/items/mutations";
 import { loadEvidence } from "@/lib/signals/evidence";
 import { notFound } from "next/navigation";
 import { sentLater } from "@/lib/sent-later";
@@ -234,6 +235,7 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
     portalVotes,
     linkedRecords,
     evidence,
+    tellData,
   ] = await Promise.all([
     listTickets(head.id),
     head.mergedIntoId
@@ -332,6 +334,7 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
     db.select({ object: itemRecords.object, label: itemRecords.label, url: itemRecords.url, recordId: itemRecords.recordId })
       .from(itemRecords).where(eq(itemRecords.itemId, head.id)).orderBy(sql`${itemRecords.object} <> 'Case'`, itemRecords.createdAt),
     loadEvidence(workspaceId, head.id),
+    head.status === "shipped" || head.status === "declined" ? tellList(workspaceId, head.shortId) : Promise.resolve(null),
   ]);
 
   const { combinedArrCents, accountCount, followerCount } = mergeGroup;
@@ -622,6 +625,7 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
     pipeline: pipeline ? { ...pipeline, nowMs: Date.now() } : null,
     linkedRecords,
     evidence,
+    tell: tellData,
     score,
     portal: head.portalState && portalVotes
       ? {
