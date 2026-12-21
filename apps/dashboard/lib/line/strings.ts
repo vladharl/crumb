@@ -45,7 +45,7 @@ const EN: Strings = {
   outside: c => c ? `I only collect feedback about the product: problems, ideas and what's coming. For anything else, please contact ${c}.` : "I only collect feedback about the product: problems, ideas and what's coming. For anything else, ask for a person.",
   safeAsk: "Can you tell me a bit more: what were you trying to do, and what happened?",
   safeFiled: "Thanks, I've passed this to the team.",
-  safeAdded: "Thanks, I've added this to your request.",
+  safeAdded: "I don't have more on this yet. I've added your message to your request so the team sees it.",
 };
 
 const ES: Strings = {
@@ -64,7 +64,7 @@ const ES: Strings = {
   outside: c => c ? `Solo recojo comentarios sobre el producto: problemas, ideas y lo que viene. Para todo lo demás, escriba a ${c}.` : "Solo recojo comentarios sobre el producto: problemas, ideas y lo que viene. Para todo lo demás, pida hablar con una persona.",
   safeAsk: "¿Me cuenta un poco más: qué intentaba hacer y qué pasó?",
   safeFiled: "Gracias, le pasé esto al equipo.",
-  safeAdded: "Gracias, lo agregué a su solicitud.",
+  safeAdded: "Todavía no tengo más información. Agregué su mensaje a su solicitud para que el equipo lo vea.",
 };
 
 const PT: Strings = {
@@ -83,7 +83,7 @@ const PT: Strings = {
   outside: c => c ? `Eu só recebo comentários sobre o produto: problemas, ideias e o que vem por aí. Para qualquer outra coisa, fale com ${c}.` : "Eu só recebo comentários sobre o produto: problemas, ideias e o que vem por aí. Para qualquer outra coisa, peça para falar com uma pessoa.",
   safeAsk: "Pode me contar um pouco mais: o que você estava tentando fazer e o que aconteceu?",
   safeFiled: "Obrigado, passei isto para a equipe.",
-  safeAdded: "Obrigado, adicionei isto ao seu pedido.",
+  safeAdded: "Ainda não tenho mais informações. Adicionei sua mensagem ao seu pedido para a equipe ver.",
 };
 
 const FR: Strings = {
@@ -102,7 +102,7 @@ const FR: Strings = {
   outside: c => c ? `Je recueille seulement vos retours sur le produit : problèmes, idées et nouveautés à venir. Pour tout le reste, contactez ${c}.` : "Je recueille seulement vos retours sur le produit : problèmes, idées et nouveautés à venir. Pour tout le reste, demandez une personne.",
   safeAsk: "Pouvez-vous m'en dire un peu plus : qu'essayiez-vous de faire, et que s'est-il passé ?",
   safeFiled: "Merci, j'ai transmis ceci à l'équipe.",
-  safeAdded: "Merci, je l'ai ajouté à votre demande.",
+  safeAdded: "Je n'ai pas encore plus d'informations. J'ai ajouté votre message à votre demande pour que l'équipe le voie.",
 };
 
 const ALL: Record<LineLang, Strings> = { en: EN, es: ES, pt: PT, fr: FR };
