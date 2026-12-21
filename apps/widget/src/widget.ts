@@ -1864,6 +1864,11 @@ function init(config: Config) {
       else if (view.kind === "thread") renderThread(view);
       else if (view.kind === "confirm") renderConfirm(view);
       else renderOverview();
+      // One failure (an expired session, say) fails both panes the same way:
+      // say it once, on the left, so there is one Try again.
+      const sideErr = panel.querySelector(".pane-side .empty p[data-live]");
+      const mainErr = mainPane.querySelector(".empty p[data-live]");
+      if (sideErr && mainErr && sideErr.textContent === mainErr.textContent) mainErr.closest(".empty")?.remove();
       root = panel;
       mainPane = null;
     }
@@ -2121,14 +2126,17 @@ function init(config: Config) {
   // The right pane before a thread is picked: a way to start a new request,
   // and what's coming next.
   function renderOverview() {
+    // The list on the left already asks "Got something to share?" when it is
+    // empty: the right pane doesn't say it twice.
+    const leftEmpty = side === "list" && items !== null && items.length === 0;
     root.innerHTML = `
       ${header(t.shareFeedback)}
       <div class="body">
         <div class="overview">
           <div class="empty">
             <span class="icon">${ICONS.chat}</span>
-            <h2>${t.emptyTitle}</h2>
-            <p>${t.emptyBody}</p>
+            ${leftEmpty ? "" : `<h2>${t.emptyTitle}</h2>
+            <p>${t.emptyBody}</p>`}
             <button class="primary" data-act="new" style="margin-top:8px">${ICONS.plus}<span>${t.shareFeedback}</span></button>
           </div>
           ${nextStripHtml(4)}

@@ -34,7 +34,8 @@ test("the panel is a modal dialog: focus goes in on open, Tab stays inside, Esca
   // Opened from the launcher by keyboard: a named modal dialog, focus inside.
   await launcher(page).focus();
   await page.keyboard.press("Enter");
-  const dialog = page.getByRole("dialog", { name: "Your feedback" });
+  // Named by its title, "<Workspace> feedback".
+  const dialog = page.getByRole("dialog", { name: /feedback$/ });
   await expect(dialog).toBeVisible();
   await expect(dialog).toHaveAttribute("aria-modal", "true");
   await expect(launcher(page)).toHaveAttribute("aria-expanded", "true");

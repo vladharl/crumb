@@ -9,6 +9,9 @@ import { SLUG, launcher, openPanel, startWidgetHost, widgetCustomer } from "./he
 // dashboard. Each test's customer is new, so their list is only what it made.
 
 test.use({ storageState: { cookies: [], origins: [] }, locale: "en-GB" }); // the customer: no dashboard session
+// One view at a time (under 900px): the list, then a thread with Back and
+// Expand. widget-two-panes.spec.ts covers the wide layout.
+test.use({ viewport: { width: 760, height: 900 } });
 
 const ADMIN = resolve(__dirname, ".auth/admin.json"); // the seeded admin's session (setup.ts)
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
