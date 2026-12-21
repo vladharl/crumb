@@ -8,6 +8,7 @@ import { mirrorItems } from "@/lib/signals/store";
 import { log } from "@/lib/log";
 import { sql } from "drizzle-orm";
 import { processWorkspace, signalsAiReady } from "@/lib/signals/process";
+import { runQueuedEval } from "@/lib/signals/eval";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -59,6 +60,16 @@ export async function POST(req: Request) {
     });
     if (r) ai.push({ workspace: ws.slug, ...r });
   }
-  log.info("signals sweep ran", { scope: "crumb/signals", mirrored, sources: results.length, ai: ai.length });
-  return NextResponse.json({ mirrored, sources: results, ai });
+  // Gold-set tests teammates uploaded, one per workspace per run.
+  const evalWs = await db.select().from(workspaces).where(sql`EXISTS (
+    SELECT 1 FROM signal_evals e WHERE e.workspace_id = ${workspaces.id}
+      AND (e.status = 'queued' OR (e.status = 'running' AND e.started_at < now() - interval '15 minutes')))`);
+  const evals: Array<Record<string, unknown>> = [];
+  for (const ws of evalWs) {
+    const left = deadline - Date.now();
+    if (left < 10_000) break;
+    evals.push({ workspace: ws.slug, result: await runQueuedEval(ws, Math.min(left, 120_000)) });
+  }
+  log.info("signals sweep ran", { scope: "crumb/signals", mirrored, sources: results.length, ai: ai.length, evals: evals.length });
+  return NextResponse.json({ mirrored, sources: results, ai, evals });
 }

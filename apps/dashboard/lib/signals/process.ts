@@ -38,7 +38,7 @@ export function signalsAiReady(ws: Pick<Workspace, "planId" | "subscriptionStatu
   return hasFeature(ws, "ai") && signalsAiConfigured() && embeddingsConfigured();
 }
 
-async function activeTopics(wsId: string): Promise<Array<TopicVec & { name: string; parentId: string | null; n: number }>> {
+export async function activeTopics(wsId: string): Promise<Array<TopicVec & { name: string; parentId: string | null; n: number }>> {
   const rows = await db.select({ id: signalTopics.id, name: signalTopics.name, parentId: signalTopics.parentId, centroid: signalTopics.centroid, n: signalTopics.centroidN })
     .from(signalTopics).where(and(eq(signalTopics.workspaceId, wsId), ne(signalTopics.status, "retired")));
   return rows.filter(r => r.centroid).map(r => ({ id: r.id, name: r.name, parentId: r.parentId, centroid: r.centroid!, n: r.n }));

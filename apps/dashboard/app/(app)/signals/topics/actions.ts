@@ -2,11 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 import { and, eq } from "drizzle-orm";
-import { db, signals, signalTopics } from "@crumb/db";
+import { db, signals, signalEvals } from "@crumb/db";
 import { getActiveSession } from "@/lib/server";
 import { isDemo } from "@/lib/demo";
-import { createTopic, editTopic, type TopicEdit } from "@/lib/signals/taxonomy";
-import { learnPlacement, placeLoose } from "@/lib/signals/process";
+import { createTopic, currentTaxonomyVersion, editTopic, type TopicEdit } from "@/lib/signals/taxonomy";
+import { reviewSignal } from "@/lib/signals/accuracy";
+import { parseGold } from "@/lib/signals/eval";
+import { learnPlacement, placeLoose, signalsAiReady } from "@/lib/signals/process";
 import { embedText } from "@/lib/ai/embeddings";
 import { hasFeature } from "@/lib/entitlements";
 
@@ -52,18 +54,48 @@ export async function addTopic(input: { name: string; description: string; paren
 }
 
 // A teammate puts one signal in a topic (or takes it out). The topic learns
-// from it; PR 3's accuracy report counts it as a correction.
+// from it, and the accuracy report counts it as a correction.
 export async function placeSignal(signalId: string, topicId: string | null): Promise<Result> {
   let s; try { s = await editor(); } catch { return { ok: false, error: "Only admins and PMs can move signals." }; }
   if (!UUID.test(signalId) || (topicId && !UUID.test(topicId))) return { ok: false, error: "Pick a topic." };
-  if (topicId) {
-    const [t] = await db.select({ id: signalTopics.id }).from(signalTopics).where(and(eq(signalTopics.id, topicId), eq(signalTopics.workspaceId, s.workspace.id))).limit(1);
-    if (!t) return { ok: false, error: "That topic no longer exists." };
-  }
-  const [row] = await db.update(signals).set({ topicId, topicSource: "human", topicScore: null })
-    .where(and(eq(signals.id, signalId), eq(signals.workspaceId, s.workspace.id))).returning({ embedding: signals.embedding });
-  if (!row) return { ok: false, error: "That signal no longer exists." };
-  if (topicId) await learnPlacement(topicId, row.embedding);
+  const r = await reviewSignal(s.workspace.id, signalId, { via: "correction", topicId }, s.user.id);
+  if (!r.ok) return r;
+  if (topicId) await learnFrom(signalId, topicId);
   done(topicId ?? undefined);
   return { ok: true };
+}
+
+async function learnFrom(signalId: string, topicId: string) {
+  const [row] = await db.select({ embedding: signals.embedding }).from(signals).where(eq(signals.id, signalId)).limit(1);
+  if (row) await learnPlacement(topicId, row.embedding);
+}
+
+// A check from the review queue: the AI's topic and sentiment, kept or fixed.
+export async function reviewSample(signalId: string, topicId: string | null, sentiment: -1 | 0 | 1 | null): Promise<Result> {
+  let s; try { s = await editor(); } catch { return { ok: false, error: "Only admins and PMs can review signals." }; }
+  if (!UUID.test(signalId) || (topicId && !UUID.test(topicId))) return { ok: false, error: "Pick a topic." };
+  if (sentiment != null && ![-1, 0, 1].includes(sentiment)) return { ok: false, error: "Pick a sentiment." };
+  const r = await reviewSignal(s.workspace.id, signalId, { via: "sample", topicId, sentiment }, s.user.id);
+  if (!r.ok) return r;
+  if (topicId) await learnFrom(signalId, topicId);
+  revalidatePath("/signals/topics/accuracy");
+  return { ok: true };
+}
+
+// A gold-set test: labeled rows, queued for the signals cron.
+export async function uploadGoldSet(form: FormData): Promise<Result & { rows?: number; skipped?: number }> {
+  let s; try { s = await editor(); } catch { return { ok: false, error: "Only admins and PMs can run tests." }; }
+  if (!signalsAiReady(s.workspace)) return { ok: false, error: "Crumb AI is off for this workspace." };
+  const file = form.get("file");
+  if (!(file instanceof File) || file.size === 0) return { ok: false, error: "Choose a file." };
+  if (file.size > 5 * 1024 * 1024) return { ok: false, error: "That file is over 5 MB." };
+  const p = parseGold(await file.text());
+  if (p.error) return { ok: false, error: p.error };
+  const name = (String(form.get("name") ?? "").trim() || file.name).slice(0, 120);
+  const [row] = await db.insert(signalEvals).values({
+    workspaceId: s.workspace.id, name, rows: p.rows, byWorkspaceUserId: s.user.id,
+    taxonomyVersion: await currentTaxonomyVersion(s.workspace.id),
+  }).returning({ id: signalEvals.id });
+  revalidatePath("/signals/topics/accuracy");
+  return { ok: true, id: row!.id, rows: p.rows.length, skipped: p.skipped };
 }

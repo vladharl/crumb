@@ -2240,6 +2240,8 @@ export const signals = pgTable("signals", {
   aspects: jsonb("aspects").$type<SignalAspect[]>(),
   // A one-line English gist for signals in another language.
   gist: text("gist"),
+  // human: a teammate set the sentiment; the AI never overwrites it.
+  sentimentSource: varchar("sentiment_source", { length: 8 }),
   embeddedAt: timestamp("embedded_at", { withTimezone: true }),
   readAt: timestamp("read_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -2288,6 +2290,61 @@ export const signalTaxonomyVersions = pgTable("signal_taxonomy_versions", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({
   uniqVersion: unique("signal_taxonomy_ws_version_uniq").on(t.workspaceId, t.version),
+}));
+
+// A teammate's check of Crumb AI on one signal: "right", or moved to another
+// topic (or none), and optionally the sentiment. The accuracy report counts
+// these. ai_* hold what the AI said at the time, so a later change to the
+// signal never rewrites history.
+export const signalReviews = pgTable("signal_reviews", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  signalId: uuid("signal_id").notNull().references(() => signals.id, { onDelete: "cascade" }),
+  // sample: picked at random for review (unbiased); correction: a teammate moved it on their own.
+  via: varchar("via", { length: 10 }).notNull(),
+  aiTopicId: uuid("ai_topic_id").references(() => signalTopics.id, { onDelete: "set null" }),
+  aiTopicName: varchar("ai_topic_name", { length: 80 }),
+  humanTopicId: uuid("human_topic_id").references(() => signalTopics.id, { onDelete: "set null" }),
+  humanTopicName: varchar("human_topic_name", { length: 80 }),
+  topicRight: boolean("topic_right").notNull(),
+  aiSentiment: doublePrecision("ai_sentiment"),
+  // -1, 0 or 1 when the teammate judged the sentiment.
+  humanSentiment: integer("human_sentiment"),
+  taxonomyVersion: integer("taxonomy_version").notNull().default(0),
+  byWorkspaceUserId: uuid("by_workspace_user_id").references(() => workspaceUsers.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  byWsTime: index("signal_reviews_ws_time_idx").on(t.workspaceId, t.createdAt),
+  bySignal: index("signal_reviews_signal_idx").on(t.signalId),
+}));
+
+export type GoldRow = { text: string; lang: string | null; topic: string | null; sentiment: -1 | 0 | 1 | null };
+export type EvalResult = {
+  n: number; placeMin: number; model: string;
+  topic: { labeled: number; correct: number; abstained: number; perTopic: Array<{ name: string; tp: number; fp: number; fn: number }>;
+    confusion: Array<{ expected: string; got: string; n: number }> };
+  sentiment: { labeled: number; correct: number };
+  // The floor at which the most labeled rows come out right, from 0.40 to 0.80.
+  sweep: Array<{ placeMin: number; precision: number; coverage: number }>;
+};
+
+// A gold-set run: a buyer's labeled examples, classified the same way live
+// signals are, without saving them as signals.
+export const signalEvals = pgTable("signal_evals", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  name: varchar("name", { length: 120 }).notNull(),
+  status: varchar("status", { length: 10 }).notNull().default("queued"), // queued | running | done | failed
+  rows: jsonb("rows").$type<GoldRow[]>().notNull(),
+  result: jsonb("result").$type<EvalResult>(),
+  error: text("error"),
+  taxonomyVersion: integer("taxonomy_version").notNull().default(0),
+  byWorkspaceUserId: uuid("by_workspace_user_id").references(() => workspaceUsers.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  startedAt: timestamp("started_at", { withTimezone: true }),
+  finishedAt: timestamp("finished_at", { withTimezone: true }),
+}, (t) => ({
+  byWs: index("signal_evals_ws_idx").on(t.workspaceId, t.createdAt),
 }));
 
 // Sentiment per topic a signal mentions: [{ t: topic id, s: -1..1 }].
