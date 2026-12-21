@@ -2,6 +2,7 @@ import "server-only";
 import { isCloud } from "@/lib/tier";
 import { aistackChat, aistackConfigured, AISTACK_MODEL, NO_EM_DASH_RULE } from "@/lib/ai/aistack";
 import { parseJsonLine } from "@/lib/ai/run";
+import { newGuard } from "@/lib/ai/guard";
 
 // AI auto-triage (feature 3). Runs fire-and-forget at capture: classifies the
 // item's type/severity/sentiment/urgency, proposes an owner, and flags likely
@@ -68,17 +69,18 @@ export async function suggestTriage(
       .slice(0, 25)
       .map((m, i) => `${i + 1}. id=${m.id} | name="${m.name}" | role=${m.role}`)
       .join("\n") || "(no team members listed)";
-  const body = (item.body ?? "").slice(0, 1500);
+  const g = newGuard();
 
   const prompt = `You are triaging a piece of inbound customer feedback for a product team. Classify it and propose routing.
+${g.rule}
 
 Team members who could own this (pick one id as the suggested owner, or null):
 ${memberLines}
 
 Feedback:
 - declared type: ${item.type}
-- title: ${item.title}
-- body: ${body}
+- title: ${g.data(item.title, 300)}
+- body: ${g.data(item.body, 1500)}
 
 Respond with a single line of JSON only, no prose and no code fences. Schema:
 {"type":"bug|idea|question|integration","severity":"low|medium|high|critical","sentiment":<number -1..1>,"urgency":<number 0..1>,"suggested_assignee_id":"<id from the list, or null>","is_duplicate_likely":<true|false>,"lang":"<ISO 639-1 code, e.g. en/es/fr/de/ja>","summary":"<one line>","reason":"<one short sentence>","confidence":<number 0..1>}
@@ -94,7 +96,7 @@ Rules:
 - reason ≤ 120 characters, referencing the feedback's substance.
 - ${NO_EM_DASH_RULE}`;
 
-  const text = await aistackChat(prompt, { maxTokens: 1024, temperature: 0.1, scope: "crumb/ai" });
+  const text = await aistackChat(prompt, { maxTokens: 1024, temperature: 0.1, scope: "crumb/ai", guard: g });
   const parsed = parseJsonLine<RawTriage>(text);
   if (!parsed) return null;
 

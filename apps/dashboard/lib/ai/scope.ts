@@ -5,8 +5,10 @@ import { AsyncLocalStorage } from "node:async_hooks";
 // taking a workspace. withAiBudget (lib/ai/run) and the other metered paths
 // run their model calls inside runAiScoped with the workspace's settings.
 // noFallback: never send this call to the backup AI server
-// (workspaces.ai_fallback_disabled). Outside any scope the default applies.
-type AiScope = { noFallback: boolean };
+// (workspaces.ai_fallback_disabled). background: the background reviewer's
+// calls (lib/agent), which wait behind every live request in the model queue.
+// Outside any scope the default applies.
+type AiScope = { noFallback: boolean; background?: boolean };
 
 const store = new AsyncLocalStorage<AiScope>();
 

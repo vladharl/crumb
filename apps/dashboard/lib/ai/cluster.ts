@@ -2,6 +2,7 @@ import "server-only";
 import { isCloud } from "@/lib/tier";
 import { log } from "@/lib/log";
 import { aistackChat, aistackConfigured, AISTACK_MODEL, NO_EM_DASH_RULE } from "@/lib/ai/aistack";
+import { newGuard } from "@/lib/ai/guard";
 
 export function clusterConfigured(): boolean {
   return isCloud() && aistackConfigured();
@@ -48,16 +49,17 @@ export async function suggestInitiative(
     return `${idx + 1}. id=${i.id} | name="${i.name}"${d ? ` | description="${d}"` : ""}`;
   }).join("\n");
 
-  const body = (item.body ?? "").slice(0, 1200);
+  const g = newGuard();
   const prompt = `You are classifying a piece of inbound customer feedback into one of the vendor's existing "Initiatives", manual themed buckets the vendor uses to group related requests.
+${g.rule}
 
 Initiatives (pick one by id, or return null if none clearly fits):
 ${briefs}
 
 Feedback to classify:
 - type: ${item.type}
-- title: ${item.title}
-- body: ${body}
+- title: ${g.data(item.title, 300)}
+- body: ${g.data(item.body, 1200)}
 
 Respond with a single line of JSON only, no prose and no code fences. Schema:
 {"initiative_id": "<uuid or null>", "confidence": <0..1>, "reason": "<one short sentence>"}
@@ -70,7 +72,7 @@ Rules:
 
   // max_tokens 1024 (not the old 200): qwen is a reasoning model, so a tight
   // budget can be spent thinking before the JSON answer is emitted.
-  const text = await aistackChat(prompt, { maxTokens: 1024, temperature: 0.1, scope: "crumb/ai" });
+  const text = await aistackChat(prompt, { maxTokens: 1024, temperature: 0.1, scope: "crumb/ai", guard: g });
   if (!text) return null;
 
   try {

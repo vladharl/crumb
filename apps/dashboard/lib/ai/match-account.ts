@@ -2,6 +2,7 @@ import "server-only";
 import { isCloud } from "@/lib/tier";
 import { aistackChat, aistackConfigured, AISTACK_MODEL } from "@/lib/ai/aistack";
 import { parseJsonLine } from "@/lib/ai/run";
+import { newGuard } from "@/lib/ai/guard";
 
 // AI account suggester for inbound captures (meet-customers-where-they-are).
 // Given an inbound email + the workspace's accounts, propose the best-matching
@@ -39,21 +40,23 @@ export async function suggestAccount(
 
   // 2) Model fallback.
   if (!aistackConfigured()) return null;
+  const g = newGuard();
   const list = accounts.slice(0, 50).map((a, i) => `${i + 1}. id=${a.id} | name="${a.name}"`).join("\n");
   const prompt = `You are matching inbound customer feedback to the right customer account (which customer account does this email belong to?).
+${g.rule}
 
 Accounts (pick one by id, or null if none clearly fits):
 ${list}
 
 Email:
-- from: ${input.fromName ?? ""} <${input.fromEmail ?? ""}>
-- subject: ${input.subject ?? ""}
-- body: ${(input.body ?? "").slice(0, 1000)}
+- from: ${g.data(`${input.fromName ?? ""} <${input.fromEmail ?? ""}>`, 200)}
+- subject: ${g.data(input.subject, 300)}
+- body: ${g.data(input.body, 1000)}
 
 Respond with a single line of JSON only, no prose and no code fences:
 {"account_id":"<id from the list, or null>","account_name":"<best-guess company name if no id fits, else null>","confidence":<number 0..1>}`;
 
-  const text = await aistackChat(prompt, { maxTokens: 512, temperature: 0.1, scope: "crumb/ai" });
+  const text = await aistackChat(prompt, { maxTokens: 512, temperature: 0.1, scope: "crumb/ai", guard: g });
   const parsed = parseJsonLine<{ account_id?: string | null; account_name?: string | null; confidence?: number }>(text);
   if (!parsed) return null;
 

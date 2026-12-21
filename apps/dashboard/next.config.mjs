@@ -120,6 +120,11 @@ const nextConfig = {
           /^@\/lib\/ai\/line$/,
           resolve(__dirname, "lib/ai/line.community.ts"),
         ),
+        // The background reviewer (lib/agent). Cloud only.
+        new webpack.NormalModuleReplacementPlugin(
+          /^@\/lib\/ai\/agent$/,
+          resolve(__dirname, "lib/ai/agent.community.ts"),
+        ),
         new webpack.NormalModuleReplacementPlugin(
           /^@\/lib\/ai\/match-account$/,
           resolve(__dirname, "lib/ai/match-account.community.ts"),
