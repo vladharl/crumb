@@ -575,6 +575,13 @@
       "when": 1797874576953,
       "tag": "0081_agent",
       "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1797876635441,
+      "tag": "0082_home_cards",
+      "breakpoints": true
     }
   ]
 }

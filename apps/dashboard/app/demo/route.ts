@@ -21,7 +21,7 @@ export async function GET(req: Request) {
     .limit(1);
   if (!row) return new NextResponse("Not found", { status: 404 });
   const s = await createSession(row.workspaceId, row.userId);
-  const res = NextResponse.redirect(new URL("/inbox", originFromHeaders(req.headers) ?? req.url), 303);
+  const res = NextResponse.redirect(new URL("/home", originFromHeaders(req.headers) ?? req.url), 303);
   res.cookies.set(SESSION_COOKIE, s.cookieValue, {
     httpOnly: true,
     sameSite: "lax",

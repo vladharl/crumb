@@ -96,9 +96,11 @@ async function clearSamples() {
   await clearSampleData();
 }
 
-export async function SetupChecklist({ workspace, isAdmin, hasSamples }: {
+export async function SetupChecklist({ workspace, isAdmin, hasSamples, hideWhenDone = false }: {
   workspace: Workspace;
   isAdmin: boolean;
+  // Home shows it only while a step is left.
+  hideWhenDone?: boolean;
   // Callers that already know (the inbox) pass it to skip a query.
   hasSamples?: boolean;
 }) {
@@ -128,6 +130,7 @@ export async function SetupChecklist({ workspace, isAdmin, hasSamples }: {
     roadmapPublished: (roadmap?.n ?? 0) > 0,
   });
   const doneCount = steps.filter(s => s.done).length;
+  if (hideWhenDone && doneCount === steps.length) return null;
 
   return (
     <Card>

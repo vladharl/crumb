@@ -28,7 +28,7 @@ test("opening the link only asks to continue; Continue signs in, once", async ({
   expect(spent(link)).toBe("f");
 
   await page.getByRole("button", CONTINUE).click();
-  await expect(page).toHaveURL(/\/inbox$/);
+  await expect(page).toHaveURL(/\/home$/);
   expect(spent(link)).toBe("t");
 
   // The same link again, from a browser without that session (another device,
@@ -54,17 +54,17 @@ test("a link carrying next lands on that page after Continue", async ({ page }) 
 });
 
 for (const next of ["//evil.example", "https://evil.example", "/\\evil.example"]) {
-  test(`next=${next} lands on the inbox`, async ({ page, baseURL }) => {
-    const inbox = `${publicOrigin(new URL(baseURL!).origin)}/inbox`;
+  test(`next=${next} lands on Home`, async ({ page, baseURL }) => {
+    const home = `${publicOrigin(new URL(baseURL!).origin)}/home`;
 
     await page.goto(mintMagicLink(EMAIL, next));
     await page.getByRole("button", CONTINUE).click();
-    await expect(page).toHaveURL(inbox);
+    await expect(page).toHaveURL(home);
 
     // The Continue page already dropped it; the POST refuses it on its own too.
     const token = new URLSearchParams(mintMagicLink(EMAIL).split("?")[1]).get("token")!;
     const res = await page.request.post("/login/verify", { form: { token, next }, maxRedirects: 0 });
     expect(res.status()).toBe(303);
-    expect(res.headers()["location"]).toBe(inbox);
+    expect(res.headers()["location"]).toBe(home);
   });
 }

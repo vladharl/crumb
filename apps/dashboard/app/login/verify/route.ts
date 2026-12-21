@@ -38,7 +38,7 @@ export async function POST(req: Request) {
     return NextResponse.redirect(back, 303);
   }
 
-  const res = NextResponse.redirect(new URL(next ?? "/inbox", base), 303);
+  const res = NextResponse.redirect(new URL(next ?? "/home", base), 303);
   res.cookies.set(SESSION_COOKIE, result.cookieValue, {
     httpOnly: true,
     sameSite: "lax",

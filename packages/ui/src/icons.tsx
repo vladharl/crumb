@@ -3,6 +3,11 @@ import type { SVGProps } from "react";
 type IconProps = SVGProps<SVGSVGElement>;
 
 export const Ic = {
+  home: (p: IconProps) => (
+    <svg {...p} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M2 7.5 8 2.5l6 5M3.5 6.3V13a1 1 0 0 0 1 1h2.5v-3.5h2V14h2.5a1 1 0 0 0 1-1V6.3" />
+    </svg>
+  ),
   inbox: (p: IconProps) => (
     <svg {...p} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">
       <path d="M2 9.5V13a1.5 1.5 0 0 0 1.5 1.5h9A1.5 1.5 0 0 0 14 13V9.5M2 9.5l2-6h8l2 6M2 9.5h3.5l1 1.5h3l1-1.5H14" />
@@ -38,6 +43,12 @@ export const Ic = {
     <svg {...p} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">
       <circle cx="8" cy="8" r="2.2" />
       <path d="M13 8c0 .5-.1 1-.2 1.5l1.4 1.1-1.5 2.6-1.6-.7c-.7.6-1.6 1.1-2.5 1.3L8.3 15h-3l-.3-1.7c-.9-.2-1.8-.7-2.5-1.3l-1.6.7L0 10l1.4-1.1A6 6 0 0 1 1.2 8c0-.5.1-1 .2-1.5L0 5.4 1.5 2.8l1.6.7c.7-.6 1.6-1.1 2.5-1.3L6 0h3l.3 1.7c.9.2 1.8.7 2.5 1.3l1.6-.7L15 5.4l-1.4 1.1c.1.5.2 1 .2 1.5z" transform="scale(0.85) translate(1.3, 1.3)" />
+    </svg>
+  ),
+  pencil: (p: IconProps) => (
+    <svg {...p} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M10.8 2.7a1.6 1.6 0 0 1 2.3 0l.2.2a1.6 1.6 0 0 1 0 2.3L5.6 12.9 2.5 13.5l.6-3.1z" />
+      <path d="M9.6 3.9l2.5 2.5" />
     </svg>
   ),
   user: (p: IconProps) => (

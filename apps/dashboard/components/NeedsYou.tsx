@@ -170,14 +170,18 @@ export function NeedsStrip({ section }: { section: NeedsSection }) {
 }
 
 /** The full list on /needs-you. */
-export function NeedsList() {
+export function NeedsList({ limit }: { limit?: number } = {}) {
   const { items } = useNeedsYou();
   if (items.length === 0) {
     return <div className="needs-empty">Nothing needs you right now.</div>;
   }
+  const shown = limit ? items.slice(0, limit) : items;
   return (
     <div className="needs-list">
-      {items.map((i) => <Row key={i.key} item={i} />)}
+      {shown.map((i) => <Row key={i.key} item={i} />)}
+      {shown.length < items.length && (
+        <Link href="/needs-you" className="needs-more">See all {items.length}</Link>
+      )}
     </div>
   );
 }

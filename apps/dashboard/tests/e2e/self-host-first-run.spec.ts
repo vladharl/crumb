@@ -33,7 +33,7 @@ test("a setup link creates a workspace and its signed-in admin, once", async ({ 
   await page.locator('input[name="adminEmail"]').fill(`fern+${tag}@example.com`);
   await page.getByRole("button", CREATE).click();
 
-  await expect(page).toHaveURL(/\/inbox$/);
+  await expect(page).toHaveURL(/\/home$/);
   await expect(page.locator(".topbar-ws")).toHaveText(NAME);
   expect(psql(
     `SELECT wu.email, wu.role FROM workspace_users wu JOIN workspaces w ON w.id = wu.workspace_id

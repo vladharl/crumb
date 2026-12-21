@@ -93,6 +93,9 @@ export const workspaces = pgTable("workspaces", {
   // Insights: the team's first-reply target in hours (the "answered within"
   // share), and when the last spike alert went out (at most one a week).
   firstReplyTargetHours: integer("first_reply_target_hours").notNull().default(24),
+  // The question cards on Home, in order (lib/home-cards.ts ids). Admins pick
+  // them; null = the default five.
+  homeCards: text("home_cards").array(),
   insightAlertAt: timestamp("insight_alert_at", { withTimezone: true }),
   nextItemSeq: integer("next_item_seq").notNull().default(1),
   // HS256 secret used to verify widget identity JWTs. 64 hex chars = 32 bytes.
@@ -326,6 +329,12 @@ export const workspaceUsers = pgTable("workspace_users", {
   // never finished/skipped the walkthrough, so it auto-opens on next sign-in.
   // Stamped when they complete or dismiss it (and on manual relaunch).
   guideCompletedAt: timestamp("guide_completed_at", { withTimezone: true }),
+  // One extra Home card this person pinned for themselves (lib/home-cards.ts
+  // id). Null = none.
+  homePin: text("home_pin"),
+  // The order this person dragged their Home cards into (card ids). Null =
+  // the team order. Ids not listed follow, in the team order.
+  homeOrder: text("home_order").array(),
   // Slack user_id resolved by email lookup against the workspace's Slack
   // install. Cached so we don't hit users.lookupByEmail on every send.
   // Failed lookups stamp slack_lookup_failed_at so we don't retry constantly.

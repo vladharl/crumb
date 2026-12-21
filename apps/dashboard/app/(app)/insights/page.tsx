@@ -17,7 +17,7 @@ import * as C from "./cards";
 import s from "./insights.module.css";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Insights" };
+export const metadata = { title: "Reports" };
 
 /** One card, streamed in behind its own skeleton. */
 function Slot({ children, lines = 4, title }: { children: ReactNode; lines?: number; title?: string }) {
@@ -53,7 +53,9 @@ export default async function InsightsPage({ searchParams }: { searchParams?: Re
     loadKpis(ctx, targetHours),
   ]);
 
-  const head = <PageHead crumb="Insights" title="Insights" />;
+  // The Reports picker above the page names each section as a question.
+  const REPORT_TITLE: Record<string, string> = { overview: "Overview", revenue: "What customers want", loop: "How fast we answer", themes: "Areas over time" };
+  const head = <PageHead crumb="Reports" title={REPORT_TITLE[scope.section] ?? "Overview"} />;
 
   // Nothing has ever come in: name the next step instead of a page of zeros.
   if (!any) {

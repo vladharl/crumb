@@ -5,6 +5,7 @@ import { test, expect } from "@playwright/test";
 // against a page silently 500-ing or a nav link going nowhere.
 
 const PAGES = [
+  "/home",
   "/inbox",
   "/accounts",
   "/initiatives",

@@ -22,9 +22,6 @@ import { hasFeature, workspacePlan } from "@/lib/entitlements";
 import { isCloud } from "@/lib/tier";
 import { getAiUsage } from "@/lib/usage";
 import { AiUsageNotice, UpgradeNotice } from "@/components/UpgradeNotice";
-import { hasSampleData } from "@/lib/samples";
-import { SetupChecklist } from "@/components/SetupChecklist";
-import { TEST_CUSTOMER_ACCOUNT } from "@/app/(app)/settings/install/test-customer";
 import { filterCohorts } from "@/lib/integrations/analytics/cohorts";
 import { InboxTable, type InboxRow, type Assignee, type InitiativeOption } from "./InboxTable";
 import { CaptureTriage, type CaptureRow, type AccountOption } from "./CaptureTriage";
@@ -346,12 +343,11 @@ async function loadAssignees(workspaceId: string): Promise<Assignee[]> {
 
 export async function InboxTableTile() {
   const { workspace, user: me } = await getActiveSession();
-  const [rawRows, assignees, initiativeOptions, captureData, samples, aiUsage, views, accountFieldDefs, itemFieldDefs, perms, pipelineOn, queueOptions, lineOptions, cohortOptions] = await Promise.all([
+  const [rawRows, assignees, initiativeOptions, captureData, aiUsage, views, accountFieldDefs, itemFieldDefs, perms, pipelineOn, queueOptions, lineOptions, cohortOptions] = await Promise.all([
     loadItems(workspace.id),
     loadAssignees(workspace.id),
     loadInitiativeOptions(workspace.id),
     loadPendingCaptures(workspace.id),
-    hasSampleData(workspace.id),
     getAiUsage(workspace),
     loadViews(me.id),
     listFields(workspace.id, "account"),
@@ -365,10 +361,6 @@ export async function InboxTableTile() {
   // A role without "See ARR" gets ranked stand-ins (lib/arr-mask).
   const arrHidden = !can(perms, "arr.view");
   const rows = arrHidden ? maskArrDeep(rawRows) : rawRows;
-  // First run: the samples a new Cloud workspace starts with are still there,
-  // or nothing but the Install page's Try-it messages has landed. The setup
-  // checklist leads until then.
-  const firstRun = samples || rows.every(r => r.accountName === TEST_CUSTOMER_ACCOUNT || r.previewSubmitter);
   const isAdmin = me.role === "admin";
   const canManageInitiatives = me.role === "admin" || me.role === "pm";
   // Viewers are read-only — gates the bulk status/assign bar. (Same expr as
@@ -380,7 +372,6 @@ export async function InboxTableTile() {
 
   return (
     <>
-      {firstRun && <SetupChecklist workspace={workspace} isAdmin={isAdmin} hasSamples={samples} />}
       {/* Auto-triage, clustering and reply drafts share this month's AI budget;
           say so from 80% instead of letting them stop silently at the cap. */}
       {aiUsage && <AiUsageNotice percent={aiUsage.percent} resetsAt={aiUsage.resetsAt} isAdmin={isAdmin} plan={workspacePlan(workspace)} />}

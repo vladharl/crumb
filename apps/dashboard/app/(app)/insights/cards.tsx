@@ -41,7 +41,16 @@ const riskSignals = async (ctx: Raw.Ctx)=> {
   return ctx.hideArr ? maskArrDeep(sig) : sig;
 };
 
-export type CardProps = { ctx: D.Ctx; canManage: boolean };
+// Home reuses these cards: `q` replaces the title with Home's question (a
+// link to the full page) and `empty` is what to say when a card that would
+// otherwise hide itself has nothing to show.
+export type CardProps = { ctx: D.Ctx; canManage: boolean; q?: ReactNode; empty?: string };
+
+/** A Home question card with nothing to show, or null on Insights. */
+function Quiet({ q, empty }: { q?: ReactNode; empty?: string }) {
+  if (!q || !empty) return null;
+  return <Card><CardHead title={q} /><div className="card-body"><Empty>{empty}</Empty></div></Card>;
+}
 
 // ─── Shared bits ─────────────────────────────────────────────
 
@@ -105,7 +114,7 @@ function RowLink({ href, left, right }: { href: string; left: ReactNode; right: 
 // ─── Overview ────────────────────────────────────────────────
 
 /** Up to three changes worth knowing about, each a link. */
-export async function WhatChanged({ ctx }: CardProps) {
+export async function WhatChanged({ ctx, q, empty }: CardProps) {
   const [k, themes, untold] = await Promise.all([
     D.loadKpis(ctx, 24), D.loadThemes(ctx), D.loadUntold(ctx, 1),
   ]);
@@ -122,10 +131,10 @@ export async function WhatChanged({ ctx }: CardProps) {
   const l = durDelta(k.loop, k.hasPrev);
   if (l && l.tone !== "muted" && lines.length < 3) lines.push({ text: `Loop time ${l.tone === "good" ? "fell" : "rose"} to ${dur(k.loop.cur)} (from ${dur(k.loop.prev)}).`, href: insightsHref(ctx.s, { section: "loop" }) });
   if (untold.n > 0 && lines.length < 3) lines.push({ text: `${untold.n} shipped ${untold.n === 1 ? "request's customer hasn't" : "requests' customers haven't"} heard yet.`, href: requestsHref(ctx.s, "untold") });
-  if (!lines.length) return null;
+  if (!lines.length) return <Quiet q={q} empty={empty} />;
   return (
     <Card>
-      <CardHead title="What changed" after={<Pill ring>vs the period before</Pill>} />
+      <CardHead title={q ?? "What changed"} after={<Pill ring>vs the period before</Pill>} />
       <ul className={s.changes}>
         {lines.slice(0, 3).map(x => <li key={x.text}><Link href={x.href}>{x.text}</Link></li>)}
       </ul>
@@ -188,7 +197,7 @@ function Kpi({ label, value, info, delta, spark, down, sub, href }: {
 }
 
 /** How far requests from the range got along the loop. */
-export async function FunnelCard({ ctx }: CardProps) {
+export async function FunnelCard({ ctx, q }: CardProps) {
   const f = await D.loadFunnel(ctx);
   const steps = [
     { key: "received", label: "Came in", n: f.received, m: "new" as const },
@@ -199,7 +208,7 @@ export async function FunnelCard({ ctx }: CardProps) {
   ];
   return (
     <Card>
-      <CardHead title={<>The loop <Info>For requests that came in during the range: how many got a reply, a decision (planned, declined or shipped), shipped, and how many customers heard the outcome.</Info></>} after={<Pill ring>{rangeLabel(ctx.s.range)}</Pill>} />
+      <CardHead title={q ?? <>The loop <Info>For requests that came in during the range: how many got a reply, a decision (planned, declined or shipped), shipped, and how many customers heard the outcome.</Info></>} after={<Pill ring>{rangeLabel(ctx.s.range)}</Pill>} />
       <div className="card-body">
         {f.received === 0 ? <Empty>No requests came in during this range.</Empty> : (
           <ol className={s.funnel}>
@@ -225,13 +234,13 @@ export async function FunnelCard({ ctx }: CardProps) {
 }
 
 /** Shipped requests whose customer never heard, with a Notify button on each. */
-export async function UntoldCard({ ctx, canManage }: CardProps) {
+export async function UntoldCard({ ctx, canManage, q, empty }: CardProps) {
   const u = await D.loadUntold(ctx, 5);
-  if (u.n === 0) return null;
-  const q = new URLSearchParams(requestsHref(ctx.s, "untold").split("?")[1]).toString();
+  if (u.n === 0) return <Quiet q={q} empty={empty} />;
+  const query = new URLSearchParams(requestsHref(ctx.s, "untold").split("?")[1]).toString();
   return (
     <Card>
-      <CardHead title={<>Shipped, customer not told <Info>Requests that shipped during the range, where the customer never got the shipped email. Notify sends it now.</Info></>} after={<Pill ring>{u.n}</Pill>} />
+      <CardHead title={q ?? <>Shipped, customer not told <Info>Requests that shipped during the range, where the customer never got the shipped email. Notify sends it now.</Info></>} after={<Pill ring>{u.n}</Pill>} />
       <div className="card-body col gap-1">
         {u.rows.map(r => (
           <div key={r.shortId} className={s.row}>
@@ -240,7 +249,7 @@ export async function UntoldCard({ ctx, canManage }: CardProps) {
           </div>
         ))}
         <div className={s.cardFoot}>
-          <NotifyAllButton query={q} n={u.n} canManage={canManage} />
+          <NotifyAllButton query={query} n={u.n} canManage={canManage} />
           {u.n > u.rows.length && <Link href={requestsHref(ctx.s, "untold")} className={s.linkBtn}>See all {u.n}</Link>}
         </div>
       </div>
@@ -251,7 +260,7 @@ export async function UntoldCard({ ctx, canManage }: CardProps) {
 const SPLIT_LABEL: Record<string, string> = { none: "Total", type: "By type", status: "By status" };
 
 /** Requests over the range, split by type or status. */
-export async function TrendCard({ ctx }: CardProps) {
+export async function TrendCard({ ctx, q }: CardProps) {
   const t = await D.loadTrend(ctx);
   const keys = ctx.s.split === "type" ? TYPES.map(x => x.key) : ctx.s.split === "status" ? STATUS_ORDER : ["all"];
   const name = (k: string) => (ctx.s.split === "type" ? TYPE_LABEL[k] ?? k : ctx.s.split === "status" ? STATUS_LABELS[k as Status] ?? k : "Requests");
@@ -268,7 +277,7 @@ export async function TrendCard({ ctx }: CardProps) {
   const total = t.buckets.reduce((n, b) => n + b.total, 0);
   return (
     <Card>
-      <CardHead title="Requests over time" after={
+      <CardHead title={q ?? "Requests over time"} after={
         <span className={s.splitLinks} role="group" aria-label="Split the chart">
           <SplitMenu scope={ctx.s} />
         </span>
@@ -302,13 +311,13 @@ function SplitMenu({ scope }: { scope: Scope }) {
 }
 
 /** What to build next: requests still to be built, by ARR or by accounts. */
-export async function TopRequestsCard({ ctx }: CardProps) {
+export async function TopRequestsCard({ ctx, q }: CardProps) {
   const [t, conc] = await Promise.all([D.loadTopRequests(ctx), ctx.s.rank === "arr" ? D.loadConcentration(ctx) : null]);
   const measure = (r: D.RequestRowT) => (ctx.s.rank === "arr" ? r.arr : ctx.s.rank === "locations" ? r.locations : r.reach);
   const max = Math.max(1, ...t.rows.map(measure));
   return (
     <Card>
-      <CardHead title={<>Top requests to build <Info>Requests that are open, planned or in progress, ranked by the ARR behind them (merged duplicates included, each account once) or by how many accounts asked. Change it in Sort &amp; filter.</Info></>} after={<Pill ring>{ctx.s.rank === "arr" ? "by ARR" : ctx.s.rank === "locations" ? "by locations" : "by accounts"}</Pill>} />
+      <CardHead title={q ?? <>Top requests to build <Info>Requests that are open, planned or in progress, ranked by the ARR behind them (merged duplicates included, each account once) or by how many accounts asked. Change it in Sort &amp; filter.</Info></>} after={<Pill ring>{ctx.s.rank === "arr" ? "by ARR" : ctx.s.rank === "locations" ? "by locations" : "by accounts"}</Pill>} />
       <div className="card-body col gap-1">
         {t.rows.length === 0 ? <Empty>Nothing open in this view.</Empty> : t.rows.map(r => (
           <Link key={r.shortId} href={`/thread/${r.shortId}`} className={s.barRow}>
@@ -670,12 +679,12 @@ export async function ShippedListCard({ ctx }: CardProps) {
   );
 }
 
-export async function QuietCard({ ctx }: CardProps) {
+export async function QuietCard({ ctx, q, empty }: CardProps) {
   const rows = await D.loadQuiet(ctx);
-  if (!rows.length) return null;
+  if (!rows.length) return <Quiet q={q} empty={empty} />;
   return (
     <Card>
-      <CardHead title={<>Quiet high-ARR accounts <Info>Paying accounts with no feedback in 60 days, highest ARR first. A big account going silent can be a churn signal.</Info></>} />
+      <CardHead title={q ?? <>Quiet high-ARR accounts <Info>Paying accounts with no feedback in 60 days, highest ARR first. A big account going silent can be a churn signal.</Info></>} />
       <div className="card-body col gap-1">
         {rows.map(r => (
           <RowLink key={r.id} href={`/accounts/${r.id}`}
@@ -788,7 +797,7 @@ export async function TimelineCard({ ctx }: CardProps) {
 
 // ─── Themes ──────────────────────────────────────────────────
 
-export async function ThemesCard({ ctx }: CardProps) {
+export async function ThemesCard({ ctx, q }: CardProps) {
   const t = await D.loadThemes(ctx);
   const max = Math.max(1, ...t.rows.map(r => r.cur));
   const arrow = (r: D.ThemeRow) => {
@@ -800,7 +809,7 @@ export async function ThemesCard({ ctx }: CardProps) {
   };
   return (
     <Card>
-      <CardHead title={<>Top themes <Info>{t.from === "map" ? "Requests per theme on your product map (each theme counts its areas), with the change from the period before." : "Requests per initiative, with the change from the period before. Draw a product map to see themes."}</Info></>} after={<Pill ring>{t.from === "map" ? "product map" : "initiatives"}</Pill>} />
+      <CardHead title={q ?? <>Top themes <Info>{t.from === "map" ? "Requests per theme on your product map (each theme counts its areas), with the change from the period before." : "Requests per initiative, with the change from the period before. Draw a product map to see themes."}</Info></>} after={<Pill ring>{t.from === "map" ? "product map" : "initiatives"}</Pill>} />
       <div className="card-body col gap-1">
         {t.rows.length === 0 ? <Empty action={<Link href={t.from === "map" ? "/inbox" : "/areas"} className={s.linkBtn}>{t.from === "map" ? "Open the inbox" : "Map your product"}</Link>}>No themed requests in this range yet.</Empty> : t.rows.map(r => (
           <Link key={r.id} href={insightsHref(ctx.s, t.from === "map" ? { area: r.id } : { initiative: r.id })} className={s.barRow}>

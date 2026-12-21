@@ -35,7 +35,7 @@ const SSO_ERROR_COPY: Record<string, string> = {
 export default async function LoginPage({ searchParams }: { searchParams: SearchParams }) {
   const next = safeNextPath(searchParams.next);
   const session = await getSession();
-  if (session) redirect(next ?? "/inbox");
+  if (session) redirect(next ?? "/home");
 
   const cloud = isCloud();
   // Self-host: the setup link is for an instance with no workspace yet. Once

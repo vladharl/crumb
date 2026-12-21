@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Suspense, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BrandMark, Ic } from "@crumb/ui";
@@ -12,6 +12,7 @@ import { CommandProvider, CommandButton, type CommandGroup, type CommandItem } f
 import { HelpProvider, HelpButton, useHelp } from "@/components/HelpPanel";
 import { NeedsYouProvider, NeedsCount } from "@/components/NeedsYou";
 import { NavGlide } from "@/components/NavGlide";
+import { RoomNav, type RoomPage } from "@/components/RoomNav";
 import type { NeedsItem, NeedsSection } from "@/lib/needs-you";
 import { SettingsSideList, settingsGroups } from "./settings/SettingsNav";
 import { DemoContext } from "@/components/demo-context";
@@ -25,67 +26,62 @@ type NavLink = {
   match?: (path: string) => boolean;
   /** Which "Needs you" items this link counts. */
   needs?: NeedsSection;
-  /** Pages that sit under this one, always listed beneath it. */
-  subs?: { href: string; label: string }[];
   /** Opens a public page in a new tab. */
   external?: boolean;
 };
 type NavGroup = { title: string; links: NavLink[] };
 
-// Insights' own pages. Each used to hide in the Insights "More" menu or a
-// card link; now they sit under Insights in the sidebar and the More sheet.
-const INSIGHTS_SUBS = [
-  { href: "/insights/dashboards", label: "Dashboards" },
-  { href: "/insights/portfolio",  label: "Portfolio" },
-  { href: "/insights/decisions",  label: "Decision log" },
-];
-// Signals' own pages: feedback analytics at volume.
-const SIGNALS_SUBS = [
-  { href: "/signals/topics",   label: "Topics" },
-  { href: "/signals/releases", label: "Release compare" },
-  { href: "/signals/alerts",   label: "Alerts" },
-  { href: "/signals/impact",   label: "Impact" },
-];
-const onSignalsSub = (p: string) => SIGNALS_SUBS.some(s => p === s.href || p.startsWith(`${s.href}/`));
-const onSub = (p: string) => INSIGHTS_SUBS.some(s => p === s.href || p.startsWith(`${s.href}/`));
+// The five rooms, the same for everyone. Each room's own pages (the Roadmap's
+// board, areas, changelog...; every report) are picked inside the room
+// (RoomNav), not listed in the sidebar.
+const on = (href: string) => (p: string) => p === href || p.startsWith(`${href}/`);
 
-// Destinations, grouped by the job they do. Wide screens list them in the
-// sidebar under "Needs you" (which replaced the notification bell); narrow ones
-// keep the first few in a bottom tab bar and the rest, same groups, under More.
-// Settings closes the list and, once open, takes the sidebar over.
-function navGroups(showAsk: boolean, portalHref: string | null): NavGroup[] {
+function roomPages(showAsk: boolean, portalHref: string | null): Record<string, RoomPage[]> {
+  const v = (want: string | null) => (p: string, q: URLSearchParams) => p === "/insights" && (q.get("v") ?? null) === want;
+  return {
+    roadmap: [
+      { href: "/initiatives", label: "Board", match: p => on("/initiatives")(p) || p === "/roadmap" },
+      { href: "/areas", label: "Areas", match: on("/areas") },
+      { href: "/changelog", label: "Changelog", match: on("/changelog") },
+      { href: "/notices", label: "Notices", match: on("/notices") },
+      portalHref
+        ? { href: portalHref, label: "Ideas portal", external: true }
+        : { href: "/settings/portal", label: "Ideas portal" },
+    ],
+    // Reports: plain questions first, then every other report.
+    reports: [
+      { href: "/insights", label: "Overview", match: v(null) },
+      { href: "/insights?v=revenue", label: "What customers want", match: v("revenue") },
+      { href: "/insights?v=loop", label: "How fast we answer", match: v("loop") },
+      { href: "/signals/releases", label: "App releases and reviews", match: on("/signals/releases") },
+      { href: "/signals/impact", label: "Churn and wins", match: on("/signals/impact") },
+      { href: "/insights/decisions", label: "Why we said no", match: on("/insights/decisions") },
+      { href: "/insights?v=themes", label: "Areas over time", match: v("themes") },
+      { href: "/signals", label: "All feedback", match: p => p === "/signals" },
+      { href: "/signals/topics", label: "Topics", match: on("/signals/topics") },
+      { href: "/signals/alerts", label: "Spike alerts", match: on("/signals/alerts") },
+      { href: "/insights/dashboards", label: "Dashboards", match: on("/insights/dashboards") },
+      { href: "/insights/portfolio", label: "Portfolio", match: on("/insights/portfolio") },
+      ...(showAsk ? [{ href: "/ask", label: "Ask", match: (p: string) => p === "/ask" }] : []),
+    ],
+  };
+}
+/** How many of the Reports list are the plain questions (the rest go under "More reports"). */
+const REPORT_QUESTIONS = 6;
+
+function navGroups(): NavGroup[] {
   return [
-    { title: "Listen", links: [
+    { title: "", links: [
+      { id: "home", href: "/home", label: "Home", icon: Ic.home,
+        match: p => p === "/home" || p === "/needs-you" },
       { id: "inbox", href: "/inbox", label: "Inbox", icon: Ic.inbox,
         match: p => p === "/inbox" || p.startsWith("/thread"), needs: "inbox" },
-      { id: "accounts", href: "/accounts", label: "Accounts", icon: Ic.building,
-        match: p => p.startsWith("/accounts") },
-      // Crumb Line: what customers told the assistant, on Cloud (as Ask).
-    ] },
-    { title: "Plan", links: [
-      { id: "initiatives", href: "/initiatives", label: "Initiatives", icon: Ic.road,
-        match: p => p.startsWith("/initiatives") },
-      { id: "areas", href: "/areas", label: "Map", icon: Ic.globe,
-        match: p => p.startsWith("/areas") },
-    ] },
-    { title: "Learn", links: [
-      { id: "insights", href: "/insights", label: "Insights", icon: Ic.chart,
-        match: p => p === "/insights" || (p.startsWith("/insights/") && !onSub(p)), subs: INSIGHTS_SUBS },
-      { id: "signals", href: "/signals", label: "Signals", icon: Ic.pulse,
-        match: p => p === "/signals" || (p.startsWith("/signals/") && !onSignalsSub(p)), subs: SIGNALS_SUBS },
-      // "Ask your feedback" (feature 5), on Cloud. Workspaces without the AI
-      // plan see it too and land on its upgrade notice. Self-host hides it.
-      ...(showAsk ? [{ id: "ask", href: "/ask", label: "Ask", icon: Ic.sparkle, match: (p: string) => p === "/ask" }] : []),
-    ] },
-    { title: "Tell", links: [
-      { id: "changelog", href: "/changelog", label: "Changelog", icon: Ic.doc,
-        match: p => p.startsWith("/changelog") },
-      { id: "notices", href: "/notices", label: "Notices", icon: Ic.send,
-        match: p => p.startsWith("/notices") },
-      // The live portal when it's published, else its settings page.
-      portalHref
-        ? { id: "portal", href: portalHref, label: "Ideas portal", icon: Ic.idea, external: true, match: () => false }
-        : { id: "portal", href: "/settings/portal", label: "Ideas portal", icon: Ic.idea, match: () => false },
+      { id: "roadmap", href: "/initiatives", label: "Roadmap", icon: Ic.road,
+        match: p => ["/initiatives", "/areas", "/changelog", "/notices"].some(h => on(h)(p)) || p === "/roadmap" },
+      { id: "customers", href: "/accounts", label: "Customers", icon: Ic.building,
+        match: on("/accounts") },
+      { id: "reports", href: "/insights", label: "Reports", icon: Ic.chart,
+        match: p => on("/insights")(p) || on("/signals")(p) || p === "/ask" },
     ] },
   ];
 }
@@ -140,7 +136,7 @@ function greetTheConsole() {
 }
 
 // Tabs the phone bar shows; the rest wait under More.
-const BAR_IDS = new Set(["inbox", "initiatives", "insights"]);
+const BAR_IDS = new Set(["home", "inbox", "roadmap", "customers"]);
 
 export function AppShell({ user, showAsk = false, portalHref = null, tourDone = true, supportEnabled = false, demo = false, needs = [], sideMini = false, children }: { user: ShellUser; showAsk?: boolean; portalHref?: string | null; tourDone?: boolean; supportEnabled?: boolean; demo?: boolean; needs?: NeedsItem[]; sideMini?: boolean; children: ReactNode }) {
   const pathname = usePathname();
@@ -167,22 +163,18 @@ export function AppShell({ user, showAsk = false, portalHref = null, tourDone = 
   // Close it on navigation.
   useEffect(() => { setOpen(false); }, [pathname]);
   // Where "Back to Crumb" in Settings goes: the last app page before Settings.
-  const [backHref, setBackHref] = useState("/inbox");
+  const [backHref, setBackHref] = useState("/home");
   useEffect(() => { if (!pathname.startsWith("/settings")) setBackHref(pathname); }, [pathname]);
 
-  const groups = navGroups(showAsk, portalHref);
+  const groups = navGroups();
+  const rooms = roomPages(showAsk, portalHref);
   const tabs = groups.flatMap(g => g.links);
   const active = tabs.find(n => (n.match ?? (p => p === n.href))(pathname));
-  const activeSub = INSIGHTS_SUBS.find(s => pathname === s.href || pathname.startsWith(`${s.href}/`));
   const onSettings = pathname.startsWith("/settings");
-  const onNeeds = pathname === "/needs-you";
-  const label = active?.label ?? activeSub?.label ?? (onNeeds ? "Needs you" : onSettings ? "Settings" : "");
-  // The More sheet: the same groups, less what the tab bar shows. Insights'
-  // own pages come along even though Insights itself is a tab.
+  const label = active?.label ?? (onSettings ? "Settings" : "");
+  // The More sheet: what the tab bar has no room for.
   const moreGroups = groups
-    .map(g => ({ ...g, links: g.links.flatMap<NavLink>(n => BAR_IDS.has(n.id)
-      ? (n.subs ?? []).map(s => ({ id: s.href, href: s.href, label: s.label, icon: n.icon, match: (p: string) => p === s.href || p.startsWith(`${s.href}/`) }))
-      : [n]) }))
+    .map(g => ({ ...g, links: g.links.filter(n => !BAR_IDS.has(n.id)) }))
     .filter(g => g.links.length > 0);
   const moreActive = open || onSettings || moreGroups.some(g => g.links.some(n => (n.match ?? (p => p === n.href))(pathname)));
   // The current section's link says so (aria-current); globals.css styles
@@ -192,7 +184,8 @@ export function AppShell({ user, showAsk = false, portalHref = null, tourDone = 
   const paletteGroups: CommandGroup[] = [
     { label: "Actions", items: ACTIONS },
     { label: "Go to", items: [
-      ...tabs.filter(n => !n.external).flatMap(n => [{ label: n.label, href: n.href }, ...(n.subs ?? []).map(s => ({ label: s.label, href: s.href }))]),
+      ...tabs.filter(n => !n.external).map(n => ({ label: n.label, href: n.href })),
+      ...Object.entries(rooms).flatMap(([room, pages]) => pages.filter(x => !x.external).slice(1).map(x => ({ label: x.label, href: x.href, keywords: room }))),
       NEEDS_ITEM,
     ] },
     { label: "Settings", items: SETTINGS_ITEMS },
@@ -211,7 +204,7 @@ export function AppShell({ user, showAsk = false, portalHref = null, tourDone = 
       {/* Wide screens: one sidebar. Settings opens into its sections. */}
       <aside className="side" aria-label="App">
         <div className="side-head">
-          <Link href="/inbox" className="side-brand">
+          <Link href="/home" className="side-brand">
             <BrandMark width={24} height={24} />
             <span className="side-brand-text">
               <span className="topbar-name">Crumb</span>
@@ -238,24 +231,12 @@ export function AppShell({ user, showAsk = false, portalHref = null, tourDone = 
         ) : (
           <nav className="side-nav" aria-label="Sections">
             <NavGlide watch={`${pathname}|${mini}`} />
-            <Link href="/needs-you" className="side-item needs" data-tour="notifs" title={mini ? "Needs you" : undefined} {...current(onNeeds)}>
-              <Ic.check className="ic" />
-              <span>Needs you</span>
-              <NeedsCount strong />
-            </Link>
-            {groups.map(g => (
-              <div key={g.title} className="side-group" role="group" aria-label={g.title}>
-                <span className="side-group-title" aria-hidden="true">{g.title}</span>
+            {groups.map((g, gi) => (
+              <div key={gi} className="side-group" role="group" aria-label={g.title || "Sections"}>
+                {g.title && <span className="side-group-title" aria-hidden="true">{g.title}</span>}
                 {g.links.map(n => (
                   <div key={n.id} className="side-group-links" data-glide-parent="">
                     <NavItem n={n} className="side-item" on={n === active} tip={mini} />
-                    {n.subs && (
-                      <div className="side-sub" data-folded={mini ? "" : undefined} {...inert(mini)}>
-                        {n.subs.map(sub => (
-                          <Link key={sub.href} href={sub.href} className="side-sub-item" {...current(sub === activeSub)}>{sub.label}</Link>
-                        ))}
-                      </div>
-                    )}
                   </div>
                 ))}
               </div>
@@ -276,7 +257,7 @@ export function AppShell({ user, showAsk = false, portalHref = null, tourDone = 
 
       {/* Narrow screens: a slim top bar, and a tab bar at the bottom. */}
       <header className="topbar">
-        <Link href="/inbox" className="topbar-brand">
+        <Link href="/home" className="topbar-brand">
           <BrandMark width={24} height={24} />
           <span className="topbar-name">Crumb</span>
           <span className="topbar-ws">{user.workspaceName}</span>
@@ -292,9 +273,9 @@ export function AppShell({ user, showAsk = false, portalHref = null, tourDone = 
           screen readers skip it. */}
       <div className={`scrim ${open ? "show" : ""}`} onClick={() => setOpen(false)} />
       <nav id="mobile-nav" className={`mobile-nav ${open ? "open" : ""}`} aria-label="More" {...inert(!open)}>
-        {moreGroups.map(g => (
-          <div key={g.title} className="nav-group" role="group" aria-label={g.title}>
-            <span className="nav-group-title" aria-hidden="true">{g.title}</span>
+        {moreGroups.map((g, gi) => (
+          <div key={gi} className="nav-group" role="group" aria-label={g.title || "Sections"}>
+            {g.title && <span className="nav-group-title" aria-hidden="true">{g.title}</span>}
             {g.links.map(n => (
               <NavItem key={n.id} n={n} className="nav-item" on={(n.match ?? (p => p === n.href))(pathname)} onClick={() => setOpen(false)} tour={false} />
             ))}
@@ -323,20 +304,19 @@ export function AppShell({ user, showAsk = false, portalHref = null, tourDone = 
             <a href="/signup" className="btn sm">Start free</a>
           </div>
         )}
+        {active && rooms[active.id] && (
+          <Suspense fallback={null}><RoomNav room={active.id} pages={rooms[active.id]} questions={REPORT_QUESTIONS} /></Suspense>
+        )}
         <DemoContext.Provider value={demo}>{children}</DemoContext.Provider>
       </main>
 
       <nav className="tabbar" aria-label="Sections">
         <NavGlide inner=".tab-pill" watch={`${pathname}|${open}`} />
-        <Link href="/needs-you" className="tab needs" data-tour="notifs" {...current(onNeeds)}>
-          <span className="tab-pill"><Ic.check className="ic" /><NeedsCount strong /></span>
-          <span>Needs you</span>
-        </Link>
         {tabs.filter(n => BAR_IDS.has(n.id)).map(n => {
           const Icon = n.icon;
           return (
-            <Link key={n.id} href={n.href} className="tab" data-tour={n.id} {...current(n === active || (n.subs != null && activeSub != null && !open))}>
-              <span className="tab-pill"><Icon className="ic" />{n.needs && <NeedsCount section={n.needs} />}</span>
+            <Link key={n.id} href={n.href} className="tab" data-tour={n.id === "home" ? "notifs" : n.id} {...current(n === active && !open)}>
+              <span className="tab-pill"><Icon className="ic" />{n.id === "home" ? <NeedsCount strong /> : n.needs && <NeedsCount section={n.needs} />}</span>
               <span>{n.label}</span>
             </Link>
           );
@@ -372,7 +352,7 @@ function NavItem({ n, className, on, onClick, tour = true, tip = false }: { n: N
     <>
       <Icon className="ic" />
       <span>{n.label}</span>
-      {n.needs && <NeedsCount section={n.needs} />}
+      {n.id === "home" ? <NeedsCount strong /> : n.needs && <NeedsCount section={n.needs} />}
       {n.external && <span className="nav-ext" aria-hidden="true">↗</span>}
     </>
   );
@@ -384,7 +364,7 @@ function NavItem({ n, className, on, onClick, tour = true, tip = false }: { n: N
     );
   }
   return (
-    <Link href={n.href} className={className} data-tour={tour ? n.id : undefined} aria-current={on ? "page" : undefined} onClick={onClick} title={tip ? n.label : undefined}>
+    <Link href={n.href} className={className} data-tour={tour ? (n.id === "home" ? "notifs" : n.id) : undefined} aria-current={on ? "page" : undefined} onClick={onClick} title={tip ? n.label : undefined}>
       {inner}
     </Link>
   );

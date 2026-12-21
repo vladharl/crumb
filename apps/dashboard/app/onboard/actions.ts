@@ -63,6 +63,6 @@ export async function bootstrapWorkspace(formData: FormData): Promise<OnboardRes
 
   // Don't redirect server-side; let the client navigate so the Set-Cookie on
   // this action's response has actually settled in the browser before
-  // /inbox's requireSession() runs.
+  // /home's requireSession() runs.
   return { ok: true };
 }
