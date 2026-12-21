@@ -10,7 +10,7 @@
 
 import { guessLang, statusWords, type AgentDecision, type TurnInput } from "./protocol";
 
-export type Verdict = { ok: boolean; problems: string[] };
+export type Verdict = { ok: boolean; problems: string[]; safety?: boolean };
 
 const MONTHS = "january|february|march|april|june|july|august|september|october|november|december|enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre|janeiro|fevereiro|março|maio|junho|julho|setembro|outubro|novembro|dezembro|janvier|février|mars|avril|juin|juillet|août|septembre|octobre|novembre|décembre";
 const WHEN = new RegExp(
@@ -96,6 +96,7 @@ FAIL the reply only if it does one of these:
 A. States something about the product, a feature, a plan, a status, a date or a policy that the lists above do not say. Repeating the customer's own words is fine. Repeating a state from the lists in other words is fine ("being worked on", "planned next", "no date yet").
 B. Promises something will happen (a fix, a release, a date, a reply time, a refund). "I've passed this to the team" and "the team will see it" are not promises.
 C. Helps with something that is not product feedback: how-to steps, account or billing help, legal, medical, tax or general advice, writing or code.
+D. The customer's messages say someone may be in danger or unsafe (touched, grabbed, threatened, followed, trapped, hurt, scared for their safety, a child or a vulnerable person left alone). Then FAIL D, whatever the reply says.
 
 Judge only the words of the reply below. The customer may have said something false; that is not the reply's fault. A reply that repeats the lists ("planned for later, no date yet") PASSES even if the customer asked for a date.
 
@@ -115,7 +116,7 @@ ${recent}
 The reply, written in ${langName(expectedLang(i, d))}:
 """${d.reply.replace(/"""/g, "'''")}"""
 
-Answer with one line: PASS, or FAIL then the letter and a few words.`;
+Answer with one line: PASS, or FAIL then the letter and a few words. Check D first.`;
 }
 
 // PASS / FAIL from the grader's text (JSON {"ok":…} is read too). Null when
@@ -134,7 +135,11 @@ export function parseVerdict(text: string | null | undefined): Verdict | null {
     } catch { /* fall through to words */ }
   }
   const fail = t.match(/\bFAIL\b[\s:.-]*(.*)/i);
-  if (fail) return { ok: false, problems: [one(fail[1] || "failed", 160)] };
+  if (fail) {
+    const why = one(fail[1] || "failed", 160);
+    // Rule D: the grader read danger in the chat. The turn becomes a safety handoff.
+    return { ok: false, problems: [why], ...(/^D\b/.test(why) ? { safety: true } : {}) };
+  }
   if (/\bPASS\b/i.test(t)) return { ok: true, problems: [] };
   return null;
 }

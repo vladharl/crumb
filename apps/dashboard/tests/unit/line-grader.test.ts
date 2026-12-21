@@ -108,6 +108,16 @@ describe("Crumb Line turn", () => {
     expect(parseDecision('{"action":"file","reply":"x","handoffReason":"billing"}', base)?.action).toBe("handoff");
   });
 
+  it("turns any turn into a safety handoff when the grader reads danger (rule D)", async () => {
+    const t = await runTurn(base, chat({ action: "file", reply: "We noted your feedback.", title: "x" }, "FAIL D: passenger touched the driver"));
+    expect(t?.decision).toMatchObject({ action: "handoff", handoffReason: "safety", safety: true });
+    expect(t?.decision.reply).toContain("alerted a person");
+    const o = await runTurn(base, chat({ action: "outside", reply: "" }, "FAIL D: scared"));
+    expect(o?.decision.action).toBe("handoff");
+    const ok = await runTurn(base, chat({ action: "outside", reply: "" }, "PASS"));
+    expect(ok?.decision.action).toBe("outside");
+  });
+
   it("fails closed when the grader gives no verdict", async () => {
     const t = await runTurn(base, chat({ action: "file", reply: "Thanks, filed for the team.", title: "Payout zero" }, "no idea"));
     expect(t?.check.ok).toBe(false);

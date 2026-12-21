@@ -196,7 +196,8 @@ export async function customerSays(ws: LineWorkspace, convIn: Conversation, rawT
     case "sales":
     case "handoff": {
       const reason: HandoffReason = decision.action === "sales" ? "sales" : decision.handoffReason ?? "asked";
-      if (!conv.itemId) {
+      // A safety handoff files its own "Safety alert" request in handOff.
+      if (!conv.itemId && reason !== "safety") {
         const title = decision.title || firstWords(text);
         await fileRequest(ws, conv, { title: reason === "sales" ? `Sales: ${title}` : title, body: decision.body || text, type: decision.type ?? "question" });
       }
