@@ -3,6 +3,10 @@ import { db, productAreas, queues, routingRules, workspaceUsers } from "@crumb/d
 import { getActiveSession } from "@/lib/server";
 import { isDemo } from "@/lib/demo";
 import { decisionLogOn } from "@/lib/workflow";
+import { readAgent } from "@/lib/agent/config";
+import { hasFeature } from "@/lib/entitlements";
+import { agentRuns } from "@crumb/db";
+import { desc } from "drizzle-orm";
 import { WorkflowPanel } from "./WorkflowPanel";
 
 export const dynamic = "force-dynamic";
@@ -12,14 +16,17 @@ const MAX_DEPTH = 8;
 
 export default async function WorkflowPage() {
   const { workspace, user } = await getActiveSession();
-  const [queueRows, ruleRows, members, nodes] = await Promise.all([
+  const [queueRows, ruleRows, members, nodes, lastRuns] = await Promise.all([
     db.select().from(queues).where(eq(queues.workspaceId, workspace.id)).orderBy(asc(queues.name)),
     db.select().from(routingRules).where(eq(routingRules.workspaceId, workspace.id)).orderBy(asc(routingRules.position)),
     db.select({ id: workspaceUsers.id, name: workspaceUsers.name }).from(workspaceUsers)
       .where(eq(workspaceUsers.workspaceId, workspace.id)).orderBy(asc(workspaceUsers.name)),
     db.select({ id: productAreas.id, name: productAreas.name, parentId: productAreas.parentId }).from(productAreas)
       .where(eq(productAreas.workspaceId, workspace.id)),
+    db.select({ at: agentRuns.finishedAt, proposed: agentRuns.proposed }).from(agentRuns)
+      .where(eq(agentRuns.workspaceId, workspace.id)).orderBy(desc(agentRuns.startedAt)).limit(1),
   ]);
+  const agent = readAgent(workspace.agent);
   const byId = new Map(nodes.map(n => [n.id, n]));
   const pathOf = (n: typeof nodes[number]) => {
     const parts = [n.name];
@@ -38,6 +45,11 @@ export default async function WorkflowPage() {
       }))}
       members={members.map(m => ({ value: m.id, label: m.name }))}
       areas={areas}
+      agent={hasFeature(workspace, "ai") ? {
+        on: agent.on,
+        checks: [...agent.checks],
+        lastRunAt: lastRuns[0]?.at ? new Date(lastRuns[0].at).toISOString() : null,
+      } : null}
     />
   );
 }

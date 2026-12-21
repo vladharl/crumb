@@ -2,6 +2,7 @@ import "server-only";
 import { isCloud } from "@/lib/tier";
 import { aistackChat, aistackConfigured, AISTACK_MODEL, NO_EM_DASH_RULE } from "@/lib/ai/aistack";
 import { parseJsonLine } from "@/lib/ai/run";
+import { newGuard } from "@/lib/ai/guard";
 
 // The "relevant?" half of the Autopilot gate (the "new?" half is pgvector dedup
 // in lib/ai/dedup.ts). A pulled record — a support ticket, a chat thread, a Gong
@@ -65,16 +66,18 @@ export async function extractFeedback(input: {
 
   const text = (input.text ?? "").slice(0, MAX_INPUT_CHARS);
   if (!text.trim()) return [];
-  const subjectLine = input.subject ? `Subject: ${input.subject}\n` : "";
+  const g = newGuard();
+  const subjectLine = input.subject ? `Subject: ${g.data(input.subject, 300)}\n` : "";
 
   const prompt = `You extract PRODUCT FEEDBACK from ${MODE_NOUN[input.mode]} for a product team.
+${g.rule}
 
 Pull out distinct pieces of product feedback: feature requests, bug reports, usability complaints, integration asks, and specific praise about the product. Each distinct request/issue is its own unit.
 
 IGNORE everything that is not product feedback: scheduling/logistics, pricing or contract negotiation, account/billing/password/login-reset issues, generic how-to questions answered by docs, pleasantries, and internal sales chatter. A ${input.mode === "call" ? "call may contain several distinct items, or none" : "ticket/chat usually contains zero or one item"}.
 
 ${subjectLine}Content:
-${text}
+${g.data(text)}
 
 Respond with a single line of JSON only, no prose and no code fences. A JSON array (possibly empty). Each element:
 {"title":"<short imperative summary>","body":"<1-3 sentence paraphrase in English>","type":"bug|idea|question|integration","severity":"low|medium|high|critical","tags":["<theme>", ...],"relevance":<0..1>,"confidence":<0..1>}
@@ -89,7 +92,7 @@ Rules:
 - confidence: how confident you are this extraction is accurate.
 - ${NO_EM_DASH_RULE}`;
 
-  const raw = await aistackChat(prompt, { maxTokens: 2048, temperature: 0.1, scope: "crumb/ai" });
+  const raw = await aistackChat(prompt, { maxTokens: 2048, temperature: 0.1, scope: "crumb/ai", guard: g });
   return parseExtraction(raw);
 }
 

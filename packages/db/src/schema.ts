@@ -212,6 +212,9 @@ export const workspaces = pgTable("workspaces", {
   portal: jsonb("portal").$type<PortalConfig>(),
   // Crumb Line, the AI feedback agent end customers talk to (lib/line/config.ts).
   line: jsonb("line").$type<LineConfig>(),
+  // The background reviewer (apps/dashboard/lib/agent): which checks run on
+  // its heartbeat. null means the defaults (on, suggest only).
+  agent: jsonb("agent").$type<AgentConfig>(),
   // Decision log rules (apps/dashboard/lib/workflow.ts). null: today's rules,
   // a reason only for Won't ship, Set aside and Duplicate.
   workflow: jsonb("workflow").$type<WorkflowConfig>(),
@@ -630,6 +633,11 @@ export type PortalConfig = {
 // requireDecision: Planned, Set aside and Won't ship each need a reason and a
 // decision owner (status_events.owner_workspace_user_id).
 export type WorkflowConfig = { requireDecision?: boolean };
+
+// The background reviewer. mode "off" stops it; "suggest" puts every proposal
+// in Needs you and acts only on a teammate's yes. `off` lists checks the team
+// turned off (place, merge, vote, handoff).
+export type AgentConfig = { mode?: "off" | "suggest"; off?: string[] };
 
 export type ScoringConfig = { preset: "revenue" | "rice" | "custom"; name?: string; formula?: string };
 
@@ -2632,6 +2640,9 @@ export const conversations = pgTable("conversations", {
   tokenHash: varchar("token_hash", { length: 64 }),
   agentTurns: integer("agent_turns").notNull().default(0),
   lastCustomerAt: timestamp("last_customer_at", { withTimezone: true }),
+  // When the background reviewer last read this chat (lib/agent). It reads a
+  // chat again only after the customer writes again.
+  reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({
@@ -2658,3 +2669,55 @@ export const conversationMessages = pgTable("conversation_messages", {
 }));
 
 export type ConversationMessage = typeof conversationMessages.$inferSelect;
+
+// ─── background reviewer (heartbeat agent) ───────────────────
+// Every few minutes the reviewer looks over a workspace and proposes fixes:
+// place a request on the map, merge two requests, add a chat's request to a
+// roadmap entry, hand a chat to a person. Each proposal waits in Needs you for
+// a teammate's yes or no; nothing changes before that. `key` names the thing
+// proposed ("merge:<a>:<b>"), unique per workspace, so a proposal someone
+// said no to never comes back. reason is written by code, never by the model.
+export const agentProposals = pgTable("agent_proposals", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  kind: varchar("kind", { length: 12 }).notNull(), // place | merge | vote | handoff
+  key: varchar("key", { length: 120 }).notNull(),
+  itemId: uuid("item_id").references(() => items.id, { onDelete: "cascade" }),
+  targetItemId: uuid("target_item_id").references((): AnyPgColumn => items.id, { onDelete: "cascade" }),
+  areaId: uuid("area_id").references(() => productAreas.id, { onDelete: "cascade" }),
+  initiativeId: uuid("initiative_id").references(() => initiatives.id, { onDelete: "cascade" }),
+  conversationId: uuid("conversation_id").references(() => conversations.id, { onDelete: "cascade" }),
+  // handoff: the reason the chat goes to a person (asked, cancel, angry, ...).
+  detail: varchar("detail", { length: 24 }),
+  reason: text("reason").notNull(),
+  // pending | accepted | rejected | stale (the thing changed before anyone answered)
+  status: varchar("status", { length: 10 }).notNull().default("pending"),
+  model: varchar("model", { length: 64 }),
+  decidedByWorkspaceUserId: uuid("decided_by_workspace_user_id").references(() => workspaceUsers.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  decidedAt: timestamp("decided_at", { withTimezone: true }),
+}, (t) => ({
+  uniqKey: uniqueIndex("agent_proposals_ws_key_uniq").on(t.workspaceId, t.key),
+  byWsStatus: index("agent_proposals_ws_status_idx").on(t.workspaceId, t.status, t.createdAt),
+}));
+
+export type AgentProposal = typeof agentProposals.$inferSelect;
+
+// One heartbeat for one workspace: what it looked at and what it proposed.
+// Settings shows the last run, so the team can see it is alive.
+export const agentRuns = pgTable("agent_runs", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+  finishedAt: timestamp("finished_at", { withTimezone: true }),
+  looked: integer("looked").notNull().default(0),
+  proposed: integer("proposed").notNull().default(0),
+  modelCalls: integer("model_calls").notNull().default(0),
+  // The newest request whose duplicates this run fully checked. The next run
+  // goes on from there, so a run cut short never skips a request.
+  mergeCursor: timestamp("merge_cursor", { withTimezone: true }),
+  // Why it stopped early: "yield" (live AI work waited), "budget", "cap", "error".
+  stopped: varchar("stopped", { length: 12 }),
+}, (t) => ({
+  byWs: index("agent_runs_ws_idx").on(t.workspaceId, t.startedAt),
+}));

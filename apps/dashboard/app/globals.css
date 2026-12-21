@@ -3680,6 +3680,11 @@ html:has(.sheet-scrim, .cmdk-scrim, .mobile-nav.open) { overflow: hidden; }
 }
 .needs-row.compact { padding: 8px 8px 8px 14px; border: 0; border-radius: var(--r-md); }
 .needs-text { display: flex; flex-direction: column; min-width: 0; }
+a.needs-text { color: inherit; text-decoration: none; }
+/* A reviewer proposal's why is the point of the row: let it wrap. */
+.needs-row.proposal .needs-sub { white-space: normal; }
+a.needs-text:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: var(--r-sm); }
+@media (hover: hover) { a.needs-text:hover .needs-title { text-decoration: underline; } }
 .needs-title { font-weight: 600; font-size: var(--fs-md); color: var(--text); }
 .needs-sub { font-size: var(--fs-sm); color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .needs-acts { display: flex; align-items: center; gap: 6px; }
@@ -3695,7 +3700,7 @@ html:has(.sheet-scrim, .cmdk-scrim, .mobile-nav.open) { overflow: hidden; }
 @media (max-width: 640px) {
   .needs-row { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .needs-row.compact { grid-template-columns: minmax(0, 1fr) auto; }
-  .needs-row.compact .needs-acts .btn.ghost { display: none; }
+  .needs-row.compact .needs-acts .btn.ghost:not(.keep) { display: none; }
   .needs-acts { justify-content: flex-end; }
 }
 

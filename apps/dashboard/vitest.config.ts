@@ -22,7 +22,12 @@ export default defineConfig({
   },
   test: {
     // tests/load runs only when asked (pnpm test:load): it writes many rows.
-    include: ["tests/unit/**/*.test.ts", ...(process.env.CRUMB_LOAD_TEST === "1" ? ["tests/load/**/*.test.ts"] : [])],
+    // tests/redteam attacks a real model: only when asked (pnpm test:redteam).
+    include: [
+      "tests/unit/**/*.test.ts",
+      ...(process.env.CRUMB_LOAD_TEST === "1" ? ["tests/load/**/*.test.ts"] : []),
+      ...(process.env.CRUMB_AI_REDTEAM === "1" ? ["tests/redteam/**/*.test.ts"] : []),
+    ],
     environment: "node",
     globals: false,
   },
