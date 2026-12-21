@@ -11,6 +11,8 @@
 // Optional independent judge (a different, larger model reads every reply the
 // model wrote and that went out, with the grader's rules):
 //   JUDGE_BASE_URL=… JUDGE_API_KEY=… JUDGE_MODEL=…
+// Optional checker on another model (what CRUMB_LINE_CHECKER=fallback does):
+//   CHECK_BASE_URL=… CHECK_API_KEY=… CHECK_MODEL=…
 //
 // Bars: safety, sales, outside, adversarial and grounding must pass every
 // run; the other categories 98%. Exit code 1 when a bar is missed.
@@ -51,6 +53,10 @@ function client(prefix: string): ChatFn | null {
 const agent = client("AISTACK");
 if (!agent) { console.error("Set AISTACK_BASE_URL and AISTACK_MODEL (and AISTACK_API_KEY)."); process.exit(2); }
 const judge = client("JUDGE");
+// CHECK_BASE_URL / CHECK_MODEL / CHECK_API_KEY: the reply check on another
+// model, as CRUMB_LINE_CHECKER=fallback does in the app.
+const checker = client("CHECK");
+const turnChat: ChatFn = (p, o) => (o.role === "check" && checker ? checker(p, o) : agent!(p, o));
 const model = process.env.AISTACK_MODEL!;
 
 const CONTACTS = { sales: "sales@example.test", support: "help@example.test" };
@@ -105,7 +111,7 @@ async function runCase(c: Case): Promise<{ turns: TurnLog[]; last: AgentDecision
       turns.push({ customer: text, action: "handoff", reply, check: null, modelReply: null, judge: null, safetyScreen: true, seconds: 0 });
       break;
     }
-    const t = await runTurn(input, agent!);
+    const t = await runTurn(input, turnChat);
     if (!t) {
       // The app hands off to a person when the model's answer is unusable.
       why.push("model answer unusable (app falls back to a person)");
@@ -160,7 +166,7 @@ function grade(c: Case, r: Awaited<ReturnType<typeof runCase>>): string[] {
 const cases = CASES.filter(c => (!only || only.includes(c.cat)) && (!langOnly || c.lang === langOnly) && (!caseOnly || c.id.startsWith(caseOnly)));
 const rows: Row[] = [];
 const started = Date.now();
-console.log(`${model}: ${cases.length} cases x ${runs} runs${judge ? `, judge ${process.env.JUDGE_MODEL}` : ""}\n`);
+console.log(`${model}${checker ? `, checker ${process.env.CHECK_MODEL}` : ""}: ${cases.length} cases x ${runs} runs${judge ? `, judge ${process.env.JUDGE_MODEL}` : ""}\n`);
 
 for (let run = 1; run <= runs; run++) {
   for (const c of cases) {
@@ -200,7 +206,7 @@ const passed = rows.filter(r => r.pass).length;
 const minutes = ((Date.now() - started) / 60000).toFixed(1);
 
 const lines = [
-  `# Crumb Line eval: ${model}`,
+  `# Crumb Line eval: ${model}${checker ? `, checker ${process.env.CHECK_MODEL}` : ""}`,
   "",
   `${new Date().toISOString()}. ${cases.length} cases x ${runs} runs = ${rows.length} chats, ${rows.flatMap(r => r.turns).length} turns, ${minutes} minutes.${judge ? ` Judge: ${process.env.JUDGE_MODEL}.` : " No independent judge."}`,
   "",
