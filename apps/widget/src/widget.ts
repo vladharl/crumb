@@ -50,6 +50,9 @@ type Config = {
   /** `data-record-network-bodies="true"`: session record also keeps request
    *  and response bodies (secrets redacted). Off unless the host sets it. */
   recordNetworkBodies: boolean;
+  /** data-record="off": never load the session recorder on this page (the
+   *  dashboard's sandboxed preview, where rrweb can't run). */
+  recordOff: boolean;
   /** `data-capture-errors="false"`: don't keep the page's recent errors for
    *  bug reports (errors.ts). On unless the host turns it off. */
   captureErrors: boolean;
@@ -304,6 +307,7 @@ function readConfig(): Config | null {
     launcherOverride,
     offsetY,
     recordNetworkBodies: d("recordNetworkBodies") === "true",
+    recordOff: d("record") === "off",
     captureErrors: d("captureErrors") !== "false",
     appVersion: d("appVersion") || undefined,
     locale: d("locale") || undefined,
@@ -1129,7 +1133,7 @@ function init(config: Config) {
   // only; consent sends those and records on under this tab's session.
   function syncRecorder() {
     const rec = window.__crumbRecord__;
-    if (!rec || !me?.workspace.session_record_enabled) return;
+    if (!rec || !me?.workspace.session_record_enabled || config.recordOff) return;
     const opts = { apiBase: config.apiBase, workspaceSlug: config.workspace, captureBodies: config.recordNetworkBodies };
     const choice = recordChoice(userKey());
     if (choice === "on") rec.start({ ...opts, sessionToken: getOrCreateSessionToken() });
@@ -1243,7 +1247,7 @@ function init(config: Config) {
       // The recorder loads now, so the minutes before a customer reports a
       // bug are there to send if they consent. Nothing leaves the page until
       // they tick the box in the compose form (or did earlier this tab).
-      if (w.session_record_enabled) loadRecorder(config.apiBase, syncRecorder);
+      if (w.session_record_enabled && !config.recordOff) loadRecorder(config.apiBase, syncRecorder);
     } catch (err) {
       meState = failed(err);
     }
@@ -2257,7 +2261,7 @@ function init(config: Config) {
         </div>
         ${pendingHtml()}
 
-        ${me?.workspace.session_record_enabled ? `
+        ${me?.workspace.session_record_enabled && !config.recordOff ? `
         <label data-act="record-consent-row" style="display:flex;gap:8px;align-items:flex-start;margin-top:2px;cursor:pointer">
           <input type="checkbox" data-act="record-consent" ${hasRecordConsent() ? "checked" : ""} style="margin-top:2px;flex:none" />
           <span style="display:flex;flex-direction:column;gap:2px">

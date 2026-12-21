@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
-import { Ic } from "@crumb/ui";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { Ic, keepInView } from "@crumb/ui";
 
 // A dropdown that holds a set of on/off choices (Vlad's rule: choices go in a
 // dropdown, never one tile per choice on the page). The trigger names how
@@ -25,6 +25,10 @@ export function MultiPick({
   const summary = picked.length === 0 ? none
     : picked.length <= 2 ? picked.map(p => p.label).join(", ")
     : `${picked.length} of ${options.length}`;
+
+  useLayoutEffect(() => {
+    if (open) keepInView(root.current?.querySelector<HTMLElement>(".dd-menu") ?? null);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;

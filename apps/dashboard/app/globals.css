@@ -3320,7 +3320,19 @@ html:has(.sheet-scrim, .cmdk-scrim, .mobile-nav.open) { overflow: hidden; }
     overscroll-behavior: contain;
   }
   .side > * { flex-shrink: 0; }
-  .content { grid-column: 2; }
+  /* The page is a card too, with the sidebar's corners, so the two match. */
+  .content {
+    grid-column: 2;
+    margin: 12px;
+    min-height: calc(100dvh - 24px);
+    box-sizing: border-box;
+    border: 1px solid var(--hair);
+    border-radius: var(--r-xl);
+    /* Above the sidebar, so a menu that opens near it is never under it;
+       the sidebar comes back on top while its own avatar menu is open. */
+    z-index: 31;
+  }
+  .side:has(.usermenu-pop) { z-index: 32; }
 }
 /* Folding sidebar: the column narrows to the icons with a small overshoot;
    labels, group titles and Insights' pages fold away inside it. */

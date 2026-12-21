@@ -11,6 +11,27 @@ import {
 } from "react";
 import { Ic } from "./icons";
 
+/** Slide an open menu sideways so it stays inside the page card (the app's
+ *  `.content`, else the window): a menu near the sidebar would otherwise
+ *  open under it, and one near the right edge past the screen. */
+export function keepInView(menu: HTMLElement | null) {
+  if (!menu) return;
+  menu.style.translate = "";
+  const r = menu.getBoundingClientRect();
+  const box = menu.closest(".content")?.getBoundingClientRect();
+  const lo = (box?.left ?? 0) + 8;
+  const hi = Math.min(box?.right ?? Infinity, window.innerWidth) - 8;
+  let dx = 0;
+  if (r.right > hi) dx = hi - r.right;
+  if (r.left + dx < lo) {
+    // Line it up with its button first; only past that, hug the edge.
+    const anchor = (menu.offsetParent as HTMLElement | null)?.getBoundingClientRect().left ?? lo;
+    dx = Math.max(anchor, lo) - r.left;
+    if (r.right + dx > hi) dx = lo - r.left;
+  }
+  if (dx) menu.style.translate = `${Math.round(dx)}px 0`;
+}
+
 export type DropdownOption = {
   value: string;
   label: string;
@@ -179,6 +200,8 @@ export function Dropdown({
     const r = btnRef.current?.getBoundingClientRect();
     if (r) setFlip(window.innerHeight - r.bottom < 280 && r.top > 280);
   }, [open]);
+
+  useLayoutEffect(() => { if (open) keepInView(menuRef.current); }, [open, flip]);
 
   // Opening moves focus into the menu and brings the current value into view.
   useEffect(() => {

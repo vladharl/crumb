@@ -140,3 +140,16 @@ test("the avatar menu opens beside the folded sidebar, not clipped", async ({ pa
   expect(box.x).toBeGreaterThanOrEqual(bar.x + bar.width);
   await signOut.hover();
 });
+
+test("a menu that opens near the sidebar stays clear of it", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/settings/portal");
+  const trigger = page.getByRole("button", { name: /Accounts with a private board/ });
+  await trigger.scrollIntoViewIfNeeded();
+  await trigger.click();
+  const menu = page.getByRole("menu", { name: "Accounts with a private board" });
+  await expect(menu).toBeVisible();
+  const side = await page.locator("aside.side").boundingBox();
+  const box = await menu.boundingBox();
+  expect(box!.x).toBeGreaterThanOrEqual(side!.x + side!.width);
+});
