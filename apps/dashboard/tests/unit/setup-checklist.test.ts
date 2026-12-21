@@ -3,6 +3,7 @@ import { describe, it, expect, vi } from "vitest";
 // The checklist module also renders the server component; keep the unit test
 // off the session/DB-backed clear action.
 vi.mock("@/app/(app)/settings/sample-actions", () => ({ clearSampleData: vi.fn() }));
+vi.mock("@/app/(app)/home/actions", () => ({ skipSetup: vi.fn() }));
 
 import { setupSteps, type SetupFacts } from "@/components/SetupChecklist";
 

@@ -46,3 +46,15 @@ export function cardsFor(
   const cards = [...new Set([...mine, ...all])];
   return { cards, pinned };
 }
+
+/** Full-width by default: the cards with long lists or a chart. */
+export const DEFAULT_WIDE: HomeCardId[] = ["needs", "build", "trend"];
+
+/**
+ * Which cards span the full width for one person: their own choice when they
+ * made one, else the admin's, else the default.
+ */
+export function wideFor(teamWide: string[] | null | undefined, mineWide: string[] | null | undefined): Set<HomeCardId> {
+  const pick = mineWide ?? teamWide;
+  return new Set(pick ? pick.filter(isHomeCard) : DEFAULT_WIDE);
+}

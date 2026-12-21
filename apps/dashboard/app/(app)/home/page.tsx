@@ -7,7 +7,7 @@ import { can } from "@/lib/permissions";
 import { isDemo } from "@/lib/demo";
 import { parseScope } from "@/lib/insights/scope";
 import type { Ctx } from "@/lib/insights/data";
-import { cardsFor, homeCard, HOME_CARDS, workspaceCards, type HomeCardId } from "@/lib/home-cards";
+import { cardsFor, homeCard, HOME_CARDS, wideFor, type HomeCardId } from "@/lib/home-cards";
 import { Reveal } from "@/components/Reveal";
 import { NeedsList } from "@/components/NeedsYou";
 import { SetupChecklist } from "@/components/SetupChecklist";
@@ -37,6 +37,7 @@ export default async function HomePage() {
   const canManage = user.role === "admin" || user.role === "pm";
   const { cards, pinned } = cardsFor(workspace.homeCards, user.homePin, user.homeOrder);
   const readOnly = isDemo(workspace);
+  const wide = wideFor(workspace.homeWide, user.homeWide);
 
   const title = (id: HomeCardId) => {
     const c = homeCard(id);
@@ -71,17 +72,18 @@ export default async function HomePage() {
           <EditCards
             isAdmin={user.role === "admin"}
             all={HOME_CARDS.map(c => ({ id: c.id, question: c.question }))}
-            team={workspaceCards(workspace.homeCards)}
+            cards={cards}
+            wide={cards.filter(id => wide.has(id))}
             pin={pinned}
           />
         )}
       />
-      {user.role === "admin" && <SetupChecklist workspace={workspace} isAdmin hideWhenDone />}
+      {user.role === "admin" && !workspace.setupSkippedAt && <SetupChecklist workspace={workspace} isAdmin hideWhenDone skippable={!readOnly} />}
       <HomeGrid
         readOnly={readOnly}
         cards={cards.map(id => ({
           id,
-          wide: id === "needs" || id === "build" || id === "trend",
+          wide: wide.has(id),
           label: homeCard(id).question,
           node: <Slot title={homeCard(id).question}>{card(id)}</Slot>,
         }))}

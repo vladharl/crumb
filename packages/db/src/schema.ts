@@ -96,6 +96,10 @@ export const workspaces = pgTable("workspaces", {
   // The question cards on Home, in order (lib/home-cards.ts ids). Admins pick
   // them; null = the default five.
   homeCards: text("home_cards").array(),
+  // Home cards the admin set to full width. Null = the built-in widths.
+  homeWide: text("home_wide").array(),
+  // When an admin chose "Skip setup" on Home. The checklist stays in Settings.
+  setupSkippedAt: timestamp("setup_skipped_at", { withTimezone: true }),
   insightAlertAt: timestamp("insight_alert_at", { withTimezone: true }),
   nextItemSeq: integer("next_item_seq").notNull().default(1),
   // HS256 secret used to verify widget identity JWTs. 64 hex chars = 32 bytes.
@@ -335,6 +339,8 @@ export const workspaceUsers = pgTable("workspace_users", {
   // The order this person dragged their Home cards into (card ids). Null =
   // the team order. Ids not listed follow, in the team order.
   homeOrder: text("home_order").array(),
+  // Home cards this person set to full width. Null = the team's widths.
+  homeWide: text("home_wide").array(),
   // Slack user_id resolved by email lookup against the workspace's Slack
   // install. Cached so we don't hit users.lookupByEmail on every send.
   // Failed lookups stamp slack_lookup_failed_at so we don't retry constantly.
