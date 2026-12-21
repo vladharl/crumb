@@ -2727,3 +2727,39 @@ export const agentRuns = pgTable("agent_runs", {
 }, (t) => ({
   byWs: index("agent_runs_ws_idx").on(t.workspaceId, t.startedAt),
 }));
+
+// ─── fixes written by AI ─────────────────────────────────────
+// "Fix with AI" on a request (apps/dashboard/lib/fix). Crumb writes a small
+// change, opens a GitHub issue that holds it as a diff, and the repository's
+// own workflow tests it and opens the pull request.
+//   writing   the model is at work
+//   testing   the issue is open and the workflow runs
+//   ready     the pull request is open
+//   people    no change, or it didn't pass: a person takes it (why, detail)
+export const fixRuns = pgTable("fix_runs", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  itemId: uuid("item_id").notNull().references(() => items.id, { onDelete: "cascade" }),
+  repo: text("repo").notNull(),
+  status: varchar("status", { length: 10 }).notNull().default("writing"),
+  // too_big | sensitive | unsure | no_code | failed | tests
+  why: varchar("why", { length: 12 }),
+  detail: text("detail"),
+  summary: text("summary"),
+  diff: text("diff"),
+  changedLines: integer("changed_lines"),
+  issueKey: text("issue_key"), // owner/repo#N
+  issueUrl: text("issue_url"),
+  prUrl: text("pr_url"),
+  model: varchar("model", { length: 64 }),
+  requestedById: uuid("requested_by_id").references(() => workspaceUsers.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  byItem: index("fix_runs_item_idx").on(t.itemId, t.createdAt),
+  byWsStatus: index("fix_runs_ws_status_idx").on(t.workspaceId, t.status),
+  // One at a time per request, also when two people click at once.
+  oneActive: uniqueIndex("fix_runs_active_uniq").on(t.itemId).where(sql`status in ('writing', 'testing')`),
+}));
+
+export type FixRun = typeof fixRuns.$inferSelect;

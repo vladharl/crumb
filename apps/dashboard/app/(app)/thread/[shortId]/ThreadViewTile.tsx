@@ -35,6 +35,8 @@ import { pruneValues } from "@/lib/custom-fields";
 import type { CustomValues } from "@crumb/db";
 import { ThreadView, type ThreadData } from "./ThreadView";
 import type { TicketView } from "./ExternalTicketTile";
+import type { FixView } from "./FixPanel";
+import { fixAvailable, latestFix } from "@/lib/fix/run";
 import type { TicketProvider } from "@/lib/ticket-providers";
 import { trackersConnected } from "@/lib/tracker-sync";
 
@@ -118,6 +120,7 @@ type WorkspaceForThread = {
   linearInstalledAt: Date | null;
   jiraInstalledAt: Date | null;
   githubInstalledAt: Date | null;
+  githubAppInstallId: string | null;
   trackers: TrackerConfig | null;
   // Billing columns drive the AI entitlement check below. The full session
   // workspace row carries these; the type just narrows what loadThread uses.
@@ -496,6 +499,9 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
       }
     : null;
 
+  const fixOn = fixAvailable(workspace);
+  const fixRun = fixOn ? await latestFix(head.id) : null;
+
   return {
     item: {
       shortId: head.shortId,
@@ -591,6 +597,16 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
           initiativeColor: suggestionRow.initiativeColor,
           confidence: suggestionRow.confidence,
           reason: suggestionRow.reason,
+        }
+      : null,
+    fix: fixOn
+      ? {
+          latest: fixRun && {
+            status: fixRun.status as FixView["status"], why: fixRun.why, detail: fixRun.detail, summary: fixRun.summary, diff: fixRun.diff,
+            changedLines: fixRun.changedLines, issueUrl: fixRun.issueUrl, prUrl: fixRun.prUrl,
+          },
+          // The workflow's pull request closes the issue when it merges.
+          merged: !!fixRun?.prUrl && ticketRows.some(t => t.ticketKey === fixRun.issueKey && rowDone(t)),
         }
       : null,
     workspaceIntegrations: {

@@ -45,7 +45,7 @@ for (const c of CASES) {
   let calls = 0;
   const log: string[] = [];
   const r = await writeFix({ title: c.title, body: c.body, type: c.kind === "people" ? "idea" : "bug" }, repo,
-    async (p, o) => { calls++; const a = await aistackChat(p, { ...o, scope: "fix-eval" }); log.push(a ?? "(no answer)"); return a; }, newGuard);
+    async (p, { guard: g, ...o }) => { calls++; const a = await aistackChat(p, { ...o, guard: g, scope: "fix-eval" }); log.push(a ?? "(no answer)"); return a; }, newGuard);
   const secs = Math.round((Date.now() - t0) / 1000);
 
   let verdict: string;

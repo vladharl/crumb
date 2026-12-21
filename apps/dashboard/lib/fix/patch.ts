@@ -135,7 +135,17 @@ export function buildPatch(edits: Edit[], files: Map<string, string>): PatchResu
 function unified(path: string, all: Op[], newlineAtEnd: boolean): string {
   // split("\n") leaves an empty last element when the file ends in a newline:
   // it is not a line.
-  const ops = newlineAtEnd ? all.slice(0, -1) : all;
+  const ops = newlineAtEnd ? all.slice(0, -1) : all.slice();
+  // Without one, the last line of each side carries git's marker. A kept line
+  // that ends only one side is written as removed and added again.
+  const lastOf = (side: "-" | "+") => ops.reduce((last, o, k) => (o.t === " " || o.t === side ? k : last), -1);
+  if (!newlineAtEnd) {
+    const kept = Math.min(lastOf("-"), lastOf("+"));
+    if (kept >= 0 && lastOf("-") !== lastOf("+") && ops[kept]!.t === " ") {
+      ops.splice(kept, 1, { t: "-", l: ops[kept]!.l }, { t: "+", l: ops[kept]!.l });
+    }
+  }
+  const bare = newlineAtEnd ? [] : [lastOf("-"), lastOf("+")];
   const C = 3;
   const out = [`diff --git a/${path} b/${path}`, `--- a/${path}`, `+++ b/${path}`];
   let i = 0, a = 1, b = 1;
@@ -151,8 +161,7 @@ function unified(path: string, all: Op[], newlineAtEnd: boolean): string {
     out.push(`@@ -${na ? aFrom : aFrom - 1},${na} +${nb ? bFrom : bFrom - 1},${nb} @@`);
     hunk.forEach((o, k) => {
       out.push(o.t + o.l);
-      const last = !newlineAtEnd && !ops.slice(from + k + 1).some((x) => x.t !== (o.t === "+" ? "-" : "+") );
-      if (last) out.push("\\ No newline at end of file");
+      if (bare.includes(from + k)) out.push("\\ No newline at end of file");
     });
     for (; i < to; i++) { if (ops[i]!.t !== "+") a++; if (ops[i]!.t !== "-") b++; }
   }

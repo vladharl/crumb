@@ -24,6 +24,7 @@ import type { FieldDef } from "@/lib/custom-fields";
 import type { CustomValues } from "@crumb/db";
 import { ThreadSuggestionCard, type ThreadSuggestion } from "./ThreadSuggestionCard";
 import { ExternalTicketTile, type TicketView } from "./ExternalTicketTile";
+import { FixPanel, type FixView } from "./FixPanel";
 import { ReplaySessionCard, type ReplayCardData } from "./ReplaySessionCard";
 import { UsageBreadcrumbCard, type UsageBreadcrumbEntry } from "./UsageBreadcrumbCard";
 import { MergePanel, type ThreadMergeData } from "./MergePanel";
@@ -226,6 +227,8 @@ export type ThreadData = {
   area: AreaPanelData;
   fields: { defs: FieldDef[]; values: CustomValues };
   suggestion: ThreadSuggestion | null;
+  // "Fix with AI": null where it isn't offered (plan, no GitHub, the demo).
+  fix: { latest: FixView | null; merged: boolean } | null;
   workspaceIntegrations: {
     linearInstalledAt: string | null;
     jiraInstalledAt: string | null;
@@ -310,7 +313,7 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
   // linked (its key) without the button that had focus, so the new ticket's
   // link takes it instead of <body>.
   const focusTicketLink = useRef(false);
-  const { item, notifyPlan, mergedReach, account, submitter, assignee, messages, events, notices, chats, teammates, initiative, initiativeOptions, canManageInitiatives, area, fields, suggestion, workspaceIntegrations, aiTicketAvailable, aiReplyAvailable, replay, usageBreadcrumb, merge } = data;
+  const { item, notifyPlan, mergedReach, account, submitter, assignee, messages, events, notices, chats, teammates, initiative, initiativeOptions, canManageInitiatives, area, fields, suggestion, workspaceIntegrations, fix, aiTicketAvailable, aiReplyAvailable, replay, usageBreadcrumb, merge } = data;
   const teammateNames = useMemo(() => teammates.map(t => t.name), [teammates]);
   const first = firstName(submitter.name);
   // Who an outcome email reaches: the submitter (by their plan) and the merged requesters.
@@ -985,6 +988,8 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
           {canManageInitiatives && (
             <MergePanel itemShortId={item.shortId} canManage={canWrite} merge={merge} />
           )}
+
+          {fix && canManageInitiatives && !demo && <FixPanel itemShortId={item.shortId} fix={fix.latest} merged={fix.merged} />}
 
           {/* Keyed by whether a ticket is linked, so linking or unlinking
               starts the tile afresh: an unlink doesn't bring back the closed

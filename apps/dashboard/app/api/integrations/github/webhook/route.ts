@@ -6,6 +6,7 @@ import { clearProviderInstall } from "@/lib/integrations/revoke";
 import { callerIpFromRequest, checkRateLimitAsync, tooManyRequests } from "@/lib/rate-limit";
 import { log } from "@/lib/log";
 import { byTicket, syncExternalStatus } from "@/lib/item-tickets";
+import { fixLabeled } from "@/lib/fix/run";
 import { fromDiscussion, fromIssue, ingestGithubPost } from "@/lib/integrations/github-ingest";
 
 export const dynamic = "force-dynamic";
@@ -38,6 +39,7 @@ type Issue = {
 type IssuesEvent = {
   action: string; // "opened" | "closed" | "reopened" | "edited" | "transferred" | ...
   issue: Issue;
+  label?: { name: string }; // on `labeled`
   repository: { full_name: string };
   // On `transferred`: the issue as it now is, in its new repository.
   changes?: { new_issue?: Issue; new_repository?: { full_name: string } };
@@ -111,6 +113,15 @@ export async function POST(req: Request) {
   const installationId = event.installation?.id;
   if (installationId == null) return NextResponse.json({ received: true });
   const ticketRef = issueTicketRef(event.repository.full_name, event.issue.number);
+  // The fix workflow's answer to an AI-written change (lib/fix).
+  if (event.action === "labeled" && event.label?.name) {
+    try {
+      await fixLabeled(String(installationId), event.repository.full_name, event.issue.number, event.label.name);
+    } catch (err) {
+      log.error("github fix label failed", { scope: "crumb/fix", ticketRef, err });
+      return NextResponse.json({ error: "handler_failed" }, { status: 500 });
+    }
+  }
   const { new_issue: movedTo, new_repository: movedRepo } = event.changes ?? {};
   const now = event.action === "transferred" && movedTo && movedRepo
     ? { issue: movedTo, ref: issueTicketRef(movedRepo.full_name, movedTo.number) }

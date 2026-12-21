@@ -14,6 +14,7 @@ vi.mock("@/app/(app)/thread/[shortId]/portal-actions", () => ({}));
 vi.mock("@/app/(app)/thread/[shortId]/phi-actions", () => ({}));
 vi.mock("@/app/(app)/inbox/evidence-actions", () => ({}));
 vi.mock("@/app/(app)/thread/[shortId]/tell-actions", () => ({}));
+vi.mock("@/app/(app)/thread/[shortId]/fix-actions", () => ({}));
 
 import { closeConfirmBody, isSendShortcut, replySentMessage, settle, withAiDraft } from "@/components/ReplyComposer";
 import { mergeConfirmBody, unmergedMessage } from "@/app/(app)/thread/[shortId]/MergePanel";
