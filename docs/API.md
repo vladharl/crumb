@@ -302,6 +302,9 @@ Request:
 | `attachment_ids` | no | Up to 50 ids from [`POST /api/v1/uploads`](#post-apiv1uploads). Only files the same person uploaded and hasn't attached yet are linked; other ids are ignored. |
 | `context` | no | Where the customer was. Best effort: over-long text is cut, malformed fields are dropped, only `http(s)` URLs are kept, and secret-looking query values (`token`, `password`, `code`, `…key` and similar) are replaced with `[redacted]`. Shown to your team on the item. |
 | `session_token` | no | Cloud: the 32-hex replay session to link. The widget sends it. |
+| `client_ref` | no | Your own id for this submission, 8 to 64 of `A-Z a-z 0-9 _ -`. A second POST from the same customer with the same ref returns the first item with `200` and `"duplicate": true`. The mobile SDKs send one so a queued retry never makes a duplicate. |
+
+`context` can also carry `os` ("iOS 26.1") and `written_at` (ISO time the customer wrote it). Crumb shows "Written offline, sent 3 hours later" when `written_at` is more than 5 minutes before the item was created.
 
 Response `201`:
 
@@ -309,7 +312,7 @@ Response `201`:
 { "id": "c2d4…", "short_id": "FB-43", "status": "open", "created_at": "2026-01-04T10:00:00.000Z" }
 ```
 
-Errors: `400 invalid_json`, `invalid_type`, `missing_title`, `title_too_long`, `body_too_long`, `invalid_attachment_id`, `invalid_session_token`, `403 submitter_blocked` (your team marked this person's feedback as spam), the token errors, `429 rate_limited`.
+Errors: `400 invalid_json`, `invalid_type`, `missing_title`, `title_too_long`, `body_too_long`, `invalid_attachment_id`, `invalid_session_token`, `invalid_client_ref`, `403 submitter_blocked` (your team marked this person's feedback as spam), the token errors, `429 rate_limited`.
 
 ### `GET /api/v1/items/{shortId}`
 

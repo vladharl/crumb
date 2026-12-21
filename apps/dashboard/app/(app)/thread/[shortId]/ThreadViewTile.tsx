@@ -1,5 +1,6 @@
 import { loadPhiPanel } from "@/lib/privacy/phi-panel";
 import { notFound } from "next/navigation";
+import { sentLater } from "@/lib/sent-later";
 import { db, items, itemRecords, accounts, accountUsers, workspaceUsers, replies, statusEvents, attachments, initiatives, initiativeSuggestions, dedupeSuggestions, replaySummaries, customerNotifications, productAreas, queues, type ItemContext, type TrackerConfig } from "@crumb/db";
 import { and, asc, desc, eq, inArray, isNotNull, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
@@ -70,7 +71,7 @@ async function loadMergeGroup(itemId: string): Promise<{ combinedArrCents: numbe
 // The Details card's "Submitted from": a link to the page the customer was on,
 // one device line, e.g. "Chrome 129 · macOS 14.5 · 1440×900 · en-GB · App 4.2.1",
 // and the host that sent them there.
-function contextView(c: ItemContext | null): ThreadData["item"]["context"] {
+function contextView(c: ItemContext | null, createdAt: Date | string = new Date()): ThreadData["item"]["context"] {
   if (!c) return null;
   let page: { url: string; label: string } | null = null;
   let referrerHost: string | null = null;
@@ -85,12 +86,15 @@ function contextView(c: ItemContext | null): ThreadData["item"]["context"] {
   const ua = parseUserAgent(c.user_agent);
   const device = [
     ua.browserName && (ua.browserVersion ? `${ua.browserName} ${ua.browserVersion.split(".")[0]}` : ua.browserName),
-    ua.osName && (ua.osVersion ? `${ua.osName} ${ua.osVersion}` : ua.osName),
+    // The mobile SDKs send the model and OS themselves; their user agent is the SDK's.
+    c.device,
+    c.os ?? (ua.osName && (ua.osVersion ? `${ua.osName} ${ua.osVersion}` : ua.osName)),
     c.viewport && `${c.viewport.w}×${c.viewport.h}`,
     c.locale,
     c.app_version && `App ${c.app_version}`,
   ].filter(Boolean).join(" · ");
-  if (!page && !c.page_title && !device && !referrerHost && !c.errors?.length) return null;
+  const later = sentLater(c.written_at, createdAt);
+  if (!page && !c.page_title && !device && !referrerHost && !c.errors?.length && !later) return null;
   return {
     pageUrl: page?.url ?? null,
     pageLabel: page?.label ?? null,
@@ -98,6 +102,8 @@ function contextView(c: ItemContext | null): ThreadData["item"]["context"] {
     device: device || null,
     userAgent: c.user_agent ?? null,
     referrerHost,
+    sentLater: later,
+    app: c.os && c.platform === "ios" ? "the iOS app" : c.os && c.platform === "android" ? "the Android app" : null,
     errors: c.errors ?? [],
   };
 }
@@ -483,7 +489,7 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
       // A deep link back to the call/ticket, from connector data: only an
       // http(s) URL is ever rendered as a link.
       sourceUrl: head.sourceUrl && /^https?:\/\//i.test(head.sourceUrl) ? head.sourceUrl : null,
-      context: contextView(head.context),
+      context: contextView(head.context, head.createdAt),
     },
     // Whether a reply / status change will actually email the submitter: the
     // same plan the send paths gate on, so the composer's copy can't drift.

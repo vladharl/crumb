@@ -790,6 +790,11 @@ export type ItemContext = {
   channel?: "beta" | "production";
   platform?: "ios" | "android" | "web";
   device?: string;
+  // Mobile SDKs: OS name + version, when the customer wrote it (a queued
+  // report can arrive later), and the client's own id for the submission.
+  os?: string;
+  written_at?: string;
+  client_ref?: string;
   // Bug reports only: the page's last few errors, scrubbed by the widget.
   errors?: Array<{ t: string; kind: "error" | "console" | "network"; msg: string }>;
 };
