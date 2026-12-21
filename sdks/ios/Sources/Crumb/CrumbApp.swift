@@ -18,7 +18,9 @@ extension Crumb {
     /// Makes the app's one Crumb (later calls return the same one) and starts sending.
     public static func start(baseURL: String, workspace: String? = nil, channel: String? = nil) -> Crumb {
         shared.get {
-            let crumb = Crumb(baseURL: baseURL, context: deviceContext(channel: channel), workspace: workspace)
+            let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            let crumb = Crumb(baseURL: baseURL, context: deviceContext(channel: channel), workspace: workspace,
+                              voiceDir: support.appendingPathComponent("Crumb/voice", isDirectory: true))
             #if canImport(UIKit) && !os(watchOS)
             NotificationCenter.default.addObserver(
                 forName: UIApplication.didBecomeActiveNotification, object: nil, queue: nil

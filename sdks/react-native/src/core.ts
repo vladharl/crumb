@@ -42,17 +42,32 @@ export type CrumbOptions = {
   now?: () => number;
   onSent?: (r: { ref: string; shortId: string }) => void;
   onDropped?: (r: { ref: string; error: string }) => void;
+  readFile?: (uri: string, mime: string) => Promise<FilePart>;
 };
 
 export type Queued = {
   ref: string;
+  // report (default, older queues have none) | reaction | voice
+  kind?: "report" | "reaction" | "voice";
   type: FeedbackType;
   title: string;
   body?: string;
   writtenAt: string;
   tries: number;
   nextAt: number; // epoch ms
+  // reaction
+  target?: string;
+  reaction?: "up" | "down";
+  // voice: the recording on the device, then its Crumb upload id once sent
+  // (a retry after the upload only files the request).
+  fileUri?: string;
+  mime?: string;
+  attachmentId?: string;
 };
+
+// What upload() sends for a file. React Native's fetch reads { uri, name, type }
+// from FormData; other runtimes can pass readFile to supply a Blob.
+export type FilePart = Blob | { uri: string; name: string; type: string };
 
 export type MyRequest = { shortId: string; title: string; status: string; turn: string | null; updatedAt: string };
 
@@ -105,11 +120,29 @@ export class Crumb {
   async submit(input: { type: FeedbackType; title: string; body?: string }): Promise<{ ref: string }> {
     const title = input.title.trim();
     if (!title) throw new Error("Crumb: title is empty");
+    return this.enqueue({ kind: "report", type: input.type, title: title.slice(0, 300), body: input.body?.slice(0, 20_000) });
+  }
+
+  // One tap: a thumbs up or down on a screen or feature, with an optional few
+  // words. Lands in Crumb's Signals. Queued like a report.
+  async react(target: string, reaction: "up" | "down", comment?: string): Promise<{ ref: string }> {
+    const t = target.trim();
+    if (!t) throw new Error("Crumb: target is empty");
+    return this.enqueue({ kind: "reaction", type: "idea", title: t.slice(0, 80), target: t.slice(0, 80), reaction, body: comment?.trim().slice(0, 2_000) || undefined });
+  }
+
+  // A recorded voice note (m4a, aac, mp3, ogg, webm or wav), filed as a request.
+  // Crumb transcribes it when it can. Keep the file until onSent fires.
+  async submitVoice(input: { fileUri: string; mime?: string; type?: FeedbackType; title?: string }): Promise<{ ref: string }> {
+    return this.enqueue({
+      kind: "voice", type: input.type ?? "idea", title: (input.title?.trim() || "Voice note").slice(0, 300),
+      fileUri: input.fileUri, mime: input.mime ?? "audio/mp4",
+    });
+  }
+
+  private async enqueue(fields: Omit<Queued, "ref" | "writtenAt" | "tries" | "nextAt">): Promise<{ ref: string }> {
     const q = await this.load();
-    const item: Queued = {
-      ref: newRef(), type: input.type, title: title.slice(0, 300), body: input.body?.slice(0, 20_000),
-      writtenAt: new Date(this.now()).toISOString(), tries: 0, nextAt: 0,
-    };
+    const item: Queued = { ...fields, ref: newRef(), writtenAt: new Date(this.now()).toISOString(), tries: 0, nextAt: 0 };
     q.push(item);
     while (q.length > MAX_QUEUE) {
       const old = q.shift()!;
@@ -170,20 +203,23 @@ export class Crumb {
       return "auth";
     }
     const c = this.opts.context ?? {};
-    const body = {
-      ...who,
-      type: item.type,
-      title: item.title,
-      body: item.body,
-      client_ref: item.ref,
-      context: {
-        platform: c.platform, os: c.os, device: c.device, app_version: c.appVersion,
-        channel: c.channel, locale: c.locale, written_at: item.writtenAt,
-      },
+    const context = {
+      platform: c.platform, os: c.os, device: c.device, app_version: c.appVersion,
+      channel: c.channel, locale: c.locale, written_at: item.writtenAt,
     };
+    if (item.kind === "voice" && !item.attachmentId) {
+      const up = await this.upload(item, headers, who);
+      if (up !== "sent") return up;
+    }
+    const [path, body] = item.kind === "reaction"
+      ? ["/api/v1/reactions", { ...who, target: item.target, reaction: item.reaction, comment: item.body, client_ref: item.ref, context }]
+      : ["/api/v1/items", {
+        ...who, type: item.type, title: item.title, body: item.body, client_ref: item.ref, context,
+        ...(item.kind === "voice" ? { voice: true, attachment_ids: [item.attachmentId] } : {}),
+      }];
     let res: Response;
     try {
-      res = await this.fetcher(`${this.opts.baseUrl}/api/v1/items`, {
+      res = await this.fetcher(`${this.opts.baseUrl}${path}`, {
         method: "POST",
         headers: { ...headers, "Content-Type": "application/json" },
         body: JSON.stringify(body),
@@ -192,9 +228,49 @@ export class Crumb {
       return "retry";
     }
     if (res.ok) {
-      const j = (await res.json().catch(() => ({}))) as { short_id?: string };
+      const j = (await res.json().catch(() => ({}))) as { short_id?: string; id?: string };
       this.remove(item.ref);
+      // Reactions answer with a signal id and no short id.
       this.opts.onSent?.({ ref: item.ref, shortId: j.short_id ?? "" });
+      return "sent";
+    }
+    if (res.status === 401) return "auth";
+    if (res.status === 408 || res.status === 429 || res.status >= 500) return "retry";
+    const j = (await res.json().catch(() => ({}))) as { error?: string };
+    this.remove(item.ref);
+    this.opts.onDropped?.({ ref: item.ref, error: j.error ?? `http_${res.status}` });
+    return "drop";
+  }
+
+  // Voice: the audio first. Its id is saved on the queued item, so a retry
+  // after this point does not upload it again.
+  private async upload(item: Queued, headers: Record<string, string>, who: Record<string, string>): Promise<Outcome> {
+    const mime = item.mime ?? "audio/mp4";
+    const ext = (mime.split("/")[1] ?? "m4a").replace("mp4", "m4a").replace("mpeg", "mp3").replace("x-", "");
+    let part: FilePart;
+    try {
+      part = this.opts.readFile
+        ? await this.opts.readFile(item.fileUri ?? "", mime)
+        : { uri: item.fileUri ?? "", name: `voice-note.${ext}`, type: mime };
+    } catch {
+      this.remove(item.ref);
+      this.opts.onDropped?.({ ref: item.ref, error: "file_unreadable" });
+      return "drop";
+    }
+    const form = new FormData();
+    for (const [k, v] of Object.entries(who)) form.append(k, v);
+    form.append("file", part as Blob, `voice-note.${ext}`);
+    let res: Response;
+    try {
+      res = await this.fetcher(`${this.opts.baseUrl}/api/v1/uploads`, { method: "POST", headers, body: form });
+    } catch {
+      return "retry";
+    }
+    if (res.ok) {
+      const j = (await res.json().catch(() => ({}))) as { id?: string };
+      if (!j.id) return "retry";
+      item.attachmentId = j.id;
+      await this.save();
       return "sent";
     }
     if (res.status === 401) return "auth";

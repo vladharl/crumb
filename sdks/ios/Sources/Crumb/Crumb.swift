@@ -103,12 +103,18 @@ public struct URLSessionTransport: Transport {
 
 struct Queued: Codable, Equatable {
     let ref: String
+    var kind: String? = "report" // report | reaction | voice (older queues: none)
     let type: FeedbackType
     let title: String
     let body: String?
     let writtenAt: String
     var tries: Int
     var nextAt: Double // seconds since 1970
+    var target: String? = nil
+    var reaction: String? = nil
+    var filePath: String? = nil // voice: the SDK's own copy of the recording
+    var mime: String? = nil
+    var attachmentId: String? = nil // voice: set once uploaded, so a retry skips it
 }
 
 public actor Crumb {
@@ -120,6 +126,7 @@ public actor Crumb {
     private let transport: Transport
     private let workspace: String?
     private let now: @Sendable () -> Date
+    private let voiceDir: URL?
     public private(set) var context: DeviceContext
     private var identity: Identity?
     private var token: String?
@@ -131,7 +138,7 @@ public actor Crumb {
 
     public init(baseURL: String, store: QueueStore = FileStore.appSupport(), context: DeviceContext = DeviceContext(),
                 workspace: String? = nil, transport: Transport = URLSessionTransport(),
-                now: @escaping @Sendable () -> Date = { Date() }) {
+                now: @escaping @Sendable () -> Date = { Date() }, voiceDir: URL? = nil) {
         var b = baseURL
         while b.hasSuffix("/") { b.removeLast() }
         self.base = b
@@ -140,6 +147,7 @@ public actor Crumb {
         self.workspace = workspace
         self.transport = transport
         self.now = now
+        self.voiceDir = voiceDir
     }
 
     public func identify(_ identity: Identity?) async {
@@ -157,12 +165,45 @@ public actor Crumb {
     public func submit(_ type: FeedbackType, title: String, body: String? = nil) async -> String {
         let clean = title.trimmingCharacters(in: .whitespacesAndNewlines)
         precondition(!clean.isEmpty, "Crumb: title is empty")
+        return await enqueue(Queued(ref: Self.newRef(), kind: "report", type: type, title: String(clean.prefix(300)),
+                                    body: body.map { String($0.prefix(20_000)) }, writtenAt: Self.iso(now()), tries: 0, nextAt: 0))
+    }
+
+    /// One tap: thumbs up or down on a screen or feature, with optional words. Lands in Crumb's Signals.
+    @discardableResult
+    public func react(_ target: String, up: Bool, comment: String? = nil) async -> String {
+        let t = String(target.trimmingCharacters(in: .whitespacesAndNewlines).prefix(80))
+        precondition(!t.isEmpty, "Crumb: target is empty")
+        let words = comment?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return await enqueue(Queued(ref: Self.newRef(), kind: "reaction", type: .idea, title: t,
+                                    body: (words?.isEmpty ?? true) ? nil : String(words!.prefix(2_000)),
+                                    writtenAt: Self.iso(now()), tries: 0, nextAt: 0, target: t, reaction: up ? "up" : "down"))
+    }
+
+    /// A recorded voice note (m4a, aac, mp3, ogg, webm or wav), filed as a request.
+    /// The SDK keeps its own copy until it is sent, so the app may delete its file.
+    @discardableResult
+    public func submitVoice(fileURL: URL, mime: String = "audio/mp4", type: FeedbackType = .idea, title: String = "Voice note") async throws -> String {
+        let ref = Self.newRef()
+        var path = fileURL.path
+        if let dir = voiceDir {
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            let copy = dir.appendingPathComponent("\(ref).\(Self.ext(mime))")
+            try? FileManager.default.removeItem(at: copy)
+            try FileManager.default.copyItem(at: fileURL, to: copy)
+            path = copy.path
+        }
+        let t = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        return await enqueue(Queued(ref: ref, kind: "voice", type: type, title: String((t.isEmpty ? "Voice note" : t).prefix(300)),
+                                    body: nil, writtenAt: Self.iso(now()), tries: 0, nextAt: 0, filePath: path, mime: mime))
+    }
+
+    private func enqueue(_ item: Queued) async -> String {
         var q = load()
-        let item = Queued(ref: UUID().uuidString.lowercased(), type: type, title: String(clean.prefix(300)),
-                          body: body.map { String($0.prefix(20_000)) }, writtenAt: Self.iso(now()), tries: 0, nextAt: 0)
         q.append(item)
         while q.count > Self.maxQueue {
             let old = q.removeFirst()
+            forget(old)
             onDropped?(old.ref, "queue_full")
         }
         queue = q
@@ -179,7 +220,7 @@ public actor Crumb {
         let t = now().timeIntervalSince1970
         for item in load() {
             if let w = Self.date(item.writtenAt), t - w.timeIntervalSince1970 > Self.maxAge {
-                remove(item.ref); onDropped?(item.ref, "too_old"); continue
+                remove(item.ref); forget(item); onDropped?(item.ref, "too_old"); continue
             }
             if !force && item.nextAt > t { continue }
             guard let id = identity else { break }
@@ -240,10 +281,32 @@ public actor Crumb {
         let headers: [String: String]
         let who: [String: String]
         do { (headers, who) = try await auth() } catch { return .auth }
+        var item = item
+        if item.kind == "voice" && item.attachmentId == nil {
+            switch await upload(item, headers, who) {
+            case .success(let id):
+                item.attachmentId = id
+                if var q = queue, let i = q.firstIndex(where: { $0.ref == item.ref }) { q[i].attachmentId = id; queue = q }
+                save()
+            case .failure(let out):
+                return out.outcome
+            }
+        }
+        let reaction = item.kind == "reaction"
         var body: [String: Any] = who
-        body["type"] = item.type.rawValue
-        body["title"] = item.title
-        if let b = item.body { body["body"] = b }
+        if reaction {
+            body["target"] = item.target ?? item.title
+            body["reaction"] = item.reaction ?? "up"
+            if let b = item.body { body["comment"] = b }
+        } else {
+            body["type"] = item.type.rawValue
+            body["title"] = item.title
+            if let b = item.body { body["body"] = b }
+        }
+        if item.kind == "voice", let id = item.attachmentId {
+            body["voice"] = true
+            body["attachment_ids"] = [id]
+        }
         body["client_ref"] = item.ref
         var ctx: [String: Any] = ["written_at": item.writtenAt]
         if let v = context.platform { ctx["platform"] = v }
@@ -254,7 +317,7 @@ public actor Crumb {
         if let v = context.locale { ctx["locale"] = v }
         body["context"] = ctx
 
-        var r = URLRequest(url: URL(string: "\(base)/api/v1/items")!)
+        var r = URLRequest(url: URL(string: "\(base)/api/v1/\(reaction ? "reactions" : "items")")!)
         r.httpMethod = "POST"
         r.setValue("application/json", forHTTPHeaderField: "Content-Type")
         headers.forEach { r.setValue($1, forHTTPHeaderField: $0) }
@@ -265,14 +328,77 @@ public actor Crumb {
         let json = (try? JSONSerialization.jsonObject(with: res.body)) as? [String: Any]
         if (200..<300).contains(res.status) {
             remove(item.ref)
+            forget(item)
             onSent?(item.ref, json?["short_id"] as? String ?? "")
             return .sent
         }
         if res.status == 401 { return .auth }
         if res.status == 408 || res.status == 429 || res.status >= 500 { return .retry }
         remove(item.ref)
+        forget(item)
         onDropped?(item.ref, json?["error"] as? String ?? "http_\(res.status)")
         return .drop
+    }
+
+    private struct Stop: Error { let outcome: Outcome }
+
+    // Voice: the audio first, as multipart/form-data.
+    private func upload(_ item: Queued, _ headers: [String: String], _ who: [String: String]) async -> Result<String, Stop> {
+        let mime = item.mime ?? "audio/mp4"
+        guard let path = item.filePath, let audio = FileManager.default.contents(atPath: path) else {
+            remove(item.ref)
+            onDropped?(item.ref, "file_unreadable")
+            return .failure(Stop(outcome: .drop))
+        }
+        let boundary = "crumb\(UUID().uuidString.replacingOccurrences(of: "-", with: ""))"
+        var data = Data()
+        func line(_ s: String) { data.append(Data((s + "\r\n").utf8)) }
+        for (k, v) in who.sorted(by: { $0.key < $1.key }) {
+            line("--\(boundary)"); line("Content-Disposition: form-data; name=\"\(k)\""); line(""); line(v)
+        }
+        line("--\(boundary)")
+        line("Content-Disposition: form-data; name=\"file\"; filename=\"voice-note.\(Self.ext(mime))\"")
+        line("Content-Type: \(mime)")
+        line("")
+        data.append(audio)
+        line("")
+        line("--\(boundary)--")
+        var r = URLRequest(url: URL(string: "\(base)/api/v1/uploads")!)
+        r.httpMethod = "POST"
+        r.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+        headers.forEach { r.setValue($1, forHTTPHeaderField: $0) }
+        r.httpBody = data
+        let res: HTTPResult
+        do { res = try await transport.send(r) } catch { return .failure(Stop(outcome: .retry)) }
+        let json = (try? JSONSerialization.jsonObject(with: res.body)) as? [String: Any]
+        if (200..<300).contains(res.status) {
+            guard let id = json?["id"] as? String else { return .failure(Stop(outcome: .retry)) }
+            return .success(id)
+        }
+        if res.status == 401 { return .failure(Stop(outcome: .auth)) }
+        if res.status == 408 || res.status == 429 || res.status >= 500 { return .failure(Stop(outcome: .retry)) }
+        remove(item.ref)
+        forget(item)
+        onDropped?(item.ref, json?["error"] as? String ?? "http_\(res.status)")
+        return .failure(Stop(outcome: .drop))
+    }
+
+    // The SDK's own copy of a voice note goes once the note is done with.
+    private func forget(_ item: Queued) {
+        guard let dir = voiceDir, let path = item.filePath,
+              URL(fileURLWithPath: path).deletingLastPathComponent().standardizedFileURL.path == dir.standardizedFileURL.path
+        else { return }
+        try? FileManager.default.removeItem(atPath: path)
+    }
+
+    static func newRef() -> String { UUID().uuidString.lowercased() }
+
+    static func ext(_ mime: String) -> String {
+        switch mime.split(separator: "/").last.map(String.init)?.replacingOccurrences(of: "x-", with: "") ?? "" {
+        case "mpeg": return "mp3"
+        case "wav", "ogg", "webm", "aac": return mime.split(separator: "/").last.map(String.init)!.replacingOccurrences(of: "x-", with: "")
+        default: return "m4a"
+        }
     }
 
     private func auth() async throws -> ([String: String], [String: String]) {

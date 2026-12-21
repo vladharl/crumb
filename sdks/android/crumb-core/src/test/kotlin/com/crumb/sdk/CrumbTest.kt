@@ -10,6 +10,11 @@ import kotlin.test.assertTrue
 
 class FakeTransport(val respond: (url: String, headers: Map<String, String>, body: String?, n: Int) -> HttpResponse) : Transport {
     val calls = mutableListOf<Triple<String, Map<String, String>, String?>>()
+    val uploads = mutableListOf<Pair<String, ByteArray>>()
+    override fun upload(url: String, headers: Map<String, String>, fields: Map<String, String>, fileName: String, mime: String, bytes: ByteArray): HttpResponse {
+        calls += Triple(url, headers, null); uploads += "$fileName|$mime" to bytes
+        return respond(url, headers, null, calls.size)
+    }
     override fun post(url: String, headers: Map<String, String>, body: String): HttpResponse {
         calls += Triple(url, headers, body); return respond(url, headers, body, calls.size)
     }
@@ -108,6 +113,46 @@ class CrumbTest {
         assertEquals(listOf(5_000L, 10_000L, 20_000L, 1_800_000L), listOf(1, 2, 3, 20).map(Crumb::backoff))
     }
 
+    @Test
+    fun sendsReactionToReactions() {
+        val tr = FakeTransport { _, _, _, _ -> HttpResponse(201, """{"id":"sig"}""") }
+        val c = Crumb("https://c.test", MemoryStore(), transport = tr)
+        c.identify(Identity.Token { "t" })
+        c.react(" Checkout ", up = false, comment = "Too many steps")
+        assertEquals(0, c.drain())
+        assertEquals("https://c.test/api/v1/reactions", tr.calls[0].first)
+        val b = body(tr.calls[0].third)
+        assertEquals("Checkout", b["target"]!!.jsonPrimitive.content)
+        assertEquals("down", b["reaction"]!!.jsonPrimitive.content)
+        assertEquals("Too many steps", b["comment"]!!.jsonPrimitive.content)
+        c.shutdown()
+    }
+
+    @Test
+    fun uploadsVoiceOnceThenFilesItAndCleansUp() {
+        val dir = kotlin.io.path.createTempDirectory("crumb-voice").toFile()
+        val rec = java.io.File.createTempFile("rec", ".m4a").apply { writeBytes(byteArrayOf(1, 2, 3)) }
+        var filed = 0
+        val tr = FakeTransport { url, _, _, _ ->
+            if (url.endsWith("/uploads")) HttpResponse(201, """{"id":"11111111-2222-4333-8444-555555555555"}""")
+            else if (++filed == 1) HttpResponse(502, "") else HttpResponse(201, """{"short_id":"FB-9"}""")
+        }
+        val c = Crumb("https://c.test", MemoryStore(), transport = tr, voiceDir = dir)
+        c.identify(Identity.Token { "t" })
+        c.submitVoice(rec)
+        rec.delete() // the app may drop its own file at once
+        assertEquals(1, c.drain())
+        assertEquals(0, c.drain(force = true))
+        assertEquals(listOf("/uploads", "/items", "/items"), tr.calls.map { it.first.substringAfter("/api/v1") })
+        assertEquals("voice-note.m4a|audio/mp4", tr.uploads.single().first)
+        val b = body(tr.calls[2].third)
+        assertEquals("true", b["voice"]!!.jsonPrimitive.content)
+        assertEquals("Voice note", b["title"]!!.jsonPrimitive.content)
+        assertTrue(b["attachment_ids"].toString().contains("11111111-2222-4333-8444-555555555555"))
+        assertEquals(0, dir.listFiles()!!.size) // its copy is gone once sent
+        c.shutdown()
+    }
+
     // Against a running Crumb (local dev server): CRUMB_TEST_URL + CRUMB_TEST_TOKEN.
     @Test
     fun liveRoundTrip() {
@@ -122,7 +167,11 @@ class CrumbTest {
         assertEquals(0, c.drain(force = true))
         assertEquals(1, sent.size)
         assertTrue(c.myRequests().any { it.shortId == sent[0] })
-        println("LIVE sent ${sent[0]}")
+        c.react("Order screen", up = false, comment = "Tickets jump around when a new one lands")
+        val voice = System.getenv("CRUMB_TEST_AUDIO").orEmpty()
+        if (voice.isNotEmpty()) c.submitVoice(java.io.File(voice), "audio/mp4", FeedbackType.BUG)
+        assertEquals(0, c.drain(force = true))
+        println("LIVE sent $sent")
         c.shutdown()
     }
 }

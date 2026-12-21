@@ -83,6 +83,8 @@ class Crumb(
     private val executor: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { r ->
         Thread(r, "crumb").apply { isDaemon = true }
     },
+    /** Where voice notes wait until sent. Null: the app's file is used in place. */
+    private val voiceDir: java.io.File? = null,
 ) {
     private val base = baseUrl.trimEnd('/')
     @Volatile private var identity: Identity? = null
@@ -102,13 +104,43 @@ class Crumb(
     fun submit(type: FeedbackType, title: String, body: String? = null): String {
         val clean = title.trim()
         require(clean.isNotEmpty()) { "Crumb: title is empty" }
+        return enqueue { ref, at -> Queued(ref, "report", type.wire, clean.take(300), body?.take(20_000), at, 0, 0) }
+    }
+
+    /** One tap: thumbs up or down on a screen or feature, with optional words. Lands in Crumb's Signals. */
+    fun react(target: String, up: Boolean, comment: String? = null): String {
+        val t = target.trim().take(80)
+        require(t.isNotEmpty()) { "Crumb: target is empty" }
+        return enqueue { ref, at ->
+            Queued(ref, "reaction", "idea", t, comment?.trim()?.take(2_000)?.ifEmpty { null }, at, 0, 0, target = t, reaction = if (up) "up" else "down")
+        }
+    }
+
+    /**
+     * A recorded voice note (m4a, aac, mp3, ogg, webm or wav), filed as a request.
+     * The SDK keeps its own copy until it is sent, so the app may delete its file.
+     */
+    fun submitVoice(file: java.io.File, mime: String = "audio/mp4", type: FeedbackType = FeedbackType.IDEA, title: String = "Voice note"): String {
+        require(file.isFile) { "Crumb: no such file" }
+        // Copied now, on the caller's thread, so the app can delete its file on return.
+        val kept = voiceDir?.let { dir ->
+            dir.mkdirs()
+            java.io.File(dir, "${UUID.randomUUID()}.${ext(mime)}").also { file.copyTo(it, overwrite = true) }
+        } ?: file
+        return enqueue { ref, at ->
+            Queued(ref, "voice", type.wire, title.trim().ifEmpty { "Voice note" }.take(300), null, at, 0, 0, filePath = kept.path, mime = mime)
+        }
+    }
+
+    private fun enqueue(make: (ref: String, writtenAt: String) -> Queued): String {
         val ref = UUID.randomUUID().toString()
         val writtenAt = Instant.ofEpochMilli(clock()).toString()
         executor.execute {
             val q = load()
-            q.add(Queued(ref, type.wire, clean.take(300), body?.take(20_000), writtenAt, 0, 0))
+            q.add(make(ref, writtenAt))
             while (q.size > MAX_QUEUE) {
                 val old = q.removeAt(0)
+                forget(old)
                 onDropped?.invoke(old.ref, "queue_full")
             }
             save()
@@ -157,7 +189,7 @@ class Crumb(
         val now = clock()
         for (item in q.toList()) {
             if (now - Instant.parse(item.writtenAt).toEpochMilli() > MAX_AGE_MS) {
-                q.remove(item); onDropped?.invoke(item.ref, "too_old"); continue
+                q.remove(item); forget(item); onDropped?.invoke(item.ref, "too_old"); continue
             }
             if (!force && item.nextAt > now) continue
             val id = identity ?: break
@@ -185,12 +217,27 @@ class Crumb(
 
     private fun send(item: Queued): Outcome {
         val (headers, who) = try { auth() } catch (e: Exception) { return Outcome.AUTH }
+        if (item.kind == "voice" && item.attachmentId == null) {
+            val up = upload(item, headers, who)
+            if (up != Outcome.SENT) return up
+        }
         val c = context
+        val reaction = item.kind == "reaction"
         val body = buildJsonObject {
             who.forEach { (k, v) -> put(k, v) }
-            put("type", item.type)
-            put("title", item.title)
-            item.body?.let { put("body", it) }
+            if (reaction) {
+                put("target", item.target ?: item.title)
+                put("reaction", item.reaction ?: "up")
+                item.body?.let { put("comment", it) }
+            } else {
+                put("type", item.type)
+                put("title", item.title)
+                item.body?.let { put("body", it) }
+            }
+            if (item.kind == "voice") {
+                put("voice", true)
+                put("attachment_ids", JsonArray(listOf(JsonPrimitive(item.attachmentId))))
+            }
             put("client_ref", item.ref)
             put("context", buildJsonObject {
                 c.platform?.let { put("platform", it) }
@@ -203,13 +250,14 @@ class Crumb(
             })
         }
         val res = try {
-            transport.post("$base/api/v1/items", headers + ("Content-Type" to "application/json"), body.toString())
+            transport.post("$base/api/v1/" + (if (reaction) "reactions" else "items"), headers + ("Content-Type" to "application/json"), body.toString())
         } catch (e: Exception) {
             return Outcome.RETRY
         }
         if (res.status in 200..299) {
             val shortId = runCatching { Json.parseToJsonElement(res.body).jsonObject.str("short_id") }.getOrNull() ?: ""
             queue?.removeAll { it.ref == item.ref }
+            forget(item)
             onSent?.invoke(item.ref, shortId)
             return Outcome.SENT
         }
@@ -217,8 +265,47 @@ class Crumb(
         if (res.status == 408 || res.status == 429 || res.status >= 500) return Outcome.RETRY
         val error = runCatching { Json.parseToJsonElement(res.body).jsonObject.str("error") }.getOrNull() ?: "http_${res.status}"
         queue?.removeAll { it.ref == item.ref }
+        forget(item)
         onDropped?.invoke(item.ref, error)
         return Outcome.DROP
+    }
+
+    // Voice: the audio first. Its id is saved on the queued item, so a retry
+    // after this point does not upload it again.
+    private fun upload(item: Queued, headers: Map<String, String>, who: Map<String, String>): Outcome {
+        val mime = item.mime ?: "audio/mp4"
+        val bytes = runCatching { java.io.File(item.filePath!!).readBytes() }.getOrNull()
+        if (bytes == null) {
+            queue?.removeAll { it.ref == item.ref }
+            onDropped?.invoke(item.ref, "file_unreadable")
+            return Outcome.DROP
+        }
+        val res = try {
+            transport.upload("$base/api/v1/uploads", headers, who, "voice-note.${ext(mime)}", mime, bytes)
+        } catch (e: Exception) {
+            return Outcome.RETRY
+        }
+        if (res.status in 200..299) {
+            val id = runCatching { Json.parseToJsonElement(res.body).jsonObject.str("id") }.getOrNull() ?: return Outcome.RETRY
+            item.attachmentId = id
+            save()
+            return Outcome.SENT
+        }
+        if (res.status == 401) return Outcome.AUTH
+        if (res.status == 408 || res.status == 429 || res.status >= 500) return Outcome.RETRY
+        val error = runCatching { Json.parseToJsonElement(res.body).jsonObject.str("error") }.getOrNull() ?: "http_${res.status}"
+        queue?.removeAll { it.ref == item.ref }
+        forget(item)
+        onDropped?.invoke(item.ref, error)
+        return Outcome.DROP
+    }
+
+    // The SDK's own copy of a voice note goes once the note is done with.
+    private fun forget(item: Queued) {
+        val dir = voiceDir ?: return
+        val path = item.filePath ?: return
+        val f = java.io.File(path)
+        if (f.parentFile?.canonicalPath == dir.canonicalPath) f.delete()
     }
 
     private fun auth(): Pair<Map<String, String>, Map<String, String>> =
@@ -251,20 +338,25 @@ class Crumb(
     private enum class Outcome { SENT, RETRY, DROP, AUTH }
 
     internal class Queued(
-        val ref: String, val type: String, val title: String, val body: String?,
+        val ref: String, val kind: String, val type: String, val title: String, val body: String?,
         val writtenAt: String, var tries: Int, var nextAt: Long,
+        val target: String? = null, val reaction: String? = null,
+        val filePath: String? = null, val mime: String? = null, var attachmentId: String? = null,
     ) {
         fun json(): JsonObject = buildJsonObject {
-            put("ref", ref); put("type", type); put("title", title); body?.let { put("body", it) }
+            put("ref", ref); put("kind", kind); put("type", type); put("title", title); body?.let { put("body", it) }
             put("writtenAt", writtenAt); put("tries", tries); put("nextAt", nextAt)
+            target?.let { put("target", it) }; reaction?.let { put("reaction", it) }
+            filePath?.let { put("filePath", it) }; mime?.let { put("mime", it) }; attachmentId?.let { put("attachmentId", it) }
         }
 
         companion object {
             fun from(e: JsonElement): Queued? = runCatching {
                 val o = e.jsonObject
                 Queued(
-                    o.str("ref")!!, o.str("type")!!, o.str("title")!!, o.str("body"), o.str("writtenAt")!!,
+                    o.str("ref")!!, o.str("kind") ?: "report", o.str("type")!!, o.str("title")!!, o.str("body"), o.str("writtenAt")!!,
                     o["tries"]?.jsonPrimitive?.intOrNull ?: 0, o["nextAt"]?.jsonPrimitive?.long ?: 0,
+                    o.str("target"), o.str("reaction"), o.str("filePath"), o.str("mime"), o.str("attachmentId"),
                 )
             }.getOrNull()
         }
@@ -275,6 +367,9 @@ class Crumb(
         const val MAX_AGE_MS = 30L * 24 * 3600 * 1000
         fun backoff(tries: Int): Long = minOf(5_000L shl (tries - 1).coerceIn(0, 20), 30 * 60_000L)
         private fun enc(s: String) = java.net.URLEncoder.encode(s, "UTF-8")
+        internal fun ext(mime: String) = when (mime.substringAfter('/').removePrefix("x-")) {
+            "mp4", "m4a" -> "m4a"; "mpeg" -> "mp3"; "wav" -> "wav"; "ogg" -> "ogg"; "webm" -> "webm"; "aac" -> "aac"; else -> "m4a"
+        }
     }
 }
 
@@ -285,14 +380,37 @@ data class HttpResponse(val status: Int, val body: String)
 interface Transport {
     fun post(url: String, headers: Map<String, String>, body: String): HttpResponse
     fun get(url: String, headers: Map<String, String>): HttpResponse
+    /** multipart/form-data: the text fields, then one `file` part. */
+    fun upload(url: String, headers: Map<String, String>, fields: Map<String, String>, fileName: String, mime: String, bytes: ByteArray): HttpResponse =
+        throw UnsupportedOperationException("upload")
 }
 
 /** HttpURLConnection: in every Android and JVM runtime, no extra dependency. */
 class HttpTransport(private val timeoutMs: Int = 15_000) : Transport {
     override fun post(url: String, headers: Map<String, String>, body: String) = call("POST", url, headers, body)
-    override fun get(url: String, headers: Map<String, String>) = call("GET", url, headers, null)
+    override fun get(url: String, headers: Map<String, String>) = call("GET", url, headers, null as ByteArray?)
 
-    private fun call(method: String, url: String, headers: Map<String, String>, body: String?): HttpResponse {
+    override fun upload(url: String, headers: Map<String, String>, fields: Map<String, String>, fileName: String, mime: String, bytes: ByteArray): HttpResponse {
+        val boundary = "crumb" + UUID.randomUUID().toString().replace("-", "")
+        val out = java.io.ByteArrayOutputStream()
+        fun line(s: String) = out.write((s + "\r\n").toByteArray(Charsets.UTF_8))
+        fields.forEach { (k, v) ->
+            line("--$boundary"); line("Content-Disposition: form-data; name=\"$k\""); line(""); line(v)
+        }
+        line("--$boundary")
+        line("Content-Disposition: form-data; name=\"file\"; filename=\"$fileName\"")
+        line("Content-Type: $mime")
+        line("")
+        out.write(bytes)
+        line("")
+        line("--$boundary--")
+        return call("POST", url, headers + ("Content-Type" to "multipart/form-data; boundary=$boundary"), out.toByteArray())
+    }
+
+    private fun call(method: String, url: String, headers: Map<String, String>, body: String?): HttpResponse =
+        call(method, url, headers, body?.toByteArray(Charsets.UTF_8))
+
+    private fun call(method: String, url: String, headers: Map<String, String>, body: ByteArray?): HttpResponse {
         val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
         try {
             c.requestMethod = method
@@ -302,7 +420,7 @@ class HttpTransport(private val timeoutMs: Int = 15_000) : Transport {
             headers.forEach { (k, v) -> c.setRequestProperty(k, v) }
             if (body != null) {
                 c.doOutput = true
-                c.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                c.outputStream.use { it.write(body) }
             }
             val status = c.responseCode
             val stream = if (status >= 400) c.errorStream else c.inputStream

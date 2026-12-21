@@ -17,6 +17,12 @@ export const crumb = startCrumb({
 });
 crumb.identify({ token: () => api.crumbToken() }); // your server signs it
 await crumb.submit({ type: "idea", title: "Let me reorder my last basket" });
+
+// one tap on a screen or feature (lands in Signals)
+await crumb.react("Checkout", "down", "Too many steps");
+
+// a voice note your recorder saved (m4a); keep the file until onSent
+await crumb.submitVoice({ fileUri: recording.uri });
 ```
 
 This is plain TypeScript over `fetch`, with no native module.

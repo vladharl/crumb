@@ -76,7 +76,11 @@ await crumb.identify(.token { try await api.crumbToken() })
 await crumb.submit(.bug, title: "Checkout spins forever", body: "After I tap Pay")
 
 // their requests and whose turn it is
-let mine = try await crumb.myRequests()`,
+let mine = try await crumb.myRequests()
+
+// one tap on a screen, and a recorded voice note
+await crumb.react("Checkout", up: false)
+try await crumb.submitVoice(fileURL: recordingURL)`,
       },
       {
         id: "android",
@@ -89,7 +93,11 @@ val crumb = CrumbAndroid.start(this, "${origin}")
 crumb.identify(Identity.Token { api.crumbToken() })
 
 // saved first, sent when there is a network, never twice
-crumb.submit(FeedbackType.BUG, "Order screen freezes", "After the tablet reconnects")`,
+crumb.submit(FeedbackType.BUG, "Order screen freezes", "After the tablet reconnects")
+
+// one tap on a screen, and a recorded voice note
+crumb.react("Checkout", up = false)
+crumb.submitVoice(recordingFile)`,
       },
       {
         id: "react-native",
@@ -109,7 +117,11 @@ export const crumb = startCrumb({
 // after sign-in: your server signs the same token as the web widget
 crumb.identify({ token: () => api.crumbToken() });
 
-await crumb.submit({ type: "idea", title: "Let me reorder my last basket" });`,
+await crumb.submit({ type: "idea", title: "Let me reorder my last basket" });
+
+// one tap on a screen, and a recorded voice note
+await crumb.react("Checkout", "down");
+await crumb.submitVoice({ fileUri: recording.uri });`,
       },
     ],
     intercom: `// hide Intercom's launcher and add a "Give feedback" link that opens crumb

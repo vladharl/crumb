@@ -795,6 +795,9 @@ export type ItemContext = {
   os?: string;
   written_at?: string;
   client_ref?: string;
+  // A voice note from a mobile SDK: "recorded" until a transcript replaces
+  // the "Voice note" placeholder ("transcribed").
+  voice?: "recorded" | "transcribed";
   // Bug reports only: the page's last few errors, scrubbed by the widget.
   errors?: Array<{ t: string; kind: "error" | "console" | "network"; msg: string }>;
 };
@@ -2345,7 +2348,7 @@ export const signals = pgTable("signals", {
   id: uuid("id").primaryKey().defaultRandom(),
   workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
   sourceId: uuid("source_id").references(() => signalSources.id, { onDelete: "set null" }),
-  // appstore | testflight | googleplay | reddit | x | discourse | crumb | api
+  // appstore | testflight | googleplay | reddit | x | discourse | crumb | api | reaction
   kind: varchar("kind", { length: 16 }).notNull(),
   // The source's own id, so a re-pull or a re-upload updates instead of adding.
   externalId: text("external_id").notNull(),

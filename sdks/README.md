@@ -18,6 +18,15 @@ All three follow the same rules:
    once. On `408`, `429`, `5xx` or no network it waits 5 s, doubling up to
    30 minutes. Any other `4xx` drops the report.
 4. At most 100 reports wait. A report older than 30 days is dropped.
+
+Besides `submit()`, each SDK has:
+
+- `react(target, up/down, comment?)`: a one-tap thumbs up or down on a
+  screen or feature. It lands in Signals as an in-app reaction.
+- `submitVoice(file)`: a recorded voice note, filed as a request with the
+  audio attached. On Crumb Cloud with AI on, Crumb transcribes it into the
+  first message and the title. The audio is uploaded once, and a retry only
+  files the request.
 5. Each report carries the platform, OS, device model, app version, locale
    and the time it was written. Crumb shows "Written offline, sent 3 hours
    later" on a report that waited.

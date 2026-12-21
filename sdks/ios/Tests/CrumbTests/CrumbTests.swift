@@ -95,6 +95,44 @@ final class CrumbTests: XCTestCase {
         XCTAssertEqual(on.body(0)["title"] as? String, "t3")
     }
 
+    func testSendsReactionToReactions() async {
+        let tr = FakeTransport { _, _ in ok(#"{"id":"sig"}"#) }
+        let c = Crumb(baseURL: "https://c.test", store: MemoryStore(), transport: tr)
+        await c.identify(.token { "t" })
+        await c.react(" Checkout ", up: false, comment: "Too many steps")
+        XCTAssertEqual(tr.requests[0].url?.absoluteString, "https://c.test/api/v1/reactions")
+        XCTAssertEqual(tr.body(0)["target"] as? String, "Checkout")
+        XCTAssertEqual(tr.body(0)["reaction"] as? String, "down")
+        XCTAssertEqual(tr.body(0)["comment"] as? String, "Too many steps")
+        let left = await c.pending()
+        XCTAssertEqual(left, 0)
+    }
+
+    func testUploadsVoiceOnceThenFilesItAndCleansUp() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("crumb-voice-\(UUID())")
+        let rec = FileManager.default.temporaryDirectory.appendingPathComponent("rec-\(UUID()).m4a")
+        try Data([1, 2, 3]).write(to: rec)
+        let filed = Counter()
+        let tr = FakeTransport { r, _ in
+            if r.url!.path.hasSuffix("/uploads") { return ok(#"{"id":"11111111-2222-4333-8444-555555555555"}"#) }
+            return filed.next() == 1 ? ok("{}", 502) : ok(#"{"short_id":"FB-9"}"#)
+        }
+        let c = Crumb(baseURL: "https://c.test", store: MemoryStore(), transport: tr, voiceDir: dir)
+        await c.identify(.token { "t" })
+        try await c.submitVoice(fileURL: rec)
+        try FileManager.default.removeItem(at: rec) // the app may drop its own file at once
+        let left = await c.flush(force: true)
+        XCTAssertEqual(left, 0)
+        XCTAssertEqual(tr.requests.map { $0.url!.path }, ["/api/v1/uploads", "/api/v1/items", "/api/v1/items"])
+        XCTAssertTrue(tr.requests[0].value(forHTTPHeaderField: "Content-Type")!.hasPrefix("multipart/form-data; boundary="))
+        let upload = String(decoding: tr.requests[0].httpBody!, as: UTF8.self)
+        XCTAssertTrue(upload.contains(#"filename="voice-note.m4a""#))
+        XCTAssertTrue(upload.contains("Content-Type: audio/mp4"))
+        XCTAssertEqual(tr.body(2)["voice"] as? Bool, true)
+        XCTAssertEqual(tr.body(2)["attachment_ids"] as? [String], ["11111111-2222-4333-8444-555555555555"])
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: dir.path).count, 0)
+    }
+
     // Against a running Crumb: CRUMB_TEST_URL + CRUMB_TEST_TOKEN.
     func testLiveRoundTrip() async throws {
         let env = ProcessInfo.processInfo.environment
@@ -110,6 +148,12 @@ final class CrumbTests: XCTestCase {
         XCTAssertEqual(sent.ids.count, 1)
         let mine = try await c.myRequests()
         XCTAssertTrue(mine.contains { $0.shortId == sent.ids.first })
+        await c.react("Floor plan", up: true, comment: nil)
+        if let audio = env["CRUMB_TEST_AUDIO"], !audio.isEmpty {
+            try await c.submitVoice(fileURL: URL(fileURLWithPath: audio), type: .bug)
+        }
+        let rest = await c.flush(force: true)
+        XCTAssertEqual(rest, 0)
         print("LIVE sent \(sent.ids)")
     }
 
@@ -129,4 +173,10 @@ final class SentBox: @unchecked Sendable {
     private let lock = NSLock()
     private(set) var ids: [String] = []
     func add(_ id: String) { lock.lock(); ids.append(id); lock.unlock() }
+}
+
+final class Counter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var n = 0
+    func next() -> Int { lock.lock(); defer { lock.unlock() }; n += 1; return n }
 }
