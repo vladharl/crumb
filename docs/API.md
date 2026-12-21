@@ -139,6 +139,7 @@ Buckets live in the app's memory (shared through Redis when `CRUMB_REDIS_URL` is
 | `POST /api/v1/items` | default | 600 / 10 |
 | `POST /api/v1/items/{shortId}` | default | 600 / 10 |
 | `POST /api/v1/items/{shortId}/close` | default | 600 / 10 |
+| `POST /api/v1/reactions` | default | 600 / 10 |
 | `POST /api/v1/uploads` | 20 / 0.33 | |
 | `GET`, `POST /api/v1/roadmap` | 120 / 2 | |
 | `GET /api/v1/changelog` | 120 / 2 | |
@@ -171,6 +172,7 @@ Endpoints:
 - [`GET /api/v1/items/{shortId}`](#get-apiv1itemsshortid): one request's thread
 - [`POST /api/v1/items/{shortId}`](#post-apiv1itemsshortid): reply on a request
 - [`POST /api/v1/items/{shortId}/close`](#post-apiv1itemsshortidclose): the customer closes their own request
+- [`POST /api/v1/reactions`](#post-apiv1reactions): a one-tap reaction from an app
 - [`POST /api/v1/uploads`](#post-apiv1uploads), [`GET /api/v1/uploads/{id}`](#get-apiv1uploadsid): attachments
 - [`GET`, `POST /api/v1/roadmap`](#get-apiv1roadmap): public roadmap and following
 - [`GET /api/v1/changelog`](#get-apiv1changelog): published changelog
@@ -305,6 +307,26 @@ Request:
 | `client_ref` | no | Your own id for this submission, 8 to 64 of `A-Z a-z 0-9 _ -`. A second POST from the same customer with the same ref returns the first item with `200` and `"duplicate": true`. The mobile SDKs send one so a queued retry never makes a duplicate. |
 
 `context` can also carry `os` ("iOS 26.1") and `written_at` (ISO time the customer wrote it). Crumb shows "Written offline, sent 3 hours later" when `written_at` is more than 5 minutes before the item was created.
+
+`voice: true` files a voice note: put the audio's upload id in `attachment_ids` (audio files up to 10 MB: m4a, aac, mp3, ogg, webm, wav) and a placeholder `title` such as "Voice note". On Crumb Cloud with AI on, Crumb transcribes the audio into the first message and replaces the placeholder title. Workspaces with health information redaction on never send audio to a model. Error: `400 missing_audio`.
+
+### `POST /api/v1/reactions`
+
+A one-tap reaction from an app: thumbs up or down on a screen or feature. Same auth as `POST /api/v1/items`. It shows in Signals as an in-app reaction, with the customer's account.
+
+```json
+{ "target": "Checkout", "reaction": "down", "comment": "Too many steps", "client_ref": "4b1d…", "context": { "platform": "ios", "app_version": "4.2.1" } }
+```
+
+| Field | Required | Notes |
+| --- | --- | --- |
+| `target` | yes | The screen or feature, 1 to 80 characters. |
+| `reaction` | yes | `up` or `down`. |
+| `comment` | no | Up to 2,000 characters. Read by Crumb AI like other signals; a bare tap is not. |
+| `client_ref` | no | As on items: a resend with the same ref returns `200` and `"duplicate": true`. |
+| `context` | no | As on items. |
+
+Response `201`: `{ "id": "…" }`. Errors: `400 missing_target`, `target_too_long`, `invalid_reaction`, `comment_too_long`, `403 submitter_blocked`, the token errors, `429 rate_limited`.
 
 Response `201`:
 

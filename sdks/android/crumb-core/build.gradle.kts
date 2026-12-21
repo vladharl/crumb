@@ -25,4 +25,5 @@ tasks.test {
     // Live test against a running Crumb: CRUMB_TEST_URL + CRUMB_TEST_TOKEN.
     environment("CRUMB_TEST_URL", System.getenv("CRUMB_TEST_URL") ?: "")
     environment("CRUMB_TEST_TOKEN", System.getenv("CRUMB_TEST_TOKEN") ?: "")
+    environment("CRUMB_TEST_AUDIO", System.getenv("CRUMB_TEST_AUDIO") ?: "")
 }

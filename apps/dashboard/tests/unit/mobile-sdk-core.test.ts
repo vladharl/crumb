@@ -115,4 +115,39 @@ describe("mobile SDK core queue", () => {
   it("waits 5 s doubling, at most 30 min", () => {
     expect([1, 2, 3, 20].map(backoff)).toEqual([5_000, 10_000, 20_000, 30 * 60_000]);
   });
+
+  it("sends a one-tap reaction to /api/v1/reactions", async () => {
+    const { f, calls } = fakeFetch(() => json(201, { id: "sig-1" }));
+    const c = new Crumb({ baseUrl: "https://c.test", storage: memoryStorage(), fetch: f, context: { platform: "ios", appVersion: "4.2.1" } });
+    c.identify({ token: () => "t" });
+    await c.react("  Checkout ", "down", "Too many steps");
+    await c.flush();
+    expect(calls[0]!.url).toBe("https://c.test/api/v1/reactions");
+    expect(bodyOf(calls[0]!)).toMatchObject({ target: "Checkout", reaction: "down", comment: "Too many steps", context: { platform: "ios", app_version: "4.2.1" } });
+    expect(typeof bodyOf(calls[0]!).client_ref).toBe("string");
+    expect(await c.pending()).toBe(0);
+  });
+
+  it("uploads a voice note once, then files it, even when the second step fails first", async () => {
+    let filed = 0;
+    const { f, calls } = fakeFetch(c => {
+      if (c.url.endsWith("/api/v1/uploads")) return json(201, { id: "11111111-2222-4333-8444-555555555555" });
+      filed++;
+      return filed === 1 ? json(502, {}) : json(201, { short_id: "FB-9" });
+    });
+    const c = new Crumb({
+      baseUrl: "https://c.test", storage: memoryStorage(), fetch: f,
+      readFile: async (_uri, mime) => new Blob([new Uint8Array([1, 2, 3])], { type: mime }),
+    });
+    c.identify({ token: () => "t" });
+    await c.submitVoice({ fileUri: "file:///tmp/v.m4a" });
+    await c.flush();
+    await c.flush({ force: true });
+    expect(calls.map(x => x.url.replace("https://c.test", ""))).toEqual(["/api/v1/uploads", "/api/v1/items", "/api/v1/items"]);
+    const form = calls[0]!.init.body as FormData;
+    expect((form.get("file") as File).type).toBe("audio/mp4");
+    expect((form.get("file") as File).name).toBe("voice-note.m4a");
+    expect(bodyOf(calls[2]!)).toMatchObject({ voice: true, title: "Voice note", attachment_ids: ["11111111-2222-4333-8444-555555555555"] });
+    expect(await c.pending()).toBe(0);
+  });
 });

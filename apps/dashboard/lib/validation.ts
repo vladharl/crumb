@@ -117,6 +117,26 @@ export const createItemSchema = z
     // The client's own id for this submission. An offline queue resends until
     // it hears back, so a second POST with the same ref returns the first item.
     client_ref: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/, "invalid_client_ref").optional(),
+    // A voice note: the audio is in attachment_ids. Transcribed when Crumb
+    // can (lib/voice.ts); the title is a placeholder until then.
+    voice: z.boolean().optional(),
+  })
+  .strip()
+  .refine(v => !v.voice || (v.attachment_ids?.length ?? 0) > 0, { message: "missing_audio" });
+
+// One-tap reactions from the mobile SDKs (POST /api/v1/reactions): a thumbs
+// up or down on a screen or feature, with an optional few words.
+export const reactionSchema = z
+  .object({
+    workspace_slug: optSlug,
+    account_user_email: optEmail,
+    account_user_name: optName,
+    account_name: optName,
+    target: z.string().trim().min(1, "missing_target").max(80, "target_too_long"),
+    reaction: z.enum(["up", "down"], { message: "invalid_reaction" }),
+    comment: z.string().trim().max(2_000, "comment_too_long").optional(),
+    client_ref: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/, "invalid_client_ref").optional(),
+    context: submissionContextSchema,
   })
   .strip();
 

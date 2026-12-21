@@ -64,6 +64,17 @@ function humanBytes(b: number): string {
 }
 
 function AttachmentPill({ a }: { a: ThreadAttachment }) {
+  // A voice note plays in place; the pill below still downloads it.
+  if (a.contentType.toLowerCase().startsWith("audio/")) {
+    return (
+      <div className="col gap-1" style={{ width: "100%", maxWidth: 360 }}>
+        <audio controls preload="metadata" src={`/api/v1/uploads/${a.id}`} style={{ width: "100%", height: 36 }}>
+          <a href={`/api/v1/uploads/${a.id}`}>{a.filename}</a>
+        </audio>
+        <span className="text-2xs muted">Voice note · {humanBytes(a.sizeBytes)}</span>
+      </div>
+    );
+  }
   return (
     <a
       href={`/api/v1/uploads/${a.id}`}
