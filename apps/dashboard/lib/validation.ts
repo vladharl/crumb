@@ -78,6 +78,10 @@ export const submissionContextSchema = z
     channel: z.enum(["beta", "production"]).optional().catch(undefined),
     platform: z.enum(["ios", "android", "web"]).optional().catch(undefined),
     device: ctxText(80),
+    // The mobile SDKs: OS name and version ("iOS 26.1"), and when the customer
+    // wrote it. A queued report sent later keeps its written time.
+    os: ctxText(40),
+    written_at: z.string().datetime({ offset: true }).optional().catch(undefined),
     errors: z.array(z.object({
       t: ctxText(40),
       kind: z.enum(["error", "console", "network"]).catch("error"),
@@ -110,6 +114,9 @@ export const createItemSchema = z
     // Files from the compose form, linked to the first message. Upload ids are
     // uuids; checked here so a bad one fails before the item exists, not after.
     attachment_ids: z.array(z.string().uuid("invalid_attachment_id")).max(50).optional(),
+    // The client's own id for this submission. An offline queue resends until
+    // it hears back, so a second POST with the same ref returns the first item.
+    client_ref: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/, "invalid_client_ref").optional(),
   })
   .strip();
 

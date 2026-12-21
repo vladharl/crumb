@@ -58,6 +58,60 @@ crumb.shutdown();
 
 // which build they're on (or data-app-version="4.2.1" on the tag)
 crumb.setContext({ app_version: "4.2.1" });`,
+    // The native SDKs (sdks/ in the repo; zips built by sdks/pack.mjs).
+    mobile: [
+      {
+        id: "ios",
+        label: "iOS",
+        file: "/sdk/crumb-ios.zip",
+        code: `import Crumb
+
+// once, at launch
+let crumb = Crumb.start(baseURL: "${origin}")
+
+// after sign-in: your server signs the same token as the web widget
+await crumb.identify(.token { try await api.crumbToken() })
+
+// saved first, sent when there is a network, never twice
+await crumb.submit(.bug, title: "Checkout spins forever", body: "After I tap Pay")
+
+// their requests and whose turn it is
+let mine = try await crumb.myRequests()`,
+      },
+      {
+        id: "android",
+        label: "Android",
+        file: "/sdk/crumb-android.zip",
+        code: `// Application.onCreate
+val crumb = CrumbAndroid.start(this, "${origin}")
+
+// after sign-in: your server signs the same token as the web widget
+crumb.identify(Identity.Token { api.crumbToken() })
+
+// saved first, sent when there is a network, never twice
+crumb.submit(FeedbackType.BUG, "Order screen freezes", "After the tablet reconnects")`,
+      },
+      {
+        id: "react-native",
+        label: "React Native",
+        file: "/sdk/crumb-react-native.zip",
+        code: `import AsyncStorage from "@react-native-async-storage/async-storage";
+import NetInfo from "@react-native-community/netinfo";
+import { startCrumb } from "./crumb-react-native/src";
+
+export const crumb = startCrumb({
+  baseUrl: "${origin}",
+  storage: AsyncStorage,
+  netInfo: NetInfo,
+  appVersion: "4.2.1",
+});
+
+// after sign-in: your server signs the same token as the web widget
+crumb.identify({ token: () => api.crumbToken() });
+
+await crumb.submit({ type: "idea", title: "Let me reorder my last basket" });`,
+      },
+    ],
     intercom: `// hide Intercom's launcher and add a "Give feedback" link that opens crumb
 Intercom("update", { hide_default_launcher: true });
 document.querySelector("#your-feedback-link")

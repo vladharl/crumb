@@ -168,6 +168,10 @@ export type ThreadData = {
       device: string | null;
       userAgent: string | null;
       referrerHost: string | null;
+      // Mobile SDK reports queued offline: "Written offline, sent 3 hours later".
+      sentLater: string | null;
+      // Sent by a mobile SDK (it sends the OS): "the iOS app" in place of "the widget".
+      app: string | null;
       // Bug reports: the page's last errors before the customer wrote in.
       errors: Array<{ t: string; kind: "error" | "console" | "network"; msg: string }>;
     } | null;
@@ -715,10 +719,10 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
                 <span className="text-sm">{submitter.name}</span>
                 {item.source && (item.sourceUrl ? (
                   <a href={item.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-xs muted">
-                    via {sourceLabel(item.source)}
+                    via {item.context?.app ?? sourceLabel(item.source)}
                   </a>
                 ) : (
-                  <span className="text-xs muted">via {sourceLabel(item.source)}</span>
+                  <span className="text-xs muted">via {item.context?.app ?? sourceLabel(item.source)}</span>
                 ))}
               </div>
               {item.context && (
@@ -739,6 +743,9 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
                     )}
                     {item.context.referrerHost && (
                       <span className="text-xs muted truncate">Came from {item.context.referrerHost}</span>
+                    )}
+                    {item.context.sentLater && (
+                      <span className="text-xs muted">{item.context.sentLater}</span>
                     )}
                     {item.context.errors.length > 0 && (
                       <details className="text-xs" style={{ marginTop: 4 }}>
