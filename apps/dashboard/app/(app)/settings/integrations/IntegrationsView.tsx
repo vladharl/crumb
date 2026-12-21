@@ -337,6 +337,7 @@ export async function IntegrationsView({
       { name: "Widget", href: "/settings/install", state: "link" },
       { name: "Mobile SDKs", href: "/settings/install#mobile-sdks", state: "link" },
       { name: "Ideas portal", href: "/settings/portal", state: "link" },
+      ...(cloud ? [{ name: "Crumb Line", href: "/settings/line", state: "link" as const }] : []),
     ] },
     { id: "capture", title: "Chat, support and email", tint: "blue", apps: [
       { name: "Slack", href: "#slack", state: state(slackInstalled, "slack") },
