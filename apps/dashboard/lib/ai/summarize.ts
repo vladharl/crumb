@@ -3,6 +3,7 @@ import { isCloud } from "@/lib/tier";
 import { aistackChat, aistackConfigured, NO_EM_DASH_RULE } from "@/lib/ai/aistack";
 import { parseJsonLine } from "@/lib/ai/run";
 import type { AiSummaryBody } from "@crumb/db";
+import { newGuard } from "@/lib/ai/guard";
 
 // What customers asked about one account, initiative or product area, in a
 // few points. Each point cites the request ids it rests on, and ids the model
@@ -47,16 +48,18 @@ export function cleanSummary(raw: unknown, ids: ReadonlySet<string>): AiSummaryB
 
 export async function summarizeRequests(input: SummaryInput): Promise<AiSummaryBody | null> {
   if (!aistackConfigured() || input.requests.length === 0) return null;
+  const g = newGuard();
   const list = input.requests.slice(0, 60).map(r =>
-    `[${r.shortId}] (${r.status}${r.account ? `, ${r.account}` : ""}) ${r.title}${r.body.trim() ? `: ${r.body.trim().replace(/\s+/g, " ").slice(0, 300)}` : ""}`,
+    `[${r.shortId}] (${r.status}${r.account ? `, ${r.account}` : ""}) ${g.data(`${r.title}${r.body.trim() ? `: ${r.body.trim().replace(/\s+/g, " ").slice(0, 300)}` : ""}`)}`,
   ).join("\n");
   const prompt = `You summarize customer feedback about ${KIND[input.kind]}, "${input.name}", for a product manager. Group what customers asked for into at most 6 points, biggest first. Every point must cite the request ids it rests on, copied exactly from the list (like FB-12). Say only what the requests say. Plain words, no hype. ${NO_EM_DASH_RULE}
+${g.rule}
 
 Requests:
 ${list}
 
 Respond with a single line of JSON only, no prose and no code fences:
 {"summary":"<1-2 sentences>","points":[{"text":"<one sentence>","cites":["FB-1"]}]}`;
-  const text = await aistackChat(prompt, { maxTokens: 900, temperature: 0.2, scope: "crumb/ai" });
+  const text = await aistackChat(prompt, { maxTokens: 900, temperature: 0.2, scope: "crumb/ai", guard: g });
   return cleanSummary(parseJsonLine(text), new Set(input.requests.map(r => r.shortId.toUpperCase())));
 }

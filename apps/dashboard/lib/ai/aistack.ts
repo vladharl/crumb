@@ -1,6 +1,7 @@
 import "server-only";
 import { log } from "@/lib/log";
 import { aiScope } from "@/lib/ai/scope";
+import { cleanOutput, type Guard } from "@/lib/ai/guard";
 
 // Shared client for the aistack OpenAI-compatible chat endpoint. Both
 // lib/ai/cluster.ts and lib/ai/ticket.ts (the cloud-edition wrappers) call
@@ -100,7 +101,13 @@ export function chatEndpoints(): AiEndpoint[] {
 // ponytail: in-process queue, so requests waiting at a restart are lost (each
 // caller already treats null as "no suggestion", and embeddings are refilled by
 // the digest backfill). Move to a DB-backed job table if lost triage matters.
+// Two lines: live work (a customer chatting, a teammate clicking) and
+// background work (the reviewer's heartbeat, lib/agent). A freed slot always
+// goes to live work first, and background work starts only when no live
+// request waits, so the heartbeat never slows a chat by more than the one
+// call already running.
 const waiters: Array<() => void> = [];
+const bgWaiters: Array<() => void> = [];
 let active = 0;
 
 function concurrency(): number {
@@ -108,23 +115,24 @@ function concurrency(): number {
   return Number.isFinite(n) && n >= 1 ? Math.floor(n) : 1;
 }
 
-async function acquire(): Promise<void> {
-  if (active < concurrency()) {
+async function acquire(background = false): Promise<void> {
+  if (active < concurrency() && (!background || waiters.length === 0)) {
     active++;
     return;
   }
-  await new Promise<void>((resolve) => waiters.push(resolve));
+  await new Promise<void>((resolve) => (background ? bgWaiters : waiters).push(resolve));
 }
 
 function release(): void {
-  const next = waiters.shift();
+  const next = waiters.shift() ?? bgWaiters.shift();
   if (next) next(); // hand the slot straight on; `active` stays the same
   else active--;
 }
 
-// Test hook: queue depth and running requests.
-export function aiQueueStats(): { active: number; waiting: number } {
-  return { active, waiting: waiters.length };
+// Queue depth and running requests. `waiting` counts live work only; the
+// reviewer stops its run when live work waits.
+export function aiQueueStats(): { active: number; waiting: number; background: number } {
+  return { active, waiting: waiters.length, background: bgWaiters.length };
 }
 
 // ---- Retry -----------------------------------------------------------------
@@ -159,7 +167,7 @@ export async function aiPost<T>(
 ): Promise<{ data: T; endpoint: AiEndpoint } | null> {
   if (endpoints.length === 0) return null;
   let live = endpoints.slice();
-  await acquire();
+  await acquire(!!aiScope()?.background);
   // The deadline starts at the front of the line: waiting in the queue never
   // expires a request, only failing to get an answer once it is its turn.
   const until = Date.now() + deadlineMs();
@@ -205,9 +213,14 @@ export async function aiPost<T>(
 // Single-turn chat completion. Returns the assistant message content, or null
 // when no endpoint is configured or every endpoint failed until the deadline.
 // Callers treat null as "no suggestion" and never throw (AI is best-effort).
+//
+// `guard` is required (lib/ai/guard.ts): the one the prompt wrapped its
+// outside text with, so the answer is cleaned against it. "self" is only for
+// Crumb Line, whose turn loop runs its own, stricter checks (lib/line/turn.ts);
+// tests/unit/ai-guard.test.ts fails if anything else uses it.
 export async function aistackChat(
   prompt: string,
-  opts: { maxTokens: number; temperature: number; scope: string; endpoints?: AiEndpoint[] },
+  opts: { maxTokens: number; temperature: number; scope: string; endpoints?: AiEndpoint[]; guard: Guard | "self" },
 ): Promise<string | null> {
   const res = await aiPost<{ choices?: Array<{ message?: { content?: string } }> }>(
     "/chat/completions",
@@ -232,6 +245,13 @@ export async function aistackChat(
   // message.content is the final answer. Strip an inline <think> block too,
   // for servers that leave it in content.
   const raw = (res.data.choices?.[0]?.message?.content ?? "").replace(/<think>[\s\S]*?<\/think>/g, "");
-  const text = noEmDash(raw.trim()).trim();
+  let text = noEmDash(raw.trim()).trim();
+  if (text && opts.guard !== "self") {
+    const c = cleanOutput(text, opts.guard, [prompt]);
+    if (c.problems.length || opts.guard.tricks.size) {
+      log.warn("ai guard", { scope: opts.scope, problems: c.problems, tricks: [...opts.guard.tricks] });
+    }
+    text = c.text;
+  }
   return text || null;
 }
