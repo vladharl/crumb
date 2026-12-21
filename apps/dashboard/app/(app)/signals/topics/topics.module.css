@@ -45,3 +45,14 @@
   .sub { padding-left: 28px; }
   .splits, .grid { grid-template-columns: minmax(0, 1fr); }
 }
+.reviews { display: flex; flex-direction: column; }
+.review { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-bottom: 1px solid var(--hair); font-size: var(--fs-sm); }
+.review:last-child { border-bottom: 0; }
+.kpi { display: flex; flex-direction: column; gap: 4px; }
+.table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+.table th, .table td { text-align: left; padding: 9px 16px; border-bottom: 1px solid var(--hair); font-weight: 400; }
+.table thead th { font-size: var(--fs-xs); color: var(--mute); font-weight: 600; }
+.table tbody tr:last-child th, .table tbody tr:last-child td { border-bottom: 0; }
+.table .num { text-align: right; }
+.tableWrap { overflow-x: auto; }
+.current { background: var(--accent-soft); }

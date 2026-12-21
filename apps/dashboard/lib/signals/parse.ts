@@ -66,30 +66,37 @@ export function recordFromObject(o: Record<string, unknown>): (SignalRecord & { 
   return { ...r, externalId, body, occurredAt, meta } as SignalRecord & { account?: string };
 }
 
-export function parseSignalUpload(text: string): ParsedSignals {
+/** A CSV, a JSON array or NDJSON, as plain objects keyed by column name. */
+export function parseObjects(text: string): { objects: Array<Record<string, unknown>> } | { error: string } {
   const t = text.replace(/^\uFEFF/, "").trim();
-  if (!t) return { records: [], skipped: 0, error: "Nothing to upload." };
-  let objects: Array<Record<string, unknown>>;
+  if (!t) return { error: "Nothing to upload." };
   if (t.startsWith("[")) {
     try {
       const v = JSON.parse(t);
-      if (!Array.isArray(v)) return { records: [], skipped: 0, error: "Expected a JSON array of objects." };
-      objects = v;
-    } catch { return { records: [], skipped: 0, error: "That JSON doesn't parse." }; }
-  } else if (t.startsWith("{")) {
-    objects = [];
+      if (!Array.isArray(v)) return { error: "Expected a JSON array of objects." };
+      return { objects: v };
+    } catch { return { error: "That JSON doesn't parse." }; }
+  }
+  if (t.startsWith("{")) {
+    const objects: Array<Record<string, unknown>> = [];
     const lines = t.split(/\r?\n/);
     for (let i = 0; i < lines.length; i++) {
       const l = lines[i]!.trim();
       if (!l) continue;
-      try { objects.push(JSON.parse(l)); } catch { return { records: [], skipped: 0, error: `Line ${i + 1} isn't valid JSON.` }; }
+      try { objects.push(JSON.parse(l)); } catch { return { error: `Line ${i + 1} isn't valid JSON.` }; }
     }
-  } else {
-    const rows = parseCsv(t);
-    if (rows.length < 2) return { records: [], skipped: 0, error: "A CSV needs a header row and at least one data row." };
-    const head = rows[0]!.map(h => h.trim());
-    objects = rows.slice(1).map(row => Object.fromEntries(head.map((h, c) => [h, row[c] ?? ""])));
+    return { objects };
   }
+  const rows = parseCsv(t);
+  if (rows.length < 2) return { error: "A CSV needs a header row and at least one data row." };
+  const head = rows[0]!.map(h => h.trim());
+  return { objects: rows.slice(1).map(row => Object.fromEntries(head.map((h, c) => [h, row[c] ?? ""]))) };
+}
+
+export function parseSignalUpload(text: string): ParsedSignals {
+  const parsed = parseObjects(text);
+  if ("error" in parsed) return { records: [], skipped: 0, error: parsed.error };
+  const { objects } = parsed;
   if (objects.length > MAX_UPLOAD) return { records: [], skipped: 0, error: `Too many records (max ${MAX_UPLOAD.toLocaleString("en-US")} per upload).` };
   const records: ParsedSignals["records"] = [];
   let skipped = 0;

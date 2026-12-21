@@ -43,6 +43,7 @@ export default async function Topics({ searchParams }: { searchParams?: Record<s
     <div className={sig.page}>
       <PageHead title="Topics" crumb={<Link href={`/signals${query}`}>Signals</Link>}
         actions={<>
+          <Link className="btn sm ghost" href="/signals/topics/accuracy">Accuracy</Link>
           <Link className="btn sm ghost" href="/signals/topics/history">Changes</Link>
           {canEdit && <AddTopic parents={parents} />}
         </>} />
