@@ -95,7 +95,7 @@ export function ScoringPanel({ initial, canEdit, fieldLabels, preview, arrHidden
             </>
           )}
           {preset === "rice" && (
-            <p className="mono text-xs" style={{ margin: 0, padding: "8px 10px", borderRadius: 10, background: "var(--cream-2, #F2F1EC)" }}>{RICE_FORMULA}</p>
+            <p className="mono text-xs" style={{ margin: 0, padding: "8px 10px", borderRadius: 10, background: "var(--cream-2, #F1F0E8)" }}>{RICE_FORMULA}</p>
           )}
           {preset !== "revenue" && compiled && !compiled.ok && (
             <span className="text-xs" style={{ color: "var(--err-text)" }}>{compiled.error}</span>

@@ -668,15 +668,15 @@ export async function sendIntegrationDisconnected(m: IntegrationDisconnected): P
   const ws = escHtml(m.workspaceName);
   const action = m.reconnectUrl
     ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin-bottom:24px">
-              <tr><td style="border-radius:8px;background:#1C1B22">
-                <a href="${escHtml(m.reconnectUrl)}" style="display:inline-block;padding:11px 22px;font-size:14px;font-weight:500;color:#FAFAF7;text-decoration:none;border-radius:8px">Reconnect ${escHtml(m.provider)}</a>
+              <tr><td style="border-radius:8px;background:#18231D">
+                <a href="${escHtml(m.reconnectUrl)}" style="display:inline-block;padding:11px 22px;font-size:14px;font-weight:500;color:#FAF9F4;text-decoration:none;border-radius:8px">Reconnect ${escHtml(m.provider)}</a>
               </td></tr>
             </table>`
-    : `<p style="margin:0 0 24px;font-size:14px;color:#3A3946">${escHtml(howTo)}</p>`;
+    : `<p style="margin:0 0 24px;font-size:14px;color:#37443D">${escHtml(howTo)}</p>`;
   const html = `<!doctype html>
 <html lang="en">
-  <body style="margin:0;background:#FAFAF7;font-family:-apple-system,BlinkMacSystemFont,Inter,Segoe UI,Roboto,sans-serif;color:#1C1B22;line-height:1.55">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FAFAF7">
+  <body style="margin:0;background:#FAF9F4;font-family:-apple-system,BlinkMacSystemFont,Inter,Segoe UI,Roboto,sans-serif;color:#18231D;line-height:1.55">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FAF9F4">
       <tr><td align="center" style="padding:48px 16px">
         <table role="presentation" width="480" cellpadding="0" cellspacing="0" style="max-width:480px;width:100%">
           <tr><td style="padding:0 8px 24px">
@@ -685,10 +685,10 @@ export async function sendIntegrationDisconnected(m: IntegrationDisconnected): P
           </td></tr>
           <tr><td style="padding:0 8px">
             <h1 style="margin:0 0 12px;font-size:20px;font-weight:600;letter-spacing:-0.01em">${escHtml(m.provider)} was disconnected</h1>
-            <p style="margin:0 0 16px;font-size:14px;color:#3A3946">${escHtml(lead)}</p>
+            <p style="margin:0 0 16px;font-size:14px;color:#37443D">${escHtml(lead)}</p>
             ${action}
           </td></tr>
-          <tr><td style="padding:32px 8px 0;border-top:1px solid rgba(28,27,34,0.08)">
+          <tr><td style="padding:32px 8px 0;border-top:1px solid rgba(24,35,29,0.08)">
             <p style="margin:24px 0 0;font-size:11px;color:#85848F">You're receiving this as an admin of ${ws} on Crumb.</p>
           </td></tr>
         </table>

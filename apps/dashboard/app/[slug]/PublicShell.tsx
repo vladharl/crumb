@@ -9,6 +9,7 @@ import { readPortal } from "@/lib/portal/config";
 import type { Locale } from "@/lib/i18n/locales";
 import { publicDay, publicStrings } from "@/lib/i18n/public";
 import { LanguagePick } from "./LanguagePick";
+import { brandDot } from "@/lib/brand-dot";
 
 // The public roadmap and changelog (/<slug>/roadmap, /<slug>/changelog): the
 // vendor's pages for anyone with the link, no session and no dashboard chrome.
@@ -35,7 +36,6 @@ export function publicMetadata(ws: Pick<PublicWs, "slug" | "name">, page: PageKe
 }
 
 const HEX = /^#[0-9a-f]{6}$/i;
-const ACTIVE = { background: "var(--text)", color: "var(--cream)" };
 
 export function PublicShell({ ws, locale, page, title, lede, width, children, actions, privateLink }: {
   ws: Pick<PublicWs, "slug" | "name" | "accent" | "planId" | "subscriptionStatus" | "portal">;
@@ -54,7 +54,7 @@ export function PublicShell({ ws, locale, page, title, lede, width, children, ac
   // Ideas shows first when the portal is on: it's where visitors act.
   const pages: PageKey[] = readPortal(ws.portal).enabled ? ["ideas", "roadmap", "changelog"] : ["roadmap", "changelog"];
   const base = publicContext(ws.slug).base;
-  const accent = HEX.test(ws.accent) ? ws.accent : null;
+  const accent = HEX.test(ws.accent) ? brandDot(ws.accent) : null;
   const t = publicStrings(locale);
   return (
     <main lang={locale} style={{ minHeight: "100dvh", padding: "40px 16px 64px" }}>
@@ -67,7 +67,7 @@ export function PublicShell({ ws, locale, page, title, lede, width, children, ac
             </span>
             {!privateLink && <nav aria-label={t.navLabel(ws.name)} className="seg">
               {pages.map(p => (
-                <Link key={p} href={`${base}/${p}`} aria-current={p === page ? "page" : undefined} style={p === page ? ACTIVE : undefined}>
+                <Link key={p} href={`${base}/${p}`} aria-current={p === page ? "page" : undefined}>
                   {t.nav[p]}
                 </Link>
               ))}

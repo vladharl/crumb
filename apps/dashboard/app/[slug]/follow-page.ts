@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { Locale } from "@/lib/i18n/locales";
 import { publicStrings } from "@/lib/i18n/public";
+import { brandDot } from "@/lib/brand-dot";
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -8,8 +9,8 @@ const HEX = /^#[0-9a-f]{6}$/i;
 // Crumb's paper tokens (app/globals.css), inlined: a route handler's page has
 // no app shell. Same card as the customer unsubscribe page (api/v1/unsubscribe).
 const CSS =
-  `:root{--bg:#FAFAF7;--surface:#FFFFFF;--text:#1C1B22;--text-2:#3A3946;--mute:rgba(28,27,34,.70);` +
-  `--hair:rgba(28,27,34,.09);--focus-ring:#1E44D8;--accent-soft:#E7EEFF}` +
+  `:root{--bg:#FAF9F4;--surface:#FFFFFF;--text:#18231D;--text-2:#37443D;--mute:rgba(24,35,29,.70);` +
+  `--hair:rgba(24,35,29,.09);--focus-ring:#1D5540;--accent-soft:#E6EEDB}` +
   `*{box-sizing:border-box}body{margin:0;min-height:100dvh;display:grid;place-items:center;padding:16px;` +
   `background:var(--bg);color:var(--text);font:13px/1.5 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}` +
   `main{width:380px;max-width:100%;background:var(--surface);border:1px solid var(--hair);border-radius:16px;padding:28px}` +
@@ -31,7 +32,7 @@ export function followPage(o: {
   button?: string;
   link?: { href: string; label: string };
 }, status = 200): NextResponse {
-  const dot = o.ws && HEX.test(o.ws.accent) ? `<span aria-hidden=true style="color:${o.ws.accent}">&#9679;</span> ` : "";
+  const dot = o.ws && HEX.test(o.ws.accent) ? `<span aria-hidden=true style="color:${brandDot(o.ws.accent)}">&#9679;</span> ` : "";
   const body = `<!doctype html><html lang=${o.locale ?? "en"}><head><meta charset=utf-8>` +
     `<meta name=viewport content="width=device-width,initial-scale=1">` +
     // The URL is a capability: keep it out of search results and Referer headers.

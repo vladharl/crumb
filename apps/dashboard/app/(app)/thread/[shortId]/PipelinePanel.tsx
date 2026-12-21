@@ -11,9 +11,9 @@ import { linkOpportunity, unlinkOpportunity } from "./pipeline-actions";
 
 const KIND_LABEL = { open: "Open", won: "Won", lost: "Lost" } as const;
 const KIND_TONE = {
-  open: { bg: "var(--tint-blue, #E7EEFF)", fg: "var(--accent-deep, #1E44D8)" },
+  open: { bg: "var(--tint-blue, #E6EEDB)", fg: "var(--accent-deep, #1D5540)" },
   won: { bg: "var(--green-soft, #E5F5EC)", fg: "var(--green-deep, #245C3D)" },
-  lost: { bg: "var(--cream-2, #F2F1EC)", fg: "var(--mute, #6b6a75)" },
+  lost: { bg: "var(--cream-2, #F1F0E8)", fg: "var(--mute, #6b6a75)" },
 } as const;
 
 const shortDate = (iso: string) =>
@@ -51,7 +51,7 @@ export function PipelinePanel({ itemShortId, data, canManage, nowMs }: {
       <div className="card-body col gap-3">
         <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 6 }}>
           {totals.map(([label, cents]) => (
-            <div key={label} className="col" style={{ gap: 2, padding: "7px 9px", borderRadius: 10, background: "var(--cream-2, #F2F1EC)" }}>
+            <div key={label} className="col" style={{ gap: 2, padding: "7px 9px", borderRadius: 10, background: "var(--cream-2, #F1F0E8)" }}>
               <span className="text-2xs muted">{label}</span>
               <span className="mono text-sm" style={{ fontWeight: 500 }}>{formatArr(cents, "", "$0")}</span>
             </div>
@@ -90,7 +90,7 @@ export function PipelinePanel({ itemShortId, data, canManage, nowMs }: {
             <span className="eyebrow">Renewing</span>
             <div className="row gap-2" style={{ flexWrap: "wrap" }}>
               {([["30 days", renew.d30ArrCents], ["90 days", renew.d90ArrCents], ["180 days", renew.d180ArrCents]] as const).map(([w, c]) => (
-                <span key={w} className="text-xs" style={{ padding: "3px 8px", borderRadius: 999, background: c > 0 ? "var(--amber-soft, #FFF6D6)" : "var(--cream-2, #F2F1EC)", color: c > 0 ? "var(--amber-deep, #6E5410)" : "var(--mute)" }}>
+                <span key={w} className="text-xs" style={{ padding: "3px 8px", borderRadius: 999, background: c > 0 ? "var(--amber-soft, #FFF6D6)" : "var(--cream-2, #F1F0E8)", color: c > 0 ? "var(--amber-deep, #6E5410)" : "var(--mute)" }}>
                   <span className="mono" style={{ fontWeight: 500 }}>{formatArr(c, "", "$0")}</span> in {w}
                 </span>
               ))}

@@ -89,7 +89,7 @@ export async function seedDemo(slug: string): Promise<string> {
 
   type Ini = { key: string; name: string; description: string; status: string; col: string | null; color: string; owner: string; isPublic: boolean };
   const iniSeeds: Ini[] = [
-    { key: "undo",     name: "Mail: undo send for up to 2 minutes", status: "in_progress", col: "now",   color: "#2F5BFF", owner: "PR", isPublic: true,
+    { key: "undo",     name: "Mail: undo send for up to 2 minutes", status: "in_progress", col: "now",   color: "#CF470D", owner: "PR", isPublic: true,
       description: "Let senders pick an undo window of 5 seconds to 2 minutes in Googol Mail, on web and mobile. Asked for by legal, health and media teams who send to outside clients." },
     { key: "pageless", name: "Docs: print layout export for pageless docs", status: "in_progress", col: "now", color: "#3F9A68", owner: "HS", isPublic: true,
       description: "Keep writing pageless in Googol Docs, then export a paged PDF with headers, footers and page numbers. Blocks contract and report workflows today." },
@@ -99,9 +99,9 @@ export async function seedDemo(slug: string): Promise<string> {
       description: "Warn Googol Drive admins before a shared drive fills up, with a weekly report of the largest folders." },
     { key: "ev",       name: "Maps: live EV charger availability on routes", status: "open", col: "later", color: "#7A5AF8", owner: "TO", isPublic: true,
       description: "Show which chargers are free right now along a Googol Maps route, for fleet and delivery teams with electric vans." },
-    { key: "focus",    name: "Calendar: focus time that declines Meet invites", status: "open", col: "later", color: "#2F5BFF", owner: "KM", isPublic: true,
+    { key: "focus",    name: "Calendar: focus time that declines Meet invites", status: "open", col: "later", color: "#1D5540", owner: "KM", isPublic: true,
       description: "Mark blocks in Googol Calendar as focus time and decline meeting invites in them automatically, with an override for named people." },
-    { key: "audit",    name: "Admin console: 3-year audit log retention", status: "open", col: "next", color: "#1C1B22", owner: "PR", isPublic: false,
+    { key: "audit",    name: "Admin console: 3-year audit log retention", status: "open", col: "next", color: "#D9A520", owner: "PR", isPublic: false,
       description: "Internal: keep audit logs for 3 years for regulated customers. Needed for two health and legal renewals." },
     { key: "xlookup",  name: "Sheets: XLOOKUP across files", status: "shipped", col: null, color: "#3F9A68", owner: "HS", isPublic: true,
       description: "Look up values in another Googol Sheets file with XLOOKUP, with access checked the same way as IMPORTRANGE." },

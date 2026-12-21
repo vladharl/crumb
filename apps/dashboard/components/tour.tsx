@@ -79,7 +79,7 @@ const STEPS: TourStep[] = [
     target: "settings",
     icon: "settings",
     title: "Close your first loop",
-    body: "Install the widget, connect Slack or your CRM, and invite teammates from here. When something ships, mark it Shipped: Crumb tells the customer, and that closes the loop. Follow the trail.",
+    body: "Install the widget, connect Slack or your CRM, and invite teammates from here. When something ships, mark it Shipped: Crumb tells the customer, and that closes the loop.",
   },
 ];
 

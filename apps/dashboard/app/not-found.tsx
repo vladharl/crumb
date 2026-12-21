@@ -20,7 +20,6 @@ export default function NotFound() {
             <BrandMark width={36} height={36} />
             <div className="col">
               <BrandName height={19} />
-              <span className="text-xs muted">Follow the trail.</span>
             </div>
           </div>
 

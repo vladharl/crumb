@@ -10,16 +10,16 @@ import clipDurations from "./clips.json";
 export const FPS = 30;
 
 export const BRAND = {
-  cream: "#FBF7F0",
-  creamSoft: "#FDFAF4",
-  cream2: "#F4EEE2",
-  ink: "#1A1815",
-  brown: "#4A2E1F", // primary ink
-  ember: "#E27D3A", // "the trail" — accent
-  emberDeep: "#B45F23",
-  green: "#6B8E5A",
-  amber: "#D4A24C",
-  warmGray: "#8A8278",
+  cream: "#FAF9F4",
+  creamSoft: "#FFFFFF",
+  cream2: "#F1F0E8",
+  ink: "#12241C",
+  brown: "#18231D", // primary ink
+  ember: "#CF470D", // "the trail" — accent
+  emberDeep: "#1D5540",
+  green: "#3F9A68",
+  amber: "#D9A520",
+  warmGray: "#5F6862",
 };
 
 export interface Scene {

@@ -10,18 +10,18 @@
   /* Bento pastel (Dec 2026). The old names stay so the long tail of
      components keeps working: "cream" is the ground, "brown" the ink,
      "ember" the accent and the trail. Values changed, roles did not. */
-  --cream:        #FAFAF7;          /* ground */
-  --cream-2:      #F2F1EC;
+  --cream:        #FAF9F4;          /* ground */
+  --cream-2:      #F1F0E8;
   --cream-soft:   #FFFFFF;          /* cards */
-  --oat-deep:     #15141A;
-  --brown:        #1C1B22;          /* primary ink */
-  --brown-2:      #3A3946;
+  --oat-deep:     #12241C;
+  --brown:        #18231D;          /* primary ink */
+  --brown-2:      #37443D;
 
   /* Each hue's -deep step is its text colour; base hues are for fills,
      dots and bars. Every -deep clears 4.5:1 on the ground and its -soft. */
-  --ember:        #2F5BFF;          /* the accent and the trail */
-  --ember-soft:   #E7EEFF;
-  --ember-deep:   #1E44D8;          /* accent text: 7.0:1 on ground */
+  --ember:        #CF470D;          /* the logo tomato: the trail, open work, highlights */
+  --ember-soft:   #E6EEDB;
+  --ember-deep:   #1D5540;          /* accent text (logo green): 8:1 on ground */
 
   /* The logo only (BrandMark, BrandName): never a UI color. */
   --mark-body:    #CF470D;
@@ -33,31 +33,31 @@
   --amber:        #D9A520;          /* set aside */
   --amber-soft:   #FFF6D6;
   --amber-deep:   #6E5410;          /* 6.8:1 on ground */
-  --rust:         #E0603B;          /* won't ship */
-  --rust-soft:    #FDECE2;
-  --rust-deep:    #9A3418;          /* error text: 7.0:1 on ground */
+  --rust:         #C93345;          /* won't ship */
+  --rust-soft:    #FBE5E6;
+  --rust-deep:    #9C1F31;          /* error text: 7.0:1 on ground */
 
   /* Bento tiles: one tint per tile, ink stays --text on all of them. */
-  --tint-blue:    #E7EEFF;
-  --tint-peach:   #FDECE2;
-  --tint-mint:    #E5F5EC;
-  --tint-lilac:   #F3EBFF;
-  --tint-butter:  #FFF6D6;
+  --tint-blue:    #E3EBD6;
+  --tint-peach:   #FCE9DD;
+  --tint-mint:    #E1F0E7;
+  --tint-lilac:   #F2EBDC;
+  --tint-butter:  #FBF1CF;
 
   /* Form / inline error states — derive from rust so the palette stays two-tone */
   --err-text:     var(--rust-deep);
-  --err-bg:       rgba(224, 96, 59, 0.07);
-  --err-border:   rgba(224, 96, 59, 0.28);
+  --err-bg:       rgba(201, 51, 69, 0.07);
+  --err-border:   rgba(201, 51, 69, 0.28);
 
-  --warm-gray:    #85848F;
+  --warm-gray:    #7F8882;
 
   /* Opacities of brown for borders / mute */
-  --brown-06:     rgba(28, 27, 34, 0.05);
-  --brown-10:     rgba(28, 27, 34, 0.09);
-  --brown-15:     rgba(28, 27, 34, 0.14);
-  --brown-30:     rgba(28, 27, 34, 0.30);
-  --brown-50:     rgba(28, 27, 34, 0.50);
-  --brown-65:     rgba(28, 27, 34, 0.65);
+  --brown-06:     rgba(24, 35, 29, 0.05);
+  --brown-10:     rgba(24, 35, 29, 0.09);
+  --brown-15:     rgba(24, 35, 29, 0.14);
+  --brown-30:     rgba(24, 35, 29, 0.30);
+  --brown-50:     rgba(24, 35, 29, 0.50);
+  --brown-65:     rgba(24, 35, 29, 0.65);
 
   /* Semantic mapping */
   --bg:           var(--cream);
@@ -68,13 +68,13 @@
   /* Body-grade muted: toasted brown at 74% clears 4.5:1 on cream (AA), so the
      preview line, ledes and "Showing X of Y" stay readable. --mute-2 (warm
      gray) is decorative/tertiary only — never load-bearing or placeholder text. */
-  --mute:         rgba(28, 27, 34, 0.70);
+  --mute:         rgba(24, 35, 29, 0.70);
   --mute-2:       var(--warm-gray);
   --hair:         var(--brown-10);
   --hair-strong:  var(--brown-15);
   --hover:        var(--brown-06);
 
-  --accent:       var(--ember);
+  --accent:       #1D5540;          /* the logo green: buttons, links, selected rows, bars */
   --accent-soft:  var(--ember-soft);
   --accent-deep:  var(--ember-deep);
   /* The keyboard focus ring (see :focus-visible below): 4.6:1 or more on
@@ -82,7 +82,7 @@
      indicator needs. */
   --focus-ring:   var(--ember-deep);
   /* Modal and sheet backdrop: oat-deep at 45%, never black. */
-  --scrim:        rgba(21, 20, 26, 0.40);
+  --scrim:        rgba(18, 36, 28, 0.40);
   /* Fill behind a white count label (sidebar and tab badges). */
   --alert-fill:   var(--rust-deep);
 
@@ -132,8 +132,8 @@
   --r-xl: 22px;
 
   /* —— Shadows — warm-tinted, very subtle —— */
-  --sh-near: 0 1px 0 rgba(28, 27, 34, 0.04);
-  --sh-soft: 0 8px 24px -12px rgba(28, 27, 34, 0.14), 0 1px 2px rgba(28, 27, 34, 0.04);
+  --sh-near: 0 1px 0 rgba(24, 35, 29, 0.04);
+  --sh-soft: 0 8px 24px -12px rgba(24, 35, 29, 0.14), 0 1px 2px rgba(24, 35, 29, 0.04);
 
   /* —— Easing — natural deceleration, no bounce —— */
   --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);   /* smooth */
@@ -176,16 +176,17 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --cream:        #141418;          /* ground */
-  --cream-2:      #212128;
-  --cream-soft:   #1B1B21;          /* cards */
-  --oat-deep:     #ECEBF0;          /* inverse surface: toasts */
-  --brown:        #ECEBF0;          /* primary ink */
-  --brown-2:      #C3C2CC;
+  --cream:        #111613;          /* ground */
+  --cream-2:      #202723;
+  --cream-soft:   #191F1B;          /* cards */
+  --oat-deep:     #EAEDE6;          /* inverse surface: toasts */
+  --brown:        #EAEDE6;          /* primary ink */
+  --brown-2:      #C0C8C1;
 
-  --ember:        #5B7CFF;
-  --ember-soft:   #1F2642;
-  --ember-deep:   #A3B4FF;          /* accent text: 8.6:1 on cards */
+  --ember:        #F5753D;
+  --ember-soft:   #25352B;
+  --accent:       #6FAE8C;
+  --ember-deep:   #A9CDB4;          /* accent text: 8.6:1 on cards */
 
   --mark-body:    #F5753D;
   --mark-crumb:   #DDE8D0;
@@ -196,42 +197,42 @@
   --amber:        #E0B03A;
   --amber-soft:   #2A2415;
   --amber-deep:   #E8C979;
-  --rust:         #EC7350;
-  --rust-soft:    #2E1C16;
-  --rust-deep:    #F5A68C;
+  --rust:         #EE6C78;
+  --rust-soft:    #33191D;
+  --rust-deep:    #F7A3AB;
 
-  --tint-blue:    #1D2335;
-  --tint-peach:   #2B201C;
-  --tint-mint:    #18261F;
-  --tint-lilac:   #241E31;
-  --tint-butter:  #28241A;
+  --tint-blue:    #212C23;
+  --tint-peach:   #2D211A;
+  --tint-mint:    #18271F;
+  --tint-lilac:   #29251C;
+  --tint-butter:  #2A2618;
 
-  --err-bg:       rgba(236, 115, 80, 0.10);
-  --err-border:   rgba(236, 115, 80, 0.35);
+  --err-bg:       rgba(238, 108, 120, 0.10);
+  --err-border:   rgba(238, 108, 120, 0.35);
 
-  --warm-gray:    #8C8B96;
+  --warm-gray:    #879089;
 
-  --brown-06:     rgba(236, 235, 240, 0.06);
-  --brown-10:     rgba(236, 235, 240, 0.10);
-  --brown-15:     rgba(236, 235, 240, 0.15);
-  --brown-30:     rgba(236, 235, 240, 0.30);
-  --brown-50:     rgba(236, 235, 240, 0.50);
-  --brown-65:     rgba(236, 235, 240, 0.65);
+  --brown-06:     rgba(234, 237, 230, 0.06);
+  --brown-10:     rgba(234, 237, 230, 0.10);
+  --brown-15:     rgba(234, 237, 230, 0.15);
+  --brown-30:     rgba(234, 237, 230, 0.30);
+  --brown-50:     rgba(234, 237, 230, 0.50);
+  --brown-65:     rgba(234, 237, 230, 0.65);
 
-  --mute:         rgba(236, 235, 240, 0.66);
+  --mute:         rgba(234, 237, 230, 0.66);
   --scrim:        rgba(6, 6, 9, 0.60);
   /* A white badge label needs a darker red than the light rust-deep text step. */
-  --alert-fill:   #C24A2B;
+  --alert-fill:   #B83243;
 
   --sh-near: 0 1px 0 rgba(0, 0, 0, 0.30);
-  --sh-soft: 0 10px 28px -12px rgba(0, 0, 0, 0.60), 0 0 0 1px rgba(236, 235, 240, 0.04);
+  --sh-soft: 0 10px 28px -12px rgba(0, 0, 0, 0.60), 0 0 0 1px rgba(234, 237, 230, 0.04);
 }
 /* Paper vignette and fibers are a light-paper effect: off in dark. */
 :root[data-theme="dark"] .app::before,
 :root[data-theme="dark"] .app::after { display: none; }
 /* Code stays darker than the card, not inverted like a toast. */
 :root[data-theme="dark"] .code { background: #0E0E12; border: 1px solid var(--hair); }
-:root[data-theme="dark"] .code .c { color: rgba(236, 235, 240, 0.4); }
+:root[data-theme="dark"] .code .c { color: rgba(234, 237, 230, 0.4); }
 /* Images keep their own colors; soften pure-white screenshots a little. */
 :root[data-theme="dark"] img:not([src$=".svg"]) { filter: brightness(0.92); }
 /* Color changes ride one short fade when the theme flips, never on load. */
@@ -801,8 +802,8 @@ h1, h2, h3, h4 {
   line-height: 1.2;
 }
 @media (hover: hover) { .btn:hover { background: var(--text); color: var(--cream); } }
-.btn.primary { background: var(--text); color: var(--cream); }
-@media (hover: hover) { .btn.primary:hover { background: var(--text-2); } }
+.btn.primary { background: var(--accent-deep); border-color: transparent; color: var(--cream); }
+@media (hover: hover) { .btn.primary:hover { background: color-mix(in oklab, var(--accent-deep) 86%, var(--text)); } }
 
 .btn.ghost { border-color: transparent; padding: 8px 8px; color: var(--mute); }
 @media (hover: hover) { .btn.ghost:hover { background: var(--hover); color: var(--text); } }
@@ -811,7 +812,7 @@ h1, h2, h3, h4 {
 @media (hover: hover) { .btn.danger:hover { background: var(--err-text); color: var(--cream); filter: brightness(1.12); } }
 
 /* @-mention chip in rendered internal notes */
-.mention { color: var(--accent-deep); font-weight: 500; background: rgba(47, 91, 255, 0.10); border-radius: 4px; padding: 0 3px; }
+.mention { color: var(--accent-deep); font-weight: 500; background: var(--accent-soft); border-radius: 4px; padding: 0 3px; }
 
 /* @-mention autocomplete dropdown (thread composer) */
 .mention-menu {
@@ -958,7 +959,7 @@ h1, h2, h3, h4 {
 .pill.accent {
   background: transparent;
   color: var(--accent-deep);
-  border-color: rgba(47, 91, 255, 0.30);
+  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
 }
 .pill.green {
   background: transparent;
@@ -973,7 +974,7 @@ h1, h2, h3, h4 {
 .pill.rust {
   background: transparent;
   color: var(--rust-deep);
-  border-color: rgba(224, 96, 59, 0.32);
+  border-color: rgba(201, 51, 69, 0.32);
 }
 .pill.ghost {
   background: transparent;
@@ -1124,8 +1125,8 @@ select.input { appearance: auto; }  /* keep the native arrow */
 }
 .status-dot.open      { background: transparent; }
 .status-dot.review    { background: var(--text); opacity: 0.4; border-color: transparent; }
-.status-dot.planned   { background: var(--accent); border-color: var(--accent); opacity: 0.55; }
-.status-dot.progress  { background: var(--accent); border-color: var(--accent); }
+.status-dot.planned   { background: var(--ember); border-color: var(--ember); opacity: 0.55; }
+.status-dot.progress  { background: var(--ember); border-color: var(--ember); }
 .status-dot.shipped   { background: var(--green); border-color: var(--green); }
 .status-dot.declined  { background: var(--rust); border-color: var(--rust); }
 .status-dot.deferred  { background: var(--amber); border-color: var(--amber); }
@@ -1199,7 +1200,7 @@ select.input { appearance: auto; }  /* keep the native arrow */
 .seg button[aria-pressed="true"],
 .seg button[aria-checked="true"],
 .seg a[aria-current="page"] {
-  background: var(--text);
+  background: var(--accent-deep);
   color: var(--cream);
 }
 
@@ -1485,8 +1486,8 @@ details > summary::-webkit-details-marker { display: none; }
   background:
     radial-gradient(ellipse 110% 80% at 50% 40%,
       transparent 35%,
-      rgba(28, 27, 34, 0.10) 80%,
-      rgba(28, 27, 34, 0.22) 100%);
+      rgba(24, 35, 29, 0.10) 80%,
+      rgba(24, 35, 29, 0.22) 100%);
   opacity: 0.9;
 }
 .app::after {
@@ -1496,8 +1497,8 @@ details > summary::-webkit-details-marker { display: none; }
   pointer-events: none;
   z-index: 0;
   background-image:
-    repeating-linear-gradient(105deg, rgba(28,27,34,0.06) 0, rgba(28,27,34,0.06) 0.6px, transparent 0.6px, transparent 4px),
-    repeating-linear-gradient(15deg,  rgba(28,27,34,0.05) 0, rgba(28,27,34,0.05) 0.6px, transparent 0.6px, transparent 5px);
+    repeating-linear-gradient(105deg, rgba(24,35,29,0.06) 0, rgba(24,35,29,0.06) 0.6px, transparent 0.6px, transparent 4px),
+    repeating-linear-gradient(15deg,  rgba(24,35,29,0.05) 0, rgba(24,35,29,0.05) 0.6px, transparent 0.6px, transparent 5px);
   opacity: 0.8;
 }
 
@@ -1580,9 +1581,9 @@ details > summary::-webkit-details-marker { display: none; }
     trail-terminus 520ms var(--ease-out-quart) 300ms both;
 }
 @keyframes trail-terminus {
-  0%   { filter: drop-shadow(0 0 0 rgba(47, 91, 255, 0)); }
-  45%  { filter: drop-shadow(0 0 2.4px rgba(47, 91, 255, 0.9)); }
-  100% { filter: drop-shadow(0 0 0 rgba(47, 91, 255, 0)); }
+  0%   { filter: drop-shadow(0 0 0 rgba(207, 71, 13, 0)); }
+  45%  { filter: drop-shadow(0 0 2.4px rgba(207, 71, 13, 0.9)); }
+  100% { filter: drop-shadow(0 0 0 rgba(207, 71, 13, 0)); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1671,9 +1672,9 @@ details > summary::-webkit-details-marker { display: none; }
     trail-terminus-bloom 1200ms var(--ease-out-quart) calc(var(--i, 0) * 130ms + 320ms) both;
 }
 @keyframes trail-terminus-bloom {
-  0%   { box-shadow: 0 0 0 0 rgba(47, 91, 255, 0); }
-  35%  { box-shadow: 0 0 0 4px rgba(47, 91, 255, 0.18), 0 0 9px 2px rgba(47, 91, 255, 0.55); }
-  100% { box-shadow: 0 0 0 0 rgba(47, 91, 255, 0); }
+  0%   { box-shadow: 0 0 0 0 rgba(207, 71, 13, 0); }
+  35%  { box-shadow: 0 0 0 4px rgba(207, 71, 13, 0.18), 0 0 9px 2px rgba(207, 71, 13, 0.55); }
+  100% { box-shadow: 0 0 0 0 rgba(207, 71, 13, 0); }
 }
 
 /* The node's text rises in just behind its crumb. */
@@ -1849,7 +1850,7 @@ details > summary::-webkit-details-marker { display: none; }
    coming up for an account asking. Small tinted tags, so they read as facts
    about the request, not as more ARR. */
 .inbox-pipe, .inbox-renew { padding: 1px 6px; border-radius: 999px; white-space: nowrap; }
-.inbox-pipe { background: var(--tint-blue); color: var(--ember-deep, #1E44D8); }
+.inbox-pipe { background: var(--tint-blue); color: var(--ember-deep, #1D5540); }
 .inbox-renew { background: var(--amber-soft); color: var(--amber-deep); }
 .inbox-due { padding: 1px 6px; border-radius: 999px; white-space: nowrap; font-size: var(--fs-2xs, 10px); background: var(--surface-2); color: var(--mute); align-self: flex-start; }
 .inbox-due.over { background: var(--rust-soft); color: var(--rust-deep); }
@@ -3004,7 +3005,8 @@ button.kpi-tile:focus-visible { outline: 2px solid var(--focus-ring); outline-of
    the direction of travel leads (fast) and the back edge catches up
    (slower), so the pill stretches and settles. Without data-glide the
    per-item fill above still marks the selection. */
-.seg { position: relative; }
+.seg { position: relative; isolation: isolate; }
+.seg > button, .seg > a { transition: color 200ms var(--ease-out-quint); }
 .topnav { position: relative; isolation: isolate; }
 .seg[data-glide]::before,
 .topnav[data-glide]::before {
@@ -3015,33 +3017,23 @@ button.kpi-tile:focus-visible { outline: 2px solid var(--focus-ring); outline-of
   right: calc(var(--glide-r, 0) * 1px);
   z-index: -1;
   pointer-events: none;
-  background: var(--text);
+  background: var(--accent-deep);
   transition: left 280ms var(--ease-out-quint), right 280ms var(--ease-out-quint);
 }
 .topnav[data-glide]::before {
   background: var(--accent-soft);
   border-radius: var(--r-sm);
 }
-/* The .seg pill sits above the labels and inverts what it covers: the
-   paper turns ink and dark text turns light. So every label reads at every
-   frame of a glide, including the ones the pill passes over, with no color
-   swap to time. White over the cream paper gives a near-ink pill. */
-.seg[data-glide]::before {
-  z-index: 1;
-  background: #fff;
-  mix-blend-mode: difference;
-}
 /* Moving right: the right edge leads. Moving left: the left edge leads. */
 .seg[data-glide-dir="right"]::before,
 .topnav[data-glide-dir="right"]::before { transition-duration: 380ms, 200ms; }
 .seg[data-glide-dir="left"]::before,
 .topnav[data-glide-dir="left"]::before { transition-duration: 200ms, 380ms; }
-/* The pill now carries the fill, so the chosen item goes clear. In a .seg
-   its label stays dark, and the pill's inversion turns it light. */
+/* The pill now carries the fill, so the chosen item goes clear. */
 .seg[data-glide] > button[aria-selected="true"],
 .seg[data-glide] > button[aria-pressed="true"],
 .seg[data-glide] > button[aria-checked="true"],
-.seg[data-glide] > a[aria-current="page"] { background: transparent; color: var(--text); }
+.seg[data-glide] > a[aria-current="page"] { background: transparent; color: var(--cream); }
 .topnav[data-glide] > .topnav-item[aria-current="page"] { background: transparent; }
 
 /* Toggle squash. Pressing stretches the knob toward where it will go;
@@ -3157,7 +3149,7 @@ html:has(.sheet-scrim, .cmdk-scrim, .mobile-nav.open) { overflow: hidden; }
   will-change: transform;
 }
 .drag-ghost > * {
-  box-shadow: 0 18px 40px -16px rgba(28, 27, 34, 0.32), 0 2px 6px rgba(28, 27, 34, 0.08);
+  box-shadow: 0 18px 40px -16px rgba(24, 35, 29, 0.32), 0 2px 6px rgba(24, 35, 29, 0.08);
   transform: scale(1.02);
   animation: card-lift var(--dur-fast) var(--ease-out-quint);
   transition: transform var(--dur-base) var(--ease-out-quint), box-shadow var(--dur-base) var(--ease-out-quint);
@@ -3170,7 +3162,7 @@ html:has(.sheet-scrim, .cmdk-scrim, .mobile-nav.open) { overflow: hidden; }
 .drag-ghost.settling > * { transform: none; box-shadow: var(--sh-near); }
 /* Lifted by keyboard: the card itself rides in its slot. */
 .board-card.lifted > * {
-  box-shadow: 0 12px 28px -14px rgba(28, 27, 34, 0.3), 0 0 0 2px var(--focus-ring);
+  box-shadow: 0 12px 28px -14px rgba(24, 35, 29, 0.3), 0 0 0 2px var(--focus-ring);
   transform: scale(1.02);
   transition: transform var(--dur-fast) var(--ease-out-quint), box-shadow var(--dur-fast) var(--ease-out-quint);
 }
@@ -3436,7 +3428,7 @@ html:has(.sheet-scrim, .cmdk-scrim, .mobile-nav.open) { overflow: hidden; }
 @media (hover: hover) { .side-item:hover { background: var(--hover); color: var(--text); } }
 .side-item[aria-current="page"] { background: var(--accent-soft); color: var(--text); font-weight: 600; }
 .side-item[aria-current="page"] .ic { opacity: 1; color: var(--accent-deep); }
-.side-item.needs { margin-bottom: 6px; border: 1px solid rgba(224, 96, 59, 0.28); font-weight: 600; color: var(--text); }
+.side-item.needs { margin-bottom: 6px; border: 1px solid rgba(201, 51, 69, 0.28); font-weight: 600; color: var(--text); }
 .side-item.needs[aria-current="page"] { background: var(--tint-peach); border-color: transparent; }
 .side-item.needs[aria-current="page"] .ic { color: var(--rust-deep); }
 .side-rule { height: 1px; margin: 8px 6px; background: var(--hair); }
@@ -3721,7 +3713,7 @@ a.needs-text:focus-visible { outline: 2px solid var(--focus-ring); outline-offse
 .int-state { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; white-space: nowrap; background: color-mix(in oklab, var(--surface) 70%, transparent); color: var(--ink); }
 .int-state.on { color: var(--green-deep, #245C3D); }
 .int-state.fix { background: var(--alert-fill, #9A3418); color: #fff; }
-.int-state.off, .int-state.link { color: var(--accent-deep, #1E44D8); }
+.int-state.off, .int-state.link { color: var(--accent-deep, #1D5540); }
 .int-group { display: flex; flex-direction: column; gap: 16px; margin-bottom: 32px; scroll-margin-top: 16px; }
 .int-group-title { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--text-2); margin: 0; }
 .int-group .card { scroll-margin-top: 16px; }

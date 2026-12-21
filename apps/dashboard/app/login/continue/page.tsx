@@ -23,7 +23,6 @@ export default function ContinuePage({ searchParams }: { searchParams: { token?:
             <BrandMark width={36} height={36} />
             <div className="col">
               <BrandName height={19} />
-              <span className="text-xs muted">Follow the trail.</span>
             </div>
           </div>
 

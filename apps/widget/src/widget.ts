@@ -787,10 +787,11 @@ function init(config: Config) {
     offsetY?: number | null;
   }) {
     if (opts.dot) {
-      launcher.style.setProperty("--crumb-accent", opts.dot);
+      const stock = opts.dot.trim().toUpperCase() === STOCK_DOT;
+      launcher.style.setProperty("--crumb-accent", stock ? "#CF470D" : opts.dot);
       // Inside the panel the accent fills the primary button and draws the
       // focus ring, unless white on it would fail 4.5:1 (then the panel's ink).
-      const brand = readableAccent(opts.dot);
+      const brand = stock ? "#1D5540" : readableAccent(opts.dot);
       panel.classList.toggle("branded", !!brand); // hover darkens it a step
       if (brand) {
         panel.style.setProperty("--c-brand", brand);
@@ -812,8 +813,9 @@ function init(config: Config) {
       panel.style.setProperty("--mark-body", pb.body);
       panel.style.setProperty("--mark-crumb", pb.crumb);
       // The count badge: the dot color, with whichever of white or ink reads on it.
-      launcher.style.setProperty("--crumb-count-bg", opts.dot);
-      launcher.style.setProperty("--crumb-count-ink", inkOn(opts.dot));
+      const count = opts.dot.trim().toUpperCase() === STOCK_DOT ? "#CF470D" : opts.dot;
+      launcher.style.setProperty("--crumb-count-bg", count);
+      launcher.style.setProperty("--crumb-count-ink", inkOn(count));
     }
     if (opts.edge === "right" || opts.edge === "left") {
       host.setAttribute("data-edge", opts.edge);
