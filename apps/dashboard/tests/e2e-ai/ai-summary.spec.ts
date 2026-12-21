@@ -1,12 +1,13 @@
 import { test, expect } from "@playwright/test";
 import { submitWidgetItem } from "./helpers";
+import { uniqueTag } from "../e2e/helpers/unique";
 
 // AI summary with citations (lib/ai/summarize.ts): every point links real
 // requests, and a point the model backs with an id that isn't on the account
 // is dropped.
 
 test("summarizes an account with links to its requests", async ({ page, request }) => {
-  const tag = Date.now();
+  const tag = uniqueTag();
   const account = `Summary Co ${tag}`;
   const a = await submitWidgetItem(request, { email: `a+${tag}@summary${tag}.co`, accountName: account, type: "idea", title: `CSV export ${tag}` });
   await submitWidgetItem(request, { email: `b+${tag}@summary${tag}.co`, accountName: account, type: "idea", title: `PDF export ${tag}` });

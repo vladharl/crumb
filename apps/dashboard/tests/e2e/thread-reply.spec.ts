@@ -1,13 +1,13 @@
 import { test, expect } from "@playwright/test";
+import { firstShortId } from "./helpers/inbox-view";
 import { mintWidgetJwt, stdoutEmails } from "./helpers/mint";
+import { uniqueTag } from "./helpers/unique";
 
 test("opening a thread and posting a vendor reply adds a new message", async ({ page }) => {
   await page.goto("/inbox");
 
   // Wait for the table tile to resolve, then click the first FB-N link.
-  const firstRowId = page.locator("text=/FB-\\d+/").first();
-  await expect(firstRowId).toBeVisible({ timeout: 10_000 });
-  const shortId = (await firstRowId.innerText()).trim();
+  const shortId = await firstShortId(page);
   // The row's title link covers the row, so click it rather than the id cell.
   await page.locator(`a.row-link[href="/thread/${shortId}"]`).first().click();
 
@@ -24,7 +24,7 @@ test("opening a thread and posting a vendor reply adds a new message", async ({ 
   // "Send and mark …" buttons beside it.
   const composer = page.getByPlaceholder(/reply|message|type/i).first();
   await composer.waitFor({ state: "visible", timeout: 10_000 });
-  const replyBody = `e2e reply ${Date.now()}`;
+  const replyBody = `e2e reply ${uniqueTag()}`;
   await composer.fill(replyBody);
 
   await page.getByRole("button", { name: /^Send (to |reply)/i }).click();
@@ -39,7 +39,7 @@ test("opening a thread and posting a vendor reply adds a new message", async ({ 
 // real identified widget user (a minted JWT), whose own view of the thread is
 // the widget API.
 test("a note written on the Internal tab never reaches the customer", async ({ page, request }) => {
-  const tag = Date.now();
+  const tag = uniqueTag();
   const customer = {
     authorization: `Bearer ${mintWidgetJwt("southbeam", { sub: `nora+${tag}@example.com`, name: "Nora Quinn", account_name: "E2E Notes Co" })}`,
   };

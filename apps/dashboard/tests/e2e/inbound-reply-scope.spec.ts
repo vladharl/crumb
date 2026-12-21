@@ -1,5 +1,6 @@
 import { test, expect, type APIRequestContext } from "@playwright/test";
 import { mintWidgetJwt, psql, signReplyAddress } from "./helpers/mint";
+import { uniqueTag } from "./helpers/unique";
 
 // FB numbers are only unique per workspace, so a reply address's short id can
 // name items in several tenants; the address's signature picks the one
@@ -69,7 +70,7 @@ async function threadBodies(request: APIRequestContext, slug: string, account: s
 }
 
 test("a reply to southbeam's address lands on southbeam's item only", async ({ request }) => {
-  const text = `e2e collision reply ${Date.now()} for southbeam`;
+  const text = `e2e collision reply ${uniqueTag()} for southbeam`;
   expect(await emailReply(request, signReplyAddress("southbeam", shortId), text)).toEqual({ ok: true, accepted: true, shortId });
 
   expect(await threadBodies(request, "southbeam", accountName)).toContain(text);
@@ -77,7 +78,7 @@ test("a reply to southbeam's address lands on southbeam's item only", async ({ r
 });
 
 test("a reply signed by the other workspace never lands on southbeam's item", async ({ request }) => {
-  const text = `e2e collision reply ${Date.now()} for the other tenant`;
+  const text = `e2e collision reply ${uniqueTag()} for the other tenant`;
   expect(await emailReply(request, signReplyAddress(other, shortId), text)).toEqual({ ok: true, accepted: true, shortId });
 
   expect(await threadBodies(request, "southbeam", accountName)).not.toContain(text);
