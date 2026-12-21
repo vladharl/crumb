@@ -1,6 +1,6 @@
 import "server-only";
 import { and, eq, inArray, lt, sql, type SQL } from "drizzle-orm";
-import { db, items, replaySessions, replayChunks, retentionRules, deletionLog, type RetentionRule } from "@crumb/db";
+import { db, inboundCaptures, items, replaySessions, replayChunks, retentionRules, deletionLog, type RetentionRule } from "@crumb/db";
 import { deleteItems } from "@/lib/items/delete";
 import { deleteBytes } from "@/lib/storage";
 import { log } from "@/lib/log";
@@ -60,15 +60,11 @@ async function runRule(rule: RetentionRule, siblings: RetentionRule[], limit: nu
   }
 
   if (rule.kind === "captures") {
-    const rows = await db.execute(sql`
-      WITH doomed AS (
-        SELECT id FROM inbound_captures
-        WHERE workspace_id = ${rule.workspaceId}::uuid AND created_at < ${before}
-          AND ${sourceFilter(rule, others, sql`source`)}
-        LIMIT ${limit}
-      )
-      DELETE FROM inbound_captures WHERE id IN (SELECT id FROM doomed) RETURNING id
-    `) as unknown as unknown[];
+    // Built with lt() so the cutoff goes out typed: postgres.js throws on a Date inside a raw sql template.
+    const doomed = db.select({ id: inboundCaptures.id }).from(inboundCaptures)
+      .where(and(eq(inboundCaptures.workspaceId, rule.workspaceId), lt(inboundCaptures.createdAt, before), sourceFilter(rule, others, sql`${inboundCaptures.source}`)))
+      .limit(limit);
+    const rows = await db.delete(inboundCaptures).where(inArray(inboundCaptures.id, doomed)).returning({ id: inboundCaptures.id });
     return rows.length;
   }
 
