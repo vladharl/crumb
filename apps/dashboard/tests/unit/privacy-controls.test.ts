@@ -120,6 +120,44 @@ describe.skipIf(!reachable && !process.env.CI)("privacy and AI controls", () => 
     await db.delete(retentionRules).where(eq(retentionRules.workspaceId, wsId));
   });
 
+  it("retention deletes only captures past the workspace's own rule", async () => {
+    const ago = (d: number) => new Date(Date.now() - d * 86_400_000);
+    const [other] = await db.insert(workspaces)
+      .values({ slug: `privacy-${randomUUID().slice(0, 8)}`, name: "No rules" }).returning({ id: workspaces.id });
+    try {
+      const cap = (workspaceId: string, subject: string, source: string, days: number) =>
+        ({ workspaceId, subject, source, body: "x", createdAt: ago(days) });
+      await db.insert(inboundCaptures).values([
+        cap(wsId, "old email", "email", 31),
+        cap(wsId, "recent email", "email", 29),
+        cap(wsId, "slack inside its rule", "slack", 40),
+        cap(wsId, "slack past its rule", "slack", 91),
+        cap(other.id, "other workspace", "email", 400),
+      ]);
+      const subjects = async (ws: string) =>
+        (await db.select({ s: inboundCaptures.subject }).from(inboundCaptures).where(eq(inboundCaptures.workspaceId, ws))).map(r => r.s).sort();
+
+      // No rule: nothing goes, whatever its age.
+      await sweepRetention();
+      expect(await subjects(wsId)).toHaveLength(4);
+
+      await db.insert(retentionRules).values([
+        { workspaceId: wsId, kind: "captures", source: "*", days: 30 },
+        { workspaceId: wsId, kind: "captures", source: "slack", days: 90 },
+      ]);
+      await sweepRetention();
+      expect(await subjects(wsId)).toEqual(["recent email", "slack inside its rule"]);
+      expect(await subjects(other.id)).toEqual(["other workspace"]);
+      const logged = (await db.select({ counts: deletionLog.counts }).from(deletionLog).where(eq(deletionLog.workspaceId, wsId)))
+        .filter(l => l.counts.captures);
+      expect(logged).toEqual([{ counts: { captures: 1 } }, { counts: { captures: 1 } }]);
+    } finally {
+      await db.delete(retentionRules).where(eq(retentionRules.workspaceId, wsId));
+      await db.delete(inboundCaptures).where(eq(inboundCaptures.workspaceId, wsId));
+      await db.delete(workspaces).where(eq(workspaces.id, other.id));
+    }
+  });
+
   it("finds, then erases, everything about one person", async () => {
     await db.insert(inboundCaptures).values({ workspaceId: wsId, source: "email", fromEmail: email.toUpperCase(), fromName: "Jo", subject: "hi", body: "x" });
     // Signals: one uploaded with their email as author, one by someone else,
