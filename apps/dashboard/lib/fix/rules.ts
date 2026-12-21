@@ -45,3 +45,19 @@ export function riskyAddition(added: string[], before: string): boolean {
   }
   return false;
 }
+
+// Lines that stop something: a small bug fix may change one, never drop one.
+// A line that only guards against a missing value is ordinary code.
+const CHECK = /\b(throw|guard|assert\w*|precondition|require[ds]?|validat\w*|verif\w*|confirm\w*|forbid\w*|denied|deny)\b|^\s*(\}\s*)?(else\s+)?if\b|\breturn\s+("[^"]+"|false|nil|null|None)\s*;?\s*$/i;
+
+export function removesCheck(removed: string[], added: string[]): boolean {
+  const n = (lines: string[]) => lines.filter((l) => !/^\s*(\/\/|#|\*)/.test(l) && CHECK.test(l)).length;
+  return n(removed) > n(added);
+}
+
+// Names the change calls that appear nowhere in the repository: the model made
+// them up, or the change needs something a small fix shouldn't add.
+export function unknownNames(added: string[], everywhere: string): string[] {
+  const names = added.flatMap((l) => [...l.replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\/\/.*$/g, "").matchAll(/\.([A-Za-z_]\w{2,})/g)].map((m) => m[1]!));
+  return [...new Set(names)].filter((n) => !new RegExp(`\\b${n}\\b`).test(everywhere));
+}

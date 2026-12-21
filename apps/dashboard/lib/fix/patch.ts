@@ -3,7 +3,7 @@
 // finds the passage (it must be there exactly once), swaps it and writes the
 // unified diff that people read and git applies.
 
-import { blockedPath, MAX_CHANGED_LINES, MAX_FILES, riskyAddition, sensitivePath, type PeopleWhy } from "./rules";
+import { blockedPath, MAX_CHANGED_LINES, MAX_FILES, removesCheck, riskyAddition, sensitivePath, type PeopleWhy } from "./rules";
 
 export type Edit = { path: string; find: string; replace: string };
 
@@ -71,8 +71,34 @@ function locate(lines: string[], find: string[]): { at: number; indent: string }
   return hits.length === 0 ? "missing" : hits.length > 1 ? "twice" : hits[0]!;
 }
 
-export type Patch = { diff: string; files: string[]; changed: number; after: Map<string, string> };
+export type Patch = {
+  diff: string;
+  // The same change with more of the code around it, for the second check.
+  wide: string;
+  files: string[];
+  changed: number;
+  after: Map<string, string>;
+  // Which lines of the old file each change replaces, as [from, to).
+  spots: Array<{ path: string; from: number; to: number }>;
+  added: string[];
+};
 export type PatchResult = { ok: true; patch: Patch } | { ok: false; why: PeopleWhy; detail: string; retry: boolean };
+
+// The part of the file that looks most like a passage that isn't in it, so a
+// second try can copy the real lines.
+function closest(lines: string[], find: string[]): string {
+  const words = (l: string) => new Set(l.match(/\w+/g) ?? []);
+  const wanted = find.map(words).filter((w) => w.size > 1);
+  let best = 0, at = -1;
+  lines.forEach((l, i) => {
+    const have = words(l);
+    for (const w of wanted) {
+      const score = [...w].filter((x) => have.has(x)).length / Math.max(w.size, have.size);
+      if (score > best) { best = score; at = i; }
+    }
+  });
+  return best < 0.5 ? "" : `\nThe closest lines in the file are:\n${lines.slice(Math.max(0, at - 5), at + 6).join("\n")}`;
+}
 
 const bad = (detail: string): PatchResult => ({ ok: false, why: "failed", detail, retry: true });
 
@@ -83,7 +109,10 @@ export function buildPatch(edits: Edit[], files: Map<string, string>): PatchResu
   for (const e of edits) byFile.set(e.path, [...(byFile.get(e.path) ?? []), e]);
 
   let diff = "";
+  let wide = "";
   let changed = 0;
+  const where: Patch["spots"] = [];
+  const allAdded: string[] = [];
   const after = new Map<string, string>();
   for (const [path, list] of byFile) {
     const text = files.get(path);
@@ -97,7 +126,7 @@ export function buildPatch(edits: Edit[], files: Map<string, string>): PatchResu
       while (find.length && !find[find.length - 1]!.trim()) find.pop();
       if (find.length === 0) return bad(`A FIND block for ${path} is empty.`);
       const hit = locate(lines, find);
-      if (hit === "missing") return bad(`This FIND text is not in ${path}. Copy it from the file exactly:\n${e.find}`);
+      if (hit === "missing") return bad(`This FIND text is not in ${path}. Copy it from the file exactly:\n${e.find}${closest(lines, find)}`);
       if (hit === "twice") return bad(`This FIND text is in ${path} more than once. Include more lines around it:\n${e.find}`);
       const old = lines.slice(hit.at, hit.at + find.length);
       const next = (e.replace.trim() ? e.replace.replace(/^\n+|\n+$/g, "").split("\n") : [])
@@ -119,20 +148,39 @@ export function buildPatch(edits: Edit[], files: Map<string, string>): PatchResu
     for (; at < lines.length; at++) ops.push({ t: " ", l: lines[at]! });
 
     const added = ops.filter((o) => o.t === "+").map((o) => o.l);
-    const removed = ops.filter((o) => o.t === "-").length;
+    const gone = ops.filter((o) => o.t === "-").map((o) => o.l);
+    const removed = gone.length;
     if (added.length + removed === 0) return bad(`The edit to ${path} changes nothing.`);
     if (riskyAddition(added, text)) return { ok: false, why: "sensitive", detail: path, retry: false };
+    if (removesCheck(gone, added)) return { ok: false, why: "sensitive", detail: `It removes a check in ${path}.`, retry: false };
     changed += added.length + removed;
+    allAdded.push(...added);
+    for (const s of spots) {
+      let line = s.at;
+      let from = -1, to = -1;
+      for (const o of s.ops) {
+        if (o.t !== " ") { if (from < 0) from = line; to = line; }
+        if (o.t !== "+") line++;
+        if (o.t === "-") to = line;
+      }
+      if (from >= 0) where.push({ path, from, to });
+    }
     after.set(path, ops.filter((o) => o.t !== "-").map((o) => o.l).join("\n"));
     diff += unified(path, ops, text.endsWith("\n"));
+    wide += unified(path, ops, text.endsWith("\n"), 14);
   }
   if (byFile.size > MAX_FILES || changed > MAX_CHANGED_LINES) {
     return { ok: false, why: "too_big", detail: `${changed} lines in ${byFile.size} ${byFile.size === 1 ? "file" : "files"}`, retry: false };
   }
-  return { ok: true, patch: { diff, files: [...byFile.keys()], changed, after } };
+  return { ok: true, patch: { diff, wide, files: [...byFile.keys()], changed, after, spots: where, added: allAdded } };
 }
 
-function unified(path: string, all: Op[], newlineAtEnd: boolean): string {
+// Two answers to the same request that change the same place.
+export function samePlace(a: Patch, b: Patch): boolean {
+  return a.spots.some((x) => b.spots.some((y) => x.path === y.path && x.from <= y.to + 1 && y.from <= x.to + 1));
+}
+
+function unified(path: string, all: Op[], newlineAtEnd: boolean, C = 3): string {
   // split("\n") leaves an empty last element when the file ends in a newline:
   // it is not a line.
   const ops = newlineAtEnd ? all.slice(0, -1) : all.slice();
@@ -146,7 +194,6 @@ function unified(path: string, all: Op[], newlineAtEnd: boolean): string {
     }
   }
   const bare = newlineAtEnd ? [] : [lastOf("-"), lastOf("+")];
-  const C = 3;
   const out = [`diff --git a/${path} b/${path}`, `--- a/${path}`, `+++ b/${path}`];
   let i = 0, a = 1, b = 1;
   while (i < ops.length) {

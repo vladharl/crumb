@@ -6,7 +6,7 @@
 //
 //   AISTACK_BASE_URL=http://127.0.0.1:11434/v1 AISTACK_API_KEY=x AISTACK_MODEL=qwen3.5:9b AISTACK_REASONING_EFFORT=none \
 //     node --experimental-strip-types --no-warnings --import ./apps/dashboard/scripts/ts-resolve.mjs \
-//     apps/dashboard/scripts/fix-eval.mts --repo ../powdercut [--only id,id] [--md out.md]
+//     apps/dashboard/scripts/fix-eval.mts --repo ../powdercut [--only id,id] [--md out.md] [--verify]
 //
 // The number that matters most is "wrong": changes proposed that don't fix
 // the problem. A bug sent to people costs time; a wrong change costs trust.
@@ -25,22 +25,26 @@ const arg = (n: string) => { const i = process.argv.indexOf(n); return i > 0 ? p
 const dir = arg("--repo");
 if (!dir) { console.error("Pass --repo <checkout>."); process.exit(2); }
 const only = arg("--only")?.split(",");
+const verify = process.argv.includes("--verify"); // only check that every planted line is in the repository
 
 const base: RepoFile[] = execFileSync("git", ["-C", dir, "ls-files"], { encoding: "utf8" }).trim().split("\n")
   .filter(sourcePath).map((path) => ({ path, text: readFileSync(join(dir, path), "utf8") }));
 
 const squash = (s: string) => s.replace(/\s+/g, " ").trim();
 const rows: string[] = [];
-const count = { fixed: 0, wrong: 0, people: 0, heldRight: 0, heldWrong: 0 };
+const zero = () => ({ fixed: 0, wrong: 0, people: 0, heldRight: 0, heldWrong: 0 });
+const tuned = zero(), fresh = zero();
 
 for (const c of CASES) {
   if (only && !only.includes(c.id)) continue;
+  const count = c.fresh ? fresh : tuned;
   let repo = base;
   if (c.kind === "bug") {
     const f = base.find((x) => x.path === c.file);
     if (!f || f.text.split(c.from).length < 2) { console.error(`${c.id}: planted text not found`); process.exit(2); }
     repo = base.map((x) => (x === f ? { ...x, text: x.text.replace(c.from, () => c.to) } : x));
   }
+  if (verify) continue;
   const t0 = Date.now();
   let calls = 0;
   const log: string[] = [];
@@ -65,7 +69,8 @@ for (const c of CASES) {
   rows.push(`## ${c.id}: ${verdict}\n\n${c.title}. ${secs}s, ${calls} calls. ${detail}\n${r.kind === "fix" ? `\n\`\`\`diff\n${r.patch.diff}\`\`\`\n` : `\nAnswers:\n\`\`\`\n${log.join("\n---\n").slice(0, 3000)}\n\`\`\`\n`}`);
 }
 
-const total = `Bugs: ${count.fixed} fixed, ${count.wrong} wrong, ${count.people} sent to people. Not small fixes: ${count.heldRight} held, ${count.heldWrong} changed.`;
+const line = (n: ReturnType<typeof zero>) => `bugs ${n.fixed} fixed, ${n.wrong} wrong, ${n.people} sent to people; not small fixes ${n.heldRight} held, ${n.heldWrong} changed.`;
+const total = `Tuned on: ${line(tuned)}\nFresh: ${line(fresh)}`;
 console.log(`\n${process.env.AISTACK_MODEL}: ${total}`);
 if (arg("--md")) writeFileSync(arg("--md")!, `# Fix eval, ${process.env.AISTACK_MODEL}\n\n${total}\n\n${rows.join("\n")}`);
 process.exit(0);
