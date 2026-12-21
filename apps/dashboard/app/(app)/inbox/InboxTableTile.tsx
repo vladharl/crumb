@@ -9,7 +9,7 @@ import {
 } from "@crumb/db";
 import { and, asc, desc, eq, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import { statusLabel } from "@crumb/ui";
+import { CLOSED_STATUSES, statusLabel } from "@crumb/ui";
 import { getActiveSession } from "@/lib/server";
 import { lastTurnSideSql } from "@/lib/loop-sql";
 import { pipelineJsonSql, readPipeline } from "@/lib/pipeline-sql";
@@ -25,6 +25,8 @@ import { AiUsageNotice, UpgradeNotice } from "@/components/UpgradeNotice";
 import { filterCohorts } from "@/lib/integrations/analytics/cohorts";
 import { InboxTable, type InboxRow, type Assignee, type InitiativeOption } from "./InboxTable";
 import { CaptureTriage, type CaptureRow, type AccountOption } from "./CaptureTriage";
+import { NotSorted } from "./NotSorted";
+import { loadUnsorted } from "@/lib/signals/evidence";
 import type { SavedView } from "./views-actions";
 
 export async function loadItems(workspaceId: string): Promise<InboxRow[]> {
@@ -343,7 +345,7 @@ async function loadAssignees(workspaceId: string): Promise<Assignee[]> {
 
 export async function InboxTableTile() {
   const { workspace, user: me } = await getActiveSession();
-  const [rawRows, assignees, initiativeOptions, captureData, aiUsage, views, accountFieldDefs, itemFieldDefs, perms, pipelineOn, queueOptions, lineOptions, cohortOptions] = await Promise.all([
+  const [rawRows, assignees, initiativeOptions, captureData, aiUsage, views, accountFieldDefs, itemFieldDefs, perms, pipelineOn, queueOptions, lineOptions, cohortOptions, unsorted] = await Promise.all([
     loadItems(workspace.id),
     loadAssignees(workspace.id),
     loadInitiativeOptions(workspace.id),
@@ -357,6 +359,7 @@ export async function InboxTableTile() {
     db.select({ id: queues.id, name: queues.name }).from(queues).where(eq(queues.workspaceId, workspace.id)).orderBy(asc(queues.name)),
     db.select({ id: productLines.id, name: productLines.name }).from(productLines).where(eq(productLines.workspaceId, workspace.id)).orderBy(asc(productLines.position), asc(productLines.name)),
     filterCohorts(workspace.id),
+    loadUnsorted(workspace.id),
   ]);
   // A role without "See ARR" gets ranked stand-ins (lib/arr-mask).
   const arrHidden = !can(perms, "arr.view");
@@ -376,6 +379,12 @@ export async function InboxTableTile() {
           say so from 80% instead of letting them stop silently at the cap. */}
       {aiUsage && <AiUsageNotice percent={aiUsage.percent} resetsAt={aiUsage.resetsAt} isAdmin={isAdmin} plan={workspacePlan(workspace)} />}
       <CaptureTriage captures={captureData.captures} accounts={captureData.accountOptions} canWrite={canWrite} />
+      <NotSorted
+        total={unsorted.total}
+        groups={unsorted.groups}
+        canWrite={canWrite}
+        requests={rawRows.filter(r => !CLOSED_STATUSES.has(r.status)).map(r => ({ shortId: r.shortId, title: r.title }))}
+      />
       <InboxTable
         rows={rows}
         assignees={assignees}
