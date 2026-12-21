@@ -54,6 +54,7 @@ import { open as openSealed } from "@/lib/crypto-at-rest";
 import { describeKey } from "@/lib/integrations/billing/stripe";
 import { StripeConnectForm, StripeSyncButton, DisconnectStripeButton, StripeUnmatched } from "./StripeCard";
 import { AzureDevopsConnectForm, ServicenowConnectForm, DisconnectTrackerButton } from "./TrackerCards";
+import { ServicenowCases } from "./ServicenowCases";
 import { GainsightConnectForm, GainsightActions } from "./GainsightCard";
 import { GS_DEFAULT_FIELDS } from "@/lib/integrations/gainsight";
 import { SN_TABLES } from "@/lib/integrations/servicenow";
@@ -839,12 +840,15 @@ export default async function IntegrationsPage({
                   </div>
                 )
                 : <p className="text-xs muted" style={{ margin: 0 }}>Only workspace admins can disconnect.</p>}
+              {isAdmin && integrationsEntitled && (
+                <ServicenowCases on={!!sn.csm?.on} query={sn.csm?.query ?? ""} filed={sn.csm?.filed ?? 0} lastAt={sn.csm?.lastAt ?? null} />
+              )}
             </>
           ) : (
             <>
               {sn?.brokenAt
                 ? <p className="text-sm note" style={{ color: "var(--err-text)" }}>ServiceNow stopped accepting the password for {sn.instance}. Connect again.</p>
-                : <p className="text-sm muted note">Create and link enhancements, stories, incidents or cases. Status comes back every 15 minutes.</p>}
+                : <p className="text-sm muted note">Create and link enhancements, stories, incidents or cases. Status comes back every 15 minutes. Customer cases can also come in as feedback.</p>}
               {isAdmin && integrationsEntitled
                 ? <ServicenowConnectForm />
                 : !isAdmin ? <p className="text-xs muted note">Ask a workspace admin to connect ServiceNow.</p> : null}

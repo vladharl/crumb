@@ -724,6 +724,10 @@ export type TrackerConfig = {
   servicenow?: {
     instance: string; user: string; password: string; table: string;
     brokenAt?: string | null;
+    // Customer service cases → feedback (lib/integrations/servicenow-csm.ts).
+    // query: an encoded query that picks the cases (empty: every case).
+    // cursor: the newest sys_updated_on read (UTC, "YYYY-MM-DD HH:MM:SS").
+    csm?: { on: boolean; query: string; cursor?: string | null; filed?: number; lastAt?: string | null } | null;
   } | null;
 };
 

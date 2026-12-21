@@ -40,7 +40,7 @@ const SOURCE_LABELS: Record<string, string> = {
   widget: "the widget", email: "email", slack: "Slack", extension: "the browser extension",
   gong: "Gong", zendesk: "Zendesk", intercom: "Intercom", freshdesk: "Freshdesk", freshchat: "Freshchat", pendo: "Pendo", qualtrics: "Qualtrics",
   mcp: "an AI assistant (MCP)", import: "an import from another tool", salesforce: "Salesforce", outlook: "Outlook",
-  portal: "the ideas portal", github: "GitHub", discord: "Discord",
+  portal: "the ideas portal", github: "GitHub", discord: "Discord", servicenow: "ServiceNow",
   productboard: "a Productboard import", aha: "an Aha! import", canny: "a Canny import", experience_cloud: "an Experience Cloud import",
 };
 
@@ -58,7 +58,7 @@ export function noEmailNote(plan: NotifyPlan, kind: "reply" | "status", first: s
   if (plan.willEmail) return null;
   switch (plan.reason) {
     // An AI assistant logged it for the team: there's no conversation to follow up in.
-    case "source":         return `This came in through ${source ? sourceLabel(source) : "another tool"}, so ${first} won't be emailed.${source === "mcp" ? "" : " Follow up there too."}`;
+    case "source":         return `This came in through ${source ? sourceLabel(source) : "another tool"}, so ${first} won't be emailed.${source === "mcp" ? "" : source === "servicenow" ? " Status changes are noted on the case." : " Follow up there too."}`;
     case "no_email":       return `There's no email address for ${first}, so nothing gets emailed.`;
     case "unsubscribed":   return `${first} unsubscribed from email, so nothing gets emailed.`;
     case "muted":          return `${first} turned off ${kind} emails, so nothing gets emailed.`;
