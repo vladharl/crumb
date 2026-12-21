@@ -182,10 +182,12 @@ const nextConfig = {
       },
     ];
     return [
-      { source: "/:path((?!.+/(?:roadmap|changelog)/embed$)(?!addins/outlook/).*)", headers: securityHeaders },
+      { source: "/:path((?!.+/(?:roadmap|changelog|talk)/embed$)(?!addins/outlook/).*)", headers: securityHeaders },
       { source: "/addins/outlook/:file*", headers: outlookHeaders },
       { source: "/:slug/roadmap/embed", headers: embedHeaders },
       { source: "/:slug/changelog/embed", headers: embedHeaders },
+      // The Crumb Line chat in the talk.js panel. No sign-in inside it.
+      { source: "/:slug/talk/embed", headers: embedHeaders },
     ];
   },
 

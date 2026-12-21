@@ -11,6 +11,7 @@ apps/dashboard/public/widget.js
 apps/dashboard/public/widget.js.map
 apps/dashboard/public/widget-record.js
 apps/dashboard/public/widget-record.js.map
+apps/dashboard/public/talk.js
 packages/db/dist
 
 # Cloud-only ("ee") route overlay. Canonical source lives in

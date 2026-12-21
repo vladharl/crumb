@@ -13,7 +13,9 @@ const UI: Record<LineLang, { placeholder: string; send: string; sending: string;
   fr: { placeholder: "Écrivez ici, dans n'importe quelle langue", send: "Envoyer", sending: "Envoi", person: n => `Une personne de ${n} suit cette conversation.`, assistant: "Assistant", you: "Vous", team: n => n, error: "Le message n'est pas parti. Réessayez.", start: "Nouvelle conversation", title: n => `Parlez à ${n}` },
 };
 
-export function TalkClient({ slug, name, lang }: { slug: string; name: string; lang: LineLang }) {
+// `embed`: inside the talk.js panel on the vendor's own site (a frame), with
+// tighter spacing. The conversation is the same one either way.
+export function TalkClient({ slug, name, lang, embed = false }: { slug: string; name: string; lang: LineLang; embed?: boolean }) {
   const t = UI[lang];
   const key = `crumb-line:${slug}`;
   const api = `/api/v1/line/${encodeURIComponent(slug)}`;
@@ -52,16 +54,18 @@ export function TalkClient({ slug, name, lang }: { slug: string; name: string; l
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // While a person has it, look for their reply every few seconds.
+  // Look for the team's replies (they answer on the request): every few
+  // seconds while a person has it, less often otherwise, never in a hidden tab.
   useEffect(() => {
-    if (!token || status !== "person") return;
+    if (!token) return;
     const id = setInterval(async () => {
+      if (document.visibilityState !== "visible" || busy) return;
       const res = await fetch(`${api}?token=${encodeURIComponent(token)}`);
       if (res.ok) apply(await res.json());
-    }, 5000);
+    }, status === "person" ? 5000 : 20000);
     return () => clearInterval(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token, status, api]);
+  }, [token, status, api, busy]);
 
   useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [messages.length, busy]);
 
@@ -84,7 +88,7 @@ export function TalkClient({ slug, name, lang }: { slug: string; name: string; l
   };
 
   return (
-    <main lang={lang} className="talk">
+    <main lang={lang} className={embed ? "talk talk-embed" : "talk"}>
       <header className="talk-head">
         <h1>{t.title(name)}</h1>
         {status === "person" && <p role="status">{t.person(name)}</p>}
@@ -135,4 +139,6 @@ const CSS = `
 .talk-form button:disabled { opacity: .4; cursor: default; }
 .talk-error { color: var(--err-text); margin: 0; font-size: 16px; }
 .talk-restart { align-self: center; }
+.talk-embed { padding: 16px 14px 8px; font-size: 17px; gap: 12px; }
+.talk-embed .talk-head h1 { font-size: 20px; }
 `;

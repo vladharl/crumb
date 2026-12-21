@@ -717,6 +717,10 @@ Both answer `{ "token"?, "status": "assistant" | "person" | "closed", "messages"
 
 The assistant files one request per conversation (`source: "line"`), can add the customer as a follower of a public roadmap entry, and hands the conversation to a person (Needs you) when asked, when the customer is upset, or when a message may mean someone is in danger. An email address or mobile number typed in the chat becomes the customer's contact; someone known only by phone gets a placeholder email on the reserved `.invalid` domain, which Crumb never sends to.
 
+Every conversation ends in a request. The chat is a log in that request's Trail, and a teammate answers with the request's normal reply box: public replies on the request show in the chat as `from: "team"`.
+
+To put the chat on a public website, add `<script src="https://<your Crumb host>/talk.js" data-workspace="<slug>" async></script>`. It adds a "Talk to us" button that opens `/{slug}/talk/embed` (the only Crumb Line page any site may frame) in a panel. Optional: `data-label` (button text), `data-color` (hex or `rgb()`), `data-api` (the Crumb origin). `window.crumbTalk.open()` and `.close()` drive it from the page. Settings, Crumb Line also has a QR code of the chat link to print.
+
 ## REST API v2
 
 The same operations as the [MCP tools](#tools), as plain HTTP under `/api/v2`. A call runs the matching tool, so the checks, webhooks and emails are the same. The OpenAPI 3.1 spec is at `GET /api/v2/openapi.json` and needs no key.
