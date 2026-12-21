@@ -259,12 +259,12 @@ export async function seedFeatures(c: DemoCtx): Promise<void> {
     // From Crumb Line, the assistant that takes feedback in a chat.
     { title: "Wants a longer undo send on the phone", type: "idea", status: "open", who: "Marisol Vega", days: 1.2, source: "line", area: "Communication / Mail", mood: 0.1, conf: 0.7, effort: 2,
       body: "Sends orders from the phone and often forgets the attachment. Wants at least one minute to take an email back." },
-    { title: "Charged twice for November seats", type: "question", status: "open", who: "Claire Dubois", days: 0.9, source: "line", severity: "medium", mood: -0.6, queue: "Enterprise", area: "Admin / User lifecycle",
-      body: "Sees two charges for the same 40 seats in November and asked to talk to a person." },
+    { title: "Charged twice for the same seats", type: "question", status: "open", who: "Claire Dubois", days: 0.9, source: "line", severity: "medium", mood: -0.6, queue: "Enterprise", area: "Admin / User lifecycle",
+      body: "Sees two charges for the same 40 seats and asked to talk to a person." },
     { title: "Guest messages open in the wrong language", type: "bug", status: "open", who: "Tom Becker", days: 0.25, source: "line", mood: -0.4, severity: "medium",
       body: "Mail shows German guest messages with English buttons after each restart. Asked twice for someone to call back." },
     { title: "Storage warning email goes to the wrong admin", type: "bug", status: "open", who: "Oluwaseun Ade", days: 0.7, source: "zendesk", ini: "storage", area: "Files / Drive", queue: "Bugs", severity: "low", mood: 0, conf: 0.8, effort: 1,
-      body: "The person who left in August still gets our storage emails. I never saw one." },
+      body: "The person who left us still gets our storage emails. I never saw one." },
     { title: "Vans need free chargers shown on the route", type: "idea", status: "open", who: "Femke de Vries", days: 0.5, source: "slack", area: "Maps / Routes", mood: 0.1,
       body: "Shared from Slack: Rotterdam drivers lose time at busy chargers. Can the route show which ones are free?" },
     { title: "Phone app forgets which account I use to send", type: "bug", status: "progress", who: "Jonah Park", days: 16, source: "intercom", area: "Communication / Mail", severity: "medium", mood: -0.4, conf: 0.9, effort: 1, queue: "Bugs", reason: "Small fix, and it hits everyone with two addresses", owner: "PR",
@@ -391,7 +391,7 @@ export async function seedFeatures(c: DemoCtx): Promise<void> {
     ["Chat messages arrive", "medium", -0.4, "Drivers on Android get Chat messages 5 to 10 minutes late."],
     ["Calendar invites show", "high", -0.1, "Invites made on a phone ignore the guest's time zone."],
     ["Charger status", "medium", -0.4, "Maps shows chargers as free when they are taken."],
-    ["Audit logs only", "high", -0.2, "Regulator asks for 3 years of access logs. Tied to a March renewal."],
+    ["Audit logs only", "high", -0.2, "Regulator asks for 3 years of access logs. Tied to their next renewal."],
     ["Mail search misses", "medium", -0.2, "Search doesn't read text inside attached PDFs."],
   ];
   for (const [title, aiSeverity, aiSentiment, aiSummary] of triage) {
@@ -433,11 +433,11 @@ export async function seedFeatures(c: DemoCtx): Promise<void> {
   const ticketRows: Ticket[] = [
     ["Undo send window", "jira", "GMAIL-1288", "In Progress", "doing", "GMAIL", "Mail 6.3", null],
     ["Undo send window", "github", "googol/mail-web#2217", "open", "doing", null, null, null],
-    ["Pageless docs print", "github", "googol/docs-editor#912", "open", "doing", null, "Docs January", null],
+    ["Pageless docs print", "github", "googol/docs-editor#912", "open", "doing", null, "Docs 4.3", null],
     ["Drafts disappear", "jira", "GMAIL-1341", "In Review", "doing", "GMAIL", "Mail 6.2.1", null],
     ["Phone app forgets", "jira", "GMAIL-1302", "Done", "done", "GMAIL", "Mail 6.2", 12],
     ["Shared drive hit", "jira", "GDRIVE-774", "To Do", "todo", "GDRIVE", null, null],
-    ["XLOOKUP into", "github", "googol/sheets-engine#455", "closed", "done", null, "Sheets November", 15],
+    ["XLOOKUP into", "github", "googol/sheets-engine#455", "closed", "done", null, "Sheets 8.1", 15],
     ["Export a Photos", "jira", "GPHOTOS-301", "Done", "done", "GPHOTOS", "Photos 9.4", 9],
   ];
   await db.insert(itemTickets).values(ticketRows.map(([t, provider, ticketKey, status, statusCategory, project, release, released]) => ({
@@ -535,7 +535,7 @@ export async function seedFeatures(c: DemoCtx): Promise<void> {
   ] });
   await chat({ who: "Claire Dubois", item: "Charged twice", status: "human", reason: "billing", lang: "en", days: 0.12, actions: { 2: "handoff" }, lines: [
     ["agent", HELLO],
-    ["customer", "We were charged twice for the same 40 seats in November. Can I talk to a person?"],
+    ["customer", "We were charged twice for the same 40 seats. Can I talk to a person?"],
     ["agent", "I'm sorry about that. I can't look into charges, so I've passed this to a person at Googol with what you told me. They'll answer you here."],
   ] });
   const kept = await chat({ who: "Tom Becker", item: "Guest messages open", status: "open", lang: "en", days: 0.2, actions: { 4: "file" }, lines: [
