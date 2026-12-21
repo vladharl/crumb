@@ -5,6 +5,8 @@
 // Each kind swaps a match for a fixed marker, so a reader still sees that
 // something was there:
 //   card   13 to 19 digits (spaces or dashes allowed) that pass the Luhn check
+//          and start and run like a real card (CARD_ISSUERS), so order numbers
+//          and timestamps stay
 //   ssn    US social security numbers written 123-45-6789
 //   bank   IBANs that pass the mod-97 check, and digits after a label such as
 //          "account number", "acct #" or "routing"
@@ -65,6 +67,23 @@ const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 // Digit runs with single spaces or dashes between groups. Not touching a
 // letter, digit or decimal point on either side.
 const CARD = /(?<![\w.])\d(?:[ -]?\d){12,18}(?![\w.])/g;
+// Issuer prefixes with the lengths they come in, from the issuing-network table
+// at https://en.wikipedia.org/wiki/Payment_card_number. The Luhn check alone
+// passes one number in ten.
+const CARD_ISSUERS = new RegExp(`^(?:${[
+  "4(?:\\d{12}|\\d{15}|\\d{18})",                                    // Visa
+  "5[1-5]\\d{14}",                                                    // Mastercard
+  "(?:222[1-9]|22[3-9]\\d|2[3-6]\\d\\d|27[01]\\d|2720)\\d{12}",     // Mastercard
+  "3[47]\\d{13}",                                                     // American Express
+  "3[0689]\\d{12,17}",                                                // Diners Club
+  "35\\d{14,17}",                                                     // JCB, RuPay, LankaPay
+  "31\\d{17}",                                                        // China T-Union
+  "(?:5[06-8]|6\\d)\\d{11,17}",                                       // Maestro, Discover, UnionPay, RuPay, Verve
+  "220[0-5]\\d{12,15}",                                               // Mir, BORICA
+  "(?:8[12]\\d\\d|8600|9860|9792|9704|1946)\\d{12}",                 // RuPay, Uzcard, Humo, Troy, Napas, GPN
+  "9704\\d{15}",                                                      // Napas
+  "1\\d{14}",                                                         // UATP
+].join("|")})$`);
 const IBAN = /\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]){11,30}\b/g;
 const BANK_LABELED = /\b(account|acct|routing|aba|sort code|bsb)(\s*(?:no\.?|number|num|#))?(\s*[:#]?\s*)(\d[\d -]{4,20}\d)/gi;
 const SSN = /(?<![\w-])\d{3}-\d{2}-\d{4}(?![\w-])/g;
@@ -84,7 +103,7 @@ export function redactText(text: string, kinds: readonly string[] | null | undef
   if (on.has("card")) {
     out = out.replace(CARD, (m) => {
       const digits = m.replace(/[ -]/g, "");
-      if (digits.length < 13 || digits.length > 19 || !luhnValid(digits)) return m;
+      if (!CARD_ISSUERS.test(digits) || !luhnValid(digits)) return m;
       count++; hit.add("card");
       return REDACT_MARKERS.card;
     });
