@@ -126,6 +126,41 @@ export async function listRecent(cfg: SnConfig, table: string, n = 10): Promise<
   return r.result.map(x => toRec(cfg, table, x)).map(x => ({ identifier: x.number, title: x.title, stateName: x.state }));
 }
 
+// Customer service cases (CSM) changed after `since`, oldest first, picked by
+// the admin's encoded query. Contact and account come dot-walked in one call.
+export type SnCase = {
+  sysId: string; number: string; title: string; description: string; state: string;
+  contactEmail: string | null; contactName: string | null; account: string | null;
+  updatedOn: string; // UTC "YYYY-MM-DD HH:MM:SS"
+  url: string;
+};
+
+export const CASE_TABLE = "sn_customerservice_case";
+const CASE_FIELDS = "sys_id,number,short_description,description,state,sys_updated_on,contact.email,contact.name,account.name";
+
+export async function listCases(cfg: SnConfig, query: string, since: string | null, offset = 0, limit = 100): Promise<SnCase[]> {
+  const q = [query.trim(), since ? `sys_updated_on>${since}` : "", "ORDERBYsys_updated_on"].filter(Boolean).join("^");
+  const r = await call<{ result: RawRec[] }>(cfg, "GET",
+    `/api/now/table/${CASE_TABLE}?sysparm_display_value=all&sysparm_exclude_reference_link=true&sysparm_fields=${CASE_FIELDS}&sysparm_limit=${limit}&sysparm_offset=${offset}&sysparm_query=${encodeURIComponent(q)}`);
+  return r.result.map(x => {
+    const sysId = dv(x.sys_id).value;
+    const val = (k: string) => dv(x[k]).display_value || dv(x[k]).value || null;
+    return {
+      sysId,
+      number: dv(x.number).display_value || sysId,
+      title: dv(x.short_description).display_value,
+      description: dv(x.description).display_value,
+      state: dv(x.state).display_value,
+      contactEmail: val("contact.email"),
+      contactName: val("contact.name"),
+      account: val("account.name"),
+      // value (not display_value): stored UTC, whatever the user's time zone.
+      updatedOn: dv(x.sys_updated_on).value,
+      url: `https://${cfg.instance}.service-now.com/${CASE_TABLE}.do?sys_id=${sysId}`,
+    };
+  });
+}
+
 // Work notes are journal entries: each write adds one, none can be edited.
 export async function addWorkNote(cfg: SnConfig, table: string, sysId: string, text: string): Promise<void> {
   await call(cfg, "PATCH", `/api/now/table/${table}/${sysId}?sysparm_fields=sys_id`, { work_notes: text });

@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import {
   db, accounts, accountUsers, deletionLog, inboundCaptures, items, replies, retentionRules, workspaces,
+  signals, signalOutcomes,
 } from "@crumb/db";
 
 // Settings > Privacy and AI, end to end against Postgres: the AI off switch
@@ -121,16 +122,32 @@ describe.skipIf(!reachable && !process.env.CI)("privacy and AI controls", () => 
 
   it("finds, then erases, everything about one person", async () => {
     await db.insert(inboundCaptures).values({ workspaceId: wsId, source: "email", fromEmail: email.toUpperCase(), fromName: "Jo", subject: "hi", body: "x" });
+    // Signals: one uploaded with their email as author, one by someone else,
+    // one mirrored from their request (goes with the request), and an outcome.
+    const [req] = await db.select({ id: items.id }).from(items).where(eq(items.workspaceId, wsId)).limit(1);
+    await db.insert(signals).values([
+      { workspaceId: wsId, kind: "api", externalId: "s-mine", body: "slow export", author: email.toUpperCase(), occurredAt: new Date() },
+      { workspaceId: wsId, kind: "api", externalId: "s-other", body: "love it", author: "someone@else.com", occurredAt: new Date() },
+      { workspaceId: wsId, kind: "crumb", externalId: req.id, body: "mirrored", itemId: req.id, occurredAt: new Date() },
+    ]);
+    await db.insert(signalOutcomes).values({ workspaceId: wsId, person: email, outcome: "churn", occurredAt: new Date(), dedupeKey: `p:${email}:churn` });
+
     const before = await findSubject(wsId, email);
     expect(before.found).toBe(true);
     expect(before.requests).toBeGreaterThan(0);
     expect(before.captures).toBe(1);
+    expect(before.signals).toBe(1);
+    expect(before.outcomes).toBe(1);
 
     const r = await deleteSubject(wsId, email, {});
     expect(r.counts.people).toBe(1);
     expect(r.counts.captures).toBe(1);
+    expect(r.counts.signals).toBe(1);
+    expect(r.counts.outcomes).toBe(1);
     const after = await findSubject(wsId, email);
     expect(after.found).toBe(false);
+    const left = await db.select({ ext: signals.externalId }).from(signals).where(eq(signals.workspaceId, wsId));
+    expect(left.map(l => l.ext)).toEqual(["s-other"]);
     const logs = await db.select().from(deletionLog).where(eq(deletionLog.subjectHash, subjectHash(email)));
     expect(logs).toHaveLength(1);
     expect(JSON.stringify(logs[0])).not.toContain(email);

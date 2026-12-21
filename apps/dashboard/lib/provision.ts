@@ -37,7 +37,7 @@ export const RESERVED_SLUGS: ReadonlySet<string> = new Set([
   "accounts", "addins", "api", "areas", "ask", "captures", "changelog", "demo", "fonts", "inbox", "initiatives", "insights", "items", "line", "notices",
   "login", "logout", "needs-you", "notifications", "oauth", ".well-known", "onboard", "qbr", "r", "roadmap", "settings", "signals", "signup", "t", "thread",
   "admin", "app", "auth", "billing", "dashboard", "docs", "help", "invite", "legal", "pricing", "privacy",
-  "public", "status", "support", "terms", "widget",
+  "public", "sdk", "status", "support", "terms", "widget",
 ]);
 
 // Resolve `base` to an unused workspace slug, appending -2, -3, … on collision

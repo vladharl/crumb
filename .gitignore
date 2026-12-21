@@ -45,3 +45,10 @@ apps/dashboard/playwright-report
 
 # Impeccable design-hook cache + critiques (local tooling state)
 .impeccable/
+
+# Mobile SDK builds
+sdks/android/.gradle/
+sdks/android/.kotlin/
+sdks/android/local.properties
+sdks/ios/.build/
+sdks/ios/.swiftpm/

@@ -21,6 +21,8 @@ export function OPTIONS() {
 const MAX_BYTES = 10 * 1024 * 1024; // 10MB
 const ALLOWED_PREFIXES = [
   "image/",
+  // Voice notes from the mobile SDKs (m4a, aac, mp3, ogg, webm, wav).
+  "audio/",
   "application/pdf",
   "application/json",
   "application/zip",
