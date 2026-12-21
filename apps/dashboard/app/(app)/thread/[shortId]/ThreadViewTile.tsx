@@ -1,4 +1,5 @@
 import { loadPhiPanel } from "@/lib/privacy/phi-panel";
+import { loadEvidence } from "@/lib/signals/evidence";
 import { notFound } from "next/navigation";
 import { sentLater } from "@/lib/sent-later";
 import { db, conversations, conversationMessages, items, itemRecords, accounts, accountUsers, workspaceUsers, replies, statusEvents, attachments, initiatives, initiativeSuggestions, dedupeSuggestions, replaySummaries, customerNotifications, productAreas, queues, type ItemContext, type TrackerConfig } from "@crumb/db";
@@ -232,6 +233,7 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
     itemFields,
     portalVotes,
     linkedRecords,
+    evidence,
   ] = await Promise.all([
     listTickets(head.id),
     head.mergedIntoId
@@ -329,6 +331,7 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
     // Records in other systems tied to this request (a Salesforce Case, its RMAs).
     db.select({ object: itemRecords.object, label: itemRecords.label, url: itemRecords.url, recordId: itemRecords.recordId })
       .from(itemRecords).where(eq(itemRecords.itemId, head.id)).orderBy(sql`${itemRecords.object} <> 'Case'`, itemRecords.createdAt),
+    loadEvidence(workspaceId, head.id),
   ]);
 
   const { combinedArrCents, accountCount, followerCount } = mergeGroup;
@@ -618,6 +621,7 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
     },
     pipeline: pipeline ? { ...pipeline, nowMs: Date.now() } : null,
     linkedRecords,
+    evidence,
     score,
     portal: head.portalState && portalVotes
       ? {

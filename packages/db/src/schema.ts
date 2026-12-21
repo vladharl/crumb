@@ -2416,6 +2416,13 @@ export const signals = pgTable("signals", {
   country: varchar("country", { length: 8 }),
   accountId: uuid("account_id").references(() => accounts.id, { onDelete: "set null" }),
   itemId: uuid("item_id").references(() => items.id, { onDelete: "cascade" }),
+  // A review or post a teammate added to a request as evidence (Inbox "Not
+  // sorted yet"). Unlike itemId (a request's own mirror), deleting the
+  // request keeps the review.
+  evidenceItemId: uuid("evidence_item_id").references(() => items.id, { onDelete: "set null" }),
+  // When a teammate sorted it: added to a request or dismissed. Null = still
+  // in "Not sorted yet".
+  sortedAt: timestamp("sorted_at", { withTimezone: true }),
   meta: jsonb("meta").$type<Record<string, unknown>>().notNull().default({}),
   // ── Crumb AI (Cloud only; phase 6) ──
   embedding: vector1024("embedding"),
@@ -2438,6 +2445,7 @@ export const signals = pgTable("signals", {
   byWsTime: index("signals_ws_time_idx").on(t.workspaceId, t.occurredAt),
   byWsVersion: index("signals_ws_version_idx").on(t.workspaceId, t.platform, t.appVersion),
   byWsTopic: index("signals_ws_topic_idx").on(t.workspaceId, t.topicId, t.occurredAt),
+  byEvidence: index("signals_evidence_idx").on(t.evidenceItemId),
 }));
 export type Signal = typeof signals.$inferSelect;
 export type NewSignal = typeof signals.$inferInsert;
