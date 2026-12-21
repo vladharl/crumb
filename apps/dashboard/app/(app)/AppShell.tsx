@@ -125,13 +125,10 @@ function greetTheConsole() {
   if (consoleGreeted || typeof window === "undefined") return;
   consoleGreeted = true;
   const ember = "color:#CF470D;font:600 14px/1.5 ui-sans-serif,system-ui";
-  const mute = "color:#8A8278;font:400 12px/1.6 ui-sans-serif,system-ui";
   const ink = "color:#37443D;font:400 12px/1.6 ui-sans-serif,system-ui";
   console.log(
-    "%cCrumb%c  ·  follow the trail.\n" +
-      "%cReading the console? That's the kind of follow-through Crumb runs on.\n" +
-      "It's open source. Self-host it, read the source, make it yours.",
-    ember, mute, ink,
+    "%cCrumb%c is open source: https://github.com/vladharl/crumb",
+    ember, ink,
   );
 }
 

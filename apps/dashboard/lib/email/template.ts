@@ -33,7 +33,7 @@ function ttlPhrase(min: number): string {
 }
 
 export function renderMagicLinkHtml(v: MagicLinkVars): string {
-  const workspace = v.workspaceName ? `· ${escapeHtml(v.workspaceName)}` : "";
+  const workspace = v.workspaceName ? escapeHtml(v.workspaceName) : "";
   const ttl = escapeHtml(ttlPhrase(v.ttlMinutes));
   const link = escapeHtml(v.link);
   return `<!doctype html>
@@ -47,8 +47,8 @@ export function renderMagicLinkHtml(v: MagicLinkVars): string {
               <tr>
                 <td style="padding-right:10px">${brandMark()}</td>
                 <td>
-                  <div style="font-weight:600;font-size:18px;letter-spacing:-0.01em">Crumb</div>
-                  <div style="font-size:12px;color:#5C5B66">Follow the trail${workspace ? ` ${workspace}` : "."}</div>
+                  <div style="font-weight:600;font-size:18px;letter-spacing:-0.01em">Crumb</div>${workspace ? `
+                  <div style="font-size:12px;color:#5C5B66">${workspace}</div>` : ""}
                 </td>
               </tr>
             </table>
@@ -121,7 +121,6 @@ export function renderSignupVerifyHtml(v: SignupVerifyVars): string {
                 <td style="padding-right:10px">${brandMark()}</td>
                 <td>
                   <div style="font-weight:600;font-size:18px;letter-spacing:-0.01em">Crumb</div>
-                  <div style="font-size:12px;color:#5C5B66">Follow the trail.</div>
                 </td>
               </tr>
             </table>
