@@ -1,8 +1,8 @@
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
-import { eq, inArray, sql } from "drizzle-orm";
-import { db, accounts, accountUsers, crmOpportunities, itemOpportunities, items, workspaces, workspaceUsers } from "@crumb/db";
-import { SALESFORCE_TOOLS } from "@/lib/mcp/salesforce-tools";
+import { and, eq, inArray, sql } from "drizzle-orm";
+import { db, accounts, accountUsers, crmOpportunities, itemOpportunities, itemRecords, items, replies, workspaces, workspaceUsers } from "@crumb/db";
+import { SALESFORCE_TOOLS, readRecords } from "@/lib/mcp/salesforce-tools";
 import { V2_ROUTES, matchRoute } from "@/lib/api-v2";
 
 // The Crumb app for Salesforce: requests by Account or Opportunity id, a
@@ -14,6 +14,19 @@ import { V2_ROUTES, matchRoute } from "@/lib/api-v2";
 
 const reachable = await db.execute(sql`select 1`).then(() => true, () => false);
 const tool = (name: string) => SALESFORCE_TOOLS.find(t => t.name === name)!;
+
+describe("linked records", () => {
+  it("keeps only well-formed objects and ids, at most 20", () => {
+    expect(readRecords([
+      { object: "ReturnOrder", id: "0OR000000000001AAA", label: "RO-0042" },
+      { object: "Bad Object", id: "0OR000000000001AAA" },
+      { object: "Case", id: "not-an-id" },
+      "junk",
+    ])).toEqual([{ object: "ReturnOrder", id: "0OR000000000001AAA", label: "RO-0042" }]);
+    expect(readRecords(Array.from({ length: 30 }, () => ({ object: "Case", id: "500A00000000001AAA" })))).toHaveLength(20);
+    expect(readRecords(null)).toEqual([]);
+  });
+});
 
 describe("routes", () => {
   it("serves both tools under /api/v2/salesforce", () => {
@@ -69,5 +82,36 @@ describe.skipIf(!reachable && !process.env.CI)("salesforce tools", () => {
     const args = { sf_account_id: "001Z00000000000AAQ", contact_email: "x@y.test", type: "idea", title: "t" };
     await expect(tool("salesforce_log_feedback").handler(args, ctx)).rejects.toThrow("account_not_synced");
     await expect(tool("salesforce_log_feedback").handler(args, { ...(ctx as object), role: "viewer" } as never)).rejects.toThrow("forbidden");
+  });
+
+  it("logs from a Case with its return orders, adds a second Case to it, and lists them first on the Case", async () => {
+    const { ctx } = await setup();
+    const caseA = "500A00000000001AAA", caseB = "500A00000000002AAA";
+    const a = (await tool("salesforce_log_feedback").handler({
+      sf_account_id: "001A00000000000AAQ", sf_record_id: caseA, sf_case_number: "00001026",
+      related_records: [{ object: "ReturnOrder", id: "0OR000000000001AAA", label: "RO-0042" }],
+      contact_email: "dana@acme.test", type: "bug", title: "Scanner returns",
+    }, ctx)) as { short_id: string; added_to_existing: boolean };
+    expect(a.added_to_existing).toBe(false);
+    const wsId = (ctx as { workspaceId: string }).workspaceId;
+    const [it] = await db.select().from(items).where(and(eq(items.workspaceId, wsId), eq(items.shortId, a.short_id)));
+    const recs = await db.select().from(itemRecords).where(eq(itemRecords.itemId, it!.id));
+    expect(recs.map(r => [r.object, r.label, r.url])).toEqual(expect.arrayContaining([
+      ["Case", "Case 00001026", `https://acme.my.salesforce.test/lightning/r/Case/${caseA}/view`],
+      ["ReturnOrder", "RO-0042", "https://acme.my.salesforce.test/lightning/r/ReturnOrder/0OR000000000001AAA/view"],
+    ]));
+
+    const b = (await tool("salesforce_log_feedback").handler({
+      sf_account_id: "001B00000000000AAQ", sf_record_id: caseB, sf_case_number: "00001027",
+      contact_email: "eve@acme.test", type: "bug", title: "Same scanner issue", add_to: a.short_id,
+    }, ctx)) as { short_id: string; added_to_existing: boolean };
+    expect(b).toMatchObject({ short_id: a.short_id, added_to_existing: true });
+    expect(await db.select().from(itemRecords).where(eq(itemRecords.itemId, it!.id))).toHaveLength(3);
+    const notes = await db.select().from(replies).where(eq(replies.itemId, it!.id));
+    expect(notes.some(n => n.internal && n.body.includes("Case 00001027"))).toBe(true);
+
+    const listed = (await tool("salesforce_record_requests").handler({ sf_account_id: "001A00000000000AAQ", sf_case_id: caseB.slice(0, 15) }, ctx)) as { requests: Array<{ short_id: string; linked_to_case: boolean }> };
+    expect(listed.requests[0]).toMatchObject({ short_id: a.short_id, linked_to_case: true });
+    expect(listed.requests.find(r => r.short_id === "FB-9999")?.linked_to_case).toBe(false);
   });
 });

@@ -217,6 +217,9 @@ export const workspaces = pgTable("workspaces", {
   notices: jsonb("notices").$type<NoticeConfig>(),
   // Azure DevOps and ServiceNow (lib/integrations/azure-devops.ts, servicenow.ts).
   trackers: jsonb("trackers").$type<TrackerConfig>(),
+  // Customer success platforms (lib/integrations/gainsight.ts). Secrets are
+  // sealed. Pendo and Qualtrics are feedback connections instead.
+  success: jsonb("success").$type<SuccessConfig>(),
 
   // ── MS Teams incoming webhook (vendor channel firehose; sealed) ──────
   // A Teams "Workflows"/incoming-webhook URL the workspace pastes; key events
@@ -502,6 +505,9 @@ export const accounts = pgTable("accounts", {
   // Next renewal: the mapped Account date field, else the earliest open
   // renewal opportunity's close date. Null when the CRM has neither.
   renewalDate: timestamp("renewal_date", { withTimezone: true, mode: "date" }),
+  // What the customer success tools say about this account: Gainsight health,
+  // renewal and risk, Pendo usage and NPS. Refreshed by the hourly crm-sync.
+  success: jsonb("success").$type<AccountSuccess>(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({
   byWs: index("accounts_workspace_idx").on(t.workspaceId),
@@ -693,6 +699,26 @@ export const itemOpportunities = pgTable("item_opportunities", {
   byOpp: index("item_opportunities_opp_idx").on(t.opportunityId),
 }));
 
+// Records in another system a request is tied to: a Salesforce Case it was
+// logged from, the return orders (RMAs) on that Case. Shown on the thread
+// with a link back. object is the source's API name (Case, ReturnOrder).
+export const itemRecords = pgTable("item_records", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  itemId: uuid("item_id").notNull().references(() => items.id, { onDelete: "cascade" }),
+  provider: varchar("provider", { length: 16 }).notNull(), // salesforce
+  object: varchar("object", { length: 80 }).notNull(),
+  recordId: varchar("record_id", { length: 32 }).notNull(),
+  label: text("label"),
+  url: text("url"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  uniq: unique("item_records_uniq").on(t.itemId, t.provider, t.recordId),
+  byRecord: index("item_records_record_idx").on(t.workspaceId, t.provider, t.recordId),
+}));
+
+export type ItemRecord = typeof itemRecords.$inferSelect;
+
 // What Crumb last wrote to the CRM for an item, so an unchanged request is
 // never written again (write-back of request links and status).
 export const crmWritebacks = pgTable("crm_writebacks", {
@@ -725,6 +751,42 @@ export type TrackerConfig = {
     instance: string; user: string; password: string; table: string;
     brokenAt?: string | null;
   } | null;
+};
+
+// Gainsight NXT (Settings > Integrations > Revenue). Field names differ per
+// tenant, so the admin names them. key is sealed. brokenAt: Gainsight refused
+// the key; the card asks for a new one.
+export type SuccessConfig = {
+  gainsight?: {
+    baseUrl: string; key: string;
+    healthField: string; renewalField: string; riskField: string;
+    // Timeline activity type Crumb writes status changes as. Empty: no writes.
+    activityType: string;
+    // A Gainsight user's email: the Timeline API needs an author.
+    author: string;
+    brokenAt?: string | null;
+    syncedAt?: string | null;
+    matched?: number;
+  } | null;
+};
+
+export type AccountSuccess = {
+  gainsight?: {
+    companyId: string;
+    health: number | null; // 0-100 score, when the field is a number
+    healthLabel: string | null; // the field as Gainsight shows it
+    renewal: string | null; // ISO date
+    risk: string | null;
+    syncedAt: string;
+  };
+  pendo?: {
+    visitors30d: number;
+    activeDays30d: number;
+    events30d: number;
+    lastVisit: string | null;
+    nps: number | null; // mean of the last 90 days' NPS answers
+    syncedAt: string;
+  };
 };
 
 export type TicketSyncConfig = {

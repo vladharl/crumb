@@ -24,6 +24,8 @@ const SOURCES = [
   { value: "intercom", label: "Intercom" },
   { value: "freshdesk", label: "Freshdesk" },
   { value: "freshchat", label: "Freshchat" },
+  { value: "pendo", label: "Pendo" },
+  { value: "qualtrics", label: "Qualtrics" },
   { value: "github", label: "GitHub community" },
   { value: "discord", label: "Discord" },
   { value: "appstore", label: "App Store and TestFlight (Signals)" },

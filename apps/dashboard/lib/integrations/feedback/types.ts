@@ -7,7 +7,7 @@ import type { IntegrationConnection } from "@crumb/db";
 // (lib/integrations/crm/types.ts) but pulls *records to extract* rather than
 // *accounts to reconcile*.
 
-export type FeedbackProvider = "gong" | "zendesk" | "intercom" | "freshdesk" | "freshchat";
+export type FeedbackProvider = "gong" | "zendesk" | "intercom" | "freshdesk" | "freshchat" | "pendo" | "qualtrics";
 
 // One pulled record (a ticket, a chat conversation, a call), normalized to the
 // minimum the extraction gate needs. `text` is the full content to extract from;
@@ -43,6 +43,9 @@ export type ConnectionConfig = {
   baseUrl?: string; // gong / freshchat: API base URL
   email?: string; // zendesk: agent email for token auth
   region?: string; // freshchat: data-center region
+  datacenter?: string; // qualtrics: <datacenter>.qualtrics.com
+  surveyId?: string; // qualtrics: SV_...
+  scoreQuestion?: string; // qualtrics: QID of the score question, optional
 };
 
 // What an adapter reads off a connection: the saved row, or the unsaved form

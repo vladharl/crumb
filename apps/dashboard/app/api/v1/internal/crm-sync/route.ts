@@ -7,6 +7,8 @@ import { syncCrmAccounts, type SyncResult } from "@/lib/integrations/crm/sync";
 import { syncStripeArr, type BillingSyncResult } from "@/lib/integrations/billing/sync";
 import { syncIntercomArr, type IntercomArrResult } from "@/lib/integrations/feedback/intercom-revenue";
 import { sweepCohorts } from "@/lib/integrations/analytics/sync";
+import { syncPendoUsage, type PendoUsageResult } from "@/lib/integrations/feedback/pendo-usage";
+import { sweepGainsight } from "@/lib/success-sync";
 import { log } from "@/lib/log";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +17,8 @@ export const runtime = "nodejs";
 // Operator-facing CRM refresh (feature 1). Pulls accounts + ARR for every
 // workspace with a connected CRM, and ARR from each connected Stripe and
 // from Intercom's company monthly spend where Intercom is connected, and
-// product analytics cohorts (lib/integrations/analytics). Shares the CRUMB_INTERNAL_SWEEP_SECRET auth
+// product analytics cohorts (lib/integrations/analytics), Gainsight health and
+// renewal, and Pendo account usage. Shares the CRUMB_INTERNAL_SWEEP_SECRET auth
 // with the replay-sweep cron — no vendor-user context for a cron job.
 //
 //   curl -X POST -H "X-Crumb-Sweep-Secret: $CRUMB_INTERNAL_SWEEP_SECRET" \
@@ -81,6 +84,21 @@ export async function POST(req: Request) {
     return { connections: 0, pulled: 0, failed: 0 };
   });
 
+  // Customer success context: Gainsight health/renewal/risk, Pendo usage.
+  const gainsight = await sweepGainsight().catch(err => {
+    log.warn("gainsight sweep failed", { scope: "crumb/gainsight", err: String(err) });
+    return [];
+  });
+  const pendoRows = await db
+    .select({ id: integrationConnections.workspaceId })
+    .from(integrationConnections)
+    .where(and(eq(integrationConnections.provider, "pendo"), eq(integrationConnections.status, "active")));
+  const pendoWs = pendoRows.length
+    ? await db.select().from(workspaces).where(inArray(workspaces.id, pendoRows.map((r) => r.id)))
+    : [];
+  const pendo: Array<{ workspace: string } & PendoUsageResult> = [];
+  for (const ws of pendoWs) pendo.push({ workspace: ws.slug, ...(await syncPendoUsage(ws)) });
+
   const billingFailed = billing.filter((b) => !b.ok && b.error !== "plan_required");
   if (billingFailed.length) {
     log.warn("crm-sync cron: some Stripe syncs didn't complete", {
@@ -99,5 +117,5 @@ export async function POST(req: Request) {
     });
   }
   log.info("crm-sync cron ran", { scope: "crumb/crm", workspaces: rows.length, upserted, failed: failed.length, paused });
-  return NextResponse.json({ workspaces: rows.length, upserted, failed: failed.length, paused, results, billing, intercom, cohorts });
+  return NextResponse.json({ workspaces: rows.length, upserted, failed: failed.length, paused, results, billing, intercom, cohorts, gainsight, pendo });
 }
