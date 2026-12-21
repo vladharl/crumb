@@ -36,6 +36,8 @@ export function SignalsToolbar({ path, query, options, resultCount }: {
       options: [{ value: ANY, label: "Any platform" }, ...options.platforms.map(p => ({ value: p, label: PLATFORM_LABEL[p] ?? p }))] }] : []),
     ...(options.versions.length ? [{ key: "version", label: "App version", value: scope.version ?? ANY, any: ANY, searchable: options.versions.length > 8, onChange: set("version"),
       options: [{ value: ANY, label: "Any version" }, ...options.versions.map(v => ({ value: v, label: v }))] }] : []),
+    ...(options.topics.length ? [{ key: "topic", label: "Topic", value: scope.topic ?? ANY, any: ANY, searchable: options.topics.length > 8, onChange: set("topic"),
+      options: [{ value: ANY, label: "Any topic" }, { value: "none", label: "In no topic yet" }, ...options.topics.map(t => ({ value: t.id, label: t.name }))] }] : []),
     { key: "rating", label: "Rating", value: scope.rating ?? ANY, any: ANY, onChange: set("rating"),
       options: [{ value: ANY, label: "Any rating" }, ...RATINGS] },
     ...(options.langs.length ? [{ key: "lang", label: "Language", value: scope.lang ?? ANY, any: ANY, searchable: options.langs.length > 8, onChange: set("lang"),
@@ -48,7 +50,7 @@ export function SignalsToolbar({ path, query, options, resultCount }: {
         sort={{ value: scope.sort, options: SORTS, onChange: v => go({ sort: v }) }}
         groups={groups}
         resultCount={resultCount}
-        onReset={() => go({ sort: null, channel: "production", kind: null, platform: null, version: null, rating: null, lang: null, q: null })}
+        onReset={() => go({ sort: null, channel: "production", kind: null, platform: null, version: null, rating: null, lang: null, q: null, topic: null })}
       />
       <div className={s.toolRight}>
         <form className={s.searchForm} onSubmit={e => { e.preventDefault(); go({ q: q.trim() || null }); }}>

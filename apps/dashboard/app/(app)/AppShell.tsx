@@ -41,6 +41,7 @@ const INSIGHTS_SUBS = [
 ];
 // Signals' own pages: feedback analytics at volume.
 const SIGNALS_SUBS = [
+  { href: "/signals/topics",   label: "Topics" },
   { href: "/signals/releases", label: "Release compare" },
 ];
 const onSignalsSub = (p: string) => SIGNALS_SUBS.some(s => p === s.href || p.startsWith(`${s.href}/`));

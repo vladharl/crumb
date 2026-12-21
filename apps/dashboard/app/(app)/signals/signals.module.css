@@ -50,3 +50,11 @@
   .grid2, .cmp { grid-template-columns: minmax(0, 1fr); }
   .cmpCol + .cmpCol { border-left: 0; border-top: 1px solid var(--hair); }
 }
+.gist { font-size: var(--fs-sm); color: var(--mute); font-style: italic; }
+.topicLine { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.topicChip { font-size: var(--fs-xs); padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--text); text-decoration: none; }
+.topicChip:hover { color: var(--accent-deep); }
+.mood { font-size: var(--fs-xs); font-weight: 600; }
+.moodNeg { color: var(--rust-deep); }
+.moodPos { color: var(--green-deep); }
+.moodMid { color: var(--mute); }
