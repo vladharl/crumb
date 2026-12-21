@@ -145,7 +145,7 @@ export function SourcesPanel({ sources, canEdit, allowed }: { sources: Source[];
         <CardHead title="Signal sources" after={canEdit && allowed && !adding ? <Btn sm onClick={() => setAdding(true)}>Add source</Btn> : null} />
         <div className="card-body col gap-2">
           <p className="text-sm muted" style={{ margin: 0 }}>
-            Reviews and tester notes for <Link href="/signals">Signals</Link>. Crumb pulls each source every 30 minutes.
+            Reviews, tester notes and public posts for <Link href="/signals">Signals</Link>. Crumb pulls each source every 30 minutes.
             TestFlight feedback counts as beta, so it stays out of released-app numbers unless you ask for it.
           </p>
           {!allowed && <p className="text-sm" style={{ margin: 0 }}>Signal sources need a plan with integrations. Uploads still work.</p>}

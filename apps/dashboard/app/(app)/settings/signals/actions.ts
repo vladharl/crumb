@@ -9,6 +9,7 @@ import { seal } from "@/lib/crypto-at-rest";
 import { integrationsAllowed } from "@/lib/entitlements";
 import { syncSignalSource } from "@/lib/signals/sync";
 import { importSignals } from "@/lib/signals/upload";
+import { subredditList } from "@/lib/signals/social";
 import { SOURCE_FORMS, type SourceKindForm } from "./forms";
 
 export type Result = { ok: true; message?: string } | { ok: false; error: string };
@@ -43,7 +44,8 @@ export async function saveSource(input: { id?: string; kind: string; name: strin
     const v = String(input.config?.[f.key] ?? "").trim();
     if (f.required && !v) return { ok: false, error: `Enter the ${f.label.toLowerCase()}.` };
     if (v && f.pattern && !new RegExp(f.pattern).test(v)) return { ok: false, error: f.hint ?? `Check the ${f.label.toLowerCase()}.` };
-    if (v) (config as Record<string, string>)[f.key] = v.slice(0, 300);
+    if (v && f.key === "subreddits") config.subreddits = subredditList(v);
+    else if (v) (config as Record<string, string>)[f.key] = v.slice(0, 300);
   }
   const secret = String(input.secret ?? "").trim();
   if (input.id) {
@@ -53,7 +55,7 @@ export async function saveSource(input: { id?: string; kind: string; name: strin
       .where(and(eq(signalSources.id, input.id), eq(signalSources.workspaceId, ws.id))).returning({ id: signalSources.id });
     if (!r.length) return { ok: false, error: "That source no longer exists." };
   } else {
-    if (form.secretLabel && !secret) return { ok: false, error: `Paste the ${form.secretLabel.toLowerCase()}.` };
+    if (form.secretLabel && !form.secretOptional && !secret) return { ok: false, error: `Paste the ${form.secretLabel.toLowerCase()}.` };
     const count = (await db.select({ id: signalSources.id }).from(signalSources).where(eq(signalSources.workspaceId, ws.id))).length;
     if (count >= LIMIT) return { ok: false, error: `A workspace can have ${LIMIT} signal sources.` };
     await db.insert(signalSources).values({ workspaceId: ws.id, kind: form.kind, name, config, secret: secret ? seal(secret) : null });
