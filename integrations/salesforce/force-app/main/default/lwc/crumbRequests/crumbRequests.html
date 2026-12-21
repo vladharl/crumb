@@ -5,15 +5,32 @@
         <div class="slds-p-horizontal_medium">
             <template lwc:if={showForm}>
                 <div class="crumb-form slds-p-bottom_medium">
-                    <lightning-radio-group name="type" label="Type" options={typeOptions} value={type}
-                        type="button" onchange={onType}></lightning-radio-group>
-                    <lightning-input label="What do they need?" value={title} max-length="200" required onchange={onTitle}></lightning-input>
-                    <lightning-textarea label="Their words" value={body} onchange={onBody}></lightning-textarea>
+                    <lightning-combobox label="Log as" options={modeOptions} value={mode} onchange={onMode}></lightning-combobox>
                     <lightning-combobox label="Customer contact" options={contacts} value={contactEmail}
                         placeholder="Pick a contact" onchange={onContact} required></lightning-combobox>
-                    <div class="slds-m-top_small">
-                        <lightning-button variant="brand" label="Log request" onclick={submit} disabled={sending}></lightning-button>
-                    </div>
+                    <template lwc:if={isNew}>
+                        <lightning-combobox label="Type" options={typeOptions} value={type} onchange={onType}></lightning-combobox>
+                        <lightning-input label="What do they need?" value={title} max-length="200" required onchange={onTitle}></lightning-input>
+                        <lightning-textarea label="Their words" value={body} onchange={onBody}></lightning-textarea>
+                        <div class="slds-m-top_small">
+                            <lightning-button variant="brand" label="Log request" onclick={submit} disabled={sending}></lightning-button>
+                        </div>
+                    </template>
+                    <template lwc:else>
+                        <lightning-input type="search" label="Find a request" value={query} onchange={onQuery}></lightning-input>
+                        <ul class="crumb-list">
+                            <template for:each={found} for:item="f">
+                                <li key={f.key} class="crumb-row">
+                                    <div class="crumb-main">
+                                        <span class="crumb-title">{f.title}</span>
+                                        <div class="crumb-meta"><span class="crumb-id">{f.short_id}</span><span>{f.account}</span></div>
+                                    </div>
+                                    <lightning-button label="Add" data-id={f.short_id} onclick={addTo} disabled={sending}></lightning-button>
+                                </li>
+                            </template>
+                        </ul>
+                        <template lwc:if={noneFound}><p class="slds-text-color_weak">Nothing matches.</p></template>
+                    </template>
                 </div>
             </template>
 
@@ -38,6 +55,7 @@
                                 <div class="crumb-meta">
                                     <span class="crumb-id">{r.short_id}</span>
                                     <template lwc:if={r.linked_to_opportunity}><span class="crumb-tag">On this deal</span></template>
+                                    <template lwc:if={r.linked_to_case}><span class="crumb-tag">On this case</span></template>
                                     <span>{r.asking}</span>
                                     <template lwc:if={r.arr}><span>· {r.arr} at stake</span></template>
                                 </div>

@@ -23,11 +23,13 @@ export const SLACK_SOURCE = "slack";
 export const MCP_SOURCE = "mcp";
 // Logged by a sales or support rep from a Salesforce record (the Crumb app).
 export const SALESFORCE_SOURCE = "salesforce";
+// Logged by a rep from an email in Outlook (Crumb for Outlook add-in).
+export const OUTLOOK_SOURCE = "outlook";
 
 // Inbound feedback connectors (the pulled sources). Mirrors FEEDBACK_PROVIDERS.
 // GitHub and Discord community posts come in the same way; their authors have
 // no real email address to write to.
-export const PULLED_CONNECTOR_SOURCES = new Set(["gong", "zendesk", "intercom", "freshdesk", "freshchat", "github", "discord"]);
+export const PULLED_CONNECTOR_SOURCES = new Set(["gong", "zendesk", "intercom", "freshdesk", "freshchat", "pendo", "qualtrics", "github", "discord"]);
 
 export function isPulledConnectorSource(source: string | null | undefined): boolean {
   return source != null && PULLED_CONNECTOR_SOURCES.has(source);
