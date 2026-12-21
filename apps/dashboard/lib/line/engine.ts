@@ -17,7 +17,8 @@ import { attachContact, ensureContact, reachableByEmail, type Contact } from "./
 import { extractContact } from "./contacts-parse";
 import { safetyCheck } from "./safety";
 import { lineStrings } from "./strings";
-import type { AgentDecision, HandoffReason, TurnInput } from "./protocol";
+import type { HandoffReason, TurnInput } from "./protocol";
+import type { Turn } from "./turn";
 import { pageSafety } from "./alerts";
 
 // Crumb Line: one customer message in, the agent's answer out. The model only
@@ -153,8 +154,8 @@ export async function customerSays(ws: LineWorkspace, convIn: Conversation, rawT
     return { replies: out, conversation: conv };
   }
 
-  const decision = await decide(ws, conv, contact);
-  if (!decision) {
+  const turn = await decide(ws, conv, contact, line);
+  if (!turn) {
     // No model (Cloud AI off, cap reached, or the model failed): the message
     // still reaches a person.
     const capped = (await startedToday(ws.id)) > line.dailyCap;
@@ -163,13 +164,18 @@ export async function customerSays(ws: LineWorkspace, convIn: Conversation, rawT
     return { replies: out, conversation: conv };
   }
 
+  const decision = turn.decision;
   if (decision.lang && decision.lang !== conv.lang) conv = await patch(conv, { lang: decision.lang });
-  const meta: Record<string, unknown> = { action: decision.action };
+  // The check's result stays on the message, with the model's own words when
+  // fixed words went out instead, for the team and for later evals.
+  const meta: Record<string, unknown> = { action: decision.action, check: turn.check };
+  if (turn.modelReply && !turn.check.ok) meta.modelReply = turn.modelReply;
   let reply = decision.reply;
 
   switch (decision.action) {
     case "ask":
     case "answer":
+    case "outside":
       if (conv.itemId && decision.action === "answer") await addToRequest(conv, text);
       break;
     case "file":
@@ -183,23 +189,21 @@ export async function customerSays(ws: LineWorkspace, convIn: Conversation, rawT
       conv = await reload(conv.id);
       meta.itemShortId = filed?.shortId ?? null;
       if (decision.roadmapId) meta.roadmapId = decision.roadmapId;
-      // A match says what the roadmap says, in our words: small models tend
-      // to call a shipped feature "your request" (lib/line/strings.ts).
-      if (decision.action === "match" && decision.roadmapId) {
-        const entry = (await listPublicRoadmap(ws.id, { shippedLimit: 10 })).find(r => r.id === decision.roadmapId);
-        if (entry) reply = lineStrings(decision.lang ?? conv.lang).matched(entry.lane, entry.name);
-      }
       const who = await ensureContact(conv, line.accountName);
       if (!reachableByEmail(who) && !who.phone) reply = `${reply} ${lineStrings(decision.lang ?? conv.lang).askContact}`;
       break;
     }
-    case "handoff":
-      if (!conv.itemId) await fileRequest(ws, conv, { title: decision.title || firstWords(text), body: decision.body || text, type: decision.type ?? "question" });
-      conv = await handOff(ws, await reload(conv.id), decision.handoffReason ?? "asked", text);
-      meta.reason = decision.handoffReason;
-      // Someone may be in danger: our fixed, tested words, not the model's.
-      if (decision.handoffReason === "safety") reply = lineStrings(decision.lang ?? conv.lang).safety;
+    case "sales":
+    case "handoff": {
+      const reason: HandoffReason = decision.action === "sales" ? "sales" : decision.handoffReason ?? "asked";
+      if (!conv.itemId) {
+        const title = decision.title || firstWords(text);
+        await fileRequest(ws, conv, { title: reason === "sales" ? `Sales: ${title}` : title, body: decision.body || text, type: decision.type ?? "question" });
+      }
+      conv = await handOff(ws, await reload(conv.id), reason, text);
+      meta.reason = reason;
       break;
+    }
   }
 
   out.push(await say(conv.id, "agent", reply, meta));
@@ -221,9 +225,8 @@ async function ownRequests(conv: Conversation, contact: Contact | null) {
   return conv.itemId ? db.select(cols).from(items).where(eq(items.id, conv.itemId)).limit(1) : [];
 }
 
-async function decide(ws: LineWorkspace, conv: Conversation, contact: Contact | null): Promise<AgentDecision | null> {
+async function decide(ws: LineWorkspace, conv: Conversation, contact: Contact | null, line: ReturnType<typeof readLine>): Promise<Turn | null> {
   if (!lineAgentConfigured() || !aiAllowedFor(ws, LINE_SOURCE)) return null;
-  const line = readLine(ws.line);
   if ((await startedToday(ws.id)) > line.dailyCap) return null;
 
   const [history, roadmap, own, filed] = await Promise.all([
@@ -243,6 +246,7 @@ async function decide(ws: LineWorkspace, conv: Conversation, contact: Contact | 
     asksSoFar: history.filter(h => h.role === "agent" && (h.meta as { action?: string } | null)?.action === "ask").length,
     maxAsks: MAX_ASKS,
     filed: filed[0] ? { title: filed[0].title } : null,
+    contacts: { sales: line.salesContact, support: line.supportContact },
   };
   try {
     const r = await withAiBudget(ws, () => decideTurn(input));
