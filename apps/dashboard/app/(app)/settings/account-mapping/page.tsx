@@ -40,7 +40,7 @@ export default async function AccountMappingPage() {
         after={<Pill>{initial.length} {initial.length === 1 ? "account" : "accounts"}</Pill>}
       />
       <div className="card-body col gap-4">
-        <p className="text-sm muted" style={{ margin: 0, maxWidth: "62ch" }}>
+        <p className="text-sm muted" style={{ margin: 0 }}>
           CSV columns: <span className="mono">account_name,email,name</span>
         </p>
         <AccountMappingPanel initial={initial} isManager={user.role === "admin" || user.role === "pm"} canImport={can(perms, "accounts.import")} canExport={can(perms, "data.export")} />

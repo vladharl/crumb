@@ -166,7 +166,7 @@ function ConnectNote({ name, provider, canInstall, isAdmin, cloud, origin }: {
   cloud: boolean;
   origin: string | null;
 }) {
-  const note = { margin: 0, lineHeight: 1.55, maxWidth: "62ch" } as const;
+  const note = { margin: 0, lineHeight: 1.55 } as const;
   if (canInstall) return isAdmin ? null : <p className="text-xs muted" style={note}>Only workspace admins can connect {name}.</p>;
   return (
     <>
@@ -590,11 +590,11 @@ export async function IntegrationsView({
         <div className="card-body col gap-3">
           <details>
           <summary className="text-xs" style={{ cursor: "pointer", color: "var(--ink)" }}>What&apos;s recorded</summary>
-          <p className="text-xs muted" style={{ margin: "8px 0 0", lineHeight: 1.55, maxWidth: "62ch" }}>
+          <p className="text-xs muted" style={{ margin: "8px 0 0", lineHeight: 1.55 }}>
             <strong style={{ fontWeight: 500 }}>When:</strong> while this is on, the widget keeps the last 2 minutes of each identified visitor's session in their browser's memory, from page load. Nothing is sent or stored until they tick "Record my session"; then those minutes go along, so the replay shows what happened before they opened the form. Unticking stops it and drops what was in memory.{" "}
             <strong style={{ fontWeight: 500 }}>What's recorded:</strong> the page as the customer sees it, their clicks and scrolling, and each network request's method, URL, status and timing, with secret-looking query values (tokens, passwords, keys) redacted. Request and response bodies are left out unless your embed sets <span className="mono">data-record-network-bodies="true"</span>; then they're kept, with secret-looking form, query and JSON values redacted. Text typed into form fields, password and email fields included, is masked; rich-text editors and hidden inputs record as-is unless you mark them (below). Sessions cap at 10 MB / 5,000 events / 30 minutes and {replayRetentionDays > 0 ? `are deleted after ${replayRetentionDays} days by the cleanup job` : "are kept indefinitely"}.
           </p>
-          <p className="text-xs muted" style={{ margin: "8px 0 0", lineHeight: 1.55, maxWidth: "62ch" }}>
+          <p className="text-xs muted" style={{ margin: "8px 0 0", lineHeight: 1.55 }}>
             <strong style={{ fontWeight: 500 }}>Heads up:</strong> if your site uses a strict Content-Security-Policy (<span className="mono">script-src 'self'</span>), the recorder bundle won't load. Allow this dashboard's origin in <span className="mono">script-src</span>. To opt out specific UI from recording, add <span className="mono">class="crumb-block"</span> (skip the whole subtree) or <span className="mono">class="crumb-mask"</span> (mask text).
           </p>
           </details>
@@ -610,7 +610,7 @@ export async function IntegrationsView({
           ) : cloud ? (
             <UpgradeNotice feature="session_record" isAdmin={isAdmin} />
           ) : (
-            <p className="text-xs muted" style={{ margin: 0, lineHeight: 1.55, maxWidth: "62ch" }}>
+            <p className="text-xs muted" style={{ margin: 0, lineHeight: 1.55 }}>
               Session record is available on Crumb Cloud&apos;s Growth plan. Self-hosted Crumb doesn&apos;t include it.
             </p>
           )}
@@ -653,7 +653,7 @@ export async function IntegrationsView({
                     Status sync needs a webhook in Linear
                   </summary>
                   <div className="col gap-2" style={{ marginTop: 10 }}>
-                    <p className="text-xs muted" style={{ margin: 0, lineHeight: 1.55, maxWidth: "62ch" }}>
+                    <p className="text-xs muted" style={{ margin: 0, lineHeight: 1.55 }}>
                       Linear can&apos;t register webhooks automatically. In Linear, open Settings → API → Webhooks, add the URL below, subscribe to Issue events, and sign it with your <span className="mono">LINEAR_WEBHOOK_SECRET</span>. Until then, tickets are created but engineering status won&apos;t sync back.
                     </p>
                     <div className="col gap-1">
@@ -736,7 +736,7 @@ export async function IntegrationsView({
                     Status sync needs a webhook in Jira
                   </summary>
                   <div className="col gap-2" style={{ marginTop: 10 }}>
-                    <p className="text-xs muted" style={{ margin: 0, lineHeight: 1.55, maxWidth: "62ch" }}>
+                    <p className="text-xs muted" style={{ margin: 0, lineHeight: 1.55 }}>
                       In Jira, open Settings → System → WebHooks, create a webhook with the URL below for issue updated events, and set its secret to your <span className="mono">JIRA_WEBHOOK_SECRET</span>. Until then, tickets are created but engineering status won&apos;t sync back.
                     </p>
                     <div className="col gap-1">

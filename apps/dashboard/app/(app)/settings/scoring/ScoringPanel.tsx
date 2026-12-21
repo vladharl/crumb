@@ -67,7 +67,7 @@ export function ScoringPanel({ initial, canEdit, fieldLabels, preview, arrHidden
       <Card>
         <CardHead title="Scoring" after={<Pill>{PRESETS.find(p => p.value === initial.preset)?.label.replace(" (default)", "")}</Pill>} />
         <div className="card-body col gap-3">
-          <p className="text-sm muted" style={{ margin: 0, maxWidth: "62ch" }}>
+          <p className="text-sm muted" style={{ margin: 0 }}>
             Revenue ranks by ARR at stake. Pick another score to add it as a sort in the inbox and a card on each request.
           </p>
           <div className="row gap-3 center" style={{ flexWrap: "wrap" }}>
