@@ -162,8 +162,18 @@ const nextConfig = {
       ...securityHeaders.filter(h => h.key !== "X-Frame-Options" && h.key !== "Content-Security-Policy"),
       { key: "Content-Security-Policy", value: "frame-ancestors *; base-uri 'self'; object-src 'none'" },
     ];
+    // Crumb for Outlook's task pane is framed by Outlook on the web and the
+    // new Outlook. Only Microsoft's Office hosts may frame it.
+    const outlookHeaders = [
+      ...securityHeaders.filter(h => h.key !== "X-Frame-Options" && h.key !== "Content-Security-Policy"),
+      {
+        key: "Content-Security-Policy",
+        value: "frame-ancestors 'self' https://*.office.com https://*.office365.com https://*.outlook.com https://*.live.com https://*.cloud.microsoft https://*.microsoft.com https://*.officeapps.live.com; base-uri 'self'; object-src 'none'",
+      },
+    ];
     return [
-      { source: "/:path((?!.+/(?:roadmap|changelog)/embed$).*)", headers: securityHeaders },
+      { source: "/:path((?!.+/(?:roadmap|changelog)/embed$)(?!addins/outlook/).*)", headers: securityHeaders },
+      { source: "/addins/outlook/:file*", headers: outlookHeaders },
       { source: "/:slug/roadmap/embed", headers: embedHeaders },
       { source: "/:slug/changelog/embed", headers: embedHeaders },
     ];

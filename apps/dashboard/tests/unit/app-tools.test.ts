@@ -2,15 +2,16 @@ import { afterAll, describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
 import { eq, inArray, sql } from "drizzle-orm";
 import { db, accounts, accountUsers, customRoles, items, replies, workspaces, workspaceUsers } from "@crumb/db";
-import { ZENDESK_TOOLS, newAccountName, ticketUrl } from "@/lib/mcp/zendesk-tools";
+import { OUTLOOK_TOOLS, ZENDESK_TOOLS, messageUrl, newAccountName, ticketUrl } from "@/lib/mcp/app-tools";
+import { addinId, outlookManifest } from "@/lib/outlook-manifest";
 import { V2_ROUTES, matchRoute } from "@/lib/api-v2";
 
-// The Crumb app for Zendesk: a ticket's customer found by email, domain or
+// The Crumb apps for Zendesk and Outlook. Zendesk: a ticket's customer found by email, domain or
 // organization; logging a ticket as a new request or adding it to one; ARR
 // hidden from a role that can't see it.
 
 const reachable = await db.execute(sql`select 1`).then(() => true, () => false);
-const tool = (name: string) => ZENDESK_TOOLS.find(t => t.name === name)!;
+const tool = (name: string) => [...ZENDESK_TOOLS, ...OUTLOOK_TOOLS].find(t => t.name === name)!;
 
 describe("zendesk app basics", () => {
   it("serves both tools under /api/v2/zendesk", () => {
@@ -89,5 +90,59 @@ describe.skipIf(!reachable && !process.env.CI)("zendesk tools", () => {
     await expect(tool("zendesk_log_feedback").handler(args, { ...(ctx as object), role: "viewer" } as never)).rejects.toThrow("forbidden");
     await expect(tool("zendesk_log_feedback").handler({ ...args, ticket_url: "https://evil.test/x" }, ctx)).rejects.toThrow("bad_ticket_url");
     await expect(tool("zendesk_log_feedback").handler({ ...args, add_to: "FB-404" }, ctx)).rejects.toThrow("not_found");
+  });
+});
+
+describe("outlook add-in basics", () => {
+  const link = "https://outlook.office.com/mail/deeplink/read/AAMkAGI2TG93AAA%3D";
+  it("serves both tools under /api/v2/outlook", () => {
+    expect(matchRoute("GET", ["outlook", "requests"])?.route.tool).toBe("outlook_sender_requests");
+    expect(matchRoute("POST", ["outlook", "feedback"])?.route.tool).toBe("outlook_log_feedback");
+  });
+
+  it("only takes Outlook on the web read links, and keeps the id's case", () => {
+    expect(messageUrl(link)).toBe(link);
+    expect(messageUrl("https://OUTLOOK.LIVE.COM/mail/deeplink/read/AAMkAGI2TG93AAA%3D")).toBe("https://outlook.live.com/mail/deeplink/read/AAMkAGI2TG93AAA%3D");
+    expect(messageUrl("https://outlook.office.com.evil.test/mail/deeplink/read/AAMkAGI2TG93AAA")).toBeNull();
+    expect(messageUrl("https://outlook.office.com/mail/deeplink/read/AAMk<script>xxxxxxxxx")).toBeNull();
+  });
+
+  it("builds a manifest with a stable id per server", () => {
+    const m = outlookManifest("https://crumb.example.com");
+    expect(addinId("https://crumb.example.com")).toBe(addinId("https://crumb.example.com"));
+    expect(addinId("https://crumb.example.com")).not.toBe(addinId("https://other.example.com"));
+    expect(addinId("https://a.test")).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(m).toContain("<SourceLocation DefaultValue=\"https://crumb.example.com/addins/outlook/taskpane.html\"/>");
+    expect(m).toContain("<Permissions>ReadItem</Permissions>");
+    expect(outlookManifest("https://x.test/?a=<b>&c")).not.toContain("<b>");
+  });
+});
+
+describe.skipIf(!reachable && !process.env.CI)("outlook tools", () => {
+  const created: string[] = [];
+  afterAll(async () => { if (created.length) await db.delete(workspaces).where(inArray(workspaces.id, created)); });
+
+  it("lists the sender's account requests and logs an email as one", async () => {
+    const [ws] = await db.insert(workspaces).values({ slug: `olapp-${randomUUID().slice(0, 8)}`, name: "OL app" }).returning();
+    created.push(ws!.id);
+    const [me] = await db.insert(workspaceUsers).values({ workspaceId: ws!.id, email: "pm@vendor.test", name: "Pam", initials: "P", role: "pm" }).returning();
+    const [acme] = await db.insert(accounts).values({ workspaceId: ws!.id, name: "Acme", arrCents: 2_000_000 }).returning();
+    await db.insert(accountUsers).values({ workspaceId: ws!.id, accountId: acme!.id, email: "pat@acme.test", name: "Pat", initials: "P" });
+    const ctx = { workspaceId: ws!.id, actorWorkspaceUserId: me!.id, role: "pm", origin: "https://app.test" } as never;
+    const link = "https://outlook.office.com/mail/deeplink/read/AAMkAGI2TG93AAA%3D";
+
+    const logged = (await tool("outlook_log_feedback").handler({
+      message_url: link, sender_email: "Ana@Acme.test", sender_name: "Ana", type: "idea", title: "CSV export",
+    }, ctx)) as { short_id: string; added_to_existing: boolean; account: string };
+    expect(logged).toMatchObject({ added_to_existing: false, account: "Acme" });
+    const [it] = await db.select().from(items).where(eq(items.shortId, logged.short_id));
+    expect(it).toMatchObject({ source: "outlook", sourceUrl: link, workspaceId: ws!.id });
+
+    const r = (await tool("outlook_sender_requests").handler({ sender_email: "bo@acme.test", message_url: link }, ctx)) as { account: unknown; requests: Array<Record<string, unknown>> };
+    expect(r.account).toEqual({ name: "Acme", matched: true });
+    expect(r.requests).toEqual([expect.objectContaining({ short_id: logged.short_id, from_this_email: true, arr_at_stake_usd: 20000 })]);
+
+    await expect(tool("outlook_log_feedback").handler({ message_url: link, sender_email: "me@gmail.com", type: "idea", title: "x" }, ctx)).rejects.toThrow("account_required");
+    await expect(tool("outlook_log_feedback").handler({ message_url: "https://evil.test/x", sender_email: "a@acme.test", type: "idea", title: "x" }, ctx)).rejects.toThrow("bad_message_url");
   });
 });
