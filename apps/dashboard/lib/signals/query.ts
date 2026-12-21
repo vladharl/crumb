@@ -20,6 +20,10 @@ export function scopeWhere(ws: string, s: SignalScope, opts: { skip?: Array<keyo
   if (s.version && !skip.has("version")) parts.push(sql`s.app_version = ${s.version}`);
   if (s.lang && !skip.has("lang")) parts.push(sql`s.lang = ${s.lang}`);
   if (s.rating && !skip.has("rating")) parts.push(s.rating === "low" ? sql`s.rating <= 2` : sql`s.rating = ${Number(s.rating)}`);
+  if (s.topic && !skip.has("topic")) {
+    parts.push(s.topic === "none" ? sql`s.topic_id IS NULL`
+      : sql`s.topic_id IN (SELECT t.id FROM signal_topics t WHERE t.workspace_id = ${ws} AND (t.id = ${s.topic}::uuid OR t.parent_id = ${s.topic}::uuid))`);
+  }
   if (s.q && !skip.has("q")) {
     const like = `%${s.q.replace(/([%_\\])/g, "\\$1")}%`;
     parts.push(sql`(s.body ILIKE ${like} OR s.title ILIKE ${like})`);
@@ -31,13 +35,16 @@ export type SignalRow = {
   id: string; kind: string; channel: string; title: string | null; body: string; rating: number | null; author: string | null;
   url: string | null; occurred_at: string; platform: string | null; app_version: string | null; device: string | null;
   os_version: string | null; lang: string | null; country: string | null; account: string | null; short_id: string | null;
+  topic_id: string | null; topic: string | null; topic_source: string | null; sentiment: number | null; gist: string | null;
 };
 
 export async function listSignals(ws: string, s: SignalScope, limit = 50, offset = 0): Promise<SignalRow[]> {
   const rows = await db.execute<SignalRow>(sql`
     SELECT s.id, s.kind, s.channel, s.title, s.body, s.rating, s.author, s.url, s.occurred_at::text AS occurred_at, s.platform,
-           s.app_version, s.device, s.os_version, s.lang, s.country, a.name AS account, i.short_id
+           s.app_version, s.device, s.os_version, s.lang, s.country, a.name AS account, i.short_id,
+           s.topic_id, t.name AS topic, s.topic_source, s.sentiment, s.gist
     FROM signals s
+    LEFT JOIN signal_topics t ON t.id = s.topic_id
     LEFT JOIN accounts a ON a.id = s.account_id
     LEFT JOIN items i ON i.id = s.item_id
     WHERE ${scopeWhere(ws, s)}
@@ -73,7 +80,7 @@ export async function signalSummary(ws: string, s: SignalScope): Promise<SignalS
   };
 }
 
-export type FilterOptions = { kinds: string[]; platforms: string[]; versions: string[]; langs: string[] };
+export type FilterOptions = { kinds: string[]; platforms: string[]; versions: string[]; langs: string[]; topics: Array<{ id: string; name: string }> };
 
 // What the filters can offer: values present in the range, ignoring the
 // filter's own choice so a picked value never empties its own list.
@@ -82,10 +89,14 @@ export async function signalOptions(ws: string, s: SignalScope): Promise<FilterO
     (await db.execute<{ v: string }>(sql`
       SELECT s.${sql.raw(col)} AS v FROM signals s WHERE ${scopeWhere(ws, s, { skip: [skip] })} AND s.${sql.raw(col)} IS NOT NULL
       GROUP BY 1 ORDER BY count(*) DESC LIMIT ${limit}`)).map(r => r.v);
-  const [kinds, platforms, versions, langs] = await Promise.all([
+  const [kinds, platforms, versions, langs, topics] = await Promise.all([
     pick("kind", "kind", 20), pick("platform", "platform", 10), pick("app_version", "version", 60), pick("lang", "lang", 40),
+    db.execute<{ id: string; name: string }>(sql`
+      SELECT t.id, CASE WHEN p.name IS NULL THEN t.name ELSE p.name || ' › ' || t.name END AS name
+      FROM signal_topics t LEFT JOIN signal_topics p ON p.id = t.parent_id
+      WHERE t.workspace_id = ${ws} AND t.status <> 'retired' ORDER BY 2 LIMIT 200`),
   ]);
-  return { kinds, platforms, versions: versions.sort((a, b) => compareVersions(b, a)), langs };
+  return { kinds, platforms, versions: versions.sort((a, b) => compareVersions(b, a)), langs, topics: [...topics] };
 }
 
 // ─── release compare ──────────────────────────────────────────

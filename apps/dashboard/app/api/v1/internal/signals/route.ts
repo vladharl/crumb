@@ -6,6 +6,8 @@ import { integrationsAllowed } from "@/lib/entitlements";
 import { sourceDue, syncSignalSource } from "@/lib/signals/sync";
 import { mirrorItems } from "@/lib/signals/store";
 import { log } from "@/lib/log";
+import { sql } from "drizzle-orm";
+import { processWorkspace, signalsAiReady } from "@/lib/signals/process";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -40,6 +42,23 @@ export async function POST(req: Request) {
     const r = await syncSignalSource(src.id);
     results.push({ workspace: ws.slug, kind: src.kind, source: src.name, ...r });
   }
-  log.info("signals sweep ran", { scope: "crumb/signals", mirrored, sources: results.length });
-  return NextResponse.json({ mirrored, sources: results });
+  // Crumb AI (Cloud): embed, place, read and find topics, within a shared
+  // 4-minute budget so runs 5 minutes apart never overlap.
+  const deadline = Date.now() + 4 * 60_000;
+  const due = await db.select().from(workspaces).where(sql`EXISTS (
+    SELECT 1 FROM signals s WHERE s.workspace_id = ${workspaces.id} AND (s.embedded_at IS NULL OR s.read_at IS NULL OR s.topic_id IS NULL)
+      AND s.created_at >= now() - interval '60 days')`);
+  const ai: Array<Record<string, unknown>> = [];
+  for (const ws of due) {
+    const left = deadline - Date.now();
+    if (left < 10_000) break;
+    if (!signalsAiReady(ws)) continue;
+    const r = await processWorkspace(ws, Math.min(left, 90_000)).catch(err => {
+      log.error("signals processing failed", { scope: "crumb/signals", workspaceId: ws.id, err: String(err) });
+      return null;
+    });
+    if (r) ai.push({ workspace: ws.slug, ...r });
+  }
+  log.info("signals sweep ran", { scope: "crumb/signals", mirrored, sources: results.length, ai: ai.length });
+  return NextResponse.json({ mirrored, sources: results, ai });
 }

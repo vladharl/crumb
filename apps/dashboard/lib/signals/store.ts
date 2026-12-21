@@ -2,6 +2,7 @@ import "server-only";
 import { sql } from "drizzle-orm";
 import { db, signals, type NewSignal } from "@crumb/db";
 import { normalizeRecord, type SignalRecord } from "./types";
+import { privacyFields, redactFor, redactNullable } from "@/lib/privacy/policy";
 
 const CHUNK = 500;
 
@@ -17,13 +18,16 @@ export async function upsertSignals(
 ): Promise<number> {
   const rows: NewSignal[] = [];
   const seen = new Set<string>();
+  // The workspace's redaction (Settings > Privacy and AI) applies before a
+  // signal is stored, as it does for requests.
+  const privacy = await privacyFields(workspaceId);
   for (const raw of records) {
     const r = normalizeRecord(raw);
     if (!r || seen.has(r.externalId)) continue;
     seen.add(r.externalId);
     rows.push({
       workspaceId, kind, sourceId, externalId: r.externalId, channel: r.channel ?? "production",
-      title: r.title ?? null, body: r.body, lang: r.lang ?? null, rating: r.rating ?? null, author: r.author ?? null,
+      title: redactNullable(privacy, r.title ?? null), body: redactFor(privacy, r.body), lang: r.lang ?? null, rating: r.rating ?? null, author: r.author ?? null,
       url: r.url ?? null, occurredAt: r.occurredAt, platform: r.platform ?? null, appVersion: r.appVersion ?? null,
       osVersion: r.osVersion ?? null, device: r.device ?? null, country: r.country ?? null, accountId: r.accountId ?? null, meta: r.meta ?? {},
     });

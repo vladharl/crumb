@@ -2229,11 +2229,66 @@ export const signals = pgTable("signals", {
   accountId: uuid("account_id").references(() => accounts.id, { onDelete: "set null" }),
   itemId: uuid("item_id").references(() => items.id, { onDelete: "cascade" }),
   meta: jsonb("meta").$type<Record<string, unknown>>().notNull().default({}),
+  // ── Crumb AI (Cloud only; phase 6) ──
+  embedding: vector1024("embedding"),
+  // -1..1 for the whole signal. Null until read; pages fall back to the rating.
+  sentiment: doublePrecision("sentiment"),
+  topicId: uuid("topic_id").references((): AnyPgColumn => signalTopics.id, { onDelete: "set null" }),
+  topicScore: doublePrecision("topic_score"),
+  // ai: placed by similarity; human: a teammate put it there.
+  topicSource: varchar("topic_source", { length: 8 }),
+  aspects: jsonb("aspects").$type<SignalAspect[]>(),
+  // A one-line English gist for signals in another language.
+  gist: text("gist"),
+  embeddedAt: timestamp("embedded_at", { withTimezone: true }),
+  readAt: timestamp("read_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({
   uniqExternal: unique("signals_ws_kind_external_uniq").on(t.workspaceId, t.kind, t.externalId),
   byWsTime: index("signals_ws_time_idx").on(t.workspaceId, t.occurredAt),
   byWsVersion: index("signals_ws_version_idx").on(t.workspaceId, t.platform, t.appVersion),
+  byWsTopic: index("signals_ws_topic_idx").on(t.workspaceId, t.topicId, t.occurredAt),
 }));
 export type Signal = typeof signals.$inferSelect;
 export type NewSignal = typeof signals.$inferInsert;
+
+// ─── signal topics (phase 6: themes for analytics at volume) ──
+// What signals are about, as a two-level tree: topics and sub-topics. Crumb AI
+// finds new ones by clustering signal embeddings (status "emerging" until a
+// teammate confirms or two weeks pass) and sorts each new signal to the
+// nearest topic centroid. Every change to the tree is a numbered taxonomy
+// version, so a report can say which version it used.
+export const signalTopics = pgTable("signal_topics", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  parentId: uuid("parent_id").references((): AnyPgColumn => signalTopics.id, { onDelete: "cascade" }),
+  name: varchar("name", { length: 80 }).notNull(),
+  description: text("description"),
+  status: varchar("status", { length: 10 }).notNull().default("active"), // active | emerging | retired
+  origin: varchar("origin", { length: 8 }).notNull().default("human"),   // ai | human
+  centroid: vector1024("centroid"),
+  // How many signals built the centroid, so new members move it by the right amount.
+  centroidN: integer("centroid_n").notNull().default(0),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  byWs: index("signal_topics_ws_idx").on(t.workspaceId, t.parentId),
+}));
+export type SignalTopic = typeof signalTopics.$inferSelect;
+
+export type TaxonomySnapshot = Array<{ id: string; parentId: string | null; name: string; status: string }>;
+
+export const signalTaxonomyVersions = pgTable("signal_taxonomy_versions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  version: integer("version").notNull(),
+  note: text("note").notNull(),
+  byWorkspaceUserId: uuid("by_workspace_user_id").references(() => workspaceUsers.id, { onDelete: "set null" }),
+  snapshot: jsonb("snapshot").$type<TaxonomySnapshot>().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  uniqVersion: unique("signal_taxonomy_ws_version_uniq").on(t.workspaceId, t.version),
+}));
+
+// Sentiment per topic a signal mentions: [{ t: topic id, s: -1..1 }].
+export type SignalAspect = { t: string; s: number };

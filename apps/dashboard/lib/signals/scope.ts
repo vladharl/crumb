@@ -18,6 +18,8 @@ export type SignalScope = {
   rating: "1" | "2" | "3" | "4" | "5" | "low" | null;
   lang: string | null;
   q: string | null;
+  /** A topic id (with its sub-topics), or "none" for signals in no topic. */
+  topic: string | null;
   sort: "new" | "low";
 };
 
@@ -37,6 +39,7 @@ export function parseSignalScope(p: Params): SignalScope {
     rating: rating && ["1", "2", "3", "4", "5", "low"].includes(rating) ? (rating as SignalScope["rating"]) : null,
     lang: one(p.lang)?.slice(0, 8) ?? null,
     q: one(p.q)?.slice(0, 100) ?? null,
+    topic: (() => { const v = one(p.topic); return v === "none" || (v && /^[0-9a-f-]{36}$/i.test(v)) ? v : null; })(),
     sort: one(p.sort) === "low" ? "low" : "new",
   };
 }
@@ -44,11 +47,11 @@ export function parseSignalScope(p: Params): SignalScope {
 export type ScopePatch = Partial<Record<Exclude<keyof SignalScope, "days">, string | null>>;
 
 export function signalQuery(s: SignalScope, patch: ScopePatch = {}): string {
-  const m = { t: s.t, kind: s.kind, channel: s.channel, platform: s.platform, version: s.version, rating: s.rating, lang: s.lang, q: s.q, sort: s.sort, ...patch };
+  const m = { t: s.t, kind: s.kind, channel: s.channel, platform: s.platform, version: s.version, rating: s.rating, lang: s.lang, q: s.q, topic: s.topic, sort: s.sort, ...patch };
   const u = new URLSearchParams();
   if (m.t && m.t !== "30d") u.set("t", m.t);
   if (m.channel && m.channel !== "production") u.set("channel", m.channel);
-  for (const k of ["kind", "platform", "version", "rating", "lang", "q"] as const) if (m[k]) u.set(k, m[k]!);
+  for (const k of ["kind", "platform", "version", "rating", "lang", "q", "topic"] as const) if (m[k]) u.set(k, m[k]!);
   if (m.sort && m.sort !== "new") u.set("sort", m.sort);
   const q = u.toString();
   return q ? `?${q}` : "";

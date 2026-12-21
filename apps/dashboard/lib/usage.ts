@@ -40,6 +40,18 @@ export function aiCap(ws: PlanFields): number {
   return envInt("CRUMB_AI_MONTHLY_CAP") ?? base;
 }
 
+// Signals AI (phase 6): one unit per signal embedded and one per signal read
+// for sentiment. Counted apart from "ai" so a store backlog can't use up the
+// team's drafts and Ask. Env CRUMB_SIGNALS_AI_MONTHLY_CAP overrides.
+const SIGNALS_AI_CAP_BY_PLAN: Record<Plan, number> = { free: 0, team: 50_000, growth: 250_000 };
+export const TRIAL_SIGNALS_AI_CAP = 2_000;
+export function signalsAiCap(ws: PlanFields): number {
+  const base = SIGNALS_AI_CAP_BY_PLAN[workspacePlan(ws)];
+  if (base === 0) return 0;
+  if (inTrial(ws)) return TRIAL_SIGNALS_AI_CAP;
+  return envInt("CRUMB_SIGNALS_AI_MONTHLY_CAP") ?? base;
+}
+
 // Replay byte cap for a workspace this month. Env CRUMB_REPLAY_MONTHLY_MB
 // overrides the per-plan default (megabytes → bytes).
 export function replayBytesCap(ws: Pick<Workspace, "planId" | "subscriptionStatus">): number {
@@ -134,6 +146,24 @@ export async function consumeAiMetric(
     returning count, (select ai_fallback_disabled from w) as no_fallback
   `)) as unknown as Array<{ count: number; no_fallback: boolean | null }>;
   return { ok: rows.length > 0, cap, noFallback: rows[0]?.no_fallback === true };
+}
+
+// Up to `n` units of an AI metric at once, atomically: returns how many were
+// granted (0..n), never past the cap. Same ai_disabled rule as consumeAiMetric.
+export async function consumeAiUnits(ws: Pick<Workspace, "id">, metric: string, cap: number, n: number): Promise<number> {
+  if (cap <= 0 || n <= 0) return 0;
+  const rows = (await db.execute(sql`
+    with w as (select 1 from workspaces where id = ${ws.id}::uuid and not ai_disabled),
+    cur as (select coalesce((select count from usage_counters where workspace_id = ${ws.id}::uuid and metric = ${metric} and period = ${currentPeriod()}), 0) as c),
+    g as (select least(${n}::int, greatest(0, ${cap}::int - (select c from cur))) as n from w)
+    insert into usage_counters (workspace_id, metric, period, count)
+    select ${ws.id}::uuid, ${metric}, ${currentPeriod()}, g.n from g where g.n > 0
+    on conflict (workspace_id, metric, period)
+    do update set count = usage_counters.count + excluded.count, updated_at = now()
+    where usage_counters.count + excluded.count <= ${cap}
+    returning (select n from g) as granted
+  `)) as unknown as Array<{ granted: number }>;
+  return Number(rows[0]?.granted ?? 0);
 }
 
 // "Is there budget for `addBytes` more replay data this month?"

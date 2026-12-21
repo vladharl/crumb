@@ -6,6 +6,7 @@ import { listSignals, releaseDetail, releaseList, signalOptions, type ReleaseSta
 import { SignalsToolbar } from "../SignalsToolbar";
 import { SignalList } from "../SignalList";
 import { ReleasePick } from "./ReleasePick";
+import { releaseTopics } from "@/lib/signals/topic-query";
 import s from "../signals.module.css";
 
 export const dynamic = "force-dynamic";
@@ -55,6 +56,7 @@ export default async function Releases({ searchParams }: { searchParams?: Record
   const cur = releases[idx] ? await releaseDetail(workspace.id, scope, releases[idx]) : null;
   const prevRel = releases[idx + 1] ? await releaseDetail(workspace.id, scope, releases[idx + 1]) : null;
   const rows = cur ? await listSignals(workspace.id, { ...scope, platform, version: cur.version }, 20) : [];
+  const shifts = cur && platform ? await releaseTopics(workspace.id, scope, platform, cur.version, prevRel?.version ?? null) : [];
   const query = signalQuery({ ...scope, platform, version: null }).slice(1);
 
   return (
@@ -73,6 +75,29 @@ export default async function Releases({ searchParams }: { searchParams?: Record
               {prevRel ? <Column r={prevRel} other={null} /> : <div className={s.cmpCol}><span className="text-sm muted">No earlier version to compare with.</span></div>}
             </div>
           </Card>
+          {shifts.length > 0 && (
+            <Card>
+              <CardHead title="Topics" after={<span className="text-xs muted">Share of each version&apos;s signals</span>} />
+              <div className={s.tableWrap}>
+                <table className={s.table}>
+                  <thead><tr><th scope="col">Topic</th><th scope="col">{cur!.version}</th><th scope="col">{prevRel?.version ?? "Before"}</th><th scope="col">Change</th></tr></thead>
+                  <tbody>
+                    {shifts.map(t => {
+                      const d = Math.round((t.curShare - t.prevShare) * 100);
+                      return (
+                        <tr key={t.id}>
+                          <th scope="row"><Link href={`/signals/topics/${t.id}${signalQuery({ ...scope, platform, version: cur!.version })}`}>{t.name}</Link></th>
+                          <td>{Math.round(t.curShare * 100)}% <span className="muted">({t.cur})</span></td>
+                          <td>{prevRel ? <>{Math.round(t.prevShare * 100)}% <span className="muted">({t.prev})</span></> : "—"}</td>
+                          <td>{prevRel ? (d === 0 ? <span className="text-xs muted">no change</span> : <span>{d > 0 ? "+" : "−"}{Math.abs(d)} pts</span>) : "—"}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          )}
           <Card>
             <CardHead title="Every version" />
             <div className={s.tableWrap}>

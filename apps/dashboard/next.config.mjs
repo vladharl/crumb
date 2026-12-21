@@ -68,6 +68,11 @@ const nextConfig = {
           /^@\/lib\/ai\/embeddings$/,
           resolve(__dirname, "lib/ai/embeddings.community.ts"),
         ),
+        // Signals AI (phase 6): sentiment, aspects, topic names. Cloud only.
+        new webpack.NormalModuleReplacementPlugin(
+          /^@\/lib\/ai\/signals$/,
+          resolve(__dirname, "lib/ai/signals.community.ts"),
+        ),
         new webpack.NormalModuleReplacementPlugin(
           /^@\/lib\/ai\/triage$/,
           resolve(__dirname, "lib/ai/triage.community.ts"),
