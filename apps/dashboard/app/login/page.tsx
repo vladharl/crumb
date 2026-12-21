@@ -4,7 +4,7 @@ import { getSession, safeNextPath } from "@/lib/auth";
 import { emailConfigured } from "@/lib/email";
 import { isCloud } from "@/lib/tier";
 import { LoginForm } from "./LoginForm";
-import { BrandMark } from "@crumb/ui";
+import { BrandMark, BrandName } from "@crumb/ui";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Sign in" };
@@ -58,7 +58,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
           <div className="row gap-3 center">
             <BrandMark width={36} height={36} />
             <div className="col">
-              <span className="serif" style={{ fontSize: 22, lineHeight: 1.05 }}>Crumb</span>
+              <BrandName height={19} />
               <span className="text-xs muted">Follow the trail.</span>
             </div>
           </div>

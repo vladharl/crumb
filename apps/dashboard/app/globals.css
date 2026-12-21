@@ -23,6 +23,10 @@
   --ember-soft:   #E7EEFF;
   --ember-deep:   #1E44D8;          /* accent text: 7.0:1 on ground */
 
+  /* The logo only (BrandMark, BrandName): never a UI color. */
+  --mark-body:    #CF470D;
+  --mark-crumb:   #17352A;
+
   --green:        #3F9A68;          /* shipped */
   --green-soft:   #E5F5EC;
   --green-deep:   #245C3D;          /* 7.5:1 on ground */
@@ -182,6 +186,9 @@
   --ember:        #5B7CFF;
   --ember-soft:   #1F2642;
   --ember-deep:   #A3B4FF;          /* accent text: 8.6:1 on cards */
+
+  --mark-body:    #F5753D;
+  --mark-crumb:   #DDE8D0;
 
   --green:        #4DB37B;
   --green-soft:   #172820;
@@ -558,13 +565,6 @@ h1, h2, h3, h4 {
   color: var(--mute);
   font-weight: 400;
   letter-spacing: -0.01em;
-}
-
-/* trail-of-dots logo mark */
-.brand-mark {
-  width: 32px;
-  height: 22px;
-  flex-shrink: 0;
 }
 
 .nav-section {
@@ -1722,8 +1722,8 @@ details > summary::-webkit-details-marker { display: none; }
 /* ═══════════════════════════════════════════════════════════
    INBOX EMPTY — the cleared queue, and the milestone of reaching it.
    Reaching zero on "Your turn" is the product's emotional payoff, so
-   it earns a brand moment: the crumb trail (BrandMark) lands dot by
-   dot, then rests. Every other empty (filter miss, empty tab) stays
+   it earns a brand moment: the bubble pops up and its crumb lands
+   (BrandMark), then rests. Every other empty (filter miss, empty tab) stays
    quiet — .quiet — because celebrating a blank screen is just noise.
    (Component: InboxTable → InboxEmpty.)
    ═══════════════════════════════════════════════════════════ */
@@ -1783,27 +1783,25 @@ details > summary::-webkit-details-marker { display: none; }
 @media (hover: hover) { .inbox-empty-link:hover svg { transform: translateX(3px); } }
 .inbox-empty-link svg { transition: transform var(--dur-base) var(--ease-out-quart); }
 
-/* The trail lands: each crumb scales up from a seed, left to right, settling
-   into the resting BrandMark. transform-box pins the scale to each dot's own
-   centre so the authored per-dot opacities are preserved (we animate scale,
-   not opacity). One-shot on mount — a milestone, not a loop. */
+/* The bubble scales up from a seed, then the crumb drops into its place.
+   One-shot on mount: a milestone, not a loop. */
 @keyframes crumb-land {
   from { transform: scale(0.2); }
-  60%  { transform: scale(1.12); }
+  60%  { transform: scale(1.08); }
   to   { transform: scale(1); }
 }
-.inbox-empty-mark.land svg circle {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: crumb-land 460ms var(--ease-out-quint) backwards;
+@keyframes crumb-drop {
+  from { transform: translate(14px, -26px) scale(0.4); opacity: 0; }
+  65%  { transform: translate(-2px, 3px) scale(1.1); opacity: 1; }
+  to   { transform: none; }
 }
-.inbox-empty-mark.land svg circle:nth-child(1) { animation-delay: 40ms; }
-.inbox-empty-mark.land svg circle:nth-child(2) { animation-delay: 110ms; }
-.inbox-empty-mark.land svg circle:nth-child(3) { animation-delay: 180ms; }
-.inbox-empty-mark.land svg circle:nth-child(4) { animation-delay: 250ms; }
-.inbox-empty-mark.land svg circle:nth-child(5) { animation-delay: 320ms; }
+.inbox-empty-mark.land svg { overflow: visible; }
+.inbox-empty-mark.land svg path,
+.inbox-empty-mark.land svg circle { transform-box: fill-box; transform-origin: center; }
+.inbox-empty-mark.land svg path { animation: crumb-land 420ms var(--ease-out-quint) 40ms backwards; }
+.inbox-empty-mark.land svg circle { animation: crumb-drop 460ms var(--ease-out-quint) 300ms backwards; }
 @media (prefers-reduced-motion: reduce) {
-  .inbox-empty-mark.land svg circle { animation: none; }
+  .inbox-empty-mark.land svg path, .inbox-empty-mark.land svg circle { animation: none; }
 }
 
 /* ═══════════════════════════════════════════════════════════

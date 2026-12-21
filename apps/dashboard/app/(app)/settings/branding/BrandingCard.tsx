@@ -42,15 +42,15 @@ const SkelTile = ({ h = 28 }: { h?: number }) => (
   }} />
 );
 
-// The same loop mark the widget mounts in its launcher tab.
-function LoopMark({ dotColor, size = 16 }: { dotColor: string; size?: number }) {
+// The same mark, and the same color rule, as the widget's launcher (markColors
+// in apps/widget/src/widget.ts): Crumb's own colors until a dot color is picked.
+function LauncherMark({ dotColor, bg, size = 16 }: { dotColor: string; bg: string; size?: number }) {
+  const stock = dotColor.trim().toUpperCase() === "#2F5BFF";
+  const onDark = inkOn(bg) === "#FFFFFF";
   return (
-    <svg viewBox="-5 -5 42 42" aria-hidden="true" style={{ width: size, height: size, overflow: "visible" }}>
-      <circle cx="16" cy="3"  r="2.6" opacity="0.30" fill={dotColor} />
-      <circle cx="28" cy="11" r="3.1" opacity="0.46" fill={dotColor} />
-      <circle cx="28" cy="22" r="3.6" opacity="0.62" fill={dotColor} />
-      <circle cx="17" cy="29" r="4.1" opacity="0.80" fill={dotColor} />
-      <circle cx="4"  cy="22" r="4.6" opacity="0.95" fill={dotColor} />
+    <svg viewBox="0 0 100 100" aria-hidden="true" style={{ width: size, height: size }}>
+      <path d="M92 47A44 44 0 0 1 35.9 89.8C32 88.7 25 94 17.5 96.2C13.8 97.3 11.3 94.3 12.3 90.8C14 85 13.8 75.4 11.5 72.1A44 44 0 0 1 56.2 4.3A3 3 0 0 1 58.3 8.5A25.5 25.5 0 0 0 88.2 44.1A3 3 0 0 1 92 47Z" fill={stock ? (onDark ? "#F5753D" : "#CF470D") : dotColor} />
+      <circle cx="81.3" cy="19.5" r="15.5" fill={stock ? (onDark ? "#DDE8D0" : "#17352A") : dotColor} />
     </svg>
   );
 }
@@ -257,7 +257,7 @@ function BrandingPreview({
           fontFamily: "var(--font-body)", fontWeight: 600, fontSize: 12.5,
           whiteSpace: "nowrap",
         }}>
-          <LoopMark dotColor={dotColor} size={14} />
+          <LauncherMark dotColor={dotColor} bg={launcherBg} size={14} />
           <span>Feedback</span>
           {/* The count: a fixed round badge, the number set dead center
               (same recipe as the widget's .l-count). */}
@@ -406,7 +406,7 @@ export function BrandingCard({
     const ratio = contrastRatio(accent, launcherBg);
     if (ratio < 3.0) {
       setContrastWarning(
-        `Heads-up: your dot and launcher colors have a contrast ratio of ${ratio.toFixed(2)}. The loop mark may be hard to read. The preview on the right shows the live result.`,
+        `Heads-up: your dot and launcher colors have a contrast ratio of ${ratio.toFixed(2)}. The mark may be hard to read. The preview on the right shows the live result.`,
       );
     }
     startTransition(async () => {

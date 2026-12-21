@@ -53,6 +53,8 @@ export const css =
   --crumb-launcher-bg: #FFFFFF;
   --crumb-launcher-ink: #1C1B22;
   --crumb-accent: #2F5BFF;
+  --mark-body: #CF470D;
+  --mark-crumb: #17352A;
 }
 * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif; }
 :focus-visible { outline: 2px solid var(--c-brand, var(--c-accent-ink)); outline-offset: 2px; }
@@ -96,7 +98,8 @@ export const css =
 .launcher:focus-visible { outline: 2px solid var(--crumb-accent); outline-offset: 2px; }
 .launcher .l-mark { display: inline-flex; }
 .launcher .l-mark svg { width: 16px; height: 16px; overflow: visible; }
-.launcher svg circle { fill: var(--crumb-accent); transition: fill 240ms var(--ease); }
+.l-mark path, .brand-mark path { fill: var(--mark-body); transition: fill 240ms var(--ease); }
+.l-mark circle, .brand-mark circle { fill: var(--mark-crumb); transition: fill 240ms var(--ease); }
 .launcher .l-label { user-select: none; white-space: nowrap; }
 .launcher .l-count {
   display: inline-grid;
@@ -263,7 +266,6 @@ export const css =
 .head .sub { font-size: 12px; color: var(--c-ink-2); }
 .head svg { width: 16px; height: 16px; }
 .brand-mark { display: inline-flex; }
-.brand-mark svg circle { fill: var(--c-accent); }
 
 .body {
   padding: 16px;
