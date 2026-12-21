@@ -1,3 +1,4 @@
+import { isDemo } from "@/lib/demo";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -61,7 +62,7 @@ export default async function IdeasPage({ params, searchParams }: {
             <SignedInAs locale={locale} slug={ws.slug} name={me.name} />
           </>
         ) : (
-          <SignIn locale={locale} slug={ws.slug} next={`${base}/ideas`} expired={searchParams.signin === "expired"} github={!onDomain && !!process.env.GITHUB_APP_CLIENT_ID?.trim()} base={base} />
+          <SignIn locale={locale} slug={ws.slug} next={`${base}/ideas`} expired={searchParams.signin === "expired"} github={!onDomain && !isDemo(ws) && !!process.env.GITHUB_APP_CLIENT_ID?.trim()} base={base} />
         )}
       </div>
 

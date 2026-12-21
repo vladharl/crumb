@@ -4,6 +4,7 @@ import { portalWorkspace, readSignInToken, upsertPortalUser } from "@/lib/portal
 import { publicContext } from "@/lib/public-base";
 import { setSession } from "../session";
 import { pickedLocaleFrom } from "@/lib/i18n/server";
+import { isDemo } from "@/lib/demo";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +21,9 @@ export async function GET(req: Request, { params }: { params: { slug: string } }
   const next = url.searchParams.get("next") ?? "";
   const { base, origin } = publicContext(ws.slug);
   const back = new URL(next.startsWith(`${base}/ideas`) ? next : `${base}/ideas`, origin ?? url);
+
+  // Nobody signs in to the public demo, so no visitor's words end up on it.
+  if (isDemo(ws)) return NextResponse.redirect(back, 303);
 
   let who: { email: string; name: string; account?: string; locale?: string } | null = null;
   const t = url.searchParams.get("t");

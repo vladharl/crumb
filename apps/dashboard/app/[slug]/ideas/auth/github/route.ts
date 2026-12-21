@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { randomBytes } from "node:crypto";
 import { originFromHeaders } from "@/lib/origin";
 import { githubState, portalWorkspace } from "@/lib/portal/server";
+import { isDemo } from "@/lib/demo";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +14,7 @@ export async function GET(req: Request, { params }: { params: { slug: string } }
   const ws = await portalWorkspace(params.slug);
   const clientId = process.env.GITHUB_APP_CLIENT_ID?.trim();
   const origin = originFromHeaders(req.headers);
-  if (!ws || !clientId || !origin) return new NextResponse("Not found", { status: 404 });
+  if (!ws || isDemo(ws) || !clientId || !origin) return new NextResponse("Not found", { status: 404 });
   const next = new URL(req.url).searchParams.get("next") ?? `/${ws.slug}/ideas`;
   const nonce = randomBytes(16).toString("base64url");
   const url = new URL("https://github.com/login/oauth/authorize");

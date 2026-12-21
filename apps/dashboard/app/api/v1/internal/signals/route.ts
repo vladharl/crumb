@@ -6,6 +6,7 @@ import { integrationsAllowed } from "@/lib/entitlements";
 import { sourceDue, syncSignalSource } from "@/lib/signals/sync";
 import { mirrorItems } from "@/lib/signals/store";
 import { log } from "@/lib/log";
+import { isDemo } from "@/lib/demo";
 import { sql } from "drizzle-orm";
 import { processWorkspace, signalsAiReady } from "@/lib/signals/process";
 import { runQueuedEval } from "@/lib/signals/eval";
@@ -40,7 +41,8 @@ export async function POST(req: Request) {
     .innerJoin(workspaces, eq(workspaces.id, signalSources.workspaceId));
   const results: Array<Record<string, unknown>> = [];
   for (const { src, ws } of rows) {
-    if (!integrationsAllowed(ws) || !sourceDue(src)) continue;
+    // The demo's sources are made up: nothing to pull.
+    if (isDemo(ws) || !integrationsAllowed(ws) || !sourceDue(src)) continue;
     const r = await syncSignalSource(src.id);
     results.push({ workspace: ws.slug, kind: src.kind, source: src.name, ...r });
   }

@@ -4,6 +4,8 @@ import { callerIpFromRequest, checkRateLimitAsync, tooManyRequests } from "@/lib
 import { conversationByToken, customerSays, lineWorkspace, openConversation, publicTranscript } from "@/lib/line/engine";
 import { MAX_MESSAGE } from "@/lib/line/config";
 import { log } from "@/lib/log";
+import { isDemo } from "@/lib/demo";
+import { demoTalk } from "@/lib/line/demo";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -57,6 +59,10 @@ export async function POST(req: Request, { params }: { params: { slug: string } 
 
   let input: z.infer<typeof Body>;
   try { input = Body.parse(await req.json()); } catch { return json({ error: "invalid_body" }, 400); }
+
+  // The public demo: an answer that says what would happen, nothing stored
+  // and no AI used, so one visitor's words never show to the next.
+  if (isDemo(ws)) return json(demoTalk(ws.name, input.text, input.lang));
 
   let token = input.token ?? "";
   let conv = token ? await conversationByToken(ws.id, token) : null;

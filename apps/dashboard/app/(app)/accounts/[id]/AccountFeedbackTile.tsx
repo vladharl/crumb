@@ -6,7 +6,7 @@ import { and, count, desc, eq } from "drizzle-orm";
 import { ageFrom, getActiveSession } from "@/lib/server";
 import { InitiativeChip } from "../../initiatives/InitiativeChip";
 
-const GRID = "64px 86px 1fr 120px 110px 90px 56px";
+const GRID = "60px minmax(0, 1fr) 110px 40px";
 
 // The newest few; the inbox, filtered to the account, has the rest.
 const SHOWN = 20;
@@ -68,21 +68,27 @@ export async function AccountFeedbackTile({ accountId }: { accountId: string }) 
             style={{ gridTemplateColumns: GRID }}
           >
             <span className="text-2xs mono muted">{it.shortId}</span>
-            <span><TypeChip type={it.type as TypeKind} /></span>
-            <span className="fw-med truncate">{it.title}</span>
-            <span style={{ minWidth: 0 }}>
-              <InitiativeChip
-                initiative={it.initiativeId ? {
-                  id: it.initiativeId,
-                  shortId: "",
-                  name: it.initiativeName ?? "",
-                  color: it.initiativeColor,
-                  status: "",
-                } : null}
-              />
+            {/* The card is half a page wide: the title gets the room, the rest
+                sits under it. */}
+            <span className="col gap-1 stack-full" style={{ minWidth: 0 }}>
+              <span className="fw-med truncate">{it.title}</span>
+              <span className="row gap-2 text-xs muted" style={{ flexWrap: "wrap", minWidth: 0 }}>
+                <TypeChip type={it.type as TypeKind} />
+                {it.submitterName}
+                {it.initiativeId && (
+                  <InitiativeChip
+                    initiative={{
+                      id: it.initiativeId,
+                      shortId: "",
+                      name: it.initiativeName ?? "",
+                      color: it.initiativeColor,
+                      status: "",
+                    }}
+                  />
+                )}
+              </span>
             </span>
             <StatusPill status={it.status as Status} />
-            <span className="text-xs muted">{it.submitterName}</span>
             <span className="text-xs muted mono">{ageFrom(it.createdAt)}</span>
           </Link>
         ))}

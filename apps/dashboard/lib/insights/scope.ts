@@ -45,6 +45,9 @@ export const SOURCE_LABELS: Record<string, string> = {
   github: "GitHub",
   discord: "Discord",
   servicenow: "ServiceNow",
+  slack: "Slack",
+  salesforce: "Salesforce",
+  line: "Crumb Line",
 };
 export const sourceLabel = (k: string) => SOURCE_LABELS[k] ?? k.charAt(0).toUpperCase() + k.slice(1);
 

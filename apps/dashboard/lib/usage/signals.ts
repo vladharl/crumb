@@ -97,7 +97,7 @@ export async function eventsBefore(opts: {
   const rows = (await db.execute(sql`
     SELECT name, ts, page_url, props
     FROM usage_events
-    WHERE account_user_id = ${opts.accountUserId} AND ts <= ${opts.before}
+    WHERE account_user_id = ${opts.accountUserId} AND ts <= ${opts.before.toISOString()}::timestamptz
     ORDER BY ts DESC
     LIMIT ${limit}
   `)) as unknown as Array<{ name: string; ts: string; page_url: string | null; props: Record<string, unknown> | null }>;
@@ -118,16 +118,19 @@ export async function adoptionAround(opts: {
 }): Promise<{ before: number; after: number } | null> {
   if (!opts.eventNames.length) return null;
   const days = opts.windowDays && opts.windowDays > 0 ? opts.windowDays : 30;
+  // postgres.js refuses a Date in raw SQL here (drizzle turns its date
+  // encoder off), so the pivot goes in as text.
+  const pivot = sql`${opts.pivot.toISOString()}::timestamptz`;
   const rows = (await db.execute(sql`
     SELECT
       COUNT(DISTINCT account_id) FILTER (
-        WHERE ts >= ${opts.pivot}::timestamptz - (${days} || ' days')::interval AND ts < ${opts.pivot}
+        WHERE ts >= ${pivot} - make_interval(days => ${days}) AND ts < ${pivot}
       ) AS before_n,
       COUNT(DISTINCT account_id) FILTER (
-        WHERE ts >= ${opts.pivot} AND ts < ${opts.pivot}::timestamptz + (${days} || ' days')::interval
+        WHERE ts >= ${pivot} AND ts < ${pivot} + make_interval(days => ${days})
       ) AS after_n
     FROM usage_events
-    WHERE workspace_id = ${opts.workspaceId} AND name = ANY(${opts.eventNames})
+    WHERE workspace_id = ${opts.workspaceId} AND name IN (${sql.join(opts.eventNames.map((n) => sql`${n}`), sql`, `)})
   `)) as unknown as Array<{ before_n: number | string; after_n: number | string }>;
   const r = rows[0];
   if (!r) return null;

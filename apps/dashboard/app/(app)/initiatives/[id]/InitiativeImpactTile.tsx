@@ -39,16 +39,17 @@ export async function InitiativeImpactTile({ id }: { id: string }) {
   if (names.length === 0) return null;
 
   const pivot = ini.shippedAt;
+  const at = sql`${pivot.toISOString()}::timestamptz`; // raw SQL takes no Date
   const adoption = await adoptionAround({ workspaceId: workspace.id, eventNames: names, pivot, windowDays: 30 });
 
   // Sentiment of this initiative's feedback, 30d before vs 30d after the ship.
   const sentRows = (await db.execute(sql`
     SELECT
       AVG(ai_sentiment) FILTER (
-        WHERE created_at >= ${pivot}::timestamptz - interval '30 days' AND created_at < ${pivot}
+        WHERE created_at >= ${at} - interval '30 days' AND created_at < ${at}
       ) AS before_s,
       AVG(ai_sentiment) FILTER (
-        WHERE created_at >= ${pivot} AND created_at < ${pivot}::timestamptz + interval '30 days'
+        WHERE created_at >= ${at} AND created_at < ${at} + interval '30 days'
       ) AS after_s
     FROM items
     WHERE initiative_id = ${id} AND merged_into_id IS NULL

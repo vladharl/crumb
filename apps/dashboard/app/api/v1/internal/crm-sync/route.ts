@@ -10,6 +10,7 @@ import { sweepCohorts } from "@/lib/integrations/analytics/sync";
 import { syncPendoUsage, type PendoUsageResult } from "@/lib/integrations/feedback/pendo-usage";
 import { sweepGainsight } from "@/lib/success-sync";
 import { log } from "@/lib/log";
+import { isDemo } from "@/lib/demo";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -76,7 +77,7 @@ export async function POST(req: Request) {
     ? await db.select().from(workspaces).where(inArray(workspaces.id, intercomRows.map((r) => r.id)))
     : [];
   const intercom: Array<{ workspace: string } & IntercomArrResult> = [];
-  for (const ws of intercomWs) intercom.push({ workspace: ws.slug, ...(await syncIntercomArr(ws)) });
+  for (const ws of intercomWs) if (!isDemo(ws)) intercom.push({ workspace: ws.slug, ...(await syncIntercomArr(ws)) });
 
   // Product analytics cohorts (PostHog, Amplitude): who a requester is by what they do.
   const cohorts = await sweepCohorts().catch(err => {
@@ -97,7 +98,7 @@ export async function POST(req: Request) {
     ? await db.select().from(workspaces).where(inArray(workspaces.id, pendoRows.map((r) => r.id)))
     : [];
   const pendo: Array<{ workspace: string } & PendoUsageResult> = [];
-  for (const ws of pendoWs) pendo.push({ workspace: ws.slug, ...(await syncPendoUsage(ws)) });
+  for (const ws of pendoWs) if (!isDemo(ws)) pendo.push({ workspace: ws.slug, ...(await syncPendoUsage(ws)) });
 
   const billingFailed = billing.filter((b) => !b.ok && b.error !== "plan_required");
   if (billingFailed.length) {

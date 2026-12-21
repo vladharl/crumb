@@ -53,8 +53,8 @@ export default async function Releases({ searchParams }: { searchParams?: Record
   const platform = scope.platform ?? options.platforms.find(p => p !== "web") ?? options.platforms[0] ?? null;
   const releases = platform ? await releaseList(workspace.id, scope, platform) : [];
   const idx = Math.max(0, releases.findIndex(r => r.version === scope.version));
-  const cur = releases[idx] ? await releaseDetail(workspace.id, scope, releases[idx]) : null;
-  const prevRel = releases[idx + 1] ? await releaseDetail(workspace.id, scope, releases[idx + 1]) : null;
+  const cur = releases[idx] ? await releaseDetail(workspace.id, { ...scope, platform }, releases[idx]) : null;
+  const prevRel = releases[idx + 1] ? await releaseDetail(workspace.id, { ...scope, platform }, releases[idx + 1]) : null;
   const rows = cur ? await listSignals(workspace.id, { ...scope, platform, version: cur.version }, 20) : [];
   const shifts = cur && platform ? await releaseTopics(workspace.id, scope, platform, cur.version, prevRel?.version ?? null) : [];
   const query = signalQuery({ ...scope, platform, version: null }).slice(1);

@@ -5,6 +5,7 @@ import { db, workspaces, integrationConnections } from "@crumb/db";
 import { integrationsAllowed } from "@/lib/entitlements";
 import { syncDue, syncFeedbackSource } from "@/lib/integrations/feedback/sync";
 import { log } from "@/lib/log";
+import { isDemo } from "@/lib/demo";
 import { sweepGithubIngest } from "@/lib/integrations/github-ingest";
 import { sweepDiscord } from "@/lib/integrations/discord";
 
@@ -55,8 +56,8 @@ export async function POST(req: Request) {
   for (const { conn, ws } of rows) {
     // A downgraded workspace stops pulling; its settings card shows the
     // connections as paused, with Disconnect. Nothing is written, so syncing
-    // resumes if the plan comes back.
-    if (!integrationsAllowed(ws) || !syncDue(conn)) {
+    // resumes if the plan comes back. The demo's connections are made up.
+    if (isDemo(ws) || !integrationsAllowed(ws) || !syncDue(conn)) {
       skipped++;
       continue;
     }

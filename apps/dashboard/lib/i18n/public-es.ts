@@ -54,6 +54,7 @@ export const es: PublicStrings = {
 
   invalidEmail: "Escribe un correo electrónico válido.",
   checkInboxSignIn: "Revisa tu bandeja de entrada: te enviamos un enlace para iniciar sesión.",
+  demoNoSignIn: "Esto es una demo y no se puede iniciar sesión. En un portal real recibiría un enlace por correo.",
   pageClosed: "Esta página está cerrada.",
   signInToPost: "Inicia sesión para publicar.",
   postedTooMuch: "Has publicado mucho en la última hora. Inténtalo más tarde.",

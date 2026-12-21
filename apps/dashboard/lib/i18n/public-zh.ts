@@ -53,6 +53,7 @@ export const zh: PublicStrings = {
 
   invalidEmail: "请输入有效的邮箱地址。",
   checkInboxSignIn: "请查看收件箱中的登录链接。",
+  demoNoSignIn: "这是演示，无法登录。在真实门户中，你会收到一封含登录链接的邮件。",
   pageClosed: "此页面已关闭。",
   signInToPost: "请登录后发布。",
   postedTooMuch: "你在过去一小时内发布得较多。请稍后再试。",

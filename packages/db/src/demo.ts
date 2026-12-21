@@ -11,6 +11,8 @@ import {
   workspaces, workspaceUsers, accounts, accountUsers, items, replies, initiatives,
   statusEvents, changelogEntries, roadmapFollows, notificationPreferences, productAreas,
 } from "./schema";
+import { seedFeatures } from "./demo-features";
+import { seedSignals } from "./demo-signals";
 
 export const DEMO_NAME = "Googol";
 const DAY = 86_400_000;
@@ -39,6 +41,11 @@ export async function seedDemo(slug: string): Promise<string> {
     // Shown as connected so the demo can "create" tickets (demo-tickets.ts in
     // the dashboard fakes them). No tokens, so no sync job ever calls out.
     jiraInstalledAt: ago(150), jiraSiteUrl: "https://googol.example", jiraDefaultProjectKey: "GMAIL",
+    jiraCloudId: "demo",
+    slackInstalledAt: ago(150), slackTeamName: "Googol",
+    salesforceInstalledAt: ago(140), salesforceInstanceUrl: "https://googol.example", salesforceArrField: "ARR__c",
+    discord: { guildId: "100000000000000001", guildName: "Googol community", installedAt: ago(130).toISOString() },
+    success: { gainsight: { baseUrl: "https://googol.example", key: "", healthField: "Health", renewalField: "Renewal_Date", riskField: "Risk_Reason", activityType: "", author: "", syncedAt: ago(0.02).toISOString(), matched: 9 } },
     githubInstalledAt: ago(150), githubAppInstallAccount: "googol", githubDefaultRepo: "googol/mail-web",
     createdAt: ago(200),
   }).returning();
@@ -50,6 +57,7 @@ export async function seedDemo(slug: string): Promise<string> {
     { workspaceId: ws.id, email: "tomas@googol.example", name: "Tomás Ortega",  role: "pm",     initials: "TO" },
     { workspaceId: ws.id, email: "hana@googol.example",  name: "Hana Sato",     role: "pm",     initials: "HS" },
     { workspaceId: ws.id, email: "kwame@googol.example", name: "Kwame Mensah",  role: "pm",     initials: "KM" },
+    { workspaceId: ws.id, email: "lena@googol.example",  name: "Lena Fischer",  role: "pm",     initials: "LF" },
   ]).returning();
   const tm = Object.fromEntries(team.map((u) => [u.initials, u]));
   // Nobody here gets digests or nudges.
@@ -301,5 +309,31 @@ export async function seedDemo(slug: string): Promise<string> {
       body: "Send a whole Googol Photos album to a Drive folder in one step. Original quality and capture dates are kept." },
   ]);
 
-  return `Demo workspace "${slug}": ${itemRows.length} requests, ${acctRows.length} accounts, ${iniRows.length} initiatives.`;
+  // Everything newer than the first requests, then the reviews and posts.
+  await seedFeatures({
+    wsId: ws.id, now, tm, person, acct, ini, items: itemRows, areaId, themeId,
+  });
+  const title = (t: string) => {
+    const it = itemRows.find((r) => r.title.startsWith(t));
+    if (!it) throw new Error(`no demo request "${t}"`);
+    return it.id;
+  };
+  const signalCount = await seedSignals({
+    wsId: ws.id, now, item: title,
+    tm: Object.fromEntries(team.map((u) => [u.initials, u.id])), acct: Object.fromEntries(Object.entries(acct).map(([k, a]) => [k, a.id])),
+  });
+
+  // Settings that turn the newer features on.
+  await db.update(workspaces).set({
+    homeCards: ["needs", "build", "release", "risk", "untold", "changed", "trend", "loop"],
+    setupSkippedAt: ago(100),
+    enterprise: true,
+    scoring: { preset: "rice" },
+    workflow: { requireDecision: true },
+    agent: { mode: "suggest" },
+    portal: { enabled: true, approval: "all", boards: Object.values(themeId), privateAccounts: [acct["Northwind Logistics"]!.id] },
+    line: { enabled: true, accountName: "Walk-in customers", salesContact: "sales@googol.example", supportContact: "https://help.googol.example" },
+  }).where(eq(workspaces.id, ws.id));
+
+  return `Demo workspace "${slug}": ${itemRows.length} requests, ${Object.keys(acct).length} accounts, ${iniRows.length} initiatives, ${signalCount} signals.`;
 }
