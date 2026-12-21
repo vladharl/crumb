@@ -58,7 +58,8 @@ public with sharing class CrumbController {
         return parsed;
     }
 
-    /** The requests behind this record, with their status. */
+    /** The requests behind this record, with their status. On a Case, the
+     *  ones logged from or added to it come first. */
     @AuraEnabled
     public static Map<String, Object> getRequests(Id recordId) {
         Map<String, Id> ctx = context(recordId);
@@ -68,6 +69,7 @@ public with sharing class CrumbController {
         String q = ctx.containsKey('opportunity')
             ? 'sf_opportunity_id=' + ctx.get('opportunity')
             : 'sf_account_id=' + ctx.get('account');
+        if (recordId.getSObjectType() == Case.SObjectType) q += '&sf_case_id=' + recordId;
         try {
             return (Map<String, Object>) send('GET', '/api/v2/salesforce/requests?' + q, null);
         } catch (Exception e) {
@@ -78,6 +80,26 @@ public with sharing class CrumbController {
     /** Log a customer request from this record. A Case's contact is the default. */
     @AuraEnabled
     public static Map<String, Object> logFeedback(Id recordId, String type, String title, String body, String contactEmail, String contactName) {
+        return logRequest(recordId, type, title, body, contactEmail, contactName, null);
+    }
+
+    /** Return orders (RMAs) on a Case, when the org has the ReturnOrder object. */
+    @TestVisible
+    private static List<Map<String, Object>> returnOrders(Id caseId) {
+        List<Map<String, Object>> out = new List<Map<String, Object>>();
+        if (!Schema.getGlobalDescribe().containsKey('ReturnOrder')) return out;
+        for (SObject r : Database.queryWithBinds(
+            'SELECT Id, ReturnOrderNumber FROM ReturnOrder WHERE CaseId = :caseId WITH USER_MODE ORDER BY CreatedDate LIMIT 20',
+            new Map<String, Object>{ 'caseId' => caseId }, AccessLevel.USER_MODE)) {
+            out.add(new Map<String, Object>{ 'object' => 'ReturnOrder', 'id' => r.Id, 'label' => (String) r.get('ReturnOrderNumber') });
+        }
+        return out;
+    }
+
+    /** Log a request, or add this record to an existing one with addTo (FB-12).
+     *  From a Case, the Case number and its return orders go with it. */
+    @AuraEnabled
+    public static Map<String, Object> logRequest(Id recordId, String type, String title, String body, String contactEmail, String contactName, String addTo) {
         Map<String, Id> ctx = context(recordId);
         if (!ctx.containsKey('account')) throw fail('no_account');
         Map<String, Object> payload = new Map<String, Object>{
@@ -90,8 +112,25 @@ public with sharing class CrumbController {
             'body' => body
         };
         if (ctx.containsKey('opportunity')) payload.put('sf_opportunity_id', ctx.get('opportunity'));
+        if (String.isNotBlank(addTo)) payload.put('add_to', addTo);
+        if (recordId.getSObjectType() == Case.SObjectType) {
+            Case c = [SELECT CaseNumber FROM Case WHERE Id = :recordId WITH USER_MODE LIMIT 1];
+            payload.put('sf_case_number', c.CaseNumber);
+            payload.put('related_records', returnOrders(recordId));
+        }
         try {
             return (Map<String, Object>) send('POST', '/api/v2/salesforce/feedback', payload);
+        } catch (Exception e) {
+            throw fail(e.getMessage());
+        }
+    }
+
+    /** Requests matching some text, to add this record to one. */
+    @AuraEnabled
+    public static Map<String, Object> searchRequests(String query) {
+        if (String.isBlank(query) || query.trim().length() < 2) return new Map<String, Object>{ 'items' => new List<Object>() };
+        try {
+            return (Map<String, Object>) send('GET', '/api/v2/items/search?limit=8&query=' + EncodingUtil.urlEncode(query.trim(), 'UTF-8'), null);
         } catch (Exception e) {
             throw fail(e.getMessage());
         }

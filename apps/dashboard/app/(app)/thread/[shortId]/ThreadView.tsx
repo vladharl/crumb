@@ -30,6 +30,7 @@ import { MergePanel, type ThreadMergeData } from "./MergePanel";
 import { PhiPanel } from "./PhiPanel";
 import type { PhiPanelData } from "@/lib/privacy/phi-panel";
 import { PipelinePanel } from "./PipelinePanel";
+import { RecordsPanel, type LinkedRecordView } from "./RecordsPanel";
 import { PortalPanel, type PortalPanelData } from "./PortalPanel";
 import type { ThreadPipeline } from "@/lib/pipeline-db";
 import type { ItemScore } from "@/lib/scoring-db";
@@ -208,6 +209,7 @@ export type ThreadData = {
   merge: ThreadMergeData;
   // CRM deals and renewals; null when the workspace has none.
   pipeline: (ThreadPipeline & { nowMs: number }) | null;
+  linkedRecords?: LinkedRecordView[];
   // The workspace's own score (Settings > Scoring); null for the revenue default.
   score: ItemScore | null;
   // Posted on the public ideas portal; null for every other request.
@@ -861,6 +863,8 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
           {data.portal && <PortalPanel itemShortId={item.shortId} data={data.portal} canModerate={canWrite && !demo} />}
 
           {data.score && <ScoreCard score={data.score} />}
+
+          {!!data.linkedRecords?.length && <RecordsPanel records={data.linkedRecords} />}
 
           {data.pipeline && (
             <PipelinePanel itemShortId={item.shortId} data={data.pipeline} canManage={canManageInitiatives && !demo} nowMs={data.pipeline.nowMs} />
