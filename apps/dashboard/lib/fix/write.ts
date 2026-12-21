@@ -8,12 +8,12 @@
 // Whatever doesn't fit goes to people, with the reason.
 //
 // A small model is often sure and wrong, so it never decides alone: only a
-// clear bug report starts a change, two separate tries must change the same
-// place, and a third call checks the result against the customer's example.
+// clear bug report starts a change, two separate tries must come to nearly the
+// same change, and a third call checks the result against the customer's example.
 
 import type { Guard } from "@/lib/ai/guard";
 import { excerpt, rankFiles, type RepoFile } from "./find";
-import { buildPatch, parseEdits, samePlace, type Patch } from "./patch";
+import { buildPatch, parseEdits, sameFix, type Patch } from "./patch";
 import { MAX_CHANGED_LINES, sensitivePath, sourcePath, unknownNames, type PeopleWhy } from "./rules";
 
 export type FixChat = (prompt: string, o: { maxTokens: number; temperature: number; guard: Guard }) => Promise<string | null>;
@@ -189,7 +189,7 @@ export async function writeFix(req: FixRequest, repo: RepoFile[], chat: FixChat,
   // The second try sees the files in the other order, so it can't just repeat
   // a habit of picking what comes first.
   const second = await tryFix(req, [...files].reverse(), everywhere, 0.4, chat, newGuard);
-  if ("kind" in second || !samePlace(first.patch, second.patch)) return people("unsure", "Two tries didn't agree on the cause.");
+  if ("kind" in second || !sameFix(first.patch, second.patch)) return people("unsure", "Two tries didn't come to the same change.");
 
   g = newGuard();
   const verdict = await chat(checkPrompt(req, first.patch.wide, first.cause, g), { maxTokens: 350, temperature: 0, guard: g });

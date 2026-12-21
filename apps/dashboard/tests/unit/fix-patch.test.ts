@@ -140,10 +140,11 @@ describe("a small model never decides alone", () => {
     expect(await run("check private count", "BUG", "1", put(drop, ""))).toMatchObject({ kind: "people", why: "sensitive" });
     expect(removesCheck(["  if a < 3 {"], ["  if a <= 3 {"])).toBe(false);
   });
-  it("needs two tries that change the same place", async () => {
+  it("needs two tries that come to nearly the same change", async () => {
     const a = put("  let n = o.count + 1", "  let n = o.count");
     const b = put("func check(o: Post) -> String? {", "func check(o: Post) -> String {");
-    expect(await run("check private count", "BUG", "1", a, b)).toMatchObject({ kind: "people", detail: "Two tries didn't agree on the cause." });
+    const c = put("  let n = o.count + 1", "  let n = o.branded ? 0 : max(o.count - 7, 3)");
+    for (const other of [b, c]) expect(await run("check private count", "BUG", "1", a, other)).toMatchObject({ kind: "people", detail: "Two tries didn't come to the same change." });
   });
   it("refuses a name that is nowhere in the code", async () => {
     const a = put("  let n = o.count + 1", "  let n = o.total");

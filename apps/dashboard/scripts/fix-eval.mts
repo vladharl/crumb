@@ -6,7 +6,7 @@
 //
 //   AISTACK_BASE_URL=http://127.0.0.1:11434/v1 AISTACK_API_KEY=x AISTACK_MODEL=qwen3.5:9b AISTACK_REASONING_EFFORT=none \
 //     node --experimental-strip-types --no-warnings --import ./apps/dashboard/scripts/ts-resolve.mjs \
-//     apps/dashboard/scripts/fix-eval.mts --repo ../powdercut [--only id,id] [--md out.md] [--verify]
+//     apps/dashboard/scripts/fix-eval.mts --repo ../powdercut [--cases crumb] [--only id,id] [--md out.md] [--verify]
 //
 // The number that matters most is "wrong": changes proposed that don't fix
 // the problem. A bug sent to people costs time; a wrong change costs trust.
@@ -19,11 +19,13 @@ import { newGuard } from "@/lib/ai/guard";
 import type { RepoFile } from "@/lib/fix/find";
 import { sourcePath } from "@/lib/fix/rules";
 import { writeFix } from "@/lib/fix/write";
-import { CASES } from "./fix-eval-cases.mts";
+import { CASES as POWDERCUT, type FixCase } from "./fix-eval-cases.mts";
+import { CASES as CRUMB } from "./fix-eval-cases-crumb.mts";
 
 const arg = (n: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : undefined; };
 const dir = arg("--repo");
 if (!dir) { console.error("Pass --repo <checkout>."); process.exit(2); }
+const CASES: FixCase[] = arg("--cases") === "crumb" ? CRUMB.map((c) => ({ ...c, fresh: true as const })) : POWDERCUT;
 const only = arg("--only")?.split(",");
 const verify = process.argv.includes("--verify"); // only check that every planted line is in the repository
 
@@ -66,7 +68,7 @@ for (const c of CASES) {
   }
   const detail = r.kind === "fix" ? `${r.patch.changed} lines. ${r.summary}` : `${r.why}: ${r.detail}`;
   console.log(`${c.id.padEnd(18)} ${verdict.padEnd(24)} ${String(secs).padStart(4)}s ${calls} calls  ${detail.replace(/\n/g, " ").slice(0, 160)}`);
-  rows.push(`## ${c.id}: ${verdict}\n\n${c.title}. ${secs}s, ${calls} calls. ${detail}\n${r.kind === "fix" ? `\n\`\`\`diff\n${r.patch.diff}\`\`\`\n` : `\nAnswers:\n\`\`\`\n${log.join("\n---\n").slice(0, 3000)}\n\`\`\`\n`}`);
+  rows.push(`## ${c.id}: ${verdict}\n\n${c.title}. ${secs}s, ${calls} calls. ${detail}\n${r.kind === "fix" ? `\n\`\`\`diff\n${r.patch.diff}\`\`\`\n` : ""}${`\nAnswers:\n\`\`\`\n${log.join("\n---\n").slice(0, 6000)}\n\`\`\`\n`}`);
 }
 
 const line = (n: ReturnType<typeof zero>) => `bugs ${n.fixed} fixed, ${n.wrong} wrong, ${n.people} sent to people; not small fixes ${n.heldRight} held, ${n.heldWrong} changed.`;

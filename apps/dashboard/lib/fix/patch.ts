@@ -175,9 +175,16 @@ export function buildPatch(edits: Edit[], files: Map<string, string>): PatchResu
   return { ok: true, patch: { diff, wide, files: [...byFile.keys()], changed, after, spots: where, added: allAdded } };
 }
 
-// Two answers to the same request that change the same place.
-export function samePlace(a: Patch, b: Patch): boolean {
-  return a.spots.some((x) => b.spots.some((y) => x.path === y.path && x.from <= y.to + 1 && y.from <= x.to + 1));
+const tokens = (lines: string[]) => new Set(lines.join(" ").match(/\w+|[^\s\w]+/g) ?? []);
+
+// Two answers to the same request that change the same place in much the same
+// way. Right answers to a small bug come out nearly the same twice; made-up
+// ones rarely do.
+export function sameFix(a: Patch, b: Patch): boolean {
+  if (!a.spots.some((x) => b.spots.some((y) => x.path === y.path && x.from <= y.to + 1 && y.from <= x.to + 1))) return false;
+  const x = tokens(a.added), y = tokens(b.added);
+  const both = [...x].filter((t) => y.has(t)).length;
+  return x.size + y.size === 0 || both / (x.size + y.size - both) >= 0.6;
 }
 
 function unified(path: string, all: Op[], newlineAtEnd: boolean, C = 3): string {
