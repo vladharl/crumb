@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { db, inboundCaptures } from "@crumb/db";
 import { getActiveSession } from "@/lib/server";
 import { composeItem } from "@/lib/compose";
-import { linkGithubCapture } from "@/lib/integrations/github-ingest";
+import { linkCaptureSource } from "@/lib/capture-links";
 
 function canManage(role: string): boolean {
   return role === "admin" || role === "pm";
@@ -74,7 +74,8 @@ export async function createItemFromCapture(input: {
 
   // A GitHub issue or discussion links to the request it became, so its status
   // can be written back and a closed issue shows on the request.
-  if (cap.source === "github") await linkGithubCapture(workspace.id, r.itemId, cap.externalId, cap.rawMeta).catch(() => {});
+  // A ServiceNow case gets a work note now and on each status change.
+  await linkCaptureSource(workspace.id, cap.source, r.itemId, cap.externalId, cap.rawMeta);
 
   revalidatePath("/inbox");
   return { ok: true, shortId: r.shortId };

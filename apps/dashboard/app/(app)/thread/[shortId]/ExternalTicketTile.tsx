@@ -71,6 +71,9 @@ export type TicketView = {
 };
 
 const PROVIDER_LABEL = PROVIDER_NAMES;
+// A ServiceNow customer case that became this request (lib/integrations/servicenow-csm.ts),
+// not a ticket the team filed. "csm" matches CSM_PROJECT (server-only module).
+const isCase = (t: Pick<TicketView, "provider" | "project">) => t.provider === "servicenow" && t.project === "csm";
 
 // What to do when `provider` can't push status updates here. On Cloud, Jira
 // registers a webhook per install, which reconnecting retries; the rest need
@@ -250,7 +253,7 @@ export function ExternalTicketTile({
                 </div>
                 {(t.project || t.release) && (
                   <span className="text-xs muted">
-                    {[t.project, t.release && `Release: ${t.release}`].filter(Boolean).join(" · ")}
+                    {[isCase(t) ? "Customer case" : t.project, t.release && `Release: ${t.release}`].filter(Boolean).join(" · ")}
                   </span>
                 )}
               </li>
@@ -265,6 +268,8 @@ export function ExternalTicketTile({
             <span className="text-xs muted" suppressHydrationWarning>
               Status last changed in {providerLabel}: {gmailTime(lastSync)}
             </span>
+          ) : sync && tickets.every(isCase) ? (
+            <span className="text-xs muted">Crumb adds a work note to the case when this request&apos;s status changes.</span>
           ) : sync ? (
             <span className="text-xs muted">
               {linkedProvider === "azure_devops" || linkedProvider === "servicenow"
