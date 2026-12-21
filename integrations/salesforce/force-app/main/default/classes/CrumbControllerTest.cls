@@ -114,8 +114,8 @@ private class CrumbControllerTest {
 
     // Keeps the request body, for the payload checks.
     private class BodyMock implements HttpCalloutMock {
-        CrumbMock inner;
-        BodyMock(CrumbMock inner) { this.inner = inner; }
-        public HttpResponse respond(HttpRequest req) { CrumbControllerTest.lastBody = req.getBody(); return inner.respond(req); }
+        CrumbMock wrapped;
+        BodyMock(CrumbMock wrapped) { this.wrapped = wrapped; }
+        public HttpResponse respond(HttpRequest req) { CrumbControllerTest.lastBody = req.getBody(); return wrapped.respond(req); }
     }
 }
