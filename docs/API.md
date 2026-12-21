@@ -1192,7 +1192,7 @@ It fires once when an initiative moves into Shipped, not on later saves. `reques
 { "type": "capture.created", "capture": { "id": "9a3e5c71-2b84-4d6f-8e10-6c4b2a9d7f58", "source": "email", "subject": "Exports keep failing", "status": "pending" } }
 ```
 
-`source` says where it came from: `email`, `slack`, `extension`, or a connector (`gong`, `zendesk`, `intercom`, `freshdesk`, `freshchat`). It fires only for captures waiting for review, so `status` is always `pending`; ones Autopilot lands already accepted or dismissed don't send it.
+`source` says where it came from: `email`, `slack`, `extension`, or a connector (`gong`, `zendesk`, `intercom`, `freshdesk`, `freshchat`, `pendo`, `qualtrics`). It fires only for captures waiting for review, so `status` is always `pending`; ones Autopilot lands already accepted or dismissed don't send it.
 
 #### `audit.event`
 

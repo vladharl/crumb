@@ -23,6 +23,8 @@ export const AI_SOURCES = [
   { key: "intercom", label: "Intercom" },
   { key: "freshdesk", label: "Freshdesk" },
   { key: "freshchat", label: "Freshchat" },
+  { key: "pendo", label: "Pendo" },
+  { key: "qualtrics", label: "Qualtrics" },
   { key: "github", label: "GitHub community" },
   { key: "discord", label: "Discord" },
   { key: "appstore", label: "App Store and TestFlight (Signals)" },
