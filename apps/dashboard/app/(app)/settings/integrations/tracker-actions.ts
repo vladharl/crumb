@@ -53,7 +53,7 @@ export async function connectAzureDevops(input: { org: string; pat: string }): P
   }
   await saveTrackers(s.workspace.id, { ...(s.workspace.trackers ?? {}), azureDevops: cfg });
   await auditAs(s.workspace.id, s.user, { action: "tracker.connected", target: { type: "integration", label: `Azure DevOps (${org})` } });
-  revalidatePath("/settings/integrations");
+  revalidatePath("/settings", "layout");
   return { ok: true };
 }
 
@@ -80,7 +80,7 @@ export async function connectServicenow(input: { instance: string; user: string;
   }
   await saveTrackers(s.workspace.id, { ...(s.workspace.trackers ?? {}), servicenow: cfg });
   await auditAs(s.workspace.id, s.user, { action: "tracker.connected", target: { type: "integration", label: `ServiceNow (${instance})` } });
-  revalidatePath("/settings/integrations");
+  revalidatePath("/settings", "layout");
   return { ok: true };
 }
 
@@ -97,7 +97,7 @@ export async function disconnectTracker(kind: TrackerKind): Promise<TrackerResul
     action: "tracker.disconnected",
     target: { type: "integration", label: kind === "azure_devops" ? "Azure DevOps" : "ServiceNow" },
   });
-  revalidatePath("/settings/integrations");
+  revalidatePath("/settings", "layout");
   return { ok: true };
 }
 
@@ -135,6 +135,6 @@ export async function saveServicenowCases(input: { on: boolean; query: string; s
     action: "tracker.cases_updated",
     target: { type: "integration", label: `ServiceNow cases ${input.on ? "on" : "off"}` },
   });
-  revalidatePath("/settings/integrations");
+  revalidatePath("/settings", "layout");
   return { ok: true };
 }

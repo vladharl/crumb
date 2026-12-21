@@ -1,4 +1,5 @@
 import "server-only";
+import { settingsPathFor } from "./where";
 import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { db, workspaces, workspaceUsers, type Workspace } from "@crumb/db";
 import { sendIntegrationDisconnected } from "@/lib/email";
@@ -111,7 +112,7 @@ export async function clearProviderInstall(workspaceId: string, provider: Provid
       workspaceName: ws.name,
       provider: PROVIDER_NAMES[provider],
       impact: IMPACT[provider],
-      reconnectUrl: origin ? `${origin}/settings/integrations` : null,
+      reconnectUrl: origin ? `${origin}${settingsPathFor(provider)}#${provider}` : null,
     })));
   } catch (err) {
     log.error("integration disconnect email failed", { scope: `crumb/${provider}`, workspaceId, err });

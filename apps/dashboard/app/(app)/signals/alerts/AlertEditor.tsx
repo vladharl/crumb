@@ -100,7 +100,7 @@ export function AlertEditor({ initial, topics, kinds, platforms, members, channe
         {channels
           ? <div className="col gap-1"><Dropdown ariaLabel="Slack channel" value={slack} options={slackOpts} onChange={setSlack} searchable={slackOpts.length > 8} />
               {!channels.length && <span className="text-2xs muted">Invite @Crumb to a channel to post there.</span>}</div>
-          : <Link href="/settings/integrations" className="text-sm">Connect Slack to post to a channel</Link>}
+          : <Link href="/settings/sources#slack" className="text-sm">Connect Slack to post to a channel</Link>}
         <label className="text-xs muted">Webhooks</label>
         <div className="row gap-2" style={{ alignItems: "center" }}>
           <Switch on={webhook} label="Send to webhooks" onClick={() => setWebhook(v => !v)} disabled={busy} />

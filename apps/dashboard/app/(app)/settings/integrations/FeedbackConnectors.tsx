@@ -159,7 +159,7 @@ export function FeedbackConnectors({
   return (
     <Card id="feedback-sources">
       <CardHead
-        title="Feedback sources (Autopilot)"
+        title="Support, calls and surveys"
         after={<Pill>{paused ? "Paused" : connections.length ? `${connections.length} connected` : "None connected"}</Pill>}
       />
       <div className="col gap-3" style={{ padding: "0 4px 4px" }}>

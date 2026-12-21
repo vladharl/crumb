@@ -35,6 +35,6 @@ export async function saveGithubIngest(input: { repos: string[]; read: "both" | 
     cursors: Object.fromEntries(input.repos.map(r => [r, before.cursors[r] ?? new Date().toISOString()])),
   });
   await db.update(workspaces).set({ githubIngest: next }).where(eq(workspaces.id, workspace.id));
-  revalidatePath("/settings/integrations");
+  revalidatePath("/settings", "layout");
   return { ok: true };
 }

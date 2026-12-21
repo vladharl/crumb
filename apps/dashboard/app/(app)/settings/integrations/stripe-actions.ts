@@ -46,7 +46,7 @@ export async function connectStripe(rawKey: string): Promise<StripeResult> {
     .returning();
   await auditAs(s.workspace.id, s.user, { action: "billing.connected", target: { type: "integration", label: `Stripe (…${key.slice(-4)})` } });
   if (ws) void syncStripeArr(ws); // never rejects; the card polls for the end
-  revalidatePath("/settings/integrations");
+  revalidatePath("/settings", "layout");
   return { ok: true };
 }
 
@@ -59,7 +59,7 @@ export async function disconnectStripe(): Promise<StripeResult> {
     .where(eq(workspaces.id, s.workspace.id));
   await db.delete(billingCustomers).where(and(eq(billingCustomers.workspaceId, s.workspace.id), eq(billingCustomers.provider, "stripe")));
   await auditAs(s.workspace.id, s.user, { action: "billing.disconnected", target: { type: "integration", label: "Stripe" } });
-  revalidatePath("/settings/integrations");
+  revalidatePath("/settings", "layout");
   return { ok: true };
 }
 
@@ -97,7 +97,7 @@ export async function linkStripeCustomer(customerId: string, accountId: string |
   }
   await db.update(billingCustomers).set({ accountId: target, match: "manual", ignored: false }).where(eq(billingCustomers.id, c.id));
   await applyStripeArr(s.workspace.id);
-  revalidatePath("/settings/integrations");
+  revalidatePath("/settings", "layout");
   revalidatePath("/accounts");
   return { ok: true };
 }
@@ -107,6 +107,6 @@ export async function ignoreStripeCustomer(customerId: string): Promise<StripeRe
   if (!s.ok) return s;
   await db.update(billingCustomers).set({ ignored: true })
     .where(and(eq(billingCustomers.workspaceId, s.workspace.id), eq(billingCustomers.id, customerId)));
-  revalidatePath("/settings/integrations");
+  revalidatePath("/settings", "layout");
   return { ok: true };
 }

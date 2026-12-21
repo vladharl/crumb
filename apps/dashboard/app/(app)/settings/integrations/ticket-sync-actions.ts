@@ -75,7 +75,7 @@ export async function saveStatusMapping(provider: "linear" | "jira", target: str
   const cfg = a.workspace.ticketSync ?? {};
   const next: TicketSyncConfig = { ...cfg, [provider]: { ...(cfg[provider] ?? {}), [target]: clean } };
   await db.update(workspaces).set({ ticketSync: next }).where(eq(workspaces.id, a.workspace.id));
-  revalidatePath("/settings/integrations");
+  revalidatePath("/settings", "layout");
   return { ok: true };
 }
 
@@ -95,6 +95,6 @@ export async function saveSyncOptions(input: {
     };
   }
   await db.update(workspaces).set({ ticketSync: next }).where(eq(workspaces.id, a.workspace.id));
-  revalidatePath("/settings/integrations");
+  revalidatePath("/settings", "layout");
   return { ok: true };
 }

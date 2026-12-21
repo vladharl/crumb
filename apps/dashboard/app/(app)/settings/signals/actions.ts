@@ -23,7 +23,7 @@ async function admin() {
   return workspace;
 }
 
-const done = () => { revalidatePath("/settings/signals"); revalidatePath("/signals"); };
+const done = () => { revalidatePath("/settings/sources"); revalidatePath("/signals"); };
 
 const SYNC_ERROR: Record<string, string> = {
   auth: "The source refused the credentials. Check the key and its permissions.",

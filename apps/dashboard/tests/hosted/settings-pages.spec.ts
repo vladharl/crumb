@@ -14,17 +14,21 @@ test.describe("settings pages render", () => {
 
   test("integrations page shows every integration card", async ({ page }) => {
     await page.goto("/settings/integrations");
-    for (const title of [
-      "Linear", "Jira", "GitHub", "HubSpot", "Salesforce",
-      "Slack", "Microsoft Teams", "Session record",
-    ]) {
+    for (const title of ["Linear", "Jira", "GitHub", "HubSpot", "Salesforce", "Microsoft Teams"]) {
+      await expect(page.getByText(title, { exact: false }).first(), `card: ${title}`).toBeVisible();
+    }
+  });
+
+  test("sources page shows every way feedback comes in", async ({ page }) => {
+    await page.goto("/settings/sources");
+    for (const title of ["Slack", "Discord", "Outlook", "Session record", "App stores and public posts"]) {
       await expect(page.getByText(title, { exact: false }).first(), `card: ${title}`).toBeVisible();
     }
   });
 
   test("session-record is cloud-gated on a self-host build", async ({ page }) => {
     test.skip(IS_CLOUD_EDITION, "cloud edition exposes session record — gating copy differs");
-    await page.goto("/settings/integrations");
+    await page.goto("/settings/sources");
     // Self-host, not entitled → the card explains it's a Cloud feature.
     await expect(page.getByText("Session record is available on Crumb Cloud", { exact: false })).toBeVisible();
   });

@@ -100,7 +100,7 @@ export async function connectFeedbackSource(
   // than at the next hourly run. Never rejects.
   if (provider === "intercom") void syncIntercomArr(g.workspace);
   if (provider === "pendo") void syncPendoUsage(g.workspace);
-  revalidatePath("/settings/integrations");
+  revalidatePath("/settings", "layout");
   return { ok: true, message: "Connected. Feedback will sync on the next pull." };
 }
 
@@ -142,7 +142,7 @@ export async function disconnectFeedbackSource(provider: string): Promise<Connec
   const g = await gate(false);
   if (!g.ok) return g;
   await removeConnection(g.workspace.id, provider);
-  revalidatePath("/settings/integrations");
+  revalidatePath("/settings", "layout");
   return { ok: true };
 }
 
@@ -172,7 +172,7 @@ export async function syncFeedbackNow(provider: string): Promise<ConnectorResult
   if (!conn) return { ok: false, error: "not_connected" };
 
   const r = await syncFeedbackSource(g.workspace, conn, MANUAL_RUN_BUDGET_MS);
-  revalidatePath("/settings/integrations");
+  revalidatePath("/settings", "layout");
   revalidatePath("/inbox");
   if (!r.ok) return { ok: false, error: r.error };
   return { ok: true, message: syncMessage(r.outcome, r.more) };

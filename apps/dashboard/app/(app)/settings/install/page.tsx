@@ -85,7 +85,7 @@ export default async function InstallPage() {
         </Card>
       )}
 
-      <Card>
+      <Card id="mobile-sdks">
         <CardHead title="Mobile apps" after={<Pill ring>iOS · Android · React Native</Pill>} />
         <div className="card-body col gap-4">
           <p className="text-md muted note">
