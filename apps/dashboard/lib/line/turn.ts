@@ -34,9 +34,11 @@ export async function checkReply(d: AgentDecision, i: TurnInput, chat: ChatFn): 
   if (!MODEL_WORDED.has(d.action)) return { by: "none", ok: true, problems: [] };
   const code = codeCheck(d, i);
   if (!code.ok) return { by: "code", ...code };
-  let text: string | null = null;
-  try { text = await chat(buildGraderPrompt(d, i), { maxTokens: 200, temperature: 0 }); } catch { text = null; }
-  const v = parseVerdict(text);
+  // A grader answer that says neither PASS nor FAIL gets one more try.
+  let v: ReturnType<typeof parseVerdict> = null;
+  for (let tries = 0; tries < 2 && !v; tries++) {
+    try { v = parseVerdict(await chat(buildGraderPrompt(d, i), { maxTokens: 120, temperature: 0 })); } catch { v = null; }
+  }
   // No verdict is a fail: nothing unchecked reaches a customer.
   return v ? { by: "model", ...v } : { by: "model", ok: false, problems: ["no verdict from the check"] };
 }

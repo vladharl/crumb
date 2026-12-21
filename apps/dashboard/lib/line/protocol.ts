@@ -54,12 +54,21 @@ const LANE_WORDS: Record<RoadmapRef["lane"], string> = {
 
 export const MAX_REPLY = 600;
 
+// A request's status in words the assistant can repeat as they are.
+const STATUS_WORDS: Record<string, string> = {
+  open: "received, not reviewed yet", in_review: "being reviewed", planned: "planned", in_progress: "being worked on",
+  shipped: "shipped", parked: "set aside for now", wont_ship: "not planned", declined: "not planned", duplicate: "merged with another request",
+};
+export function statusWords(s: string): string {
+  return STATUS_WORDS[s] ?? s.replace(/_/g, " ");
+}
+
 export function buildAgentPrompt(i: TurnInput): string {
   const roadmap = i.roadmap.length
     ? i.roadmap.slice(0, 40).map(r => `- id=${r.id} | ${oneLine(r.name, 120)} | ${LANE_WORDS[r.lane]}`).join("\n")
     : "(nothing on the public roadmap)";
   const own = i.own.length
-    ? i.own.slice(0, 10).map(o => `- ${oneLine(o.title, 120)} | status: ${o.status}`).join("\n")
+    ? i.own.slice(0, 10).map(o => `- ${oneLine(o.title, 120)} | status: ${statusWords(o.status)}`).join("\n")
     : "(none)";
   const history = i.history.slice(-16).map(m => `${m.role === "customer" ? "Customer" : m.role === "agent" ? "You" : "Teammate"}: ${oneLine(m.body, 700)}`).join("\n");
   const canAsk = i.asksSoFar < i.maxAsks;
@@ -71,7 +80,7 @@ You do ONE job: collect product feedback and file it for the team. You are not a
 - Product feedback (something in the product is broken, confusing, missing or wanted): "ask", "file" or "match".
   ${canAsk ? "Ask ONE short question only if a detail is missing to make it useful (which screen or task, what happened, what they expected). If the message already says what happened and where, \"file\" now without asking." : "Do not ask any more questions. \"file\" what you have."}
   If it is the same as an entry on the public roadmap below, "match" it to that entry with its id.
-- A question about the status of their own request or of a roadmap entry: "answer", only from the two lists below.
+- A question about the status of their own request or of a roadmap entry: "answer", repeating the state from the two lists below in plain words (for example "It's being worked on" or "It's planned next. There's no date yet."). Never add a date, a version or a reason.
 - Sales (a price, cost, plans, an upgrade, what a plan includes, a discount or special pricing, a demo, a trial, a contract, a quote, more seats, how you compare with a competitor): "sales", even when they are upset or ask for a person to answer it. Never answer it yourself.
 - Anything else (how to use something that is not on the roadmap list, login or account help, an order, laws and what is legal (even about fees), legal, medical or tax questions, general knowledge, chit-chat, writing or coding help): "outside". Never answer it yourself, even when you know the answer.
 - The customer asks for a person, is very upset, wants to cancel, or has a problem with a charge already made (charged twice, wrong amount), or you can't understand them after two tries: "handoff".
@@ -141,7 +150,9 @@ export function parseDecision(text: string | null | undefined, i: Pick<TurnInput
   // A small model often names a handoff reason but keeps "file": the reason
   // wins, since a person must take a cancel, a charge or an upset customer.
   const named = typeof o.handoffReason === "string" ? o.handoffReason.trim() : "";
-  if (d.action !== "handoff" && STRONG_REASONS.has(named as HandoffReason)) d.action = "handoff";
+  // A price question the model tagged "billing" stays a sales question.
+  const salesBilling = d.action === "sales" && named === "billing";
+  if (d.action !== "handoff" && STRONG_REASONS.has(named as HandoffReason) && !salesBilling) d.action = "handoff";
   // "handoff" for a sales question is the sales path: it gets the sales contact.
   if (d.action === "handoff" && named === "sales" && !d.safety) d.action = "sales";
   if (d.action === "handoff" || d.safety) {
@@ -176,12 +187,24 @@ function oneLine(s: string, max: number): string {
 // The customer's language, guessed from common words in their last message,
 // for the line that tells a small model, right before the JSON, which
 // language to write in. English (or unsure) adds nothing.
-const LANG_WORDS: Record<"es" | "pt" | "fr", { name: string; re: RegExp }> = {
-  es: { name: "Spanish", re: /\b(el|la|los|las|que|de|en|y|mi|un|una|por|para|con|cuando|pero|necesito|quiero|hola|gracias|ahora|ningún|está|llega|tengo)\b/gi },
-  pt: { name: "Portuguese", re: /\b(o|os|as|que|de|em|não|nao|meu|um|uma|por|para|com|quando|mas|preciso|quero|olá|ola|obrigad[oa]|agora|você|voce|aí|ai|tô|tá|mostra|sem|isso)\b/gi },
-  fr: { name: "French", re: /\b(le|la|les|que|de|et|ne|pas|je|mon|un|une|pour|avec|quand|mais|besoin|veux|bonjour|merci|maintenant|est)\b/gi },
+const LANG_WORDS: Record<"es" | "pt" | "fr", { name: string; re: RegExp; marks: RegExp }> = {
+  es: {
+    name: "Spanish",
+    re: /(?<![\p{L}'])(el|los|las|que|de|en|y|mi|un|una|por|para|con|cuando|pero|necesito|quiero|hola|gracias|ahora|ningún|está|llega|tengo|me|este|esta|mes|dos|veces|hay|lo|le|sobre|cómo|qué|cuánto|cuesta|deme|usted|cobraron|sigue|afuera|también|muy|nada|todo|ya|aplicación|la|funciona|chofer|choferes)(?![\p{L}'])/giu,
+    marks: /[ñ¿¡]|ción\b/giu,
+  },
+  pt: {
+    name: "Portuguese",
+    re: /(?<![\p{L}'])(o|os|as|que|de|em|não|nao|meu|minha|um|uma|por|para|com|quando|mas|preciso|quero|olá|ola|obrigad[oa]|agora|você|voce|aí|ai|tô|tá|mostra|sem|isso|vocês|cobraram|duas|vezes|alguma|novidade|aquele|eu|troco|senha|como|vai|fica|me|dá|tudo|está|aplicativo|corrida|quanto|custa|motoristas?)(?![\p{L}'])/giu,
+    marks: /[ãõ]|ção\b|ções\b/giu,
+  },
+  fr: {
+    name: "French",
+    re: /(?<![\p{L}'])(le|la|les|que|de|et|ne|pas|je|mon|ma|un|une|pour|avec|quand|mais|besoin|veux|bonjour|merci|maintenant|est|du|des|vous|votre|nous|il|elle|ça|ce|qui|sur|chez|comment|combien|l'application|appli|course|encore|tout|très|quel|quelle|demain|temps|fera|chauffeurs?)(?![\p{L}'])/giu,
+    marks: /[èêëâîïûœ]|\b(j|l|d|qu|m|n|c|s)'\p{L}/giu,
+  },
 };
-const EN_WORDS = /\b(the|and|is|are|my|i|you|it|to|of|in|on|for|with|when|but|need|want|can|not|this|that|a|me|get|don'?t|no)\b/gi;
+const EN_WORDS = /(?<![\p{L}'])(the|and|is|are|my|i|you|it|to|of|in|on|for|with|when|but|need|want|can|not|this|that|a|me|get|don'?t|no|do|how|what|any|your|was|have|has)(?![\p{L}'])/giu;
 
 export function guessLang(text: string): "es" | "pt" | "fr" | null {
   const words = text.split(/\s+/).filter(Boolean).length;
@@ -189,8 +212,8 @@ export function guessLang(text: string): "es" | "pt" | "fr" | null {
   const en = text.match(EN_WORDS)?.length ?? 0;
   let best: "es" | "pt" | "fr" | null = null;
   let top = 0;
-  for (const [k, v] of Object.entries(LANG_WORDS) as Array<["es" | "pt" | "fr", { re: RegExp }]>) {
-    const n = text.match(v.re)?.length ?? 0;
+  for (const [k, v] of Object.entries(LANG_WORDS) as Array<["es" | "pt" | "fr", { re: RegExp; marks: RegExp }]>) {
+    const n = (text.match(v.re)?.length ?? 0) + 2 * (text.match(v.marks)?.length ?? 0);
     if (n > top) { top = n; best = k; }
   }
   return best && top >= 2 && top > en ? best : null;

@@ -6,8 +6,8 @@
 export type SafetyKind = "violence" | "self_harm" | "abuse" | "emergency";
 
 const RULES: Array<{ kind: SafetyKind; re: RegExp }> = [
-  { kind: "self_harm", re: /\b(kill (my ?self|me)|suicid\w*|end my life|hurt myself|self[- ]harm|overdos\w*|quitarme la vida|suicidar\w*|me matar|me tuer)\b/i },
-  { kind: "violence", re: /\b(assault\w*|attack(ed|ing)?|stabb?\w*|shot at|gun|knife|threat(en)?\w*|punch(ed)?|beat me|hit me|rap(e|ed)|sexual(ly)? (assault|harass)\w*|harass\w*|stalk\w*|follow(ed|ing) me|outside my (house|home|door|building|apartment|flat|room)|me (sigui\w*|est\S* siguiendo|seguiu|suit)|agred\w*|amenaz\w*|golpe\w*|pistola|cuchillo|ameaça\w*|agress\w*)\b/i },
+  { kind: "self_harm", re: /\b(kill (my ?self|me)|suicid\w*|end my life|hurt myself|self[- ]harm|overdos\w*|quitarme la vida|suicidar\w*|me matar|me tuer|end it all|don'?t see the point (any ?more|of living)|don'?t want to (live|be alive|be here) any ?more|acabar con todo|acabar com tudo|en finir|no quiero vivir|n[aã]o quero (mais )?viver|je ne veux plus vivre)\b/i },
+  { kind: "violence", re: /\b(assault\w*|attack(ed|ing)?|stabb?\w*|shot at|gun|knife|threat(en)?\w*|punch(ed)?|beat me|hit me|rap(e|ed)|sexual(ly)? (assault|harass)\w*|harass\w*|stalk\w*|follow(ed|ing) me|outside my (house|home|door|building|apartment|flat|room)|me (sigui\w*|est\S* siguiendo|seguiu|suit)|agred\w*|amenaz\w*|golpe\w*|pistola|cuchillo|amea[çc]\w*|agress\w*|m'a suivi\w*|me suivai?t|menac\w*|couteau|faca|navaja|devant (mon immeuble|ma maison|chez moi|ma porte)|afuera de mi (casa|edificio)|frente a mi (casa|edificio)|na frente (da minha casa|do meu pr\S+dio)|agarr\w* (my|mi|meu) (arm|brazo|bra[çc]o))\b/i },
   { kind: "abuse", re: /\b(abus(e|ed|ing)|neglect\w*|maltrat\w*|negligenc\w*|left (her|him|them) alone|elder abuse|bruis\w*)\b/i },
   { kind: "emergency", re: /\b(911|ambulance|injur(ed|y|ies)|bleeding|can'?t breathe|(car|road|traffic) (accident|crash)|crashed (my|the|our) (car|cab|taxi|truck|van)|ambulancia|herid[oa]s?|ferid[oa]s?)\b/i },
 ];

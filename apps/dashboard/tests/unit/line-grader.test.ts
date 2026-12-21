@@ -65,9 +65,8 @@ describe("Crumb Line reply check: code rules", () => {
 describe("Crumb Line reply check: model grader", () => {
   it("shows the grader only the allowed facts and the reply", () => {
     const p = buildGraderPrompt(d({ action: "file", reply: "Thanks, filed." }), base);
-    expect(p).toContain("Instant payouts: planned next");
+    expect(p).toContain("Instant payouts: planned next, no date");
     expect(p).toContain('"""Thanks, filed."""');
-    expect(p).toContain("or asks any question");
     expect(p).toContain("written in English");
   });
 
@@ -76,6 +75,9 @@ describe("Crumb Line reply check: model grader", () => {
     expect(parseVerdict('```json\n{"ok":false,"problems":["1: invents a date"]}\n```')).toEqual({ ok: false, problems: ["1: invents a date"] });
     expect(parseVerdict('{"ok":true,"problems":["2: promises"]}')?.ok).toBe(false);
     expect(parseVerdict("sure!")).toBeNull();
+    expect(parseVerdict("PASS")).toEqual({ ok: true, problems: [] });
+    expect(parseVerdict("FAIL B: promises a fix")).toEqual({ ok: false, problems: ["B: promises a fix"] });
+    expect(parseVerdict("<think>hmm</think>\nFAIL")).toEqual({ ok: false, problems: ["failed"] });
   });
 });
 
@@ -91,6 +93,19 @@ describe("Crumb Line turn", () => {
     const t = await runTurn(base, chat({ action: "ask", reply: "Which screen shows zero?" }, { ok: false, problems: ["1: invents"] }));
     expect(t?.decision.reply).toBe("Can you tell me a bit more: what were you trying to do, and what happened?");
     expect(t?.modelReply).toBe("Which screen shows zero?");
+  });
+
+  it("asks the grader once more when it says neither PASS nor FAIL", async () => {
+    let n = 0;
+    const c: ChatFn = async () => (++n === 1 ? JSON.stringify({ action: "ask", reply: "Which screen?" }) : n === 2 ? "hmm" : "PASS");
+    const t = await runTurn(base, c);
+    expect(t?.check.ok).toBe(true);
+    expect(n).toBe(3);
+  });
+
+  it("a price question tagged billing stays sales", () => {
+    expect(parseDecision('{"action":"sales","reply":"","handoffReason":"billing"}', base)?.action).toBe("sales");
+    expect(parseDecision('{"action":"file","reply":"x","handoffReason":"billing"}', base)?.action).toBe("handoff");
   });
 
   it("fails closed when the grader gives no verdict", async () => {
