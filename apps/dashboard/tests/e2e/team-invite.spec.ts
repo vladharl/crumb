@@ -53,7 +53,7 @@ test("an invited teammate signs in from the emailed link and lands in the worksp
   await expect(invitee).toHaveURL(/\/inbox$/);
   expect(spent()).toBe("t");
   await expect(invitee.locator(".topbar-ws")).toHaveText(workspace);
-  await expect(invitee.getByRole("button", { name: "Account menu" })).toHaveText("II");
+  await expect(invitee.getByRole("button", { name: "Account menu" })).toContainText("II"); // initials, then the name
   await context.close();
 
   // And the admin's list now has them signed in.
