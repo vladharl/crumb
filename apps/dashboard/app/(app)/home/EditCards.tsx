@@ -53,7 +53,7 @@ export function EditCards({ isAdmin, all, team, pin }: { isAdmin: boolean; all: 
         aria-expanded={open}
         onClick={() => { setOrder(team); setMine(pin ?? ""); setOpen(true); }}
       >
-        <Ic.sliders width={18} height={18} />
+        <Ic.pencil width={17} height={17} />
       </button>
       {open && (
         <Dialog labelledBy="edit-cards-title" onClose={() => setOpen(false)} className="sheet" style={{ padding: 20, width: "min(520px, 100%)" }}>
@@ -92,6 +92,7 @@ export function EditCards({ isAdmin, all, team, pin }: { isAdmin: boolean; all: 
               {all.filter(c => !order.includes(c.id)).map(c => <option key={c.id} value={c.id}>{c.question}</option>)}
             </select>
           </section>
+          <p className={s.dlgNote}>To move a card on your own Home, press and hold it, then drag.</p>
           <div className={s.dlgFoot}>
             <Btn sm onClick={() => setOpen(false)}>Cancel</Btn>
             <Btn sm variant="primary" onClick={save} disabled={busy}>{busy ? "Saving…" : "Save"}</Btn>

@@ -32,8 +32,17 @@ export function workspaceCards(saved: string[] | null | undefined): HomeCardId[]
 }
 
 /** What one person sees: the workspace's cards, then their pin unless it is already there. */
-export function cardsFor(saved: string[] | null | undefined, pin: string | null | undefined): { cards: HomeCardId[]; pinned: HomeCardId | null } {
-  const cards = workspaceCards(saved);
-  const pinned = isHomeCard(pin) && !cards.includes(pin) ? pin : null;
-  return { cards: pinned ? [...cards, pinned] : cards, pinned };
+export function cardsFor(
+  saved: string[] | null | undefined,
+  pin: string | null | undefined,
+  order?: string[] | null,
+): { cards: HomeCardId[]; pinned: HomeCardId | null } {
+  const team = workspaceCards(saved);
+  const pinned = isHomeCard(pin) && !team.includes(pin) ? pin : null;
+  const all = pinned ? [...team, pinned] : team;
+  // The person's own order first (cards they dragged), then any card they
+  // haven't placed yet, in the team order.
+  const mine = (order ?? []).filter((id): id is HomeCardId => isHomeCard(id) && all.includes(id));
+  const cards = [...new Set([...mine, ...all])];
+  return { cards, pinned };
 }

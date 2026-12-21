@@ -43,3 +43,8 @@
 .page :global(.content-head .top-row) { flex-wrap: nowrap; align-items: center; }
 .page :global(.content-head .top-row > .grow) { flex: 1 1 auto; }
 .editBtn { width: 36px; height: 36px; border: var(--border); border-radius: 999px; }
+
+/* Hold a card to move it. No callout or text pick on the hold. */
+.cell { -webkit-touch-callout: none; }
+.lifted { position: relative; z-index: 20; will-change: transform; }
+.lifted > * { box-shadow: 0 18px 40px -16px rgba(28, 27, 34, 0.32), 0 2px 6px rgba(28, 27, 34, 0.08); border-radius: var(--r-lg, 14px); }

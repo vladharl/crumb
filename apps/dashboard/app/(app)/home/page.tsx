@@ -14,6 +14,7 @@ import { SetupChecklist } from "@/components/SetupChecklist";
 import * as C from "../insights/cards";
 import { ReleaseCard, RiskCard } from "./cards";
 import { EditCards } from "./EditCards";
+import { HomeGrid } from "./HomeGrid";
 import s from "./home.module.css";
 
 export const dynamic = "force-dynamic";
@@ -34,7 +35,7 @@ export default async function HomePage() {
   if (hideArr) scope.rank = "accounts";
   const ctx: Ctx = { ws: workspace.id, s: scope, me: user.id, now: new Date(), hideArr };
   const canManage = user.role === "admin" || user.role === "pm";
-  const { cards, pinned } = cardsFor(workspace.homeCards, user.homePin);
+  const { cards, pinned } = cardsFor(workspace.homeCards, user.homePin, user.homeOrder);
   const readOnly = isDemo(workspace);
 
   const title = (id: HomeCardId) => {
@@ -76,13 +77,15 @@ export default async function HomePage() {
         )}
       />
       {user.role === "admin" && <SetupChecklist workspace={workspace} isAdmin hideWhenDone />}
-      <div className={s.grid}>
-        {cards.map(id => (
-          <div key={id} className={id === "needs" || id === "build" || id === "trend" ? s.wide : undefined}>
-            <Slot title={homeCard(id).question}>{card(id)}</Slot>
-          </div>
-        ))}
-      </div>
+      <HomeGrid
+        readOnly={readOnly}
+        cards={cards.map(id => ({
+          id,
+          wide: id === "needs" || id === "build" || id === "trend",
+          label: homeCard(id).question,
+          node: <Slot title={homeCard(id).question}>{card(id)}</Slot>,
+        }))}
+      />
     </div>
   );
 }

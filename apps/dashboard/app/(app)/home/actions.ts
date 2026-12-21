@@ -18,6 +18,15 @@ export async function saveTeamCards(ids: string[]): Promise<Result> {
   return { ok: true };
 }
 
+/** Anyone: the order of the cards on their own Home, as they dragged them. */
+export async function saveOrder(ids: string[]): Promise<Result> {
+  const { user } = await requireSession();
+  const list = [...new Set(ids.filter(isHomeCard))].slice(0, 13);
+  await db.update(workspaceUsers).set({ homeOrder: list.length ? list : null }).where(eq(workspaceUsers.id, user.id));
+  revalidatePath("/home");
+  return { ok: true };
+}
+
 /** Anyone: one extra card on their own Home, or none. */
 export async function savePin(id: string | null): Promise<Result> {
   const { user } = await requireSession();

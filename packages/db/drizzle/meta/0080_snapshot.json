@@ -1,5 +1,5 @@
 {
-  "id": "149faee9-7cb2-4e2b-8bcd-3a03c5116354",
+  "id": "9942ee37-6310-4fa9-9ffe-a47e9dd4dd21",
   "prevId": "8e3fc3ff-0672-41e2-a893-48811f531d48",
   "version": "7",
   "dialect": "postgresql",
@@ -10803,6 +10803,12 @@
         "home_pin": {
           "name": "home_pin",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "home_order": {
+          "name": "home_order",
+          "type": "text[]",
           "primaryKey": false,
           "notNull": false
         },

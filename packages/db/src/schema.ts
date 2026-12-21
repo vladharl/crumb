@@ -327,6 +327,9 @@ export const workspaceUsers = pgTable("workspace_users", {
   // One extra Home card this person pinned for themselves (lib/home-cards.ts
   // id). Null = none.
   homePin: text("home_pin"),
+  // The order this person dragged their Home cards into (card ids). Null =
+  // the team order. Ids not listed follow, in the team order.
+  homeOrder: text("home_order").array(),
   // Slack user_id resolved by email lookup against the workspace's Slack
   // install. Cached so we don't hit users.lookupByEmail on every send.
   // Failed lookups stamp slack_lookup_failed_at so we don't retry constantly.
