@@ -9,6 +9,7 @@ import { log } from "@/lib/log";
 import { sql } from "drizzle-orm";
 import { processWorkspace, signalsAiReady } from "@/lib/signals/process";
 import { runQueuedEval } from "@/lib/signals/eval";
+import { runAlerts } from "@/lib/signals/spikes";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -60,6 +61,8 @@ export async function POST(req: Request) {
     });
     if (r) ai.push({ workspace: ws.slug, ...r });
   }
+  // Spike alerts, every run, on what was just sorted.
+  const alerts = await runAlerts().catch(err => { log.error("signal alerts failed", { scope: "crumb/signals", err: String(err) }); return null; });
   // Gold-set tests teammates uploaded, one per workspace per run.
   const evalWs = await db.select().from(workspaces).where(sql`EXISTS (
     SELECT 1 FROM signal_evals e WHERE e.workspace_id = ${workspaces.id}
@@ -71,5 +74,5 @@ export async function POST(req: Request) {
     evals.push({ workspace: ws.slug, result: await runQueuedEval(ws, Math.min(left, 120_000)) });
   }
   log.info("signals sweep ran", { scope: "crumb/signals", mirrored, sources: results.length, ai: ai.length, evals: evals.length });
-  return NextResponse.json({ mirrored, sources: results, ai, evals });
+  return NextResponse.json({ mirrored, sources: results, ai, alerts, evals });
 }

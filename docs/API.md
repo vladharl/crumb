@@ -1076,6 +1076,7 @@ app.post("/crumb-webhook", express.raw({ type: "application/json" }), (req, res)
 | [`audit.event`](#auditevent) | A new security log entry: a sign-in, a role change, an API key, an export and the like. Point a SIEM here. |
 | [`phi.quarantined`](#phiquarantined) | A teammate reported health information that redaction missed, and the request is quarantined. |
 | [`phi.resolved`](#phiresolved) | A reviewer confirmed a PHI report or released it as a false alarm. |
+| [`signal.spike`](#signalspike) | A Signals spike alert fired: more signals, or more negative ones, than usual. |
 
 Many payloads share an item reference, `"item": { "short_id": "FB-42", "title": "…", "type": "bug" }`, and a ticket reference, `"ticket": { "provider": "linear", "id": "ENG-128", "url": "https://…" }` (`provider` is `linear`, `jira` or `github`; `url` can be `null`). The samples below leave out `id`, `workspace` and `at`.
 
@@ -1212,6 +1213,14 @@ Enterprise, with health information protection on. The payload never carries the
 ```
 
 `outcome` is `confirmed` (the missed terms were removed) or `released` (a false alarm, the text came back as it was). `removed` counts what was taken out.
+
+#### `signal.spike`
+
+```json
+{ "type": "signal.spike", "alert": { "id": "3f8a1c2e-…", "rule": "Login problems", "metric": "volume", "topic": "Login crashes", "window_start": "2026-12-01T09:00:00.000Z", "window_end": "2026-12-01T10:00:00.000Z", "observed": 42, "expected": 3.1, "url": "https://…/signals/alerts" } }
+```
+
+Sent when an alert rule in **Signals > Alerts** has webhooks on. `metric` is `volume` (more signals than usual) or `negative` (more negative ones). `topic` is `null` when the rule watches its slice as a whole. `expected` is the count the last 28 days predict for the window. The payload never carries signal text.
 
 ---
 

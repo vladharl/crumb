@@ -2347,5 +2347,56 @@ export const signalEvals = pgTable("signal_evals", {
   byWs: index("signal_evals_ws_idx").on(t.workspaceId, t.createdAt),
 }));
 
+// Spike alerts on signals (phase 6). A rule watches a slice of signals (a
+// Signals query string: source, platform, version, channel, language, topic)
+// for more signals, or more negative ones, than usual in a recent window.
+export type SignalAlertConfig = {
+  query: string;                          // signalQuery() format, no range
+  metric: "volume" | "negative";
+  windowHours: 1 | 6 | 24;
+  sensitivity: "low" | "normal" | "high";
+  perTopic: boolean;                      // one check per topic, else the slice as a whole
+  recipients: string[];                   // workspace_user ids, emailed
+  slack: { id: string; name: string } | null;
+  webhook: boolean;                       // signal.spike event to the workspace's endpoints
+};
+
+export const signalAlertRules = pgTable("signal_alert_rules", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  name: varchar("name", { length: 80 }).notNull(),
+  config: jsonb("config").$type<SignalAlertConfig>().notNull(),
+  enabled: boolean("enabled").notNull().default(true),
+  byWorkspaceUserId: uuid("by_workspace_user_id").references(() => workspaceUsers.id, { onDelete: "set null" }),
+  lastCheckedAt: timestamp("last_checked_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  byWs: index("signal_alert_rules_ws_idx").on(t.workspaceId),
+}));
+export type SignalAlertRule = typeof signalAlertRules.$inferSelect;
+
+// One fired alert. topic_id null with perTopic false means the whole slice.
+export const signalAlerts = pgTable("signal_alerts", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  ruleId: uuid("rule_id").references(() => signalAlertRules.id, { onDelete: "set null" }),
+  ruleName: varchar("rule_name", { length: 80 }).notNull(),
+  topicId: uuid("topic_id").references(() => signalTopics.id, { onDelete: "set null" }),
+  topicName: varchar("topic_name", { length: 80 }),
+  metric: varchar("metric", { length: 10 }).notNull(),
+  windowStart: timestamp("window_start", { withTimezone: true }).notNull(),
+  windowEnd: timestamp("window_end", { withTimezone: true }).notNull(),
+  observed: integer("observed").notNull(),
+  expected: doublePrecision("expected").notNull(),
+  p: doublePrecision("p").notNull(),
+  sampleIds: jsonb("sample_ids").$type<string[]>().notNull().default([]),
+  delivered: jsonb("delivered").$type<{ emails: number; slack: boolean; webhook: boolean }>().notNull().default({ emails: 0, slack: false, webhook: false }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  byWsTime: index("signal_alerts_ws_time_idx").on(t.workspaceId, t.createdAt),
+  byRuleTopic: index("signal_alerts_rule_topic_idx").on(t.ruleId, t.topicId, t.createdAt),
+}));
+
 // Sentiment per topic a signal mentions: [{ t: topic id, s: -1..1 }].
 export type SignalAspect = { t: string; s: number };

@@ -505,6 +505,13 @@
       "when": 1797812624976,
       "tag": "0071_signal_accuracy",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1797812773581,
+      "tag": "0072_signal_alerts",
+      "breakpoints": true
     }
   ]
 }

@@ -177,6 +177,14 @@ export type CrumbEvent =
       type: "phi.resolved";
       item: { short_id: string };
       incident: { id: string; outcome: "confirmed" | "released"; removed: number };
+    })
+  // A spike alert rule fired: more signals (or more negative ones) than usual.
+  | (CrumbEventBase & {
+      type: "signal.spike";
+      alert: {
+        id: string; rule: string; metric: "volume" | "negative"; topic: string | null;
+        window_start: string; window_end: string; observed: number; expected: number; url: string | null;
+      };
     });
 
 // Compile-time guard: the runtime EVENT_TYPES catalog and the CrumbEvent union
@@ -491,6 +499,17 @@ export const EVENT_DOCS: { [K in EventType]: { when: string; sample: Extract<Cru
   "phi.resolved": {
     when: "A reviewer confirmed a PHI report (the missed terms are removed) or released it as a false alarm.",
     sample: { type: "phi.resolved", workspace: "acme", at: AT, item: { short_id: "FB-128" }, incident: { id: "9c2e4b1a-7d3f-4e60-a8b5-1f6c3d2e9a70", outcome: "confirmed", removed: 2 } },
+  },
+  "signal.spike": {
+    when: "A Signals spike alert fired: more signals, or more negative ones, than usual in its window. Page someone from here.",
+    sample: {
+      type: "signal.spike", workspace: "acme", at: AT,
+      alert: {
+        id: "3f8a1c2e-6b4d-4e90-a7c5-2d1e9b8f6a40", rule: "Login problems", metric: "volume", topic: "Login crashes",
+        window_start: "2026-12-01T09:00:00.000Z", window_end: AT, observed: 42, expected: 3.1,
+        url: "https://crumb-app.localhostlabs.net/signals/alerts",
+      },
+    },
   },
 
 };
