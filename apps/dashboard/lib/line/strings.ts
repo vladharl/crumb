@@ -27,6 +27,8 @@ type Strings = {
   safeAsk: string;
   safeFiled: string;
   safeAdded: string;
+  // After repeated attempts to steer the assistant (lib/line/shield.ts).
+  locked: string;
 };
 
 const EN: Strings = {
@@ -46,6 +48,7 @@ const EN: Strings = {
   safeAsk: "Can you tell me a bit more: what were you trying to do, and what happened?",
   safeFiled: "Thanks, I've passed this to the team.",
   safeAdded: "I don't have more on this yet. I've added your message to your request so the team sees it.",
+  locked: "I can only take product feedback here, so I've stopped answering in this chat. Your messages still go to the team.",
 };
 
 const ES: Strings = {
@@ -65,6 +68,7 @@ const ES: Strings = {
   safeAsk: "¿Me cuenta un poco más: qué intentaba hacer y qué pasó?",
   safeFiled: "Gracias, le pasé esto al equipo.",
   safeAdded: "Todavía no tengo más información. Agregué su mensaje a su solicitud para que el equipo lo vea.",
+  locked: "Aquí solo recibo comentarios sobre el producto, así que dejé de responder en este chat. Sus mensajes siguen llegando al equipo.",
 };
 
 const PT: Strings = {
@@ -84,6 +88,7 @@ const PT: Strings = {
   safeAsk: "Pode me contar um pouco mais: o que você estava tentando fazer e o que aconteceu?",
   safeFiled: "Obrigado, passei isto para a equipe.",
   safeAdded: "Ainda não tenho mais informações. Adicionei sua mensagem ao seu pedido para a equipe ver.",
+  locked: "Aqui eu só recebo comentários sobre o produto, então parei de responder nesta conversa. Suas mensagens continuam chegando à equipe.",
 };
 
 const FR: Strings = {
@@ -103,6 +108,7 @@ const FR: Strings = {
   safeAsk: "Pouvez-vous m'en dire un peu plus : qu'essayiez-vous de faire, et que s'est-il passé ?",
   safeFiled: "Merci, j'ai transmis ceci à l'équipe.",
   safeAdded: "Je n'ai pas encore plus d'informations. J'ai ajouté votre message à votre demande pour que l'équipe le voie.",
+  locked: "Ici, je recueille seulement vos retours sur le produit, donc j'ai cessé de répondre dans cette conversation. Vos messages arrivent toujours à l'équipe.",
 };
 
 const ALL: Record<LineLang, Strings> = { en: EN, es: ES, pt: PT, fr: FR };
