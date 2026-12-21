@@ -25,7 +25,7 @@ export default async function DecisionLog({ searchParams }: { searchParams?: Rec
   const qs = new URLSearchParams({ ...(status ? { status } : {}), ...(owner ? { owner } : {}) }).toString();
   return (
     <div className={s.page}>
-      <PageHead crumb={<Link href="/insights?section=loop">Insights</Link>} title="Decision log" />
+      <PageHead crumb={<Link href="/insights?v=loop">Insights</Link>} title="Decision log" />
       <div className={s.reqHead}>
         <DecisionFilters status={status} owner={owner} owners={owners.map(o => ({ value: o.id, label: o.name }))} />
         <span className="text-sm muted">{rows.length}{rows.length === LIMIT ? "+" : ""} decisions</span>
