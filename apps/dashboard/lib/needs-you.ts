@@ -1,4 +1,5 @@
 import "server-only";
+import { settingsPathFor } from "@/lib/integrations/where";
 import { db, items, accounts, accountUsers, replies, replyMentions, workspaceUsers, billingCustomers, phiIncidents, type Workspace, type WorkspaceUser } from "@crumb/db";
 import { and, desc, eq, gt, isNotNull, isNull, notInArray, or, sql } from "drizzle-orm";
 import { CLOSED_STATUSES } from "@crumb/ui";
@@ -200,7 +201,7 @@ export async function loadNeedsYou(ws: Workspace, user: WorkspaceUser): Promise<
         kind: "integration", section: "settings",
         title: `${PROVIDER_LABEL[provider]} stopped working`,
         sub: "It no longer accepts Crumb's access",
-        href: `/settings/integrations#${provider}`,
+        href: `${settingsPathFor(provider)}#${provider}`,
         action: "Reconnect",
         at: iso(n.at),
       });

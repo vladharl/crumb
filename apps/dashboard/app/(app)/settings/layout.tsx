@@ -21,7 +21,7 @@ export default function SettingsLayout({ children }: { children: ReactNode }) {
         <SettingsNav />
         <SettingsPartPick />
       </div>
-      {(pathname === "/settings" || pathname === "/settings/integrations") && <NeedsStrip section="settings" />}
+      {(pathname === "/settings" || pathname === "/settings/integrations" || pathname === "/settings/sources") && <NeedsStrip section="settings" />}
       <div className="col gap-5">{children}</div>
     </>
   );

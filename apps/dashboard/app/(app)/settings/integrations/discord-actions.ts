@@ -31,7 +31,7 @@ export async function disconnectDiscord(): Promise<Result> {
   const { workspace, user } = await getActiveSession();
   if (user.role !== "admin" || isDemo(workspace)) return { ok: false, error: "Only admins can change this." };
   await db.update(workspaces).set({ discord: null }).where(eq(workspaces.id, workspace.id));
-  revalidatePath("/settings/integrations");
+  revalidatePath("/settings", "layout");
   return { ok: true };
 }
 
@@ -67,6 +67,6 @@ export async function saveDiscord(input: { forums: string[]; channels: string[];
   });
   await db.update(workspaces).set({ discord: { ...workspace.discord, forums: next.forums, channels: next.channels, emoji: next.emoji, cursors: next.cursors } })
     .where(eq(workspaces.id, workspace.id));
-  revalidatePath("/settings/integrations");
+  revalidatePath("/settings", "layout");
   return { ok: true };
 }

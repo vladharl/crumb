@@ -78,7 +78,7 @@ export async function disconnectLinear(): Promise<{ ok: true } | { ok: false; er
     })
     .where(eq(workspaces.id, workspace.id));
 
-  revalidatePath("/settings/integrations");
+  revalidatePath("/settings", "layout");
   return { ok: true };
 }
 
@@ -108,7 +108,7 @@ export async function disconnectJira(): Promise<{ ok: true } | { ok: false; erro
     })
     .where(eq(workspaces.id, workspace.id));
 
-  revalidatePath("/settings/integrations");
+  revalidatePath("/settings", "layout");
   return { ok: true };
 }
 
@@ -163,7 +163,7 @@ export async function setJiraSite(cloudId: string): Promise<{ ok: true } | { ok:
     })
     .where(eq(workspaces.id, workspace.id));
   await setUpSite(workspace.id, { accessToken: r.accessToken, cloudId: site.id }, originFromHeaders(headers()));
-  revalidatePath("/settings/integrations");
+  revalidatePath("/settings", "layout");
   return { ok: true };
 }
 
@@ -192,7 +192,7 @@ export async function disconnectGithub(): Promise<{ ok: true } | { ok: false; er
     })
     .where(eq(workspaces.id, workspace.id));
 
-  revalidatePath("/settings/integrations");
+  revalidatePath("/settings", "layout");
   return { ok: true };
 }
 
@@ -219,7 +219,7 @@ export async function disconnectSlack(): Promise<{ ok: true } | { ok: false; err
     .set({ slackUserId: null, slackLookupFailedAt: null })
     .where(eq(workspaceUsers.workspaceId, workspace.id));
 
-  revalidatePath("/settings/integrations");
+  revalidatePath("/settings", "layout");
   revalidatePath("/settings/notifications");
   return { ok: true };
 }
@@ -252,7 +252,7 @@ export async function disconnectHubspot(): Promise<{ ok: true } | { ok: false; e
       integrationAlerts: withoutAlert("hubspot"),
     })
     .where(eq(workspaces.id, workspace.id));
-  revalidatePath("/settings/integrations");
+  revalidatePath("/settings", "layout");
   return { ok: true };
 }
 
@@ -281,7 +281,7 @@ export async function disconnectSalesforce(): Promise<{ ok: true } | { ok: false
       integrationAlerts: withoutAlert("salesforce"),
     })
     .where(eq(workspaces.id, workspace.id));
-  revalidatePath("/settings/integrations");
+  revalidatePath("/settings", "layout");
   return { ok: true };
 }
 
@@ -342,7 +342,7 @@ export async function setCrmArrField(
     const run = syncCrmAccounts(updated, provider); // never rejects
     if (joined) void run.then(() => syncCrmAccounts(updated, provider));
   }
-  revalidatePath("/settings/integrations");
+  revalidatePath("/settings", "layout");
   return { ok: true };
 }
 
@@ -359,7 +359,7 @@ export async function setTeamsWebhook(url: string): Promise<{ ok: true } | { ok:
     .update(workspaces)
     .set({ teamsWebhookUrl: seal(guard.url), teamsConnectedAt: new Date() })
     .where(eq(workspaces.id, workspace.id));
-  revalidatePath("/settings/integrations");
+  revalidatePath("/settings", "layout");
   return { ok: true };
 }
 
@@ -370,7 +370,7 @@ export async function disconnectTeams(): Promise<{ ok: true } | { ok: false; err
     .update(workspaces)
     .set({ teamsWebhookUrl: null, teamsConnectedAt: null })
     .where(eq(workspaces.id, workspace.id));
-  revalidatePath("/settings/integrations");
+  revalidatePath("/settings", "layout");
   return { ok: true };
 }
 
@@ -408,6 +408,6 @@ export async function setSessionRecordEnabled(
     .set({ sessionRecordEnabled: next })
     .where(eq(workspaces.id, workspace.id));
 
-  revalidatePath("/settings/integrations");
+  revalidatePath("/settings", "layout");
   return { ok: true };
 }

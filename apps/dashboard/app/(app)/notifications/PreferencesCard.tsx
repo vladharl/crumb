@@ -86,7 +86,7 @@ export function PreferencesCard({
             ariaLabel="Where to deliver real-time nudges"
             value={prefs.delivery}
             onChange={v => v === "slack" && !slackInstalled
-              ? router.push("/settings/integrations")
+              ? router.push("/settings/sources#slack")
               : update("delivery", v as typeof prefs.delivery)}
             disabled={pending}
             options={[

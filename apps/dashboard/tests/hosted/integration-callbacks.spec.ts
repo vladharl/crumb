@@ -28,7 +28,7 @@ for (const { key, queryKey } of OAUTH_CALLBACKS) {
     const res = await request.get(`/api/integrations/${key}/callback`, { maxRedirects: 0 });
     expect(REDIRECT_CODES, `${key} callback should redirect`).toContain(res.status());
     const location = res.headers()["location"] ?? "";
-    expect(location, `${key} callback redirects to settings`).toContain("/settings/integrations");
+    expect(location, `${key} callback redirects to settings`).toMatch(/\/settings\/(integrations|sources)/);
     expect(location, `${key} callback carries an error flag`).toContain(`${queryKey}=error`);
   });
 }

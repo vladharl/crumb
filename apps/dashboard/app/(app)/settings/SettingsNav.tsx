@@ -35,15 +35,15 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
     { href: "/settings/portal",  label: "Ideas portal", keywords: "public voting board roadmap" },
   ] },
   { title: "Connections", items: [
+    { href: "/settings/sources", label: "Sources",
+      keywords: "feedback inbound capture slack discord intercom zendesk freshdesk gong pendo qualtrics outlook browser extension session record app store google play testflight reviews ratings reddit x twitter discourse upload csv signal sources widget sdk" },
     { href: "/settings/integrations", label: "Integrations",
-      keywords: "slack github jira linear salesforce hubspot stripe intercom discord posthog amplitude cohorts webhooks api keys mcp oauth",
+      keywords: "github jira linear azure devops servicenow salesforce hubspot stripe gainsight posthog amplitude cohorts teams alerts webhooks api keys mcp oauth",
       parts: [
         { href: "/settings/integrations", label: "Apps" },
         { href: "/settings/webhooks", label: "Webhooks" },
         { href: "/settings/api-keys", label: "API keys" },
       ] },
-    { href: "/settings/signals", label: "Signal sources",
-      keywords: "app store google play testflight reviews ratings reddit x twitter discourse upload csv survey analytics" },
   ] },
   { title: "Requests", items: [
     { href: "/settings/fields",        label: "Fields", keywords: "custom fields properties" },

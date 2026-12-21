@@ -66,7 +66,7 @@ export default async function Signals({ searchParams }: { searchParams?: Record<
         {rows.length === 0 ? (
           <div className={s.empty}>
             {summary.total === 0 && !scope.kind && !scope.q
-              ? <>No signals in this range. {user.role === "admin" ? <Link href="/settings/signals">Connect App Store, Google Play or upload a file</Link> : "An admin can connect app stores or upload a file."}</>
+              ? <>No signals in this range. {user.role === "admin" ? <Link href="/settings/sources#reviews">Connect App Store, Google Play or upload a file</Link> : "An admin can connect app stores or upload a file."}</>
               : "Nothing matches these filters."}
           </div>
         ) : (

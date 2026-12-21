@@ -31,7 +31,7 @@ export async function ReleaseCard({ ws, q }: Props) {
       <CardHead title={q} />
       <div className="card-body col gap-1">
         {rows.length === 0 ? (
-          <p className={s.empty}>No app versions yet. Connect App Store or Google Play in <Link href="/settings/signals">Settings</Link> to see each release&apos;s reviews here.</p>
+          <p className={s.empty}>No app versions yet. Connect App Store or Google Play in <Link href="/settings/sources#reviews">Settings</Link> to see each release&apos;s reviews here.</p>
         ) : rows.map(r => (
           <Link key={r.p} href={`/signals/releases?platform=${r.p}&version=${encodeURIComponent(r.cur.version)}`} className={s.row}>
             <span className={s.left}><span className="fw-med">{PLATFORM_LABEL[r.p] ?? r.p} {r.cur.version}</span>{r.worse && <span className={s.flag}>worse</span>}</span>

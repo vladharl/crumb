@@ -70,7 +70,7 @@ export async function connectAnalytics(input: {
     .returning();
   await auditAs(s.workspace.id, s.user, { action: "analytics.connected", target: { type: "integration", label: ANALYTICS_NAMES[provider] } });
   if (conn) await syncConnection(conn).catch(() => null); // fills the cohort list
-  revalidatePath("/settings/integrations");
+  revalidatePath("/settings", "layout");
   return { ok: true };
 }
 
@@ -80,7 +80,7 @@ export async function disconnectAnalytics(provider: AnalyticsProvider): Promise<
   if (!s.ok) return s;
   await db.delete(analyticsConnections).where(and(eq(analyticsConnections.workspaceId, s.workspace.id), eq(analyticsConnections.provider, provider)));
   await auditAs(s.workspace.id, s.user, { action: "analytics.disconnected", target: { type: "integration", label: ANALYTICS_NAMES[provider] ?? provider } });
-  revalidatePath("/settings/integrations");
+  revalidatePath("/settings", "layout");
   return { ok: true };
 }
 
@@ -99,7 +99,7 @@ export async function setCohortSelected(cohortId: string, on: boolean): Promise<
     const [conn] = await db.select().from(analyticsConnections).where(eq(analyticsConnections.id, c.connectionId));
     if (conn) await syncConnection(conn).catch(() => null);
   }
-  revalidatePath("/settings/integrations");
+  revalidatePath("/settings", "layout");
   return { ok: true };
 }
 
@@ -109,6 +109,6 @@ export async function syncCohortsNow(provider: AnalyticsProvider): Promise<Cohor
   const [conn] = await db.select().from(analyticsConnections).where(and(eq(analyticsConnections.workspaceId, s.workspace.id), eq(analyticsConnections.provider, provider)));
   if (!conn) return { ok: false, error: "not_connected" };
   const r = await syncConnection(conn, { force: true });
-  revalidatePath("/settings/integrations");
+  revalidatePath("/settings", "layout");
   return r.ok ? { ok: true } : { ok: false, error: "sync_failed" };
 }

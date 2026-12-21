@@ -625,7 +625,7 @@ export async function updateProviderDefault(provider: Provider, target: string):
 
   if (isTracker(provider)) {
     const r = await setTrackerDefault(workspace.id, workspace.trackers, provider, target);
-    if (r.ok) revalidatePath("/settings/integrations");
+    if (r.ok) revalidatePath("/settings", "layout");
     return r;
   }
 
@@ -645,7 +645,7 @@ export async function updateProviderDefault(provider: Provider, target: string):
       .update(workspaces)
       .set({ linearTeamId: target, linearTeamName: teamName })
       .where(eq(workspaces.id, workspace.id));
-    revalidatePath("/settings/integrations");
+    revalidatePath("/settings", "layout");
     return { ok: true };
   }
 
@@ -662,7 +662,7 @@ export async function updateProviderDefault(provider: Provider, target: string):
       .update(workspaces)
       .set({ jiraDefaultProjectKey: target })
       .where(eq(workspaces.id, workspace.id));
-    revalidatePath("/settings/integrations");
+    revalidatePath("/settings", "layout");
     return { ok: true };
   }
 
@@ -678,7 +678,7 @@ export async function updateProviderDefault(provider: Provider, target: string):
       .update(workspaces)
       .set({ githubDefaultRepo: target })
       .where(eq(workspaces.id, workspace.id));
-    revalidatePath("/settings/integrations");
+    revalidatePath("/settings", "layout");
     return { ok: true };
   }
 

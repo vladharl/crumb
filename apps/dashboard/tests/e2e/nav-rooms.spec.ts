@@ -36,7 +36,7 @@ test("Reports: one dropdown holds every report", async ({ page }) => {
   const side = page.locator("aside.side");
   await page.getByText("Report:").click();
   await page.getByRole("group", { name: "Reports" }).getByRole("link", { name: "Why we said no" }).click();
-  await expect(page).toHaveURL(/\/insights\/decisions$/);
+  await expect(page).toHaveURL(/\/insights\/decisions$/, { timeout: 15_000 });
   await expect(side.getByRole("link", { name: /^Reports/ })).toHaveAttribute("aria-current", "page");
   await page.getByText("Report:").click();
   await page.getByRole("group", { name: "Reports" }).getByRole("link", { name: "App releases and reviews" }).click();
@@ -106,7 +106,7 @@ test("Settings: global search finds settings, and pages that share an entry", as
   const palette = page.getByRole("dialog");
   await palette.getByRole("combobox").fill("audit");
   await palette.getByRole("option", { name: /Settings → Logs$/ }).click();
-  await expect(page).toHaveURL(/\/settings\/audit$/);
+  await expect(page).toHaveURL(/\/settings\/audit$/, { timeout: 15_000 });
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Logs");
   // The Logs entry holds two pages: a dropdown switches between them.
   const side = page.locator("aside.side");

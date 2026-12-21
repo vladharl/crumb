@@ -62,7 +62,7 @@ export async function connectGainsight(input: GainsightInput): Promise<SuccessRe
   await db.update(workspaces).set({ success }).where(eq(workspaces.id, s.workspace.id));
   await auditAs(s.workspace.id, s.user, { action: "success.connected", target: { type: "integration", label: `Gainsight (${new URL(baseUrl).hostname})` } });
   const r = await syncGainsight({ ...s.workspace, success });
-  revalidatePath("/settings/integrations");
+  revalidatePath("/settings", "layout");
   return { ok: true, matched: r.ok ? r.matched : undefined };
 }
 
@@ -70,7 +70,7 @@ export async function syncGainsightNow(): Promise<SuccessResult> {
   const s = await adminSession();
   if (!s.ok) return s;
   const r = await syncGainsight(s.workspace);
-  revalidatePath("/settings/integrations");
+  revalidatePath("/settings", "layout");
   return r.ok ? { ok: true, matched: r.matched } : { ok: false, error: r.error === "auth" ? "gs_rejected" : "gs_unreachable" };
 }
 
@@ -80,6 +80,6 @@ export async function disconnectGainsight(): Promise<SuccessResult> {
   await db.update(workspaces).set({ success: sql`coalesce(${workspaces.success}, '{}'::jsonb) - 'gainsight'` }).where(eq(workspaces.id, s.workspace.id));
   await db.update(accounts).set({ success: sql`${accounts.success} - 'gainsight'` }).where(eq(accounts.workspaceId, s.workspace.id));
   await auditAs(s.workspace.id, s.user, { action: "success.disconnected", target: { type: "integration", label: "Gainsight" } });
-  revalidatePath("/settings/integrations");
+  revalidatePath("/settings", "layout");
   return { ok: true };
 }

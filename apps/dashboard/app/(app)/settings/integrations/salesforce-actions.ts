@@ -91,6 +91,6 @@ export async function saveSalesforceSync(patch: {
 
   const [updated] = await db.update(workspaces).set({ crmSync: next }).where(eq(workspaces.id, ws.id)).returning();
   if (updated && patch.writeBack !== false) void syncCrmAccounts(updated, "salesforce"); // never rejects
-  revalidatePath("/settings/integrations");
+  revalidatePath("/settings", "layout");
   return { ok: true };
 }
