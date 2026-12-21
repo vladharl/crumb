@@ -1,0 +1,172 @@
+# Crumb fix: tests a small change that Crumb wrote and opens a pull request
+# with it. Customers get the same file from apps/dashboard/public/crumb-fix.yml.
+#
+# Crumb can't write to your code. It opens an issue holding the change as a
+# diff, and this workflow does the rest here, with your rules:
+#   rules    only Crumb's own issues, small, and no CI, dependency or secret files
+#   test     the type check and unit tests, with no secrets and a read-only token
+#   publish  the pull request, after the first two pass. You review and merge it.
+#
+# Needs, in this repository's Settings, Actions, General: "Allow GitHub Actions
+# to create and approve pull requests".
+name: Crumb fix
+
+on:
+  issues:
+    types: [labeled]
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: crumb-fix-${{ github.event.issue.number }}
+
+env:
+  # The issue as it was when Crumb labeled it. Read as text, never as code.
+  ISSUE_BODY: ${{ github.event.issue.body }}
+  MAX_LINES: "20"
+  MAX_FILES: "2"
+
+jobs:
+  rules:
+    # Both the issue and the label must come from the Crumb app.
+    if: >-
+      github.event.label.name == 'crumb-fix' &&
+      github.event.sender.login == 'crumb-by-localhostlabs[bot]' &&
+      github.event.issue.user.login == 'crumb-by-localhostlabs[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      base: ${{ steps.check.outputs.base }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check the change
+        id: check
+        run: |
+          set -euo pipefail
+          printf '%s\n' "$ISSUE_BODY" | tr -d '\r' | awk '/^~~~~~~~$/{on=0} on{print} /^~~~~~~~diff$/{on=1}' > "$RUNNER_TEMP/fix.diff"
+          test -s "$RUNNER_TEMP/fix.diff" || { echo "::error::The issue holds no change."; exit 1; }
+          git apply --index "$RUNNER_TEMP/fix.diff" || { echo "::error::The change no longer fits the code."; exit 1; }
+          files=$(git diff --cached --name-only --no-renames | wc -l)
+          lines=$(git diff --cached --numstat --no-renames | awk '$1=="-"{print 9999; exit} {n+=$1+$2} END{print n+0}' | head -1)
+          if [ "$files" -gt "$MAX_FILES" ] || [ "$lines" -gt "$MAX_LINES" ]; then
+            echo "::error::Too big: $lines lines in $files files."; exit 1
+          fi
+          # Existing, ordinary files only: nothing new, deleted, linked or made executable.
+          if git diff --cached --raw --no-renames | grep -vE '^:(100644 100644|100755 100755) [0-9a-f]+ [0-9a-f]+ M'; then
+            echo "::error::Only edits to existing files are allowed."; exit 1
+          fi
+          blocked='(^|/)\.|(^|/)(package(-lock)?\.json|[^/]*\.lock|pnpm-(lock|workspace)\.yaml|bun\.lockb|Package\.(swift|resolved)|Podfile|Gemfile|Cargo\.toml|go\.(mod|sum)|requirements[^/]*\.txt|pyproject\.toml|composer\.json|Makefile|Dockerfile[^/]*|docker-compose[^/]*|(CLAUDE|AGENTS|GEMINI)\.md)$|\.(sh|bash|zsh|ps1|bat|pem|key|p12|entitlements|plist|ya?ml|sql)$|(^|/)(migrations?|scripts|ci|deploy|infra|terraform|vendor|node_modules)/'
+          if git diff --cached --name-only --no-renames | grep -iE "$blocked"; then
+            echo "::error::This file is not one an automatic fix may change."; exit 1
+          fi
+          echo "base=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  test:
+    needs: rules
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: crumb
+          POSTGRES_PASSWORD: crumb
+          POSTGRES_DB: crumb
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgres://crumb:crumb@localhost:5432/crumb
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.rules.outputs.base }}
+          persist-credentials: false
+      - name: Apply the change
+        run: |
+          set -euo pipefail
+          printf '%s\n' "$ISSUE_BODY" | tr -d '\r' | awk '/^~~~~~~~$/{on=0} on{print} /^~~~~~~~diff$/{on=1}' | git apply
+      # The same steps as "typecheck + unit" in test.yml, for the dashboard. No
+      # dependency cache: this job must not write anything that main reads.
+      - uses: pnpm/action-setup@v3
+        with:
+          version: 11.3.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: pnpm install --frozen-lockfile
+      - name: Test
+        run: |
+          (cd apps/dashboard && npx tsc --noEmit)
+          (cd apps/widget && npx tsc --noEmit)
+          (cd packages/ui && npx tsc --noEmit)
+          pnpm db:migrate
+          pnpm --filter dashboard test
+
+  publish:
+    needs: [rules, test]
+    if: ${{ !cancelled() && needs.rules.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      NUMBER: ${{ github.event.issue.number }}
+      ISSUE_TITLE: ${{ github.event.issue.title }}
+      BASE_BRANCH: ${{ github.event.repository.default_branch }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      PASSED: ${{ needs.rules.result == 'success' && needs.test.result == 'success' }}
+    steps:
+      - uses: actions/checkout@v4
+        if: env.PASSED == 'true'
+        with:
+          ref: ${{ needs.rules.outputs.base }}
+      - name: Open the pull request
+        id: pr
+        if: env.PASSED == 'true'
+        run: |
+          set -euo pipefail
+          branch="crumb/fix-$NUMBER-${{ github.run_id }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          printf '%s\n' "$ISSUE_BODY" | tr -d '\r' | awk '/^~~~~~~~$/{on=0} on{print} /^~~~~~~~diff$/{on=1}' | git apply --index
+          printf '%s\n\nFixes #%s\n' "$ISSUE_TITLE" "$NUMBER" | git commit -q -F -
+          git push -q origin "$branch"
+          printf 'Fixes #%s\n\nCrumb wrote this change from customer feedback. It passed the size and file rules and [the test step](%s). Read it before you merge.\n' "$NUMBER" "$RUN_URL" > "$RUNNER_TEMP/body.md"
+          url=$(gh pr create --base "$BASE_BRANCH" --head "$branch" --title "$ISSUE_TITLE" --body-file "$RUNNER_TEMP/body.md")
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+      # Crumb reads these: the comment first, then the label.
+      - name: Tell Crumb
+        if: ${{ !cancelled() }}
+        env:
+          PR_URL: ${{ steps.pr.outputs.url }}
+        run: |
+          set -euo pipefail
+          if [ -n "$PR_URL" ]; then
+            gh label create crumb-fix-ready --color 2da44e --force
+            gh issue comment "$NUMBER" --body "Pull request: $PR_URL"
+            gh issue edit "$NUMBER" --add-label crumb-fix-ready
+          else
+            gh label create crumb-needs-person --color d29922 --force
+            gh issue comment "$NUMBER" --body "This change didn't pass, so no pull request was opened. A person needs to look: $RUN_URL"
+            gh issue edit "$NUMBER" --add-label crumb-needs-person
+          fi
