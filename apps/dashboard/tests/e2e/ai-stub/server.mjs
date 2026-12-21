@@ -74,7 +74,7 @@ function chatContent(prompt) {
     return JSON.stringify({ draft: "Thanks for flagging this — we're on it and will share an update soon.", reason: "e2e", confidence: 0.9 });
   }
   // Translation (lib/ai/reply.ts translate) — raw text, not JSON
-  if (p.includes("Translate the following text into")) {
+  if (p.includes("Translate the text between the markers into")) {
     return "Translated text (e2e stub).";
   }
   // Feedback summary with citations (lib/ai/summarize.ts): cites the first ids

@@ -1,13 +1,12 @@
 import { test, expect } from "@playwright/test";
+import { firstShortId } from "./helpers/inbox-view";
 
 // The thread's Details card: single-item assignee + type edits in place
 // (previously display-only; assignment used to require the inbox bulk bar).
 
 test("thread Details card edits assignee and type in place", async ({ page }) => {
   await page.goto("/inbox");
-  const firstRowId = page.locator("text=/FB-\\d+/").first();
-  await expect(firstRowId).toBeVisible({ timeout: 10_000 });
-  const shortId = (await firstRowId.innerText()).trim();
+  const shortId = await firstShortId(page);
   // The row's title link covers the row, so click it rather than the id cell.
   await page.locator(`a.row-link[href="/thread/${shortId}"]`).first().click();
   await expect(page).toHaveURL(new RegExp(`/thread/${shortId}$`), { timeout: 60_000 });

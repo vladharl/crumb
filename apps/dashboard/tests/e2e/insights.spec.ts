@@ -3,7 +3,7 @@ import { test, expect } from "@playwright/test";
 test("insights renders KPIs and the trend from seeded data", async ({ page }) => {
   await page.goto("/insights");
 
-  await expect(page.getByRole("heading", { name: /^Insights$/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Overview", exact: true })).toBeVisible();
 
   // KPI labels are static chrome; values come from SQL over the seed.
   await expect(page.getByText("Median loop time")).toBeVisible();

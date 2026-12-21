@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { mintWidgetJwt, publicOrigin, signAttachmentPath } from "./helpers/mint";
+import { uniqueTag } from "./helpers/unique";
 
 // Widget attachments open through short-lived signed links: the customer thread
 // payload hands out /api/v1/uploads/<id>?exp&sig (lib/attachments/signed-url.ts),
@@ -13,7 +14,7 @@ test.use({ storageState: { cookies: [], origins: [] } }); // customer side: no d
 const SLUG = "southbeam";
 
 test("attachment links open signed-only, for their own file, until they expire", async ({ request, baseURL }) => {
-  const tag = Date.now();
+  const tag = uniqueTag();
   const auth = {
     authorization: `Bearer ${mintWidgetJwt(SLUG, { sub: `attach+${tag}@example.com`, name: "Attach Tester", account_name: "E2E Attach Co" })}`,
   };

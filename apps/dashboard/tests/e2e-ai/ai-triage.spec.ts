@@ -1,12 +1,13 @@
 import { test, expect } from "@playwright/test";
 import { submitWidgetItem } from "./helpers";
+import { uniqueTag } from "../e2e/helpers/unique";
 
 // Auto-triage (#3) writes severity/sentiment + a suggested assignee at capture.
 // Cloud tier + the AI stub (deterministic). Triage is fire-and-forget, so we
 // reload /inbox until the badge renders.
 
 test("auto-triage badges + accept the suggested assignee", async ({ page, request }) => {
-  const tag = Date.now();
+  const tag = uniqueTag();
   // Neutral wording → the stub returns severity "medium" (no negative keywords).
   const title = `Add a CSV export option ${tag}`;
   await submitWidgetItem(request, { email: `casey+${tag}@acme.co`, accountName: "Acme Co", name: "Casey", type: "idea", title, body: "It would help to export to CSV." });
@@ -17,8 +18,12 @@ test("auto-triage badges + accept the suggested assignee", async ({ page, reques
   }).toPass({ timeout: 45_000 });
 
   // The AI-suggested assignee chip is present; accepting it assigns the item
-  // (router.refresh removes the chip).
-  const row = page.locator(".list-row", { hasText: title });
-  await row.getByRole("button", { name: /Assign to/i }).click();
-  await expect(row.getByRole("button", { name: /Assign to/i })).toHaveCount(0, { timeout: 15_000 });
+  // (router.refresh removes the chip). Under load the server-rendered chip can
+  // show before the page hydrates, and that click does nothing, so try again.
+  const chip = page.locator(".list-row", { hasText: title }).getByRole("button", { name: /Assign to/i });
+  await expect(chip).toBeVisible();
+  await expect(async () => {
+    if (await chip.count()) await chip.click({ timeout: 2000 });
+    await expect(chip).toHaveCount(0, { timeout: 5000 });
+  }).toPass({ timeout: 20_000 });
 });

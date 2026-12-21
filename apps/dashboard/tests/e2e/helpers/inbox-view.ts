@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 // The inbox's loop-turn views (Your turn, Waiting, Closed, Mine, All) live in
 // one dropdown. Its button is named "Inbox view: <label>".
@@ -21,4 +21,17 @@ export async function viewCounts(page: Page): Promise<Record<string, number>> {
     if (m) out[m[1]!.trim()] = parseInt(m[2]!, 10);
   }
   return out;
+}
+
+/**
+ * The first FB-N id in `scope` (the page, or one row). Reads textContent, not
+ * innerText: inbox rows use content-visibility: auto, and a row the browser
+ * hasn't painted yet counts as visible but has an empty innerText.
+ */
+export async function firstShortId(scope: Page | Locator): Promise<string> {
+  const id = scope.locator("text=/FB-\\d+/").first();
+  await expect(id).toBeVisible({ timeout: 10_000 });
+  const m = (await id.textContent())?.match(/FB-\d+/);
+  if (!m) throw new Error("no FB-N id in the first matching element");
+  return m[0];
 }

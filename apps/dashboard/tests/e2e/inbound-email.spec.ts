@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { createHmac } from "node:crypto";
+import { uniqueTag } from "./helpers/unique";
 
 // Forwarded-email → pending capture → confirm → item. Runs at self_host tier
 // (admin signed-in via the default storageState). CRUMB_INBOUND_SECRET +
@@ -13,7 +14,7 @@ function inboxToken(slug: string): string {
 }
 
 test("forwarded email creates a pending capture you can confirm", async ({ page, request }) => {
-  const tag = Date.now();
+  const tag = uniqueTag();
   const body = `Please add CSV export ${tag}.`;
   const addr = `inbox+southbeam.${inboxToken("southbeam")}@crumb.test`;
 

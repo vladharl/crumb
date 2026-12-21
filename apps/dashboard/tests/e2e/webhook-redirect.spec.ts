@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { createServer, type RequestListener, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import { firstShortId } from "./helpers/inbox-view";
 import { psql } from "./helpers/mint";
 
 // Outbound webhooks don't follow redirects (lib/webhooks.ts deliverOne): the
@@ -51,9 +52,7 @@ test("a delivery answered with a redirect isn't followed and counts as failed", 
   // Change the first inbox row's status from the row menu: In review, or Open
   // when it already is. Neither asks for a reason or a confirmation.
   await page.goto("/inbox");
-  const firstRowId = page.locator("text=/FB-\\d+/").first();
-  await expect(firstRowId).toBeVisible({ timeout: 10_000 });
-  const shortId = (await firstRowId.innerText()).trim();
+  const shortId = await firstShortId(page);
   await page.locator(".list-row", { hasText: shortId }).getByRole("button", { name: `Actions for ${shortId}` }).click();
   const menu = page.getByRole("menu");
   await menu.getByText("Set status…").click();

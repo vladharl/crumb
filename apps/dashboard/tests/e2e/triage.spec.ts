@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { psql } from "./helpers/mint";
+import { uniqueTag } from "./helpers/unique";
 
 // Batch 7's triage tools in a real browser, as the seeded admin: Compose from
 // a link (?compose=1), Cmd/Ctrl+K search that opens an item, keyboard triage
@@ -23,7 +24,7 @@ async function composeItem(page: Page, title: string): Promise<string> {
 }
 
 test("Cmd/Ctrl+K finds an item by its title and opens it", async ({ page }) => {
-  const title = `Palette finds this ${Date.now()}`;
+  const title = `Palette finds this ${uniqueTag()}`;
   const shortId = await composeItem(page, title);
 
   await page.goto("/inbox");
@@ -69,7 +70,7 @@ test("the inbox answers to j, ?, Escape and Enter, and arrows still scroll from 
 });
 
 test("Delete waits behind Undo: Undo keeps the item, letting it run removes it", async ({ page }) => {
-  const title = `Delete me ${Date.now()}`;
+  const title = `Delete me ${uniqueTag()}`;
   await composeItem(page, title);
   expect(itemExists(title)).toBe(true);
 

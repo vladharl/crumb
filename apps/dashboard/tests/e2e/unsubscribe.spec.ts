@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { mintUnsubscribeLink, mintWidgetJwt, psql, publicOrigin, stdoutEmails, type StdoutEmail } from "./helpers/mint";
+import { uniqueTag } from "./helpers/unique";
 
 // Customer emails carry a per-customer unsubscribe link: account_users.unsub_token
 // is the capability (no login), and the scope says what it mutes: status,
@@ -110,7 +111,7 @@ test("Shipping the customer's item emails them as the workspace, with one-click 
   test.skip(stdoutEmails() === null, "Set CRUMB_E2E_DEV_LOG to the dev server's log file to read the email lib/email/stdout.ts prints there.");
 
   const ws = workspaceName();
-  const title = `Unsubscribe headers ${Date.now()}`;
+  const title = `Unsubscribe headers ${uniqueTag()}`;
   const created = await request.post("/api/v1/items", {
     headers: { authorization: `Bearer ${mintWidgetJwt(SLUG, { sub: EMAIL, account_name: "Vora Studio" })}` },
     data: { type: "idea", title, body: "Tell me when it ships." },

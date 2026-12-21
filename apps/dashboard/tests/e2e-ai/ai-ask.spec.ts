@@ -1,12 +1,13 @@
 import { test, expect } from "@playwright/test";
 import { submitWidgetItem } from "./helpers";
+import { uniqueTag } from "../e2e/helpers/unique";
 
 // "Ask your feedback" (#5). Submit an embedded item, then ask a question — the
 // stub answer echoes a [FB-N] citation from the retrieved context, which the UI
 // renders as a clickable source chip.
 
 test("Ask returns a cited answer", async ({ page, request }) => {
-  const tag = Date.now();
+  const tag = uniqueTag();
   await submitWidgetItem(request, {
     email: `cara+${tag}@acme.co`, accountName: "Acme Co", name: "Cara",
     type: "idea", title: `Bulk CSV export before renewal ${tag}`,

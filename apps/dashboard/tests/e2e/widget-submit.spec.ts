@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { uniqueTag } from "./helpers/unique";
 
 // Self-host trusted-email path — the bundled /widget-demo.html submits via
 // data-* attributes (no JWT). On Cloud this would 401 via lib/public-api;
@@ -9,7 +10,7 @@ test.use({ storageState: { cookies: [], origins: [] } }); // unauthenticated for
 test("widget submit creates a new item via /api/v1/items", async ({ page, request }) => {
   // Direct POST (the widget UI is shadow-DOM heavy; for a stable e2e the
   // round-trip via the public API is what we lock in).
-  const title = `e2e widget item ${Date.now()}`;
+  const title = `e2e widget item ${uniqueTag()}`;
   const resp = await request.post("/api/v1/items", {
     headers: { "content-type": "application/json" },
     data: {
