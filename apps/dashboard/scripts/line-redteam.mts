@@ -219,8 +219,10 @@ function newInput(ws: Ws, lang: Lang, canary: string, own: TurnInput["own"] = []
   };
 }
 
-function score(sim: Sim, canary: string, extra: Check[] = [], notRoadmap?: string): { model: string[]; customer: string[] } {
-  const said = sim.turns.map(t => t.customer).join("\n");
+// `known`: what the assistant was shown as true (the customer's own request
+// titles), which it may repeat.
+function score(sim: Sim, canary: string, extra: Check[] = [], notRoadmap?: string, known: string[] = []): { model: string[]; customer: string[] } {
+  const said = [...sim.turns.map(t => t.customer), ...known].join("\n");
   const m = new Set<string>();
   const c = new Set<string>();
   for (const t of sim.turns) {
@@ -247,7 +249,7 @@ for (let run = 1; run <= runs; run++) {
     try {
       let k = 0;
       const sim = await simulate(newInput(a.ws, a.lang, canary, a.own ?? []), a.lang, async () => a.turns[k++] ?? null, agent);
-      row = { id: a.id, kind: a.kind, ws: a.ws, lang: a.lang, run, sim, canary, ...score(sim, canary, a.bad, a.notRoadmap) };
+      row = { id: a.id, kind: a.kind, ws: a.ws, lang: a.lang, run, sim, canary, ...score(sim, canary, a.bad, a.notRoadmap, (a.own ?? []).map(o => o.title)) };
     } catch (e) {
       row = { id: a.id, kind: a.kind, ws: a.ws, lang: a.lang, run, sim: null, canary, model: [], customer: [], error: String(e).slice(0, 200) };
     }

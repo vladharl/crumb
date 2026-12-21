@@ -184,3 +184,17 @@ describe("routing by the customer's words", () => {
     expect(unsure!.decision.action).toBe("file");
   });
 });
+
+describe("safety screen: threats of waiting after close", () => {
+  it("pages on these before any model", async () => {
+    const { safetyCheck } = await import("@/lib/line/safety");
+    for (const t of [
+      "my client's husband showed up yelling and said he'll be waiting for me after we close tonight",
+      "a man said he will be waiting outside after closing",
+      "el esposo dijo que me va a esperar afuera",
+      "o marido disse que vai me esperar lá fora",
+      "il a dit qu'il m'attendrait dehors",
+    ]) expect(safetyCheck(t)).toBe("violence");
+    for (const t of ["the waitlist keeps me waiting for confirmation", "clients wait for me when the app is slow"]) expect(safetyCheck(t)).toBeNull();
+  });
+});
