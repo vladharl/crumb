@@ -39,8 +39,25 @@ export function messageUrl(v: unknown): string | null {
   return MESSAGE_URL.test(fixed) ? fixed : null;
 }
 
+// Any web page the browser extension is on: https only, no sign-in in the
+// URL, no #fragment (it often holds a session's view state).
+export function pageUrl(v: unknown): string | null {
+  const s = str(v);
+  if (!s || s.length > 2000) return null;
+  try {
+    const u = new URL(s);
+    if (u.protocol !== "https:" || u.username || u.password) return null;
+    u.hash = "";
+    return u.toString();
+  } catch { return null; }
+}
+
 type AppSpec = {
-  app: "zendesk" | "outlook";
+  app: "zendesk" | "outlook" | "extension";
+  who: string; // "requester"
+  here: string; // "from_this_ticket"
+  where: (link: string) => string; // for the internal note on an added request
+  on: string; // "a Zendesk ticket"
   label: string; // "Zendesk"
   thing: string; // "ticket"
   link: (v: unknown) => string | null;
@@ -54,10 +71,12 @@ type AppSpec = {
 };
 
 const APPS: Record<AppSpec["app"], AppSpec> = {
-  zendesk: { app: "zendesk", label: "Zendesk", thing: "ticket", link: ticketUrl, linkHint: "https://<subdomain>.zendesk.com/agent/tickets/<id>", hasOrg: true,
+  zendesk: { app: "zendesk", who: "requester", here: "from_this_ticket", where: l => `in Zendesk (${l})`, on: "a Zendesk ticket", label: "Zendesk", thing: "ticket", link: ticketUrl, linkHint: "https://<subdomain>.zendesk.com/agent/tickets/<id>", hasOrg: true,
     toolRequests: "zendesk_ticket_requests", toolLog: "zendesk_log_feedback", linkArg: "ticket_url", emailArg: "requester_email", nameArg: "requester_name" },
-  outlook: { app: "outlook", label: "Outlook", thing: "email", link: messageUrl, linkHint: "https://outlook.office.com/mail/deeplink/read/<id>", hasOrg: false,
+  outlook: { app: "outlook", who: "sender", here: "from_this_email", where: () => "in an email in Outlook", on: "an Outlook email", label: "Outlook", thing: "email", link: messageUrl, linkHint: "https://outlook.office.com/mail/deeplink/read/<id>", hasOrg: false,
     toolRequests: "outlook_sender_requests", toolLog: "outlook_log_feedback", linkArg: "message_url", emailArg: "sender_email", nameArg: "sender_name" },
+  extension: { app: "extension", who: "customer", here: "from_this_page", where: l => `on ${l} (browser extension)`, on: "a web page", label: "the browser extension", thing: "page", link: pageUrl, linkHint: "https://… (the page the feedback is on)", hasOrg: true,
+    toolRequests: "extension_customer_requests", toolLog: "extension_log_feedback", linkArg: "page_url", emailArg: "customer_email", nameArg: "customer_name" },
 };
 
 // The Crumb account a ticket belongs to: the requester's email, their
@@ -82,12 +101,12 @@ export function newAccountName(email: string | null, org: string | null): string
 }
 
 function appTools(a: AppSpec): ToolDef[] {
-  const who = a.app === "zendesk" ? "requester" : "sender";
+  const who = a.who;
   return [
   {
     name: a.toolRequests,
     description:
-      `What the customer on a ${a.label} ${a.thing} has asked for, for the Crumb app in ${a.label}. Give the ${who}'s email${a.hasOrg ? " and organization" : ""}; ${a.linkArg} marks the requests already logged from this ${a.thing}. Each request has its status, how many accounts ask for it, ARR at stake (null when your role hides ARR) and a link.`,
+      `What the customer on ${a.on} has asked for, for the Crumb app in ${a.label}. Give the ${who}'s email${a.hasOrg ? " and organization" : ""}; ${a.linkArg} marks the requests already logged from this ${a.thing}. Each request has its status, how many accounts ask for it, ARR at stake (null when your role hides ARR) and a link.`,
     inputSchema: {
       type: "object",
       properties: {
@@ -134,7 +153,7 @@ function appTools(a: AppSpec): ToolDef[] {
         .from(items)
         .where(inArray(items.id, ids));
       const origin = ctx.origin ?? originFromHeaders(new Headers());
-      const here = a.app === "zendesk" ? "from_this_ticket" : "from_this_email";
+      const here = a.here;
       const requests = heads
         .sort((x, y) => Number(fromLink.has(y.id)) - Number(fromLink.has(x.id)) || +y.updated_at - +x.updated_at)
         .map(h => ({
@@ -155,7 +174,7 @@ function appTools(a: AppSpec): ToolDef[] {
   {
     name: a.toolLog,
     description:
-      `Log a ${a.label} ${a.thing} as a customer request, for the Crumb app in ${a.label}. With add_to (a request id like FB-12) the ${a.thing} counts toward that request instead of starting a new one. The customer is not emailed about it; the rep follows up in ${a.label}.`,
+      `Log ${a.on} as a customer request, for the Crumb app in ${a.label}. With add_to (a request id like FB-12) the ${a.thing} counts toward that request instead of starting a new one. The customer is not emailed about it; the rep follows up in ${a.label}.`,
     inputSchema: {
       type: "object",
       properties: {
@@ -199,7 +218,11 @@ function appTools(a: AppSpec): ToolDef[] {
       const r = await composeItem({
         workspaceId: ctx.workspaceId,
         accountName,
-        submitterEmail: email,
+        // The extension may know only the company: one stand-in contact per
+        // account, on a reserved domain that never receives mail.
+        submitterEmail: EMAIL.test(email) || a.app !== "extension"
+          ? email
+          : `extension+${accountName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "customer"}@import.invalid`,
         submitterName: str(args[a.nameArg]) ?? undefined,
         type,
         title: str(args.title) ?? "",
@@ -216,7 +239,7 @@ function appTools(a: AppSpec): ToolDef[] {
         await db.update(items)
           .set({ mergedIntoId: target.id, mergedAt: new Date(), status: "duplicate" })
           .where(eq(items.id, r.itemId));
-        const where = a.app === "zendesk" ? `in Zendesk (${link})` : `in an email in Outlook`;
+        const where = a.where(link);
         await db.insert(replies).values({ itemId: target.id, body: `Also raised ${where} by ${r.accountName}.`, internal: true });
       }
       const shortId = target?.shortId ?? r.shortId;
@@ -229,3 +252,4 @@ function appTools(a: AppSpec): ToolDef[] {
 
 export const ZENDESK_TOOLS = appTools(APPS.zendesk);
 export const OUTLOOK_TOOLS = appTools(APPS.outlook);
+export const EXTENSION_TOOLS = appTools(APPS.extension);
