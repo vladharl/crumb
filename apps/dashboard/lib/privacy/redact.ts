@@ -64,9 +64,12 @@ export function ibanValid(raw: string): boolean {
 }
 
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
-// Digit runs with single spaces or dashes between groups. Not touching a
-// letter, digit or decimal point on either side.
-const CARD = /(?<![\w.])\d(?:[ -]?\d){12,18}(?![\w.])/g;
+// Digit groups joined by single spaces or dashes. Not touching a letter or a
+// decimal point on either side; a full stop after the last digit is fine.
+const DIGIT_RUN = /(?<!\w|\d\.)\d+(?:[ -]\d+)*(?!\w|\.\d)/g;
+// How a card is written inside a longer run: unbroken, 4-4-4-4 (and 3 more for
+// 19 digits), or 4-6-5 and 4-6-4.
+const CARD_SHAPE = /^(?:\d{13,19}|\d{4}(?:[ -]\d{4}){3}(?:[ -]\d{3})?|\d{4}[ -]\d{6}[ -]\d{4,5})$/;
 // Issuer prefixes with the lengths they come in, from the issuing-network table
 // at https://en.wikipedia.org/wiki/Payment_card_number. The Luhn check alone
 // passes one number in ten.
@@ -84,6 +87,33 @@ const CARD_ISSUERS = new RegExp(`^(?:${[
   "9704\\d{15}",                                                      // Napas
   "1\\d{14}",                                                         // UATP
 ].join("|")})$`);
+
+function isCard(written: string): boolean {
+  const digits = written.replace(/[ -]/g, "");
+  return CARD_ISSUERS.test(digits) && luhnValid(digits);
+}
+
+// Swaps the cards in one digit run. The whole run may be a card in any
+// grouping. If not, look inside it, since an expiry date, a security code or
+// another number can sit right beside the card ("4242 4242 4242 4242 12/27").
+function swapCards(run: string, swap: () => string): string {
+  if (run.length < 13) return run;
+  if (isCard(run)) return swap();
+  const parts = run.split(/([ -])/); // group, separator, group, ...
+  let out = "";
+  for (let i = 0; i < parts.length; i += 2) {
+    let end = -1;
+    // A card is at most five groups; the longest match wins.
+    for (let j = Math.min(i + 8, parts.length - 1); j >= i && end < 0; j -= 2) {
+      const written = parts.slice(i, j + 1).join("");
+      if (CARD_SHAPE.test(written) && isCard(written)) end = j;
+    }
+    if (end >= 0) { out += swap(); i = end; } else out += parts[i];
+    out += parts[i + 1] ?? "";
+  }
+  return out;
+}
+
 const IBAN = /\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]){11,30}\b/g;
 const BANK_LABELED = /\b(account|acct|routing|aba|sort code|bsb)(\s*(?:no\.?|number|num|#))?(\s*[:#]?\s*)(\d[\d -]{4,20}\d)/gi;
 const SSN = /(?<![\w-])\d{3}-\d{2}-\d{4}(?![\w-])/g;
@@ -100,14 +130,7 @@ export function redactText(text: string, kinds: readonly string[] | null | undef
   const swap = (kind: RedactKind) => () => { count++; hit.add(kind); return REDACT_MARKERS[kind]; };
 
   if (on.has("email")) out = out.replace(EMAIL, swap("email"));
-  if (on.has("card")) {
-    out = out.replace(CARD, (m) => {
-      const digits = m.replace(/[ -]/g, "");
-      if (!CARD_ISSUERS.test(digits) || !luhnValid(digits)) return m;
-      count++; hit.add("card");
-      return REDACT_MARKERS.card;
-    });
-  }
+  if (on.has("card")) out = out.replace(DIGIT_RUN, (run) => swapCards(run, swap("card")));
   if (on.has("bank")) {
     out = out.replace(IBAN, (m) => {
       if (!ibanValid(m)) return m;
