@@ -214,7 +214,7 @@ export const css =
 .pane-side .head { border-bottom: 0; padding-bottom: 6px; }
 .pane-side .body { padding-top: 4px; }
 .pane-side .foot { border-top: 0; padding-top: 6px; }
-.pane-main .head .title { white-space: normal; text-wrap: balance; }
+.pane-main .head .title { white-space: normal; text-wrap: pretty; }
 .scrim {
   position: fixed;
   inset: 0;
@@ -630,7 +630,7 @@ textarea.field { min-height: 84px; }
 }
 .msg.vendor { background: var(--c-brand-soft, var(--c-accent-soft)); color: var(--c-ink); align-self: flex-start; }
 .panel.expanded .msg { max-width: none; align-self: stretch; }
-.event-inline { align-self: center; text-align: center; font-size: 11.5px; color: var(--c-ink-2); text-wrap: balance; max-width: 90%; }
+.event-inline { align-self: center; text-align: center; font-size: 11.5px; color: var(--c-ink-2); text-wrap: pretty; max-width: 90%; }
 .event-inline .event-reason { display: block; border: 0; padding: 2px 0 0; margin: 0; font-style: normal; }
 .panel.expanded .event-inline { display: none; }
 .msg .meta { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; font-size: 11px; color: var(--c-ink-2); }
