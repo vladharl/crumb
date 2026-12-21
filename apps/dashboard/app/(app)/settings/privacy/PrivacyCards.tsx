@@ -69,7 +69,7 @@ export function AiCard({ initial, isAdmin }: { initial: AiState; isAdmin: boolea
     <Card>
       <CardHead title="AI" after={<Pill>{s.aiDisabled ? "Off" : "On"}</Pill>} />
       <div className="card-body col gap-3">
-        <p className="text-sm muted" style={{ margin: 0, maxWidth: "62ch" }}>
+        <p className="text-sm muted" style={{ margin: 0 }}>
           Crumb never trains a model on your data.
         </p>
         {isAdmin ? (
@@ -132,7 +132,7 @@ export function RedactionCard({ initial, isAdmin }: { initial: string[]; isAdmin
     <Card>
       <CardHead title="Redaction" after={<Pill>{kinds.length ? `${kinds.length} on` : "Off"}</Pill>} />
       <div className="card-body col gap-3">
-        <p className="text-sm muted" style={{ margin: 0, maxWidth: "62ch" }}>
+        <p className="text-sm muted" style={{ margin: 0 }}>
           Removed from customer text before it is saved or sent to AI.
         </p>
         {isAdmin ? (
@@ -200,7 +200,7 @@ export function RetentionCard({ rules, log, isAdmin }: { rules: Rule[]; log: Log
     <Card>
       <CardHead title="Retention" after={<Pill>{rules.length ? `${rules.length} rule${rules.length === 1 ? "" : "s"}` : "Keep everything"}</Pill>} />
       <div className="card-body col gap-3">
-        <p className="text-sm muted" style={{ margin: 0, maxWidth: "62ch" }}>
+        <p className="text-sm muted" style={{ margin: 0 }}>
           Deleted every hour once older than the rule. Requests count from their last activity.
         </p>
         {rules.length > 0 && (
@@ -304,7 +304,7 @@ export function SubjectCard({ isAdmin, backupDays }: { isAdmin: boolean; backupD
     <Card>
       <CardHead title="Data requests" />
       <div className="card-body col gap-3">
-        <p className="text-sm muted" style={{ margin: 0, maxWidth: "62ch" }}>
+        <p className="text-sm muted" style={{ margin: 0 }}>
           Export or erase everything about one person. Also on the API.
         </p>
         {isAdmin ? (
@@ -367,7 +367,7 @@ export function PhiCard({ initial, isAdmin, entitled, vaultReady, members }: {
       <Card id="phi">
         <CardHead title="Health information" after={<Pill>Enterprise</Pill>} />
         <div className="card-body">
-          <p className="text-sm muted" style={{ margin: 0, maxWidth: "62ch" }}>
+          <p className="text-sm muted" style={{ margin: 0 }}>
             Removes the 18 HIPAA identifiers from text and screenshots. Part of Crumb Enterprise.
           </p>
         </div>
@@ -379,7 +379,7 @@ export function PhiCard({ initial, isAdmin, entitled, vaultReady, members }: {
     <Card id="phi">
       <CardHead title="Health information" after={<Pill variant={s.on ? "green" : undefined}>{s.on ? "On" : "Off"}</Pill>} />
       <div className="card-body col gap-3">
-        <p className="text-sm muted" style={{ margin: 0, maxWidth: "62ch" }}>
+        <p className="text-sm muted" style={{ margin: 0 }}>
           Removes the 18 HIPAA identifiers before anyone, or any AI, sees them.
         </p>
         {isAdmin ? (

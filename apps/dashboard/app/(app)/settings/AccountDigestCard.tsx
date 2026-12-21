@@ -24,7 +24,7 @@ export function AccountDigestCard({ initial, initialNewsOnly, isAdmin }: { initi
     <Card>
       <CardHead title="Account digests" after={<Pill>{cadence === "off" ? "Off" : cadence === "weekly" ? "Weekly" : "Monthly"}</Pill>} />
       <div className="card-body col gap-3">
-        <p className="text-sm muted" style={{ margin: 0, maxWidth: "62ch" }}>
+        <p className="text-sm muted" style={{ margin: 0 }}>
           Emails customers a recap of their requests. Skips accounts with no news.
         </p>
         {isAdmin ? (

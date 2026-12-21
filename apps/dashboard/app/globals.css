@@ -281,7 +281,7 @@ button { font: inherit; color: inherit; }
 
 h1, h2, h3, h4 {
   margin: 0;
-  text-wrap: balance;
+  text-wrap: pretty;
   font-family: var(--font-display);
   /* General Sans ships 600 only; pin it so a classless heading never requests
      the browser-default 700 (unshipped → synthesized faux-bold). */
@@ -732,12 +732,11 @@ h1, h2, h3, h4 {
   letter-spacing: var(--ls-display);
   line-height: 1.08;
   color: var(--text);
-  text-wrap: balance;
+  text-wrap: pretty;
 }
 .content-head .lede {
   font-size: var(--fs-md);
   color: var(--mute);
-  max-width: 64ch;
   line-height: 1.55;
   margin: 0;
 }
@@ -1421,9 +1420,10 @@ select.input { appearance: auto; }  /* keep the native arrow */
 .italic  { font-style: italic; }
 .mono    { font-family: var(--font-mono); }
 .tabular { font-variant-numeric: tabular-nums; }
-/* Explanatory copy under a setting/label. Composes with .text-* and .muted;
-   replaces the repeated inline { margin:0; line-height:1.6; max-width:62ch }. */
-.note { margin: 0; line-height: 1.6; max-width: 62ch; }
+/* Explanatory copy under a setting/label. Composes with .text-* and .muted.
+   No width cap: copy fills its card, so a short note never breaks early
+   with empty room beside it. */
+.note { margin: 0; line-height: 1.6; }
 .eyebrow {
   font-size: var(--fs-2xs);
   letter-spacing: var(--ls-eyebrow);
@@ -1758,7 +1758,7 @@ details > summary::-webkit-details-marker { display: none; }
   font-size: var(--fs-lg);          /* 16px — display-for-moments, not a data label */
   letter-spacing: var(--ls-tight);
   color: var(--text);
-  text-wrap: balance;
+  text-wrap: pretty;
 }
 .inbox-empty-sub {
   margin: 0;
