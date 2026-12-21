@@ -183,6 +183,12 @@ export async function customerSays(ws: LineWorkspace, convIn: Conversation, rawT
       conv = await reload(conv.id);
       meta.itemShortId = filed?.shortId ?? null;
       if (decision.roadmapId) meta.roadmapId = decision.roadmapId;
+      // A match says what the roadmap says, in our words: small models tend
+      // to call a shipped feature "your request" (lib/line/strings.ts).
+      if (decision.action === "match" && decision.roadmapId) {
+        const entry = (await listPublicRoadmap(ws.id, { shippedLimit: 10 })).find(r => r.id === decision.roadmapId);
+        if (entry) reply = lineStrings(decision.lang ?? conv.lang).matched(entry.lane, entry.name);
+      }
       const who = await ensureContact(conv, line.accountName);
       if (!reachableByEmail(who) && !who.phone) reply = `${reply} ${lineStrings(decision.lang ?? conv.lang).askContact}`;
       break;

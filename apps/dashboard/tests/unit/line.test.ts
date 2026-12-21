@@ -192,3 +192,15 @@ describe("Crumb Line: third 9B check", () => {
     expect(guessLang("ola o aplicativo nao mostra o mapa quando to sem sinal na fazenda")).toBe("pt");
   });
 });
+
+describe("Crumb Line: roadmap match lines", () => {
+  it("never calls a shipped feature a request", () => {
+    expect(lineStrings("en").matched("shipped", "Export trips to CSV")).toBe('Good news: "Export trips to CSV" is already available.');
+    expect(lineStrings("es").matched("now", "Alerts")).toContain("ahora mismo");
+    for (const l of ["en", "es", "pt", "fr"] as const) for (const lane of ["now", "next", "later", "shipped"] as const) {
+      const t = lineStrings(l).matched(lane, "X");
+      expect(t).toContain('"X"');
+      expect(t).not.toMatch(/[\u2014\u2013]/);
+    }
+  });
+});

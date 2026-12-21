@@ -16,6 +16,9 @@ type Strings = {
   gotContact: string;
   busy: string;
   closed: string;
+  // A request that matched a public roadmap entry: what we say, by its lane,
+  // so a shipped feature is never described as a new request.
+  matched: (lane: "now" | "next" | "later" | "shipped", name: string) => string;
 };
 
 const EN: Strings = {
@@ -29,6 +32,7 @@ const EN: Strings = {
   gotContact: "Thanks, we'll let you know.",
   busy: "We're getting a lot of messages today. I've passed yours to the team and a person will read it.",
   closed: "This conversation was closed. Write again any time.",
+  matched: (lane, n) => lane === "shipped" ? `Good news: "${n}" is already available.` : lane === "now" ? `We're building "${n}" right now. I added your vote to it.` : lane === "next" ? `"${n}" is planned next. I added your vote to it.` : `"${n}" is on our list for later. I added your vote to it.`,
 };
 
 const ES: Strings = {
@@ -42,6 +46,7 @@ const ES: Strings = {
   gotContact: "Gracias, le avisaremos.",
   busy: "Hoy recibimos muchos mensajes. Le pasé el suyo al equipo y una persona lo leerá.",
   closed: "Esta conversación se cerró. Escríbanos cuando quiera.",
+  matched: (lane, n) => lane === "shipped" ? `Buenas noticias: "${n}" ya está disponible.` : lane === "now" ? `Estamos construyendo "${n}" ahora mismo. Sumé su voto.` : lane === "next" ? `"${n}" es lo próximo que haremos. Sumé su voto.` : `"${n}" está en nuestra lista para más adelante. Sumé su voto.`,
 };
 
 const PT: Strings = {
@@ -55,6 +60,7 @@ const PT: Strings = {
   gotContact: "Obrigado, vamos avisar você.",
   busy: "Estamos recebendo muitas mensagens hoje. Passei a sua para a equipe e uma pessoa vai ler.",
   closed: "Esta conversa foi encerrada. Escreva quando quiser.",
+  matched: (lane, n) => lane === "shipped" ? `Boa notícia: "${n}" já está disponível.` : lane === "now" ? `Estamos construindo "${n}" agora. Adicionei seu voto.` : lane === "next" ? `"${n}" é o próximo da lista. Adicionei seu voto.` : `"${n}" está na nossa lista para depois. Adicionei seu voto.`,
 };
 
 const FR: Strings = {
@@ -68,6 +74,7 @@ const FR: Strings = {
   gotContact: "Merci, nous vous préviendrons.",
   busy: "Nous recevons beaucoup de messages aujourd'hui. J'ai transmis le vôtre à l'équipe et une personne va le lire.",
   closed: "Cette conversation est fermée. Écrivez-nous quand vous voulez.",
+  matched: (lane, n) => lane === "shipped" ? `Bonne nouvelle : "${n}" est déjà disponible.` : lane === "now" ? `Nous construisons "${n}" en ce moment. J'ai ajouté votre vote.` : lane === "next" ? `"${n}" est prévu juste après. J'ai ajouté votre vote.` : `"${n}" est sur notre liste pour plus tard. J'ai ajouté votre vote.`,
 };
 
 const ALL: Record<LineLang, Strings> = { en: EN, es: ES, pt: PT, fr: FR };
