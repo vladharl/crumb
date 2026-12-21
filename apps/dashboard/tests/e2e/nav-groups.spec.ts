@@ -153,3 +153,17 @@ test("a menu that opens near the sidebar stays clear of it", async ({ page }) =>
   const box = await menu.boundingBox();
   expect(box!.x).toBeGreaterThanOrEqual(side!.x + side!.width);
 });
+
+test("folded, every sidebar icon sits on the same center line", async ({ page, context }) => {
+  await context.addCookies([{ name: "crumb_side", value: "mini", url: "http://localhost:3000" }]);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/inbox");
+  await page.waitForTimeout(600); // the fold animation settles
+  const centers = await page.evaluate(() => [...document.querySelectorAll("aside.side a, aside.side button")]
+    .filter(e => (e as HTMLElement).offsetParent)
+    .map(e => e.querySelector("svg, .avatar"))
+    .filter(Boolean)
+    .map(i => { const r = i!.getBoundingClientRect(); return Math.round(r.left + r.width / 2); }));
+  expect(centers.length).toBeGreaterThan(10);
+  expect(Math.max(...centers) - Math.min(...centers)).toBeLessThanOrEqual(1);
+});
