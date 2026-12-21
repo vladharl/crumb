@@ -18,7 +18,7 @@ const TYPE_LABEL: Record<string, string> = { bug: "Bug", idea: "Idea", question:
 const TYPES: Opt[] = ITEM_TYPES.map(t => ({ value: t, label: TYPE_LABEL[t] }));
 const SOURCES: Opt[] = [
   { value: "widget", label: "Widget" }, { value: "email", label: "Email" }, { value: "slack", label: "Slack" },
-  { value: "portal", label: "Ideas portal" }, { value: "salesforce", label: "Salesforce" }, { value: "zendesk", label: "Zendesk" },
+  { value: "portal", label: "Ideas portal" }, { value: "salesforce", label: "Salesforce" }, { value: "zendesk", label: "Zendesk" }, { value: "outlook", label: "Outlook" },
   { value: "intercom", label: "Intercom" }, { value: "freshdesk", label: "Freshdesk" }, { value: "gong", label: "Gong" },
   { value: "github", label: "GitHub" }, { value: "discord", label: "Discord" }, { value: "extension", label: "Browser extension" },
   { value: "mcp", label: "AI assistant (MCP)" }, { value: "import", label: "Import" },

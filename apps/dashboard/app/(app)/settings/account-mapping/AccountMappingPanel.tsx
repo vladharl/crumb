@@ -4,7 +4,7 @@ import { useRef, useState, useTransition } from "react";
 import { useDone } from "@/lib/useDone";
 import { useRouter } from "next/navigation";
 import { Btn, Dropdown, Ic } from "@crumb/ui";
-import { ProductboardImport } from "./ProductboardImport";
+import { ToolImport } from "./ToolImport";
 import { createAccount, renameAccount, deleteAccount, reassignUser, importAccountsCsv, importRequestsCsv } from "./actions";
 
 export type UserView = { id: string; email: string; name: string };
@@ -93,14 +93,14 @@ export function AccountMappingPanel({ initial, isManager, canImport = true, canE
           <Btn variant="ghost" onClick={() => fileRef.current?.click()} disabled={pending || !!importing} aria-busy={importing === "accounts" || undefined} data-done={importedAccounts || undefined} icon={importedAccounts ? <Ic.check style={{ width: 12, height: 12 }} /> : undefined}>{importing === "accounts" ? "Importing…" : importedAccounts ? "Imported" : "Import CSV"}</Btn>
           <input ref={requestsRef} type="file" accept=".csv,text/csv" onChange={onImportRequests} style={{ display: "none" }} />
           <Btn variant="ghost" onClick={() => requestsRef.current?.click()} disabled={pending || !!importing} aria-busy={importing === "requests" || undefined} data-done={importedRequests || undefined} icon={importedRequests ? <Ic.check style={{ width: 12, height: 12 }} /> : undefined} title="A CSV export from Canny, Featurebase, UserVoice or similar">{importing === "requests" ? "Importing…" : importedRequests ? "Imported" : "Import requests"}</Btn>
-          <Btn variant="ghost" onClick={() => setPbOpen(o => !o)} aria-expanded={pbOpen} disabled={pending || !!importing}>From Productboard</Btn>
+          <Btn variant="ghost" onClick={() => setPbOpen(o => !o)} aria-expanded={pbOpen} disabled={pending || !!importing}>From another tool</Btn>
           </>}
           {canExport && <a href="/settings/account-mapping/export" className="btn ghost" style={{ textDecoration: "none" }}>
             <Ic.doc style={{ width: 12, height: 12 }} />Export
           </a>}
         </div>
       )}
-      {isManager && canImport && pbOpen && <ProductboardImport onClose={() => setPbOpen(false)} />}
+      {isManager && canImport && pbOpen && <ToolImport onClose={() => setPbOpen(false)} />}
       {error && <span className="text-xs" style={{ color: "var(--err-text)" }}>{error}</span>}
       {notice && <span className="text-xs muted">{notice}</span>}
 

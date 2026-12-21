@@ -69,4 +69,53 @@ private class CrumbControllerTest {
         System.assertEquals(1, contacts.size());
         System.assertEquals('pat@acme.test', contacts[0].get('value'));
     }
+
+    @IsTest
+    static void sendsTheCaseNumberAndAddsToAnExistingRequest() {
+        Case c = [SELECT Id, CaseNumber FROM Case LIMIT 1];
+        CrumbMock mock = new CrumbMock(201, '{"ok":true,"short_id":"FB-7","added_to_existing":true}');
+        Test.setMock(HttpCalloutMock.class, new BodyMock(mock));
+        Test.startTest();
+        Map<String, Object> r = CrumbController.logRequest(c.Id, 'bug', 'Scanner', null, 'pat@acme.test', 'Pat', 'FB-7');
+        Test.stopTest();
+        System.assertEquals(true, r.get('added_to_existing'));
+        Map<String, Object> sent = (Map<String, Object>) JSON.deserializeUntyped(lastBody);
+        System.assertEquals('FB-7', sent.get('add_to'));
+        System.assertEquals(c.CaseNumber, sent.get('sf_case_number'));
+        System.assert(sent.containsKey('related_records'));
+    }
+
+    @IsTest
+    static void listsACasesRequestsByItsId() {
+        Case c = [SELECT Id FROM Case LIMIT 1];
+        CrumbMock mock = new CrumbMock(200, '{"synced":true,"requests":[]}');
+        Test.setMock(HttpCalloutMock.class, mock);
+        Test.startTest();
+        CrumbController.getRequests(c.Id);
+        Test.stopTest();
+        System.assert(mock.lastPath.contains('sf_case_id=' + c.Id));
+    }
+
+    @IsTest
+    static void searchesRequests() {
+        CrumbMock mock = new CrumbMock(200, '{"items":[{"short_id":"FB-3","title":"Scanner"}]}');
+        Test.setMock(HttpCalloutMock.class, mock);
+        Test.startTest();
+        Map<String, Object> r = CrumbController.searchRequests('scan ner');
+        Map<String, Object> none = CrumbController.searchRequests('s');
+        Test.stopTest();
+        System.assertEquals(1, ((List<Object>) r.get('items')).size());
+        System.assert(mock.lastPath.contains('query=scan+ner'));
+        System.assertEquals(0, ((List<Object>) none.get('items')).size());
+    }
+
+    // The last request body BodyMock saw. Apex inner classes can't hold statics.
+    static String lastBody;
+
+    // Keeps the request body, for the payload checks.
+    private class BodyMock implements HttpCalloutMock {
+        CrumbMock wrapped;
+        BodyMock(CrumbMock wrapped) { this.wrapped = wrapped; }
+        public HttpResponse respond(HttpRequest req) { CrumbControllerTest.lastBody = req.getBody(); return wrapped.respond(req); }
+    }
 }

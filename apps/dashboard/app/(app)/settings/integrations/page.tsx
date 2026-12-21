@@ -54,6 +54,8 @@ import { open as openSealed } from "@/lib/crypto-at-rest";
 import { describeKey } from "@/lib/integrations/billing/stripe";
 import { StripeConnectForm, StripeSyncButton, DisconnectStripeButton, StripeUnmatched } from "./StripeCard";
 import { AzureDevopsConnectForm, ServicenowConnectForm, DisconnectTrackerButton } from "./TrackerCards";
+import { GainsightConnectForm, GainsightActions } from "./GainsightCard";
+import { GS_DEFAULT_FIELDS } from "@/lib/integrations/gainsight";
 import { SN_TABLES } from "@/lib/integrations/servicenow";
 import { AnalyticsConnectForm, AnalyticsConnection, type AnalyticsView } from "./CohortCard";
 import type { AnalyticsConfig, AnalyticsProvider } from "@/lib/integrations/analytics/types";
@@ -236,6 +238,7 @@ export default async function IntegrationsPage({
   // tracker refuses its credential (the card then asks for a new one).
   const ado = ws.trackers?.azureDevops ?? null;
   const sn = ws.trackers?.servicenow ?? null;
+  const gs = ws.success?.gainsight ?? null;
   const trackerLinks = ado || sn
     ? Object.fromEntries((await db
         .select({ provider: itemTickets.provider, n: sql<number>`COUNT(*)::int` })
@@ -332,6 +335,9 @@ export default async function IntegrationsPage({
       { name: "Zendesk", href: "#zendesk", state: state(feedbackOn.has("zendesk")) },
       { name: "Freshdesk", href: "#freshdesk", state: state(feedbackOn.has("freshdesk") || feedbackOn.has("freshchat")) },
       { name: "Gong", href: "#gong", state: state(feedbackOn.has("gong")) },
+      { name: "Pendo", href: "#pendo", state: state(feedbackOn.has("pendo")) },
+      { name: "Qualtrics", href: "#qualtrics", state: state(feedbackOn.has("qualtrics")) },
+      { name: "Outlook", href: "#outlook", state: "link" },
     ] },
     { id: "reviews", title: "Reviews", tint: "lilac", apps: [
       { name: "App Store and TestFlight", href: "/settings/signals", state: "link" },
@@ -349,6 +355,7 @@ export default async function IntegrationsPage({
       { name: "Salesforce", href: "#salesforce", state: state(salesforceInstalled, "salesforce") },
       { name: "Stripe", href: "#stripe", state: state(!!stripe) },
       { name: "HubSpot", href: "#hubspot", state: state(hubspotInstalled, "hubspot") },
+      { name: "Gainsight", href: "#gainsight", state: trackerState(gs) },
     ] },
     { id: "usage", title: "Usage", tint: "blue", apps: [
       { name: "PostHog", href: "#product-analytics", state: state(analyticsOn.has("posthog")) },
@@ -376,6 +383,8 @@ export default async function IntegrationsPage({
     freshchat: state(feedbackOn.has("freshchat")),
     intercom: state(feedbackOn.has("intercom")),
     gong: state(feedbackOn.has("gong")),
+    pendo: state(feedbackOn.has("pendo")),
+    qualtrics: state(feedbackOn.has("qualtrics")),
     linear: state(linearInstalled, "linear"),
     jira: state(jiraInstalled, "jira"),
     github: state(githubInstalled, "github"),
@@ -384,17 +393,18 @@ export default async function IntegrationsPage({
     salesforce: state(salesforceInstalled, "salesforce"),
     hubspot: state(hubspotInstalled, "hubspot"),
     stripe: state(!!stripe),
+    gainsight: trackerState(gs),
     teams: state(teamsConnected),
     "product-analytics": state(analytics.length > 0),
   };
   // Cards that render only in some setups count only when they are there.
   if (isAdmin && integrationsEntitled && (linearInstalled || (jiraInstalled && !!ws.jiraCloudId))) cardState["two-way-sync"] = "on";
   if (!(githubInstalled && isAdmin && integrationsEntitled)) delete cardState["github-community"];
-  const feedbackIds = ["zendesk", "freshdesk", "freshchat", "intercom", "gong"];
+  const feedbackIds = ["zendesk", "freshdesk", "freshchat", "intercom", "gong", "pendo", "qualtrics"];
   const groupIds: Record<string, string[]> = {
     "grp-capture": ["slack", "discord", "github-community", "feedback-sources", "session-record"],
     "grp-ship": ["linear", "jira", "two-way-sync", "github", "azure-devops", "servicenow"],
-    "grp-revenue": ["salesforce", "hubspot", "stripe"],
+    "grp-revenue": ["salesforce", "hubspot", "stripe", "gainsight"],
     "grp-usage": ["product-analytics"],
     "grp-alerts": ["teams"],
   };
@@ -404,7 +414,7 @@ export default async function IntegrationsPage({
       : cardState[id] === show;
   const hidden = show === "all" ? [] : [
     ...Object.keys(cardState).filter((id) => cardState[id] !== show),
-    ...["session-record", "feedback-sources"].filter((id) => !keep(id)),
+    ...["session-record", "feedback-sources", "outlook"].filter((id) => !keep(id)),
     ...Object.keys(groupIds).filter((g) => !groupIds[g].some(keep)),
   ];
   const tileApps = tiles.flatMap((t) => t.apps).filter((a) => a.state !== "link");
@@ -501,6 +511,24 @@ export default async function IntegrationsPage({
               {isAdmin && discordCanInstall && integrationsEntitled && <div className="row gap-2"><ConnectDiscordButton /></div>}
             </>
           )}
+        </div>
+      </Card>
+      {/* ─── Outlook add-in (reps log emails as requests) ───── */}
+      <Card id="outlook">
+        <CardHead title="Outlook" after={<Pill>Add-in</Pill>} />
+        <div className="card-body col gap-3">
+          <p className="text-sm note">See what a sender&apos;s account asked for, and log an email as a request, from the reading pane.</p>
+          <div className="row gap-2">
+            <a className="btn sm" href="/addins/outlook/manifest.xml" download="crumb-outlook.xml">Download add-in</a>
+          </div>
+          <details>
+            <summary className="text-xs" style={{ cursor: "pointer", color: "var(--ink)" }}>How to add it</summary>
+            <ol className="text-xs muted" style={{ margin: "8px 0 0", paddingLeft: 18, lineHeight: 1.6 }}>
+              <li>For your whole company: Microsoft 365 admin center, Settings, Integrated apps, Upload custom apps.</li>
+              <li>For yourself: Outlook, Get add-ins, My add-ins, Add a custom add-in, Add from file.</li>
+              <li>Open an email, click Crumb, and paste a key from <a href="/settings/api-keys" style={{ color: "var(--ink)" }}>API keys</a>.</li>
+            </ol>
+          </details>
         </div>
       </Card>
       {githubInstalled && isAdmin && integrationsEntitled && (
@@ -968,6 +996,37 @@ export default async function IntegrationsPage({
               {isAdmin && integrationsEntitled
                 ? <StripeConnectForm />
                 : !isAdmin ? <p className="text-xs muted note">Ask a workspace admin to connect Stripe.</p> : null}
+            </>
+          )}
+        </div>
+      </Card>
+      {/* ─── Gainsight (health, renewal, risk; Timeline write) ── */}
+      <Card id="gainsight">
+        <CardHead title="Gainsight" after={gs?.brokenAt ? <Pill variant="muted">Reconnect</Pill> : connectionPill(!!gs, true, !integrationsEntitled)} />
+        <div className="card-body col gap-3">
+          {gs && !gs.brokenAt ? (
+            <>
+              <p className="text-sm note">
+                Connected to <strong style={{ fontWeight: 500 }}>{gs.baseUrl.replace(/^https:\/\//, "")}</strong>.{" "}
+                {gs.syncedAt ? <>{gs.matched ?? 0} accounts matched · last {fmtSync(new Date(gs.syncedAt))}.</> : "Syncs every hour."}
+              </p>
+              <p className="text-xs muted note">
+                Reads <span className="mono">{gs.healthField}</span>, <span className="mono">{gs.renewalField}</span> and <span className="mono">{gs.riskField}</span>.{" "}
+                {gs.activityType ? <>Status changes post to Timeline as <b>{gs.activityType}</b>.</> : "No Timeline entries."}
+              </p>
+              {!integrationsEntitled && <PausedNote>Gainsight doesn&apos;t sync</PausedNote>}
+              {isAdmin
+                ? <GainsightActions />
+                : <p className="text-xs muted" style={{ margin: 0 }}>Only workspace admins can disconnect.</p>}
+            </>
+          ) : (
+            <>
+              {gs?.brokenAt
+                ? <p className="text-sm note" style={{ color: "var(--err-text)" }}>Gainsight stopped accepting the access key. Connect again.</p>
+                : <p className="text-sm muted note">Health, renewal and risk on each account. Status changes go to the company Timeline.</p>}
+              {isAdmin && integrationsEntitled
+                ? <GainsightConnectForm defaults={gs ? { healthField: gs.healthField, renewalField: gs.renewalField, riskField: gs.riskField } : GS_DEFAULT_FIELDS} />
+                : !isAdmin ? <p className="text-xs muted note">Ask a workspace admin to connect Gainsight.</p> : null}
             </>
           )}
         </div>

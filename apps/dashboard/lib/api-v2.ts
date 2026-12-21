@@ -32,6 +32,10 @@ export const V2_ROUTES: V2Route[] = [
   { method: "GET",   path: "/accounts",                 tool: "list_accounts",      from: "query", summary: "List customer accounts" },
   { method: "GET",   path: "/salesforce/requests",      tool: "salesforce_record_requests", from: "query", summary: "Requests behind a Salesforce Account or Opportunity" },
   { method: "POST",  path: "/salesforce/feedback",      tool: "salesforce_log_feedback",    from: "body",  summary: "Log a request from a Salesforce record", status: 201 },
+  { method: "GET",   path: "/zendesk/requests",         tool: "zendesk_ticket_requests",    from: "query", summary: "Requests from a Zendesk ticket's customer" },
+  { method: "POST",  path: "/zendesk/feedback",         tool: "zendesk_log_feedback",       from: "body",  summary: "Log a Zendesk ticket as a request, or add it to one", status: 201 },
+  { method: "GET",   path: "/outlook/requests",         tool: "outlook_sender_requests",    from: "query", summary: "Requests from an email sender's account (Crumb for Outlook)" },
+  { method: "POST",  path: "/outlook/feedback",         tool: "outlook_log_feedback",       from: "body",  summary: "Log an email as a request, or add it to one", status: 201 },
 ];
 
 /** The route for a method and path segments, and the short id it names. */
