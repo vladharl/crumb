@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-// Light, dark or follow the device. The choice is per browser (localStorage),
+// Light (the default), dark or follow the device. The choice is per browser (localStorage),
 // like "Later" in Needs you: no account setting, no migration. Only the
 // signed-in app reads it; public pages (portal, changelog, sign-in) stay light
 // because a workspace brands them for its own customers.
@@ -14,14 +14,14 @@ const DARK_BAR = "#141418";
 
 // Runs before first paint (inline in the app layout), so a dark page never
 // flashes light. Kept tiny and dependency-free on purpose.
-export const THEME_BOOT = `(function(){try{var p=localStorage.getItem("${THEME_KEY}");var d=p==="dark"||(p!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.setAttribute("data-theme",d?"dark":"light");}catch(e){}})();`;
+export const THEME_BOOT = `(function(){try{var p=localStorage.getItem("${THEME_KEY}");var d=p==="dark"||(p==="system"&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.setAttribute("data-theme",d?"dark":"light");}catch(e){}})();`;
 
 function readPref(): ThemePref {
   try {
     const p = localStorage.getItem(THEME_KEY);
-    return p === "light" || p === "dark" ? p : "system";
+    return p === "dark" || p === "system" ? p : "light";
   } catch {
-    return "system";
+    return "light";
   }
 }
 
@@ -51,7 +51,7 @@ function apply(mode: "light" | "dark", fade: boolean) {
 /** Keeps <html data-theme> in step with the choice and, on "system", with the
  *  device. Mounted once by the app shell; leaving the app puts light back. */
 export function useTheme() {
-  const [pref, setPrefState] = useState<ThemePref>("system");
+  const [pref, setPrefState] = useState<ThemePref>("light");
 
   useEffect(() => {
     const first = readPref();
@@ -79,8 +79,7 @@ export function useTheme() {
 
   const setPref = useCallback((next: ThemePref) => {
     try {
-      if (next === "system") localStorage.removeItem(THEME_KEY);
-      else localStorage.setItem(THEME_KEY, next);
+      localStorage.setItem(THEME_KEY, next);
     } catch { /* private mode: still switch for this page */ }
     setPrefState(next);
     apply(resolve(next), true);
@@ -90,7 +89,7 @@ export function useTheme() {
 }
 
 export const THEME_LABELS: Record<ThemePref, string> = {
-  system: "Match device",
   light: "Light",
   dark: "Dark",
+  system: "Match device",
 };
