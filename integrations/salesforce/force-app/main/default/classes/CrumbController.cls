@@ -89,7 +89,7 @@ public with sharing class CrumbController {
         List<Map<String, Object>> out = new List<Map<String, Object>>();
         if (!Schema.getGlobalDescribe().containsKey('ReturnOrder')) return out;
         for (SObject r : Database.queryWithBinds(
-            'SELECT Id, ReturnOrderNumber FROM ReturnOrder WHERE CaseId = :caseId WITH USER_MODE ORDER BY CreatedDate LIMIT 20',
+            'SELECT Id, ReturnOrderNumber FROM ReturnOrder WHERE CaseId = :caseId ORDER BY CreatedDate LIMIT 20',
             new Map<String, Object>{ 'caseId' => caseId }, AccessLevel.USER_MODE)) {
             out.add(new Map<String, Object>{ 'object' => 'ReturnOrder', 'id' => r.Id, 'label' => (String) r.get('ReturnOrderNumber') });
         }
