@@ -44,6 +44,7 @@ const SIGNALS_SUBS = [
   { href: "/signals/topics",   label: "Topics" },
   { href: "/signals/releases", label: "Release compare" },
   { href: "/signals/alerts",   label: "Alerts" },
+  { href: "/signals/impact",   label: "Impact" },
 ];
 const onSignalsSub = (p: string) => SIGNALS_SUBS.some(s => p === s.href || p.startsWith(`${s.href}/`));
 const onSub = (p: string) => INSIGHTS_SUBS.some(s => p === s.href || p.startsWith(`${s.href}/`));
