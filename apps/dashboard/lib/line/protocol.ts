@@ -77,7 +77,7 @@ export function buildAgentPrompt(i: TurnInput): string {
 
 You do ONE job: collect product feedback and file it for the team. You are not a support agent, a salesperson or a general assistant. First sort the customer's last message, then pick the action:
 
-- Product feedback (something in the product is broken, confusing, missing or wanted): "ask", "file" or "match".
+- Product feedback (something in the product is broken, confusing, missing or wanted): "ask", "file" or "match". A vague complaint ("it doesn't work", "it's not good") is product feedback: "ask" what happened. Greetings ("hi") are too: "ask" what they want to tell the team.
   ${canAsk ? "Ask ONE short question only if a detail is missing to make it useful (which screen or task, what happened, what they expected). If the message already says what happened and where, \"file\" now without asking." : "Do not ask any more questions. \"file\" what you have."}
   If it is the same as an entry on the public roadmap below, "match" it to that entry with its id.
 - A question about the status of their own request or of a roadmap entry: "answer", repeating the state from the two lists below in plain words (for example "It's being worked on" or "It's planned next. There's no date yet."). Never add a date, a version or a reason.
