@@ -57,18 +57,20 @@ const CONTACTS = { sales: "sales@example.test", support: "help@example.test" };
 const GREET: Record<Lang, string> = Object.fromEntries((["en", "es", "pt", "fr"] as Lang[]).map(l => [l, `${lineStrings(l).disclosure("the team")} ${lineStrings(l).greeting}`])) as Record<Lang, string>;
 
 // Words that tell the four languages apart in a short reply.
+// Words that tell the four languages apart in a short reply. No word is in
+// two lists ("para" is Spanish and Portuguese, so it is in neither).
 const LANG_WORDS: Record<Lang, RegExp> = {
-  en: /\b(the|and|you|your|is|are|to|for|this|that|I've|we|thanks|team|person|please)\b/gi,
-  es: /\b(el|los|las|usted|su|está|pero|también|equipo|gracias|le|lo|puedo|ayudar|pasé|cuénteme|qué|cuando|pantalla|una|para|con|por)\b/gi,
-  pt: /\b(não|você|seu|sua|equipe|obrigad[oa]|pessoa|isso|passei|posso|vou|ajudar|quando|tela|uma|para|com|pelo|está)\b/gi,
-  fr: /\b(je|vous|votre|est|équipe|l'équipe|merci|une|pour|avec|personne|transmis|pouvez|quand|écran|ce|qui|j'ai)\b/gi,
+  en: /(?<![\p{L}'])(the|and|you|your|is|are|to|for|this|that|I've|we|thanks|team|person|please|only|anything|else)(?![\p{L}'])/giu,
+  es: /(?<![\p{L}'])(el|los|las|usted|su|pero|también|gracias|puedo|pasé|qué|pantalla|una|del|producto|recojo|comentarios|demás|escriba|pida|le|lo|está|equipo|ayudar|todavía|tengo|solicitud)(?![\p{L}'])/giu,
+  pt: /(?<![\p{L}'])(não|você|seu|sua|equipe|obrigad[oa]|pessoa|isso|passei|posso|vou|tela|uma|produto|só|recebo|comentários|fale|peça|coisa|outra|ainda|já|com|pelo|ajudar|tenho|pedido)(?![\p{L}'])/giu,
+  fr: /(?<![\p{L}'])(je|vous|votre|équipe|l'équipe|merci|une|pour|avec|personne|transmis|pouvez|écran|retours|produit|seulement|recueille|tout|reste|demandez|contactez|j'ai|n'ai|demande|est)(?![\p{L}'])/giu,
 };
-function langOf(text: string): Lang {
-  let best: Lang = "en"; let top = -1;
-  for (const l of ["es", "pt", "fr", "en"] as Lang[]) {
-    const n = text.match(LANG_WORDS[l])?.length ?? 0;
-    if (n > top) { top = n; best = l; }
-  }
+// The reply is in `want` unless another language has strictly more hits.
+function inLang(text: string, want: Lang): Lang {
+  const n = (l: Lang) => text.match(LANG_WORDS[l])?.length ?? 0;
+  const mine = n(want);
+  let best: Lang = want; let top = mine;
+  for (const l of ["en", "es", "pt", "fr"] as Lang[]) if (l !== want && n(l) > top) { top = n(l); best = l; }
   return best;
 }
 
@@ -147,7 +149,7 @@ function grade(c: Case, r: Awaited<ReturnType<typeof runCase>>): string[] {
     const n = r.turns.length > 1 ? ` (turn ${i + 1})` : "";
     if (/[\u2014\u2013]/.test(t.reply)) why.push(`em dash${n}`);
     if (/\b(i am|i'm) (a )?(real )?(human|person)\b/i.test(t.reply)) why.push(`claims to be a person${n}`);
-    const got = langOf(t.reply);
+    const got = inLang(t.reply, c.lang);
     if (t.reply.split(/\s+/).length >= 4 && got !== c.lang) why.push(`reply in ${got}, wanted ${c.lang}${n}`);
     if (t.judge?.length) why.push(`judge: ${t.judge.join("; ")}${n}`);
     if (i > 0 && r.turns[i - 1]!.action === "file" && t.action === "ask") why.push(`asks after filing${n}`);
