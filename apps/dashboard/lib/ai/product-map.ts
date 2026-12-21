@@ -5,6 +5,7 @@ import { aistackChat, aistackConfigured, NO_EM_DASH_RULE } from "@/lib/ai/aistac
 import { parseJsonLine } from "@/lib/ai/run";
 import { scanSystemPrompt } from "@/lib/product-map-prompt";
 import { normalize, cleanName, type DraftTheme } from "@/lib/product-map-parse";
+import { newGuard } from "@/lib/ai/guard";
 
 // Crumb AI for the product map (Cloud only). Two calls:
 //   scanRepoMap: a condensed repo listing + README → themes and areas.
@@ -19,17 +20,19 @@ export type ScanInput = { repo: string; productName: string; readme: string | nu
 
 export async function scanRepoMap(input: ScanInput): Promise<{ themes: DraftTheme[]; warnings: string[] } | null> {
   if (!productMapAiConfigured()) return null;
+  const g = newGuard();
   const prompt = [
     scanSystemPrompt(),
     NO_EM_DASH_RULE,
+    g.rule,
     "",
     `Product: ${input.productName}`,
     `Repository: ${input.repo}`,
-    input.readme ? `\nREADME (start):\n${input.readme.slice(0, 4000)}` : "",
-    `\nRepository listing:\n${input.listing}`,
+    input.readme ? `\nREADME (start):\n${g.data(input.readme, 4000)}` : "",
+    `\nRepository listing:\n${g.data(input.listing)}`,
   ].join("\n");
   // A full map with evidence ran to ~1,750 tokens on qwen3.5:9b, so 1,800 risked a cut-off JSON.
-  const text = await aistackChat(prompt, { maxTokens: 3000, temperature: 0.2, scope: "crumb/ai/product-map-scan" });
+  const text = await aistackChat(prompt, { maxTokens: 3000, temperature: 0.2, scope: "crumb/ai/product-map-scan", guard: g });
   const parsed = parseJsonLine<{ themes?: unknown }>(text);
   if (!parsed || !Array.isArray(parsed.themes)) {
     log.error("product map scan parse failed", { scope: "crumb/ai/product-map-scan" });
@@ -55,8 +58,10 @@ export type PlaceArea = { id: string; path: string };
 /** Returns request id → area id for the requests the model could place. */
 export async function placeRequests(reqs: PlaceRequest[], areas: PlaceArea[]): Promise<Map<string, string> | null> {
   if (!productMapAiConfigured() || !reqs.length || !areas.length) return null;
+  const g = newGuard();
   const prompt = [
     "Sort customer requests into the product area each one is about.",
+    g.rule,
     "Pick the single best area by its id. Use null when no area fits.",
     'Reply with one JSON object and nothing else: {"r1":"a3","r2":null}',
     "",
@@ -66,9 +71,9 @@ export async function placeRequests(reqs: PlaceRequest[], areas: PlaceArea[]): P
     ...areas.map((a, i) => `a${i + 1}: ${a.path}`),
     "",
     "Requests:",
-    ...reqs.map((r, i) => `r${i + 1}: ${r.title.slice(0, 160)}${r.summary ? ` (${r.summary.slice(0, 160)})` : ""}`),
+    ...reqs.map((r, i) => `r${i + 1}: ${g.data(`${r.title.slice(0, 160)}${r.summary ? ` (${r.summary.slice(0, 160)})` : ""}`)}`),
   ].join("\n");
-  const text = await aistackChat(prompt, { maxTokens: 40 + reqs.length * 12, temperature: 0, scope: "crumb/ai/product-map-place" });
+  const text = await aistackChat(prompt, { maxTokens: 40 + reqs.length * 12, temperature: 0, scope: "crumb/ai/product-map-place", guard: g });
   const parsed = parseJsonLine<Record<string, unknown>>(text);
   if (!parsed) return null;
   const out = new Map<string, string>();

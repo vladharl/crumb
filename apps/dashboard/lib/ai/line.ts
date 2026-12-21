@@ -15,7 +15,7 @@ export function lineAgentConfigured(): boolean {
 export async function decideTurn(input: TurnInput): Promise<Turn | null> {
   if (!aistackConfigured()) return null;
   return runTurn(input, (prompt, o) => aistackChat(prompt, {
-    maxTokens: o.maxTokens, temperature: o.temperature, scope: "crumb/line",
+    maxTokens: o.maxTokens, temperature: o.temperature, scope: "crumb/line", guard: "self",
     ...(o.role === "check" ? { endpoints: checkerEndpoints() } : {}),
   }));
 }

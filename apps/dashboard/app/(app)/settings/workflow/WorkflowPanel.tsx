@@ -8,7 +8,8 @@ import { MultiPick } from "@/components/MultiPick";
 import { useToast } from "@/components/toast";
 import { useConfirm } from "@/components/confirm";
 import { ITEM_TYPES, matchesEverything, parseKeywords } from "@/lib/routing";
-import { deleteQueue, deleteRule, reorderRules, saveQueue, saveRule, setDecisionLog, type Result, type RuleInput } from "./actions";
+import { CHECK_LABELS } from "@/lib/agent/config";
+import { deleteQueue, deleteRule, reorderRules, saveQueue, saveRule, setAgent, setDecisionLog, type Result, type RuleInput } from "./actions";
 
 type Opt = { value: string; label: string };
 type QueueRow = { id: string; name: string; hours: number | null; ownerId: string | null };
@@ -36,7 +37,9 @@ function summary(m: RoutingMatch, areas: Opt[]): string {
   return parts.join(", ");
 }
 
-export function WorkflowPanel({ canEdit, decisionLog, defaultHours, queues, rules, members, areas }: {
+type AgentView = { on: boolean; checks: string[]; lastRunAt: string | null };
+
+export function WorkflowPanel({ canEdit, decisionLog, defaultHours, queues, rules, members, areas, agent }: {
   canEdit: boolean;
   decisionLog: boolean;
   defaultHours: number;
@@ -44,6 +47,7 @@ export function WorkflowPanel({ canEdit, decisionLog, defaultHours, queues, rule
   rules: RuleRow[];
   members: Opt[];
   areas: Opt[];
+  agent: AgentView | null;
 }) {
   const router = useRouter();
   const toast = useToast();
@@ -153,6 +157,32 @@ export function WorkflowPanel({ canEdit, decisionLog, defaultHours, queues, rule
             onClick={() => run(() => setDecisionLog(!decisionLog), decisionLog ? "Decision log off" : "Decision log on")} />
         </div>
       </Card>
+
+      {agent && (
+        <Card>
+          <CardHead title="Background reviewer" />
+          <div className="card-body col gap-3">
+            <div className="row gap-3 center">
+              <span className="text-sm grow">
+                Crumb AI looks over new requests and chats every 10 minutes and asks you in Needs you. Nothing changes until you say yes.
+                {agent.lastRunAt && <span className="text-mute"> Last look {new Date(agent.lastRunAt).toLocaleString()}.</span>}
+              </span>
+              <Switch on={agent.on} label="Background reviewer" disabled={!canEdit || busy}
+                onClick={() => run(() => setAgent({ on: !agent.on, checks: agent.checks }), agent.on ? "Reviewer off" : "Reviewer on")} />
+            </div>
+            {agent.on && (Object.keys(CHECK_LABELS) as Array<keyof typeof CHECK_LABELS>).map((k) => {
+              const on = agent.checks.includes(k);
+              return (
+                <div key={k} className="row gap-3 center">
+                  <span className="text-sm grow">{CHECK_LABELS[k]}</span>
+                  <Switch on={on} label={CHECK_LABELS[k]} disabled={!canEdit || busy}
+                    onClick={() => run(() => setAgent({ on: true, checks: on ? agent.checks.filter((c) => c !== k) : [...agent.checks, k] }), on ? "Check off" : "Check on")} />
+                </div>
+              );
+            })}
+          </div>
+        </Card>
+      )}
     </>
   );
 }

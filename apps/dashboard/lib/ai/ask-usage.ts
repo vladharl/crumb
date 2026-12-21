@@ -5,6 +5,7 @@ import { isCloud } from "@/lib/tier";
 import { aistackChat, aistackConfigured, AISTACK_MODEL, noEmDash } from "@/lib/ai/aistack";
 import { withAiBudget } from "@/lib/ai/run";
 import { log } from "@/lib/log";
+import { newGuard } from "@/lib/ai/guard";
 
 // "Ask your usage" — natural-language questions over usage_events. Deliberately
 // NOT free text-to-SQL (that would break the grounding/safety posture of
@@ -54,7 +55,10 @@ async function knownEventNames(workspaceId: string): Promise<string[]> {
 }
 
 async function extractIntent(question: string, names: string[]): Promise<Intent | null> {
+  // Event names come from the customer's app (the usage SDK): outside text.
+  const g = newGuard();
   const prompt = `You translate a question about product-usage analytics into parameters for a FIXED set of metrics. Do not write SQL. Choose exactly one metric.
+${g.rule}
 
 Metrics:
 - active_accounts: number of distinct customer accounts active in the window
@@ -64,11 +68,11 @@ Metrics:
 - adoption_trend: distinct accounts firing a specific event in the recent window vs the prior equal window (requires event_name)
 
 Known event names (event_name MUST be one of these, or null):
-${names.length ? names.map((n) => `- ${n}`).join("\n") : "(none tracked yet)"}
+${names.length ? names.map((n) => `- ${g.data(n, 120)}`).join("\n") : "(none tracked yet)"}
 
 ARR tiers: all | enterprise (≥ $100k) | mid ($10k–100k) | smb (< $10k)
 
-Question: ${question}
+Question: ${g.data(question, 500)}
 
 Respond with a single line of JSON only, no prose and no code fences. Schema:
 {"metric": "<one of the metrics>", "event_name": "<known name or null>", "window_days": <integer 1..180>, "arr_tier": "all|enterprise|mid|smb"}
@@ -77,7 +81,7 @@ Rules:
 - If the metric needs an event_name but the question doesn't map to a known name, set metric to whatever fits best and event_name to null; the caller will ask for clarification.
 - Default window_days to 7 for "this week", 30 for "this month", else 30.`;
 
-  const text = await aistackChat(prompt, { maxTokens: 1024, temperature: 0.1, scope: "crumb/ai" });
+  const text = await aistackChat(prompt, { maxTokens: 1024, temperature: 0.1, scope: "crumb/ai", guard: g });
   if (!text) return null;
   try {
     const m = text.match(/\{[\s\S]*\}/);

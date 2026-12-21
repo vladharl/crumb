@@ -4,6 +4,7 @@ import { isCloud } from "@/lib/tier";
 import { log } from "@/lib/log";
 import { formatArr } from "@/lib/priority";
 import { aistackChat, aistackConfigured, AISTACK_MODEL, NO_EM_DASH_RULE } from "@/lib/ai/aistack";
+import { newGuard } from "@/lib/ai/guard";
 
 // AI ticket drafting. Same model + gating pattern as lib/ai/cluster.ts.
 export function ticketSuggestionConfigured(): boolean {
@@ -76,25 +77,27 @@ const RECENT_MAX = 10;
 export async function suggestTicket(input: SuggestTicketInput): Promise<SuggestTicketResult | null> {
   if (!aistackConfigured()) return null;
 
-  const itemBody = (input.item.body ?? "").slice(0, ITEM_BODY_MAX);
+  const g = newGuard();
+  const itemBody = input.item.body ? g.data(input.item.body, ITEM_BODY_MAX) : "";
   const tickets = input.recentTickets.slice(0, RECENT_MAX);
   const readme = input.repoContext?.readme ? input.repoContext.readme.slice(0, README_MAX) : null;
   const tree = input.repoContext?.topLevelTree ? input.repoContext.topLevelTree.slice(0, TREE_MAX) : null;
 
   const recentBlock = tickets.length
-    ? tickets.map(t => `- [${t.stateName}] ${t.identifier}: ${t.title}`).join("\n")
+    ? tickets.map(t => `- [${t.stateName}] ${t.identifier}: ${g.data(t.title, 200)}`).join("\n")
     : "(no recent tickets to learn voice from)";
 
   const repoBlock = (readme || tree)
     ? [
-        readme ? `\nProject README (truncated):\n"""\n${readme}\n"""` : "",
-        tree ? `\nRepo top-level paths: ${tree}` : "",
+        readme ? `\nProject README (truncated):\n${g.data(readme)}` : "",
+        tree ? `\nRepo top-level paths: ${g.data(tree)}` : "",
       ].filter(Boolean).join("\n")
     : "";
 
   const providerLabel = PROVIDER_NAMES[input.provider];
 
   const prompt = `You draft engineering tickets for a vendor's ${providerLabel} workspace based on customer feedback received through Crumb.
+${g.rule}
 
 Recent tickets in the target project (for voice + label style):
 ${recentBlock}
@@ -102,7 +105,7 @@ ${repoBlock}
 
 Customer feedback to convert into a ${providerLabel} ticket:
 - type: ${input.item.type}
-- title: ${input.item.title}
+- title: ${g.data(input.item.title, 300)}
 - body: ${itemBody || "(no body)"}
 
 Write a clean engineering ticket. Match the voice of the recent tickets above. If the recent tickets use a labels convention, suggest 1-3 labels in that style (lowercase kebab-case unless the existing labels suggest otherwise).
@@ -121,7 +124,7 @@ Rules:
 
   // max_tokens 2048 (not the old 800): qwen is a reasoning model and ticket
   // bodies run longer, so leave room for thinking + a multi-paragraph draft.
-  const text = await aistackChat(prompt, { maxTokens: 2048, temperature: 0.4, scope: "crumb/ai/ticket" });
+  const text = await aistackChat(prompt, { maxTokens: 2048, temperature: 0.4, scope: "crumb/ai/ticket", guard: g });
   if (!text) return null;
 
   try {

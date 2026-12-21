@@ -1,6 +1,7 @@
 import "server-only";
 import { aistackChat, aistackConfigured, AISTACK_MODEL, NO_EM_DASH_RULE } from "@/lib/ai/aistack";
 import { isCloud } from "@/lib/tier";
+import { newGuard } from "@/lib/ai/guard";
 
 // Cloud-only prompts for Signals (phase 6). Two calls, both batched:
 //   readSignals  sentiment per signal, sentiment per topic it mentions, and an
@@ -53,8 +54,10 @@ export function parseRead(raw: string, ids: string[], topics: string[]): ReadOut
 
 export async function readSignals(batch: ReadInput[], topics: string[]): Promise<ReadOutput[] | null> {
   if (!signalsAiConfigured() || batch.length === 0) return null;
-  const list = batch.map((b, i) => `${i + 1}. [${b.lang ?? "?"}] ${b.text.replace(/\s+/g, " ").slice(0, 600)}`).join("\n");
+  const g = newGuard();
+  const list = batch.map((b, i) => `${i + 1}. [${b.lang ?? "?"}] ${g.data(b.text.replace(/\s+/g, " "), 600)}`).join("\n");
   const prompt = `You read customer feedback (app reviews, survey answers, posts) for a product team.
+${g.rule}
 
 Topics in use:
 ${topics.length ? topics.map(t => `- ${t}`).join("\n") : "- (none yet)"}
@@ -65,7 +68,7 @@ Use "a" only for topics the text really talks about, at most 3. Judge sentiment 
 
 Feedback:
 ${list}`;
-  const raw = await aistackChat(prompt, { maxTokens: 120 * batch.length, temperature: 0, scope: "crumb/signals" });
+  const raw = await aistackChat(prompt, { maxTokens: 120 * batch.length, temperature: 0, scope: "crumb/signals", guard: g });
   if (!raw) return null;
   return parseRead(raw, batch.map(b => b.id), topics);
 }
@@ -86,12 +89,14 @@ export function parseTopicName(raw: string): TopicName | null {
 
 export async function nameTopic(samples: string[], taken: string[]): Promise<TopicName | null> {
   if (!signalsAiConfigured() || samples.length === 0) return null;
+  const g = newGuard();
   const prompt = `These customer feedback messages were grouped because they talk about the same thing. Some may be in other languages.
+${g.rule}
 
-${samples.slice(0, 12).map((s, i) => `${i + 1}. ${s.replace(/\s+/g, " ").slice(0, 300)}`).join("\n")}
+${samples.slice(0, 12).map((s, i) => `${i + 1}. ${g.data(s.replace(/\s+/g, " "), 300)}`).join("\n")}
 
 Name the shared topic in English, 2 to 4 words, sentence case, as a product team would label it (for example "Login crashes", "Battery drain", "Dark mode"). Do not reuse these names: ${taken.slice(0, 60).join(", ") || "(none)"}.
 Answer with one line of JSON: {"name": "...", "description": "<one sentence on what customers say>"}. ${NO_EM_DASH_RULE}`;
-  const raw = await aistackChat(prompt, { maxTokens: 120, temperature: 0, scope: "crumb/signals" });
+  const raw = await aistackChat(prompt, { maxTokens: 120, temperature: 0, scope: "crumb/signals", guard: g });
   return raw ? parseTopicName(raw) : null;
 }
