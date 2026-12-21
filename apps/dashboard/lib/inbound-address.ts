@@ -64,3 +64,40 @@ export function parseInboxAddress(raw: string): { slug: string; token: string } 
   if (!slug || !token) return null;
   return { slug, token };
 }
+
+// The Crumb Line address customers email (or a vendor forwards support@ to):
+//   talk+<slug>.<token>@<CRUMB_INBOUND_DOMAIN>
+// Same scheme as the inbox address, signed over "talk:<slug>" so one address
+// can't be turned into the other.
+export function signLineToken(slug: string): string {
+  return b64url(hmacBytes(inboundSecret(), `talk:${slug.toLowerCase()}`));
+}
+
+export function verifyLineToken(slug: string, token: string): boolean {
+  const secret = inboundSecret();
+  if (!secret) return false;
+  const expected = hmacBytes(secret, `talk:${slug.toLowerCase()}`);
+  const got = fromB64url(token);
+  if (!got || got.length !== expected.length) return false;
+  return timingSafeEqual(expected, got);
+}
+
+export function buildLineAddress(slug: string, inboundDomain: string): string {
+  return `talk+${slug.toLowerCase()}.${signLineToken(slug)}@${inboundDomain}`;
+}
+
+export function parseLineAddress(raw: string): { slug: string; token: string } | null {
+  if (!raw) return null;
+  const angle = raw.match(/<([^>]+)>/);
+  const addr = (angle ? angle[1]! : raw).trim();
+  const at = addr.indexOf("@");
+  if (at < 0) return null;
+  const local = addr.slice(0, at);
+  if (!/^talk\+/i.test(local)) return null;
+  const rest = local.slice(local.indexOf("+") + 1);
+  const dot = rest.indexOf(".");
+  if (dot < 0) return null;
+  const slug = rest.slice(0, dot).toLowerCase();
+  const token = rest.slice(dot + 1);
+  return slug && token ? { slug, token } : null;
+}

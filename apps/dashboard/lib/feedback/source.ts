@@ -43,6 +43,11 @@ export function isPulledConnectorSource(source: string | null | undefined): bool
 // by email to post it.
 export const PORTAL_SOURCE = "portal";
 
+// Crumb Line (lib/line): the customer talked to the team's own assistant and
+// was asked for an email to hear back, so they opted in. Someone who gave no
+// email has a placeholder address the email door refuses.
+export const LINE_SOURCE = "line";
+
 export function autoNotifiesSubmitter(source: string | null | undefined): boolean {
-  return source == null || source === WIDGET_SOURCE || source === PORTAL_SOURCE;
+  return source == null || source === WIDGET_SOURCE || source === PORTAL_SOURCE || source === LINE_SOURCE;
 }

@@ -33,6 +33,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
     { href: "/settings/install", label: "Widget", keywords: "install snippet embed branding colors theme logo look",
       parts: [{ href: "/settings/install", label: "Install" }, { href: "/settings/branding", label: "Look and feel" }] },
     { href: "/settings/portal",  label: "Ideas portal", keywords: "public voting board roadmap" },
+    { href: "/settings/line",    label: "Crumb Line", cloudOnly: true, keywords: "assistant ai bot agent chat talk conversation qr text sms whatsapp phone low tech" },
   ] },
   { title: "Connections", items: [
     { href: "/settings/integrations", label: "Integrations",

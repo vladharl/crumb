@@ -62,13 +62,12 @@ describe.skipIf(!reachable && !process.env.CI)("salesforce tools", () => {
   });
 
   it("logs a request from an Opportunity and links it to the deal", async () => {
-    const { ctx, opp, ws } = await setup();
+    const { ws, ctx, opp } = await setup();
     const r = (await tool("salesforce_log_feedback").handler({
       sf_account_id: "001A00000000000AAQ", sf_opportunity_id: "006A00000000000AAQ", sf_record_id: "006A00000000000AAQ",
       contact_email: "dana@acme.test", contact_name: "Dana", type: "bug", title: "SSO loop",
     }, ctx)) as { short_id: string; linked_to_opportunity: boolean };
     expect(r.linked_to_opportunity).toBe(true);
-    // Short ids repeat across workspaces (other test files make FB-1 too).
     const [it] = await db.select().from(items).where(and(eq(items.workspaceId, ws.id), eq(items.shortId, r.short_id)));
     expect(it.source).toBe("salesforce");
     expect(it.sourceUrl).toBe("https://acme.my.salesforce.test/lightning/r/006A00000000000AAQ/view");

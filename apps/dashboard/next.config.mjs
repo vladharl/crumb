@@ -115,6 +115,11 @@ const nextConfig = {
           /^@\/lib\/ai\/replay-summary$/,
           resolve(__dirname, "lib/ai/replay-summary.community.ts"),
         ),
+        // Crumb Line's agent (the AI end customers talk to). Cloud only.
+        new webpack.NormalModuleReplacementPlugin(
+          /^@\/lib\/ai\/line$/,
+          resolve(__dirname, "lib/ai/line.community.ts"),
+        ),
         new webpack.NormalModuleReplacementPlugin(
           /^@\/lib\/ai\/match-account$/,
           resolve(__dirname, "lib/ai/match-account.community.ts"),
@@ -177,10 +182,12 @@ const nextConfig = {
       },
     ];
     return [
-      { source: "/:path((?!.+/(?:roadmap|changelog)/embed$)(?!addins/outlook/).*)", headers: securityHeaders },
+      { source: "/:path((?!.+/(?:roadmap|changelog|talk)/embed$)(?!addins/outlook/).*)", headers: securityHeaders },
       { source: "/addins/outlook/:file*", headers: outlookHeaders },
       { source: "/:slug/roadmap/embed", headers: embedHeaders },
       { source: "/:slug/changelog/embed", headers: embedHeaders },
+      // The Crumb Line chat in the talk.js panel. No sign-in inside it.
+      { source: "/:slug/talk/embed", headers: embedHeaders },
     ];
   },
 
