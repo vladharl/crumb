@@ -22,7 +22,7 @@ function Row({ r, sub, q, noBefore }: { r: TopicRow; sub?: boolean; q: string; n
         {r.status === "emerging" && <Pill variant="amber">Emerging</Pill>}
       </div>
       <span className={s.num}>{r.cur.toLocaleString("en-US")}</span>
-      <span className={s.num}><Change cur={r.cur} prev={r.prev} significant={r.significant} noBefore={noBefore} /></span>
+      <span className={s.num}><Change cur={r.cur} prev={r.prev} significant={r.significant} sentiment={r.sentiment} noBefore={noBefore} /></span>
       <Sentiment v={r.sentiment} />
       <span className={s.num}>{r.cur ? `${Math.round((r.negative / r.cur) * 100)}%` : "—"}</span>
     </div>

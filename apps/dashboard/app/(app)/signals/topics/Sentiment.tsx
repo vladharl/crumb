@@ -16,10 +16,13 @@ export function Sentiment({ v }: { v: number | null }) {
 }
 
 /** `noBefore`: nothing at all came in the period before, so a change means nothing. */
-export function Change({ cur, prev, significant, noBefore }: { cur: number; prev: number; significant: boolean; noBefore?: boolean }) {
+/** Color says good or bad news: more of a negative topic is red, more praise is green. */
+export function Change({ cur, prev, significant, noBefore, sentiment }: { cur: number; prev: number; significant: boolean; noBefore?: boolean; sentiment?: number | null }) {
+  const mood = sentiment == null ? 0 : sentiment <= -0.25 ? -1 : sentiment >= 0.25 ? 1 : 0;
+  const tone = (rising: boolean) => mood === 0 ? s.flat : (rising ? mood < 0 : mood > 0) ? s.up : s.down;
   if (noBefore || (!prev && !cur)) return <span className={s.flat} title={noBefore ? "No signals in the period before" : undefined}>—</span>;
-  if (!prev) return <span className={significant ? s.up : s.flat}>new</span>;
+  if (!prev) return <span className={significant ? tone(true) : s.flat}>new</span>;
   const pct = Math.round(((cur - prev) / prev) * 100);
-  const cls = !significant || pct === 0 ? s.flat : pct > 0 ? s.up : s.down;
+  const cls = !significant || pct === 0 ? s.flat : tone(pct > 0);
   return <span className={cls} title={significant ? "More than chance would explain" : "Within what chance would explain"}>{pct > 0 ? "+" : pct < 0 ? "−" : ""}{Math.abs(pct)}%{significant ? " •" : ""}</span>;
 }

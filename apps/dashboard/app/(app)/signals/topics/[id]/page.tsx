@@ -62,7 +62,7 @@ export default async function TopicPage({ params, searchParams }: { params: { id
       <SignalsToolbar path={`/signals/topics/${topic.id}`} query={signalQuery({ ...scope, topic: null }).slice(1)} options={{ ...options, topics: [] }} resultCount={row?.cur ?? 0} />
       <div className={sig.kpis}>
         <div className={sig.kpi}><span className="eyebrow">Signals</span><span className="serif">{(row?.cur ?? 0).toLocaleString("en-US")}</span>
-          <span className="text-xs muted">{row ? <Change cur={row.cur} prev={row.prev} significant={row.significant} noBefore={!table.prevTotal} /> : null} on the period before</span></div>
+          <span className="text-xs muted">{row ? <Change cur={row.cur} prev={row.prev} significant={row.significant} sentiment={row.sentiment} noBefore={!table.prevTotal} /> : null} on the period before</span></div>
         <div className={sig.kpi}><span className="eyebrow">Sentiment</span><Sentiment v={row?.sentiment ?? null} />
           <span className="text-xs muted">{row?.cur ? `${Math.round((row.negative / row.cur) * 100)}% negative` : "nothing in this view"}</span></div>
         <div className={sig.kpi}><span className="eyebrow">Share of signals</span><span className="serif">{table.total ? `${Math.round(((row?.cur ?? 0) / table.total) * 100)}%` : "—"}</span>
@@ -97,7 +97,7 @@ export default async function TopicPage({ params, searchParams }: { params: { id
               <div key={c.id} className={s.row}>
                 <div className={s.name}><Link href={`/signals/topics/${c.id}${query}`}>{c.name}</Link>{c.status === "emerging" && <Pill variant="amber">Emerging</Pill>}</div>
                 <span className={s.num}>{c.cur}</span>
-                <span className={s.num}><Change cur={c.cur} prev={c.prev} significant={c.significant} noBefore={!table.prevTotal} /></span>
+                <span className={s.num}><Change cur={c.cur} prev={c.prev} significant={c.significant} sentiment={c.sentiment} noBefore={!table.prevTotal} /></span>
                 <Sentiment v={c.sentiment} />
                 <span className={s.num}>{c.cur ? `${Math.round((c.negative / c.cur) * 100)}%` : "—"}</span>
               </div>
