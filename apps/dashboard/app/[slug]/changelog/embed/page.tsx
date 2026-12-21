@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { publicBase } from "@/lib/public-base";
 import { notFound } from "next/navigation";
 import { listPublicChangelog } from "@/lib/changelog";
 import { dayLabel, loadPublicWorkspace } from "../../PublicShell";
@@ -18,7 +19,7 @@ export default async function EmbedChangelogPage({ params }: { params: { slug: s
   const ws = await loadPublicWorkspace(params.slug);
   if (!ws) notFound();
   const entries = (await listPublicChangelog(ws.id)).slice(0, 10);
-  const full = `/${ws.slug}/changelog`;
+  const full = `${publicBase(ws.slug)}/changelog`;
   const locale = requestLocale(ws.locale);
   const t = publicStrings(locale);
 

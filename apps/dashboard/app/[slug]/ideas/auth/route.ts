@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { verify } from "@/lib/jwt";
 import { portalWorkspace, readSignInToken, upsertPortalUser } from "@/lib/portal/server";
+import { publicContext } from "@/lib/public-base";
 import { setSession } from "../session";
 import { pickedLocaleFrom } from "@/lib/i18n/server";
 
@@ -17,7 +18,8 @@ export async function GET(req: Request, { params }: { params: { slug: string } }
   const ws = await portalWorkspace(params.slug);
   if (!ws) return new NextResponse("Not found", { status: 404 });
   const next = url.searchParams.get("next") ?? "";
-  const back = new URL(next.startsWith(`/${ws.slug}/ideas`) ? next : `/${ws.slug}/ideas`, url);
+  const { base, origin } = publicContext(ws.slug);
+  const back = new URL(next.startsWith(`${base}/ideas`) ? next : `${base}/ideas`, origin ?? url);
 
   let who: { email: string; name: string; account?: string; locale?: string } | null = null;
   const t = url.searchParams.get("t");

@@ -6,6 +6,7 @@ import { TEAM_BOARD, listPosts, portalBoards, portalWorkspace, teamBoardAccount 
 import { PublicShell, dayLabel, publicMetadata } from "../PublicShell";
 import { IdeasControls, PostIdea, SignIn, SignedInAs, VoteButton } from "./IdeasClient";
 import { PostStatus } from "./PostStatus";
+import { publicContext } from "@/lib/public-base";
 import { viewer } from "./session";
 import { PORTAL_CSS } from "./styles";
 import { requestLocale } from "@/lib/i18n/server";
@@ -26,6 +27,7 @@ export default async function IdeasPage({ params, searchParams }: {
 }) {
   const ws = await portalWorkspace(params.slug);
   if (!ws) notFound();
+  const { base, onDomain } = publicContext(ws.slug);
   const me = await viewer(ws);
   const locale = requestLocale(ws.locale);
   const t = publicStrings(locale);
@@ -54,12 +56,12 @@ export default async function IdeasPage({ params, searchParams }: {
       <div className="col gap-3">
         {me && !me.blocked ? (
           <>
-            <PostIdea locale={locale} slug={ws.slug} boards={boards} held={ws.portal.approval === "all"}
+            <PostIdea locale={locale} slug={ws.slug} base={base} boards={boards} held={ws.portal.approval === "all"}
               posts={all.map(p => ({ shortId: p.shortId, title: p.title, body: p.body, votes: p.votes }))} />
             <SignedInAs locale={locale} slug={ws.slug} name={me.name} />
           </>
         ) : (
-          <SignIn locale={locale} slug={ws.slug} next={`/${ws.slug}/ideas`} expired={searchParams.signin === "expired"} github={!!process.env.GITHUB_APP_CLIENT_ID?.trim()} />
+          <SignIn locale={locale} slug={ws.slug} next={`${base}/ideas`} expired={searchParams.signin === "expired"} github={!onDomain && !!process.env.GITHUB_APP_CLIENT_ID?.trim()} base={base} />
         )}
       </div>
 
@@ -73,7 +75,7 @@ export default async function IdeasPage({ params, searchParams }: {
             <li key={p.id} className="portal-row">
               <VoteButton locale={locale} slug={ws.slug} itemId={p.id} votes={p.votes} voted={p.voted} signedIn={!!me} />
               <article className="col gap-2" style={{ minWidth: 0, overflowWrap: "anywhere" }}>
-                <h2><Link href={`/${ws.slug}/ideas/${p.shortId}`}>{p.title}</Link></h2>
+                <h2><Link href={`${base}/ideas/${p.shortId}`}>{p.title}</Link></h2>
                 {p.body.trim() && <p className="text-sm note" style={{ margin: 0 }}>{snippet(p.body.trim())}</p>}
                 <div className="portal-meta">
                   <PostStatus locale={locale} status={p.status} />

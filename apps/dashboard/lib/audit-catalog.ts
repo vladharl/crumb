@@ -29,6 +29,8 @@ export const AUDIT_ACTIONS = {
   "tracker.disconnected":    "Disconnected a tracker",
   "analytics.connected":     "Connected a product analytics tool",
   "analytics.disconnected":  "Disconnected a product analytics tool",
+  "domain.added":            "Added a custom domain",
+  "domain.removed":          "Removed a custom domain",
   "roadmap_link.created":    "Shared a private roadmap link",
   "roadmap_link.revoked":    "Revoked a private roadmap link",
   "data.exported":           "Exported data",

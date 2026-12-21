@@ -2,7 +2,7 @@
 
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
-import { originFromHeaders } from "@/lib/origin";
+import { publicContext } from "@/lib/public-base";
 import { callerIpFromHeaders, checkRateLimitAsync } from "@/lib/rate-limit";
 import { sendPortalSignIn } from "@/lib/email";
 import { LINK_MINUTES, addComment, createPost, portalWorkspace, signInToken, toggleVote } from "@/lib/portal/server";
@@ -43,16 +43,16 @@ export async function requestSignIn(_prev: FormResult, form: FormData): Promise<
   const t = publicStrings(locale);
   if (email.length > 254 || !EMAIL_RE.test(email)) return { ok: false, message: t.invalidEmail };
   const h = headers();
-  const origin = originFromHeaders(h);
   const ws = await portalWorkspace(String(form.get("slug") ?? ""));
+  const { origin, base } = publicContext(ws?.slug ?? "");
   const next = String(form.get("next") ?? "");
   const [byIp, byAddress] = await Promise.all([
     checkRateLimitAsync(`portal-signin:ip:${callerIpFromHeaders(h)}`, { capacity: 20, refillPerSec: 20 / HOUR }),
     checkRateLimitAsync(`portal-signin:to:${email}`, { capacity: 5, refillPerSec: 5 / HOUR }),
   ]);
   if (ws && origin && byIp.ok && byAddress.ok) {
-    const back = next.startsWith(`/${ws.slug}/ideas`) ? next : `/${ws.slug}/ideas`;
-    const link = `${origin}/${ws.slug}/ideas/auth?t=${encodeURIComponent(signInToken(ws, email, name))}&next=${encodeURIComponent(back)}`;
+    const back = next.startsWith(`${base}/ideas`) ? next : `${base}/ideas`;
+    const link = `${origin}${base}/ideas/auth?t=${encodeURIComponent(signInToken(ws, email, name))}&next=${encodeURIComponent(back)}`;
     void sendPortalSignIn({ to: email, workspaceName: ws.name, link, ttlMinutes: LINK_MINUTES, accent: ws.accent, locale }).catch(() => {});
   }
   return { ok: true, message: t.checkInboxSignIn };

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { publicBase } from "@/lib/public-base";
 import { notFound } from "next/navigation";
 import { listPublicRoadmap } from "@/lib/roadmap";
 import { InitiativeStatusPill } from "@/app/(app)/initiatives/InitiativeChip";
@@ -26,7 +27,7 @@ export default async function EmbedRoadmapPage({ params }: { params: { slug: str
   const ws = await loadPublicWorkspace(params.slug);
   if (!ws) notFound();
   const entries = await listPublicRoadmap(ws.id, { shippedLimit: 5 });
-  const full = `/${ws.slug}/roadmap`;
+  const full = `${publicBase(ws.slug)}/roadmap`;
   const locale = requestLocale(ws.locale);
   const t = publicStrings(locale);
 
