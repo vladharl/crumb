@@ -24,7 +24,18 @@ const NO_HOLD = "button, input, select, textarea, label, summary, [data-no-drag]
  * Alt and an arrow key moves the card that holds the focus. The new order is
  * saved for this person only. In the demo it moves on screen and is not saved.
  */
-export function HomeGrid({ cards, readOnly }: { cards: GridCard[]; readOnly: boolean }) {
+export function HomeGrid({ cards, readOnly, handle = ".card-head", onSave, quick = false, className }: {
+  cards: GridCard[];
+  readOnly: boolean;
+  // Where a hold starts, inside a card: Home's cards lift by their top bar,
+  // so the rest of a card scrolls and selects as usual. null = anywhere.
+  handle?: string | null;
+  // Edit Home's mockup keeps the order itself instead of saving it.
+  onSave?: (order: string[]) => void;
+  // A mouse lifts a card as soon as it moves, without the hold.
+  quick?: boolean;
+  className?: string;
+}) {
   const root = useRef<HTMLDivElement>(null);
   const snapshot = useFlip(root, { duration: 220 });
   const toast = useToast();
@@ -71,6 +82,7 @@ export function HomeGrid({ cards, readOnly }: { cards: GridCard[]; readOnly: boo
   const save = (next: string[], before: string[]) => {
     if (next.join(",") === before.join(",")) return;
     tick();
+    if (onSave) { onSave(next); return; }
     if (readOnly) return;
     saveOrder(next).then((r) => {
       if (!r.ok) toast.show({ message: "Couldn't save the new order. Try again.", tone: "error" });
@@ -105,7 +117,9 @@ export function HomeGrid({ cards, readOnly }: { cards: GridCard[]; readOnly: boo
   };
 
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>, id: string) => {
-    if (e.button !== 0 || lifted || (e.target as HTMLElement).closest(NO_HOLD)) return;
+    const at = e.target as HTMLElement;
+    if (e.button !== 0 || lifted || at.closest(NO_HOLD)) return;
+    if (handle && !at.closest(handle)) return;
     const node = e.currentTarget;
     const pointerType = e.pointerType;
     const sx = e.clientX;
@@ -141,8 +155,9 @@ export function HomeGrid({ cards, readOnly }: { cards: GridCard[]; readOnly: boo
       lastX = ev.clientX;
       lastY = ev.clientY;
       if (!up) {
-        if (Math.hypot(lastX - sx, lastY - sy) > SLOP) stop(false);
-        return;
+        if (Math.hypot(lastX - sx, lastY - sy) <= SLOP) return;
+        if (quick && pointerType === "mouse") { window.clearTimeout(timer); lift(); }
+        else { stop(false); return; }
       }
       const d = drag.current!;
       d.x = lastX;
@@ -205,7 +220,7 @@ export function HomeGrid({ cards, readOnly }: { cards: GridCard[]; readOnly: boo
 
   return (
     <>
-      <div ref={root} className={s.grid}>
+      <div ref={root} className={className ?? s.grid}>
         {order.map((id) => {
           const c = byId.get(id);
           if (!c) return null;

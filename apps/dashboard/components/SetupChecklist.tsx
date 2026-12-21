@@ -7,6 +7,7 @@ import { isCloud } from "@/lib/tier";
 import { hasSampleData } from "@/lib/samples";
 import { onPublicRoadmapSql } from "@/lib/roadmap";
 import { clearSampleData } from "@/app/(app)/settings/sample-actions";
+import { skipSetup } from "@/app/(app)/home/actions";
 
 /**
  * Setup checklist: how far a workspace is from its first closed loop. Shown on
@@ -91,14 +92,21 @@ export function setupSteps(f: SetupFacts): SetupStep[] {
 // plain form post, so the checklist stays one server component; there's no
 // pending state or toast, and a failed clear (logged server-side) just leaves
 // the samples. Move to a client button with confirm() + toast if that's missed.
+async function skipSetupAction() {
+  "use server";
+  await skipSetup();
+}
+
 async function clearSamples() {
   "use server";
   await clearSampleData();
 }
 
-export async function SetupChecklist({ workspace, isAdmin, hasSamples, hideWhenDone = false }: {
+export async function SetupChecklist({ workspace, isAdmin, hasSamples, hideWhenDone = false, skippable = false }: {
   workspace: Workspace;
   isAdmin: boolean;
+  // Home offers "Skip setup", which hides the card there. Settings keeps it.
+  skippable?: boolean;
   // Home shows it only while a step is left.
   hideWhenDone?: boolean;
   // Callers that already know (the inbox) pass it to skip a query.
@@ -136,7 +144,16 @@ export async function SetupChecklist({ workspace, isAdmin, hasSamples, hideWhenD
     <Card>
       <CardHead
         title="Setup"
-        after={<Pill ring>{doneCount} of {steps.length} done</Pill>}
+        after={
+          <span className="row gap-2 center">
+            <Pill ring>{doneCount} of {steps.length} done</Pill>
+            {skippable && isAdmin && (
+              <form action={skipSetupAction}>
+                <Btn sm variant="ghost" type="submit">Skip setup</Btn>
+              </form>
+            )}
+          </span>
+        }
       />
       <div className="col">
         {steps.map(s => (

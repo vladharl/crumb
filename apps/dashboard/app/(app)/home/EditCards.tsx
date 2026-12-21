@@ -5,41 +5,59 @@ import { useRouter } from "next/navigation";
 import { Btn, Ic } from "@crumb/ui";
 import { Dialog } from "@/components/Dialog";
 import { useToast } from "@/components/toast";
-import { savePin, saveTeamCards } from "./actions";
+import { saveLayout } from "./actions";
+import { HomeGrid } from "./HomeGrid";
 import s from "./home.module.css";
 
 type CardOpt = { id: string; question: string };
 
-// "Edit cards": an admin picks the team's cards and their order; anyone picks
-// one extra card for their own Home.
-export function EditCards({ isAdmin, all, team, pin }: { isAdmin: boolean; all: CardOpt[]; team: string[]; pin: string | null }) {
+// Two bars side by side, or one long bar: the tile's width at a glance.
+const HalfIcon = () => <svg viewBox="0 0 14 10" aria-hidden><rect x="0.5" y="0.5" width="6" height="9" rx="1.5" fill="currentColor" /><rect x="7.5" y="0.5" width="6" height="9" rx="1.5" fill="none" stroke="currentColor" /></svg>;
+const FullIcon = () => <svg viewBox="0 0 14 10" aria-hidden><rect x="0.5" y="0.5" width="13" height="9" rx="1.5" fill="currentColor" /></svg>;
+
+/*
+ * Edit Home: a small copy of the page. Drag tiles to move them, set each to
+ * full or half width, add or take away cards. Admins lay out everyone's
+ * Home; anyone else lays out their own and adds one extra card for themselves.
+ */
+export function EditCards({ isAdmin, all, cards, wide, pin }: {
+  isAdmin: boolean;
+  all: CardOpt[];
+  cards: string[];   // this person's Home now, in order (the pin included)
+  wide: string[];
+  pin: string | null;
+}) {
   const [open, setOpen] = useState(false);
-  const [order, setOrder] = useState<string[]>(team);
-  const [mine, setMine] = useState<string>(pin ?? "");
+  const [tiles, setTiles] = useState<string[]>(cards);
+  const [full, setFull] = useState<string[]>(wide);
+  const [mine, setMine] = useState<string | null>(pin);
   const [busy, start] = useTransition();
   const router = useRouter();
   const toast = useToast();
   const q = (id: string) => all.find(c => c.id === id)?.question ?? id;
-  const off = all.filter(c => !order.includes(c.id));
+  const off = all.filter(c => !tiles.includes(c.id));
 
-  const move = (i: number, by: number) => setOrder(o => {
-    const j = i + by;
-    if (j < 0 || j >= o.length) return o;
-    const n = [...o];
-    [n[i], n[j]] = [n[j], n[i]];
-    return n;
-  });
+  const reset = () => { setTiles(cards); setFull(wide); setMine(pin); };
+  const toggleWidth = (id: string) => setFull(f => (f.includes(id) ? f.filter(x => x !== id) : [...f, id]));
+  const remove = (id: string) => {
+    setTiles(t => t.filter(x => x !== id));
+    if (id === mine) setMine(null);
+  };
+  const add = (id: string) => {
+    if (isAdmin) { setTiles(t => [...t, id]); return; }
+    // Anyone else has one extra card: a new pick takes the old one's place.
+    setTiles(t => [...t.filter(x => x !== mine), id]);
+    setMine(id);
+  };
+  const canRemove = (id: string) => id === mine || (isAdmin && tiles.filter(x => x !== mine).length > 1);
 
   const save = () => start(async () => {
-    const results = await Promise.all([
-      isAdmin ? saveTeamCards(order) : Promise.resolve({ ok: true as const }),
-      savePin(mine && !order.includes(mine) ? mine : null),
-    ]);
-    if (results.every(r => r.ok)) {
+    const r = await saveLayout(tiles, full.filter(id => tiles.includes(id)), mine).catch(() => ({ ok: false as const, error: "" }));
+    if (r.ok) {
       setOpen(false);
       router.refresh();
     } else {
-      toast.show({ message: "Couldn't save your cards. Try again.", tone: "error" });
+      toast.show({ message: "Couldn't save your Home. Try again.", tone: "error" });
     }
   });
 
@@ -48,52 +66,71 @@ export function EditCards({ isAdmin, all, team, pin }: { isAdmin: boolean; all: 
       <button
         type="button"
         className={`topbar-icon-btn ${s.editBtn}`}
-        aria-label="Edit cards"
-        title="Edit cards"
+        aria-label="Edit Home"
+        title="Edit Home"
         aria-expanded={open}
-        onClick={() => { setOrder(team); setMine(pin ?? ""); setOpen(true); }}
+        onClick={() => { reset(); setOpen(true); }}
       >
         <Ic.pencil width={17} height={17} />
       </button>
       {open && (
-        <Dialog labelledBy="edit-cards-title" onClose={() => setOpen(false)} className="sheet" style={{ padding: 20, width: "min(520px, 100%)" }}>
-          <h3 id="edit-cards-title" className={s.dlgTitle}>Edit Home</h3>
-          {isAdmin ? (
-            <section className={s.dlgSection}>
-              <p className={s.dlgLabel}>Cards for everyone</p>
-              <ol className={s.order}>
-                {order.map((id, i) => (
-                  <li key={id}>
-                    <span className="truncate">{q(id)}</span>
-                    <span className={s.orderBtns}>
-                      <button type="button" className="topbar-icon-btn" aria-label={`Move ${q(id)} up`} disabled={i === 0} onClick={() => move(i, -1)}><Ic.chevR className="ic" style={{ transform: "rotate(-90deg)" }} /></button>
-                      <button type="button" className="topbar-icon-btn" aria-label={`Move ${q(id)} down`} disabled={i === order.length - 1} onClick={() => move(i, 1)}><Ic.chevR className="ic" style={{ transform: "rotate(90deg)" }} /></button>
-                      <button type="button" className="topbar-icon-btn" aria-label={`Remove ${q(id)}`} disabled={order.length === 1} onClick={() => setOrder(o => o.filter(x => x !== id))}><Ic.x className="ic" /></button>
+        <Dialog labelledBy="edit-home-title" onClose={() => setOpen(false)} className="sheet" style={{ padding: 20, width: "min(680px, 100%)" }}>
+          <h3 id="edit-home-title" className={s.dlgTitle}>Edit Home</h3>
+          <p className={s.dlgNote}>
+            {isAdmin ? "Everyone's Home. " : "Your Home. "}Drag a card to move it.
+          </p>
+          <HomeGrid
+            className={s.mock}
+            readOnly={false}
+            handle={null}
+            quick
+            onSave={setTiles}
+            cards={tiles.map(id => {
+              const isFull = full.includes(id);
+              return {
+                id,
+                wide: isFull,
+                label: q(id),
+                node: (
+                  <div className={s.tile}>
+                    <span className={s.tileTitle}>{q(id)}</span>
+                    <span className={s.tileFoot}>
+                      <button
+                        type="button"
+                        className={s.widthBtn}
+                        aria-label={`${q(id)}: ${isFull ? "full width" : "half width"}. Change`}
+                        aria-pressed={isFull}
+                        onClick={() => toggleWidth(id)}
+                      >
+                        {isFull ? <FullIcon /> : <HalfIcon />}
+                        {isFull ? "Full" : "Half"}
+                      </button>
+                      {id === mine && <span className={s.tileTag}>{isAdmin ? "Only you" : "Yours"}</span>}
+                      {canRemove(id) && (
+                        <button type="button" className={s.tileX} aria-label={`Remove ${q(id)}`} onClick={() => remove(id)}>
+                          <Ic.x className="ic" style={{ width: 12, height: 12 }} />
+                        </button>
+                      )}
                     </span>
-                  </li>
+                  </div>
+                ),
+              };
+            })}
+          />
+          {off.length > 0 && (
+            <section className={s.dlgSection} style={{ marginTop: 16 }}>
+              <p className={s.dlgLabel}>{isAdmin ? "Add a card" : mine ? "Swap your extra card" : "Add one card for you"}</p>
+              <div className={s.addTray}>
+                {off.map(c => (
+                  <button key={c.id} type="button" className={s.addChip} onClick={() => add(c.id)}>
+                    <Ic.plus style={{ width: 12, height: 12 }} />
+                    {c.question}
+                  </button>
                 ))}
-              </ol>
-              {off.length > 0 && (
-                <label className={s.addRow}>
-                  <select className="input" aria-label="Add a card" value="" onChange={e => { const v = e.target.value; if (v) setOrder(o => [...o, v]); }}>
-                    <option value="">Add a card…</option>
-                    {off.map(c => <option key={c.id} value={c.id}>{c.question}</option>)}
-                  </select>
-                </label>
-              )}
+              </div>
             </section>
-          ) : (
-            <p className={s.dlgNote}>An admin picks the cards everyone sees.</p>
           )}
-          <section className={s.dlgSection}>
-            <label className={s.dlgLabel} htmlFor="home-pin">Your extra card</label>
-            <select id="home-pin" className="input" value={mine} onChange={e => setMine(e.target.value)}>
-              <option value="">None</option>
-              {all.filter(c => !order.includes(c.id)).map(c => <option key={c.id} value={c.id}>{c.question}</option>)}
-            </select>
-          </section>
-          <p className={s.dlgNote}>To move a card on your own Home, press and hold it, then drag.</p>
-          <div className={s.dlgFoot}>
+          <div className={s.dlgFoot} style={{ marginTop: 16 }}>
             <Btn sm onClick={() => setOpen(false)}>Cancel</Btn>
             <Btn sm variant="primary" onClick={save} disabled={busy}>{busy ? "Saving…" : "Save"}</Btn>
           </div>

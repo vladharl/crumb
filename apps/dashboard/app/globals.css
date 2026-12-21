@@ -265,6 +265,7 @@ button { font: inherit; color: inherit; }
 }
 .inbox-search .input:focus-visible,
 .help-search-input:focus-visible,
+.cmdk-input:focus-visible,
 #main:focus-visible { outline: none; box-shadow: none; }
 /* Where the container clips its overflow (segmented controls) the ring draws inside the control, in ember-soft on the selected
    ink segment so it still reads there. */
@@ -479,10 +480,8 @@ h1, h2, h3, h4 {
   appearance: none;
   border: 0;
   background: transparent;
-  /* Room for the focus ring around the text; the negative margin keeps the
-     row's layout where it was. */
-  padding: 4px 6px;
-  margin: -4px -6px;
+  /* No ring: the palette opens with the caret here, as the inbox search does. */
+  padding: 0;
   font-family: var(--font-body);
   font-size: var(--fs-md);
   color: var(--text);
