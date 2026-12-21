@@ -16,7 +16,7 @@ const contactCols = {
   name: accountUsers.name, email: accountUsers.email, phone: accountUsers.phone,
 };
 
-async function findBy(workspaceId: string, by: { email?: string; phone?: string }): Promise<Contact | null> {
+export async function findBy(workspaceId: string, by: { email?: string; phone?: string }): Promise<Contact | null> {
   const where = by.phone
     ? and(eq(accountUsers.workspaceId, workspaceId), eq(accountUsers.phone, by.phone))
     : by.email

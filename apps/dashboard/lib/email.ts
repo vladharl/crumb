@@ -508,6 +508,46 @@ export async function sendVendorNudge(m: VendorNudge): Promise<boolean> {
   return result.ok && emailConfigured();
 }
 
+// ─── Crumb Line by email ─────────────────────────────────────
+// The assistant's answer to a customer who emailed the workspace's Crumb
+// Line address. Plain and short, like a person's email: no buttons, no
+// footer links. Reply-To is the Line address, so the customer's answer comes
+// back to the same conversation. `inReplyTo` threads it under their email.
+export type LineEmailReply = {
+  to: string;
+  workspaceName: string;
+  subject: string;
+  body: string;
+  replyTo: string;
+  inReplyTo?: string | null;
+};
+
+const escLine = (t: string) => t.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
+export async function sendLineEmailReply(m: LineEmailReply): Promise<boolean> {
+  const { from } = selectProvider();
+  const domain = senderAddress(from).split("@")[1] || "localhost";
+  const headers: Record<string, string> = {
+    "Message-ID": `<${randomUUID()}@${domain}>`,
+    // RFC 3834: an automatic reply. Well-behaved auto-responders won't answer it.
+    "Auto-Submitted": "auto-replied",
+  };
+  if (m.inReplyTo) { headers["In-Reply-To"] = m.inReplyTo; headers.References = m.inReplyTo; }
+  const subject = /^re:/i.test(m.subject.trim()) ? m.subject.trim() : `Re: ${m.subject.trim() || m.workspaceName}`;
+  const html = m.body.split(/\n{2,}/).map(p => `<p style="margin:0 0 14px;font:16px/1.5 -apple-system,Segoe UI,sans-serif;color:#1d1d1f">${escLine(p).replace(/\n/g, "<br>")}</p>`).join("");
+  const result = await deliver("line-email-reply", {
+    to: m.to,
+    from: customerFrom(m.workspaceName, from),
+    replyTo: m.replyTo,
+    subject: subject.slice(0, 200),
+    html: `<div>${html}</div>`,
+    text: m.body,
+    headers,
+    previewLine: `Crumb Line reply for ${m.workspaceName}`,
+  });
+  return result.ok && emailConfigured();
+}
+
 // ─── Digest (daily or weekly, to one teammate) ───────────────
 // Sent by the digest cron (app/api/v1/internal/digest). True only when a real
 // provider accepted it, which is when the member's digest watermark moves.

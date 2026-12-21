@@ -8,7 +8,7 @@ import type { Line } from "@/lib/line/config";
 import { CopySnippetButton } from "../install/CopySnippetButton";
 import { saveLine } from "./actions";
 
-export function LineSettings({ initial, isAdmin, cloud, entitled, modelReady, url, qrSvg, snippet }: {
+export function LineSettings({ initial, isAdmin, cloud, entitled, modelReady, url, qrSvg, snippet, emailAddress }: {
   initial: Line;
   isAdmin: boolean;
   cloud: boolean;
@@ -17,6 +17,7 @@ export function LineSettings({ initial, isAdmin, cloud, entitled, modelReady, ur
   url: string;
   qrSvg: string;
   snippet: string;
+  emailAddress: string | null;
 }) {
   const [cfg, setCfg] = useState(initial);
   const [draft, setDraft] = useState({ greeting: initial.greeting, safety: initial.safetyEmails.join(", "), account: initial.accountName, cap: String(initial.dailyCap) });
@@ -86,6 +87,20 @@ export function LineSettings({ initial, isAdmin, cloud, entitled, modelReady, ur
                 <a className="btn sm" style={{ alignSelf: "flex-start" }} download="crumb-line-qr.svg"
                   href={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(qrSvg)}`}>Download QR code</a>
               </div>
+            </div>
+            <div className="col gap-2">
+              <span className="field-label">By email</span>
+              {emailAddress ? (
+                <>
+                  <span className="text-sm">Customers can email this address, or forward your support address to it. The assistant answers by email and files a request.</span>
+                  <div className="row gap-3 center">
+                    <code className="mono text-xs truncate grow" style={{ padding: "8px 10px", borderRadius: 8, background: "var(--surface-2)" }}>{emailAddress}</code>
+                    <CopySnippetButton snippet={emailAddress} label="Copy the address" />
+                  </div>
+                </>
+              ) : (
+                <span className="text-sm muted">Email needs inbound mail set up for this Crumb (CRUMB_INBOUND_DOMAIN and CRUMB_INBOUND_SECRET).</span>
+              )}
             </div>
             <div className="col gap-2">
               <span className="field-label">On your website</span>

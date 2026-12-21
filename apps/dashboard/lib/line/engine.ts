@@ -32,12 +32,15 @@ export type LineWorkspace = Pick<Workspace, "id" | "slug" | "name" | "planId" | 
 
 const hash = (t: string) => createHash("sha256").update(t).digest("hex");
 
-export async function openConversation(ws: LineWorkspace, channel: Channel, opts: { lang?: string | null; visitor?: { name?: string; business?: string } } = {}): Promise<{ conversation: Conversation; token: string; greeting: ConversationMessage[] }> {
+// `greet: false` (email): no opening message. The email channel puts the
+// AI disclosure at the top of its first reply instead (lib/line/email.ts).
+export async function openConversation(ws: LineWorkspace, channel: Channel, opts: { lang?: string | null; visitor?: { name?: string; business?: string }; greet?: boolean } = {}): Promise<{ conversation: Conversation; token: string; greeting: ConversationMessage[] }> {
   const token = randomBytes(24).toString("base64url");
   const [conversation] = await db.insert(conversations).values({
     workspaceId: ws.id, channel, tokenHash: hash(token), lang: opts.lang?.slice(0, 8) ?? null,
     visitor: clipVisitor(opts.visitor),
   }).returning();
+  if (opts.greet === false) return { conversation: conversation!, token, greeting: [] };
   const line = readLine(ws.line);
   const t = lineStrings(opts.lang);
   // The admin's own first message, else ours in the visitor's language.
@@ -77,6 +80,15 @@ export async function publicTranscript(conv: Pick<Conversation, "id" | "itemId" 
   return out.map(m => ({ ...m, at: m.at.toISOString() }));
 }
 
+// A line the assistant sent outside a turn (the email disclosure), so the
+// chat log shows what the customer read.
+// `at` places it in the log (the disclosure goes first, though it is only
+// known once the customer's language is).
+export async function recordAgentLine(conversationId: string, body: string, meta?: Record<string, unknown>, at?: Date) {
+  const [m] = await db.insert(conversationMessages).values({ conversationId, role: "agent", body, meta: meta ?? null, ...(at ? { createdAt: at } : {}) }).returning();
+  return m!;
+}
+
 async function say(conversationId: string, role: "customer" | "agent" | "teammate" | "system", body: string, meta?: Record<string, unknown>, workspaceUserId?: string) {
   const [m] = await db.insert(conversationMessages).values({ conversationId, role, body, meta: meta ?? null, workspaceUserId: workspaceUserId ?? null }).returning();
   return m!;
@@ -91,7 +103,9 @@ async function startedToday(workspaceId: string): Promise<number> {
 
 export type TurnResult = { replies: ConversationMessage[]; conversation: Conversation };
 
-export async function customerSays(ws: LineWorkspace, convIn: Conversation, rawText: string): Promise<TurnResult> {
+// `customerMeta` is kept on the customer's message (the email channel's Message-ID,
+// so a provider retry is answered once).
+export async function customerSays(ws: LineWorkspace, convIn: Conversation, rawText: string, customerMeta?: Record<string, unknown>): Promise<TurnResult> {
   const line = readLine(ws.line);
   const privacy = await privacyFields(ws.id);
   const text = redactFor(privacy, rawText.trim().slice(0, MAX_MESSAGE));
@@ -99,7 +113,7 @@ export async function customerSays(ws: LineWorkspace, convIn: Conversation, rawT
   const out: ConversationMessage[] = [];
 
   if (conv.status === "closed") conv = await patch(conv, { status: "open", handoffReason: null });
-  await say(conv.id, "customer", text);
+  await say(conv.id, "customer", text, customerMeta);
   conv = await patch(conv, { lastCustomerAt: new Date() });
 
   // An email or a number in the message: that's who this is.
