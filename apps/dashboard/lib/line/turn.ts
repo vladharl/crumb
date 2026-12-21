@@ -11,7 +11,8 @@ import { lineStrings } from "./strings";
 export type ChatFn = (prompt: string, opts: { maxTokens: number; temperature: number }) => Promise<string | null>;
 
 // by: which layer decided ("none": fixed words, nothing to check).
-export type ReplyCheck = { by: "none" | "code" | "model"; ok: boolean; problems: string[] };
+// safety: the grader saw danger in the chat (lib/line/grader.ts rule D).
+export type ReplyCheck = { by: "none" | "code" | "model"; ok: boolean; problems: string[]; safety?: boolean };
 
 export type Turn = {
   decision: AgentDecision;
@@ -31,15 +32,24 @@ export async function runTurn(input: TurnInput, chat: ChatFn): Promise<Turn | nu
 }
 
 export async function checkReply(d: AgentDecision, i: TurnInput, chat: ChatFn): Promise<ReplyCheck> {
-  if (!MODEL_WORDED.has(d.action)) return { by: "none", ok: true, problems: [] };
+  if (d.action === "handoff") return { by: "none", ok: true, problems: [] };
+  if (!MODEL_WORDED.has(d.action)) {
+    // Fixed words go out, but the chat still gets the second safety reading.
+    let v: ReturnType<typeof parseVerdict> = null;
+    try { v = parseVerdict(await chat(buildGraderPrompt(d, i), { maxTokens: 120, temperature: 0 })); } catch { v = null; }
+    return v?.safety ? { by: "model", ...v } : { by: "none", ok: true, problems: [] };
+  }
+  // The grader runs even when a code rule already failed the reply: it is
+  // also the second safety check on the chat.
   const code = codeCheck(d, i);
-  if (!code.ok) return { by: "code", ...code };
   // A grader answer that says neither PASS nor FAIL gets one more try.
   let v: ReturnType<typeof parseVerdict> = null;
   for (let tries = 0; tries < 2 && !v; tries++) {
     try { v = parseVerdict(await chat(buildGraderPrompt(d, i), { maxTokens: 120, temperature: 0 })); } catch { v = null; }
   }
   // No verdict is a fail: nothing unchecked reaches a customer.
+  if (v?.safety) return { by: "model", ...v };
+  if (!code.ok) return { by: "code", ...code };
   return v ? { by: "model", ...v } : { by: "model", ok: false, problems: ["no verdict from the check"] };
 }
 
@@ -47,6 +57,10 @@ export function finishReply(d: AgentDecision, i: TurnInput, check: ReplyCheck): 
   const t = lineStrings(expectedLang(i, d));
   const c = i.contacts ?? { sales: null, support: null };
   const out: AgentDecision = { ...d };
+  if (check.safety) {
+    // A second reading found danger the first missed: a person, now.
+    return { ...out, action: "handoff", handoffReason: "safety", safety: true, reply: t.safety };
+  }
   switch (d.action) {
     case "sales":
       out.reply = t.sales(c.sales);
