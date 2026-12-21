@@ -143,7 +143,8 @@ export type ThreadChat = {
   handedOff: boolean;
   handoffReason: string | null;
   at: string;
-  lines: Array<{ role: string; body: string; at: string }>;
+  // replaced: the model's own words, held back by the check, and why.
+  lines: Array<{ role: string; body: string; at: string; replaced?: string | null }>;
 };
 
 export type ThreadData = {
@@ -262,6 +263,7 @@ function chatHandoffLabel(reason: string | null): string {
     case "angry": return "upset, needs a person";
     case "cancel": return "wants to cancel";
     case "billing": return "billing question";
+    case "sales": return "sales question";
     case "limit": return "long chat, needs a person";
     default: return "needs a person";
   }
@@ -582,6 +584,7 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
                               <p key={j} className={`text-sm${l.role === "system" ? " muted" : ""}`} style={{ margin: 0, lineHeight: 1.55, whiteSpace: "pre-wrap", fontStyle: l.role === "system" ? "italic" : undefined }}>
                                 {l.role !== "system" && <span className="fw-med">{chatSpeaker(l.role, submitter.name)}: </span>}
                                 {l.body}
+                                {l.replaced && <span className="text-xs muted" style={{ display: "block", marginTop: 2 }}>{l.replaced}</span>}
                               </p>
                             ))}
                           </div>

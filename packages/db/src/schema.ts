@@ -592,6 +592,11 @@ export type LineConfig = {
   accountName?: string | null;
   // Conversations a day before new ones get the human-only path.
   dailyCap?: number;
+  // Where the assistant points people with a sales question (price, plans,
+  // a demo, a contract) and with anything outside product feedback. An email
+  // or an https link. null: it says a person will reply.
+  salesContact?: string | null;
+  supportContact?: string | null;
 };
 
 export type PortalConfig = {

@@ -19,7 +19,7 @@ export function LineSettings({ initial, isAdmin, cloud, entitled, modelReady, ur
   snippet: string;
 }) {
   const [cfg, setCfg] = useState(initial);
-  const [draft, setDraft] = useState({ greeting: initial.greeting, safety: initial.safetyEmails.join(", "), account: initial.accountName, cap: String(initial.dailyCap) });
+  const [draft, setDraft] = useState({ greeting: initial.greeting, safety: initial.safetyEmails.join(", "), account: initial.accountName, cap: String(initial.dailyCap), sales: initial.salesContact ?? "", support: initial.supportContact ?? "" });
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [pending, start] = useTransition();
@@ -43,6 +43,8 @@ export function LineSettings({ initial, isAdmin, cloud, entitled, modelReady, ur
     safetyEmails: draft.safety.split(/[\s,;]+/).filter(Boolean),
     accountName: draft.account,
     dailyCap: Number(draft.cap) || cfg.dailyCap,
+    salesContact: draft.sales.trim() || null,
+    supportContact: draft.support.trim() || null,
   });
 
   return (
@@ -51,8 +53,8 @@ export function LineSettings({ initial, isAdmin, cloud, entitled, modelReady, ur
         <CardHead title="Crumb Line" />
         <div className="card-body col gap-4">
           <p className="text-sm note" style={{ margin: 0 }}>
-            An assistant your customers talk to instead of filling in a form. It asks one or two questions, files a request,
-            and answers from your public roadmap. Every chat ends in a request, and the chat is in that request&apos;s Trail.
+            An assistant your customers talk to instead of filling in a form. It only takes product feedback: it asks one or two
+            questions, files a request, and answers from your public roadmap. Every chat ends in a request, and the chat is in that request&apos;s Trail.
           </p>
           {!cloud && <p className="text-sm note" style={{ margin: 0 }}>Crumb Line runs on Crumb Cloud only.</p>}
           {cloud && !entitled && <p className="text-sm note" style={{ margin: 0 }}>Crumb Line needs a plan with AI. <Link href="/settings/billing">See plans</Link></p>}
@@ -113,6 +115,18 @@ export function LineSettings({ initial, isAdmin, cloud, entitled, modelReady, ur
             <input className="input" disabled={locked || pending} value={draft.safety} placeholder="Every admin"
               onChange={e => setDraft({ ...draft, safety: e.target.value })} />
             <span className="text-2xs muted">Emailed at once when a customer may be in danger. Separate addresses with commas.</span>
+          </label>
+          <label className="col gap-2">
+            <span className="field-label">Sales questions go to</span>
+            <input className="input" maxLength={200} disabled={locked || pending} value={draft.sales} placeholder="sales@yourcompany.com or https://…"
+              onChange={e => setDraft({ ...draft, sales: e.target.value })} />
+            <span className="text-2xs muted">Price, plans, a demo or a contract. The assistant never answers these itself: it gives this contact and passes the chat to your team.</span>
+          </label>
+          <label className="col gap-2">
+            <span className="field-label">Everything else goes to</span>
+            <input className="input" maxLength={200} disabled={locked || pending} value={draft.support} placeholder="help@yourcompany.com or https://…"
+              onChange={e => setDraft({ ...draft, support: e.target.value })} />
+            <span className="text-2xs muted">The assistant only takes product feedback. Account help, how-to and anything off topic get this contact instead of an answer.</span>
           </label>
           <label className="col gap-2">
             <span className="field-label">Account for people who name no business</span>

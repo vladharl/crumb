@@ -36,7 +36,7 @@ const CLOSED = [...CLOSED_STATUSES];
 // Why the assistant handed a Crumb Line conversation over, as the end of
 // "<customer> …".
 const LINE_REASON: Record<string, string> = {
-  asked: "asked for a person", angry: "is upset", cancel: "wants to cancel", billing: "has a billing problem",
+  asked: "asked for a person", angry: "is upset", cancel: "wants to cancel", billing: "has a billing problem", sales: "has a sales question",
   unclear: "needs a person to read their message", limit: "is still talking after 8 messages", safety: "may need help now",
 };
 const MAX_PER_KIND = 12;
