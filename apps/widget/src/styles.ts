@@ -114,6 +114,13 @@ export const css =
   font-variant-numeric: tabular-nums;
   text-align: center;
 }
+/* Center the digit's ink, not its line box: the number is trimmed to cap
+   height and baseline, so the grid centers what you see. */
+.launcher .l-num { display: block; text-box: trim-both cap alphabetic; }
+/* Browsers without text-box: nudge by the gap measured in Chromium. */
+@supports not (text-box: trim-both cap alphabetic) {
+  .launcher .l-num { transform: translateY(0.1em); }
+}
 .launcher .l-count[hidden] { display: none; }
 .launcher[aria-expanded="true"] .l-count { display: none; }
 

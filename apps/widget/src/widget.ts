@@ -711,9 +711,10 @@ function init(config: Config) {
   launcher.innerHTML = `
     <span class="l-mark">${LOOP_LAUNCHER}</span>
     <span class="l-label">${t.feedback}</span>
-    <span class="l-count" aria-hidden="true" hidden></span>`;
+    <span class="l-count" aria-hidden="true" hidden><span class="l-num"></span></span>`;
   shadow.appendChild(launcher);
   const countEl = launcher.querySelector(".l-count") as HTMLSpanElement;
+  const countNumEl = countEl.firstElementChild as HTMLSpanElement;
 
   // The reply note: pops above the pill once per piece of news (remembered
   // per customer), until they open it, open the panel or dismiss it.
@@ -1809,7 +1810,7 @@ function init(config: Config) {
     const hasNews = n > 0 && !open;
     launcher.dataset.state = hasNews ? "news" : "rest";
     countEl.hidden = !hasNews;
-    countEl.textContent = hasNews ? (n > 99 ? "99+" : String(n)) : "";
+    countNumEl.textContent = hasNews ? (n > 99 ? "99+" : String(n)) : "";
 
     // The reply note: the newest news, once. Shown on this page until they act
     // on it; a later page load shows it again only for news it hasn't shown.

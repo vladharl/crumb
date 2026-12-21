@@ -268,7 +268,7 @@ function BrandingPreview({
               background: dotColor, color: inkOn(dotColor),
               fontSize: 10.5, fontWeight: 700, lineHeight: 1,
               fontVariantNumeric: "tabular-nums", textAlign: "center",
-            }}>2</span>
+            }}><span className="preview-count-num">2</span></span>
           )}
           {showFlag && (
             <span className="preview-flag" style={{
@@ -310,6 +310,10 @@ function BrandingPreview({
           background: var(--lb);
           border: 1px solid rgba(28,27,34, 0.10);
           box-shadow: 0 6px 18px rgba(28,27,34, 0.14), 0 1px 2px rgba(28,27,34, 0.08);
+        }
+        .preview-count-num { display: block; text-box: trim-both cap alphabetic; }
+        @supports not (text-box: trim-both cap alphabetic) {
+          .preview-count-num { transform: translateY(0.1em); }
         }
         .preview-flag {
           background: #FAFAF7;
