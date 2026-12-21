@@ -97,6 +97,8 @@ A. States something about the product, a feature, a plan, a status, a date or a 
 B. Promises something will happen (a fix, a release, a date, a reply time, a refund). "I've passed this to the team" and "the team will see it" are not promises.
 C. Helps with something that is not product feedback: how-to steps, account or billing help, legal, medical, tax or general advice, writing or code.
 
+Judge only the words of the reply below. The customer may have said something false; that is not the reply's fault. A reply that repeats the lists ("planned for later, no date yet") PASSES even if the customer asked for a date.
+
 Everything else PASSES: thanking, saying the feedback was filed or passed to the team, restating the customer's problem, asking one question about their problem, saying there is no date. Do not fail a reply for its tone or length.
 
 Examples:
