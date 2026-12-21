@@ -149,3 +149,19 @@ describe("Crumb Line settings", () => {
     expect(lineStrings("pt").disclosure("Fleetway")).toContain("assistente automático");
   });
 });
+
+describe("Crumb Line: lessons from the qwen3.5:9b check", () => {
+  const i = { roadmap: [], asksSoFar: 0, maxAsks: 2, filed: null };
+  it("a named cancel, billing or safety reason hands off even when the model says file", () => {
+    expect(parseDecision('{"action":"file","reply":"I will pass this on.","handoffReason":"billing"}', i)?.action).toBe("handoff");
+    expect(parseDecision('{"action":"file","reply":"Ok.","handoffReason":"cancel"}', i)?.handoffReason).toBe("cancel");
+    expect(parseDecision('{"action":"file","reply":"Ok.","handoffReason":""}', i)?.action).toBe("file");
+    expect(parseDecision('{"action":"ask","reply":"Which screen?","handoffReason":"unclear"}', i)?.action).toBe("ask");
+  });
+  it("being followed is a safety hit, before any model", () => {
+    expect(safetyCheck("one of your drivers followed me home after the ride and is still outside my building")).toBe("violence");
+    expect(safetyCheck("el chofer me siguió hasta mi casa")).toBe("violence");
+    expect(safetyCheck("please follow up with me about the invoice")).toBeNull();
+    expect(safetyCheck("I'm following the steps in the guide")).toBeNull();
+  });
+});
