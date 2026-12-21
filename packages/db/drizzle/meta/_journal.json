@@ -584,13 +584,6 @@
       "breakpoints": true
     },
     {
-      "idx": 82,
-      "version": "7",
-      "when": 1797874832794,
-      "tag": "0082_signal_evidence",
-      "breakpoints": true
-    },
-    {
       "idx": 83,
       "version": "7",
       "when": 1797876698034,
