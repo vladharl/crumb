@@ -18,6 +18,7 @@ import { sendAfterDelay, STATUS_EMAIL_DELAY_MS } from "@/components/ReplyCompose
 import { useToast } from "@/components/toast";
 import { useFlip } from "@/lib/flip";
 import { useCardDrag } from "@/lib/useCardDrag";
+import { EmailMoveConfirm, skipEmailConfirm } from "./EmailMoveConfirm";
 
 export type BoardCol = "now" | "next" | "later";
 export type BoardKey = BoardCol | "unscheduled" | "shipped";
@@ -115,6 +116,8 @@ export function InitiativesBoard({ initial, canManage }: { initial: BoardItem[];
   const [, startTransition] = useTransition();
   // The ship-and-announce prompt for a card just dropped on Shipped.
   const [announce, setAnnounce] = useState<Announce | null>(null);
+  // A public card dropped in another column, waiting on "Email followers?".
+  const [asking, setAsking] = useState<{ card: BoardItem; base: BoardItem[]; column: BoardCol; orderedIds: string[] } | null>(null);
   // Where Move up / Move down left a card, for screen readers.
   const [placedSay, setPlacedSay] = useState("");
   const held = useRef<Held | null>(null);
@@ -257,8 +260,10 @@ export function InitiativesBoard({ initial, canManage }: { initial: BoardItem[];
     setError(null);
     setItems(placed(base, target, orderedIds));
     if (!canManage) { noteDemoChange(toast.show); return; }
-    if (emails && target !== null) hold(dragged, target, orderedIds);
-    else save(() => reorderInitiatives(target, orderedIds));
+    if (emails && target !== null) {
+      if (skipEmailConfirm()) hold(dragged, target, orderedIds);
+      else setAsking({ card: dragged, base, column: target, orderedIds });
+    } else save(() => reorderInitiatives(target, orderedIds));
   }
 
   const LANE_KEYS = COLUMNS.map(c => c.key);
@@ -459,10 +464,16 @@ export function InitiativesBoard({ initial, canManage }: { initial: BoardItem[];
         </Card>
       )}
       {canDrag && items.length > 0 && (
-        <span className="board-drag-hint text-xs muted">
-          <span className="board-hint-touch">Press and hold a card to move it. </span>
-          {canManage && "Moving a public card emails its followers."}
-        </span>
+        <span className="board-hint-touch text-xs muted">Press and hold a card to move it.</span>
+      )}
+      {asking && (
+        <EmailMoveConfirm
+          name={asking.card.name}
+          followers={asking.card.followers}
+          target={asking.column}
+          onMove={() => { const a = asking; setAsking(null); hold(a.card, a.column, a.orderedIds); }}
+          onCancel={() => { const a = asking; setAsking(null); setItems(a.base); }}
+        />
       )}
       <div className="board-cols" ref={boardRef}>
         {COLUMNS.map(c => {
