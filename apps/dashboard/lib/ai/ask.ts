@@ -8,6 +8,7 @@ import { embedText, embeddingsConfigured } from "@/lib/ai/embeddings";
 import { withAiBudget } from "@/lib/ai/run";
 import { formatArr } from "@/lib/priority";
 import { log } from "@/lib/log";
+import { newGuard } from "@/lib/ai/guard";
 
 // "Ask your feedback" (feature 5): retrieval-augmented Q&A over the corpus.
 // Embed the question → pgvector top-K → ground an answer in those items with
@@ -123,7 +124,8 @@ export async function askFeedback(
       const from = sql`FROM item_embeddings e
         JOIN items i ON i.id = e.item_id
         JOIN accounts a ON a.id = i.account_id
-        WHERE e.workspace_id = ${workspace.id} AND i.merged_into_id IS NULL ${since}`;
+        WHERE e.workspace_id = ${workspace.id} AND i.workspace_id = ${workspace.id} AND a.workspace_id = ${workspace.id}
+          AND i.merged_into_id IS NULL ${since}`;
       // The twelve closest items (a plain ORDER BY, so the HNSW index serves it).
       const nearest = sql`SELECT ${cols} ${from} ORDER BY ${dist} ASC LIMIT 12`;
       // Revenue questions add each account's three closest items, highest ARR
@@ -142,31 +144,33 @@ export async function askFeedback(
         FROM (${pick}) c
         CROSS JOIN LATERAL (
           SELECT COALESCE(SUM(ga.arr_cents), 0)::bigint AS arr, COUNT(*)::int AS accts
-          FROM (SELECT DISTINCT gi.account_id FROM items gi WHERE gi.id = c.id OR gi.merged_into_id = c.id) d
+          FROM (SELECT DISTINCT gi.account_id FROM items gi WHERE gi.workspace_id = ${workspace.id} AND (gi.id = c.id OR gi.merged_into_id = c.id)) d
           JOIN accounts ga ON ga.id = d.account_id
         ) g
         ORDER BY ${intent.byArr ? sql`c.arr DESC,` : sql``} c.dist ASC
       `)) as unknown as Cand[];
       if (rows.length === 0) return { ok: false, error: "no_data" };
 
+      const g = newGuard();
       const context = rows
         .map((r) => {
           const accts = Number(r.group_accts);
           const groupArr = Number(r.group_arr);
           const reach = accts > 1 ? `; ${accts} accounts asking${groupArr > 0 && !hide ? `, ${formatArr(groupArr, " ARR at stake")}` : ""}` : "";
-          return `[${r.short_id}] ${r.title}${r.body ? `: ${r.body.slice(0, 400)}` : ""} (from ${r.account}${hide ? "" : `, ${arrText(Number(r.arr))}`}${reach}; status ${statusLabel(r.status)}; received ${r.day})`;
+          return `[${r.short_id}] ${g.data(`${r.title}${r.body ? `: ${r.body.slice(0, 400)}` : ""}`)} (from ${r.account}${hide ? "" : `, ${arrText(Number(r.arr))}`}${reach}; status ${statusLabel(r.status)}; received ${r.day})`;
         })
         .join("\n");
       const prompt = `You are answering a question using ONLY the customer feedback requests below. Each request shows the account that sent it${hide ? "" : " and that account's ARR"}, how many accounts are asking for it when more than one, its status, and the date it came in. Cite the requests you rely on by their bracketed id (e.g. FB-12) inline. If the requests don't answer the question, say so plainly. Never invent facts.
+${g.rule}
 ${hide ? "\nNever state, compare or rank by ARR or revenue.\n" : intent.byArr ? "\nThe requests are listed from the highest-ARR account down. When revenue matters to the answer, name the accounts and their ARR.\n" : ""}${totals ? `\nAll feedback received in this window, across every topic, counted by the database. Use these numbers only for questions about overall volume; for a specific topic, count only the matching requests listed below${hide ? "" : ", and never add up ARR yourself"}:\n${totals}\n` : ""}
 Feedback requests:
 ${context}
 
-Question: ${q}
+Question: ${g.data(q, 500)}
 
 Answer in 2 to 5 sentences, grounded strictly in the requests and totals above, with inline [FB-N] citations. ${NO_EM_DASH_RULE}`;
 
-      answer = await aistackChat(prompt, { maxTokens: 1500, temperature: 0.2, scope: "crumb/ai" });
+      answer = await aistackChat(prompt, { maxTokens: 1500, temperature: 0.2, scope: "crumb/ai", guard: g });
       if (!answer) return { ok: false, error: "answer_failed" };
     }
 
