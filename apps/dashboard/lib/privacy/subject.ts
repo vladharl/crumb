@@ -4,6 +4,7 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import {
   db, accountUsers, accounts, items, replies, attachments, inboundCaptures, replaySessions,
   usageEvents, publicFollows, replayChunks, roadmapFollows, customerNotifications, deletionLog,
+  signals, signalOutcomes,
 } from "@crumb/db";
 import { deleteItems } from "@/lib/items/delete";
 import { deleteBytes } from "@/lib/storage";
@@ -19,7 +20,10 @@ import { log } from "@/lib/log";
 // the requests they filed with their messages, files and recordings, their
 // messages on other requests, forwarded emails and connector records from
 // their address (inbound_captures), session replays, product usage events,
-// public-page follows and roadmap follows. Their account (the company) stays:
+// public-page follows, roadmap follows, signals they wrote (an upload or API
+// row whose author is their email; signals mirrored from their requests go
+// with the requests) and churn or conversion records uploaded for them
+// (signal_outcomes.person). Their account (the company) stays:
 // it belongs to the workspace's customer, not to the person.
 //
 // Backups: a deleted row stays in the database backups until they roll off,
@@ -50,6 +54,8 @@ export type SubjectSummary = {
   replays: number;
   usageEvents: number;
   follows: number;
+  signals: number;
+  outcomes: number;
 };
 
 async function people(workspaceId: string, email: string) {
@@ -59,6 +65,14 @@ async function people(workspaceId: string, email: string) {
     .innerJoin(accounts, eq(accounts.id, accountUsers.accountId))
     .where(and(eq(accountUsers.workspaceId, workspaceId), sql`lower(${accountUsers.email}) = ${email}`));
 }
+
+// Signals carry no person id: an upload or API row names its author, which
+// is an email when the source knows one. Store reviews and social posts carry
+// a nickname or handle, which an email never matches.
+const bySignalAuthor = (workspaceId: string, email: string) =>
+  and(eq(signals.workspaceId, workspaceId), sql`lower(${signals.author}) = ${email}`);
+const byOutcomePerson = (workspaceId: string, email: string) =>
+  and(eq(signalOutcomes.workspaceId, workspaceId), sql`lower(${signalOutcomes.person}) = ${email}`);
 
 async function count(q: Promise<Array<{ n: number }>>): Promise<number> {
   const [row] = await q;
@@ -78,12 +92,15 @@ export async function findSubject(workspaceId: string, email: string): Promise<S
     count(db.select({ n }).from(usageEvents).where(inArray(usageEvents.accountUserId, ids))),
     count(db.select({ n }).from(roadmapFollows).where(inArray(roadmapFollows.accountUserId, ids))),
   ]);
-  const [captures, publicF] = await Promise.all([
+  const [captures, publicF, sigs, outs] = await Promise.all([
     count(db.select({ n }).from(inboundCaptures).where(and(eq(inboundCaptures.workspaceId, workspaceId), sql`lower(${inboundCaptures.fromEmail}) = ${email}`))),
     count(db.select({ n }).from(publicFollows).where(and(eq(publicFollows.workspaceId, workspaceId), sql`lower(${publicFollows.email}) = ${email}`))),
+    count(db.select({ n }).from(signals).where(bySignalAuthor(workspaceId, email))),
+    count(db.select({ n }).from(signalOutcomes).where(byOutcomePerson(workspaceId, email))),
   ]);
   const summary = {
     email, people: ids.length, requests, messages, files, captures, replays, usageEvents: events, follows: roadmap + publicF,
+    signals: sigs, outcomes: outs,
   };
   return { ...summary, found: Object.entries(summary).some(([k, v]) => k !== "email" && (v as number) > 0) };
 }
@@ -95,7 +112,7 @@ export async function exportSubject(workspaceId: string, email: string) {
   const who = await people(workspaceId, email);
   const ids = who.map(p => p.id);
   const none = ids.length === 0;
-  const [reqs, msgs, files, replays, events, roadmap, captures, publicF] = await Promise.all([
+  const [reqs, msgs, files, replays, events, roadmap, captures, publicF, sigs, outs] = await Promise.all([
     none ? [] : db.select({ id: items.shortId, title: items.title, body: items.body, type: items.type, status: items.status, source: items.source, context: items.context, createdAt: items.createdAt, updatedAt: items.updatedAt })
       .from(items).where(and(eq(items.workspaceId, workspaceId), inArray(items.submitterId, ids))),
     none ? [] : db.select({ request: items.shortId, body: replies.body, createdAt: replies.createdAt })
@@ -111,6 +128,10 @@ export async function exportSubject(workspaceId: string, email: string) {
       .from(inboundCaptures).where(and(eq(inboundCaptures.workspaceId, workspaceId), sql`lower(${inboundCaptures.fromEmail}) = ${email}`)),
     db.select({ initiativeId: publicFollows.initiativeId, confirmedAt: publicFollows.confirmedAt, createdAt: publicFollows.createdAt })
       .from(publicFollows).where(and(eq(publicFollows.workspaceId, workspaceId), sql`lower(${publicFollows.email}) = ${email}`)),
+    db.select({ kind: signals.kind, title: signals.title, body: signals.body, rating: signals.rating, url: signals.url, occurredAt: signals.occurredAt })
+      .from(signals).where(bySignalAuthor(workspaceId, email)).limit(10_000),
+    db.select({ outcome: signalOutcomes.outcome, occurredAt: signalOutcomes.occurredAt, valueCents: signalOutcomes.valueCents })
+      .from(signalOutcomes).where(byOutcomePerson(workspaceId, email)),
   ]);
   return {
     subject: email,
@@ -124,6 +145,8 @@ export async function exportSubject(workspaceId: string, email: string) {
     roadmapFollows: roadmap,
     publicFollows: publicF,
     forwardedAndConnectorRecords: captures,
+    signals: sigs,
+    outcomes: outs,
   };
 }
 
@@ -177,6 +200,11 @@ export async function deleteSubject(
   counts.follows = (await db.delete(publicFollows)
     .where(and(eq(publicFollows.workspaceId, workspaceId), sql`lower(${publicFollows.email}) = ${email}`))
     .returning({ id: publicFollows.id })).length;
+  // Their topic reviews go with each signal (signal_reviews cascades).
+  counts.signals = (await db.delete(signals).where(bySignalAuthor(workspaceId, email))
+    .returning({ id: signals.id })).length;
+  counts.outcomes = (await db.delete(signalOutcomes).where(byOutcomePerson(workspaceId, email))
+    .returning({ id: signalOutcomes.id })).length;
 
   await db.insert(deletionLog).values({
     workspaceId,

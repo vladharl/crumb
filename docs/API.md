@@ -310,6 +310,14 @@ Request:
 
 `voice: true` files a voice note: put the audio's upload id in `attachment_ids` (audio files up to 10 MB: m4a, aac, mp3, ogg, webm, wav) and a placeholder `title` such as "Voice note". On Crumb Cloud with AI on, Crumb transcribes the audio into the first message and replaces the placeholder title. Workspaces with health information redaction on never send audio to a model. Error: `400 missing_audio`.
 
+Response `201`:
+
+```json
+{ "id": "c2d4…", "short_id": "FB-43", "status": "open", "created_at": "2026-01-04T10:00:00.000Z" }
+```
+
+Errors: `400 invalid_json`, `invalid_type`, `missing_title`, `title_too_long`, `body_too_long`, `invalid_attachment_id`, `invalid_session_token`, `invalid_client_ref`, `403 submitter_blocked` (your team marked this person's feedback as spam), the token errors, `429 rate_limited`.
+
 ### `POST /api/v1/reactions`
 
 A one-tap reaction from an app: thumbs up or down on a screen or feature. Same auth as `POST /api/v1/items`. It shows in Signals as an in-app reaction, with the customer's account.
@@ -327,14 +335,6 @@ A one-tap reaction from an app: thumbs up or down on a screen or feature. Same a
 | `context` | no | As on items. |
 
 Response `201`: `{ "id": "…" }`. Errors: `400 missing_target`, `target_too_long`, `invalid_reaction`, `comment_too_long`, `403 submitter_blocked`, the token errors, `429 rate_limited`.
-
-Response `201`:
-
-```json
-{ "id": "c2d4…", "short_id": "FB-43", "status": "open", "created_at": "2026-01-04T10:00:00.000Z" }
-```
-
-Errors: `400 invalid_json`, `invalid_type`, `missing_title`, `title_too_long`, `body_too_long`, `invalid_attachment_id`, `invalid_session_token`, `invalid_client_ref`, `403 submitter_blocked` (your team marked this person's feedback as spam), the token errors, `429 rate_limited`.
 
 ### `GET /api/v1/items/{shortId}`
 
@@ -727,6 +727,8 @@ The same operations as the [MCP tools](#tools), as plain HTTP under `/api/v2`. A
 | POST | `/zendesk/feedback` | `zendesk_log_feedback` | write |
 | GET | `/outlook/requests` | `outlook_sender_requests` | read |
 | POST | `/outlook/feedback` | `outlook_log_feedback` | write |
+| GET | `/extension/requests` | `extension_customer_requests` | read |
+| POST | `/extension/feedback` | `extension_log_feedback` | write |
 
 GET arguments go in the query string (`q` is the search text). POST and PATCH take a JSON object with the tool's arguments, without `short_id`. Errors are `{"error": "<code>"}` with 400, 401, 403 (`forbidden`, also when the key lacks the scope), 404, 405 or 429. A missing argument is `{"error": "bad_request", "message": "status is required"}`. Each key gets 120 calls in a burst, then 2 a second.
 
@@ -1259,11 +1261,11 @@ Find, export or erase everything a workspace holds about one end user, by email 
 
 | Method | Path | Returns |
 |---|---|---|
-| `GET` | `/api/v1/privacy/subject?email=jo@acme.com` | Counts: `people`, `requests`, `messages`, `files`, `captures`, `replays`, `usageEvents`, `follows`, and `found` |
+| `GET` | `/api/v1/privacy/subject?email=jo@acme.com` | Counts: `people`, `requests`, `messages`, `files`, `captures`, `replays`, `usageEvents`, `follows`, `signals` (signals whose author is the email), `outcomes` (churn and conversion records), and `found` |
 | `GET` | `/api/v1/privacy/subject?email=jo@acme.com&export=1` | Every record as JSON (files and recordings listed by name and size) |
 | `DELETE` | `/api/v1/privacy/subject?email=jo@acme.com` | `{ "deleted": { …counts }, "backup_window_days": 30 }` |
 
-`DELETE` removes the person, the requests they filed (with messages, files and recordings), their messages elsewhere, captured emails and connector records from their address, session replays, usage events and follows. Their company account stays. The deletion log (Settings > Privacy and AI) records the counts and a SHA-256 of the email, never the email. Backups keep deleted rows until they roll off (`backup_window_days`, from `CRUMB_BACKUP_RETENTION_DAYS`).
+`DELETE` removes the person, the requests they filed (with messages, files and recordings), their messages elsewhere, captured emails and connector records from their address, session replays, usage events, follows, signals whose author is their email (signals mirrored from their requests go with the requests) and churn or conversion records uploaded for them. Their company account stays. The deletion log (Settings > Privacy and AI) records the counts and a SHA-256 of the email, never the email. Backups keep deleted rows until they roll off (`backup_window_days`, from `CRUMB_BACKUP_RETENTION_DAYS`).
 
 Errors: `401 unauthorized`, `403 admin_only`, `400 invalid_email`, `429` with `Retry-After`.
 

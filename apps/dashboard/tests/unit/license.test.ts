@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { generateKeyPairSync, sign } from "node:crypto";
-import { verifyLicense } from "@/lib/license";
+import { createPublicKey, generateKeyPairSync, sign } from "node:crypto";
+import { LICENSE_PUBLIC_KEY, verifyLicense } from "@/lib/license";
 
 // Self-hosted Enterprise license keys: Ed25519-signed, checked offline.
 
@@ -41,5 +41,18 @@ describe("verifyLicense", () => {
 
   it("accepts nothing until Crumb's public key is set", () => {
     expect(verifyLicense(good, "")).toEqual({ ok: false, reason: "no_public_key" });
+  });
+});
+
+describe("LICENSE_PUBLIC_KEY", () => {
+  it("is Crumb's Ed25519 public key, so signed keys can turn on SSO, SCIM and PHI", () => {
+    expect(LICENSE_PUBLIC_KEY).not.toBe("");
+    const pub = createPublicKey({ key: Buffer.from(LICENSE_PUBLIC_KEY, "base64"), format: "der", type: "spki" });
+    expect(pub.asymmetricKeyType).toBe("ed25519");
+  });
+
+  it("refuses a key that another keypair signed", () => {
+    const forged = mint({ sub: "Me", features: ["sso", "scim", "phi"], exp: "2099-01-01" });
+    expect(verifyLicense(forged)).toEqual({ ok: false, reason: "signature" });
   });
 });
