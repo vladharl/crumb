@@ -1,7 +1,7 @@
 export { Ic } from "./icons";
 export { BrandMark, FaviconMark } from "./brand";
 export { Card, CardHead, Btn, Pill, Avatar, Switch, Field, PageHead, Phone } from "./atoms";
-export { Dropdown } from "./dropdown";
+export { Dropdown, keepInView } from "./dropdown";
 export type { DropdownOption, DropdownProps } from "./dropdown";
 export {
   StatusDot, StatusPill, TypeChip,

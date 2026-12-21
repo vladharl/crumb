@@ -12,8 +12,8 @@ import { mintTestToken } from "./actions";
 // widget.js that won't load (bad CRUMB_APP_URL, unbuilt widget) says so
 // instead of leaving a blank frame.
 function previewDoc(origin: string, slug: string, token: string): string {
-  return `<!doctype html><html><head><meta charset="utf-8"></head><body>
-<script src="${origin}/widget.js" data-workspace="${slug}" data-user-jwt="${token}" defer
+  return `<!doctype html><html><head><meta charset="utf-8"><style>body>iframe{display:none}</style></head><body>
+<script src="${origin}/widget.js" data-workspace="${slug}" data-user-jwt="${token}" data-record="off" defer
   onerror="document.body.style.cssText='font:13px/1.5 system-ui,sans-serif;color:GrayText;margin:16px';document.body.textContent='Couldn’t load the widget from '+this.src"></script>
 <script>addEventListener("DOMContentLoaded", function () { if (window.crumb) crumb.open(); });</script>
 </body></html>`;
