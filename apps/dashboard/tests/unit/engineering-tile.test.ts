@@ -36,7 +36,7 @@ describe("Engineering tile", () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it("offers Connect, then Create, while the plan includes tickets", () => {
-    expect(tile({})).toContain("Connect Linear, Jira, or GitHub");
+    expect(tile({})).toContain("Connect Linear, Jira, GitHub, Azure DevOps or ServiceNow");
     expect(tile({ linearInstalledAt: AT })).toContain("Create Linear ticket");
   });
 

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { headers } from "next/headers";
 import { and, eq, isNotNull, sql } from "drizzle-orm";
-import { db, accounts, billingCustomers } from "@crumb/db";
+import { db, accounts, billingCustomers, itemTickets } from "@crumb/db";
 import { Card, CardHead, Pill } from "@crumb/ui";
 import { getActiveSession } from "@/lib/server";
 import { isCloud } from "@/lib/tier";
@@ -53,6 +53,8 @@ import { resolveSyncConfig } from "@/lib/ticket-sync-config";
 import { open as openSealed } from "@/lib/crypto-at-rest";
 import { describeKey } from "@/lib/integrations/billing/stripe";
 import { StripeConnectForm, StripeSyncButton, DisconnectStripeButton, StripeUnmatched } from "./StripeCard";
+import { AzureDevopsConnectForm, ServicenowConnectForm, DisconnectTrackerButton } from "./TrackerCards";
+import { SN_TABLES } from "@/lib/integrations/servicenow";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Integrations · Settings" };
@@ -228,6 +230,20 @@ export default async function IntegrationsPage({
   const githubCanInstall = githubConfigured();
   const githubBanner = bannerFor(GITHUB_BANNER, searchParams.github, "GitHub", cloud);
 
+  // Azure DevOps and ServiceNow: a stored connection, broken once the
+  // tracker refuses its credential (the card then asks for a new one).
+  const ado = ws.trackers?.azureDevops ?? null;
+  const sn = ws.trackers?.servicenow ?? null;
+  const trackerLinks = ado || sn
+    ? Object.fromEntries((await db
+        .select({ provider: itemTickets.provider, n: sql<number>`COUNT(*)::int` })
+        .from(itemTickets)
+        .where(and(eq(itemTickets.workspaceId, ws.id), sql`${itemTickets.provider} IN ('azure_devops', 'servicenow')`))
+        .groupBy(itemTickets.provider)).map(r => [r.provider, r.n]))
+    : {};
+  const trackerState = (c: { brokenAt?: string | null } | null): TileApp["state"] => (c?.brokenAt ? "fix" : c ? "on" : "off");
+  const linkedLine = (n: number | undefined) => (n ? `${n} ${n === 1 ? "request links" : "requests link"} a ticket here.` : "No tickets linked yet.");
+
   const discord = readDiscord(ws.discord);
   const discordInstalled = !!discord.guildId;
   const discordCanInstall = discordConfigured();
@@ -297,6 +313,8 @@ export default async function IntegrationsPage({
       { name: "Linear", href: "#linear", state: state(linearInstalled, "linear") },
       { name: "Jira", href: "#jira", state: state(jiraInstalled, "jira") },
       { name: "GitHub issues", href: "#github", state: state(githubInstalled, "github") },
+      { name: "Azure DevOps", href: "#azure-devops", state: trackerState(ado) },
+      { name: "ServiceNow", href: "#servicenow", state: trackerState(sn) },
     ] },
     { id: "revenue", title: "Revenue", tint: "mint", apps: [
       { name: "Salesforce", href: "#salesforce", state: state(salesforceInstalled, "salesforce") },
@@ -328,6 +346,8 @@ export default async function IntegrationsPage({
     linear: state(linearInstalled, "linear"),
     jira: state(jiraInstalled, "jira"),
     github: state(githubInstalled, "github"),
+    "azure-devops": trackerState(ado),
+    servicenow: trackerState(sn),
     salesforce: state(salesforceInstalled, "salesforce"),
     hubspot: state(hubspotInstalled, "hubspot"),
     stripe: state(!!stripe),
@@ -339,7 +359,7 @@ export default async function IntegrationsPage({
   const feedbackIds = ["zendesk", "freshdesk", "freshchat", "intercom", "gong"];
   const groupIds: Record<string, string[]> = {
     "grp-capture": ["slack", "discord", "github-community", "feedback-sources", "session-record"],
-    "grp-ship": ["linear", "jira", "two-way-sync", "github"],
+    "grp-ship": ["linear", "jira", "two-way-sync", "github", "azure-devops", "servicenow"],
     "grp-revenue": ["salesforce", "hubspot", "stripe"],
     "grp-alerts": ["teams"],
   };
@@ -703,6 +723,68 @@ export default async function IntegrationsPage({
                   ? <ConnectGithubButton />
                   : null}
               </div>
+            </>
+          )}
+        </div>
+      </Card>
+      {/* ─── Azure DevOps (work items; status read every 15 minutes) ─── */}
+      <Card id="azure-devops">
+        <CardHead title="Azure DevOps" after={ado?.brokenAt ? <Pill variant="muted">Reconnect</Pill> : connectionPill(!!ado, true, !integrationsEntitled)} />
+        <div className="card-body col gap-3">
+          {ado && !ado.brokenAt ? (
+            <>
+              <p className="text-sm note">
+                Connected to <strong style={{ fontWeight: 500 }}>{ado.org}</strong> · new tickets are <span className="mono">{ado.type}</span> in <span className="mono">{ado.project}</span>. {linkedLine(trackerLinks.azure_devops)}
+              </p>
+              {!integrationsEntitled && <PausedNote>threads can&apos;t create work items</PausedNote>}
+              {isAdmin
+                ? (
+                  <div className="row gap-2 center" style={{ flexWrap: "wrap" }}>
+                    {integrationsEntitled && <TrackerDefaultPicker provider="azure_devops" current={ado.project} />}
+                    <DisconnectTrackerButton kind="azure_devops" />
+                  </div>
+                )
+                : <p className="text-xs muted" style={{ margin: 0 }}>Only workspace admins can disconnect.</p>}
+            </>
+          ) : (
+            <>
+              {ado?.brokenAt
+                ? <p className="text-sm note" style={{ color: "var(--err-text)" }}>Azure DevOps stopped accepting the token for {ado.org}. Paste a new one.</p>
+                : <p className="text-sm muted note">Create and link work items. Status comes back every 15 minutes.</p>}
+              {isAdmin && integrationsEntitled
+                ? <AzureDevopsConnectForm />
+                : !isAdmin ? <p className="text-xs muted note">Ask a workspace admin to connect Azure DevOps.</p> : null}
+            </>
+          )}
+        </div>
+      </Card>
+      {/* ─── ServiceNow (records; status read every 15 minutes) ─── */}
+      <Card id="servicenow">
+        <CardHead title="ServiceNow" after={sn?.brokenAt ? <Pill variant="muted">Reconnect</Pill> : connectionPill(!!sn, true, !integrationsEntitled)} />
+        <div className="card-body col gap-3">
+          {sn && !sn.brokenAt ? (
+            <>
+              <p className="text-sm note">
+                Connected to <strong style={{ fontWeight: 500 }}>{sn.instance}</strong> as <span className="mono">{sn.user}</span> · new tickets go to {SN_TABLES.find(t => t.id === sn.table)?.label ?? <span className="mono">{sn.table}</span>}. {linkedLine(trackerLinks.servicenow)}
+              </p>
+              {!integrationsEntitled && <PausedNote>threads can&apos;t create ServiceNow records</PausedNote>}
+              {isAdmin
+                ? (
+                  <div className="row gap-2 center" style={{ flexWrap: "wrap" }}>
+                    {integrationsEntitled && <TrackerDefaultPicker provider="servicenow" current={sn.table} />}
+                    <DisconnectTrackerButton kind="servicenow" />
+                  </div>
+                )
+                : <p className="text-xs muted" style={{ margin: 0 }}>Only workspace admins can disconnect.</p>}
+            </>
+          ) : (
+            <>
+              {sn?.brokenAt
+                ? <p className="text-sm note" style={{ color: "var(--err-text)" }}>ServiceNow stopped accepting the password for {sn.instance}. Connect again.</p>
+                : <p className="text-sm muted note">Create and link enhancements, stories, incidents or cases. Status comes back every 15 minutes.</p>}
+              {isAdmin && integrationsEntitled
+                ? <ServicenowConnectForm />
+                : !isAdmin ? <p className="text-xs muted note">Ask a workspace admin to connect ServiceNow.</p> : null}
             </>
           )}
         </div>

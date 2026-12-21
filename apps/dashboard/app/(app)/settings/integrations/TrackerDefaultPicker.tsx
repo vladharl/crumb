@@ -5,14 +5,17 @@ import { useRouter } from "next/navigation";
 import { Btn, Dropdown } from "@crumb/ui";
 import { errorMessage } from "@/lib/action-error";
 import { listProviderTargets, updateProviderDefault } from "@/app/(app)/thread/[shortId]/actions";
+import { PROVIDER_NAMES, type TicketProvider } from "@/lib/ticket-providers";
 
-type Provider = "linear" | "jira" | "github";
+type Provider = TicketProvider;
 
-const NAME: Record<Provider, string> = { linear: "Linear", jira: "Jira", github: "GitHub" };
+const NAME = PROVIDER_NAMES;
 const WHAT: Record<Provider, { one: string; many: string }> = {
   linear: { one: "team", many: "teams" },
   jira: { one: "project", many: "projects" },
   github: { one: "repository", many: "repositories" },
+  azure_devops: { one: "project", many: "projects" },
+  servicenow: { one: "table", many: "tables" },
 };
 
 // Admin-only, on a connected tracker's card: the team, project or repository

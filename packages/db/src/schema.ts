@@ -209,6 +209,8 @@ export const workspaces = pgTable("workspaces", {
   // Mass notices: send rate and the marketing tools a notice can hand off to.
   // Secrets are sealed (lib/crypto-at-rest). NULL: email only, default rate.
   notices: jsonb("notices").$type<NoticeConfig>(),
+  // Azure DevOps and ServiceNow (lib/integrations/azure-devops.ts, servicenow.ts).
+  trackers: jsonb("trackers").$type<TrackerConfig>(),
 
   // ── MS Teams incoming webhook (vendor channel firehose; sealed) ──────
   // A Teams "Workflows"/incoming-webhook URL the workspace pastes; key events
@@ -664,6 +666,22 @@ export const crmWritebacks = pgTable("crm_writebacks", {
 // it is stored as the widget sent it (after validation).
 // Two-way ticket sync settings (workspaces.ticket_sync). Every key is optional;
 // lib/ticket-sync-config.ts fills defaults.
+// Trackers connected with a token instead of OAuth (Settings > Integrations).
+// Secrets are sealed (lib/crypto-at-rest). brokenAt: the tracker refused the
+// credential; the card asks for a new one.
+export type TrackerConfig = {
+  azureDevops?: {
+    org: string; pat: string; project: string; type: string;
+    // Crumb status → state name, per project. Filled from state categories.
+    states?: Record<string, Record<string, string>>;
+    brokenAt?: string | null;
+  } | null;
+  servicenow?: {
+    instance: string; user: string; password: string; table: string;
+    brokenAt?: string | null;
+  } | null;
+};
+
 export type TicketSyncConfig = {
   // Move the tracker ticket when the Crumb status changes, per the maps below.
   pushStatus?: boolean;

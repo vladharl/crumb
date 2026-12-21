@@ -1,6 +1,6 @@
 import { loadPhiPanel } from "@/lib/privacy/phi-panel";
 import { notFound } from "next/navigation";
-import { db, items, accounts, accountUsers, workspaceUsers, replies, statusEvents, attachments, initiatives, initiativeSuggestions, dedupeSuggestions, replaySummaries, customerNotifications, productAreas, queues, type ItemContext } from "@crumb/db";
+import { db, items, accounts, accountUsers, workspaceUsers, replies, statusEvents, attachments, initiatives, initiativeSuggestions, dedupeSuggestions, replaySummaries, customerNotifications, productAreas, queues, type ItemContext, type TrackerConfig } from "@crumb/db";
 import { and, asc, desc, eq, inArray, isNotNull, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { getActiveSession } from "@/lib/server";
@@ -32,6 +32,8 @@ import { pruneValues } from "@/lib/custom-fields";
 import type { CustomValues } from "@crumb/db";
 import { ThreadView, type ThreadData } from "./ThreadView";
 import type { TicketView } from "./ExternalTicketTile";
+import type { TicketProvider } from "@/lib/ticket-providers";
+import { trackersConnected } from "@/lib/tracker-sync";
 
 // Combined ARR + follower count over a merge group {canonical} ∪ {its
 // duplicates}. Summed over DISTINCT accounts so two duplicates from the same
@@ -108,6 +110,7 @@ type WorkspaceForThread = {
   linearInstalledAt: Date | null;
   jiraInstalledAt: Date | null;
   githubInstalledAt: Date | null;
+  trackers: TrackerConfig | null;
   // Billing columns drive the AI entitlement check below. The full session
   // workspace row carries these; the type just narrows what loadThread uses.
   planId: string;
@@ -452,7 +455,7 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
       body: head.body,
       type: head.type,
       status: head.status,
-      externalProvider:  head.externalProvider as "linear" | "jira" | "github" | null,
+      externalProvider:  head.externalProvider as TicketProvider | null,
       externalTicketId:  head.externalTicketId,
       externalTicketUrl: head.externalTicketUrl,
       externalStatus:    head.externalStatus,
@@ -548,6 +551,7 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
       // A downgrade keeps trackers connected; the tile then says the plan is
       // why it can't create tickets.
       integrationsAllowed: integrationsAllowed(workspace),
+      trackers: trackersConnected(workspace.trackers),
     },
     aiTicketAvailable: ticketSuggestionConfigured() && hasFeature(workspace, "ai"),
     aiReplyAvailable: replyConfigured() && hasFeature(workspace, "ai"),
