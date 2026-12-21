@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
-import { eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { db, accounts, accountUsers, customRoles, items, replies, workspaces, workspaceUsers } from "@crumb/db";
 import { OUTLOOK_TOOLS, ZENDESK_TOOLS, messageUrl, newAccountName, ticketUrl } from "@/lib/mcp/app-tools";
 import { addinId, outlookManifest } from "@/lib/outlook-manifest";
@@ -68,7 +68,7 @@ describe.skipIf(!reachable && !process.env.CI)("zendesk tools", () => {
       ticket_url: t1, requester_email: "dana@acme.test", requester_name: "Dana", type: "bug", title: "SSO loop", body: "Loops after Okta",
     }, ctx)) as { short_id: string; added_to_existing: boolean; account: string };
     expect(a).toMatchObject({ added_to_existing: false, account: "Acme" });
-    const [it] = await db.select().from(items).where(eq(items.shortId, a.short_id));
+    const [it] = await db.select().from(items).where(and(eq(items.shortId, a.short_id), eq(items.workspaceId, (ctx as { workspaceId: string }).workspaceId)));
     expect(it!.source).toBe("zendesk");
     expect(it!.sourceUrl).toBe(t1);
 
@@ -135,7 +135,7 @@ describe.skipIf(!reachable && !process.env.CI)("outlook tools", () => {
       message_url: link, sender_email: "Ana@Acme.test", sender_name: "Ana", type: "idea", title: "CSV export",
     }, ctx)) as { short_id: string; added_to_existing: boolean; account: string };
     expect(logged).toMatchObject({ added_to_existing: false, account: "Acme" });
-    const [it] = await db.select().from(items).where(eq(items.shortId, logged.short_id));
+    const [it] = await db.select().from(items).where(and(eq(items.shortId, logged.short_id), eq(items.workspaceId, ws!.id)));
     expect(it).toMatchObject({ source: "outlook", sourceUrl: link, workspaceId: ws!.id });
 
     const r = (await tool("outlook_sender_requests").handler({ sender_email: "bo@acme.test", message_url: link }, ctx)) as { account: unknown; requests: Array<Record<string, unknown>> };

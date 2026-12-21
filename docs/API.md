@@ -702,6 +702,8 @@ The same operations as the [MCP tools](#tools), as plain HTTP under `/api/v2`. A
 | POST | `/zendesk/feedback` | `zendesk_log_feedback` | write |
 | GET | `/outlook/requests` | `outlook_sender_requests` | read |
 | POST | `/outlook/feedback` | `outlook_log_feedback` | write |
+| GET | `/extension/requests` | `extension_customer_requests` | read |
+| POST | `/extension/feedback` | `extension_log_feedback` | write |
 
 GET arguments go in the query string (`q` is the search text). POST and PATCH take a JSON object with the tool's arguments, without `short_id`. Errors are `{"error": "<code>"}` with 400, 401, 403 (`forbidden`, also when the key lacks the scope), 404, 405 or 429. A missing argument is `{"error": "bad_request", "message": "status is required"}`. Each key gets 120 calls in a burst, then 2 a second.
 
