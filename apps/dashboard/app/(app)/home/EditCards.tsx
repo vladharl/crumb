@@ -45,7 +45,16 @@ export function EditCards({ isAdmin, all, team, pin }: { isAdmin: boolean; all: 
 
   return (
     <>
-      <Btn sm onClick={() => { setOrder(team); setMine(pin ?? ""); setOpen(true); }}>Edit cards</Btn>
+      <button
+        type="button"
+        className={`topbar-icon-btn ${s.editBtn}`}
+        aria-label="Edit cards"
+        title="Edit cards"
+        aria-expanded={open}
+        onClick={() => { setOrder(team); setMine(pin ?? ""); setOpen(true); }}
+      >
+        <Ic.sliders width={18} height={18} />
+      </button>
       {open && (
         <Dialog labelledBy="edit-cards-title" onClose={() => setOpen(false)} className="sheet" style={{ padding: 20, width: "min(520px, 100%)" }}>
           <h3 id="edit-cards-title" className={s.dlgTitle}>Edit Home</h3>

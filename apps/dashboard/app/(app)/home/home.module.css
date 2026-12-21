@@ -38,3 +38,8 @@
   .grid { grid-template-columns: minmax(0, 1fr); }
   .right { white-space: normal; text-align: right; }
 }
+
+/* The edit button is an icon beside the title, on one line at every width. */
+.page :global(.content-head .top-row) { flex-wrap: nowrap; align-items: center; }
+.page :global(.content-head .top-row > .grow) { flex: 1 1 auto; }
+.editBtn { width: 36px; height: 36px; border: var(--border); border-radius: 999px; }

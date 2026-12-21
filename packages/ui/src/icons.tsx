@@ -45,6 +45,13 @@ export const Ic = {
       <path d="M13 8c0 .5-.1 1-.2 1.5l1.4 1.1-1.5 2.6-1.6-.7c-.7.6-1.6 1.1-2.5 1.3L8.3 15h-3l-.3-1.7c-.9-.2-1.8-.7-2.5-1.3l-1.6.7L0 10l1.4-1.1A6 6 0 0 1 1.2 8c0-.5.1-1 .2-1.5L0 5.4 1.5 2.8l1.6.7c.7-.6 1.6-1.1 2.5-1.3L6 0h3l.3 1.7c.9.2 1.8.7 2.5 1.3l1.6-.7L15 5.4l-1.4 1.1c.1.5.2 1 .2 1.5z" transform="scale(0.85) translate(1.3, 1.3)" />
     </svg>
   ),
+  sliders: (p: IconProps) => (
+    <svg {...p} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M2 4h7M12 4h2M2 12h2M7 12h7" />
+      <circle cx="10.5" cy="4" r="1.5" />
+      <circle cx="5.5" cy="12" r="1.5" />
+    </svg>
+  ),
   user: (p: IconProps) => (
     <svg {...p} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">
       <circle cx="8" cy="5.5" r="2.5" />
