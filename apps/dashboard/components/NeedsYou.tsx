@@ -17,8 +17,10 @@ type Ctx = {
   items: NeedsItem[];
   count: (section?: NeedsSection) => number;
   later: (key: string) => void;
+  // Takes an answered item off the list now; the next refresh confirms it.
+  drop: (key: string) => void;
 };
-const NeedsCtx = createContext<Ctx>({ items: [], count: () => 0, later: () => {} });
+const NeedsCtx = createContext<Ctx>({ items: [], count: () => 0, later: () => {}, drop: () => {} });
 
 function readLater(): Record<string, number> {
   try {
@@ -71,14 +73,17 @@ export function NeedsYouProvider({ initial, children }: { initial: NeedsItem[]; 
     setLater(next);
   }, []);
 
+  const drop = useCallback((key: string) => setAll((a) => a.filter((i) => i.key !== key)), []);
+
   const value = useMemo<Ctx>(() => {
     const items = all.filter((i) => !later[i.key]);
     return {
       items,
       count: (section) => (section ? items.filter((i) => i.section === section).length : items.length),
       later: putOff,
+      drop,
     };
-  }, [all, later, putOff]);
+  }, [all, later, putOff, drop]);
 
   return <NeedsCtx.Provider value={value}>{children}</NeedsCtx.Provider>;
 }
@@ -96,8 +101,43 @@ export function NeedsCount({ section, strong = false }: { section?: NeedsSection
   );
 }
 
+// A reviewer proposal: the title opens the request to look first; Yes does
+// the one change it names, No means it never comes back.
+function ProposalRow({ item, compact }: { item: NeedsItem; compact?: boolean }) {
+  const { drop } = useNeedsYou();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function answer(decision: "yes" | "no") {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/v1/agent/proposals/${item.proposal!.id}`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ decision }),
+      });
+      if (!res.ok) throw new Error(String(res.status));
+      drop(item.key);
+    } catch {
+      setError("That didn’t go through. Try again.");
+      setBusy(false);
+    }
+  }
+  return (
+    <div className={compact ? "needs-row proposal compact" : "needs-row proposal"}>
+      <Link href={item.href} className="needs-text">
+        <span className="needs-title">{item.title}</span>
+        <span className="needs-sub">{error ?? item.sub}</span>
+      </Link>
+      <div className="needs-acts">
+        <button type="button" className="btn ghost sm keep" disabled={busy} onClick={() => answer("no")}>No</button>
+        <button type="button" className="btn primary sm" disabled={busy} onClick={() => answer("yes")}>Yes</button>
+      </div>
+    </div>
+  );
+}
+
 function Row({ item, compact }: { item: NeedsItem; compact?: boolean }) {
   const { later } = useNeedsYou();
+  if (item.proposal) return <ProposalRow item={item} compact={compact} />;
   return (
     <div className={compact ? "needs-row compact" : "needs-row"}>
       <div className="needs-text">

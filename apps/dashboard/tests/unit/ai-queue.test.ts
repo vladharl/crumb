@@ -85,6 +85,43 @@ describe("aistack queue, retry and failover", () => {
     expect(order).toEqual(["1", "2", "3", "4"]);
   });
 
+  it("serves live requests before background ones, whatever came first", async () => {
+    const order: string[] = [];
+    stub(async (_url, body) => {
+      await new Promise((r) => setTimeout(r, 5));
+      const p = (body.messages as Array<{ content: string }>)[0].content;
+      order.push(p);
+      return chat(p);
+    });
+    const { aistackChat, aiQueueStats } = await import("@/lib/ai/aistack");
+    const { runAiScoped } = await import("@/lib/ai/scope");
+    const bg = (p: string) => runAiScoped({ noFallback: false, background: true }, () => aistackChat(p, opts));
+    const first = aistackChat("live-1", opts); // takes the slot
+    const b1 = bg("bg-1");
+    const b2 = bg("bg-2");
+    const l2 = aistackChat("live-2", opts);
+    expect(aiQueueStats()).toEqual({ active: 1, waiting: 1, background: 2 });
+    await Promise.all([first, b1, b2, l2]);
+    expect(order).toEqual(["live-1", "live-2", "bg-1", "bg-2"]);
+  });
+
+  it("holds a background request while live work waits, even with a free slot", async () => {
+    process.env.AISTACK_CONCURRENCY = "2";
+    const order: string[] = [];
+    stub(async (_url, body) => {
+      await new Promise((r) => setTimeout(r, 5));
+      const p = (body.messages as Array<{ content: string }>)[0].content;
+      order.push(p);
+      return chat(p);
+    });
+    const { aistackChat } = await import("@/lib/ai/aistack");
+    const { runAiScoped } = await import("@/lib/ai/scope");
+    const all = [aistackChat("a", opts), aistackChat("b", opts), aistackChat("c", opts),
+      runAiScoped({ noFallback: false, background: true }, () => aistackChat("bg", opts))];
+    await Promise.all(all);
+    expect(order.at(-1)).toBe("bg");
+  });
+
   it("sends reasoning_effort when set and strips an inline <think> block", async () => {
     process.env.AISTACK_REASONING_EFFORT = "none";
     stub(() => chat("<think>hmm</think>\nanswer"));

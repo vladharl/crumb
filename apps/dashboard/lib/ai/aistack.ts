@@ -101,7 +101,13 @@ export function chatEndpoints(): AiEndpoint[] {
 // ponytail: in-process queue, so requests waiting at a restart are lost (each
 // caller already treats null as "no suggestion", and embeddings are refilled by
 // the digest backfill). Move to a DB-backed job table if lost triage matters.
+// Two lines: live work (a customer chatting, a teammate clicking) and
+// background work (the reviewer's heartbeat, lib/agent). A freed slot always
+// goes to live work first, and background work starts only when no live
+// request waits, so the heartbeat never slows a chat by more than the one
+// call already running.
 const waiters: Array<() => void> = [];
+const bgWaiters: Array<() => void> = [];
 let active = 0;
 
 function concurrency(): number {
@@ -109,23 +115,24 @@ function concurrency(): number {
   return Number.isFinite(n) && n >= 1 ? Math.floor(n) : 1;
 }
 
-async function acquire(): Promise<void> {
-  if (active < concurrency()) {
+async function acquire(background = false): Promise<void> {
+  if (active < concurrency() && (!background || waiters.length === 0)) {
     active++;
     return;
   }
-  await new Promise<void>((resolve) => waiters.push(resolve));
+  await new Promise<void>((resolve) => (background ? bgWaiters : waiters).push(resolve));
 }
 
 function release(): void {
-  const next = waiters.shift();
+  const next = waiters.shift() ?? bgWaiters.shift();
   if (next) next(); // hand the slot straight on; `active` stays the same
   else active--;
 }
 
-// Test hook: queue depth and running requests.
-export function aiQueueStats(): { active: number; waiting: number } {
-  return { active, waiting: waiters.length };
+// Queue depth and running requests. `waiting` counts live work only; the
+// reviewer stops its run when live work waits.
+export function aiQueueStats(): { active: number; waiting: number; background: number } {
+  return { active, waiting: waiters.length, background: bgWaiters.length };
 }
 
 // ---- Retry -----------------------------------------------------------------
@@ -160,7 +167,7 @@ export async function aiPost<T>(
 ): Promise<{ data: T; endpoint: AiEndpoint } | null> {
   if (endpoints.length === 0) return null;
   let live = endpoints.slice();
-  await acquire();
+  await acquire(!!aiScope()?.background);
   // The deadline starts at the front of the line: waiting in the queue never
   // expires a request, only failing to get an answer once it is its turn.
   const until = Date.now() + deadlineMs();

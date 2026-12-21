@@ -6,6 +6,7 @@ import { db, productAreas, queues, routingRules, workspaceUsers, workspaces, typ
 import { getActiveSession } from "@/lib/server";
 import { isDemo } from "@/lib/demo";
 import { ITEM_TYPES, KEYWORD_LIMIT, RULE_LIMIT } from "@/lib/routing";
+import { writeAgent } from "@/lib/agent/config";
 
 export type Result = { ok: true } | { ok: false; error: string };
 
@@ -31,6 +32,14 @@ async function memberOk(workspaceId: string, id: string | null): Promise<boolean
 export async function setDecisionLog(on: boolean): Promise<Result> {
   let ws; try { ws = await admin(); } catch { return { ok: false, error: "Only admins can change this." }; }
   await db.update(workspaces).set({ workflow: on ? { requireDecision: true } : null }).where(eq(workspaces.id, ws.id));
+  done();
+  return { ok: true };
+}
+
+/** The background reviewer: on or off, and which checks run. Admins. */
+export async function setAgent(input: { on: boolean; checks: string[] }): Promise<Result> {
+  let ws; try { ws = await admin(); } catch { return { ok: false, error: "Only admins can change this." }; }
+  await db.update(workspaces).set({ agent: writeAgent({ on: !!input.on, checks: (input.checks ?? []).map(String) }) }).where(eq(workspaces.id, ws.id));
   done();
   return { ok: true };
 }
