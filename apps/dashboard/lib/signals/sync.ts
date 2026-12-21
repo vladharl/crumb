@@ -6,6 +6,7 @@ import { log } from "@/lib/log";
 import { FeedbackSyncError, type SyncFailure } from "@/lib/integrations/feedback/types";
 import { appstore, testflight } from "./apple";
 import { googleplay } from "./google-play";
+import { discourse, reddit, x } from "./social";
 import type { SignalAdapter } from "./types";
 import { upsertSignals } from "./store";
 
@@ -14,7 +15,7 @@ import { upsertSignals } from "./store";
 // wait for an admin; transient ones retry with backoff (15 min doubling, 6 h
 // cap), the same rules as the feedback connectors.
 
-const ADAPTERS: Partial<Record<string, SignalAdapter>> = { appstore, testflight, googleplay };
+const ADAPTERS: Partial<Record<string, SignalAdapter>> = { appstore, testflight, googleplay, reddit, x, discourse };
 
 export function registerAdapter(a: SignalAdapter) { ADAPTERS[a.kind] = a; }
 export function adapterFor(kind: string): SignalAdapter | undefined { return ADAPTERS[kind]; }

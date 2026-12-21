@@ -27,6 +27,9 @@ const SOURCES = [
   { value: "discord", label: "Discord" },
   { value: "appstore", label: "App Store and TestFlight (Signals)" },
   { value: "googleplay", label: "Google Play (Signals)" },
+  { value: "reddit", label: "Reddit (Signals)" },
+  { value: "x", label: "X (Signals)" },
+  { value: "discourse", label: "Discourse (Signals)" },
 ];
 const sourceLabel = (k: string) => (k === "*" ? "All sources" : SOURCES.find(s => s.value === k)?.label ?? k);
 
