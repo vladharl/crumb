@@ -173,7 +173,7 @@ export function NeedsStrip({ section }: { section: NeedsSection }) {
 export function NeedsList({ limit }: { limit?: number } = {}) {
   const { items } = useNeedsYou();
   if (items.length === 0) {
-    return <div className="needs-empty">Nothing needs you right now.</div>;
+    return <div className="needs-empty card-empty">Nothing needs you right now.</div>;
   }
   const shown = limit ? items.slice(0, limit) : items;
   return (

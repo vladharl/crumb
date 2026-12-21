@@ -1,7 +1,7 @@
 /* Home: the question cards. Phone rules at the end. */
 
 .page { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: stretch; }
 .grid > div { min-width: 0; }
 .wide { grid-column: 1 / -1; }
 
@@ -83,3 +83,12 @@
   border: 1px dashed var(--hair-strong); background: transparent; color: var(--text); font-size: var(--fs-sm); cursor: pointer;
 }
 @media (hover: hover) { .addChip:hover { background: var(--hover); border-style: solid; } }
+
+/* Two cards side by side are the same height: the shorter one stretches to
+   its neighbour, and an empty card centres its note in the space. The
+   .reveal wrapper is display: contents, so the card is the cell's child. */
+.grid > .cell { display: flex; flex-direction: column; }
+.grid > .cell > :global(.card),
+.grid > .cell > :global(.reveal) > :global(.card) { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
+.grid > .cell :global(.card) > :not(:global(.card-head)):has(:global(.card-empty)) { flex: 1 1 auto; display: flex; flex-direction: column; }
+.grid > .cell :global(.card-empty) { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }

@@ -101,10 +101,16 @@ test("a hold below the top bar doesn't pick the card up", async ({ page }) => {
   await page.goto("/home");
   const ids = () => page.locator("[data-card]").evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.card));
   await expect.poll(ids).toEqual(["needs", "build", "untold", "release", "risk"]);
-  await expect(page.locator('[data-card="risk"] .card-head')).toBeVisible();
-  await expect(page.locator('[data-card="needs"] .card-head')).toBeVisible();
-  const body = (await page.locator('[data-card="risk"]').boundingBox())!;
-  const first = (await page.locator('[data-card="needs"]').boundingBox())!;
+  // The real cards, not their loading skeletons.
+  await expect(page.locator('[data-card="risk"]').getByRole("link", { name: "Which customers are at risk?" })).toBeVisible();
+  await expect(page.locator('[data-card="needs"]').getByRole("link", { name: "Waiting on you" })).toBeVisible();
+  const box = async (id: string) => {
+    let b = null;
+    await expect.poll(async () => (b = await page.locator(`[data-card="${id}"]`).boundingBox()) !== null).toBe(true);
+    return b!;
+  };
+  const body: { x: number; y: number; width: number; height: number } = await box("risk");
+  const first: { x: number; y: number; width: number; height: number } = await box("needs");
   await page.mouse.move(body.x + body.width - 24, body.y + body.height - 12);
   await page.mouse.down();
   await page.waitForTimeout(450);

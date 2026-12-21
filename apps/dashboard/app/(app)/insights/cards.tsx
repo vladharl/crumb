@@ -85,7 +85,7 @@ function Delta({ d }: { d: { text: string; tone: Tone } | null }) {
 }
 
 function Empty({ children, action }: { children: ReactNode; action?: ReactNode }) {
-  return <div className={s.empty}><p>{children}</p>{action}</div>;
+  return <div className={`${s.empty} card-empty`}><p>{children}</p>{action}</div>;
 }
 
 function Bar({ pct, color = "var(--brown-30)" }: { pct: number; color?: string }) {
