@@ -698,6 +698,8 @@ The same operations as the [MCP tools](#tools), as plain HTTP under `/api/v2`. A
 | GET | `/accounts` | `list_accounts` | read |
 | GET | `/salesforce/requests?sf_account_id=` or `?sf_opportunity_id=` | `salesforce_record_requests` | read |
 | POST | `/salesforce/feedback` | `salesforce_log_feedback` | write |
+| GET | `/zendesk/requests` | `zendesk_ticket_requests` | read |
+| POST | `/zendesk/feedback` | `zendesk_log_feedback` | write |
 
 GET arguments go in the query string (`q` is the search text). POST and PATCH take a JSON object with the tool's arguments, without `short_id`. Errors are `{"error": "<code>"}` with 400, 401, 403 (`forbidden`, also when the key lacks the scope), 404, 405 or 429. A missing argument is `{"error": "bad_request", "message": "status is required"}`. Each key gets 120 calls in a burst, then 2 a second.
 
@@ -1188,7 +1190,7 @@ It fires once when an initiative moves into Shipped, not on later saves. `reques
 { "type": "capture.created", "capture": { "id": "9a3e5c71-2b84-4d6f-8e10-6c4b2a9d7f58", "source": "email", "subject": "Exports keep failing", "status": "pending" } }
 ```
 
-`source` says where it came from: `email`, `slack`, `extension`, or a connector (`gong`, `zendesk`, `intercom`, `freshdesk`, `freshchat`). It fires only for captures waiting for review, so `status` is always `pending`; ones Autopilot lands already accepted or dismissed don't send it.
+`source` says where it came from: `email`, `slack`, `extension`, or a connector (`gong`, `zendesk`, `intercom`, `freshdesk`, `freshchat`, `pendo`, `qualtrics`). It fires only for captures waiting for review, so `status` is always `pending`; ones Autopilot lands already accepted or dismissed don't send it.
 
 #### `audit.event`
 

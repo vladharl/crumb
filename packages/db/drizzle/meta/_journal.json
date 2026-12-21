@@ -547,6 +547,20 @@
       "when": 1797817692519,
       "tag": "0077_custom_domain",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1797820828286,
+      "tag": "0078_customer_success",
+      "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1797828618458,
+      "tag": "0079_item_records",
+      "breakpoints": true
     }
   ]
 }

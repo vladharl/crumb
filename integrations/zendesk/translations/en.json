@@ -1,0 +1,12 @@
+{
+  "app": {
+    "name": "Crumb",
+    "short_description": "See what this customer asked for, and log the ticket as a product request.",
+    "long_description": "Shows the Crumb requests from this ticket's customer, with status and how many accounts ask. Log the ticket as a new request, or add it to one that exists. The customer is never emailed by Crumb.",
+    "installation_instructions": "In Crumb, open Settings > API keys and create a key with write access. Paste it below. Self-hosted Crumb: put your Crumb address in Crumb URL and add its host to domainWhitelist in manifest.json before you upload the app.",
+    "parameters": {
+      "crumbUrl": { "label": "Crumb URL", "helpText": "Where your Crumb runs." },
+      "apiKey": { "label": "Crumb API key", "helpText": "Settings > API keys in Crumb. Stored encrypted by Zendesk; agents never see it." }
+    }
+  }
+}

@@ -1,6 +1,6 @@
 import { loadPhiPanel } from "@/lib/privacy/phi-panel";
 import { notFound } from "next/navigation";
-import { db, items, accounts, accountUsers, workspaceUsers, replies, statusEvents, attachments, initiatives, initiativeSuggestions, dedupeSuggestions, replaySummaries, customerNotifications, productAreas, queues, type ItemContext, type TrackerConfig } from "@crumb/db";
+import { db, items, itemRecords, accounts, accountUsers, workspaceUsers, replies, statusEvents, attachments, initiatives, initiativeSuggestions, dedupeSuggestions, replaySummaries, customerNotifications, productAreas, queues, type ItemContext, type TrackerConfig } from "@crumb/db";
 import { and, asc, desc, eq, inArray, isNotNull, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { getActiveSession } from "@/lib/server";
@@ -225,6 +225,7 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
     areaNodes,
     itemFields,
     portalVotes,
+    linkedRecords,
   ] = await Promise.all([
     listTickets(head.id),
     head.mergedIntoId
@@ -319,6 +320,9 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
       .orderBy(asc(productAreas.position)),
     listFields(workspaceId, "item"),
     head.portalState ? voteSummary(head.id) : Promise.resolve(null),
+    // Records in other systems tied to this request (a Salesforce Case, its RMAs).
+    db.select({ object: itemRecords.object, label: itemRecords.label, url: itemRecords.url, recordId: itemRecords.recordId })
+      .from(itemRecords).where(eq(itemRecords.itemId, head.id)).orderBy(sql`${itemRecords.object} <> 'Case'`, itemRecords.createdAt),
   ]);
 
   const { combinedArrCents, accountCount, followerCount } = mergeGroup;
@@ -574,6 +578,7 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
       dedupAvailable: embeddingsConfigured() && hasFeature(workspace, "ai"),
     },
     pipeline: pipeline ? { ...pipeline, nowMs: Date.now() } : null,
+    linkedRecords,
     score,
     portal: head.portalState && portalVotes
       ? {

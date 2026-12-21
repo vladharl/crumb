@@ -7,6 +7,7 @@ import { AccountHeroTile } from "./AccountHeroTile";
 import { AccountFeedbackTile } from "./AccountFeedbackTile";
 import { AccountSidebarTile } from "./AccountSidebarTile";
 import { AccountUsageTile } from "./AccountUsageTile";
+import { AccountSuccessTile } from "./AccountSuccessTile";
 import { AccountSessionsTile } from "./AccountSessionsTile";
 import { AccountRecapTile } from "./AccountRecapTile";
 import { AccountFieldsTile } from "./AccountFieldsTile";
@@ -52,6 +53,9 @@ export default function AccountDetailPage({ params }: { params: { id: string } }
         <div className="col gap-4">
           <Suspense fallback={<AccountSidebarSkeleton />}>
             <Reveal><AccountSidebarTile accountId={params.id} /></Reveal>
+          </Suspense>
+          <Suspense fallback={null}>
+            <Reveal><AccountSuccessTile accountId={params.id} /></Reveal>
           </Suspense>
           <Suspense fallback={null}>
             <Reveal><AccountFieldsTile accountId={params.id} /></Reveal>
