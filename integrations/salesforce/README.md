@@ -14,8 +14,9 @@ contacts, opportunities and renewal dates every hour.
 
 | Part | What it does |
 | --- | --- |
-| `lwc/crumbRequests` | The component: the record's requests, newest first. On an Opportunity, the requests linked to that deal come first. "Log request" opens a short form. |
-| `classes/CrumbController` | Calls Crumb's REST API v2 (`GET /api/v2/salesforce/requests`, `POST /api/v2/salesforce/feedback`) through the `Crumb` named credential. |
+| `lwc/crumbRequests` | The component: the record's requests, newest first. On an Opportunity, the requests linked to that deal come first. On a Case, the ones logged from or added to that Case come first. "Log request" opens a short form: a new request, or "Add to a request" with a search. |
+| `lwc/crumbCaseAction`, `quickActions/Case.Crumb_Request` | The "Crumb request" quick action for Cases, for the Service Console. It opens the same form. |
+| `classes/CrumbController` | Calls Crumb's REST API v2 (`GET /api/v2/salesforce/requests`, `POST /api/v2/salesforce/feedback`, `GET /api/v2/items/search`) through the `Crumb` named credential. From a Case it also sends the Case number and the Case's return orders (`ReturnOrder`, when the org has it), and Crumb shows them on the request with links back. |
 | `objects/Crumb_Request__c` | One record per request, upserted by `Crumb_Id__c`. Crumb writes it, so the Crumb integration user needs create and edit on it. |
 | `externalCredentials/Crumb`, `namedCredentials/Crumb` | Hold the Crumb API key and Crumb's address. The key is never in the package. |
 | `permissionsets/Crumb_User` | Gives reps the component, read access to Crumb Requests and use of the key. |
@@ -30,6 +31,7 @@ Needs the Salesforce CLI (`sf`).
 4. On a self-hosted Crumb, edit the `Crumb` named credential's URL to your Crumb address.
 5. Assign the `Crumb User` permission set to your reps.
 6. Open an Account, Opportunity or Case page, then Edit Page, and drag "Crumb requests" onto it.
+7. For the Service Console, add the "Crumb request" action to the Case page layout (Mobile & Lightning Actions).
 
 ## Managed package
 
@@ -54,3 +56,7 @@ CrumbController coverage 92%. It installed in a scratch org without a
 namespace, with the Crumb sign-in app, the component, the object, the
 permission set and the named credential. It is not promoted. The AppExchange
 listing needs the security review.
+
+Not in a package version yet: the Case quick action, "Add to a request", and
+the Case and return order links (branch `claude/service-cloud-cases`). They
+need a new beta version, and a promoted version before customers get them.

@@ -673,6 +673,26 @@ export const itemOpportunities = pgTable("item_opportunities", {
   byOpp: index("item_opportunities_opp_idx").on(t.opportunityId),
 }));
 
+// Records in another system a request is tied to: a Salesforce Case it was
+// logged from, the return orders (RMAs) on that Case. Shown on the thread
+// with a link back. object is the source's API name (Case, ReturnOrder).
+export const itemRecords = pgTable("item_records", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  itemId: uuid("item_id").notNull().references(() => items.id, { onDelete: "cascade" }),
+  provider: varchar("provider", { length: 16 }).notNull(), // salesforce
+  object: varchar("object", { length: 80 }).notNull(),
+  recordId: varchar("record_id", { length: 32 }).notNull(),
+  label: text("label"),
+  url: text("url"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  uniq: unique("item_records_uniq").on(t.itemId, t.provider, t.recordId),
+  byRecord: index("item_records_record_idx").on(t.workspaceId, t.provider, t.recordId),
+}));
+
+export type ItemRecord = typeof itemRecords.$inferSelect;
+
 // What Crumb last wrote to the CRM for an item, so an unchanged request is
 // never written again (write-back of request links and status).
 export const crmWritebacks = pgTable("crm_writebacks", {
