@@ -85,7 +85,7 @@ export function PublicShell({ ws, locale, page, title, lede, width, children, ac
         <footer className="row gap-3 text-xs muted" style={{ justifyContent: "center", alignItems: "center", flexWrap: "wrap", paddingTop: 24 }}>
           <LanguagePick locale={locale} label={t.language} />
           {showPoweredBy(ws) && (
-            <a href={poweredByUrl(ws.slug, page === "ideas" ? "roadmap" : page)} style={{ color: "inherit" }}>{t.poweredBy}</a>
+            <a rel="nofollow" href={poweredByUrl(ws.slug, page === "ideas" ? "roadmap" : page)} style={{ color: "inherit" }}>{t.poweredBy}</a>
           )}
         </footer>
       </div>
