@@ -44,6 +44,8 @@ export default async function ApiKeysPage() {
     db.select().from(oauthClients).where(and(eq(oauthClients.workspaceId, workspace.id), isNull(oauthClients.revokedAt))).orderBy(desc(oauthClients.createdAt)),
     listGrants(workspace.id),
   ]);
+  // AI apps that registered themselves show once someone here connects one.
+  const shared = [...new Map(grants.filter(g => g.shared).map(g => [g.clientId, g.app])).entries()];
   const origin = originFromHeaders(headers());
   const mcpUrl = `${origin ?? "https://your-crumb-host"}/api/mcp`;
   const apiBase = `${origin ?? "https://your-crumb-host"}/api/v2`;
@@ -64,7 +66,10 @@ export default async function ApiKeysPage() {
         <CardHead title="OAuth apps" />
         <div className="card-body col gap-4">
           <OAuthAppsPanel
-            apps={apps.map(a => ({ id: a.id, name: a.name, clientId: a.clientId, redirectUris: a.redirectUris }))}
+            apps={[
+              ...apps.map(a => ({ id: a.id, name: a.name, clientId: a.clientId, redirectUris: a.redirectUris, shared: false })),
+              ...shared.map(([id, name]) => ({ id, name, clientId: "", redirectUris: [], shared: true })),
+            ]}
             grants={grants.map(g => ({ clientId: g.clientId, app: g.app, userId: g.userId, user: g.user, scopes: g.scopes }))}
             isAdmin={user.role === "admin"}
             meId={user.id}
@@ -89,6 +94,9 @@ export default async function ApiKeysPage() {
         <CardHead title="Connect over MCP" />
         <div className="card-body col gap-3">
           <div className="code">{mcpUrl}</div>
+          <p className="text-xs muted" style={{ margin: 0, lineHeight: 1.55 }}>
+            In Claude or ChatGPT, add this address and sign in. Other clients use an API key.
+          </p>
           <p className="text-xs muted" style={{ margin: 0, lineHeight: 1.55 }}>
             HTTP clients
           </p>

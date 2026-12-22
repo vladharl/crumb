@@ -2,8 +2,9 @@
 
 import { redirect } from "next/navigation";
 import { requireSession } from "@/lib/auth";
+import { isDemo } from "@/lib/demo";
 import { findClient, issueCode } from "@/lib/oauth";
-import { parseScopeParam, redirectAllowed, redirectWith } from "@/lib/oauth-core";
+import { parseScopeParam, redirectAllowed, redirectWith, sharedScopes } from "@/lib/oauth-core";
 
 export type Consent = { clientId: string; redirectUri: string; scope: string; state: string | null; codeChallenge: string | null };
 
@@ -11,8 +12,9 @@ export type Consent = { clientId: string; redirectUri: string; scope: string; st
 export async function answerConsent(c: Consent, allow: boolean): Promise<void> {
   const { workspace, user } = await requireSession();
   const client = await findClient(c.clientId);
-  if (!client || client.workspaceId !== workspace.id || !redirectAllowed(client.redirectUris, c.redirectUri)) throw new Error("invalid_client");
+  if (!client || (client.workspaceId && client.workspaceId !== workspace.id) || (!client.workspaceId && !c.codeChallenge) || isDemo(workspace) || !redirectAllowed(client.redirectUris, c.redirectUri)) throw new Error("invalid_client");
   if (!allow) redirect(redirectWith(c.redirectUri, { error: "access_denied", state: c.state }));
-  const code = await issueCode(client, user, parseScopeParam(c.scope), c.redirectUri, c.codeChallenge);
+  const asked = parseScopeParam(c.scope);
+  const code = await issueCode(client, user, client.workspaceId ? asked : sharedScopes(asked), c.redirectUri, c.codeChallenge);
   redirect(redirectWith(c.redirectUri, { code, state: c.state }));
 }
