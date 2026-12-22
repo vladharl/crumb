@@ -13,8 +13,8 @@
       "headers": [
         {
           "name": "Authorization",
-          "description": "Bearer followed by a Crumb API key (Settings > API keys)",
-          "isRequired": true,
+          "description": "Optional. Sign in instead, or send Bearer followed by a Crumb API key (Settings > API keys)",
+          "isRequired": false,
           "isSecret": true
         }
       ]

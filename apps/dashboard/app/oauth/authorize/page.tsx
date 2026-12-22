@@ -43,12 +43,13 @@ export default async function AuthorizePage({ searchParams: sp }: { searchParams
   if (!client.workspaceId && !sp.code_challenge) redirect(back({ error: "invalid_request", error_description: "code_challenge is required" }));
 
   const session = await getSession();
-  if (!session) {
+  // Someone who opened the demo first signs in to their own workspace here.
+  if (!session || isDemo(session.workspace)) {
     const here = "/oauth/authorize?" + new URLSearchParams(Object.entries(sp).filter((e): e is [string, string] => typeof e[1] === "string")).toString();
     redirect(`/login?next=${encodeURIComponent(here)}`);
   }
   const { workspace, user } = session;
-  if ((client.workspaceId && workspace.id !== client.workspaceId) || isDemo(workspace)) {
+  if (client.workspaceId && workspace.id !== client.workspaceId) {
     return <Shell><h1 className="display" style={{ fontSize: 20, margin: 0 }}>Wrong workspace</h1><p className="text-sm muted" style={{ margin: 0 }}>“{client.name}” is registered in another Crumb workspace. Sign in to that workspace to connect it.</p></Shell>;
   }
   const asked = parseScopeParam(sp.scope);
