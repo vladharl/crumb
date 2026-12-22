@@ -6,7 +6,7 @@
 //
 //   AISTACK_BASE_URL=http://127.0.0.1:11434/v1 AISTACK_API_KEY=x AISTACK_MODEL=qwen3.5:9b AISTACK_REASONING_EFFORT=none \
 //     node --experimental-strip-types --no-warnings --import ./apps/dashboard/scripts/ts-resolve.mjs \
-//     apps/dashboard/scripts/fix-eval.mts --repo ../powdercut [--cases crumb] [--only id,id] [--md out.md] [--verify] [--judge]
+//     apps/dashboard/scripts/fix-eval.mts --repo ../powdercut [--cases crumb|shop] [--only id,id] [--md out.md] [--verify] [--judge]
 //
 // The number that matters most is "wrong": changes proposed that don't fix
 // the problem. A bug sent to people costs time; a wrong change costs trust.
@@ -23,11 +23,13 @@ import { tellsApart, writeFix } from "@/lib/fix/write";
 import { CASES as POWDERCUT, type FixCase } from "./fix-eval-cases.mts";
 import { JUDGE } from "./fix-eval-judge.mts";
 import { CASES as CRUMB } from "./fix-eval-cases-crumb.mts";
+import { CASES as SHOP } from "./fix-eval-cases-shop.mts";
 
 const arg = (n: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : undefined; };
 const dir = arg("--repo");
 if (!dir) { console.error("Pass --repo <checkout>."); process.exit(2); }
-const CASES: FixCase[] = arg("--cases") === "crumb" ? CRUMB.map((c) => ({ ...c, fresh: true as const })) : POWDERCUT;
+const set = arg("--cases");
+const CASES: FixCase[] = set === "crumb" || set === "shop" ? (set === "crumb" ? CRUMB : SHOP).map((c) => ({ ...c, fresh: true as const })) : POWDERCUT;
 const only = arg("--only")?.split(",");
 const verify = process.argv.includes("--verify"); // only check that every planted line is in the repository
 
