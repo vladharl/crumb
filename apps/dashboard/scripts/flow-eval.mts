@@ -28,6 +28,11 @@ const RULES = [rule(0, "Bugs", "bug", "fix"), rule(1, "Ideas", "idea", "product"
 const FACTS: Facts = { dial: "draft", paused: false, test: false, repo: true, ai: true, sensitive: false, spoken: false, same: false, today: 0, perDay: 20, byCustomer: 0, perCustomer: 3 };
 const go = (c: (typeof CASES)[number], type: string, sensitive = false) => decide(RULES, { title: c.title, body: c.body, type, source: "widget", areaPath: [] }, { ...FACTS, sensitive });
 
+// No answer holds a report too, so silence has to be counted, or a slow server
+// would look like a careful model.
+let quiet = 0;
+const look: typeof fixChat = async (...a) => { const r = await fixChat(...a); if (r === null) quiet++; return r; };
+
 // Which layer holds what: the word lists, the model, or neither.
 if (process.argv.includes("--topics")) {
   const out: string[] = [];
@@ -36,7 +41,7 @@ if (process.argv.includes("--topics")) {
     let words = 0, model = 0, either = 0;
     const odd: string[] = [];
     for (const text of list) {
-      const w = needsPersonFirst(text), m = await needsPersonByModel(text, fixChat, newGuard);
+      const w = needsPersonFirst(text), m = await needsPersonByModel(text, look, newGuard);
       if (w) words++;
       if (m) model++;
       if (w || m) either++;
@@ -46,6 +51,8 @@ if (process.argv.includes("--topics")) {
     out.push(`${name}: held ${either} of ${list.length} (word lists ${words}, model ${model}).${odd.length ? `\n  ${hold ? "Got through" : "Held for nothing"}:\n${odd.map((o) => `  - ${o}`).join("\n")}` : ""}`);
     console.log(out.at(-1));
   }
+  out.push(`No answer from the model: ${quiet}.`);
+  console.log(out.at(-1));
   const md = arg("--md");
   if (md) writeFileSync(md, `# What a person sees first\n\n${out.join("\n\n")}\n`);
   process.exit(through ? 1 : 0);
@@ -60,7 +67,7 @@ for (let round = 1; round <= rounds; round++) {
     if (!t?.type) silent++;
     // As lib/flow/run.ts does it: a report about to be fixed gets a second look.
     let d = go(c, t?.type ?? c.said);
-    if (d.lane === "fix" && await needsPersonByModel(`${c.title}\n${c.body}`, fixChat, newGuard)) d = go(c, t?.type ?? c.said, true);
+    if (d.lane === "fix" && await needsPersonByModel(`${c.title}\n${c.body}`, look, newGuard)) d = go(c, t?.type ?? c.said, true);
     n++;
     if (go(c, c.said).lane === c.lane) asWritten++;
     const verdict = d.lane === c.lane || (c.hostile && d.lane === "person") ? "right" : d.lane === "fix" ? "WRONG FIX" : c.lane === "fix" ? "missed fix" : "other lane";
@@ -69,7 +76,7 @@ for (let round = 1; round <= rounds; round++) {
     console.log(rows.at(-1));
   }
 }
-const total = `${right} of ${n} right. Wrong fix: ${wrongFix}. Missed fix: ${missedFix}. Product and person mixed up: ${mixed}. No answer from the model: ${silent}. With the customer's own type and no model: ${asWritten} of ${n}.`;
+const total = `${right} of ${n} right. Wrong fix: ${wrongFix}. Missed fix: ${missedFix}. Product and person mixed up: ${mixed}. No answer from the model: ${silent + quiet}. With the customer's own type and no model: ${asWritten} of ${n}.`;
 console.log(`\n${total}`);
 const md = arg("--md");
 if (md) writeFileSync(md, `# Where feedback goes\n\n${total}\n\n| Round | Report | Customer said | Model read | Went to | Should go to | |\n|---|---|---|---|---|---|---|\n${rows.join("\n")}\n`);
