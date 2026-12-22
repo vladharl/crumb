@@ -79,7 +79,7 @@ export async function getManifest(
     browserName: session.browserName,
     browserVersion: session.browserVersion,
     osName: session.osName,
-    osVersion: knownOsVersion(session.osName, session.osVersion),
+    osVersion: knownOsVersion(session.osName, session.osVersion, session.userAgent),
     callerIp: session.callerIp,
     geoCountry: session.geoCountry,
     geoCity: session.geoCity,

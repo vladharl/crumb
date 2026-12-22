@@ -100,7 +100,7 @@ export async function recordChunk(input: ChunkInput): Promise<ChunkResult> {
     // don't touch these. A submit that got here first already made the row,
     // linked to its item (linkReplaySession): fill it in, keep the link.
     const ua = parseUserAgent(input.userAgent);
-    const os = input.os?.match(/^(macOS|Windows) ([0-9.]{1,32})$/);
+    const os = input.os?.match(/^(macOS|Windows|Android) ([0-9.]{1,32})$/);
     const firstChunk = {
       startedAt: input.startedAt,
       pageUrl: input.pageUrl ?? null,
