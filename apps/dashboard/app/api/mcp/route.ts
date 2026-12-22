@@ -28,7 +28,7 @@ export const runtime = "nodejs";
 // (2025-03-26's JSON-RPC batching is refused; 2025-06-18 dropped it).
 const PROTOCOL_VERSION = "2025-06-18";
 const SUPPORTED_PROTOCOL_VERSIONS: readonly string[] = [PROTOCOL_VERSION, "2025-03-26", "2024-11-05"];
-const SERVER_INFO = { name: "crumb", version: "1.0.0" };
+const SERVER_INFO = { name: "crumb", title: "Crumb", version: "1.0.0" };
 
 // JSON-RPC 2.0 error codes.
 const PARSE_ERROR = -32700;
