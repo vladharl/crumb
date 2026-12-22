@@ -28,6 +28,8 @@ import { ConnectLinearButton, DisconnectLinearButton } from "./LinearActions";
 import { TrackerDefaultPicker } from "./TrackerDefaultPicker";
 import { ConnectJiraButton, DisconnectJiraButton, JiraSitePicker } from "./JiraActions";
 import { ConnectGithubButton, DisconnectGithubButton } from "./GithubActions";
+import { FixSetup } from "./FixSetup";
+import { fixAvailable } from "@/lib/fix/run";
 import {
   ConnectHubspotButton, DisconnectHubspotButton,
   ConnectSalesforceButton, DisconnectSalesforceButton,
@@ -815,6 +817,7 @@ export async function IntegrationsView({
                   </div>
                 )
                 : <p className="text-xs muted" style={{ margin: 0 }}>Only workspace admins can disconnect.</p>}
+              {isAdmin && ws.githubDefaultRepo && fixAvailable(ws) && <FixSetup repo={ws.githubDefaultRepo} />}
             </>
           ) : (
             <>

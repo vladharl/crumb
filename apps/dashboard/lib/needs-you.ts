@@ -1,6 +1,6 @@
 import "server-only";
 import { settingsPathFor } from "@/lib/integrations/where";
-import { db, items, accounts, accountUsers, replies, replyMentions, workspaceUsers, billingCustomers, phiIncidents, conversations, type Workspace, type WorkspaceUser } from "@crumb/db";
+import { db, items, accounts, accountUsers, replies, replyMentions, workspaceUsers, billingCustomers, phiIncidents, fixRuns, conversations, type Workspace, type WorkspaceUser } from "@crumb/db";
 import { and, desc, eq, gt, isNotNull, isNull, notInArray, or, sql } from "drizzle-orm";
 import { CLOSED_STATUSES } from "@crumb/ui";
 import { lastTurnSideSql } from "./loop-sql";
@@ -11,6 +11,7 @@ import { permsFor } from "./permissions-db";
 import { isPhiReviewer } from "./privacy/phi-gate";
 import { loadProposals } from "./agent/proposals";
 import { isDemo } from "./demo";
+import { whyText } from "./fix/words";
 
 // "Needs you": the things that wait on this teammate to act, in place of the
 // old notification bell. Each one says what to do and links to where it's
@@ -26,7 +27,7 @@ export type NeedsSection = "inbox" | "settings";
 
 export type NeedsItem = {
   key: string;
-  kind: "reply" | "mention" | "shipped" | "portal" | "integration" | "billing" | "phi" | "line" | "agent";
+  kind: "reply" | "mention" | "shipped" | "portal" | "integration" | "billing" | "phi" | "line" | "agent" | "fix";
   section: NeedsSection;
   title: string;
   sub: string;
@@ -285,6 +286,40 @@ export async function loadNeedsYou(ws: Workspace, user: WorkspaceUser): Promise<
       action: c.safety ? "Open now" : "Reply",
       at: iso(c.at),
     });
+  }
+
+  // AI-written fixes (lib/fix): a pull request to review, or a request the AI
+  // couldn't fix. The first leaves the list when the pull request closes the
+  // issue, the second once someone takes the request. Only a request's newest
+  // run counts.
+  if (lead) {
+    const fixes = await db.select({
+      id: fixRuns.id, status: fixRuns.status, why: fixRuns.why, at: fixRuns.updatedAt, shortId: items.shortId, title: items.title,
+    })
+      .from(fixRuns)
+      .innerJoin(items, eq(items.id, fixRuns.itemId))
+      .where(and(
+        eq(fixRuns.workspaceId, ws.id), notInArray(items.status, CLOSED), isNull(items.mergedIntoId),
+        sql`${fixRuns.id} = (SELECT f.id FROM fix_runs f WHERE f.item_id = ${items.id} ORDER BY f.created_at DESC LIMIT 1)`,
+        or(
+          and(eq(fixRuns.status, "ready"), sql`NOT EXISTS (SELECT 1 FROM item_tickets t WHERE t.item_id = ${items.id} AND t.ticket_key = ${fixRuns.issueKey} AND t.status LIKE 'closed%')`),
+          and(eq(fixRuns.status, "people"), isNull(items.assigneeId)),
+        ),
+      ))
+      .orderBy(desc(fixRuns.updatedAt))
+      .limit(MAX_PER_KIND);
+    for (const f of fixes) {
+      const ready = f.status === "ready";
+      out.push({
+        key: `fix:${f.id}`,
+        kind: "fix", section: "inbox",
+        title: ready ? `A fix for ${f.shortId} is ready to review` : `${f.shortId} needs a person to fix it`,
+        sub: ready ? f.title : `${f.title} · ${whyText(f.why)}`,
+        href: `/thread/${f.shortId}`,
+        action: ready ? "Review" : "Open",
+        at: iso(f.at),
+      });
+    }
   }
 
   // What the background reviewer proposes: a yes or a no each.

@@ -125,6 +125,11 @@ const nextConfig = {
           /^@\/lib\/ai\/agent$/,
           resolve(__dirname, "lib/ai/agent.community.ts"),
         ),
+        // "Fix with AI" (lib/fix). Cloud only.
+        new webpack.NormalModuleReplacementPlugin(
+          /^@\/lib\/ai\/fix$/,
+          resolve(__dirname, "lib/ai/fix.community.ts"),
+        ),
         new webpack.NormalModuleReplacementPlugin(
           /^@\/lib\/ai\/match-account$/,
           resolve(__dirname, "lib/ai/match-account.community.ts"),
