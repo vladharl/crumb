@@ -1,0 +1,64 @@
+/* /signup: the look of the marketing site's home page. Tomato side with the
+   visitor's badge on a cord, plain form beside it. */
+
+.page { min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); background: var(--cream); }
+
+.side { position: relative; overflow: hidden; background: #CF470D; }
+.logo { position: absolute; z-index: 1; top: 24px; left: clamp(20px, 3vw, 40px); display: flex; align-items: center; gap: 7px; min-height: 44px; --mark-body: #fff; --mark-crumb: #17352A; }
+/* On load the bubble pops in, then its crumb drops beside it, as on the site. */
+.logo svg { overflow: visible; }
+.logo svg:first-child :is(path, circle) { transform-box: fill-box; transform-origin: center; }
+@media (prefers-reduced-motion: no-preference) {
+  .logo svg:first-child path { animation: pop 0.5s cubic-bezier(0.34, 1.4, 0.64, 1) 0.15s backwards; }
+  .logo svg:first-child circle { animation: drop 0.5s cubic-bezier(0.34, 1.4, 0.64, 1) 0.5s backwards; }
+}
+@keyframes pop { from { opacity: 0; transform: scale(0.6); } }
+@keyframes drop { from { opacity: 0; transform: translateY(-22px); } }
+.logo:focus-visible { outline: 2px solid #fff; outline-offset: 4px; border-radius: 6px; }
+
+/* The badge sits in the middle of the side. The cord's picture ends 233px above
+   the stage, so on a very tall screen the stage stops there. */
+.stage { position: relative; width: 340px; max-width: 80%; aspect-ratio: 320 / 560; margin: min(calc(50dvh - 362px), 230px) auto 0; }
+.hang { position: absolute; left: 7.812%; top: 28.571%; width: 84.375%; aspect-ratio: 270 / 362; transform-origin: 50% -2%; container-type: inline-size; }
+.badge {
+  position: relative; height: 100%; display: flex; flex-direction: column; padding: 14cqw 5.93cqw 0;
+  background: #fff; color: #18231D; border-radius: 8.89cqw; transform: rotate(-3deg); transform-origin: 50% 0;
+  box-shadow: 7px 16px 26px -4px rgb(14 20 12 / 0.34);
+}
+.slot { position: absolute; left: 50%; top: 5.19cqw; width: 19.26cqw; height: 4.81cqw; margin-left: -9.63cqw; border-radius: 9cqw; background: #8D8878; }
+.face { display: block; width: 100%; border-radius: 14cqw; background: #F7DE93; fill: #18231D; }
+.face path { fill: none; stroke: #18231D; stroke-width: 4.4; stroke-linecap: round; }
+.name, .line { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.name { margin: 3.2cqw 0.8cqw 0.4cqw; font: 800 8.9cqw/1.3 var(--font-display); letter-spacing: -0.03em; }
+.line { margin: 0 0.8cqw; font-size: 5.6cqw; line-height: 1.28; color: #37443D; }
+.cord { position: absolute; pointer-events: none; }
+.cord img { display: block; width: 100%; height: 100%; }
+.cord canvas { position: absolute; inset: 0; width: 100%; height: 100%; visibility: hidden; }
+
+.form { display: grid; align-items: center; padding: 48px clamp(20px, 5vw, 72px); }
+.inner { width: 100%; max-width: 420px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px; font-size: 16px; line-height: 1.5; }
+.inner h1 { margin: 0; font: 800 clamp(40px, 3.6vw, 50px)/1.06 var(--font-display); letter-spacing: -0.04em; text-wrap: balance; overflow-wrap: anywhere; }
+.inner p { margin: 0; }
+.head { display: grid; gap: 10px; }
+.steps { display: grid; gap: 18px; }
+.steps[hidden] { display: none; }
+.inner :global(.field-label) { font-size: 15px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--text); }
+.inner :global(.input) { min-height: 52px; padding: 0 16px; border-radius: 12px; font-size: 16px; }
+.inner :global(.btn.lg) { min-height: 54px; border-radius: 14px; font-size: 17px; font-weight: 600; background: #17352A; }
+.inner :global(.btn.lg:not(:disabled):hover) { background: #1D5540; }
+.inner :global(.btn.lg:disabled) { opacity: 0.5; }
+.inner :global(.btn:not(.lg)) { min-height: 44px; border-radius: 12px; font-size: 15px; }
+.inner a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.terms { display: flex; align-items: flex-start; gap: 10px; font-size: 15px; cursor: pointer; }
+.terms input { flex: none; width: 20px; height: 20px; margin: 1px 0 0; accent-color: #17352A; }
+.error { padding: 12px 14px; border: 1px solid var(--err-border); border-radius: 12px; background: var(--err-bg); color: var(--err-text); font-size: 15px; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; }
+
+/* Phone: the badge hangs in a short band above the form. */
+@media (max-width: 860px) {
+  .page { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .side { height: 236px; }
+  .logo { top: 16px; }
+  .stage { width: 124px; margin: 0 clamp(20px, 6vw, 60px) 0 auto; }
+  .form { align-items: start; padding-block: 32px 48px; }
+}
