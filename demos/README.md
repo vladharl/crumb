@@ -100,7 +100,7 @@ Preview the video interactively: `npx remotion studio remotion/index.ts`.
   on the hero **FB-247** ("Bulk export from cohort view as CSV") so one piece of
   feedback is tracked end-to-end.
 - **Compose** — `remotion/LandingHero.tsx` frames each clip in a browser window
-  on Crumb's cream/ember palette (mirrors `globals.css`) with a per-act caption
+  on Crumb's palette (mirrors `globals.css`) with a per-act caption
   band. Each scene is sized from `remotion/clips.json` (written by
   `scripts/measure.mjs` via `ffprobe`) so it matches its clip exactly — no freeze
   on the last frame, no cut-off.

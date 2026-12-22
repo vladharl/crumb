@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BrandMark, Ic } from "@crumb/ui";
+import { BrandMark, BrandName, Ic } from "@crumb/ui";
 import { ConfirmProvider } from "@/components/confirm";
 import { inert } from "@/components/Dialog";
 import { ToastProvider } from "@/components/toast";
@@ -124,14 +124,11 @@ let consoleGreeted = false;
 function greetTheConsole() {
   if (consoleGreeted || typeof window === "undefined") return;
   consoleGreeted = true;
-  const ember = "color:#2F5BFF;font:600 14px/1.5 ui-sans-serif,system-ui";
-  const mute = "color:#8A8278;font:400 12px/1.6 ui-sans-serif,system-ui";
-  const ink = "color:#3A3946;font:400 12px/1.6 ui-sans-serif,system-ui";
+  const ember = "color:#CF470D;font:600 14px/1.5 ui-sans-serif,system-ui";
+  const ink = "color:#37443D;font:400 12px/1.6 ui-sans-serif,system-ui";
   console.log(
-    "%cCrumb%c  ·  follow the trail.\n" +
-      "%cReading the console? That's the kind of follow-through Crumb runs on.\n" +
-      "It's open source. Self-host it, read the source, make it yours.",
-    ember, mute, ink,
+    "%cCrumb%c is open source: https://github.com/vladharl/crumb",
+    ember, ink,
   );
 }
 
@@ -207,7 +204,7 @@ export function AppShell({ user, showAsk = false, portalHref = null, tourDone = 
           <Link href="/home" className="side-brand">
             <BrandMark width={24} height={24} />
             <span className="side-brand-text">
-              <span className="topbar-name">Crumb</span>
+              <span className="topbar-name"><BrandName height={14} /></span>
               <span className="side-ws">{user.workspaceName}</span>
             </span>
           </Link>
@@ -259,7 +256,7 @@ export function AppShell({ user, showAsk = false, portalHref = null, tourDone = 
       <header className="topbar">
         <Link href="/home" className="topbar-brand">
           <BrandMark width={24} height={24} />
-          <span className="topbar-name">Crumb</span>
+          <span className="topbar-name"><BrandName height={14} /></span>
           <span className="topbar-ws">{user.workspaceName}</span>
         </Link>
         <div className="topbar-right">

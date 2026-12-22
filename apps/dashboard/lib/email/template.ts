@@ -4,6 +4,7 @@ import { originFromHeaders } from "@/lib/origin";
 import { isCloud } from "@/lib/tier";
 import type { Locale } from "@/lib/i18n/locales";
 import { publicStrings, type PublicStrings } from "@/lib/i18n/public";
+import { brandDot } from "@/lib/brand-dot";
 
 export type MagicLinkVars = {
   workspaceName?: string;
@@ -14,8 +15,12 @@ export type MagicLinkVars = {
 const ESC: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ESC[c] ?? c);
 
-// Crumb's mark as text: Gmail and Outlook drop inline SVG.
-const EMBER_MARK = `<span style="color:#2F5BFF;font-size:22px;line-height:1">&#9679;</span>`;
+// Crumb's mark as a hosted PNG: Gmail and Outlook drop inline SVG. Left out
+// when CRUMB_APP_URL is unset, since there is no address to load it from.
+function brandMark(): string {
+  const app = appOrigin();
+  return app ? `<img src="${escapeHtml(app)}/crumb-mark.png" width="26" height="26" alt="" style="display:block;border:0">` : "";
+}
 
 function ttlPhrase(min: number): string {
   if (min < 60) return `${min} minute${min === 1 ? "" : "s"}`;
@@ -28,34 +33,34 @@ function ttlPhrase(min: number): string {
 }
 
 export function renderMagicLinkHtml(v: MagicLinkVars): string {
-  const workspace = v.workspaceName ? `· ${escapeHtml(v.workspaceName)}` : "";
+  const workspace = v.workspaceName ? escapeHtml(v.workspaceName) : "";
   const ttl = escapeHtml(ttlPhrase(v.ttlMinutes));
   const link = escapeHtml(v.link);
   return `<!doctype html>
 <html lang="en">
-  <body style="margin:0;background:#FAFAF7;font-family:-apple-system,BlinkMacSystemFont,Inter,Segoe UI,Roboto,sans-serif;color:#1C1B22;line-height:1.55">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FAFAF7">
+  <body style="margin:0;background:#FAF9F4;font-family:-apple-system,BlinkMacSystemFont,Inter,Segoe UI,Roboto,sans-serif;color:#18231D;line-height:1.55">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FAF9F4">
       <tr><td align="center" style="padding:48px 16px">
         <table role="presentation" width="480" cellpadding="0" cellspacing="0" style="max-width:480px;width:100%">
           <tr><td style="padding:0 8px 24px">
             <table role="presentation" cellpadding="0" cellspacing="0">
               <tr>
-                <td style="padding-right:10px">${EMBER_MARK}</td>
+                <td style="padding-right:10px">${brandMark()}</td>
                 <td>
-                  <div style="font-weight:600;font-size:18px;letter-spacing:-0.01em">Crumb</div>
-                  <div style="font-size:12px;color:#5C5B66">Follow the trail${workspace ? ` ${workspace}` : "."}</div>
+                  <div style="font-weight:600;font-size:18px;letter-spacing:-0.01em">Crumb</div>${workspace ? `
+                  <div style="font-size:12px;color:#5C5B66">${workspace}</div>` : ""}
                 </td>
               </tr>
             </table>
           </td></tr>
           <tr><td style="padding:0 8px">
             <h1 style="margin:0 0 12px;font-size:20px;font-weight:600;letter-spacing:-0.01em">Sign in to Crumb</h1>
-            <p style="margin:0 0 24px;font-size:14px;color:#3A3946">
+            <p style="margin:0 0 24px;font-size:14px;color:#37443D">
               Click the button below to sign in. The link expires in ${ttl} and only works once.
             </p>
             <table role="presentation" cellpadding="0" cellspacing="0" style="margin-bottom:24px">
-              <tr><td style="border-radius:8px;background:#1C1B22">
-                <a href="${link}" style="display:inline-block;padding:11px 22px;font-size:14px;font-weight:500;color:#FAFAF7;text-decoration:none;border-radius:8px">
+              <tr><td style="border-radius:8px;background:#18231D">
+                <a href="${link}" style="display:inline-block;padding:11px 22px;font-size:14px;font-weight:500;color:#FAF9F4;text-decoration:none;border-radius:8px">
                   Sign in
                 </a>
               </td></tr>
@@ -63,11 +68,11 @@ export function renderMagicLinkHtml(v: MagicLinkVars): string {
             <p style="margin:0 0 8px;font-size:12px;color:#5C5B66">
               Or copy and paste this URL into your browser:
             </p>
-            <p style="margin:0;font-size:12px;color:#3A3946;word-break:break-all">
-              <a href="${link}" style="color:#3A3946">${link}</a>
+            <p style="margin:0;font-size:12px;color:#37443D;word-break:break-all">
+              <a href="${link}" style="color:#37443D">${link}</a>
             </p>
           </td></tr>
-          <tr><td style="padding:32px 8px 0;border-top:1px solid rgba(28,27,34,0.08);margin-top:32px">
+          <tr><td style="padding:32px 8px 0;border-top:1px solid rgba(24,35,29,0.08);margin-top:32px">
             <p style="margin:24px 0 0;font-size:11px;color:#85848F">
               Didn't request this? You can safely ignore the email. No account changes happen without clicking.
             </p>
@@ -106,29 +111,28 @@ export function renderSignupVerifyHtml(v: SignupVerifyVars): string {
   const link = escapeHtml(v.link);
   return `<!doctype html>
 <html lang="en">
-  <body style="margin:0;background:#FAFAF7;font-family:-apple-system,BlinkMacSystemFont,Inter,Segoe UI,Roboto,sans-serif;color:#1C1B22;line-height:1.55">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FAFAF7">
+  <body style="margin:0;background:#FAF9F4;font-family:-apple-system,BlinkMacSystemFont,Inter,Segoe UI,Roboto,sans-serif;color:#18231D;line-height:1.55">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FAF9F4">
       <tr><td align="center" style="padding:48px 16px">
         <table role="presentation" width="480" cellpadding="0" cellspacing="0" style="max-width:480px;width:100%">
           <tr><td style="padding:0 8px 24px">
             <table role="presentation" cellpadding="0" cellspacing="0">
               <tr>
-                <td style="padding-right:10px">${EMBER_MARK}</td>
+                <td style="padding-right:10px">${brandMark()}</td>
                 <td>
                   <div style="font-weight:600;font-size:18px;letter-spacing:-0.01em">Crumb</div>
-                  <div style="font-size:12px;color:#5C5B66">Follow the trail.</div>
                 </td>
               </tr>
             </table>
           </td></tr>
           <tr><td style="padding:0 8px">
             <h1 style="margin:0 0 12px;font-size:20px;font-weight:600;letter-spacing:-0.01em">Confirm your email</h1>
-            <p style="margin:0 0 24px;font-size:14px;color:#3A3946">
+            <p style="margin:0 0 24px;font-size:14px;color:#37443D">
               Click below to finish creating your <strong>${workspace}</strong> workspace and sign in. The link expires in ${ttl} and only works once.
             </p>
             <table role="presentation" cellpadding="0" cellspacing="0" style="margin-bottom:24px">
-              <tr><td style="border-radius:8px;background:#1C1B22">
-                <a href="${link}" style="display:inline-block;padding:11px 22px;font-size:14px;font-weight:500;color:#FAFAF7;text-decoration:none;border-radius:8px">
+              <tr><td style="border-radius:8px;background:#18231D">
+                <a href="${link}" style="display:inline-block;padding:11px 22px;font-size:14px;font-weight:500;color:#FAF9F4;text-decoration:none;border-radius:8px">
                   Create workspace
                 </a>
               </td></tr>
@@ -136,11 +140,11 @@ export function renderSignupVerifyHtml(v: SignupVerifyVars): string {
             <p style="margin:0 0 8px;font-size:12px;color:#5C5B66">
               Or copy and paste this URL into your browser:
             </p>
-            <p style="margin:0;font-size:12px;color:#3A3946;word-break:break-all">
-              <a href="${link}" style="color:#3A3946">${link}</a>
+            <p style="margin:0;font-size:12px;color:#37443D;word-break:break-all">
+              <a href="${link}" style="color:#37443D">${link}</a>
             </p>
           </td></tr>
-          <tr><td style="padding:32px 8px 0;border-top:1px solid rgba(28,27,34,0.08);margin-top:32px">
+          <tr><td style="padding:32px 8px 0;border-top:1px solid rgba(24,35,29,0.08);margin-top:32px">
             <p style="margin:24px 0 0;font-size:11px;color:#85848F">
               Didn't sign up for Crumb? You can safely ignore this email. No workspace is created without clicking.
             </p>
@@ -182,20 +186,20 @@ export function renderInviteHtml(v: InviteVars): string {
   return `<!doctype html>
 <html lang="en">
   <head><meta charset="utf-8"></head>
-  <body style="margin:0;background:#FAFAF7;font-family:-apple-system,BlinkMacSystemFont,Inter,Segoe UI,Roboto,sans-serif;color:#1C1B22;line-height:1.55">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FAFAF7">
+  <body style="margin:0;background:#FAF9F4;font-family:-apple-system,BlinkMacSystemFont,Inter,Segoe UI,Roboto,sans-serif;color:#18231D;line-height:1.55">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FAF9F4">
       <tr><td align="center" style="padding:48px 16px">
         <table role="presentation" width="480" cellpadding="0" cellspacing="0" style="max-width:480px;width:100%">
           <tr><td style="padding:0 8px 24px;font-weight:600;font-size:18px;letter-spacing:-0.01em">Crumb</td></tr>
           <tr><td style="padding:0 8px">
             <h1 style="margin:0 0 12px;font-size:20px;font-weight:600;letter-spacing:-0.01em">${escapeHtml(`${v.inviterName} invited you to ${v.workspaceName}`)}</h1>
-            <p style="margin:0 0 24px;font-size:14px;color:#3A3946">${escapeHtml(invitePitch(v.workspaceName))}</p>
+            <p style="margin:0 0 24px;font-size:14px;color:#37443D">${escapeHtml(invitePitch(v.workspaceName))}</p>
             ${buttonHtml(v.link, `Join ${v.workspaceName}`)}
             <p style="margin:16px 0 8px;font-size:12px;color:#5C5B66">${escapeHtml(inviteExpiry(v.ttlMinutes))} Or paste this into your browser:</p>
-            <p style="margin:0;font-size:12px;color:#3A3946;word-break:break-all"><a href="${link}" style="color:#3A3946">${link}</a></p>
+            <p style="margin:0;font-size:12px;color:#37443D;word-break:break-all"><a href="${link}" style="color:#37443D">${link}</a></p>
           </td></tr>
           <tr><td style="padding:32px 8px 0">
-            <p style="margin:0;padding-top:20px;border-top:1px solid rgba(28,27,34,0.08);font-size:11px;color:#85848F">Not expecting this? You can ignore it. Nothing happens until you click.</p>
+            <p style="margin:0;padding-top:20px;border-top:1px solid rgba(24,35,29,0.08);font-size:11px;color:#85848F">Not expecting this? You can ignore it. Nothing happens until you click.</p>
           </td></tr>
         </table>
       </td></tr>
@@ -262,7 +266,7 @@ function paragraphsToHtml(body: string): string {
   // Naive: split on double-newlines into <p>, escape, preserve single newlines as <br>.
   return body
     .split(/\n{2,}/)
-    .map(p => `<p style="margin:0 0 12px;font-size:14px;line-height:1.6;color:#1C1B22">${escapeHtml(p).replace(/\n/g, "<br>")}</p>`)
+    .map(p => `<p style="margin:0 0 12px;font-size:14px;line-height:1.6;color:#18231D">${escapeHtml(p).replace(/\n/g, "<br>")}</p>`)
     .join("");
 }
 
@@ -270,20 +274,20 @@ function paragraphsToHtml(body: string): string {
 const appOrigin = () => originFromHeaders(new Headers());
 
 function buttonHtml(url: string, label: string): string {
-  return `<table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="border-radius:8px;background:#1C1B22">
-              <a href="${escapeHtml(url)}" style="display:inline-block;padding:9px 18px;font-size:13px;font-weight:500;color:#FAFAF7;text-decoration:none;border-radius:8px">${escapeHtml(label)}</a>
+  return `<table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="border-radius:8px;background:#18231D">
+              <a href="${escapeHtml(url)}" style="display:inline-block;padding:9px 18px;font-size:13px;font-weight:500;color:#FAF9F4;text-decoration:none;border-radius:8px">${escapeHtml(label)}</a>
             </td></tr></table>`;
 }
 
 function noteHtml(text: string, top = 0): string {
-  return `<p style="margin:${top}px 0 0;font-size:13px;color:#3A3946">${escapeHtml(text)}</p>`;
+  return `<p style="margin:${top}px 0 0;font-size:13px;color:#37443D">${escapeHtml(text)}</p>`;
 }
 
 // The vendor's words (a reply, a reason) on a paper card.
 function cardHtml(body: string): string {
   return `
           <tr><td style="padding:0 8px">
-            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FFFFFF;border:1px solid rgba(28,27,34,0.15);border-radius:10px">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FFFFFF;border:1px solid rgba(24,35,29,0.15);border-radius:10px">
               <tr><td style="padding:16px 18px 4px">${paragraphsToHtml(body)}</td></tr>
             </table>
           </td></tr>`;
@@ -304,7 +308,7 @@ function customerShell(v: {
   unsubscribeUrl?: string | null;
   lang?: CustomerLang | null;
 }): string {
-  const mark = v.accent && HEX_COLOR.test(v.accent) ? `<span style="color:${v.accent};margin-right:8px">&#9679;</span>` : "";
+  const mark = v.accent && HEX_COLOR.test(v.accent) ? `<span style="color:${brandDot(v.accent)};margin-right:8px">&#9679;</span>` : "";
   const app = appOrigin();
   const loc: Locale = v.locale ?? v.lang ?? "en";
   const t = T(loc);
@@ -312,14 +316,14 @@ function customerShell(v: {
   return `<!doctype html>
 <html lang="${loc}">
   <head><meta charset="utf-8"></head>
-  <body style="margin:0;background:#FAFAF7;font-family:-apple-system,BlinkMacSystemFont,Inter,Segoe UI,Roboto,sans-serif;color:#1C1B22;line-height:1.55">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FAFAF7">
+  <body style="margin:0;background:#FAF9F4;font-family:-apple-system,BlinkMacSystemFont,Inter,Segoe UI,Roboto,sans-serif;color:#18231D;line-height:1.55">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FAF9F4">
       <tr><td align="center" style="padding:48px 16px">
         <table role="presentation" width="520" cellpadding="0" cellspacing="0" style="max-width:520px;width:100%">
           <tr><td style="padding:0 8px 20px;font-size:17px;font-weight:600;letter-spacing:-0.01em">${mark}${escapeHtml(v.workspaceName)}</td></tr>
 ${v.rows}
           <tr><td style="padding:32px 8px 0">
-            <p style="margin:0;padding-top:20px;border-top:1px solid rgba(28,27,34,0.08);font-size:11px;color:#85848F">${escapeHtml(v.reason)} ${via}${unsubLinkHtml(v.unsubscribeUrl, t)}</p>
+            <p style="margin:0;padding-top:20px;border-top:1px solid rgba(24,35,29,0.08);font-size:11px;color:#85848F">${escapeHtml(v.reason)} ${via}${unsubLinkHtml(v.unsubscribeUrl, t)}</p>
           </td></tr>
         </table>
       </td></tr>
@@ -382,7 +386,7 @@ export type ReplyNotificationVars = NextStep & {
 
 export function renderReplyNotificationHtml(v: ReplyNotificationVars): string {
   const t = customerStrings(v.lang);
-  const status = v.statusLabel ? `<span style="margin-left:8px;padding:2px 8px;border:1px solid rgba(28,27,34,0.18);border-radius:999px;font-size:11px;color:#3A3946">${escapeHtml(v.statusLabel)}</span>` : "";
+  const status = v.statusLabel ? `<span style="margin-left:8px;padding:2px 8px;border:1px solid rgba(24,35,29,0.18);border-radius:999px;font-size:11px;color:#37443D">${escapeHtml(v.statusLabel)}</span>` : "";
   return customerShell({
     workspaceName: v.workspaceName,
     accent: v.accent,
@@ -392,7 +396,7 @@ export function renderReplyNotificationHtml(v: ReplyNotificationVars): string {
     rows: `
           <tr><td style="padding:0 8px 16px">
             <h1 style="margin:0 0 6px;font-size:18px;font-weight:600;letter-spacing:-0.01em">${escapeHtml(t.replied(v.vendorName))}</h1>
-            <p style="margin:0;font-size:14px;color:#3A3946">${t.on} <strong style="font-weight:500">${escapeHtml(v.itemTitle)}</strong>${status}</p>
+            <p style="margin:0;font-size:14px;color:#37443D">${t.on} <strong style="font-weight:500">${escapeHtml(v.itemTitle)}</strong>${status}</p>
           </td></tr>${v.replyBody.trim() ? cardHtml(v.replyBody) : ""}${nextStepHtml(v)}`,
   });
 }
@@ -454,7 +458,7 @@ export function renderStatusChangeHtml(v: StatusChangeVars): string {
     rows: `
           <tr><td style="padding:0 8px 16px">
             <h1 style="margin:0 0 6px;font-size:18px;font-weight:600;letter-spacing:-0.01em">${escapeHtml(statusHeadline(v.toStatus, v.itemTitle, v.lang))}</h1>${line ? `
-            <p style="margin:0;font-size:14px;color:#3A3946">${escapeHtml(line)}</p>` : ""}
+            <p style="margin:0;font-size:14px;color:#37443D">${escapeHtml(line)}</p>` : ""}
           </td></tr>${v.reason?.trim() ? cardHtml(v.reason) : ""}${nextStepHtml(v)}`,
   });
 }
@@ -489,29 +493,29 @@ export function renderMentionHtml(v: MentionVars): string {
   const body = paragraphsToHtml(truncate(v.noteBody, v.dashboardThreadUrl));
   return `<!doctype html>
 <html lang="en">
-  <body style="margin:0;background:#FAFAF7;font-family:-apple-system,BlinkMacSystemFont,Inter,Segoe UI,Roboto,sans-serif;color:#1C1B22;line-height:1.55">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FAFAF7">
+  <body style="margin:0;background:#FAF9F4;font-family:-apple-system,BlinkMacSystemFont,Inter,Segoe UI,Roboto,sans-serif;color:#18231D;line-height:1.55">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FAF9F4">
       <tr><td align="center" style="padding:48px 16px">
         <table role="presentation" width="520" cellpadding="0" cellspacing="0" style="max-width:520px;width:100%">
           <tr><td style="padding:0 8px 8px">
             <div style="font-size:11px;color:#5C5B66;font-family:ui-monospace,JetBrains Mono,Menlo,monospace">${ws} · ${shortId}</div>
             <h1 style="margin:6px 0 6px;font-size:18px;font-weight:600;letter-spacing:-0.01em">${by} mentioned you</h1>
-            <p style="margin:0 0 16px;font-size:14px;color:#3A3946">in an internal note on <strong style="font-weight:500">${title}</strong>:</p>
+            <p style="margin:0 0 16px;font-size:14px;color:#37443D">in an internal note on <strong style="font-weight:500">${title}</strong>:</p>
           </td></tr>
           <tr><td style="padding:0 8px">
-            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#1C1B22;border-radius:10px">
-              <tr><td style="padding:16px 18px;color:#FAFAF7">
-                ${body.replace(/color:#1C1B22/g, "color:#FAFAF7")}
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#18231D;border-radius:10px">
+              <tr><td style="padding:16px 18px;color:#FAF9F4">
+                ${body.replace(/color:#18231D/g, "color:#FAF9F4")}
               </td></tr>
             </table>
           </td></tr>
           ${v.dashboardThreadUrl ? `
           <tr><td style="padding:24px 8px 0">
-            <table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="border-radius:8px;background:#1C1B22">
-              <a href="${escapeHtml(v.dashboardThreadUrl)}" style="display:inline-block;padding:9px 18px;font-size:13px;font-weight:500;color:#FAFAF7;text-decoration:none;border-radius:8px">Open thread →</a>
+            <table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="border-radius:8px;background:#18231D">
+              <a href="${escapeHtml(v.dashboardThreadUrl)}" style="display:inline-block;padding:9px 18px;font-size:13px;font-weight:500;color:#FAF9F4;text-decoration:none;border-radius:8px">Open thread →</a>
             </td></tr></table>
           </td></tr>` : ""}
-          <tr><td style="padding:32px 8px 0;border-top:1px solid rgba(28,27,34,0.08)">
+          <tr><td style="padding:32px 8px 0;border-top:1px solid rgba(24,35,29,0.08)">
             <p style="margin:24px 0 0;font-size:11px;color:#85848F">You're getting this because a teammate mentioned you on ${ws}. Manage notifications in Settings.</p>
           </td></tr>
         </table>
@@ -561,14 +565,14 @@ export function renderCustomerReplyNotificationHtml(v: CustomerReplyNotification
 
   return `<!doctype html>
 <html lang="en">
-  <body style="margin:0;background:#FAFAF7;font-family:-apple-system,BlinkMacSystemFont,Inter,Segoe UI,Roboto,sans-serif;color:#1C1B22;line-height:1.55">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FAFAF7">
+  <body style="margin:0;background:#FAF9F4;font-family:-apple-system,BlinkMacSystemFont,Inter,Segoe UI,Roboto,sans-serif;color:#18231D;line-height:1.55">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FAF9F4">
       <tr><td align="center" style="padding:48px 16px">
         <table role="presentation" width="520" cellpadding="0" cellspacing="0" style="max-width:520px;width:100%">
           <tr><td style="padding:0 8px 20px">
             <table role="presentation" cellpadding="0" cellspacing="0">
               <tr>
-                <td style="padding-right:10px">${EMBER_MARK}</td>
+                <td style="padding-right:10px">${brandMark()}</td>
                 <td>
                   <div style="font-weight:600;font-size:17px;letter-spacing:-0.01em">${ws}</div>
                   <div style="font-size:11px;color:#5C5B66;font-family:ui-monospace,JetBrains Mono,Menlo,monospace">${shortId} · ${account}</div>
@@ -579,15 +583,15 @@ export function renderCustomerReplyNotificationHtml(v: CustomerReplyNotification
 
           <tr><td style="padding:0 8px 8px">
             <h1 style="margin:0 0 6px;font-size:18px;font-weight:600;letter-spacing:-0.01em">${customer} replied</h1>
-            <p style="margin:0 0 20px;font-size:14px;color:#3A3946">
+            <p style="margin:0 0 20px;font-size:14px;color:#37443D">
               On <strong style="font-weight:500">${title}</strong>:
             </p>
           </td></tr>
 
           <tr><td style="padding:0 8px">
-            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#1C1B22;border-radius:10px">
-              <tr><td style="padding:16px 18px;color:#FAFAF7">
-                ${body.replace(/color:#1C1B22/g, "color:#FAFAF7")}
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#18231D;border-radius:10px">
+              <tr><td style="padding:16px 18px;color:#FAF9F4">
+                ${body.replace(/color:#18231D/g, "color:#FAF9F4")}
               </td></tr>
             </table>
           </td></tr>
@@ -595,15 +599,15 @@ export function renderCustomerReplyNotificationHtml(v: CustomerReplyNotification
           ${v.dashboardThreadUrl ? `
           <tr><td style="padding:24px 8px 0">
             <table role="presentation" cellpadding="0" cellspacing="0">
-              <tr><td style="border-radius:8px;background:#1C1B22">
-                <a href="${escapeHtml(v.dashboardThreadUrl)}" style="display:inline-block;padding:9px 18px;font-size:13px;font-weight:500;color:#FAFAF7;text-decoration:none;border-radius:8px">
+              <tr><td style="border-radius:8px;background:#18231D">
+                <a href="${escapeHtml(v.dashboardThreadUrl)}" style="display:inline-block;padding:9px 18px;font-size:13px;font-weight:500;color:#FAF9F4;text-decoration:none;border-radius:8px">
                   Open in Crumb →
                 </a>
               </td></tr>
             </table>
           </td></tr>` : ""}
 
-          <tr><td style="padding:32px 8px 0;border-top:1px solid rgba(28,27,34,0.08);margin-top:32px">
+          <tr><td style="padding:32px 8px 0;border-top:1px solid rgba(24,35,29,0.08);margin-top:32px">
             <p style="margin:24px 0 0;font-size:11px;color:#85848F">
               You're on the team for ${ws}. Change what nudges you in Crumb's Notifications settings.
             </p>
@@ -638,14 +642,14 @@ function vendorShell(v: { workspaceName: string; eyebrow: string; rows: string; 
   return `<!doctype html>
 <html lang="en">
   <head><meta charset="utf-8"></head>
-  <body style="margin:0;background:#FAFAF7;font-family:-apple-system,BlinkMacSystemFont,Inter,Segoe UI,Roboto,sans-serif;color:#1C1B22;line-height:1.55">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FAFAF7">
+  <body style="margin:0;background:#FAF9F4;font-family:-apple-system,BlinkMacSystemFont,Inter,Segoe UI,Roboto,sans-serif;color:#18231D;line-height:1.55">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FAF9F4">
       <tr><td align="center" style="padding:48px 16px">
         <table role="presentation" width="520" cellpadding="0" cellspacing="0" style="max-width:520px;width:100%">
           <tr><td style="padding:0 8px 20px">
             <table role="presentation" cellpadding="0" cellspacing="0">
               <tr>
-                <td style="padding-right:10px">${EMBER_MARK}</td>
+                <td style="padding-right:10px">${brandMark()}</td>
                 <td>
                   <div style="font-weight:600;font-size:17px;letter-spacing:-0.01em">${escapeHtml(v.workspaceName)}</div>
                   <div style="font-size:11px;color:#5C5B66;font-family:ui-monospace,JetBrains Mono,Menlo,monospace">${escapeHtml(v.eyebrow)}</div>
@@ -655,7 +659,7 @@ function vendorShell(v: { workspaceName: string; eyebrow: string; rows: string; 
           </td></tr>
 ${v.rows}
           <tr><td style="padding:32px 8px 0">
-            <p style="margin:0;padding-top:20px;border-top:1px solid rgba(28,27,34,0.08);font-size:11px;color:#85848F">${escapeHtml(v.footer)}</p>
+            <p style="margin:0;padding-top:20px;border-top:1px solid rgba(24,35,29,0.08);font-size:11px;color:#85848F">${escapeHtml(v.footer)}</p>
           </td></tr>
         </table>
       </td></tr>
@@ -689,7 +693,7 @@ export function renderVendorNudgeHtml(v: VendorNudgeVars): string {
     rows: `
           <tr><td style="padding:0 8px 16px">
             <h1 style="margin:0 0 6px;font-size:18px;font-weight:600;letter-spacing:-0.01em">${escapeHtml(v.headline)}</h1>
-            <p style="margin:0;font-size:14px;color:#3A3946"><strong style="font-weight:500">${escapeHtml(v.itemTitle)}</strong></p>
+            <p style="margin:0;font-size:14px;color:#37443D"><strong style="font-weight:500">${escapeHtml(v.itemTitle)}</strong></p>
           </td></tr>${body ? cardHtml(body) : ""}
           <tr><td style="padding:24px 8px 0">
             ${v.dashboardThreadUrl ? buttonHtml(v.dashboardThreadUrl, "Open in Crumb") : noteHtml("Open the thread in Crumb to reply.")}
@@ -735,7 +739,7 @@ export function renderDigestHtml(v: DigestVars): string {
   const sections = v.sections.map(sec => {
     const lines = sec.lines.map(l => {
       const title = l.url
-        ? `<a href="${escapeHtml(l.url)}" style="color:#1C1B22;text-decoration:underline">${escapeHtml(l.title)}</a>`
+        ? `<a href="${escapeHtml(l.url)}" style="color:#18231D;text-decoration:underline">${escapeHtml(l.title)}</a>`
         : escapeHtml(l.title);
       const detail = l.detail ? `<span style="color:#5C5B66"> · ${escapeHtml(l.detail)}</span>` : "";
       return `<p style="margin:0 0 6px;font-size:14px"><span style="font-size:12px;color:#5C5B66;font-family:ui-monospace,JetBrains Mono,Menlo,monospace">${escapeHtml(l.shortId)}</span> ${title}${detail}</p>`;
@@ -747,7 +751,7 @@ export function renderDigestHtml(v: DigestVars): string {
         : `<p style="margin:0;font-size:12px;color:#5C5B66">${escapeHtml(moreText(more))}</p>`;
     return `
           <tr><td style="padding:20px 8px 0">
-            <p style="margin:0 0 8px;font-size:13px;font-weight:600;color:#3A3946">${escapeHtml(sectionHead(sec))}</p>
+            <p style="margin:0 0 8px;font-size:13px;font-weight:600;color:#37443D">${escapeHtml(sectionHead(sec))}</p>
             ${lines}${moreHtml}
           </td></tr>`;
   }).join("");
@@ -758,7 +762,7 @@ export function renderDigestHtml(v: DigestVars): string {
     rows: `
           <tr><td style="padding:0 8px">
             <h1 style="margin:0;font-size:18px;font-weight:600;letter-spacing:-0.01em">${escapeHtml(v.heading)}</h1>${v.cta ? `
-            <p style="margin:6px 0 0;font-size:13px"><a href="${escapeHtml(v.cta.url)}" style="color:#1C1B22;text-decoration:underline">${escapeHtml(v.cta.label)}</a></p>` : ""}
+            <p style="margin:6px 0 0;font-size:13px"><a href="${escapeHtml(v.cta.url)}" style="color:#18231D;text-decoration:underline">${escapeHtml(v.cta.label)}</a></p>` : ""}
           </td></tr>${sections}`,
   });
 }
@@ -789,8 +793,8 @@ export function renderDunningHtml(v: DunningVars): string {
   const url = v.billingUrl ? escapeHtml(v.billingUrl) : null;
   return `<!doctype html>
 <html lang="en">
-  <body style="margin:0;background:#FAFAF7;font-family:-apple-system,BlinkMacSystemFont,Inter,Segoe UI,Roboto,sans-serif;color:#1C1B22;line-height:1.55">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FAFAF7">
+  <body style="margin:0;background:#FAF9F4;font-family:-apple-system,BlinkMacSystemFont,Inter,Segoe UI,Roboto,sans-serif;color:#18231D;line-height:1.55">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FAF9F4">
       <tr><td align="center" style="padding:48px 16px">
         <table role="presentation" width="480" cellpadding="0" cellspacing="0" style="max-width:480px;width:100%">
           <tr><td style="padding:0 8px 24px">
@@ -799,20 +803,20 @@ export function renderDunningHtml(v: DunningVars): string {
           </td></tr>
           <tr><td style="padding:0 8px">
             <h1 style="margin:0 0 12px;font-size:20px;font-weight:600;letter-spacing:-0.01em">Your payment didn't go through</h1>
-            <p style="margin:0 0 16px;font-size:14px;color:#3A3946">
+            <p style="margin:0 0 16px;font-size:14px;color:#37443D">
               We couldn't charge the card on file for <strong style="font-weight:500">${ws}</strong>. Paid features stay live during a short grace period. Update your payment method to avoid dropping to the free plan.
             </p>
             ${url ? `
             <table role="presentation" cellpadding="0" cellspacing="0" style="margin-bottom:24px">
-              <tr><td style="border-radius:8px;background:#1C1B22">
-                <a href="${url}" style="display:inline-block;padding:11px 22px;font-size:14px;font-weight:500;color:#FAFAF7;text-decoration:none;border-radius:8px">
+              <tr><td style="border-radius:8px;background:#18231D">
+                <a href="${url}" style="display:inline-block;padding:11px 22px;font-size:14px;font-weight:500;color:#FAF9F4;text-decoration:none;border-radius:8px">
                   Update payment method
                 </a>
               </td></tr>
             </table>` : `
-            <p style="margin:0 0 24px;font-size:14px;color:#3A3946">Open your Crumb dashboard → Settings → Billing to update your card.</p>`}
+            <p style="margin:0 0 24px;font-size:14px;color:#37443D">Open your Crumb dashboard → Settings → Billing to update your card.</p>`}
           </td></tr>
-          <tr><td style="padding:32px 8px 0;border-top:1px solid rgba(28,27,34,0.08)">
+          <tr><td style="padding:32px 8px 0;border-top:1px solid rgba(24,35,29,0.08)">
             <p style="margin:24px 0 0;font-size:11px;color:#85848F">
               You're receiving this as an admin of ${ws} on Crumb. <a href="https://crumb.localhostlabs.net" style="color:#85848F">crumb.localhostlabs.net</a>
             </p>
@@ -859,7 +863,7 @@ export function renderRoadmapUpdateHtml(v: RoadmapUpdateVars): string {
     rows: `
           <tr><td style="padding:0 8px">
             <h1 style="margin:0 0 12px;font-size:18px;font-weight:600;letter-spacing:-0.01em">${escapeHtml(t.roadmapUpdated)}</h1>
-            <p style="margin:0;font-size:14px;color:#3A3946"><strong style="font-weight:600">${escapeHtml(v.initiativeName)}</strong>: ${escapeHtml(v.change)}.</p>
+            <p style="margin:0;font-size:14px;color:#37443D"><strong style="font-weight:600">${escapeHtml(v.initiativeName)}</strong>: ${escapeHtml(v.change)}.</p>
           </td></tr>
           <tr><td style="padding:24px 8px 0">
             ${v.productUrl ? buttonHtml(v.productUrl, t.viewRoadmap) : noteHtml(t.openTabForRoadmap(v.workspaceName))}
@@ -957,7 +961,7 @@ export function renderPublicFollowConfirmHtml(v: PublicFollowConfirmVars): strin
     rows: `
           <tr><td style="padding:0 8px">
             <h1 style="margin:0 0 12px;font-size:18px;font-weight:600;letter-spacing:-0.01em">${escapeHtml(t.confirmTitle)}</h1>
-            <p style="margin:0;font-size:14px;color:#3A3946">${escapeHtml(publicFollowAsk(t, v))}</p>
+            <p style="margin:0;font-size:14px;color:#37443D">${escapeHtml(publicFollowAsk(t, v))}</p>
           </td></tr>
           <tr><td style="padding:24px 8px 0">
             ${buttonHtml(v.link, t.confirmButton)}
@@ -1001,7 +1005,7 @@ const publicUpdateCta = (v: PublicFollowUpdateVars) => (v.kind === "roadmap_move
 export function renderPublicFollowUpdateHtml(v: PublicFollowUpdateVars): string {
   const lead = v.kind === "roadmap_move"
     ? `<h1 style="margin:0 0 12px;font-size:18px;font-weight:600;letter-spacing:-0.01em">${escapeHtml(T(v.locale).roadmapUpdated)}</h1>
-            <p style="margin:0;font-size:14px;color:#3A3946"><strong style="font-weight:600">${escapeHtml(v.title)}</strong>: ${escapeHtml(v.summary)}.</p>`
+            <p style="margin:0;font-size:14px;color:#37443D"><strong style="font-weight:600">${escapeHtml(v.title)}</strong>: ${escapeHtml(v.summary)}.</p>`
     : `<h1 style="margin:0 0 12px;font-size:18px;font-weight:600;letter-spacing:-0.01em">${escapeHtml(v.title)}</h1>
             ${v.summary.trim() ? paragraphsToHtml(v.summary.trim()) : ""}`;
   return customerShell({
@@ -1054,8 +1058,8 @@ export function renderSignupNotificationHtml(v: SignupNotificationVars): string 
   const url = v.dashboardUrl ? escapeHtml(v.dashboardUrl) : null;
   return `<!doctype html>
 <html lang="en">
-  <body style="margin:0;background:#FAFAF7;font-family:-apple-system,BlinkMacSystemFont,Inter,Segoe UI,Roboto,sans-serif;color:#1C1B22;line-height:1.55">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FAFAF7">
+  <body style="margin:0;background:#FAF9F4;font-family:-apple-system,BlinkMacSystemFont,Inter,Segoe UI,Roboto,sans-serif;color:#18231D;line-height:1.55">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FAF9F4">
       <tr><td align="center" style="padding:48px 16px">
         <table role="presentation" width="480" cellpadding="0" cellspacing="0" style="max-width:480px;width:100%">
           <tr><td style="padding:0 8px 24px">
@@ -1064,21 +1068,21 @@ export function renderSignupNotificationHtml(v: SignupNotificationVars): string 
           </td></tr>
           <tr><td style="padding:0 8px">
             <h1 style="margin:0 0 12px;font-size:20px;font-weight:600;letter-spacing:-0.01em">${name} created a new workspace</h1>
-            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#1C1B22;border-radius:10px;margin-bottom:20px">
-              <tr><td style="padding:16px 18px;color:#FAFAF7;font-size:14px;line-height:1.7">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#18231D;border-radius:10px;margin-bottom:20px">
+              <tr><td style="padding:16px 18px;color:#FAF9F4;font-size:14px;line-height:1.7">
                 <div><span style="color:#85848F">Workspace</span> &nbsp;<strong style="font-weight:500">${ws}</strong></div>
                 <div><span style="color:#85848F">Slug</span> &nbsp;<span style="font-family:ui-monospace,JetBrains Mono,Menlo,monospace">${slug}</span></div>
-                <div><span style="color:#85848F">Admin</span> &nbsp;${name} &lt;<a href="mailto:${email}" style="color:#FAFAF7">${email}</a>&gt;</div>
+                <div><span style="color:#85848F">Admin</span> &nbsp;${name} &lt;<a href="mailto:${email}" style="color:#FAF9F4">${email}</a>&gt;</div>
               </td></tr>
             </table>
             ${url ? `
             <table role="presentation" cellpadding="0" cellspacing="0" style="margin-bottom:24px">
-              <tr><td style="border-radius:8px;background:#1C1B22">
-                <a href="${url}" style="display:inline-block;padding:11px 22px;font-size:14px;font-weight:500;color:#FAFAF7;text-decoration:none;border-radius:8px">Open Crumb</a>
+              <tr><td style="border-radius:8px;background:#18231D">
+                <a href="${url}" style="display:inline-block;padding:11px 22px;font-size:14px;font-weight:500;color:#FAF9F4;text-decoration:none;border-radius:8px">Open Crumb</a>
               </td></tr>
             </table>` : ""}
           </td></tr>
-          <tr><td style="padding:32px 8px 0;border-top:1px solid rgba(28,27,34,0.08)">
+          <tr><td style="padding:32px 8px 0;border-top:1px solid rgba(24,35,29,0.08)">
             <p style="margin:24px 0 0;font-size:11px;color:#85848F">
               You're receiving this because <span style="font-family:ui-monospace,Menlo,monospace">CRUMB_OPS_EMAIL</span> is set on this Crumb deployment. Unset it to stop these.
             </p>
@@ -1123,8 +1127,8 @@ export function renderSupportRequestHtml(v: SupportRequestVars): string {
   const body = escapeHtml(v.message).replace(/\n/g, "<br>");
   return `<!doctype html>
 <html lang="en">
-  <body style="margin:0;background:#FAFAF7;font-family:-apple-system,BlinkMacSystemFont,Inter,Segoe UI,Roboto,sans-serif;color:#1C1B22;line-height:1.55">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FAFAF7">
+  <body style="margin:0;background:#FAF9F4;font-family:-apple-system,BlinkMacSystemFont,Inter,Segoe UI,Roboto,sans-serif;color:#18231D;line-height:1.55">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FAF9F4">
       <tr><td align="center" style="padding:48px 16px">
         <table role="presentation" width="480" cellpadding="0" cellspacing="0" style="max-width:480px;width:100%">
           <tr><td style="padding:0 8px 24px">
@@ -1133,15 +1137,15 @@ export function renderSupportRequestHtml(v: SupportRequestVars): string {
           </td></tr>
           <tr><td style="padding:0 8px">
             <h1 style="margin:0 0 12px;font-size:20px;font-weight:600;letter-spacing:-0.01em">${subject}</h1>
-            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#1C1B22;border-radius:10px;margin-bottom:20px">
-              <tr><td style="padding:16px 18px;color:#FAFAF7;font-size:14px;line-height:1.7">
-                <div><span style="color:#85848F">From</span> &nbsp;${name} &lt;<a href="mailto:${email}" style="color:#FAFAF7">${email}</a>&gt;</div>
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#18231D;border-radius:10px;margin-bottom:20px">
+              <tr><td style="padding:16px 18px;color:#FAF9F4;font-size:14px;line-height:1.7">
+                <div><span style="color:#85848F">From</span> &nbsp;${name} &lt;<a href="mailto:${email}" style="color:#FAF9F4">${email}</a>&gt;</div>
                 <div><span style="color:#85848F">Workspace</span> &nbsp;<strong style="font-weight:500">${ws}</strong></div>
               </td></tr>
             </table>
-            <div style="font-size:14px;line-height:1.7;color:#1C1B22;white-space:normal">${body}</div>
+            <div style="font-size:14px;line-height:1.7;color:#18231D;white-space:normal">${body}</div>
           </td></tr>
-          <tr><td style="padding:32px 8px 0;border-top:1px solid rgba(28,27,34,0.08)">
+          <tr><td style="padding:32px 8px 0;border-top:1px solid rgba(24,35,29,0.08)">
             <p style="margin:24px 0 0;font-size:11px;color:#85848F">
               Sent from the in-app Help &rarr; Contact form. Reply directly to reach ${name}.
             </p>
@@ -1181,15 +1185,15 @@ export function renderCheckinHtml(v: CheckinVars): string {
   const ws = escapeHtml(v.workspaceName);
   const buttons = v.buttons.map((b) => `
             <tr><td style="padding:0 0 10px">
-              <a href="${escapeHtml(b.url)}" style="display:block;padding:12px 16px;border:1px solid rgba(28,27,34,0.18);border-radius:8px;font-size:14px;font-weight:500;color:#1C1B22;text-decoration:none">${escapeHtml(b.label)}</a>
+              <a href="${escapeHtml(b.url)}" style="display:block;padding:12px 16px;border:1px solid rgba(24,35,29,0.18);border-radius:8px;font-size:14px;font-weight:500;color:#18231D;text-decoration:none">${escapeHtml(b.label)}</a>
             </td></tr>`).join("");
   return `<!doctype html>
 <html lang="en">
-  <body style="margin:0;background:#FAFAF7;font-family:-apple-system,BlinkMacSystemFont,Inter,Segoe UI,Roboto,sans-serif;color:#1C1B22;line-height:1.55">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FAFAF7">
+  <body style="margin:0;background:#FAF9F4;font-family:-apple-system,BlinkMacSystemFont,Inter,Segoe UI,Roboto,sans-serif;color:#18231D;line-height:1.55">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FAF9F4">
       <tr><td align="center" style="padding:48px 16px">
         <table role="presentation" width="480" cellpadding="0" cellspacing="0" style="max-width:480px;width:100%">
-          <tr><td style="padding:0 8px;font-size:15px;color:#1C1B22">
+          <tr><td style="padding:0 8px;font-size:15px;color:#18231D">
             <p style="margin:0 0 16px">Hi ${name},</p>
             <p style="margin:0 0 16px">You set up <strong>${ws}</strong> on Crumb yesterday, and it's been quiet since. That's normal, but I wanted to check in.</p>
             <p style="margin:0 0 20px">Which of these is closest? One click is plenty.</p>
@@ -1234,14 +1238,14 @@ export function renderLifecycleHtml(v: LifecycleVars): string {
   const paras = v.paragraphs.map((p) => `<p style="margin:0 0 16px">${escapeHtml(p)}</p>`).join("\n            ");
   return `<!doctype html>
 <html lang="en">
-  <body style="margin:0;background:#FAFAF7;font-family:-apple-system,BlinkMacSystemFont,Inter,Segoe UI,Roboto,sans-serif;color:#1C1B22;line-height:1.55">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FAFAF7">
+  <body style="margin:0;background:#FAF9F4;font-family:-apple-system,BlinkMacSystemFont,Inter,Segoe UI,Roboto,sans-serif;color:#18231D;line-height:1.55">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FAF9F4">
       <tr><td align="center" style="padding:48px 16px">
         <table role="presentation" width="480" cellpadding="0" cellspacing="0" style="max-width:480px;width:100%">
-          <tr><td style="padding:0 8px;font-size:15px;color:#1C1B22">
+          <tr><td style="padding:0 8px;font-size:15px;color:#18231D">
             <p style="margin:0 0 16px">Hi ${escapeHtml(v.firstName)},</p>
             ${paras}
-            <p style="margin:0 0 20px"><a href="${escapeHtml(v.button.url)}" style="display:inline-block;padding:12px 18px;border-radius:8px;background:#1C1B22;color:#FAFAF7;font-size:14px;font-weight:500;text-decoration:none">${escapeHtml(v.button.label)}</a></p>
+            <p style="margin:0 0 20px"><a href="${escapeHtml(v.button.url)}" style="display:inline-block;padding:12px 18px;border-radius:8px;background:#18231D;color:#FAF9F4;font-size:14px;font-weight:500;text-decoration:none">${escapeHtml(v.button.label)}</a></p>
             <p style="margin:0 0 16px">If something is in the way, just reply. It comes straight to me.</p>
             <p style="margin:0">Vlad<br><span style="color:#5C5B66">Crumb</span></p>
           </td></tr>
@@ -1280,14 +1284,14 @@ export function renderCheckinAnswerHtml(v: CheckinAnswerVars): string {
   const email = escapeHtml(v.adminEmail);
   return `<!doctype html>
 <html lang="en">
-  <body style="margin:0;background:#FAFAF7;font-family:-apple-system,BlinkMacSystemFont,Inter,Segoe UI,Roboto,sans-serif;color:#1C1B22;line-height:1.55">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FAFAF7">
+  <body style="margin:0;background:#FAF9F4;font-family:-apple-system,BlinkMacSystemFont,Inter,Segoe UI,Roboto,sans-serif;color:#18231D;line-height:1.55">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FAF9F4">
       <tr><td align="center" style="padding:48px 16px">
         <table role="presentation" width="480" cellpadding="0" cellspacing="0" style="max-width:480px;width:100%">
           <tr><td style="padding:0 8px">
             <div style="font-size:12px;color:#5C5B66;margin-bottom:8px">Check-in answer · ${escapeHtml(v.workspaceName)}</div>
             <h1 style="margin:0 0 12px;font-size:20px;font-weight:600;letter-spacing:-0.01em">${escapeHtml(v.answer)}</h1>
-            <p style="margin:0 0 16px;font-size:14px">${name} &lt;<a href="mailto:${email}" style="color:#1C1B22">${email}</a>&gt; picked this in the 24-hour check-in email.</p>
+            <p style="margin:0 0 16px;font-size:14px">${name} &lt;<a href="mailto:${email}" style="color:#18231D">${email}</a>&gt; picked this in the 24-hour check-in email.</p>
             <p style="margin:0;font-size:12px;color:#5C5B66">Reply to this email to write to ${name} directly.</p>
           </td></tr>
         </table>
@@ -1396,7 +1400,7 @@ export function renderPortalSignInHtml(v: PortalSignInVars): string {
     rows: `
           <tr><td style="padding:0 8px">
             <h1 style="margin:0 0 12px;font-size:18px;font-weight:600;letter-spacing:-0.01em">${escapeHtml(t.signInSummary)}</h1>
-            <p style="margin:0;font-size:14px;color:#3A3946">${escapeHtml(portalSignInAsk(v))}</p>
+            <p style="margin:0;font-size:14px;color:#37443D">${escapeHtml(portalSignInAsk(v))}</p>
           </td></tr>
           <tr><td style="padding:24px 8px 0">
             ${buttonHtml(v.link, t.signIn)}

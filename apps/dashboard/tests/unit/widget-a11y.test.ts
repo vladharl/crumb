@@ -99,6 +99,21 @@ describe("widget non-text contrast (WCAG 1.4.11, 3:1)", () => {
   });
 });
 
+describe("the logo on the launcher", () => {
+  it("wears Crumb's two colors until a workspace picks a dot color", () => {
+    expect(w.markColors("#2F5BFF", "#FFFFFF")).toEqual({ body: "#CF470D", crumb: "#17352A" });
+    expect(w.markColors("#2f5bff", "#1C1A17")).toEqual({ body: "#F5753D", crumb: "#DDE8D0" });
+    expect(w.markColors("#7A5BD6", "#1C1A17")).toEqual({ body: "#7A5BD6", crumb: "#7A5BD6" });
+  });
+
+  it("keeps both of its parts at 3:1 on the stock launchers", () => {
+    for (const bg of ["#FFFFFF", "#1C1A17"]) {
+      const m = w.markColors("#2F5BFF", bg);
+      for (const c of [m.body, m.crumb]) expect(contrast(parse(c), parse(bg)), `${c} on ${bg}`).toBeGreaterThanOrEqual(3);
+    }
+  });
+});
+
 describe("tablist keys", () => {
   it("arrows wrap, Home/End jump, anything else is left alone", () => {
     expect(w.tabStep("ArrowRight", 0, 3)).toBe(1);

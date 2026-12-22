@@ -187,14 +187,15 @@ describe("team invite email", () => {
     expect(m.text).toContain("Crumb is where Acme keeps customer feedback");
     expect(m.text).toContain(link);
     expect(m.text).toContain("expires in 7 days");
-    expect(m.html.match(/border-radius:8px;background:#1C1B22/g)).toHaveLength(1);
+    expect(m.html.match(/border-radius:8px;background:#18231D/g)).toHaveLength(1);
     expect(m.html).toContain(`href="${link}"`);
     expect(m.subject + m.html + m.text).not.toContain("—");
   });
 });
 
 describe("sign-in, signup and teammate emails", () => {
-  it("use a text mark, since Gmail and Outlook drop inline SVG", async () => {
+  it("use a hosted PNG mark, since Gmail and Outlook drop inline SVG", async () => {
+    process.env.CRUMB_APP_URL = "https://crumb.acme.test/";
     const link = "https://crumb.acme.test/x";
     await sendMagicLink({ to: "dev@acme.co", link, ttlMinutes: 15 });
     await sendSignupVerify({ to: "dev@acme.co", link, ttlMinutes: 30, workspaceName: "Acme" });
@@ -204,7 +205,8 @@ describe("sign-in, signup and teammate emails", () => {
     });
     for (const m of sent.slice(-3)) {
       expect(m.html).not.toContain("<svg");
-      expect(m.html).toContain("&#9679;");
+      expect(m.html).toContain('src="https://crumb.acme.test/crumb-mark.png"');
     }
+    delete process.env.CRUMB_APP_URL;
   });
 });

@@ -1,7 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-5 -5 42 42">
-  <circle cx="16" cy="3"  r="3.0" fill="#2F5BFF" fill-opacity="0.40" />
-  <circle cx="28" cy="11" r="3.5" fill="#2F5BFF" fill-opacity="0.60" />
-  <circle cx="28" cy="22" r="4.0" fill="#2F5BFF" fill-opacity="0.78" />
-  <circle cx="17" cy="29" r="4.5" fill="#2F5BFF" fill-opacity="0.92" />
-  <circle cx="4"  cy="22" r="5.0" fill="#2F5BFF" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <style>.b{fill:#CF470D}.c{fill:#17352A}@media (prefers-color-scheme:dark){.b{fill:#F5753D}.c{fill:#DDE8D0}}</style>
+  <path class="b" d="M92 47A44 44 0 0 1 35.9 89.8C32 88.7 25 94 17.5 96.2C13.8 97.3 11.3 94.3 12.3 90.8C14 85 13.8 75.4 11.5 72.1A44 44 0 0 1 56.2 4.3A3 3 0 0 1 58.3 8.5A25.5 25.5 0 0 0 88.2 44.1A3 3 0 0 1 92 47Z"/>
+  <circle class="c" cx="81.3" cy="19.5" r="15.5"/>
 </svg>

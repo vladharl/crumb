@@ -9,8 +9,8 @@ import { useCallback, useEffect, useState } from "react";
 
 export type ThemePref = "system" | "light" | "dark";
 export const THEME_KEY = "crumb-theme";
-const LIGHT_BAR = "#FAFAF7";
-const DARK_BAR = "#141418";
+const LIGHT_BAR = "#FAF9F4";
+const DARK_BAR = "#111613";
 
 // Runs before first paint (inline in the app layout), so a dark page never
 // flashes light. Kept tiny and dependency-free on purpose.

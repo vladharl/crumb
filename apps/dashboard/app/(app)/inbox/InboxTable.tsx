@@ -187,7 +187,7 @@ function ageFrom(iso: string, now: number): string {
 /**
  * The empty inbox — distinct states for a distinct feeling. Reaching zero on
  * "Your turn" is the vendor's whole payoff (PRODUCT.md: feeling *on top of it*,
- * nothing slipping through), so that one earns a brand moment: the crumb trail
+ * nothing slipping through), so that one earns a brand moment: the logo's crumb
  * lands into place (see .inbox-empty-mark.land in globals.css), once, then
  * rests. Every other empty — a filter miss, an empty Waiting/Closed tab — stays
  * deliberately quiet; a celebration on every blank screen would just be noise.
@@ -221,7 +221,7 @@ function InboxEmpty({
     );
   }
 
-  // "Your turn" at zero — the milestone. The trail lands, then rests.
+  // "Your turn" at zero — the milestone. The crumb lands, then rests.
   if (tab === "yours") {
     return (
       <div className="inbox-empty" role="cell">
@@ -689,7 +689,7 @@ export function InboxTable({
       const prev = prevTops.current.get(id);
       if (prev === undefined) {                    // a freshly entered row — no morph
         if (arrived.current.has(id) && top > -80 && top < vh + 80) {
-          const tint = getComputedStyle(el).getPropertyValue("--accent-soft").trim() || "#E7EEFF";
+          const tint = getComputedStyle(el).getPropertyValue("--accent-soft").trim() || "#E6EEDB";
           el.animate(
             [
               { opacity: 0, transform: "translateY(-8px)", backgroundColor: tint },

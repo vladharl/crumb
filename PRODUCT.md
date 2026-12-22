@@ -22,7 +22,7 @@ It ships from one repo to two shapes: a free, AGPL **community** build for self-
 
 **Warm · attentive · quietly confident** — playful in microdoses.
 
-The voice is plainspoken and a little wry, never corporate ("feedback vanish into a black hole," "the step most feedback tools quietly skip"). It earns trust through follow-through and calm craft rather than enterprise chrome or hype. The guiding metaphor runs through the whole product: **"Follow the trail."** Feedback is a crumb; the loop is a trail of crumbs from heard → answered → decided → closed, made literally visible as a row of growing dots. Personality shows in microdoses — a warm palette, a wink of copy, the trail motif — and then gets out of the way so the work can happen.
+The voice is plain and short, with no tag lines and no hype. Feedback is a crumb, and the loop is a trail of crumbs from heard to answered, decided and closed, drawn as a row of growing dots.
 
 Emotional goals: the vendor feels *on top of it* (calm, in control, nothing slipping through); the customer feels *heard* (their note went somewhere real and will come back).
 
@@ -32,7 +32,7 @@ The dashboard should explicitly NOT look like:
 
 - **A generic SaaS dashboard** — cold blue/gray neutrals, gradient hero-metric cards, identical icon + heading + text card grids, a Linear-clone-by-default. Crumb's warmth and the trail motif are the whole differentiator; don't sand them off into template SaaS.
 - **Enterprise heaviness** — Jira / Salesforce density and chrome: joyless, over-toolbarred, every pixel a control. Crumb is dense where the work needs it (inbox, tables) and calm everywhere else.
-- **Trendy "AI tool" dark mode** — neon accents, glassmorphism, purple gradients. Crumb is light, warm, and on paper; glass and neon would break the material.
+- **Trendy "AI tool" dark mode** — neon accents, glassmorphism, purple gradients. Crumb is light and warm, with a quiet dark theme that uses the same tokens.
 - **Childish or over-playful** — emoji-soup, bubbly over-rounded shapes, toy-like UI. The playfulness stays *micro*: it's a seasoning, not the dish.
 
 ## Design Principles
@@ -47,7 +47,7 @@ The dashboard should explicitly NOT look like:
 
 Target **WCAG 2.1 AA.**
 
-- Body text meets ≥4.5:1 against its surface; the primary ink (toasted brown) on cream clears this comfortably. Muted and tertiary tones are reserved for secondary, non-essential, or large text — never load-bearing body copy.
-- Full keyboard operability with a visible focus treatment (ember focus ring / soft glow) on every interactive control.
+- Body text meets ≥4.5:1 against its surface; the primary ink on the warm white ground clears this. Muted and tertiary tones are reserved for secondary, non-essential, or large text — never load-bearing body copy.
+- Full keyboard operability with a visible focus treatment (focus ring) on every interactive control.
 - Color is never the only signal: status carries a dot **and** a label, the trail carries shape **and** an `aria-label`.
 - `prefers-reduced-motion: reduce` has a real alternative for every animation (the skeleton shimmer and trail pulse already degrade to static); motion only ever conveys state, never decorates.

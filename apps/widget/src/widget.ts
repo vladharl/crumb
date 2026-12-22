@@ -315,27 +315,10 @@ function readConfig(): Config | null {
 }
 
 // ─── brand mark ────────────────────────────────────────────
-// The Loop: five dots curving into a comma. Same composition as the
-// dashboard's `BrandMark` so the brand reads identically across the product.
-// viewBox is padded ( -5 to 37 in both axes ) so the outermost dots have
-// ~4px of breathing room and never get clipped by the SVG bounds. Dot
-// coordinates themselves stay on the same 32-unit grid as the rest of
-// the brand so the composition reads the same as the dashboard mark.
-const LOOP_LAUNCHER = `<svg viewBox="-5 -5 42 42" aria-hidden="true">
-  <circle cx="16" cy="3"  r="2.6" opacity="0.30"/>
-  <circle cx="28" cy="11" r="3.1" opacity="0.46"/>
-  <circle cx="28" cy="22" r="3.6" opacity="0.62"/>
-  <circle cx="17" cy="29" r="4.1" opacity="0.80"/>
-  <circle cx="4"  cy="22" r="4.6" opacity="0.95"/>
-</svg>`;
-
-const LOOP_HEAD = `<svg viewBox="0 0 32 32" aria-hidden="true">
-  <circle cx="16" cy="5"  r="2.0" opacity="0.45"/>
-  <circle cx="26" cy="11" r="2.4" opacity="0.60"/>
-  <circle cx="27" cy="22" r="2.8" opacity="0.75"/>
-  <circle cx="18" cy="28" r="3.2" opacity="0.88"/>
-  <circle cx="7"  cy="22" r="3.6"/>
-</svg>`;
+// The logo: a speech bubble and its crumb, the small-size drawing of the
+// dashboard's `BrandMark`. The launcher and the panel head share it; styles.ts
+// colors it (Crumb's own colors until a workspace picks its dot color).
+const MARK = `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M92 47A44 44 0 0 1 35.9 89.8C32 88.7 25 94 17.5 96.2C13.8 97.3 11.3 94.3 12.3 90.8C14 85 13.8 75.4 11.5 72.1A44 44 0 0 1 56.2 4.3A3 3 0 0 1 58.3 8.5A25.5 25.5 0 0 0 88.2 44.1A3 3 0 0 1 92 47Z"/><circle cx="81.3" cy="19.5" r="15.5"/></svg>`;
 
 // ─── icons ─────────────────────────────────────────────────
 const ICONS = {
@@ -507,6 +490,15 @@ export function linkExpired(href: string, now = Date.now()): boolean {
   let exp: string | null = null;
   try { exp = new URL(href).searchParams.get("exp"); } catch { /* not a URL */ }
   return !!exp && /^\d+$/.test(exp) && Number(exp) * 1000 - 30_000 <= now;
+}
+
+// The logo's colors on a background. A workspace that kept the stock dot color
+// gets Crumb's own two colors; a picked dot color tints the whole mark. The
+// Settings > Branding preview has the same rule (BrandingCard.tsx).
+const STOCK_DOT = "#2F5BFF";
+export function markColors(dot: string, bg: string): { body: string; crumb: string } {
+  if (dot.trim().toUpperCase() !== STOCK_DOT) return { body: dot, crumb: dot };
+  return inkOn(bg) === "#FFFFFF" ? { body: "#F5753D", crumb: "#DDE8D0" } : { body: "#CF470D", crumb: "#17352A" };
 }
 
 // The vendor's accent, when white text on it reads at 4.5:1 (it fills the
@@ -709,7 +701,7 @@ function init(config: Config) {
   launcher.style.pointerEvents = "none";
   launcher.style.opacity = "0";
   launcher.innerHTML = `
-    <span class="l-mark">${LOOP_LAUNCHER}</span>
+    <span class="l-mark">${MARK}</span>
     <span class="l-label">${t.feedback}</span>
     <span class="l-count" aria-hidden="true" hidden><span class="l-num"></span></span>`;
   shadow.appendChild(launcher);
@@ -795,10 +787,11 @@ function init(config: Config) {
     offsetY?: number | null;
   }) {
     if (opts.dot) {
-      launcher.style.setProperty("--crumb-accent", opts.dot);
+      const stock = opts.dot.trim().toUpperCase() === STOCK_DOT;
+      launcher.style.setProperty("--crumb-accent", stock ? "#CF470D" : opts.dot);
       // Inside the panel the accent fills the primary button and draws the
       // focus ring, unless white on it would fail 4.5:1 (then the panel's ink).
-      const brand = readableAccent(opts.dot);
+      const brand = stock ? "#1D5540" : readableAccent(opts.dot);
       panel.classList.toggle("branded", !!brand); // hover darkens it a step
       if (brand) {
         panel.style.setProperty("--c-brand", brand);
@@ -813,9 +806,16 @@ function init(config: Config) {
       launcher.style.setProperty("--crumb-launcher-ink", inkOn(opts.bg));
     }
     if (opts.dot) {
+      const lb = markColors(opts.dot, opts.bg ?? "#FFFFFF");
+      launcher.style.setProperty("--mark-body", lb.body);
+      launcher.style.setProperty("--mark-crumb", lb.crumb);
+      const pb = markColors(readableAccent(opts.dot) ?? STOCK_DOT, "#FFFFFF");
+      panel.style.setProperty("--mark-body", pb.body);
+      panel.style.setProperty("--mark-crumb", pb.crumb);
       // The count badge: the dot color, with whichever of white or ink reads on it.
-      launcher.style.setProperty("--crumb-count-bg", opts.dot);
-      launcher.style.setProperty("--crumb-count-ink", inkOn(opts.dot));
+      const count = opts.dot.trim().toUpperCase() === STOCK_DOT ? "#CF470D" : opts.dot;
+      launcher.style.setProperty("--crumb-count-bg", count);
+      launcher.style.setProperty("--crumb-count-ink", inkOn(count));
     }
     if (opts.edge === "right" || opts.edge === "left") {
       host.setAttribute("data-edge", opts.edge);
@@ -1972,7 +1972,7 @@ function init(config: Config) {
       <div class="head">
         ${withBack
           ? `<button class="back" aria-label="${t.back}" data-act="back">${ICONS.back}</button>`
-          : `<span class="brand-mark">${LOOP_HEAD}</span>`}
+          : `<span class="brand-mark">${MARK}</span>`}
         <div class="title"><span id="${mainPane && root === mainPane ? "crumb-title-main" : "crumb-title"}">${escapeHtml(title)}</span>${sub ? `<div class="sub">${escapeHtml(sub)}</div>` : ""}</div>
         ${(!withBack && me?.email_enabled) ? `<button class="close" aria-label="${t.notifSettings}" data-act="open-settings">${ICONS.gear}</button>` : ""}
         ${expandable ? `<button class="close" aria-label="${expanded ? t.collapse : t.expand}" data-act="toggle-expand">${expanded ? ICONS.collapse : ICONS.expand}</button>` : ""}

@@ -1,4 +1,4 @@
-import { BrandMark } from "@crumb/ui";
+import { BrandMark, BrandName } from "@crumb/ui";
 import { safeNextPath } from "@/lib/auth";
 import { ContinueForm } from "../LoginForm";
 
@@ -22,8 +22,7 @@ export default function ContinuePage({ searchParams }: { searchParams: { token?:
           <div className="row gap-3 center">
             <BrandMark width={36} height={36} />
             <div className="col">
-              <span className="serif" style={{ fontSize: 22, lineHeight: 1.05 }}>Crumb</span>
-              <span className="text-xs muted">Follow the trail.</span>
+              <BrandName height={19} />
             </div>
           </div>
 

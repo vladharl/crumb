@@ -7,8 +7,8 @@ export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt
 
 // Crumb's paper tokens (app/globals.css), inlined: this page has no app shell.
 const CSS =
-  `:root{--bg:#FAFAF7;--surface:#FFFFFF;--text:#1C1B22;--text-2:#3A3946;--mute:rgba(28,27,34,.70);` +
-  `--hair:rgba(28,27,34,.09);--focus-ring:#1E44D8;--accent-soft:#E7EEFF}` +
+  `:root{--bg:#FAF9F4;--surface:#FFFFFF;--text:#18231D;--text-2:#37443D;--mute:rgba(24,35,29,.70);` +
+  `--hair:rgba(24,35,29,.09);--focus-ring:#1D5540;--accent-soft:#E6EEDB}` +
   `*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:16px;` +
   `background:var(--bg);color:var(--text);font:13px/1.5 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}` +
   `main{width:380px;max-width:100%;background:var(--surface);border:1px solid var(--hair);border-radius:16px;padding:28px}` +

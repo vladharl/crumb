@@ -18,7 +18,7 @@ const sec = (s: number) => Math.round(s * FPS);
 const Intro: React.FC = () => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  // The wordmark + taglines rise in just after the Loop begins drawing.
+  // The wordmark rises in just after the Loop begins drawing.
   const rise = spring({ frame: frame - 14, fps, config: { damping: 200 } });
   const y = interpolate(rise, [0, 1], [22, 0]);
   const opacity = interpolate(frame, [14, 34], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
@@ -29,9 +29,6 @@ const Intro: React.FC = () => {
         <div style={{ transform: `translateY(${y}px)`, opacity, marginTop: 30 }}>
           <div style={{ fontFamily: DISPLAY, fontSize: 128, fontWeight: 700, color: BRAND.brown, letterSpacing: -4, lineHeight: 1 }}>
             Crumb
-          </div>
-          <div style={{ fontFamily: DISPLAY, fontSize: 40, fontWeight: 500, color: BRAND.ember, marginTop: 10, letterSpacing: -0.5 }}>
-            Follow the trail.
           </div>
           <div style={{ fontFamily: BODY, fontSize: 28, fontWeight: 400, color: BRAND.warmGray, marginTop: 26, letterSpacing: 0.2, maxWidth: 1000, marginLeft: "auto", marginRight: "auto", lineHeight: 1.35 }}>
             Dramatically shorten the loop between customers and product teams.
@@ -54,7 +51,7 @@ const Window: React.FC<{ src: string; sceneFrames: number }> = ({ src, sceneFram
         width: 1180,
         borderRadius: 16,
         overflow: "hidden",
-        boxShadow: "0 36px 110px rgba(74,46,31,0.28)",
+        boxShadow: "0 36px 110px rgba(24,35,29,0.28)",
         border: `1px solid ${BRAND.cream2}`,
         transform: `scale(${scale})`,
       }}

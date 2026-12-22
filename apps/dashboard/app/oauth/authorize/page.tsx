@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { BrandMark } from "@crumb/ui";
+import { BrandMark, BrandName } from "@crumb/ui";
 import { getSession } from "@/lib/auth";
 import { isDemo } from "@/lib/demo";
 import { findClient } from "@/lib/oauth";
@@ -19,7 +19,7 @@ function Shell({ children }: { children: React.ReactNode }) {
         <div className="col gap-4">
           <div className="row gap-3 center">
             <BrandMark width={36} height={36} />
-            <span className="serif" style={{ fontSize: 22, lineHeight: 1.05 }}>Crumb</span>
+            <BrandName height={19} />
           </div>
           <hr className="divider" />
           {children}
