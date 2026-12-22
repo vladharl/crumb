@@ -1,26 +1,22 @@
 "use client";
 
-import { useRef, useState, useTransition, type ReactNode } from "react";
-import { Btn, Field, Ic } from "@crumb/ui";
+import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { Btn, Field } from "@crumb/ui";
 import { resendSignup, startSignup } from "./actions";
+import { useBadge } from "./BadgeFrame";
+import css from "./signup.module.css";
 import { TurnstileWidget } from "./TurnstileWidget";
-
-const ERROR_BOX = {
-  background: "var(--err-bg)",
-  border: "1px solid var(--err-border)",
-  color: "var(--err-text)",
-  borderRadius: "var(--r-sm)",
-  padding: "10px 12px",
-};
 
 type Details = { workspaceName: string; adminName: string; adminEmail: string };
 
-export function SignupForm({ turnstileSiteKey, billing, source, expired }: {
+export function SignupForm({ turnstileSiteKey, billing, source, problem, expired }: {
   turnstileSiteKey?: string | null;
   // Where the visitor came from (lib/growth signupSource), re-checked on the server.
   source?: string | null;
   // A pricing CTA's ?plan=&interval= (vetted by the page), carried into the emailed link.
   billing: Record<string, string>;
+  // What went wrong with the link the visitor came from, if anything did.
+  problem?: string | null;
   // A signup whose link expired: it prefills the form, and one click sends a fresh link.
   expired?: Details;
 }) {
@@ -36,6 +32,10 @@ export function SignupForm({ turnstileSiteKey, billing, source, expired }: {
   const [attempt, setAttempt] = useState(0);
   const [pending, startTransition] = useTransition();
   const emailInput = useRef<HTMLInputElement>(null);
+
+  // The badge beside the form carries what they type.
+  const setBadge = useBadge();
+  useEffect(() => setBadge({ name: adminName, company: workspaceName }), [setBadge, adminName, workspaceName]);
 
   const resend = () => {
     setError(null);
@@ -65,30 +65,30 @@ export function SignupForm({ turnstileSiteKey, billing, source, expired }: {
   return (
     <>
       {view !== "form" && (
-        <div className="col gap-3">
-          <div className="col gap-1">
-            <span className="serif text-md">{view === "expired" ? "That link expired." : "Check your email."}</span>
-            <p className="text-sm note">
+        <div className={css.steps}>
+          <div className={css.head}>
+            <h1>{view === "expired" ? "That link expired." : "Check your email."}</h1>
+            <p>
               {view === "expired" ? (
                 <>
                   No need to start over. We kept your details for{" "}
-                  <strong style={{ fontWeight: 600 }}>{workspaceName}</strong>, so one click sends a fresh link
-                  to <span className="mono">{adminEmail}</span>.
+                  <strong>{workspaceName}</strong>, so one click sends a fresh link
+                  to <strong>{adminEmail}</strong>.
                 </>
               ) : (
                 <>
-                  We sent a link to <span className="mono">{adminEmail.trim()}</span>. Open it to finish
+                  We sent a link to <strong>{adminEmail.trim()}</strong>. Open it to finish
                   creating your workspace and sign in.
                 </>
               )}
             </p>
           </div>
 
-          {notice && <p className="text-sm muted note" role="status">{notice}</p>}
-          {error && <div className="text-sm" role="alert" style={ERROR_BOX}>{error}</div>}
+          {notice && <p role="status">{notice}</p>}
+          {error && <div className={css.error} role="alert">{error}</div>}
 
-          <div className="row gap-2" style={{ flexWrap: "wrap" }}>
-            <Btn type="button" variant={view === "expired" ? "primary" : undefined} onClick={resend} disabled={pending}>
+          <div className={css.row}>
+            <Btn type="button" lg={view === "expired"} variant={view === "expired" ? "primary" : undefined} onClick={resend} disabled={pending}>
               {pending ? "Sending…" : view === "expired" ? "Send a new link" : "Resend the link"}
             </Btn>
             <Btn type="button" variant="ghost" onClick={editEmail} disabled={pending}>
@@ -100,9 +100,14 @@ export function SignupForm({ turnstileSiteKey, billing, source, expired }: {
 
       {/* Hidden rather than unmounted while the panel shows: Turnstile renders
           its widget once per page load, and "Use a different email" needs it. */}
-      <div hidden={view !== "form"}>
+      <div className={css.steps} hidden={view !== "form"}>
+        <div className={css.head}>
+          <h1>Start free.</h1>
+          <p>Already have a workspace? <a href="/login">Sign in</a></p>
+        </div>
+        {problem && <div className={css.error} role="alert">{problem}</div>}
         <form
-          className="col gap-3"
+          className={css.steps}
           onSubmit={(e) => {
             e.preventDefault();
             setError(null);
@@ -118,27 +123,13 @@ export function SignupForm({ turnstileSiteKey, billing, source, expired }: {
             });
           }}
         >
-          <Field label="Workspace name" htmlFor="signup-workspace">
-            <input
-              id="signup-workspace"
-              name="workspaceName"
-              required
-              autoFocus={!expired}
-              className="input"
-              placeholder="Acme Inc."
-              value={workspaceName}
-              onChange={e => setWorkspaceName(e.target.value)}
-              disabled={pending}
-            />
-          </Field>
-
-          <hr className="divider" />
-
           <Field label="Your name" htmlFor="signup-name">
             <input
               id="signup-name"
               name="adminName"
               required
+              autoFocus={!expired}
+              autoComplete="name"
               className="input"
               placeholder="Jane Doe"
               value={adminName}
@@ -147,7 +138,7 @@ export function SignupForm({ turnstileSiteKey, billing, source, expired }: {
             />
           </Field>
 
-          <Field label="Your work email" htmlFor="signup-email">
+          <Field label="Work email" htmlFor="signup-email">
             <input
               ref={emailInput}
               id="signup-email"
@@ -163,6 +154,20 @@ export function SignupForm({ turnstileSiteKey, billing, source, expired }: {
             />
           </Field>
 
+          <Field label="Workspace name" htmlFor="signup-workspace">
+            <input
+              id="signup-workspace"
+              name="workspaceName"
+              required
+              autoComplete="organization"
+              className="input"
+              placeholder="Acme Inc."
+              value={workspaceName}
+              onChange={e => setWorkspaceName(e.target.value)}
+              disabled={pending}
+            />
+          </Field>
+
           {Object.entries(billing).map(([name, value]) => (
             <input key={name} type="hidden" name={name} value={value} />
           ))}
@@ -170,26 +175,25 @@ export function SignupForm({ turnstileSiteKey, billing, source, expired }: {
 
           <TurnstileWidget siteKey={turnstileSiteKey} resetKey={attempt} />
 
-          <label className="text-sm muted" style={{ display: "flex", alignItems: "flex-start", gap: 8, lineHeight: 1.5, cursor: "pointer" }}>
+          <label className={css.terms}>
             <input
               type="checkbox"
               name="acceptedTerms"
               checked={agreed}
               onChange={e => setAgreed(e.target.checked)}
               disabled={pending}
-              style={{ marginTop: 3, flex: "0 0 auto" }}
             />
             <span>
               I agree to the{" "}
-              <a href="https://crumb.localhostlabs.net/terms" target="_blank" rel="noopener noreferrer" style={{ color: "var(--accent-deep)", textDecoration: "underline" }}>Terms of Service</a>
+              <a href="https://crumb.localhostlabs.net/terms" target="_blank" rel="noopener noreferrer">Terms of Service</a>
               {" "}and{" "}
-              <a href="https://crumb.localhostlabs.net/privacy" target="_blank" rel="noopener noreferrer" style={{ color: "var(--accent-deep)", textDecoration: "underline" }}>Privacy Policy</a>.
+              <a href="https://crumb.localhostlabs.net/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>.
             </span>
           </label>
 
-          {error && view === "form" && <div className="text-sm" role="alert" style={ERROR_BOX}>{error}</div>}
+          {error && view === "form" && <div className={css.error} role="alert">{error}</div>}
 
-          <Btn variant="primary" lg full icon={<Ic.send style={{ width: 12, height: 12 }} />} disabled={pending || !agreed}>
+          <Btn variant="primary" lg full disabled={pending || !agreed}>
             {pending ? "Sending confirmation…" : "Create workspace"}
           </Btn>
         </form>
@@ -208,7 +212,7 @@ export function ConfirmSignup({ token, billing, children }: {
 }) {
   const [sending, setSending] = useState(false);
   return (
-    <form method="post" action="/signup/verify" className="col gap-3" onSubmit={() => setSending(true)}>
+    <form method="post" action="/signup/verify" className={css.steps} onSubmit={() => setSending(true)}>
       {children}
       <input type="hidden" name="token" value={token} />
       {Object.entries(billing).map(([name, value]) => (
