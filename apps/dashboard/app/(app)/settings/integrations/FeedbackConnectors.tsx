@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { Card, CardHead, Dropdown, Pill } from "@crumb/ui";
 import { useToast } from "@/components/toast";
 import { useConfirm } from "@/components/confirm";
+import { useAutoRefresh } from "@/components/fresh";
 import { errorMessage } from "@/lib/action-error";
 import { gmailTime } from "@/lib/timefmt";
 import {
@@ -122,7 +123,7 @@ function connectorError(code: string | null | undefined, def: ProviderDef, conne
     case "auth":           return `${def.name} rejected the ${def.credential}. ${connecting ? "Check it and try again." : "Reconnect it."}`;
     case "config":         return `${def.name} didn't accept the connection details. Check them and ${connecting ? "try again" : "reconnect"}.`;
     case "transient":      return "The last sync didn't finish. Crumb will retry automatically.";
-    case "sync_running":   return "A sync is already running. Check back in a few minutes.";
+    case "sync_running":   return "A sync is already running. This page updates when it finishes.";
     case "missing_fields": return "Fill in every field.";
     case "invalid_host":   return def.hostHint ?? errorMessage(code);
     case "not_connected":  return `${def.name} isn't connected.`;
@@ -192,6 +193,9 @@ function ConnectorRow({
   });
   const [days, setDays] = useState("7");
   const [pending, start] = useTransition();
+  // Another sync has this source: follow the page until its result shows.
+  const [following, setFollowing] = useState(false);
+  useAutoRefresh(following, 10_000, 5 * 60_000);
   const connected = !!conn;
   const note = conn ? stateNote(conn, def) : null;
   const canEdit = canManage && !paused;
@@ -268,6 +272,7 @@ function ConnectorRow({
                     onClick={() =>
                       start(async () => {
                         const r = await syncFeedbackNow(def.id);
+                        setFollowing(!r.ok && r.error === "sync_running");
                         toast.show({ message: r.ok ? r.message ?? "Synced." : connectorError(r.error, def), tone: r.ok ? "default" : "error" });
                       })
                     }

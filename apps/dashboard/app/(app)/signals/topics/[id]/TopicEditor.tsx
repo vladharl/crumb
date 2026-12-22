@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Btn, Dropdown } from "@crumb/ui";
 import { useToast } from "@/components/toast";
 import { useConfirm } from "@/components/confirm";
+import { useLeaveGone } from "@/components/fresh";
 import { changeTopic } from "../actions";
 import s from "../topics.module.css";
 
@@ -16,6 +17,7 @@ export function TopicEditor({ topic, parents, others }: { topic: T; parents: Opt
   const router = useRouter();
   const toast = useToast();
   const confirm = useConfirm();
+  const leaveGone = useLeaveGone();
   const [mode, setMode] = useState<null | "rename" | "move" | "merge">(null);
   const [name, setName] = useState(topic.name);
   const [description, setDescription] = useState(topic.description ?? "");
@@ -28,11 +30,16 @@ export function TopicEditor({ topic, parents, others }: { topic: T; parents: Opt
     if (!r.ok) { toast.show({ message: r.error, tone: "error" }); return; }
     toast.show({ message: ok });
     setMode(null);
-    if (edit.kind === "merge" || edit.kind === "retire") router.push(edit.kind === "merge" ? `/signals/topics/${r.id}` : "/signals/topics");
+    // This topic is gone: replace, so Back doesn't lead to it.
+    if (edit.kind === "merge") { router.replace(`/signals/topics/${r.id}`); router.refresh(); }
   });
   const retire = async () => {
     if (!(await confirm({ title: `Retire ${topic.name}?`, body: "Its signals go back to no topic, and Crumb stops putting new ones in it. The change log keeps the old tree.", confirmLabel: "Retire", destructive: true }))) return;
-    run({ kind: "retire" }, `Retired ${topic.name}.`);
+    await leaveGone("/signals/topics", async () => {
+      const r = await changeTopic(topic.id, { kind: "retire" }).catch(() => ({ ok: false as const, error: "Couldn't retire it. Try again." }));
+      toast.show(r.ok ? { message: `Retired ${topic.name}.` } : { message: r.error, tone: "error" });
+      return r.ok;
+    });
   };
   const merge = async () => {
     const target = others.find(o => o.id === into);

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Btn, Pill, StatusPill, type Status } from "@crumb/ui";
 import { useToast } from "@/components/toast";
 import { useConfirm } from "@/components/confirm";
+import { useAutoRefresh } from "@/components/fresh";
 import { errorMessage } from "@/lib/action-error";
 import { LANG_NAMES, type CustomerLang } from "@/lib/email/customer-i18n";
 import { CHANNEL_NAMES, type NoticeChannel } from "@/lib/notices/core";
@@ -35,6 +36,8 @@ export function NoticeRow({ n, langs, canManage }: { n: N; langs: Array<{ lang: 
   const left = Math.max(0, n.total - n.sent - n.skipped - n.failed);
   const st = STATE[n.state] ?? { label: n.state };
   const open = n.state === "queued" || n.state === "sending";
+  // Follow a notice that is going out.
+  useAutoRefresh(open, 5_000);
   const when = new Date(n.createdAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
   const stop = async () => {

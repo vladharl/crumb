@@ -1,10 +1,10 @@
 "use client";
 
-import { useState, useTransition, type ComponentProps } from "react";
-import { useRouter } from "next/navigation";
+import { useState, type ComponentProps } from "react";
 import { Btn, Card, CardHead } from "@crumb/ui";
 import { useToast } from "@/components/toast";
 import { useConfirm } from "@/components/confirm";
+import { useLeaveGone } from "@/components/fresh";
 import { DashboardEditor } from "./DashboardEditor";
 import { deleteDashboard } from "./actions";
 
@@ -25,21 +25,20 @@ export function NewDashboard({ open: open0, ...props }: EditorProps & { open: bo
 /** Edit and Delete on a dashboard the viewer may change. */
 export function DashboardMenu({ canDelete, ...props }: EditorProps & { canDelete: boolean }) {
   const [open, setOpen] = useState(false);
-  const [busy, start] = useTransition();
-  const router = useRouter();
+  const leaveGone = useLeaveGone();
   const toast = useToast();
   const confirm = useConfirm();
   return (
     <>
       <div className="row gap-2" style={{ marginLeft: "auto" }}>
-        <Btn sm onClick={() => setOpen(o => !o)} disabled={busy}>{open ? "Close" : "Edit"}</Btn>
+        <Btn sm onClick={() => setOpen(o => !o)}>{open ? "Close" : "Edit"}</Btn>
         {canDelete && (
-          <Btn sm variant="ghost" disabled={busy} onClick={async () => {
+          <Btn sm variant="ghost" onClick={async () => {
             if (!(await confirm({ title: `Delete "${props.initial?.name}"?`, body: "Its schedule stops too.", confirmLabel: "Delete", destructive: true }))) return;
-            start(async () => {
-              const r = await deleteDashboard(props.initial!.id);
-              if (!r.ok) { toast.show({ message: r.error ?? "Couldn't delete it.", tone: "error" }); return; }
-              router.push("/insights/dashboards");
+            await leaveGone("/insights/dashboards", async () => {
+              const r = await deleteDashboard(props.initial!.id).catch(() => ({ ok: false, error: undefined }));
+              toast.show(r.ok ? { message: "Dashboard deleted." } : { message: r.error ?? "Couldn't delete it.", tone: "error" });
+              return r.ok;
             });
           }}>Delete</Btn>
         )}

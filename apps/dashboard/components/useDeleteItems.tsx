@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import { useConfirm } from "@/components/confirm";
+import { useGone } from "@/components/fresh";
 import { useToast } from "@/components/toast";
 import { cancelWaitingMove, runAction, sendAfterDelay, STATUS_EMAIL_DELAY_MS } from "@/components/ReplyComposer";
 import { errorMessage } from "@/lib/action-error";
@@ -12,8 +14,6 @@ type Target = { shortId: string; title: string };
 
 export type DeleteItemsOptions = {
   onHidden?: (shortIds: string[]) => void;
-  onRestored?: (shortIds: string[]) => void;
-  onDeleted?: (shortIds: string[]) => void;
 };
 
 // The server's cap (DELETE_MAX, lib/items/delete.ts), checked here first so a
@@ -44,46 +44,43 @@ function hiddenMessage(n: number, mode: Mode): string {
   return n === 1 ? "Request deleted." : `${n} requests deleted.`;
 }
 
+type Remove = (list: Target[], mode: Mode, opts: DeleteItemsOptions) => void;
+const RemoveCtx = createContext<Remove>(() => {});
+const threadHref = (shortId: string) => `/thread/${shortId}`;
+
 /**
- * Delete or Mark as spam for a selection of items. Admins only: callers show
- * the entry to admins alone, and the server checks again. Confirms first,
- * then hides the rows (onHidden) behind an Undo toast and commits only once
- * the toast is over (onDeleted), like a status email (useStatusMove). Undo, or
- * a failed commit, brings them back (onRestored). A waiting delete commits at
- * once when the page is hidden or the calling component unmounts, so a caller
- * that navigates away in onHidden gives up the Undo: navigate in onDeleted
- * (the commit re-renders the current page, so a thread shows not found first).
+ * Holds waiting deletes for the whole app (AppShell), so Undo survives moving
+ * between pages: a thread can go back to where it was opened from right away.
  */
-export function useDeleteItems(
-  opts?: DeleteItemsOptions,
-): (items: Array<{ shortId: string; title: string }>, mode: "delete" | "spam") => void {
+export function DeleteItemsProvider({ children }: { children: ReactNode }) {
+  const router = useRouter();
   const toast = useToast();
   const confirm = useConfirm();
-  const callbacks = useRef(opts);
-  callbacks.current = opts;
+  const { hide, show } = useGone();
   // The flush of each delete still inside its Undo window.
   const waiting = useRef(new Set<() => void>());
 
-  // Leaving commits a waiting delete now, rather than on a timer nothing is
-  // left to undo it from.
+  // Leaving the app commits a waiting delete now, rather than on a timer
+  // nothing is left to undo it from.
   useEffect(() => {
     const flushes = waiting.current;
     return () => { for (const flush of [...flushes]) flush(); };
   }, []);
 
-  // The action revalidates every page, so its answer carries the current one
-  // already refreshed: no router.refresh() here.
-  async function commit(shortIds: string[], mode: Mode, n: number) {
+  async function commit(shortIds: string[], mode: Mode) {
+    const n = shortIds.length;
     const res = await runAction(toast, () => deleteItems(shortIds, mode));
-    if (!res) { callbacks.current?.onRestored?.(shortIds); return; }
-    callbacks.current?.onDeleted?.(shortIds);
-    const k = res.restored;
+    if (!res) show(shortIds.map(threadHref));
+    // The action's answer carries the page it was sent from. Moving to another
+    // page meanwhile drops that answer, so ask for the page on screen.
+    router.refresh();
+    const k = res?.restored ?? 0;
     if (k > 0) {
       toast.show({ message: `Unmerged ${k} ${k === 1 ? "request that was" : "requests that were"} merged into ${n === 1 ? "it" : "them"}.` });
     }
   }
 
-  async function run(list: Target[], mode: Mode) {
+  async function run(list: Target[], mode: Mode, opts: DeleteItemsOptions) {
     if (list.length === 0) return;
     if (list.length > DELETE_MAX) {
       toast.show({ message: errorMessage("too_many_items"), tone: "error" });
@@ -92,17 +89,19 @@ export function useDeleteItems(
     if (!(await confirm({ ...confirmCopy(list, mode), destructive: true }))) return;
 
     const shortIds = list.map(i => i.shortId);
+    const hrefs = shortIds.map(threadHref);
     // A status email still waiting about one of these never goes out. Before
     // hiding, since that can unmount the control that would send it.
     for (const shortId of shortIds) cancelWaitingMove(shortId);
-    callbacks.current?.onHidden?.(shortIds);
+    hide(hrefs);
+    opts.onHidden?.(shortIds);
 
     let toastId = 0;
     const pending = sendAfterDelay(() => {
       // Committing, on time or early (page hidden or left): Undo is over.
       waiting.current.delete(pending.flush);
       toast.dismiss(toastId);
-      void commit(shortIds, mode, list.length);
+      void commit(shortIds, mode);
     }, STATUS_EMAIL_DELAY_MS);
     waiting.current.add(pending.flush);
     toastId = toast.show({
@@ -113,12 +112,37 @@ export function useDeleteItems(
         onClick: () => {
           if (!pending.undo()) return;
           waiting.current.delete(pending.flush);
-          callbacks.current?.onRestored?.(shortIds);
+          show(hrefs);
           toast.show({ message: mode === "spam" ? "Undone. Nothing was deleted and nobody was blocked." : "Undone. Nothing was deleted." });
         },
       },
     });
   }
 
-  return (list, mode) => { void run(list, mode); };
+  const latest = useRef(run);
+  latest.current = run;
+  const remove = useCallback<Remove>((list, mode, opts) => { void latest.current(list, mode, opts); }, []);
+  return <RemoveCtx.Provider value={remove}>{children}</RemoveCtx.Provider>;
+}
+
+/**
+ * Delete or Mark as spam for a selection of items. Admins only: callers show
+ * the entry to admins alone, and the server checks again. Confirms first, then
+ * hides the items everywhere (useGone) behind an Undo toast and commits only
+ * once the toast is over, like a status email (useStatusMove). Undo, or a
+ * failed commit, brings them back. A waiting delete commits at once when the
+ * tab is hidden or closed. `onHidden` runs as they disappear: a page about the
+ * item leaves then (useLeave).
+ */
+export function useDeleteItems(
+  opts: DeleteItemsOptions = {},
+): (items: Array<{ shortId: string; title: string }>, mode: "delete" | "spam") => void {
+  const remove = useContext(RemoveCtx);
+  return (list, mode) => remove(list, mode, opts);
+}
+
+/** Short ids of items deleted here, from the moment they hide. */
+export function useDeletedItems(): ReadonlySet<string> {
+  const { gone } = useGone();
+  return useMemo(() => new Set([...gone].filter(h => h.startsWith("/thread/")).map(h => h.slice("/thread/".length))), [gone]);
 }
