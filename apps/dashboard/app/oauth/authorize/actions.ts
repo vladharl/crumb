@@ -14,7 +14,6 @@ export async function answerConsent(c: Consent, allow: boolean): Promise<void> {
   const client = await findClient(c.clientId);
   if (!client || (client.workspaceId && client.workspaceId !== workspace.id) || (!client.workspaceId && !c.codeChallenge) || isDemo(workspace) || !redirectAllowed(client.redirectUris, c.redirectUri)) throw new Error("invalid_client");
   if (!allow) redirect(redirectWith(c.redirectUri, { error: "access_denied", state: c.state }));
-  const asked = parseScopeParam(c.scope);
-  const code = await issueCode(client, user, client.workspaceId ? asked : sharedScopes(asked), c.redirectUri, c.codeChallenge);
+  const code = await issueCode(client, user, client.workspaceId ? parseScopeParam(c.scope) : sharedScopes(c.scope), c.redirectUri, c.codeChallenge);
   redirect(redirectWith(c.redirectUri, { code, state: c.state }));
 }

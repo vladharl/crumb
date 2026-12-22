@@ -46,9 +46,14 @@ export function redirectPlace(uri: string): string {
   return u.protocol === "http:" ? "an app on this computer" : u.hostname;
 }
 
-/** A shared client can never ask for the admin scope. */
-export const sharedScopes = (scopes: Scope[]): Scope[] => {
-  const s = scopes.filter(x => x !== "admin");
+/**
+ * What a shared client gets. Never the admin scope. An app that names no scope
+ * gets read and write, because ChatGPT can leave the scope out and would then
+ * see no tool that makes changes. The consent screen lists both.
+ */
+export const sharedScopes = (raw: string | null | undefined): Scope[] => {
+  if (!raw?.trim()) return ["read", "write"];
+  const s = parseScopeParam(raw).filter(x => x !== "admin");
   return s.length ? s : ["read"];
 };
 

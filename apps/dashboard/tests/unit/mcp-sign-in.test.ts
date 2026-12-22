@@ -32,10 +32,18 @@ describe("who may register itself", () => {
   });
   it("cleans the name, and never grants admin", () => {
     expect(parseRegistration({ redirect_uris: [CLAUDE], client_name: "<b>Claude</b>" })).toMatchObject({ ok: true, name: "bClaudeb" });
-    expect(sharedScopes(["read", "write", "admin"])).toEqual(["read", "write"]);
-    expect(sharedScopes(["admin"])).toEqual(["read"]);
+    expect(sharedScopes("read write admin")).toEqual(["read", "write"]);
+    expect(sharedScopes("admin")).toEqual(["read"]);
+    expect(sharedScopes("read")).toEqual(["read"]);
+    expect(sharedScopes("bogus")).toEqual(["read"]);
     expect(redirectPlace(CLAUDE)).toBe("claude.ai");
     expect(redirectPlace("http://localhost:1/cb")).toBe("an app on this computer");
+  });
+});
+
+describe("an app that names no scope", () => {
+  it("gets read and write, never admin", () => {
+    for (const none of [undefined, null, "", " "]) expect(sharedScopes(none)).toEqual(["read", "write"]);
   });
 });
 
@@ -88,7 +96,7 @@ describe.skipIf(!reachable && !process.env.CI)("signing in", () => {
   it("points a client with no token at the sign-in", async () => {
     const res = await rpc(null, "tools/list");
     expect(res.status).toBe(401);
-    expect(res.headers.get("www-authenticate")).toMatch(/^Bearer resource_metadata="http.*\/\.well-known\/oauth-protected-resource"$/);
+    expect(res.headers.get("www-authenticate")).toMatch(/^Bearer resource_metadata="http.*\/\.well-known\/oauth-protected-resource", scope="read write"$/);
     const doc = await resource(new Request("http://localhost/.well-known/oauth-protected-resource")).json();
     expect(doc.resource).toMatch(/\/api\/mcp$/);
     const as = await authServer(new Request("http://localhost/.well-known/oauth-authorization-server")).json();
