@@ -1,0 +1,22 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "crumb": {
+      "type": "streamable-http",
+      "url": "https://crumb-app.localhostlabs.net/api/mcp",
+      "extensions": {
+        "com.openai": {
+          "auth": {
+            "type": "oauth",
+            "authorizationUrl": "https://crumb-app.localhostlabs.net/oauth/authorize",
+            "tokenUrl": "https://crumb-app.localhostlabs.net/oauth/token",
+            "registrationUrl": "https://crumb-app.localhostlabs.net/oauth/register",
+            "client": {
+              "mode": "dcr"
+            }
+          }
+        }
+      }
+    }
+  }
+}
