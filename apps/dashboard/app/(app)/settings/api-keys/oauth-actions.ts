@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, or } from "drizzle-orm";
 import { db, oauthClients } from "@crumb/db";
 import { requireSession } from "@/lib/auth";
 import { auditAs } from "@/lib/audit-server";
@@ -46,7 +46,7 @@ export async function removeApp(id: string): Promise<{ ok: boolean; error?: stri
 export async function disconnectApp(clientId: string, userId: string): Promise<{ ok: boolean; error?: string }> {
   const { workspace, user } = await requireSession();
   if (user.role !== "admin" && user.id !== userId) return { ok: false, error: "You can disconnect only your own apps." };
-  const [c] = await db.select().from(oauthClients).where(and(eq(oauthClients.id, clientId), eq(oauthClients.workspaceId, workspace.id))).limit(1);
+  const [c] = await db.select().from(oauthClients).where(and(eq(oauthClients.id, clientId), or(isNull(oauthClients.workspaceId), eq(oauthClients.workspaceId, workspace.id)))).limit(1);
   if (!c) return { ok: false, error: "App not found." };
   await disconnect(workspace.id, clientId, userId);
   await auditAs(workspace.id, user, { action: "oauth.revoked", target: { type: "oauth_app", id: c.id, label: c.name }, meta: { for_user: userId } });

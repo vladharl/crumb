@@ -8,7 +8,7 @@ import { CopySnippetButton } from "@/app/(app)/settings/install/CopySnippetButto
 import { scopeLabel } from "@/lib/api-scopes";
 import { disconnectApp, registerApp, removeApp } from "./oauth-actions";
 
-export type AppView = { id: string; name: string; clientId: string; redirectUris: string[] };
+export type AppView = { id: string; name: string; clientId: string; redirectUris: string[]; shared: boolean };
 export type GrantView = { clientId: string; app: string; userId: string; user: string; scopes: string[] };
 
 /** Registered OAuth apps (admins) and the apps people have connected. */
@@ -62,11 +62,11 @@ export function OAuthAppsPanel({ apps, grants, isAdmin, meId }: { apps: AppView[
                 <div className="row between center" style={{ gap: 12, flexWrap: "wrap" }}>
                   <div className="col gap-1" style={{ minWidth: 0 }}>
                     <span className="text-sm fw-med">{a.name}</span>
-                    <span className="text-xs muted mono" style={{ wordBreak: "break-all" }}>{a.clientId} · {a.redirectUris.join(", ")}</span>
+                    {!a.shared && <span className="text-xs muted mono" style={{ wordBreak: "break-all" }}>{a.clientId} · {a.redirectUris.join(", ")}</span>}
                   </div>
                   <div className="row gap-2 center">
                     <Pill ring>{mine.length} connected</Pill>
-                    {isAdmin && <Btn sm variant="ghost" disabled={pending} onClick={async () => {
+                    {isAdmin && !a.shared && <Btn sm variant="ghost" disabled={pending} onClick={async () => {
                       if (!(await confirm({ title: `Delete “${a.name}”?`, body: "Everyone who connected it loses access right away. This can't be undone.", confirmLabel: "Delete", destructive: true }))) return;
                       start(async () => { await removeApp(a.id); router.refresh(); });
                     }}>Delete</Btn>}

@@ -28,6 +28,46 @@ export function validRedirectUri(raw: string): boolean {
 /** Registered URIs must match exactly (no prefix or wildcard matching). */
 export const redirectAllowed = (registered: readonly string[], asked: string) => registered.includes(asked);
 
+// Who may register itself at /oauth/register (RFC 7591). Anyone can call that
+// endpoint and pick any name, so a code only ever goes back to an AI app we
+// know, or to a program on the person's own computer.
+const SHARED_REDIRECT_HOSTS = ["claude.ai", "claude.com", "chatgpt.com"];
+
+export function sharedRedirectUri(raw: string): boolean {
+  if (raw.length > 500 || !validRedirectUri(raw)) return false;
+  const u = new URL(raw);
+  if (u.username || u.password) return false;
+  return u.protocol === "http:" || (SHARED_REDIRECT_HOSTS.includes(u.hostname) && u.port === "");
+}
+
+/** Where the consent screen says the person will be sent. */
+export function redirectPlace(uri: string): string {
+  const u = new URL(uri);
+  return u.protocol === "http:" ? "an app on this computer" : u.hostname;
+}
+
+/** A shared client can never ask for the admin scope. */
+export const sharedScopes = (scopes: Scope[]): Scope[] => {
+  const s = scopes.filter(x => x !== "admin");
+  return s.length ? s : ["read"];
+};
+
+/** The name and redirect URIs of a registration request, or why it is refused. */
+export function parseRegistration(body: unknown):
+  | { ok: true; name: string; redirectUris: string[] }
+  | { ok: false; error: "invalid_redirect_uri" | "invalid_client_metadata"; description: string } {
+  const b = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
+  const uris = Array.isArray(b.redirect_uris) ? [...new Set(b.redirect_uris)] : [];
+  if (!uris.length || uris.length > 10 || !uris.every((u): u is string => typeof u === "string" && sharedRedirectUri(u))) {
+    return { ok: false, error: "invalid_redirect_uri", description: "redirect_uris must be on claude.ai, claude.com, chatgpt.com, or http on localhost. For other apps, an admin registers the app in Settings > API keys." };
+  }
+  if (b.token_endpoint_auth_method !== undefined && b.token_endpoint_auth_method !== "none") {
+    return { ok: false, error: "invalid_client_metadata", description: "token_endpoint_auth_method must be none (PKCE)." };
+  }
+  const name = typeof b.client_name === "string" ? b.client_name.replace(/[^\p{L}\p{N} ._()-]/gu, "").trim().slice(0, 80) : "";
+  return { ok: true, name: name || "AI assistant", redirectUris: uris };
+}
+
 /** PKCE S256: base64url(sha256(verifier)) must equal the challenge. */
 export function pkceMatches(verifier: string, challenge: string): boolean {
   if (!/^[A-Za-z0-9\-._~]{43,128}$/.test(verifier)) return false;

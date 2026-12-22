@@ -1,6 +1,6 @@
 import "server-only";
 import { randomBytes, timingSafeEqual } from "node:crypto";
-import { and, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, eq, gt, isNull, or, sql } from "drizzle-orm";
 import { db, apiKeys, oauthClients, oauthCodes, oauthRefreshTokens, workspaceUsers, type WorkspaceUser } from "@crumb/db";
 import { hashKey, newApiKey } from "./api-keys";
 import { normalizeScopes, type Scope } from "./api-scopes";
@@ -28,6 +28,23 @@ export async function createClient(workspaceId: string, by: string, name: string
   return { client: row!, secret };
 }
 
+/**
+ * An AI app registers itself (RFC 7591): no workspace, and a secret nobody
+ * holds, so only PKCE can redeem its codes. Registrations that no one ever
+ * approved are dropped after a day, so the open endpoint can't fill the table.
+ */
+export async function registerSharedClient(name: string, redirectUris: string[]): Promise<OAuthClient> {
+  await db.delete(oauthClients).where(and(
+    isNull(oauthClients.workspaceId),
+    sql`${oauthClients.createdAt} < now() - interval '1 day'`,
+    sql`NOT EXISTS (SELECT 1 FROM oauth_refresh_tokens r WHERE r.client_id = ${oauthClients.id})`,
+  ));
+  const [row] = await db.insert(oauthClients).values({
+    workspaceId: null, name, clientId: token("crumb_ci_").slice(0, 40), secretHash: hashKey(token("crumb_cs_")), redirectUris,
+  }).returning();
+  return row!;
+}
+
 /** A live client by its public client_id. */
 export async function findClient(clientId: string): Promise<OAuthClient | null> {
   const [c] = await db.select().from(oauthClients)
@@ -49,7 +66,7 @@ export async function issueCode(client: OAuthClient, user: WorkspaceUser, scopes
     codeHash: hashKey(code), clientId: client.id, workspaceUserId: user.id, scopes, redirectUri,
     codeChallenge, expiresAt: at(CODE_TTL_S),
   });
-  await recordAudit(client.workspaceId, {
+  await recordAudit(user.workspaceId, {
     action: "oauth.granted", actor: { type: "user", id: user.id, label: user.name ?? user.email },
     target: { type: "oauth_app", id: client.id, label: client.name }, meta: { scopes },
   });
@@ -69,13 +86,13 @@ function secretOk(client: OAuthClient, secret: string | null): boolean {
 }
 
 async function mint(client: OAuthClient, userId: string, scopes: Scope[]): Promise<TokenResult> {
-  // The teammate must still be in the workspace.
-  const [u] = await db.select({ id: workspaceUsers.id }).from(workspaceUsers)
-    .where(and(eq(workspaceUsers.id, userId), eq(workspaceUsers.workspaceId, client.workspaceId))).limit(1);
+  // The teammate must still be in the workspace. The token belongs to theirs.
+  const [u] = await db.select({ id: workspaceUsers.id, workspaceId: workspaceUsers.workspaceId }).from(workspaceUsers)
+    .where(and(eq(workspaceUsers.id, userId), isNull(workspaceUsers.deactivatedAt), client.workspaceId ? eq(workspaceUsers.workspaceId, client.workspaceId) : undefined)).limit(1);
   if (!u) return { ok: false, error: "invalid_grant", description: "The user is no longer in the workspace." };
   const k = newApiKey();
   await db.insert(apiKeys).values({
-    workspaceId: client.workspaceId, createdByWorkspaceUserId: userId, name: client.name,
+    workspaceId: u.workspaceId, createdByWorkspaceUserId: userId, name: client.name,
     tokenHash: k.hash, prefix: k.prefix, scopes, oauthClientId: client.id, expiresAt: at(ACCESS_TTL_S),
   });
   const refresh = token("crumb_rt_");
@@ -135,6 +152,10 @@ export async function revokeToken(clientId: string, raw: string): Promise<void> 
 
 /** A teammate disconnects an app: every token it holds for them stops. */
 export async function disconnect(workspaceId: string, clientId: string, userId: string): Promise<void> {
+  // A shared client serves many workspaces, so check whose teammate this is.
+  const [u] = await db.select({ id: workspaceUsers.id }).from(workspaceUsers)
+    .where(and(eq(workspaceUsers.id, userId), eq(workspaceUsers.workspaceId, workspaceId))).limit(1);
+  if (!u) return;
   await db.update(oauthRefreshTokens).set({ revokedAt: new Date() })
     .where(and(eq(oauthRefreshTokens.clientId, clientId), eq(oauthRefreshTokens.workspaceUserId, userId), isNull(oauthRefreshTokens.revokedAt)));
   await db.update(apiKeys).set({ revokedAt: new Date() })
@@ -144,11 +165,11 @@ export async function disconnect(workspaceId: string, clientId: string, userId: 
 /** Apps holding a live refresh token, per teammate, for the settings list. */
 export async function listGrants(workspaceId: string) {
   return db.select({
-    clientId: oauthClients.id, app: oauthClients.name, userId: workspaceUsers.id, user: workspaceUsers.name,
+    clientId: oauthClients.id, app: oauthClients.name, shared: sql<boolean>`${oauthClients.workspaceId} IS NULL`, userId: workspaceUsers.id, user: workspaceUsers.name,
     scopes: oauthRefreshTokens.scopes, since: sql<Date>`min(${oauthRefreshTokens.createdAt})`,
   }).from(oauthRefreshTokens)
     .innerJoin(oauthClients, eq(oauthClients.id, oauthRefreshTokens.clientId))
     .innerJoin(workspaceUsers, eq(workspaceUsers.id, oauthRefreshTokens.workspaceUserId))
-    .where(and(eq(oauthClients.workspaceId, workspaceId), isNull(oauthRefreshTokens.revokedAt), gt(oauthRefreshTokens.expiresAt, sql`now()`)))
-    .groupBy(oauthClients.id, oauthClients.name, workspaceUsers.id, workspaceUsers.name, oauthRefreshTokens.scopes);
+    .where(and(eq(workspaceUsers.workspaceId, workspaceId), or(isNull(oauthClients.workspaceId), eq(oauthClients.workspaceId, workspaceId)), isNull(oauthRefreshTokens.revokedAt), gt(oauthRefreshTokens.expiresAt, sql`now()`)))
+    .groupBy(oauthClients.id, oauthClients.name, oauthClients.workspaceId, workspaceUsers.id, workspaceUsers.name, oauthRefreshTokens.scopes);
 }

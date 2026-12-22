@@ -3,7 +3,7 @@ import { BrandMark, BrandName } from "@crumb/ui";
 import { getSession } from "@/lib/auth";
 import { isDemo } from "@/lib/demo";
 import { findClient } from "@/lib/oauth";
-import { parseScopeParam, redirectAllowed, redirectWith } from "@/lib/oauth-core";
+import { parseScopeParam, redirectAllowed, redirectPlace, redirectWith, sharedScopes } from "@/lib/oauth-core";
 import { SCOPES } from "@/lib/api-scopes";
 import { ConsentButtons } from "./ConsentButtons";
 
@@ -39,6 +39,8 @@ export default async function AuthorizePage({ searchParams: sp }: { searchParams
   const back = (params: Record<string, string>) => redirectWith(sp.redirect_uri!, { ...params, state: sp.state });
   if (sp.response_type !== "code") redirect(back({ error: "unsupported_response_type" }));
   if (sp.code_challenge && sp.code_challenge_method !== "S256") redirect(back({ error: "invalid_request", error_description: "code_challenge_method must be S256" }));
+  // A shared client has no secret, so PKCE is what proves the code is its own.
+  if (!client.workspaceId && !sp.code_challenge) redirect(back({ error: "invalid_request", error_description: "code_challenge is required" }));
 
   const session = await getSession();
   if (!session) {
@@ -46,10 +48,11 @@ export default async function AuthorizePage({ searchParams: sp }: { searchParams
     redirect(`/login?next=${encodeURIComponent(here)}`);
   }
   const { workspace, user } = session;
-  if (workspace.id !== client.workspaceId || isDemo(workspace)) {
+  if ((client.workspaceId && workspace.id !== client.workspaceId) || isDemo(workspace)) {
     return <Shell><h1 className="display" style={{ fontSize: 20, margin: 0 }}>Wrong workspace</h1><p className="text-sm muted" style={{ margin: 0 }}>“{client.name}” is registered in another Crumb workspace. Sign in to that workspace to connect it.</p></Shell>;
   }
-  const scopes = parseScopeParam(sp.scope);
+  const asked = parseScopeParam(sp.scope);
+  const scopes = client.workspaceId ? asked : sharedScopes(asked);
   return (
     <Shell>
       <h1 className="display" style={{ fontSize: 20, lineHeight: 1.25, margin: 0 }}>Connect “{client.name}” to {workspace.name}?</h1>
@@ -58,6 +61,7 @@ export default async function AuthorizePage({ searchParams: sp }: { searchParams
         <ul className="text-sm" style={{ margin: 0, paddingLeft: 18, lineHeight: 1.6 }}>
           {SCOPES.filter(s => scopes.includes(s.key)).map(s => <li key={s.key}>{s.hint}</li>)}
         </ul>
+        {!client.workspaceId && <span className="text-sm">You will go back to <strong>{redirectPlace(sp.redirect_uri)}</strong>.</span>}
         <span className="text-xs muted">It can never do more than your role allows. Disconnect it any time in Settings &gt; API keys.</span>
       </div>
       <ConsentButtons
