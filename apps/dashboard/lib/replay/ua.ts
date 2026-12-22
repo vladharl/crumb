@@ -26,6 +26,12 @@ function ver(re: RegExp, ua: string): string | null {
   return m && m[1] ? m[1].replace(/_/g, ".") : null;
 }
 
+// Safari, Chrome, Edge and Firefox all say macOS 10.15 or 10.15.7 on every newer
+// Mac, so that version tells nothing. Also applied to replays stored with it.
+export function knownOsVersion(osName: string | null, osVersion: string | null): string | null {
+  return osName === "macOS" && /^10\.15(\.|$)/.test(osVersion ?? "") ? null : osVersion;
+}
+
 export function parseUserAgent(ua: string | null | undefined): UaInfo {
   const s = (ua ?? "").trim();
   if (!s) return EMPTY;
@@ -42,7 +48,7 @@ export function parseUserAgent(ua: string | null | undefined): UaInfo {
     osVersion = ver(/OS ([0-9_]+)/, s);
   } else if (/Mac OS X/.test(s)) {
     osName = "macOS";
-    osVersion = ver(/Mac OS X ([0-9_]+)/, s);
+    osVersion = knownOsVersion(osName, ver(/Mac OS X ([0-9_.]+)/, s)); // Firefox writes 10.15
   } else if (/Android/.test(s)) {
     osName = "Android";
     osVersion = ver(/Android ([0-9.]+)/, s);

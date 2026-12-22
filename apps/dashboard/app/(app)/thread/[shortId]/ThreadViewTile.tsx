@@ -91,6 +91,7 @@ function contextView(c: ItemContext | null, createdAt: Date | string = new Date(
   const device = [
     ua.browserName && (ua.browserVersion ? `${ua.browserName} ${ua.browserVersion.split(".")[0]}` : ua.browserName),
     // The mobile SDKs send the model and OS themselves; their user agent is the SDK's.
+    // The widget sends the OS when the browser gives its real version (Chrome, Edge).
     c.device,
     c.os ?? (ua.osName && (ua.osVersion ? `${ua.osName} ${ua.osVersion}` : ua.osName)),
     c.viewport && `${c.viewport.w}×${c.viewport.h}`,

@@ -306,7 +306,7 @@ Request:
 | `session_token` | no | Cloud: the 32-hex replay session to link. The widget sends it. |
 | `client_ref` | no | Your own id for this submission, 8 to 64 of `A-Z a-z 0-9 _ -`. A second POST from the same customer with the same ref returns the first item with `200` and `"duplicate": true`. The mobile SDKs send one so a queued retry never makes a duplicate. |
 
-`context` can also carry `os` ("iOS 26.1") and `written_at` (ISO time the customer wrote it). Crumb shows "Written offline, sent 3 hours later" when `written_at` is more than 5 minutes before the item was created.
+`context` can also carry `os` ("iOS 26.1", "macOS 15.6"; the widget sends it when the browser gives the real version, which Safari and Firefox don't) and `written_at` (ISO time the customer wrote it). Crumb shows "Written offline, sent 3 hours later" when `written_at` is more than 5 minutes before the item was created.
 
 `voice: true` files a voice note: put the audio's upload id in `attachment_ids` (audio files up to 10 MB: m4a, aac, mp3, ogg, webm, wav) and a placeholder `title` such as "Voice note". On Crumb Cloud with AI on, Crumb transcribes the audio into the first message and replaces the placeholder title. Workspaces with health information redaction on never send audio to a model. Error: `400 missing_audio`.
 
@@ -613,7 +613,7 @@ Errors: `400 no_events`, `400 too_many_events`, `400 missing_event_name`, `400 e
 
 Cloud only (the community build doesn't include it). The widget's session recorder uploads rrweb event chunks here when the workspace has session replay on its plan and switched on; you don't call it yourself. `{token}` is the recorder's 32-hex session token, which is also the credential.
 
-Request: `{ "workspace_slug", "sequence", "started_at", "ended_at", "events": [ … ], "page_url"?, "user_agent"?, "viewport_w"?, "viewport_h"?, "screen_w"?, "screen_h"? }`
+Request: `{ "workspace_slug", "sequence", "started_at", "ended_at", "events": [ … ], "page_url"?, "user_agent"?, "os"?, "viewport_w"?, "viewport_h"?, "screen_w"?, "screen_h"? }`
 
 Response `201`: `{ "session_id": "…", "chunk_id": "…" }`
 

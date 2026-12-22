@@ -2,6 +2,7 @@ import "server-only";
 import { and, asc, eq, gt } from "drizzle-orm";
 import { db, replaySessions, replayChunks, items } from "@crumb/db";
 import { getBytes } from "@/lib/storage";
+import { knownOsVersion } from "@/lib/replay/ua";
 
 // Shape consumed by ReplaySessionCard + the player manifest endpoint.
 // Kept small — the heavy bytes live behind the per-sequence endpoint.
@@ -78,7 +79,7 @@ export async function getManifest(
     browserName: session.browserName,
     browserVersion: session.browserVersion,
     osName: session.osName,
-    osVersion: session.osVersion,
+    osVersion: knownOsVersion(session.osName, session.osVersion),
     callerIp: session.callerIp,
     geoCountry: session.geoCountry,
     geoCity: session.geoCity,
