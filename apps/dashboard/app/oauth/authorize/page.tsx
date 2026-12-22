@@ -39,7 +39,7 @@ export default async function AuthorizePage({ searchParams: sp }: { searchParams
   const back = (params: Record<string, string>) => redirectWith(sp.redirect_uri!, { ...params, state: sp.state });
   if (sp.response_type !== "code") redirect(back({ error: "unsupported_response_type" }));
   if (sp.code_challenge && sp.code_challenge_method !== "S256") redirect(back({ error: "invalid_request", error_description: "code_challenge_method must be S256" }));
-  // A shared client has no secret, so PKCE is what proves the code is its own.
+  // A shared client may have no secret, so PKCE is what proves the code is its own.
   if (!client.workspaceId && !sp.code_challenge) redirect(back({ error: "invalid_request", error_description: "code_challenge is required" }));
 
   const session = await getSession();

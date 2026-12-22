@@ -52,20 +52,23 @@ export const sharedScopes = (scopes: Scope[]): Scope[] => {
   return s.length ? s : ["read"];
 };
 
-/** The name and redirect URIs of a registration request, or why it is refused. */
+export type AuthMethod = "none" | "client_secret_post" | "client_secret_basic";
+
+/** What a registration request asks for, or why it is refused. */
 export function parseRegistration(body: unknown):
-  | { ok: true; name: string; redirectUris: string[] }
-  | { ok: false; error: "invalid_redirect_uri" | "invalid_client_metadata"; description: string } {
+  | { ok: true; name: string; redirectUris: string[]; authMethod: AuthMethod }
+  | { ok: false; error: "invalid_redirect_uri"; description: string } {
   const b = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
   const uris = Array.isArray(b.redirect_uris) ? [...new Set(b.redirect_uris)] : [];
   if (!uris.length || uris.length > 10 || !uris.every((u): u is string => typeof u === "string" && sharedRedirectUri(u))) {
     return { ok: false, error: "invalid_redirect_uri", description: "redirect_uris must be on claude.ai, claude.com, chatgpt.com, or http on localhost. For other apps, an admin registers the app in Settings > API keys." };
   }
-  if (b.token_endpoint_auth_method !== undefined && b.token_endpoint_auth_method !== "none") {
-    return { ok: false, error: "invalid_client_metadata", description: "token_endpoint_auth_method must be none (PKCE)." };
-  }
+  // An app may ask for any method the metadata lists. Anything else becomes none,
+  // which the answer says (RFC 7591 3.2.1 lets a server replace what was asked).
+  const asked = b.token_endpoint_auth_method;
+  const authMethod = asked === "client_secret_post" || asked === "client_secret_basic" ? asked : "none";
   const name = typeof b.client_name === "string" ? b.client_name.replace(/[^\p{L}\p{N} ._()-]/gu, "").trim().slice(0, 80) : "";
-  return { ok: true, name: name || "AI assistant", redirectUris: uris };
+  return { ok: true, name: name || "AI assistant", redirectUris: uris, authMethod };
 }
 
 /** PKCE S256: base64url(sha256(verifier)) must equal the challenge. */
