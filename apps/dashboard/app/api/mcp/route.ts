@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { resolveApiKey, bearerFromRequest } from "@/lib/api-keys";
 import { checkRateLimitAsync } from "@/lib/rate-limit";
 import { originFromHeaders } from "@/lib/origin";
-import { TOOLS, type ToolCtx, toolScope } from "@/lib/mcp/tools";
+import { ASSISTANT_TOOLS, explainToolError, TOOLS, type ToolCtx, toolScope } from "@/lib/mcp/tools";
 import { TOOL_ANNOTATIONS } from "@/lib/mcp/annotations";
 import { hasScope } from "@/lib/api-scopes";
 import { log } from "@/lib/log";
@@ -109,7 +109,7 @@ export async function POST(req: Request) {
       case "tools/list":
         return result(id, {
           // Only the tools this key's scopes allow.
-          tools: TOOLS.filter(t => hasScope(key, toolScope(t.name))).map(t => ({ name: t.name, title: TOOL_ANNOTATIONS[t.name]?.title, description: t.description, inputSchema: t.inputSchema, annotations: TOOL_ANNOTATIONS[t.name] })),
+          tools: ASSISTANT_TOOLS.filter(t => hasScope(key, toolScope(t.name))).map(t => ({ name: t.name, title: TOOL_ANNOTATIONS[t.name]?.title, description: t.description, inputSchema: t.inputSchema, annotations: TOOL_ANNOTATIONS[t.name] })),
         });
 
       case "tools/call": {
@@ -128,7 +128,7 @@ export async function POST(req: Request) {
           // Tool-level failure (validation, not-found, forbidden) is reported as
           // isError content, not a transport error — the client/model sees it.
           const message = err instanceof Error ? err.message : String(err);
-          return result(id, { content: [{ type: "text", text: message }], isError: true });
+          return result(id, { content: [{ type: "text", text: explainToolError(message) }], isError: true });
         }
       }
 
