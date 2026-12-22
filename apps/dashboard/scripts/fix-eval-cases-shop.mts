@@ -18,7 +18,7 @@ export const CASES: FixCase[] = [
   { id: "s-sort-1", kind: "real", title: "Sorting by price is backwards", body: "Price: low to high shows the most expensive cake first.", accept: sort },
   { id: "s-sort-2", kind: "real", title: "Low to high doesn't work", body: "Low to high and high to low both show the same order.", accept: sort },
   { id: "s-search-1", kind: "real", title: "Search can't find sourdough", body: "I typed sourdough and got nothing. With a capital S it works.", accept: search },
-  { id: "s-search-2", kind: "real", title: "Search is broken", body: "Searching for bagel says nothing matches, but there is a Sesame bagel. Searching baguette also finds nothing.", accept: search },
+  { id: "s-search-2", kind: "real", title: "Search is broken", body: "Searching baguette says nothing matches, but there is a Baguette right there.", accept: search },
   { id: "s-plural-1", kind: "real", title: "It says 1 items in your cart", body: "Should be 1 item when there is only one.", accept: plural },
   { id: "s-plural-2", kind: "real", title: "Typo in the cart", body: "With one croissant it says \"1 items in your cart\".", accept: plural },
 ];

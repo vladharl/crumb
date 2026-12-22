@@ -167,7 +167,7 @@ async function tryFix(req: FixRequest, files: RepoFile[], everywhere: string, te
     if (/^\W*VERDICT\W*:\W*PEOPLE/im.test(answer)) return { kind: "people", why: "unsure", detail: cause || "The AI wasn't sure of the cause." };
     const r = buildPatch(parseEdits(answer), shown);
     if (r.ok) {
-      const made = unknownNames(r.patch.added, everywhere);
+      const made = unknownNames(r.patch.added, everywhere, r.patch.files);
       if (made.length === 0) return { patch: r.patch, cause };
       last = { answer, problem: `These names don't exist in the code: ${made.join(", ")}` };
       continue;
