@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { psql } from "./helpers/mint";
-import { SLUG, launcher, openPanel, startWidgetHost, widgetCustomer } from "./helpers/widget-host";
+import { SLUG, launcher, openPanel, sendFeedback, startWidgetHost, widgetCustomer } from "./helpers/widget-host";
 
 // At 900px and wider the panel has two panes, like the app's Inbox: the list
 // on the left, the open conversation on the right. Opening it with a new
@@ -49,4 +49,40 @@ test("a new reply opens beside the list, and reading it clears the launcher", as
 
   // No FB codes in the rows or the thread.
   await expect(dialog).not.toContainText(ids[0]!);
+});
+
+test("a customer with nothing sent gets the form, once, and sending it opens the request", async ({ page }) => {
+  const c = widgetCustomer("Remy Vale");
+  await page.goto(host.url("/app", { "user-jwt": c.jwt }));
+  const dialog = await openPanel(page);
+  await expect(dialog.getByRole("textbox", { name: "Title" })).toBeFocused();
+  await expect(dialog.getByText("Share feedback")).toHaveCount(1);
+  await expect(dialog.getByRole("tab", { name: "Your feedback" })).toHaveCount(0); // nothing in it yet
+
+  await dialog.getByRole("textbox", { name: "Title" }).fill("Dates ignore my time zone");
+  const shortId = await sendFeedback(page, dialog);
+  await expect(dialog.locator(".pane-main")).toContainText("will reply here");
+  await expect(dialog.locator(`.pane-side [data-short="${shortId}"]`)).toHaveAttribute("aria-current", "true");
+
+  // The form is one click away, and the request stays listed beside it.
+  await dialog.getByRole("button", { name: "Share feedback" }).click();
+  await expect(dialog.getByRole("textbox", { name: "Title" })).toHaveValue("");
+  await expect(dialog.locator(`.pane-side [data-short="${shortId}"]`)).toBeVisible();
+});
+
+test("switching the left pane keeps what is open on the right", async ({ page, request }) => {
+  const c = widgetCustomer("Ola Berg");
+  const res = await request.post("/api/v1/items", { headers: c.headers, data: { type: "idea", title: "Weekly summary", body: "On Mondays." } });
+  const shortId = (await res.json()).short_id as string;
+  await page.route("**/api/v1/me*", async (route) => {
+    const r = await route.fetch();
+    return route.fulfill({ response: r, json: { ...(await r.json()), has_roadmap: true } });
+  });
+  await page.goto(host.url("/app", { "user-jwt": c.jwt }));
+  const dialog = await openPanel(page);
+  await dialog.locator(`[data-short="${shortId}"]`).click();
+  await dialog.getByRole("textbox", { name: "Your reply" }).fill("Half a reply");
+  await dialog.getByRole("tab", { name: "Roadmap" }).click();
+  await expect(dialog.getByRole("tab", { name: "Roadmap" })).toBeFocused();
+  await expect(dialog.getByRole("textbox", { name: "Your reply" })).toHaveValue("Half a reply");
 });

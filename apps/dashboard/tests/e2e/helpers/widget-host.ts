@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { mintWidgetJwt } from "./mint";
 
 export const SLUG = "southbeam";
@@ -53,6 +53,16 @@ export function widgetCustomer(name: string, extra: { account_name?: string; rol
 
 // The edge tab: "Feedback", or "Feedback, 2 updates" with loop news.
 export const launcher = (page: Page) => page.getByRole("button", { name: /^Feedback/ });
+
+// Send the form. The request itself opens, ready for a reply; its short id
+// isn't shown, so it comes from the API's answer.
+export async function sendFeedback(page: Page, dialog: Locator) {
+  const answer = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/api/v1/items");
+  await dialog.getByRole("button", { name: "Send", exact: true }).click();
+  const { short_id } = await (await answer).json();
+  await expect(dialog.getByRole("textbox", { name: "Your reply" })).toBeVisible();
+  return short_id as string;
+}
 
 export async function openPanel(page: Page) {
   await launcher(page).click();
