@@ -842,14 +842,14 @@ Every tool answers with one text block holding JSON:
 | Unexpected server failure | `200` | `-32603` `internal error` |
 | The tool ran and failed | `200` | A normal result with `"isError": true` and the reason as its text |
 
-Tool failure reasons:
+Tool failure reasons. Over MCP, a sentence on what to do follows the code (`not_found: No request with …`):
 
 | Reason | Meaning |
 | --- | --- |
 | `forbidden` | The key's creator is a viewer. Writes need an admin or PM; viewers can still post internal notes. |
 | `not_found` | No item with that `short_id` in this workspace. |
 | `bad_status` | Not a status your team can set (customers alone set `resolved`). |
-| `reason_required` | `declined`, `deferred` and `duplicate` need a `reason`. |
+| `reason_required` | `declined`, `deferred` and `duplicate` need a `reason`, and so does `planned` when the workspace keeps a decision log. |
 | `invalid_cursor` | `cursor` isn't a `next_cursor` this server issued. |
 | `assignee_not_found` | No teammate in this workspace has that email. |
 | `bad_type` | `type` isn't `bug`, `idea` or `question`. |
@@ -861,6 +861,8 @@ Tool failure reasons:
 `list_items`, `search_items` and `list_accounts` return at most `limit` rows (200 at most) and a `next_cursor`. When `next_cursor` isn't `null`, call the tool again with the same arguments plus `"cursor": "<next_cursor>"` for the next page. Cursors are opaque and continue strictly after the last row you got, so items created between calls never shift or repeat a page.
 
 ### Tools
+
+`tools/list` leaves out the tools made for the Salesforce, Zendesk, Outlook and browser apps, which use the REST API.
 
 Every tool reads and writes only the key's workspace.
 

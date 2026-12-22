@@ -67,6 +67,16 @@ describe.skipIf(!reachable && !process.env.CI)("MCP route", () => {
     expect((await rpc("initialize", {})).result.protocolVersion).toBe("2025-06-18");
   });
 
+  it("lists the assistant's tools, not the ones made for the Zendesk or Salesforce apps", async () => {
+    const names = (await rpc("tools/list")).result.tools.map((t: { name: string }) => t.name).sort();
+    expect(names).toEqual(["assign_item", "create_item", "get_item", "list_accounts", "list_items", "list_roadmap", "reply_to_item", "search_items", "update_item_status"]);
+  });
+
+  it("says what to do when a tool fails", async () => {
+    expect((await call("get_item", { short_id: "FB-999" })).error).toMatch(/^not_found: .*search_items/);
+    expect((await call("update_item_status", { short_id: "FB-1", status: "declined" })).error).toMatch(/^reason_required: /);
+  });
+
   it("search treats % and _ as literal characters", async () => {
     expect(likeContains("50%_\\")).toBe("%50\\%\\_\\\\%");
     const titles = async (query: string) => (await call("search_items", { query })).items.map((i: { title: string }) => i.title);
@@ -84,7 +94,7 @@ describe.skipIf(!reachable && !process.env.CI)("MCP route", () => {
     expect(second.items.map((i: { short_id: string }) => i.short_id)).toEqual(["FB-1"]);
     expect(second.next_cursor).toBeNull();
 
-    expect(await call("list_items", { cursor: "not-a-cursor" })).toEqual({ error: "invalid_cursor" });
+    expect(await call("list_items", { cursor: "not-a-cursor" })).toEqual({ error: expect.stringMatching(/^invalid_cursor: Pass next_cursor/) });
 
     const top = await call("list_accounts", { limit: 1 });
     expect(top.accounts.map((a: { name: string }) => a.name)).toEqual(["Globex"]);

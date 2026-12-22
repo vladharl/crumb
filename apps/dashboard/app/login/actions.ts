@@ -3,6 +3,7 @@
 import { headers } from "next/headers";
 import { issueMagicLink, safeNextPath } from "@/lib/auth";
 import { log } from "@/lib/log";
+import { isReviewEmail } from "@/lib/review-login";
 import { ssoRouteFor } from "@/lib/sso-gate";
 import { originFromHeaders } from "@/lib/origin";
 import { callerIpFromHeaders, checkRateLimitAsync } from "@/lib/rate-limit";
@@ -12,7 +13,7 @@ const HOUR = 60 * 60;
 let warnedNoClientIp = false;
 
 export type LoginResult =
-  | { ok: true; sso?: string }
+  | { ok: true; sso?: string; password?: true }
   | { ok: false; error: string };
 
 export async function requestMagicLink(formData: FormData): Promise<LoginResult> {
@@ -26,6 +27,9 @@ export async function requestMagicLink(formData: FormData): Promise<LoginResult>
   const h = headers();
   const origin = originFromHeaders(h);
   if (!origin) return { ok: false, error: "Could not determine host." };
+
+  // The directory reviewers' sample account has a password, not a link.
+  if (isReviewEmail(email)) return { ok: true, password: true };
 
   // Per IP, then per address: nobody floods one inbox (each link also kills
   // the one before it) or sprays links at many. A limited request gets the

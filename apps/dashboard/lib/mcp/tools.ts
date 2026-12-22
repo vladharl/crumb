@@ -97,6 +97,10 @@ const CURSOR_PROP = { type: "string", description: "next_cursor from the previou
 const WRITE_TOOLS = new Set(["update_item_status", "reply_to_item", "create_item", "assign_item", "salesforce_log_feedback", "zendesk_log_feedback", "outlook_log_feedback", "extension_log_feedback"]);
 export const toolScope = (name: string): "read" | "write" => (WRITE_TOOLS.has(name) ? "write" : "read");
 
+// Made for the Crumb apps in Salesforce, Zendesk, Outlook and the browser, which
+// call them over the REST API (lib/api-v2.ts). An assistant doesn't need them.
+const APP_TOOLS: ToolDef[] = [...SALESFORCE_TOOLS, ...ZENDESK_TOOLS, ...OUTLOOK_TOOLS, ...EXTENSION_TOOLS];
+
 export const TOOLS: ToolDef[] = [
   // ─── read ──────────────────────────────────────────────────
   {
@@ -338,13 +342,13 @@ export const TOOLS: ToolDef[] = [
   {
     name: "update_item_status",
     description:
-      "Change a feedback item's status. Allowed: open, review, planned, progress, shipped, declined, deferred, duplicate. A reason is required for declined/deferred/duplicate. Fires webhooks just like the dashboard. Only planned, progress, shipped, declined (won't ship) and deferred (set aside) email the submitter, and only when they can be emailed: they submitted through the widget, have an address, haven't opted out, and the workspace has email delivery set up. Customers whose requests were merged into this item get that status email too, on the same terms but without the reason. `emailed` in the result says whether the submitter's email actually went out, and `merged_emailed` how many of those other customers were emailed.",
+      "Change a feedback item's status. Allowed: open, review, planned, progress, shipped, declined, deferred, duplicate. A reason is required for declined, deferred and duplicate, and for planned when the workspace keeps a decision log. Fires webhooks just like the dashboard. Only planned, progress, shipped, declined (won't ship) and deferred (set aside) email the submitter, and only when they can be emailed: they submitted through the widget, have an address, haven't opted out, and the workspace has email delivery set up. Customers whose requests were merged into this item get that status email too, on the same terms but without the reason. `emailed` in the result says whether the submitter's email actually went out, and `merged_emailed` how many of those other customers were emailed.",
     inputSchema: {
       type: "object",
       properties: {
         short_id: { type: "string", description: "The item short id, e.g. FB-42." },
         status: { type: "string", enum: [...ALLOWED_STATUSES] },
-        reason: { type: "string", description: "Required for declined/deferred/duplicate." },
+        reason: { type: "string", description: "Required for declined, deferred and duplicate, and for planned when the workspace keeps a decision log." },
       },
       required: ["short_id", "status"],
       additionalProperties: false,
@@ -466,9 +470,22 @@ export const TOOLS: ToolDef[] = [
       return { ok: true, short_id: shortId, assignee_email: email ?? null };
     },
   },
-  // The Crumb app for Salesforce (lib/mcp/salesforce-tools.ts).
-  ...SALESFORCE_TOOLS,
-  ...ZENDESK_TOOLS,
-  ...OUTLOOK_TOOLS,
-  ...EXTENSION_TOOLS,
+  ...APP_TOOLS,
 ];
+
+/** What an AI assistant sees in tools/list. */
+export const ASSISTANT_TOOLS = TOOLS.filter(t => !APP_TOOLS.includes(t));
+
+// The codes stay first, as the docs list them. The sentence tells the
+// assistant what to do about it.
+const ERROR_HELP: Record<string, string> = {
+  forbidden: "This person's role can't do that. Writes need an admin or PM.",
+  not_found: "No request with that short_id in this workspace. Use search_items or list_items to find it.",
+  bad_status: `Use one of: ${[...ALLOWED_STATUSES].join(", ")}.`,
+  reason_required: "Pass a reason: declined, deferred and duplicate need one, and so does planned when the workspace keeps a decision log.",
+  invalid_cursor: "Pass next_cursor from the previous call unchanged, or leave cursor out to start again.",
+  assignee_not_found: "No teammate in this workspace has that email.",
+  bad_type: "type must be bug, idea or question.",
+  empty: "body can't be empty.",
+};
+export const explainToolError = (code: string): string => (ERROR_HELP[code] ? `${code}: ${ERROR_HELP[code]}` : code);

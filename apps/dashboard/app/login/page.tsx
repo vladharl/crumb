@@ -20,6 +20,7 @@ const ERROR_COPY: Record<string, string> = {
   expired: "That link has expired. Request a fresh one below.",
   consumed: "That link was already used. Request a new one if you need it.",
   not_found: "We couldn't find that link. Request a new one below.",
+  password: "That password didn't work. Enter your email to try again.",
 };
 
 // Single sign-on refusals (from the ee SSO routes).

@@ -10,6 +10,7 @@ export function LoginForm({ next, stdoutHint }: { next: string | null; stdoutHin
   const [state, setState] = useState<
     | { kind: "idle" }
     | { kind: "sent"; email: string }
+    | { kind: "password"; email: string }
     | { kind: "error"; message: string }
   >({ kind: "idle" });
   const [pending, startTransition] = useTransition();
@@ -35,6 +36,19 @@ export function LoginForm({ next, stdoutHint }: { next: string | null; stdoutHin
     );
   }
 
+  if (state.kind === "password") {
+    return (
+      <form method="post" action="/login/review" className="col gap-3">
+        <input type="hidden" name="email" value={state.email} />
+        {next && <input type="hidden" name="next" value={next} />}
+        <Field label="Password" htmlFor="login-password">
+          <input id="login-password" name="password" type="password" required autoFocus autoComplete="current-password" className="input" />
+        </Field>
+        <Btn variant="primary" lg full>Sign in</Btn>
+      </form>
+    );
+  }
+
   return (
     <form
       className="col gap-3"
@@ -47,6 +61,7 @@ export function LoginForm({ next, stdoutHint }: { next: string | null; stdoutHin
           const res = await requestMagicLink(form);
           // A company domain with single sign-on goes to its identity provider.
           if (res.ok && res.sso) window.location.assign(res.sso);
+          else if (res.ok && res.password) setState({ kind: "password", email });
           else if (res.ok) setState({ kind: "sent", email });
           else setState({ kind: "error", message: res.error });
         });
