@@ -47,7 +47,7 @@ test.describe("from the customer's inbox, signed out", () => {
     expect(res?.status()).toBe(200);
 
     // Branded: the workspace's name over Crumb's paper page, then the question.
-    await expect(page.locator("body")).toHaveCSS("background-color", "rgb(250, 250, 247)");
+    await expect(page.locator("body")).toHaveCSS("background-color", "rgb(250, 249, 244)");
     await expect(page.locator(".eyebrow")).toHaveText(ws);
     await expect(page.getByRole("heading", { name: "Unsubscribe from status changes?" })).toBeVisible();
     await expect(page.getByText(`${ws} will stop emailing you when your feedback changes status.`)).toBeVisible();
