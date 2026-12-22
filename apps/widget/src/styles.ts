@@ -285,6 +285,8 @@ export const css =
   gap: 8px;
 }
 .foot .meta { font-size: 11px; color: var(--c-ink-2); flex: 1; }
+.foot button.ghost { flex: none; width: 36px; height: 36px; padding: 0; }
+.foot button.ghost svg { width: 16px; height: 16px; }
 .foot .wide { width: 100%; justify-content: center; }
 .row { display: flex; gap: 8px; align-items: center; }
 
@@ -627,6 +629,9 @@ textarea.field.details { flex: 0 1 200px; min-height: 120px; }
 .rail-close-btn { width: 100%; justify-content: center; }
 textarea.field.reply-box { flex: 1; min-height: 0; max-height: 160px; resize: none; overflow-y: auto; }
 .foot .row.reply-row { align-items: flex-end; }
+/* As tall as the one-line reply box, so all three share a center line. */
+.foot .reply-row button { height: 42px; }
+.foot .reply-row button.ghost { width: 42px; }
 
 .rail-heading {
   font-size: 11px;
@@ -814,6 +819,8 @@ textarea.field.reply-box { flex: 1; min-height: 0; max-height: 160px; resize: no
 }
 @media (pointer: coarse) {
   input.field, textarea.field { font-size: 16px; }
+  .foot .reply-row button { height: 45px; }
+  .foot .reply-row button.ghost { width: 45px; }
 }
 ` +
 // Reduced motion: the shadow root can't see the dashboard's global backstop,
