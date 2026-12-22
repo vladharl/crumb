@@ -40,7 +40,7 @@ import { SortFilter } from "./SortFilter";
 import { byScoreDesc, compileFormula, evaluate, formatScore, scoreInputs } from "@/lib/scoring";
 import type { ClientScoring } from "@/lib/scoring-config";
 import { CLOSE_WINDOWS, PIPELINE_FILTERS, RENEW_WINDOWS, renewalLabel, type RequestPipeline } from "@/lib/pipeline";
-import { useDeleteItems } from "@/components/useDeleteItems";
+import { useDeletedItems, useDeleteItems } from "@/components/useDeleteItems";
 import { LANE_LABEL, LANES } from "@/lib/flow/decide";
 import { useRowSwipe } from "@/lib/useRowSwipe";
 import { openRowMenu } from "./RowActionMenu";
@@ -375,7 +375,7 @@ export function InboxTable({
   const [optStatus, setOptStatus] = useState<Map<string, string>>(new Map());
   // Rows a delete or spam is hiding while its Undo is open (useDeleteItems),
   // by short id. They drop out of every count on the same frame.
-  const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
+  const hidden = useDeletedItems();
   const rowsView = useMemo(() => {
     const live = hidden.size === 0 ? rows : rows.filter(r => !hidden.has(r.shortId));
     return optStatus.size === 0 ? live : live.map(r => {
@@ -404,13 +404,6 @@ export function InboxTable({
       for (const r of rows) if (next.get(r.id) === r.status) { next.delete(r.id); changed = true; }
       for (const id of drop) if (next.delete(id)) changed = true;
       return changed ? next : prev;
-    });
-    // A hidden row the server no longer returns is gone for good.
-    setHidden(prev => {
-      if (prev.size === 0) return prev;
-      const present = new Set(rows.map(r => r.shortId));
-      const next = new Set([...prev].filter(s => present.has(s)));
-      return next.size === prev.size ? prev : next;
     });
   }, [rows]);
   // Apply (or revert, with status=null) an optimistic status for a set of ids.
@@ -815,8 +808,6 @@ export function InboxTable({
 
   // ── Delete / Mark as spam (admins): rows hide at once, Undo brings them
   //    back, and nothing is removed until the Undo window closes. ──
-  // The commit's revalidation brings the refreshed rows (no refresh here),
-  // and the effect on `rows` then forgets the hidden ids.
   const deleteItems = useDeleteItems({
     onHidden: shortIds => {
       // Focus was in a hidden row's menu or in the bulk bar, which goes with
@@ -824,14 +815,12 @@ export function InboxTable({
       // row after it (or the list) gets focus, not the page (effect below).
       const at = visibleRows.findIndex(r => shortIds.includes(r.shortId));
       if (at >= 0) { cursorAt.current = at; setCursorId(visibleRows[at]!.id); }
-      setHidden(prev => new Set([...prev, ...shortIds]));
       const gone = new Set(rows.filter(r => shortIds.includes(r.shortId)).map(r => r.id));
       setSelected(prev => {
         const next = new Set([...prev].filter(id => !gone.has(id)));
         return next.size === prev.size ? prev : next;
       });
     },
-    onRestored: shortIds => setHidden(prev => new Set([...prev].filter(s => !shortIds.includes(s)))),
   });
 
   function removeSelected(mode: "delete" | "spam") {

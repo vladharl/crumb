@@ -243,7 +243,7 @@ export async function UntoldCard({ ctx, canManage, q, empty }: CardProps) {
       <CardHead title={q ?? <>Shipped, customer not told <Info>Requests that shipped during the range, where the customer never got the shipped email. Notify sends it now.</Info></>} after={<Pill ring>{u.n}</Pill>} />
       <div className="card-body col gap-1">
         {u.rows.map(r => (
-          <div key={r.shortId} className={s.row}>
+          <div key={r.shortId} data-gone={`/thread/${r.shortId}`} className={s.row}>
             <Link href={`/thread/${r.shortId}`} className={s.rowLeft}><span className="mono text-xs muted">{r.shortId}</span><span className="truncate fw-med">{r.title}</span></Link>
             <span className={s.rowRight}><span className="muted">{r.account}</span><NotifyButton shortId={r.shortId} canManage={canManage} /></span>
           </div>
@@ -400,7 +400,7 @@ export async function OldestCard({ ctx }: CardProps) {
         {list.length === 0 ? <Empty>Every open request has a reply.</Empty> : list.map(r => {
           const days = Math.floor((ctx.now.getTime() - new Date(r.at).getTime()) / 86_400_000);
           return (
-            <div key={r.shortId} className={s.row}>
+            <div key={r.shortId} data-gone={`/thread/${r.shortId}`} className={s.row}>
               <Link href={`/thread/${r.shortId}`} className={s.rowLeft}>
                 <span className={s.age} data-old={days >= 7 ? "" : undefined}>{days < 1 ? "today" : `${days}d`}</span>
                 <span className="truncate fw-med">{r.title}</span>
@@ -781,7 +781,7 @@ export async function TimelineCard({ ctx }: CardProps) {
         {ev.length === 0 ? <Empty>Nothing happened with this account in the range.</Empty> : (
           <ol className={s.timeline}>
             {ev.map((e, i) => (
-              <li key={i} data-kind={e.kind} data-status={e.status}>
+              <li key={i} data-gone={`/thread/${e.shortId}`} data-kind={e.kind} data-status={e.status}>
                 <span className={s.tlDot} aria-hidden />
                 <span className="text-xs muted">{formatDate(e.at)}</span>
                 <span className="text-sm">{e.kind === "status" ? `Moved to ${STATUS_LABELS[e.status as Status] ?? e.status}` : EVENT_TEXT[e.kind]}{e.kind === "told" && e.status ? ` (${STATUS_LABELS[e.status as Status] ?? e.status})` : ""}</span>

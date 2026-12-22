@@ -15,7 +15,8 @@ import { log } from "@/lib/log";
 
 export type CheckoutResult =
   | { ok: true; url: string }
-  | { ok: false; error: string };
+  // paid: Stripe already has the subscription; the page just hasn't caught up.
+  | { ok: false; error: string; paid?: boolean };
 
 const PAID_PLANS = new Set<PaidPlan>(["team", "growth"]);
 const INTERVALS = new Set<BillingInterval>(["month", "year"]);
@@ -70,7 +71,7 @@ export async function createCheckoutSession(
       // this stops at the catch below rather than risk one.
       const subs = await stripe.subscriptions.list({ customer: customerId, limit: 10 });
       if (subs.data.some(sub => isActiveStatus(sub.status))) {
-        return { ok: false, error: "This workspace already has a subscription. It can take a minute to show here, so refresh shortly." };
+        return { ok: false, error: "This workspace already has a subscription. It can take a minute to show here.", paid: true };
       }
     } else {
       const customer = await stripe.customers.create({

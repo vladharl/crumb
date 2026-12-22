@@ -13,7 +13,8 @@ process.env.GITHUB_WEBHOOK_SECRET = "test-github-secret";
 const answers = vi.hoisted(() => ({ list: [] as string[], prompts: [] as string[] }));
 vi.mock("@/lib/ai/fix", () => ({
   FIX_MODEL: "test-model", fixConfigured: () => true,
-  fixChat: async (p: string) => { answers.prompts.push(p); return answers.list.shift() ?? null; },
+  // The second look before an automatic fix (lib/flow/topic.ts) finds nothing here.
+  fixChat: async (p: string) => { if (p.startsWith("You protect the customers")) return "NONE"; answers.prompts.push(p); return answers.list.shift() ?? null; },
 }));
 vi.mock("@/lib/entitlements", async (orig) => ({ ...(await orig<object>()), hasFeature: () => true, integrationsAllowed: () => true }));
 vi.mock("@/lib/ai/run", async (orig) => ({ ...(await orig<object>()), withAiBudget: async (_w: unknown, fn: () => Promise<unknown>) => ({ ok: true, value: await fn() }) }));

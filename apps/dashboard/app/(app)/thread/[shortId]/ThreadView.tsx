@@ -14,6 +14,7 @@ import {
   ReplyComposer, useStatusMove, runAction, firstName, sourceLabel, noEmailNote, statusWillEmail, statusEmailees, reasonNote, type ItemNotifyPlan,
 } from "@/components/ReplyComposer";
 import { useDeleteItems } from "@/components/useDeleteItems";
+import { useLeave } from "@/components/fresh";
 import { autoNotifiesSubmitter } from "@/lib/feedback/source";
 import { formatArr } from "@/lib/priority";
 import { needsOwner, needsReason, REASON_PLANNED } from "@/lib/workflow";
@@ -389,13 +390,10 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
   }
 
   // Admins can delete the item or mark it as spam: useDeleteItems asks, then
-  // waits behind an Undo. Once the removal lands there's nothing left here,
-  // so the thread goes to the inbox.
-  // Back to the inbox once it's gone, unless the admin already left this
-  // thread during the Undo window (the commit then runs on unmount).
-  const removeItems = useDeleteItems({
-    onDeleted: () => { if (window.location.pathname === `/thread/${item.shortId}`) router.push("/inbox"); },
-  });
+  // the thread goes straight back to the page it was opened from, where Undo
+  // still works and the item is already off the list.
+  const leave = useLeave();
+  const removeItems = useDeleteItems({ onHidden: () => leave("/inbox") });
   const remove = (mode: "delete" | "spam") => removeItems([{ shortId: item.shortId, title: item.title }], mode);
 
   // Details-card property edits (assignee / type) — single-item, in place.

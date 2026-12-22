@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { Btn, Dropdown } from "@crumb/ui";
 import { useToast } from "@/components/toast";
 import type { SampleRow } from "@/lib/signals/accuracy";
@@ -46,10 +46,13 @@ function Card({ r, topics, onDone }: { r: SampleRow; topics: Array<{ id: string;
 export function ReviewQueue({ rows: initial, topics }: { rows: SampleRow[]; topics: Array<{ id: string; name: string }> }) {
   // The sample is fixed when the page opens: a save refreshes the page's data,
   // and a fresh sample would keep showing the same topic first.
-  const [rows] = useState(initial);
+  // Once every one is checked, the next sample takes its place.
+  const [rows, setRows] = useState(initial);
   const [gone, setGone] = useState<Set<string>>(new Set());
   const left = rows.filter(r => !gone.has(r.id));
-  if (!left.length) return <div className={s.note} style={{ borderTop: 0 }}>All checked. Reload for more.</div>;
+  const more = left.length === 0 && initial.some(r => !gone.has(r.id));
+  useEffect(() => { if (more) setRows(initial); }, [more, initial]);
+  if (!left.length) return <div className={s.note} style={{ borderTop: 0 }}>All checked.</div>;
   return (
     <div className={s.reviews}>
       {left.map(r => <Card key={r.id} r={r} topics={topics} onDone={id => setGone(g => new Set(g).add(id))} />)}

@@ -8,10 +8,14 @@ import { firstMatch, ITEM_TYPES } from "@/lib/routing";
 import { applyRule, areaPath } from "@/lib/routing-db";
 import { githubApi } from "@/lib/integrations/github";
 import { isTestCustomer, MAX_PER_CUSTOMER, readFixAuto } from "@/lib/fix/auto";
+import { fixChat } from "@/lib/ai/fix";
+import { newGuard } from "@/lib/ai/guard";
+import { withAiBudget } from "@/lib/ai/run";
 import { fixAvailable, startFix } from "@/lib/fix/run";
 import { recordAudit } from "@/lib/audit";
 import { log } from "@/lib/log";
 import { brake } from "./brake";
+import { needsPersonByModel } from "./topic";
 import { decide, type Decision, type Facts, type Lane } from "./decide";
 
 // Runs lib/flow/decide.ts on a new request, writes down what it said, and
@@ -70,7 +74,15 @@ async function settle(workspaceId: string, itemId: string, read: { type?: string
   const asRead = read.type ?? item.aiType;
   const readType = !test && !read.placed?.setType && ITEM_TYPES.some((t) => t === asRead) ? asRead! : item.type;
   const routable = { title: item.title, body: item.body, type: readType, source: item.source, areaPath: await areaPath(ws.id, item.productAreaId) };
-  const d = decide(rules, routable, await facts(ws, item, test));
+  const known = await facts(ws, item, test);
+  let d = decide(rules, routable, known);
+  // About to be fixed, or it would have been: the model gets a say too, and
+  // only to hold it back. "Watch only" asks as well, so it shows the truth.
+  if (d.lane === "fix" || (d.stopped === "dial" && known.dial === "watch")) {
+    const held = await withAiBudget(ws, () => needsPersonByModel(`${item.title}\n${item.body}`, fixChat, newGuard));
+    if (!held.ok) d = decide(rules, routable, { ...known, ai: false });
+    else if (held.value) d = decide(rules, routable, { ...known, sensitive: true });
+  }
 
   const values = { ruleId: d.ruleId, ruleName: d.ruleName, type: d.type, wanted: d.wanted, lane: d.lane, stopped: d.stopped, checks: d.checks };
   const [saved] = before
@@ -113,6 +125,7 @@ async function facts(ws: Workspace, item: typeof items.$inferSelect, test: boole
     dial: auto.dial, paused: !!auto.paused, test,
     repo: !!ws.githubDefaultRepo && !!ws.githubAppInstallId,
     ai: fixAvailable(ws) && aiAllowedFor(ws, item.source),
+    sensitive: false, // asked last, in settle()
     spoken: (item.context as { voice?: string } | null)?.voice === "recorded",
     same: twins.length > 0,
     today: today?.n ?? 0, perDay: auto.limits.perDay,
@@ -261,9 +274,10 @@ export async function previewFlow(ws: Workspace): Promise<Preview> {
     const item = { title: it.title, body: it.body, type: it.type, source: it.source, areaPath: it.productAreaId ? paths.get(it.productAreaId)! : [] };
     const placed = firstMatch(rules, item);
     const type = placed?.setType ?? it.aiType ?? it.type;
-    // As if auto-fix were on, with the day's limits still open.
+    // As if auto-fix were on, with the day's limits still open. By the word
+    // lists only: the model may hold a few more back.
     const d: Decision = decide(rules, { ...item, type }, {
-      dial: "draft", paused: false, test: false, repo: true, ai: aiAllowedFor(ws, it.source),
+      dial: "draft", paused: false, test: false, repo: true, ai: aiAllowedFor(ws, it.source), sensitive: false,
       spoken: (it.context as { voice?: string } | null)?.voice === "recorded", same: false, today: 0, perDay: 1, byCustomer: 0, perCustomer: 1,
     });
     out.lanes[d.lane]++;

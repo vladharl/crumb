@@ -6,7 +6,8 @@ export const CHECK_TEXT: Record<CheckKey, string> = {
   ai: "Crumb AI may read it",
   bug: "It's a bug report",
   words: "It says what goes wrong",
-  topic: "No security, legal, money or safety topic",
+  topic: "No lost data, money, security, legal or safety topic",
+  steer: "It doesn't give the AI instructions",
   source: "From a known customer",
   same: "No other fix for the same problem",
   customer: "Within the limit for one customer",
@@ -22,6 +23,7 @@ export function stopText(key: string | null, dial?: string): string | null {
     case "bug":      return "It isn't a bug report";
     case "words":    return "It doesn't say enough";
     case "topic":    return "A person should see this topic first";
+    case "steer":    return "It tries to instruct the AI, so a person looks first";
     case "source":   return "Anyone can write there, so a person looks first";
     case "same":     return "The same problem already has a fix on its way";
     case "customer": return "This customer started enough fixes today";

@@ -7,6 +7,8 @@ import { BrandMark, BrandName, Ic } from "@crumb/ui";
 import { ConfirmProvider } from "@/components/confirm";
 import { inert } from "@/components/Dialog";
 import { ToastProvider } from "@/components/toast";
+import { FreshPages } from "@/components/fresh";
+import { DeleteItemsProvider } from "@/components/useDeleteItems";
 import { TourProvider, TourLauncher, useTour } from "@/components/tour";
 import { CommandProvider, CommandButton, type CommandGroup, type CommandItem } from "@/components/CommandPalette";
 import { HelpProvider, HelpButton, useHelp } from "@/components/HelpPanel";
@@ -191,6 +193,8 @@ export function AppShell({ user, showAsk = false, portalHref = null, tourDone = 
   return (
     <ConfirmProvider>
     <ToastProvider>
+    <FreshPages>
+    <DeleteItemsProvider>
     <TourProvider autoStart={!tourDone}>
     <CommandProvider groups={paletteGroups}>
     <HelpProvider supportEnabled={supportEnabled} userEmail={user.email}>
@@ -337,6 +341,8 @@ export function AppShell({ user, showAsk = false, portalHref = null, tourDone = 
     </HelpProvider>
     </CommandProvider>
     </TourProvider>
+    </DeleteItemsProvider>
+    </FreshPages>
     </ToastProvider>
     </ConfirmProvider>
   );
