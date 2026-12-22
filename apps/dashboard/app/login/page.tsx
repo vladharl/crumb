@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { db, workspaces } from "@crumb/db";
 import { getSession, safeNextPath } from "@/lib/auth";
+import { isDemo } from "@/lib/demo";
 import { emailConfigured } from "@/lib/email";
 import { isCloud } from "@/lib/tier";
 import { LoginForm } from "./LoginForm";
@@ -35,7 +36,8 @@ const SSO_ERROR_COPY: Record<string, string> = {
 export default async function LoginPage({ searchParams }: { searchParams: SearchParams }) {
   const next = safeNextPath(searchParams.next);
   const session = await getSession();
-  if (session) redirect(next ?? "/home");
+  // A demo visitor can still sign in to a workspace of their own.
+  if (session && !isDemo(session.workspace)) redirect(next ?? "/home");
 
   const cloud = isCloud();
   // Self-host: the setup link is for an instance with no workspace yet. Once
