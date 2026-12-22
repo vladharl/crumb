@@ -213,6 +213,7 @@ type View =
   | { kind: "roadmap" }
   | { kind: "news" }
   | { kind: "settings" }
+  | { kind: "setting"; part: SettingPart }
   | { kind: "compose"; type: ItemType; title: string; body: string }
   | { kind: "thread"; shortId: string; reply: string };
 
@@ -348,10 +349,11 @@ const TYPES: ItemType[] = ["bug", "idea", "question"];
 // Statuses worth interrupting the customer for: their loop moved somewhere
 // meaningful (committed, in motion, or closed with an outcome). open/review/
 // deferred/duplicate are vendor bookkeeping — the launcher stays quiet.
-// Views that live in the left pane of the two-pane layout; the rest (a
-// thread, a new request, settings) open on the right.
-type Side = "list" | "roadmap" | "news";
-const SIDE_VIEWS = new Set<View["kind"]>(["list", "roadmap", "news"]);
+// The menu: what the panel opens on. The rest (a thread, a new request, one
+// setting) are details, which slide out beside it on a wide screen.
+type Side = "list" | "roadmap" | "news" | "settings";
+type SettingPart = "email" | "channels" | "members";
+const SIDE_VIEWS = new Set<View["kind"]>(["list", "roadmap", "news", "settings"]);
 
 const NEWS_STATUSES = new Set<Status>(["planned", "progress", "shipped", "declined"]);
 
@@ -872,26 +874,33 @@ function init(config: Config) {
 
   // Two panes on a wide screen (desktop), one view at a time below it.
   const wideMQ = window.matchMedia?.("(min-width: 900px)");
-  // What there is to look at besides the form. A customer with no requests
-  // yet has no list; with no roadmap or updates either, the form is all.
-  function sides(): Side[] {
-    const s: Side[] = [];
-    if (!items || items.length) s.push("list");
+  const wideScreen = () => !!wideMQ?.matches;
+  // The menu's tabs. A customer with no requests yet gets the form as the
+  // first one, where the list will be.
+  function tabKeys(): Side[] {
+    const s: Side[] = ["list"];
     if (me?.has_roadmap) s.push("roadmap");
     if (news?.length) s.push("news");
     return s;
   }
-  const isWide = () => !!wideMQ?.matches && sides().length > 0;
+  const noRequests = () => !!items && !items.length;
+  // The form in the list's place (never a detail while there's no list).
+  const landing = () => noRequests() && side === "list";
+  // A detail is out beside the menu.
+  const isTwo = (v: View = view) => wideScreen() && !SIDE_VIEWS.has(v.kind) && !landing();
+  // The menu on screen, beside a detail or alone; null while a detail covers it.
+  const menuOf = (v: View): Side | null => SIDE_VIEWS.has(v.kind) ? v.kind as Side : isTwo(v) ? side : null;
   wideMQ?.addEventListener?.("change", () => { if (open) { expanded = false; render(); } });
   // Where render functions write: the panel, or one of its two panes.
   let root: HTMLElement = panel;
   let mainPane: HTMLElement | null = null;
-  // The left pane's view while a thread or form is open on the right.
+  // The menu last shown: beside an open detail, and where Back goes.
   let side: Side = "list";
 
   // state
   let open = false;
   let expanded = false;
+  let leaving: HTMLElement | null = null; // a detail sliding shut
   let items: ItemSummary[] | null = null; // null = not yet loaded
   // Pending attachments for one composer: "compose" or a thread's short id
   // (attachFor). Cleared when another composer opens or on a successful send.
@@ -961,13 +970,7 @@ function init(config: Config) {
   // Every navigation moves focus to the new view; `focus` names a control
   // (a selector) or opts out (false) when the view only changes in place.
   const setView = (v: View, focus: boolean | string = true) => {
-    // Leaving the feedback list drops any active search so a return starts
-    // clean. (Two panes: the list stays, and showSide() does this.)
-    if (v.kind !== "list" && !isWide()) {
-      searchQuery = "";
-      if (view.kind === "list") markAllStatusesSeen();
-    }
-    if (view.kind === "news" && v.kind !== "news") markNewsSeen();
+    leaveMenu(menuOf(view), menuOf(v));
     // Files belong to the composer they were attached in.
     const box = v.kind === "compose" ? "compose" : v.kind === "thread" ? v.shortId : attachFor;
     if (box !== attachFor) { attachFor = box; pendingAttachments = []; attachmentError = null; }
@@ -978,14 +981,18 @@ function init(config: Config) {
     render();
   };
 
-  // Two panes: swap the left one; what's open on the right stays.
+  // What was on screen in the menu counts as seen once it goes, and a search
+  // is dropped so a return starts clean.
+  function leaveMenu(from: Side | null, to: Side | null) {
+    if (from === to) return;
+    if (from === "list") { markAllStatusesSeen(); searchQuery = ""; }
+    if (from === "news") markNewsSeen();
+  }
+
+  // A detail is out: swap the menu, and the detail stays.
   function showSide(s: Side) {
-    if (s !== side) {
-      if (side === "list") markAllStatusesSeen();
-      if (side === "news") markNewsSeen();
-      searchQuery = "";
-      followMsg = null;
-    }
+    leaveMenu(side, s);
+    followMsg = null;
     side = s;
     moveFocus = `[data-tab="${s}"]`;
     render();
@@ -997,24 +1004,21 @@ function init(config: Config) {
     return { kind: "compose", type: c?.type ?? "idea", title: c?.title ?? "", body: c?.body ?? "" };
   }
 
-  // Where a view lands: the form is what the right pane shows when nothing
-  // else is open, and what a customer with no requests sees in place of a list.
+  // Before each render: keep the view one that exists. A setting that went
+  // away falls back to the menu, and with no requests the form is the list.
   function settleView() {
-    const wide = isWide();
-    const toForm = wide ? SIDE_VIEWS.has(view.kind) : view.kind === "list" && landing();
-    if (toForm) {
-      if (wide) side = view.kind as Side;
+    if (view.kind === "setting" && me && !settingParts().includes(view.part)) view = { kind: settingParts().length ? "settings" : "list" };
+    if (SIDE_VIEWS.has(view.kind)) side = view.kind as Side;
+    if (side !== "settings" && !tabKeys().includes(side)) side = "list";
+    if (view.kind === "list" && noRequests()) {
       view = composeView();
       if (attachFor !== "compose") { attachFor = "compose"; pendingAttachments = []; attachmentError = null; }
     }
-    if (wide && !sides().includes(side)) side = sides()[0]!;
-    if ((wide ? side : view.kind) === "roadmap" && roadmap === null && roadmapState.kind === "idle") {
+    if (menuOf(view) === "roadmap" && roadmap === null && roadmapState.kind === "idle") {
       // After this render, which it would otherwise start again halfway.
       queueMicrotask(() => { if (roadmap === null && roadmapState.kind === "idle") void fetchRoadmap(); });
     }
   }
-  // One pane and no requests yet: the form takes the list's place.
-  function landing(): boolean { return !isWide() && !!items && !items.length; }
 
   // ── branding cache (instant first paint) ──────────────────
   // Persist /me branding so repeat visits paint the launcher with the correct
@@ -1623,7 +1627,7 @@ function init(config: Config) {
       // was sent, where replies land and how far a fix is.
       submitState = { kind: "idle" };
       justSent = sid;
-      // Listed at once, on the left where there are two panes; fetchList()
+      // Listed at once, in the menu; fetchList()
       // below brings the server's own row.
       const at = new Date().toISOString();
       items = [{ short_id: sid, title: v.title.trim(), body: v.body, type: v.type, status: "open", created_at: at, updated_at: at, reply_count: 1 }, ...(items ?? [])];
@@ -1934,43 +1938,52 @@ function init(config: Config) {
     // The same view rebuilt (a follow, a toggle, a role change) keeps its
     // scroll, so an action low in a long list doesn't snap it to the top.
     settleView();
-    const wide = isWide();
-    const shown = view.kind === "thread" ? `thread:${view.shortId}` : view.kind;
-    const at = wide ? [side, shown] : [shown];
+    const wide = wideScreen();
+    const two = isTwo();
+    const shown = view.kind === "thread" ? `thread:${view.shortId}` : view.kind === "setting" ? view.part : view.kind;
+    const at = two ? [side, shown] : [shown];
     const scrolls = opening || at.length !== renderedAt.length ? []
       : Array.from(panel.querySelectorAll(".body"), (b, i) => at[i] === renderedAt[i] ? b.scrollTop : 0);
     renderedAt = at;
-    panel.classList.toggle("two", wide);
+    // Closing a detail: it stays drawn while the panel slides shut over it.
+    const wasTwo = panel.classList.contains("two");
+    if (two || opening || !wide) leaving = null;
+    else if (wasTwo) {
+      leaving = panel.querySelector<HTMLElement>(".pane-main");
+      if (leaving) {
+        leaving.inert = true;
+        leaving.setAttribute("aria-hidden", "true");
+        leaving.querySelectorAll("[id], [data-act], [data-live]").forEach(el => { el.removeAttribute("id"); el.removeAttribute("data-act"); el.removeAttribute("data-live"); });
+        const gone = leaving;
+        gone.className = "pane-gone";
+        setTimeout(() => { gone.remove(); if (leaving === gone) leaving = null; }, 300);
+      }
+    }
+    panel.classList.toggle("wide", wide);
+    panel.classList.toggle("two", two);
     // The form alone takes only the height it needs.
-    panel.classList.toggle("fit", view.kind === "compose" && landing() && !sides().length);
+    panel.classList.toggle("fit", view.kind === "compose" && landing() && tabKeys().length < 2);
 
     if (wide) {
-      // Left: requests, roadmap or updates. Right: the open thread or
-      // settings, else the form.
-      panel.innerHTML = `<div class="pane-side"></div><div class="pane-main"></div>`;
+      // The menu, and beside it the open detail.
+      panel.innerHTML = `<div class="pane-side"></div>${two ? `<div class="pane-main"></div>` : ""}`;
+      if (leaving) panel.appendChild(leaving);
       root = panel.querySelector(".pane-side") as HTMLElement;
-      mainPane = panel.querySelector(".pane-main") as HTMLElement;
-      if (side === "roadmap") renderRoadmap();
-      else if (side === "news") renderNews();
-      else renderList();
-      root = mainPane;
-      if (view.kind === "settings") renderSettings();
-      else if (view.kind === "compose") renderCompose(view);
-      else if (view.kind === "thread") renderThread(view);
+      if (two) renderMenu(side);
+      else renderView();
+    }
+    if (two) {
+      root = mainPane = panel.querySelector(".pane-main") as HTMLElement;
+      renderView();
       // One failure (an expired session, say) fails both panes the same way:
       // say it once, on the left, so there is one Try again.
       const sideErr = panel.querySelector(".pane-side .empty p[data-live]");
       const mainErr = mainPane.querySelector(".empty p[data-live]");
       if (sideErr && mainErr && sideErr.textContent === mainErr.textContent) mainErr.closest(".empty")?.remove();
-      root = panel;
       mainPane = null;
     }
-    else if (view.kind === "list") renderList();
-    else if (view.kind === "roadmap") renderRoadmap();
-    else if (view.kind === "news") renderNews();
-    else if (view.kind === "settings") renderSettings();
-    else if (view.kind === "compose") renderCompose(view);
-    else if (view.kind === "thread") renderThread(view);
+    root = panel;
+    if (!wide) renderView();
     panel.querySelectorAll(".body").forEach((b, i) => { if (scrolls[i]) b.scrollTop = scrolls[i]!; });
     const scrollTop = scrolls.some(Boolean) ? 1 : 0;
     // Free Cloud workspaces carry a small "Powered by Crumb" link (the server
@@ -2009,14 +2022,29 @@ function init(config: Config) {
     }
   }
 
+  function renderMenu(s: Side) {
+    if (s === "roadmap") renderRoadmap();
+    else if (s === "news") renderNews();
+    else if (s === "settings") renderSettings();
+    else renderList();
+  }
+
+  function renderView() {
+    if (view.kind === "compose") renderCompose(view);
+    else if (view.kind === "thread") renderThread(view);
+    else if (view.kind === "setting") renderSetting(view.part);
+    else renderMenu(view.kind);
+  }
+
   // The view's first sensible control: a named one, else the text box where
   // typing is the point (the reply box only off touch screens), else the
   // selected tab or first button, so focus never falls out of the dialog.
   function focusView(sel?: string) {
-    // Two panes: what just opened is on the right.
+    // Two panes: the detail is what just opened.
     const q = (s: string) => panel.querySelector<HTMLElement>(`.pane-main ${s}`) ?? panel.querySelector<HTMLElement>(s);
     const el = (sel && q(sel))
       || (view.kind === "compose" && !(coarse && landing()) && q('[data-act="title"]'))
+      || (view.kind === "setting" && view.part === "channels" && ((!coarse && q(".body input")) || q('[data-act="back"]')))
       || (view.kind === "thread" && q(coarse ? '[data-act="back"]' : '[data-act="reply"]'))
       || q('.body button:not(:disabled):not([tabindex="-1"])') || q(".foot button:not(:disabled)")
       || q('[data-act="close"]');
@@ -2042,7 +2070,7 @@ function init(config: Config) {
   // The tab strip and its panel. Arrow keys move between tabs (panel keydown);
   // only the selected tab is in the Tab order.
   function tabbed(active: Side, inner: string): string {
-    const label = { list: landing() ? t.shareFeedback : t.yourFeedback, roadmap: t.roadmap, news: t.whatsNew };
+    const label = { list: noRequests() ? t.shareFeedback : t.yourFeedback, roadmap: t.roadmap, news: t.whatsNew, settings: "" };
     const tabs = tabKeys();
     // No tabs when there's nothing to switch between.
     if (tabs.length < 2) return inner;
@@ -2055,32 +2083,38 @@ function init(config: Config) {
       <div class="tabpanel" role="tabpanel" id="crumb-tabpanel" aria-labelledby="crumb-tab-${active}">${inner}</div>`;
   }
 
-  // On one pane the form is the first tab until there are requests to list.
-  function tabKeys(): Side[] { return landing() ? ["list", ...sides()] : sides(); }
-
   // Over tabs, whose panel this is (the vendor's name); with none, what it shows.
   function sideTitle(only: string): string {
     return tabKeys().length > 1 ? me?.workspace.name || t.feedback : only;
   }
 
   // Settings holds only what this customer can change; none of it, no gear.
-  const hasEmails = () => !!me?.email_enabled;
-  const hasChannels = () => !!me?.is_account_admin && !!config.jwt;
-  const hasTeam = () => !!me?.is_account_admin && me.members.some(m => m.id !== me!.user.id);
+  function settingParts(): SettingPart[] {
+    const s: SettingPart[] = [];
+    if (me?.email_enabled) s.push("email");
+    if (me?.is_account_admin && config.jwt) s.push("channels");
+    if (me?.is_account_admin && me.members.some(m => m.id !== me!.user.id)) s.push("members");
+    return s;
+  }
+  const settingName = (p: SettingPart) => ({ email: t.email, channels: t.notifyChannel, members: t.members })[p];
 
   function header(title: string, withBack = false, expandable = false): string {
     const inMain = !!mainPane && root === mainPane;
-    const lead = inMain ? "" : withBack
-      ? `<button class="back" aria-label="${t.back}" data-act="back">${ICONS.back}</button>`
-      : `<span class="brand-mark">${MARK}</span>`;
-    const gear = !inMain && !withBack && (hasEmails() || hasChannels() || hasTeam());
+    const back = `<button class="back" aria-label="${t.back}" data-act="back">${ICONS.back}</button>`;
+    // A detail beside the menu closes back into it, from the side they share.
+    if (inMain) return `
+      <div class="head">
+        <div class="title"><span id="crumb-title-main">${escapeHtml(title)}</span></div>
+        ${back}
+      </div>`;
+    const gear = !withBack && settingParts().length > 0;
     return `
       <div class="head">
-        ${lead}
-        <div class="title"><span id="${inMain ? "crumb-title-main" : "crumb-title"}">${escapeHtml(title)}</span></div>
+        ${withBack ? back : `<span class="brand-mark">${MARK}</span>`}
+        <div class="title"><span id="crumb-title">${escapeHtml(title)}</span></div>
         ${gear ? `<button class="close" aria-label="${t.settings}" data-act="open-settings">${ICONS.gear}</button>` : ""}
-        ${expandable && !inMain ? `<button class="close" aria-label="${expanded ? t.collapse : t.expand}" data-act="toggle-expand">${expanded ? ICONS.collapse : ICONS.expand}</button>` : ""}
-        ${mainPane && !inMain ? "" : `<button class="close" aria-label="${t.close}" data-act="close">${ICONS.x}</button>`}
+        ${expandable && !wideScreen() ? `<button class="close" aria-label="${expanded ? t.collapse : t.expand}" data-act="toggle-expand">${expanded ? ICONS.collapse : ICONS.expand}</button>` : ""}
+        <button class="close" aria-label="${t.close}" data-act="close">${ICONS.x}</button>
       </div>`;
   }
 
@@ -2116,7 +2150,7 @@ function init(config: Config) {
       .filter(Boolean).join(" · ");
     // Title first, whole; where it stands and when under it, so the title
     // gets the full width. The open thread is marked in the two-pane list.
-    const current = view.kind === "thread" && view.shortId === it.short_id && isWide();
+    const current = view.kind === "thread" && view.shortId === it.short_id && isTwo();
     return `
       <button class="item-row" data-act="open-thread" data-short="${escapeHtml(it.short_id)}"${current ? ` aria-current="true"` : ""}>
         <div class="title">${news ? `<span class="news-dot" aria-hidden="true"></span><span class="sr-only">${news}.</span>` : ""}${escapeHtml(it.title)}</div>
@@ -2150,7 +2184,7 @@ function init(config: Config) {
   // ponytail: word overlap, not AI; swap for embeddings if matches feel thin.
   // Nothing when the roadmap itself is open beside the form.
   function plannedHtml(title: string): string {
-    if (isWide() && side === "roadmap") return "";
+    if (isTwo() && side === "roadmap") return "";
     const words = new Set(title.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w.length >= 4));
     if (!words.size) return "";
     const hits = ([] as RoadmapEntry[]).concat(...LANES.filter(k => k !== "shipped").map(laneOf))
@@ -2207,14 +2241,6 @@ function init(config: Config) {
     return html;
   }
 
-  // Two panes: the form is one click away while something else is open.
-  function newFootHtml(): string {
-    return view.kind === "compose" ? "" : `
-      <div class="foot">
-        <button class="primary wide" data-act="new">${ICONS.plus}<span>${t.shareFeedback}</span></button>
-      </div>`;
-  }
-
   function renderList() {
     let bodyHtml = "";
     if (!items) {
@@ -2233,7 +2259,9 @@ function init(config: Config) {
     root.innerHTML = `
       ${header(sideTitle(t.yourFeedback))}
       <div class="body">${tabbed("list", bodyHtml)}</div>
-      ${newFootHtml()}`;
+      ${view.kind === "compose" ? "" : `<div class="foot">
+        <button class="primary wide" data-act="new">${ICONS.plus}<span>${t.shareFeedback}</span></button>
+      </div>`}`;
 
     // A full re-render (roadmap arrival, follow toggle) rebuilds the input:
     // set its value via property (no HTML-escaping pitfalls); render() puts
@@ -2245,8 +2273,7 @@ function init(config: Config) {
 
   // Settings, for account admins: teammates who opened Feedback (once there
   // are any besides them), to change a role or remove someone.
-  function membersCardHtml(): string {
-    if (!hasTeam()) return "";
+  function membersHtml(): string {
     const rows = me!.members.map(m => {
       const self = m.id === me!.user.id;
       const controls = self ? `<span class="role-pill">${t.roleAdmin}</span>`
@@ -2263,12 +2290,8 @@ function init(config: Config) {
         ${controls}
       </div>`;
     }).join("");
-    return `
-      <section class="admin-card">
-        <span class="admin-card-title" id="crumb-members-head" tabindex="-1">${t.members}</span>
-        ${memberMsg ? `<div class="err" data-live>${escapeHtml(memberMsg)}</div>` : ""}
-        <div class="members">${rows}</div>
-      </section>`;
+    return `${memberMsg ? `<div class="err" data-live>${escapeHtml(memberMsg)}</div>` : ""}
+        <div class="members">${rows}</div>`;
   }
 
   // A removal asks once, in place: Cancel (focused first) or Remove.
@@ -2282,8 +2305,7 @@ function init(config: Config) {
 
   // The account's own Slack or Teams channel. A connected one shows masked,
   // with Remove; one that isn't takes a URL, and Save shows once there is one.
-  function channelsCardHtml(): string {
-    if (!hasChannels()) return "";
+  function channelsHtml(): string {
     const row = (p: "slack" | "teams", c: { connected: boolean; masked_url: string | null }) => c.connected ? `
       <div class="channel-row">
         <span class="channel-name">${CHANNEL_LABEL[p]}</span>
@@ -2299,16 +2321,13 @@ function init(config: Config) {
     } else if (channelsState.kind !== "error") {
       rows += `<div class="skel row"></div>`;
     }
-    return `
-      <section class="admin-card channels">
-        <span class="admin-card-title" id="crumb-channels-head" tabindex="-1">${t.notifyChannel}</span>
+    return `<div class="channels">
         ${channelMsg ? `<div class="set-sub" data-live>${escapeHtml(channelMsg)}</div>` : ""}
         ${rows}
-      </section>`;
+      </div>`;
   }
 
   function emailsHtml(): string {
-    if (!hasEmails()) return "";
     const n: NotifPrefs = me?.notifications ?? { replies: true, status: true, roadmap: true, unsubscribed_all: false };
     const paused = n.unsubscribed_all;
     const row = (id: string, label: string, on: boolean, act: string, off = false) => `
@@ -2318,22 +2337,26 @@ function init(config: Config) {
       </div>`;
     const toggleRow = (key: "replies" | "status" | "roadmap", label: string) =>
       row(key, label, n[key] && !paused, `data-act="notif-toggle" data-key="${key}"`, paused);
-    return `
-      <section class="admin-card">
-        <span class="admin-card-title">${t.email}</span>
-        <div>
+    return `<div>
         ${toggleRow("replies", t.notifReplies)}
         ${toggleRow("status", t.notifStatus)}
         ${me?.has_roadmap ? toggleRow("roadmap", t.notifRoadmap) : ""}
         ${row("pause", t.pauseAll, paused, 'data-act="notif-pause"')}
-        </div>
-      </section>`;
+      </div>`;
   }
 
+  // The settings there are, by name; each opens on its own.
   function renderSettings() {
     root.innerHTML = `
       ${header(t.settings, true)}
-      <div class="body">${emailsHtml()}${channelsCardHtml()}${membersCardHtml()}</div>`;
+      <div class="body"><div class="menu">${settingParts().map(p => `
+        <button class="menu-row" data-act="open-setting" data-part="${p}"${view.kind === "setting" && view.part === p ? ` aria-current="true"` : ""}><span>${settingName(p)}</span>${ICONS.back}</button>`).join("")}</div></div>`;
+  }
+
+  function renderSetting(p: SettingPart) {
+    root.innerHTML = `
+      ${header(settingName(p), true)}
+      <div class="body">${p === "email" ? emailsHtml() : p === "channels" ? channelsHtml() : membersHtml()}</div>`;
     // Typed URLs survive the rebuild (set via property, like compose's fields).
     for (const p of ["slack", "teams"] as const) {
       const el = panel.querySelector<HTMLInputElement>(`input[data-act="${p}-webhook"]`);
@@ -2374,8 +2397,7 @@ function init(config: Config) {
 
     root.innerHTML = `
       ${header(sideTitle(t.roadmap))}
-      <div class="body">${tabbed("roadmap", bodyHtml)}</div>
-      ${mainPane ? newFootHtml() : ""}`;
+      <div class="body">${tabbed("roadmap", bodyHtml)}</div>`;
   }
 
   // What's new: the team's published changelog, newest first, as plain text.
@@ -2394,8 +2416,7 @@ function init(config: Config) {
       </article>`).join("");
     root.innerHTML = `
       ${header(sideTitle(t.whatsNew))}
-      <div class="body">${tabbed("news", `<div class="news-list">${entries}</div>`)}</div>
-      ${mainPane ? newFootHtml() : ""}`;
+      <div class="body">${tabbed("news", `<div class="news-list">${entries}</div>`)}</div>`;
   }
 
   // Files waiting to go out with the next send, and why the last one didn't.
@@ -2635,20 +2656,33 @@ function init(config: Config) {
       submitState = { kind: "idle" };
       memberMsg = null;
       expanded = false;
-      // Back from a thread lands on its row, so a keyboard keeps its place.
-      setView({ kind: "list" }, view.kind === "thread" ? `[data-short="${CSS.escape(view.shortId)}"]` : true);
+      // A detail goes back to its menu, onto the control that opened it, so a
+      // keyboard keeps its place. Settings itself goes back to the list.
+      const menu = view.kind === "settings" || (isTwo() && target.closest(".pane-side"));
+      const from = view.kind === "thread" ? `[data-short="${CSS.escape(view.shortId)}"]`
+        : view.kind === "setting" ? (side === "settings" ? `[data-part="${view.part}"]` : '[data-act="open-settings"]')
+        : view.kind === "compose" ? '[data-act="new"]' : '[data-act="open-settings"]';
+      setView({ kind: menu ? "list" : side } as View, menu ? '[data-act="open-settings"]' : from);
       return;
     }
     if (act === "tab") {
       const to = target.dataset.tab as Side;
-      if (isWide()) showSide(to);
+      if (isTwo()) showSide(to);
       else setView({ kind: to } as View);
       return;
     }
     if (act === "open-settings") {
       memberMsg = channelMsg = null;
-      setView({ kind: "settings" });
-      if (hasChannels() && !channels && channelsState.kind !== "loading") void fetchChannels();
+      // Only one thing to set: straight to it.
+      const parts = settingParts();
+      setView(parts.length > 1 ? { kind: "settings" } : { kind: "setting", part: parts[0]! });
+      return;
+    }
+    if (act === "open-setting") {
+      const part = target.dataset.part as SettingPart;
+      memberMsg = channelMsg = null;
+      setView({ kind: "setting", part });
+      if (part === "channels" && !channels && channelsState.kind !== "loading") void fetchChannels();
       return;
     }
     if (act === "notif-toggle") {
@@ -2685,11 +2719,11 @@ function init(config: Config) {
     if (act === "member-remove" || act === "channel-remove") {
       const id = target.dataset.id;
       // The row goes, and focus with it: on to the next row's Remove, else the
-      // list's heading. Never back up to the tabs.
-      const removes = Array.from(target.closest(".admin-card")?.querySelectorAll<HTMLElement>(`[data-act="remove-ask"], [data-act="${act}"]`) ?? []);
+      // first control left (focusView).
+      const removes = Array.from(target.closest(".members, .channels")?.querySelectorAll<HTMLElement>(`[data-act="remove-ask"], [data-act="${act}"]`) ?? []);
       const next = removes.slice(removes.indexOf(target) + 1).find(el => el.dataset.act === "remove-ask");
       moveFocus = next ? `[data-act="remove-ask"][data-id="${CSS.escape(next.dataset.id ?? "")}"]`
-        : act === "member-remove" && (me?.members.length ?? 0) > 2 ? "#crumb-members-head" : "#crumb-channels-head"; // the last teammate takes the card along
+        : true;
       askRemove = null;
       if (act === "member-remove" && id) removeMember(id);
       if (act === "channel-remove" && (id === "slack" || id === "teams")) void removeChannel(id);
@@ -2699,8 +2733,8 @@ function init(config: Config) {
     if (act === "retry") {
       if (view.kind === "thread") fetchThread(view.shortId);
       else if (view.kind === "roadmap") fetchRoadmap();
-      else if (view.kind === "settings" && target.closest(".channels")) void fetchChannels();
-      else if (isWide() && side === "roadmap") fetchRoadmap();
+      else if (target.closest(".channels")) void fetchChannels();
+      else if (menuOf(view) === "roadmap") fetchRoadmap();
       else fetchList();
       return;
     }
@@ -2901,9 +2935,10 @@ function init(config: Config) {
     if (!open) return;
     if (e.key === "Tab") trapTab(e);
     else if (e.key === "Escape" && !e.isComposing) {
-      // Two-stage: collapse first, then close. Mirrors the way most modals
+      // Two-stage: collapse (or slide a detail shut) first, then close. Mirrors the way most modals
       // dismiss a deeper layer before closing the whole thing.
       if (expanded) { expanded = false; render(); }
+      else if (isTwo()) panel.querySelector<HTMLElement>('.pane-main [data-act="back"]')?.click();
       else closeApi();
     }
   });
@@ -2921,17 +2956,10 @@ function init(config: Config) {
       opener = a instanceof HTMLElement && a !== document.body && a !== host ? a : null;
       moveFocus = true;
     }
+    // Always the menu first, unless they closed it mid-send.
+    if (!open && !shortId && submitState.kind !== "loading") { view = { kind: "list" }; side = "list"; }
     open = true;
     peekDismissed = peekShown;
-    // Two panes: opening on the list lands on the conversation with news, so
-    // the right pane starts on what brought them here.
-    if (!shortId && isWide() && (SIDE_VIEWS.has(view.kind) || (view.kind === "compose" && !view.title && !view.body))) {
-      const nw = (items ?? []).filter(it => { const x = newsOf(it); return x.reply || x.status; });
-      if (nw.length) {
-        const at = (it: ItemSummary) => new Date(it.last_event?.at ?? it.updated_at).getTime();
-        shortId = nw.reduce((a, b) => (at(b) > at(a) ? b : a)).short_id;
-      }
-    }
     if (me === null && meState.kind !== "loading") void fetchMe();
     // Refresh on every open so new vendor replies show (unless one's in flight).
     if (listState.kind !== "loading") fetchList();
@@ -2946,9 +2974,7 @@ function init(config: Config) {
     // closed panel leaves the customer's focus alone.
     const a = shadow.activeElement;
     const ours = open && (a ? panel.contains(a) : document.activeElement === document.body);
-    const left = isWide() ? side : view.kind;
-    if (open && left === "list") markAllStatusesSeen();
-    if (open && left === "news") markNewsSeen();
+    if (open) leaveMenu(menuOf(view), null);
     open = false;
     expanded = false;
     render();

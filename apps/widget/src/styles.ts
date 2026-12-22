@@ -167,8 +167,8 @@ export const css =
 ` +
 // The panel opens above the pill, in the same corner. It floats over any host
 // page, light, dark or busy, so it takes a real (warm) shadow. On a wide
-// screen it is two panes, like the dashboard's Inbox: requests, roadmap and
-// updates on the left, the open conversation on the right (.two). Expanded
+// screen a detail (a request, the form, one setting) slides out beside the
+// menu, away from the screen's edge, and the menu stays put (.two). Expanded
 // (narrow layouts only) it centers over a scrim.
 `
 .panel {
@@ -204,20 +204,16 @@ export const css =
 }
 :host([data-edge="left"]) .panel { left: 20px; right: auto; transform-origin: bottom left; }
 .panel.fit { height: auto; }
-.panel.two {
-  transition: opacity 180ms var(--ease), transform 260ms cubic-bezier(0.34, 1.3, 0.64, 1);
-  width: min(840px, calc(100vw - 40px));
-  height: min(640px, calc(100vh - 92px - var(--crumb-lift, 0px)));
-  height: min(640px, calc(100dvh - 92px - var(--crumb-lift, 0px)));
-  flex-direction: row;
-}
-.pane-side, .pane-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-.pane-side { width: 44%; max-width: 360px; flex: none; background: var(--c-surface-2); border-right: 1px solid var(--c-line); }
-.pane-main { flex: 1; }
-.pane-side .head { border-bottom: 0; padding-bottom: 6px; }
-.pane-side .body { padding-top: 4px; }
-.pane-side .foot { border-top: 0; padding-top: 6px; }
+.panel.wide { flex-direction: row-reverse; }
+:host([data-edge="left"]) .panel.wide { flex-direction: row; }
+.panel.two { width: min(840px, calc(100vw - 40px)); }
+.pane-side, .pane-main, .pane-gone { display: flex; flex-direction: column; min-width: 0; min-height: 0; flex: none; }
+.pane-side { width: 390px; }
+.pane-main, .pane-gone { width: calc(min(840px, 100vw - 40px) - 392px); border-right: 1px solid var(--c-line); }
+:host([data-edge="left"]) :is(.pane-main, .pane-gone) { border-right: 0; border-left: 1px solid var(--c-line); }
 .pane-main .head .title { white-space: normal; text-wrap: pretty; }
+:host(:not([data-edge="left"])) :is(.pane-main, .pane-gone) .head .back svg { transform: scaleX(-1); }
+:host([data-edge="left"]) :is(.pane-main, .pane-gone) .head .back { order: -1; }
 .scrim {
   position: fixed;
   inset: 0;
@@ -303,7 +299,6 @@ export const css =
   border-radius: var(--r-lg);
   align-self: stretch;
 }
-.pane-side .tabs { background: rgba(24, 35, 29, 0.06); }
 .tab {
   appearance: none;
   flex: 1;
@@ -475,7 +470,6 @@ textarea.field.details { flex: 0 1 200px; min-height: 120px; }
 .item-row:active { transform: scale(0.995); }
 .item-row .top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .item-row[aria-current="true"] { background: var(--c-bg); border-color: var(--c-brand, var(--c-accent)); box-shadow: 0 0 0 3px var(--c-brand-soft, var(--c-accent-soft)); }
-.pane-side .item-row { background: var(--c-bg); }
 .news-dot { display: inline-block; flex: none; width: 7px; height: 7px; border-radius: 999px; background: var(--c-brand, var(--c-accent-ink)); }
 .item-row .title .news-dot { margin-right: 7px; vertical-align: 2px; }
 .tab .news-dot { width: 6px; height: 6px; margin-left: 6px; vertical-align: 2px; }
@@ -728,16 +722,22 @@ textarea.field.reply-box { flex: 1; min-height: 0; max-height: 160px; resize: no
 .sw.on::after { transform: translateX(16px); }
 .sw:disabled { cursor: default; }
 ` +
-// Settings for account admins: the account's teammates, and its Slack or Teams channel.
+// Settings: the menu, then for account admins the account's teammates, and its Slack or Teams channel.
 `
-.admin-card {
-  display: flex; flex-direction: column; gap: 10px;
-  padding: 14px;
-  border: 1px solid var(--c-line);
-  border-radius: var(--r-lg);
-  background: var(--c-surface-2);
+.menu { display: flex; flex-direction: column; gap: 8px; }
+.menu-row {
+  appearance: none; background: var(--c-bg); cursor: pointer; text-align: left;
+  border: 1px solid var(--c-line); border-radius: var(--r-lg);
+  display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 14px;
+  font: inherit; font-size: 13.5px; font-weight: 500; color: var(--c-ink);
+  transition: background 120ms var(--ease), border-color 120ms var(--ease);
 }
-.admin-card-title { font-weight: 600; font-size: 13px; color: var(--c-ink); }
+.menu-row:hover { background: var(--c-surface-2); border-color: var(--c-line-2); }
+.menu-row span { flex: 1; }
+.menu-row svg { width: 14px; height: 14px; color: var(--c-ink-2); transform: scaleX(-1); }
+.panel.wide .menu-row svg { display: none; }
+.menu-row[aria-current="true"] { border-color: var(--c-brand, var(--c-accent)); box-shadow: 0 0 0 3px var(--c-brand-soft, var(--c-accent-soft)); }
+.channels { display: flex; flex-direction: column; gap: 10px; }
 .channels .primary { align-self: flex-start; }
 .channels:not(:has(.field:not(:placeholder-shown))) .primary { display: none; }
 .members { display: flex; flex-direction: column; gap: 8px; }

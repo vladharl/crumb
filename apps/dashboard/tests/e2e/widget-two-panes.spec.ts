@@ -2,9 +2,8 @@ import { test, expect } from "@playwright/test";
 import { psql } from "./helpers/mint";
 import { SLUG, launcher, openPanel, sendFeedback, startWidgetHost, widgetCustomer } from "./helpers/widget-host";
 
-// At 900px and wider the panel has two panes, like the app's Inbox: the list
-// on the left, the open conversation on the right. Opening it with a new
-// reply lands on that conversation, so reading it clears the news.
+// At 900px and wider the panel opens as the small menu, and a request, the
+// form or one setting slides out to its left. The menu stays where it was.
 
 test.use({ storageState: { cookies: [], origins: [] }, locale: "en-GB", viewport: { width: 1280, height: 860 } });
 
@@ -12,7 +11,7 @@ let host: Awaited<ReturnType<typeof startWidgetHost>>;
 test.beforeAll(async ({ baseURL }) => { host = await startWidgetHost(baseURL!); });
 test.afterAll(async () => { await host.close(); });
 
-test("a new reply opens beside the list, and reading it clears the launcher", async ({ page, request }) => {
+test("the menu opens alone, a request slides out to its left, and reading it clears the launcher", async ({ page, request }) => {
   const c = widgetCustomer("Dana Park");
   const ids: string[] = [];
   for (const title of ["Reports cut off on phones", "Bulk export as CSV"]) {
@@ -32,14 +31,20 @@ test("a new reply opens beside the list, and reading it clears the launcher", as
   await expect(launcher(page)).toHaveAccessibleName("Feedback, 1 update");
   const dialog = await openPanel(page);
 
-  // Both requests on the left, the replied one open on the right.
+  // The menu alone, with both requests in it.
   const left = dialog.locator(".pane-side");
   const right = dialog.locator(".pane-main");
+  await expect(right).toHaveCount(0);
+  await expect.poll(async () => (await dialog.boundingBox())!.width).toBe(392);
+  const menuX = (await left.boundingBox())!.x;
+  await left.locator(`[data-short="${ids[0]}"]`).click();
   await expect(left.locator(`[data-short="${ids[1]}"]`)).toBeVisible();
   await expect(left.locator(`[data-short="${ids[0]}"]`)).toHaveAttribute("aria-current", "true");
   await expect(right).toContainText("A fix ships this week.");
   await expect(right.getByRole("textbox", { name: "Your reply" })).toBeVisible();
-  await expect(launcher(page)).toHaveAccessibleName("Feedback");
+  await expect.poll(async () => (await dialog.boundingBox())!.width).toBe(840);
+  expect((await left.boundingBox())!.x).toBe(menuX); // it grew to the left
+  expect((await right.boundingBox())!.x).toBeLessThan(menuX);
 
   // Picking the other request swaps the right pane; the list stays put.
   await left.locator(`[data-short="${ids[1]}"]`).click();
@@ -49,6 +54,14 @@ test("a new reply opens beside the list, and reading it clears the launcher", as
 
   // No FB codes in the rows or the thread.
   await expect(dialog).not.toContainText(ids[0]!);
+
+  // Back slides it shut, onto the row it came from; closed, the news is read.
+  await right.getByRole("button", { name: "Back" }).click();
+  await expect(right).toHaveCount(0);
+  await expect(left.locator(`[data-short="${ids[1]}"]`)).toBeFocused();
+  await expect.poll(async () => (await dialog.boundingBox())!.width).toBe(392);
+  await page.keyboard.press("Escape");
+  await expect(launcher(page)).toHaveAccessibleName("Feedback");
 });
 
 test("a customer with nothing sent gets the form, once, and sending it opens the request", async ({ page }) => {
@@ -57,6 +70,7 @@ test("a customer with nothing sent gets the form, once, and sending it opens the
   const dialog = await openPanel(page);
   await expect(dialog.getByRole("textbox", { name: "Title" })).toBeFocused();
   await expect(dialog.getByText("Share feedback")).toHaveCount(1);
+  await expect(dialog.locator(".pane-main")).toHaveCount(0);
   await expect(dialog.getByRole("tab", { name: "Your feedback" })).toHaveCount(0); // nothing in it yet
 
   await dialog.getByRole("textbox", { name: "Title" }).fill("Dates ignore my time zone");
@@ -70,7 +84,7 @@ test("a customer with nothing sent gets the form, once, and sending it opens the
   await expect(dialog.locator(`.pane-side [data-short="${shortId}"]`)).toBeVisible();
 });
 
-test("switching the left pane keeps what is open on the right", async ({ page, request }) => {
+test("switching the menu keeps the open detail", async ({ page, request }) => {
   const c = widgetCustomer("Ola Berg");
   const res = await request.post("/api/v1/items", { headers: c.headers, data: { type: "idea", title: "Weekly summary", body: "On Mondays." } });
   const shortId = (await res.json()).short_id as string;

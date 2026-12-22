@@ -88,7 +88,7 @@ test("the reply button keeps a name while it sends", async ({ page, request }) =
   await expect(dialog.getByRole("button", { name: "Send", exact: true })).toBeVisible();
 });
 
-test("removing a teammate moves focus to the next row, then to the heading left", async ({ page, request }) => {
+test("removing a teammate moves focus to the next row, then to what is left", async ({ page, request }) => {
   const account = `Focus Co ${Date.now()}`;
   const ada = widgetCustomer("Ada Admin", { account_name: account, role: "admin" });
   for (const name of ["Bo Teammate", "Cy Teammate"]) {
@@ -98,7 +98,7 @@ test("removing a teammate moves focus to the next row, then to the heading left"
   await page.goto(host.url("/app", { "user-jwt": ada.jwt }));
   const dialog = await openPanel(page);
   await dialog.getByRole("button", { name: "Settings" }).click();
-  await expect(dialog.getByRole("textbox", { name: "Slack webhook URL" })).toBeVisible(); // channels loaded
+  await dialog.getByRole("button", { name: "Members" }).click();
 
   // Bo's row goes; focus moves on to Cy's Remove, not up to the tabs.
   await dialog.getByRole("button", { name: "Remove Bo Teammate" }).click();
@@ -107,16 +107,17 @@ test("removing a teammate moves focus to the next row, then to the heading left"
   await expect(dialog).not.toContainText("Bo Teammate");
   await expect(dialog.getByRole("button", { name: "Remove Cy Teammate" })).toBeFocused();
 
-  // The last removable row goes, and the list with it: focus lands on the
-  // channel's heading, and Tab carries on from there.
+  // The last removable row goes, and Members with it: focus stays in the
+  // panel, on the settings left.
   await page.keyboard.press("Enter");
   await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
   await page.keyboard.press("Tab");
   await page.keyboard.press("Enter");
   await expect(dialog).not.toContainText("Cy Teammate");
-  await expect(dialog.locator("#crumb-channels-head")).toBeFocused();
-  await page.keyboard.press("Tab");
-  await expect(dialog.getByRole("textbox", { name: "Slack webhook URL" })).toBeFocused();
+  await expect(dialog.getByRole("button", { name: "Members" })).toHaveCount(0);
+  await expect(dialog.locator(":focus")).toHaveCount(1);
+  await dialog.getByRole("button", { name: "Notify a channel" }).click();
+  await expect(dialog.getByRole("textbox", { name: "Slack webhook URL" })).toBeVisible();
 });
 
 test.describe("on a phone", () => {
