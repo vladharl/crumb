@@ -45,6 +45,8 @@ export function errorMessage(code: string | undefined | null): string {
     case "jira_other_site":       return "That ticket is on another Jira site than the one connected.";
     case "already_linked":        return "That ticket is already linked to this request.";
     case "no_fix_repo":           return "Pick a default GitHub repository first.";
+    case "bad_test_url":          return "Use a full https:// address.";
+    case "popup_blocked":         return "Your browser blocked the new tab. Allow pop-ups for Crumb and try again.";
     case "no_fix_workflow":       return "The repository doesn't have the Crumb fix workflow yet.";
     case "fix_running":           return "A fix for this request is already running.";
     case "fix_github":            return "GitHub didn't answer. Try again in a moment.";

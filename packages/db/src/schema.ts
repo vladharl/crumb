@@ -222,6 +222,9 @@ export const workspaces = pgTable("workspaces", {
   // Decision log rules (apps/dashboard/lib/workflow.ts). null: today's rules,
   // a reason only for Won't ship, Set aside and Duplicate.
   workflow: jsonb("workflow").$type<WorkflowConfig>(),
+  // Fixes that start and ship by themselves (apps/dashboard/lib/fix/auto.ts).
+  // null: off.
+  fix: jsonb("fix").$type<FixConfig>(),
   // Mass notices: send rate and the marketing tools a notice can hand off to.
   // Secrets are sealed (lib/crypto-at-rest). NULL: email only, default rate.
   notices: jsonb("notices").$type<NoticeConfig>(),
@@ -635,6 +638,9 @@ export type PortalConfig = {
   // account see what's posted there.
   privateAccounts?: string[];
 };
+
+// repo: the one repository these settings hold for.
+export type FixConfig = { repo?: string; auto?: "off" | "test" | "ship" | "all"; testUrl?: string | null; by?: string | null };
 
 // requireDecision: Planned, Set aside and Won't ship each need a reason and a
 // decision owner (status_events.owner_workspace_user_id).
@@ -2744,8 +2750,12 @@ export const fixRuns = pgTable("fix_runs", {
   workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
   itemId: uuid("item_id").notNull().references(() => items.id, { onDelete: "cascade" }),
   repo: text("repo").notNull(),
+  // writing | testing | ready | shipping | shipped | people
   status: varchar("status", { length: 10 }).notNull().default("writing"),
-  // too_big | sensitive | unsure | no_code | failed | tests
+  // Started by a customer's report, not a click; asked to ship without review.
+  auto: boolean("auto").notNull().default(false),
+  ship: boolean("ship").notNull().default(false),
+  // too_big | sensitive | unsure | no_code | failed | tests | ship
   why: varchar("why", { length: 12 }),
   detail: text("detail"),
   summary: text("summary"),
@@ -2762,7 +2772,7 @@ export const fixRuns = pgTable("fix_runs", {
   byItem: index("fix_runs_item_idx").on(t.itemId, t.createdAt),
   byWsStatus: index("fix_runs_ws_status_idx").on(t.workspaceId, t.status),
   // One at a time per request, also when two people click at once.
-  oneActive: uniqueIndex("fix_runs_active_uniq").on(t.itemId).where(sql`status in ('writing', 'testing')`),
+  oneActive: uniqueIndex("fix_runs_active_uniq").on(t.itemId).where(sql`status in ('writing', 'testing', 'shipping')`),
 }));
 
 export type FixRun = typeof fixRuns.$inferSelect;

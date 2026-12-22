@@ -3,6 +3,8 @@ import { db, accounts, items } from "@crumb/db";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { cors, fail, preflight, resolveCustomer } from "@/lib/public-api";
 import { callerIpFromRequest, checkRateLimitAsync, tooManyRequests } from "@/lib/rate-limit";
+import { autoFix } from "@/lib/fix/run";
+import { dashboardOriginFromHeaders } from "@/lib/customer-reply-notify";
 import { createItem, SubmitterBlockedError } from "@/lib/items/create";
 import { linkReplaySession } from "@/lib/replay/ingest";
 import { WIDGET_SOURCE } from "@/lib/feedback/source";
@@ -232,10 +234,19 @@ export async function POST(req: Request) {
     });
   }
 
+  // Off unless an admin turned it on (lib/fix/auto.ts). A voice note has no
+  // words to work from yet.
+  const fixing = !voice && await autoFix(ws, r.ctx.user, created, dashboardOriginFromHeaders(req)).catch((err: unknown) => {
+    log.error("auto fix failed to start", { scope: "crumb/fix", err });
+    return false;
+  });
+
   return cors(NextResponse.json({
     id: created.id,
     short_id: created.shortId,
     status: created.status,
     created_at: created.createdAt,
+    // The widget opens the request at once, to show the steps.
+    ...(fixing ? { fixing: true } : {}),
   }, { status: 201 }));
 }

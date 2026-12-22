@@ -4,6 +4,10 @@
 export const FIX_LABEL = "crumb-fix";
 export const READY_LABEL = "crumb-fix-ready";
 export const PERSON_LABEL = "crumb-needs-person";
+// Crumb asks for it; the workflow obeys only when the repository allows it.
+export const SHIP_LABEL = "crumb-ship";
+export const SHIPPING_LABEL = "crumb-fix-shipping";
+export const SHIPPED_LABEL = "crumb-fix-shipped";
 
 const FENCE = "~~~~~~~";
 

@@ -63,6 +63,8 @@ export const en = {
 
   // compose
   type: "Type",
+  // where an automatic fix is
+  fixSteps: { writing: "Writing a fix", testing: "Testing it", shipping: "Going live", shipped: "Live" },
   types: { bug: "Bug", idea: "Idea", question: "Question" },
   title: "Title",
   titleHint: "One line: what's the gist?",

@@ -6,10 +6,15 @@
 #   rules    only Crumb's own issues, small, and no CI, dependency or secret files
 #   test     your test command, with no secrets and a read-only token
 #   publish  the pull request, after the first two pass. You review and merge it.
+#   ship     off unless you turn it on: merges and deploys with no review
 #
 # Set your test command under "Test" below. Also turn on, in this repository's
 # Settings, Actions, General: "Allow GitHub Actions to create and approve pull
 # requests".
+#
+# To ship without review, put your deploy command under "Deploy" below and set
+# the repository variable CRUMB_SHIP to "true". It only ships what Crumb marks
+# with "crumb-ship", which is what your own test customer reports.
 name: Crumb fix
 
 on:
@@ -93,6 +98,9 @@ jobs:
 
   publish:
     needs: [rules, test]
+    outputs:
+      url: ${{ steps.pr.outputs.url }}
+      head: ${{ steps.pr.outputs.head }}
     if: ${{ !cancelled() && needs.rules.result != 'skipped' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -128,6 +136,7 @@ jobs:
           printf 'Fixes #%s\n\nCrumb wrote this change from customer feedback. It passed the size and file rules and [the test step](%s). Read it before you merge.\n' "$NUMBER" "$RUN_URL" > "$RUNNER_TEMP/body.md"
           url=$(gh pr create --base "$BASE_BRANCH" --head "$branch" --title "$ISSUE_TITLE" --body-file "$RUNNER_TEMP/body.md")
           echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "head=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       # Crumb reads these: the comment first, then the label.
       - name: Tell Crumb
         if: ${{ !cancelled() }}
@@ -142,5 +151,82 @@ jobs:
           else
             gh label create crumb-needs-person --color d29922 --force
             gh issue comment "$NUMBER" --body "This change didn't pass, so no pull request was opened. A person needs to look: $RUN_URL"
+            gh issue edit "$NUMBER" --add-label crumb-needs-person
+          fi
+
+  ship:
+    needs: publish
+    if: >-
+      vars.CRUMB_SHIP == 'true' &&
+      needs.publish.outputs.url != '' &&
+      contains(github.event.issue.labels.*.name, 'crumb-ship')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # One at a time, so a deploy never overtakes another.
+    concurrency:
+      group: crumb-ship
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      NUMBER: ${{ github.event.issue.number }}
+      PR_URL: ${{ needs.publish.outputs.url }}
+      HEAD_SHA: ${{ needs.publish.outputs.head }}
+      BASE_BRANCH: ${{ github.event.repository.default_branch }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Merge
+        id: merge
+        run: |
+          set -euo pipefail
+          gh label create crumb-fix-shipping --color 0969da --force
+          gh issue edit "$NUMBER" --add-label crumb-fix-shipping
+          # GitHub works out if a new pull request can merge: give it a moment.
+          for i in 1 2 3 4 5 6; do
+            if gh pr merge "$PR_URL" --squash --delete-branch --match-head-commit "$HEAD_SHA"; then break; fi
+            [ "$i" -lt 6 ] || exit 1
+            sleep 5
+          done
+          echo "sha=$(gh pr view "$PR_URL" --json mergeCommit --jq .mergeCommit.oid)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.merge.outputs.sha }}
+          fetch-depth: 2
+      # Put your deploy command here, and a check that the live site works.
+      - name: Deploy
+        id: deploy
+        run: |
+          echo "::error::Add your deploy command to this step."
+          exit 1
+      # Takes the change back out of the code. If your deploy can fail halfway,
+      # deploy again after this step.
+      - name: Take the change back
+        if: ${{ failure() && steps.merge.outputs.sha != '' }}
+        env:
+          SHA: ${{ steps.merge.outputs.sha }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch -q --depth=50 origin "$BASE_BRANCH"
+          git switch -q -C take-back FETCH_HEAD
+          git revert --no-edit "$SHA"
+          git push -q origin "HEAD:$BASE_BRANCH"
+      - name: Tell Crumb
+        if: ${{ !cancelled() }}
+        env:
+          LIVE: ${{ job.status == 'success' }}
+        run: |
+          set -euo pipefail
+          if [ "$LIVE" = "true" ]; then
+            gh label create crumb-fix-shipped --color 1a7f37 --force
+            gh issue edit "$NUMBER" --add-label crumb-fix-shipped
+          else
+            gh label create crumb-needs-person --color d29922 --force
+            gh issue comment "$NUMBER" --body "This change didn't ship. A person needs to look: $RUN_URL"
+            gh issue reopen "$NUMBER" || true
             gh issue edit "$NUMBER" --add-label crumb-needs-person
           fi

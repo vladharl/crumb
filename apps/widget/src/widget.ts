@@ -144,6 +144,9 @@ type LoopTurn = "yours" | "waiting" | "closed";
 // "Shipped: …") without re-deriving loop semantics client-side.
 type LastEvent = { kind: "reply" | "status"; at: string; status?: Status; author_name?: string | null };
 
+type FixStep = "writing" | "testing" | "shipping" | "shipped";
+const FIX_STEPS: readonly FixStep[] = ["writing", "testing", "shipping", "shipped"];
+
 type ItemSummary = {
   short_id: string;
   title: string;
@@ -166,6 +169,8 @@ type ItemSummary = {
   status_changed_at?: string | null;
   // Merged into another request: `status` is that request's.
   merged?: boolean;
+  // Thread only: where an automatic fix is.
+  fix_step?: FixStep | null;
 };
 
 type ThreadAttachment = {
@@ -1341,6 +1346,45 @@ function init(config: Config) {
       if (view.kind !== "thread" || view.shortId === shortId) threadState = failed(err);
     }
     render();
+    watchFix();
+  }
+
+  // While a fix is on its way, the open thread follows it. A failed look is
+  // skipped: the next one tries again.
+  const FIX_POLL_MS = 4000;
+  let fixTimer: ReturnType<typeof setTimeout> | undefined;
+  function watchFix() {
+    clearTimeout(fixTimer);
+    const step = thread?.item.fix_step;
+    if (!step || step === "shipped") return;
+    const shortId = thread!.item.short_id;
+    const here = () => open && view.kind === "thread" && view.shortId === shortId && thread?.item.short_id === shortId;
+    fixTimer = setTimeout(async () => {
+      if (!here()) return;
+      if (!document.hidden) {
+        const next = await call(`items/${encodeURIComponent(shortId)}`).catch(() => null) as ThreadData | null;
+        if (!here()) return;
+        const now = thread!;
+        if (next && (next.item.fix_step !== now.item.fix_step || next.item.status !== now.item.status || next.messages.length !== now.messages.length)) {
+          thread = next;
+          markThreadSeen(shortId, next.messages.filter(m => m.kind === "vendor").length);
+          markStatusSeen(shortId, next.item.status);
+          items = items?.map(it => (it.short_id === shortId ? { ...it, status: next.item.status } : it)) ?? null;
+          if (next.item.fix_step) say(t.fixSteps[next.item.fix_step]);
+          render();
+        }
+      }
+      watchFix();
+    }, FIX_POLL_MS);
+  }
+
+  function fixStepsHtml(step: FixStep | null | undefined): string {
+    if (!step) return "";
+    const at = FIX_STEPS.indexOf(step);
+    return `<ol class="fix-steps">${FIX_STEPS.map((s, i) => {
+      const done = i < at || step === "shipped";
+      return `<li class="${done ? "done" : i === at ? "now" : ""}"${i === at ? ` aria-current="step"` : ""}><span class="fix-dot">${done ? ICONS.check : ""}</span>${t.fixSteps[s]}</li>`;
+    }).join("")}</ol>`;
   }
 
   async function fetchRoadmap() {
@@ -1536,7 +1580,11 @@ function init(config: Config) {
       // Swap the form out before Send re-enables, so a second click can't
       // post the same request again; the list refreshes behind the confirm.
       submitState = { kind: "idle" };
-      setView({ kind: "confirm", shortId: sid });
+      // A fix has started: the request itself shows how far it is.
+      if (data.fixing) {
+        setView({ kind: "thread", shortId: sid, reply: "" });
+        void fetchThread(sid);
+      } else setView({ kind: "confirm", shortId: sid });
       void fetchList();
       // The server links a token to one report: the next one records anew.
       if (token && endLinkedSession(userKey(), token)) syncRecorder();
@@ -2529,6 +2577,7 @@ function init(config: Config) {
               ${statusPillHtml(thread.item.status)}
               ${timeHtml(thread.item.created_at, "event-age")}
             </div>
+            ${fixStepsHtml(thread.item.fix_step)}
             ${reason ? `<p class="status-note"><strong>${t.statuses[thread.item.status]}.</strong> ${escapeHtml(reason)}${since ? ` ${timeHtml(since, "event-age")}` : ""}</p>` : ""}
             ${msgs || `<p class="lede">${t.noMessages}</p>`}
             ${closeHtml}

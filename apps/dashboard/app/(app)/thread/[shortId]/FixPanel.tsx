@@ -9,7 +9,7 @@ import { whyText } from "@/lib/fix/words";
 import { fixWithAi } from "./fix-actions";
 
 export type FixView = {
-  status: "writing" | "testing" | "ready" | "people";
+  status: "writing" | "testing" | "ready" | "shipping" | "shipped" | "people";
   why: string | null;
   detail: string | null;
   summary: string | null;
@@ -20,7 +20,7 @@ export type FixView = {
 };
 
 const PILL: Record<FixView["status"], string> = {
-  writing: "Writing", testing: "Testing", ready: "Ready to review", people: "Needs a person",
+  writing: "Writing", testing: "Testing", ready: "Ready to review", shipping: "Going live", shipped: "Live", people: "Needs a person",
 };
 const POLL_MS = 6000;
 
@@ -30,7 +30,7 @@ export function FixPanel({ itemShortId, fix, merged }: { itemShortId: string; fi
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const running = fix?.status === "writing" || fix?.status === "testing";
+  const running = fix?.status === "writing" || fix?.status === "testing" || fix?.status === "shipping";
 
   useEffect(() => {
     if (!running) return;
@@ -52,7 +52,7 @@ export function FixPanel({ itemShortId, fix, merged }: { itemShortId: string; fi
 
   return (
     <Card>
-      <CardHead title="Fix with AI" after={fix ? <Pill solid={fix.status === "ready"}>{merged ? "Merged" : PILL[fix.status]}</Pill> : null} />
+      <CardHead title="Fix with AI" after={fix ? <Pill solid={fix.status === "ready" || fix.status === "shipped"}>{merged && fix.status === "ready" ? "Merged" : PILL[fix.status]}</Pill> : null} />
       <div className="card-body col gap-2">
         <div aria-live="polite" className="col gap-2">
           {!fix && <p className="text-sm muted" style={{ margin: 0, lineHeight: 1.55 }}>Small bugs only. You review the pull request.</p>}
@@ -73,7 +73,7 @@ export function FixPanel({ itemShortId, fix, merged }: { itemShortId: string; fi
         )}
         <div className="row gap-2" style={{ flexWrap: "wrap" }}>
           {!fix && button("Write a fix", true)}
-          {fix?.prUrl && <a className="btn primary sm" href={fix.prUrl} target="_blank" rel="noreferrer">{merged ? "See pull request" : "Review pull request"}</a>}
+          {fix?.prUrl && <a className="btn primary sm" href={fix.prUrl} target="_blank" rel="noreferrer">{merged || fix.status !== "ready" ? "See pull request" : "Review pull request"}</a>}
           {fix && !fix.prUrl && fix.issueUrl && <a className="btn sm" href={fix.issueUrl} target="_blank" rel="noreferrer">See on GitHub</a>}
           {fix?.status === "people" && button("Try again", false)}
         </div>

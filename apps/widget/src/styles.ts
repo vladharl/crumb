@@ -616,6 +616,17 @@ textarea.field { min-height: 84px; }
   border-bottom: 1px solid var(--c-line);
   margin-bottom: 2px;
 }
+.fix-steps { list-style: none; margin: 0; padding: 12px 4px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.fix-steps li { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 11px; line-height: 1.3; text-align: center; color: var(--c-ink-2); }
+.fix-steps li + li::before { content: ""; position: absolute; top: 9px; right: calc(50% + 13px); width: calc(100% - 26px); height: 2px; background: var(--c-line-2); }
+.fix-steps li.done + li::before { background: var(--c-green); }
+.fix-dot { width: 20px; height: 20px; box-sizing: border-box; border-radius: 999px; border: 2px solid var(--c-line-2); display: grid; place-items: center; color: var(--c-bg); }
+.fix-dot svg { width: 11px; height: 11px; }
+.fix-steps .done .fix-dot { background: var(--c-green); border-color: var(--c-green); }
+.fix-steps .now { color: var(--c-ink); font-weight: 600; }
+.fix-steps .now .fix-dot { border-color: var(--c-green); }
+.fix-steps .now .fix-dot::after { content: ""; width: 8px; height: 8px; border-radius: 999px; background: var(--c-green); animation: crumb-pulse 1.4s ease-in-out infinite; }
+@keyframes crumb-pulse { 50% { transform: scale(0.55); opacity: 0.55; } }
 .status-note {
   margin: 0; padding: 10px 12px;
   border: 1px solid var(--c-line-2); border-radius: var(--r-lg);
