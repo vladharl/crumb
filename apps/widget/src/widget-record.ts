@@ -9,6 +9,7 @@
 // uploads as it goes. stop(): consent withdrawn, everything unsent dropped.
 
 import { record, EventType, type eventWithTime } from "rrweb";
+import { currentOs, readOs } from "./os";
 import { isSecretKey, redactPairs, redactUrl } from "./redact";
 
 type BufferOpts = {
@@ -156,6 +157,7 @@ function flush(final = false): Promise<void> {
     // lands in the manifest and the AI summary: same redaction as requests.
     page_url: redactUrl(location.href),
     user_agent: navigator.userAgent,
+    os: currentOs(),
     viewport_w: window.innerWidth,
     viewport_h: window.innerHeight,
     screen_w: screen.width,
@@ -452,6 +454,7 @@ function begin(opts: BufferOpts, token: string | null) {
     netCount: 0,
     restoreNetwork: null,
   };
+  void readOs();
   state.stopRecorder = startRrweb(!token);
 
   // Capture network calls (excluding our own chunk POSTs to apiBase).

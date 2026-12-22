@@ -78,9 +78,11 @@ export const submissionContextSchema = z
     channel: z.enum(["beta", "production"]).optional().catch(undefined),
     platform: z.enum(["ios", "android", "web"]).optional().catch(undefined),
     device: ctxText(80),
-    // The mobile SDKs: OS name and version ("iOS 26.1"), and when the customer
-    // wrote it. A queued report sent later keeps its written time.
+    // OS name and version ("iOS 26.1"): the mobile SDKs, and the widget when
+    // the browser gives the real one.
     os: ctxText(40),
+    // The mobile SDKs: when the customer wrote it. A queued report sent later
+    // keeps its written time.
     written_at: z.string().datetime({ offset: true }).optional().catch(undefined),
     errors: z.array(z.object({
       t: ctxText(40),

@@ -23,6 +23,8 @@ export type ChunkInput = {
   events: unknown[];
   pageUrl?: string | null;
   userAgent?: string | null;
+  // "macOS 15.6": the version the browser gave the widget, when it gave one.
+  os?: string | null;
   viewportW?: number | null;
   viewportH?: number | null;
   screenW?: number | null;
@@ -98,6 +100,7 @@ export async function recordChunk(input: ChunkInput): Promise<ChunkResult> {
     // don't touch these. A submit that got here first already made the row,
     // linked to its item (linkReplaySession): fill it in, keep the link.
     const ua = parseUserAgent(input.userAgent);
+    const os = input.os?.match(/^(macOS|Windows|Android) ([0-9.]{1,32})$/);
     const firstChunk = {
       startedAt: input.startedAt,
       pageUrl: input.pageUrl ?? null,
@@ -112,8 +115,8 @@ export async function recordChunk(input: ChunkInput): Promise<ChunkResult> {
       deviceType: ua.deviceType,
       browserName: ua.browserName,
       browserVersion: ua.browserVersion,
-      osName: ua.osName,
-      osVersion: ua.osVersion,
+      osName: os?.[1] ?? ua.osName,
+      osVersion: os?.[2] ?? ua.osVersion,
     };
     await db.insert(replaySessions)
       .values({ workspaceId: ws.id, sessionToken: input.sessionToken, ...firstChunk })

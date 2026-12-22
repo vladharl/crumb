@@ -22,6 +22,7 @@ type ChunkBody = {
   ended_at?: string;
   page_url?: string;
   user_agent?: string;
+  os?: string;
   viewport_w?: number;
   viewport_h?: number;
   screen_w?: number;
@@ -97,6 +98,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     events: payload.events,
     pageUrl: payload.page_url ?? null,
     userAgent: payload.user_agent ?? null,
+    os: typeof payload.os === "string" ? payload.os : null,
     viewportW: payload.viewport_w ?? null,
     viewportH: payload.viewport_h ?? null,
     screenW: payload.screen_w ?? null,

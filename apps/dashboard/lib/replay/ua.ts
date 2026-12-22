@@ -26,6 +26,24 @@ function ver(re: RegExp, ua: string): string | null {
   return m && m[1] ? m[1].replace(/_/g, ".") : null;
 }
 
+// Some versions in a user agent are stand-ins that every device sends, and tell
+// nothing. Also applied to replays stored with one.
+//   macOS    10.15 or 10.15.7, from every browser on a newer Mac
+//   Android  "Android 10; K", from Chrome and the browsers built on it
+//   iOS      18.6 or 18.7, from Safari 26 and up; in-app browsers name no
+//            Safari version, so theirs can't be trusted either. Chrome and
+//            Firefox send the real one.
+export function knownOsVersion(osName: string | null, osVersion: string | null, ua: string | null): string | null {
+  const v = osVersion ?? "";
+  const s = ua ?? "";
+  const standIn =
+    osName === "macOS" ? /^10\.15(\.|$)/.test(v)
+    : osName === "Android" ? v === "10" && /Android 10; K[;)]/.test(s)
+    : osName === "iOS" ? /^18\.[67](\.|$)/.test(v) && !/CriOS|FxiOS/.test(s) && !(Number(s.match(/Version\/(\d+)/)?.[1] ?? 26) < 26)
+    : false;
+  return standIn ? null : osVersion;
+}
+
 export function parseUserAgent(ua: string | null | undefined): UaInfo {
   const s = (ua ?? "").trim();
   if (!s) return EMPTY;
@@ -42,7 +60,7 @@ export function parseUserAgent(ua: string | null | undefined): UaInfo {
     osVersion = ver(/OS ([0-9_]+)/, s);
   } else if (/Mac OS X/.test(s)) {
     osName = "macOS";
-    osVersion = ver(/Mac OS X ([0-9_]+)/, s);
+    osVersion = ver(/Mac OS X ([0-9_.]+)/, s); // Firefox writes 10.15
   } else if (/Android/.test(s)) {
     osName = "Android";
     osVersion = ver(/Android ([0-9.]+)/, s);
@@ -51,6 +69,7 @@ export function parseUserAgent(ua: string | null | undefined): UaInfo {
   } else if (/Linux/.test(s)) {
     osName = "Linux";
   }
+  osVersion = knownOsVersion(osName, osVersion, s);
 
   // ── Browser (order matters: Edge/Opera/Samsung all carry "Chrome") ──
   let browserName: string | null = null;

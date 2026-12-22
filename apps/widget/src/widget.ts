@@ -10,6 +10,7 @@
 import { css } from "./styles"; // minified at build time (build.mjs)
 import { captureErrors, recentErrors } from "./errors";
 import { en, pickLocale, timeFormat, type Strings } from "./strings";
+import { currentOs, readOs } from "./os";
 import { redactUrl } from "./redact"; // the recorder's too: page URLs never carry secrets out
 
 // The customer's words, in the widget's language (init() picks it; English
@@ -1588,6 +1589,7 @@ function init(config: Config) {
       page_title: document.title || undefined,
       referrer: document.referrer ? redactUrl(document.referrer) : undefined,
       user_agent: navigator.userAgent,
+      os: currentOs(),
       viewport: { w: window.innerWidth, h: window.innerHeight },
       locale: navigator.language,
       app_version: appVersion || undefined,
@@ -3097,6 +3099,7 @@ installApiStub();
 
 const cfg = readConfig();
 if (cfg) {
+  void readOs();
   if (cfg.captureErrors) captureErrors(cfg.apiBase);
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", () => init(cfg), { once: true });

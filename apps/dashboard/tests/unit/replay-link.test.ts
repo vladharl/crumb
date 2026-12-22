@@ -3,7 +3,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { db, accounts, accountUsers, items, replaySessions, workspaces, type Item, type Workspace } from "@crumb/db";
 import { linkReplaySession, recordChunk } from "@/lib/replay/ingest";
-import { getReplayForItem } from "@/lib/replay/read";
+import { getManifest, getReplayForItem } from "@/lib/replay/read";
 
 // #75: a submit that reached the server before the recorder's first chunk lost
 // its replay, because only a row that already had chunks could link. The submit
@@ -26,7 +26,7 @@ const newToken = () => randomBytes(16).toString("hex");
 const ago = (seconds: number) => new Date(Date.now() - seconds * 1000);
 const CHROME = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Safari/537.36";
 
-function chunk(ws: Workspace, sessionToken: string, sequence: number, startedAt: Date, endedAt: Date, events = 3) {
+function chunk(ws: Workspace, sessionToken: string, sequence: number, startedAt: Date, endedAt: Date, events = 3, os?: string) {
   return recordChunk({
     sessionToken,
     workspaceSlug: ws.slug,
@@ -36,6 +36,7 @@ function chunk(ws: Workspace, sessionToken: string, sequence: number, startedAt:
     events: Array.from({ length: events }, (_, i) => ({ type: 3, data: {}, timestamp: startedAt.getTime() + i })),
     pageUrl: "https://app.test/billing",
     userAgent: CHROME,
+    os,
   });
 }
 
@@ -100,6 +101,8 @@ describe.skipIf(!reachable && !process.env.CI)("replay sessions: linked at submi
       durationMs: flushEnd.getTime() - bufStart.getTime(),
       pageUrl: "https://app.test/billing",
       browserName: "Chrome",
+      osName: "macOS",
+      osVersion: null, // the user agent's 10.15.7 is on every Mac
     });
     expect(replay!.chunks.map(c => c.sequence)).toEqual([0, 1]);
     expect(await sessionsFor(token)).toEqual([{ workspaceId: acme.id, itemId: patBug.id, accountUserId: pat.id, eventCount: 403 }]);
@@ -114,6 +117,15 @@ describe.skipIf(!reachable && !process.env.CI)("replay sessions: linked at submi
     expect(await chunk(acme, token, 0, ago(60), ago(30))).toMatchObject({ ok: true });
     expect(await linkReplaySession(acme, leeBug, token)).toBe(true);
     expect(await sessionsFor(token)).toEqual([{ workspaceId: acme.id, itemId: leeBug.id, accountUserId: lee.id, eventCount: 3 }]);
+  });
+
+  it("shows the OS version the browser gave, and never the user agent's stand-in, stored ones included", async () => {
+    const token = newToken();
+    expect(await chunk(acme, token, 0, ago(60), ago(30), 3, "macOS 15.6")).toMatchObject({ ok: true });
+    const [row] = await db.select({ id: replaySessions.id }).from(replaySessions).where(eq(replaySessions.sessionToken, token));
+    expect(await getManifest(row.id, acme.id)).toMatchObject({ osName: "macOS", osVersion: "15.6" });
+    await db.update(replaySessions).set({ osVersion: "10.15.7" }).where(eq(replaySessions.id, row.id));
+    expect(await getManifest(row.id, acme.id)).toMatchObject({ osName: "macOS", osVersion: null });
   });
 
   it("never takes another workspace's token or another customer's recording", async () => {
