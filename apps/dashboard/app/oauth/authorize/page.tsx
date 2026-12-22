@@ -3,6 +3,7 @@ import { BrandMark, BrandName } from "@crumb/ui";
 import { getSession } from "@/lib/auth";
 import { isDemo } from "@/lib/demo";
 import { findClient } from "@/lib/oauth";
+import { log } from "@/lib/log";
 import { parseScopeParam, redirectAllowed, redirectPlace, redirectWith, sharedScopes } from "@/lib/oauth-core";
 import { SCOPES } from "@/lib/api-scopes";
 import { ConsentButtons } from "./ConsentButtons";
@@ -52,8 +53,8 @@ export default async function AuthorizePage({ searchParams: sp }: { searchParams
   if (client.workspaceId && workspace.id !== client.workspaceId) {
     return <Shell><h1 className="display" style={{ fontSize: 20, margin: 0 }}>Wrong workspace</h1><p className="text-sm muted" style={{ margin: 0 }}>“{client.name}” is registered in another Crumb workspace. Sign in to that workspace to connect it.</p></Shell>;
   }
-  const asked = parseScopeParam(sp.scope);
-  const scopes = client.workspaceId ? asked : sharedScopes(asked);
+  const scopes = client.workspaceId ? parseScopeParam(sp.scope) : sharedScopes(sp.scope);
+  log.info("oauth.consent_shown", { app: client.name, asked: String(sp.scope ?? "unset").slice(0, 100), scopes: scopes.join(" ") });
   return (
     <Shell>
       <h1 className="display" style={{ fontSize: 20, lineHeight: 1.25, margin: 0 }}>Connect “{client.name}” to {workspace.name}?</h1>

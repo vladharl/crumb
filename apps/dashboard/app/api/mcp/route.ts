@@ -62,7 +62,7 @@ export async function POST(req: Request) {
     const origin = originFromHeaders(req.headers) ?? new URL(req.url).origin;
     return NextResponse.json(
       { jsonrpc: "2.0", id: null, error: { code: INVALID_REQUEST, message: "unauthorized" } },
-      { status: 401, headers: { "WWW-Authenticate": `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource"` } },
+      { status: 401, headers: { "WWW-Authenticate": `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource", scope="read write"` } },
     );
   }
 
