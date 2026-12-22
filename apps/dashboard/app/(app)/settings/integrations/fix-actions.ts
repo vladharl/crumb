@@ -1,0 +1,26 @@
+"use server";
+
+import { eq } from "drizzle-orm";
+import { revalidatePath } from "next/cache";
+import { db, workspaces } from "@crumb/db";
+import { getActiveSession } from "@/lib/server";
+import { fixAvailable } from "@/lib/fix/run";
+import { readFixAuto, readFixMode, readTestUrl } from "@/lib/fix/auto";
+import { auditAs } from "@/lib/audit-server";
+
+// When "Fix with AI" starts by itself, for the default repository only
+// (lib/fix/auto.ts). Runs go out in the name of the admin who saved it.
+export async function saveFixAuto(input: { mode: string; testUrl: string }): Promise<{ ok: true } | { ok: false; error: string }> {
+  const { workspace, user } = await getActiveSession();
+  if (user.role !== "admin") return { ok: false, error: "forbidden" };
+  const repo = workspace.githubDefaultRepo;
+  if (!repo || !fixAvailable(workspace)) return { ok: false, error: "no_fix_repo" };
+  const testUrl = readTestUrl(input.testUrl);
+  if (typeof input.testUrl === "string" && input.testUrl.trim() && !testUrl) return { ok: false, error: "bad_test_url" };
+  const auto = readFixMode(input.mode);
+  const before = readFixAuto(workspace.fix, repo);
+  await db.update(workspaces).set({ fix: { repo, auto, testUrl, by: user.id } }).where(eq(workspaces.id, workspace.id));
+  if (before.mode !== auto) await auditAs(workspace.id, user, { action: "fix.updated", meta: { repo, from: before.mode, to: auto } });
+  revalidatePath("/settings", "layout");
+  return { ok: true };
+}

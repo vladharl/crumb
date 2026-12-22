@@ -38,7 +38,8 @@ vi.mock("@/lib/integrations/github", async (orig) => {
   };
 });
 
-import { startFix, latestFix } from "@/lib/fix/run";
+import { autoFix, startFix, latestFix } from "@/lib/fix/run";
+import { customerStep, MAX_AUTO_RUNS, readFixAuto } from "@/lib/fix/auto";
 import { untar } from "@/lib/fix/repo";
 import { loadNeedsYou } from "@/lib/needs-you";
 import { POST as webhook } from "@/app/api/integrations/github/webhook/route";
@@ -178,6 +179,111 @@ describe.skipIf(!reachable && !process.env.CI)("fix with AI", () => {
     const it = await request();
     await db.insert(fixRuns).values({ workspaceId: ws.id, itemId: it.id, repo: "acme/app", updatedAt: new Date(Date.now() - 60 * 60_000) });
     expect(await latestFix(it.id)).toMatchObject({ status: "people", why: "failed" });
+  });
+
+  // ── without the click ──
+  describe("a customer's report starts it", () => {
+    const GOOD = ["BUG", "1", FIX, FIX, "VERSION A: BROKEN\nVERSION B: GOOD", "VERSION A: GOOD\nVERSION B: BROKEN"];
+    let admin: typeof workspaceUsers.$inferSelect;
+    const url = (n: string) => ({ body: `Pull request: https://github.com/acme/app/pull/${n}`, user: { login: "github-actions[bot]", type: "Bot" } });
+    beforeAll(async () => {
+      [admin] = (await db.insert(workspaceUsers).values({ workspaceId: ws.id, email: `ad-${tag}@acme.test`, name: "Ada", initials: "A", role: "admin" }).returning()) as [typeof admin];
+    });
+    const turn = async (auto: "off" | "test" | "ship" | "all", repo = "acme/app") => {
+      [ws] = (await db.update(workspaces).set({ fix: { repo, auto, by: admin.id } }).where(eq(workspaces.id, ws.id)).returning()) as [typeof ws];
+    };
+    async function report(who: "test" | "real", type: "bug" | "idea" = "bug") {
+      const it = await request();
+      const email = who === "test" ? `preview+${it.id}@${ws.slug}.invalid` : `real-${it.id}@zebra.test`;
+      await db.update(accountUsers).set({ email }).where(eq(accountUsers.id, it.submitterId!));
+      const [item] = await db.update(items).set({ source: "widget", type }).where(eq(items.id, it.id)).returning();
+      return { item: item!, email };
+    }
+    const go = async (who: "test" | "real", type?: "bug" | "idea") => {
+      const r = await report(who, type);
+      answers.list = [...GOOD];
+      gh.calls.length = 0;
+      return { ...r, started: await autoFix(ws, { email: r.email }, r.item, null) };
+    };
+    const labels = () => gh.calls.find((c) => c.path.endsWith("/issues") && c.method === "POST")?.body.labels;
+    const status = async (id: string) => (await db.select({ s: items.status }).from(items).where(eq(items.id, id)))[0]!.s;
+
+    it("stays off until an admin turns it on, for this repository and this kind of customer", async () => {
+      await turn("off");
+      expect((await go("test")).started).toBe(false);
+      await turn("ship", "acme/other"); // turned on for another repository
+      expect((await go("test")).started).toBe(false);
+      await turn("test");
+      expect((await go("real")).started).toBe(false);
+      expect((await go("test", "idea")).started).toBe(false);
+      await db.update(workspaceUsers).set({ role: "viewer" }).where(eq(workspaceUsers.id, admin.id));
+      expect((await go("test")).started).toBe(false);
+      await db.update(workspaceUsers).set({ role: "admin" }).where(eq(workspaceUsers.id, admin.id));
+    });
+
+    it("never ships what a real customer wrote", async () => {
+      await turn("all");
+      const all = await go("real");
+      expect(all.started).toBe(true);
+      expect(await settled(all.item.id)).toMatchObject({ auto: true, ship: false });
+      expect(labels()).toEqual(["crumb-fix"]);
+      // Not even when a teammate clicks on it while shipping is on.
+      await turn("ship");
+      const { item } = await report("real");
+      answers.list = [...GOOD]; gh.calls.length = 0;
+      expect(await startFix(ws, admin, item.shortId, null)).toEqual({ ok: true });
+      const run = await settled(item.id);
+      expect(run.ship).toBe(false);
+      expect(labels()).toEqual(["crumb-fix"]);
+      gh.comments = [url("5")];
+      await deliver(ws.githubAppInstallId!, run.issueKey!, "crumb-fix-shipped");
+      expect((await latestFix(item.id))!.status).toBe("testing");
+    });
+
+    it("takes the test customer's bug through every step to shipped", async () => {
+      await turn("ship");
+      const { item, started } = await go("test");
+      expect(started).toBe(true);
+      const run = await settled(item.id);
+      expect(run).toMatchObject({ status: "testing", auto: true, ship: true });
+      expect(labels()).toEqual(["crumb-ship", "crumb-fix"]);
+      await vi.waitFor(async () => expect(await status(item.id)).toBe("progress"));
+      gh.comments = [url("6")];
+      const seen: unknown[] = [];
+      for (const l of ["crumb-fix-ready", "crumb-fix-shipping", "crumb-fix-ready", "crumb-fix-shipped", "crumb-fix-shipping"]) {
+        await deliver(ws.githubAppInstallId!, run.issueKey!, l);
+        seen.push(customerStep(await latestFix(item.id)));
+      }
+      expect(seen).toEqual(["testing", "shipping", "shipping", "shipped", "shipped"]);
+      expect(await status(item.id)).toBe("shipped");
+      expect((await latestFix(item.id))!.prUrl).toBe("https://github.com/acme/app/pull/6");
+    });
+
+    it("asks a person when the deploy fails, and shows the customer no step", async () => {
+      await turn("ship");
+      const { item } = await go("test");
+      const run = await settled(item.id);
+      gh.comments = [url("7")];
+      await deliver(ws.githubAppInstallId!, run.issueKey!, "crumb-fix-shipping");
+      await deliver(ws.githubAppInstallId!, run.issueKey!, "crumb-needs-person");
+      const now = (await latestFix(item.id))!;
+      expect(now).toMatchObject({ status: "people", why: "ship" });
+      expect(customerStep(now)).toBeNull();
+      expect(await status(item.id)).toBe("progress");
+    });
+
+    it("stops at the daily limit", async () => {
+      await turn("test");
+      const { item } = await report("test");
+      await db.insert(fixRuns).values(Array.from({ length: MAX_AUTO_RUNS }, () => ({ workspaceId: ws.id, itemId: item.id, repo: "acme/app", model: "m", auto: true, status: "people" })));
+      expect((await go("test")).started).toBe(false);
+    });
+
+    it("reads bad settings as off", () => {
+      expect(readFixAuto({ repo: "acme/app", auto: "ship", testUrl: "javascript:alert(1)" }, "acme/app")).toMatchObject({ mode: "ship", testUrl: null });
+      expect(readFixAuto({ repo: "acme/app", auto: "yes" as never }, "acme/app").mode).toBe("off");
+      expect(readFixAuto({ auto: "ship" }, null).mode).toBe("off");
+    });
   });
 });
 

@@ -10,6 +10,8 @@ import { log } from "@/lib/log";
 import { signedAttachmentPath } from "@/lib/attachments/signed-url";
 import { customerStatusSql, mergedSql } from "@/lib/customer-status";
 import { redactFor } from "@/lib/privacy/policy";
+import { latestFix } from "@/lib/fix/run";
+import { customerStep } from "@/lib/fix/auto";
 import { keepOriginals } from "@/lib/privacy/vault";
 
 export const dynamic = "force-dynamic";
@@ -151,6 +153,7 @@ export async function GET(req: Request, { params }: { params: { shortId: string 
       updated_at: item.updatedAt,
       status_reason: current?.reason ?? null,
       status_changed_at: current?.at ?? null,
+      fix_step: merged ? null : customerStep(await latestFix(item.id)),
     },
     workspace: {
       name: r.ctx.workspace.name,

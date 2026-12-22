@@ -51,6 +51,7 @@ export const AUDIT_ACTIONS = {
   "scim.user_deactivated":   "Turned off a teammate by SCIM",
   "scim.user_reactivated":   "Turned a teammate back on by SCIM",
   "scim.group_mapped":       "Mapped a SCIM group to a role",
+  "fix.updated":             "Changed when Fix with AI starts and ships",
   "privacy.updated":         "Changed privacy and AI settings",
   "retention.rule_added":    "Added a retention rule",
   "retention.rule_removed":  "Removed a retention rule",

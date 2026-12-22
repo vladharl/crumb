@@ -51,6 +51,7 @@ export const ja: Strings = {
   combined: "同様のリクエストに統合されました",
 
   type: "種類",
+  fixSteps: { writing: "修正を作成中", testing: "テスト中", shipping: "公開中", shipped: "公開済み" },
   types: { bug: "不具合", idea: "アイデア", question: "質問" },
   title: "タイトル",
   titleHint: "一行で要点を教えてください",
@@ -210,6 +211,7 @@ export const zh: Strings = {
   combined: "已与相同的请求合并",
 
   type: "类型",
+  fixSteps: { writing: "正在编写修复", testing: "正在测试", shipping: "正在上线", shipped: "已上线" },
   types: { bug: "问题", idea: "想法", question: "疑问" },
   title: "标题",
   titleHint: "一句话说明要点",
