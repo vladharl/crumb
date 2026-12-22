@@ -1891,7 +1891,7 @@ function init(config: Config) {
       a.className = "powered";
       a.href = pb;
       a.target = "_blank";
-      a.rel = "noopener";
+      a.rel = "noopener nofollow";
       a.textContent = "Powered by Crumb";
       (panel.querySelector(".pane-side") ?? panel).appendChild(a);
     }
