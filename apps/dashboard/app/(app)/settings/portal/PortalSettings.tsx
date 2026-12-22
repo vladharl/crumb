@@ -117,7 +117,7 @@ export function PortalSettings({ initial, pagesOn, isAdmin, canModerate, url, th
           {waiting.length === 0 ? (
             <p className="text-sm note">Nothing waiting.</p>
           ) : waiting.map(q => (
-            <div key={q.id} className="col gap-2" style={{ borderTop: "var(--border)", paddingTop: 12, overflowWrap: "anywhere" }}>
+            <div key={q.id} data-gone={`/thread/${q.shortId}`} className="col gap-2" style={{ borderTop: "var(--border)", paddingTop: 12, overflowWrap: "anywhere" }}>
               <div className="row gap-2" style={{ justifyContent: "space-between", flexWrap: "wrap" }}>
                 <Link href={`/thread/${q.shortId}`} className="fw-med" style={{ color: "var(--text)" }}>{q.title}</Link>
                 <span className="text-xs muted">{q.author} · {formatDate(q.createdAt)}</span>

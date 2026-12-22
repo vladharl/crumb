@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
 import { Btn, Dropdown, Ic } from "@crumb/ui";
 import type { BillingInterval, PaidPlan, PlanPrice } from "@/lib/stripe";
+import { useAutoRefresh } from "@/components/fresh";
 import { createCheckoutSession, createPortalSession } from "./actions";
 
 export type FeatureLine = { label: string; limit?: string };
@@ -66,6 +66,9 @@ export function PlanPicker({ plans, initialPlan, initialInterval, canBuy, upgrad
   const [busyPlan, setBusyPlan] = useState<PaidPlan | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  // Stripe has the subscription already: follow the page until it shows.
+  const [paid, setPaid] = useState(false);
+  useAutoRefresh(paid, 5_000, 5 * 60_000);
   // Quote the smallest saving across plans so the toggle never overstates it.
   const savePct = Math.min(...plans.map(p => Math.floor((annualSaving(p.prices) / (p.prices.month.amount * 12)) * 100)));
 
@@ -76,6 +79,7 @@ export function PlanPicker({ plans, initialPlan, initialInterval, canBuy, upgrad
       const r = upgrade ? await createPortalSession(true) : await createCheckoutSession(plan, interval);
       if (r.ok) { window.location.href = r.url; return; }
       setError(r.error);
+      setPaid("paid" in r && r.paid === true);
       setBusyPlan(null);
     });
   }
@@ -151,30 +155,29 @@ export function PlanPicker({ plans, initialPlan, initialInterval, canBuy, upgrad
 
 // Shown when Stripe Checkout sends the visitor back. After a payment the
 // webhook usually lands within seconds, so refresh the server view until the
-// plan flips, and stop after a minute with a calm note: the payment went
+// plan flips, less often after a minute, with a calm note: the payment went
 // through, it's only the activation that's slow.
 export function CheckoutReturn({ result, activated, planName }: {
   result: "success" | "cancel";
   activated: boolean;
   planName: string;
 }) {
-  const router = useRouter();
   const [slow, setSlow] = useState(false);
   const waiting = result === "success" && !activated;
 
   useEffect(() => {
     if (!waiting) return;
-    const tick = setInterval(() => router.refresh(), 3_000);
-    const stop = setTimeout(() => { clearInterval(tick); setSlow(true); }, 60_000);
-    return () => { clearInterval(tick); clearTimeout(stop); };
-  }, [waiting, router]);
+    const late = setTimeout(() => setSlow(true), 60_000);
+    return () => clearTimeout(late);
+  }, [waiting]);
+  useAutoRefresh(waiting, slow ? 15_000 : 3_000);
 
   const text = result === "cancel"
     ? "Checkout canceled. You weren't charged."
     : activated
       ? `Payment received. You're on the ${planName} plan now. Thanks for upgrading.`
       : slow
-        ? "Payment received. Your plan is taking longer than usual to switch on, so check back in a few minutes. There's no need to pay again."
+        ? "Payment received. Your plan is taking longer than usual to switch on. This page updates when it does. There's no need to pay again."
         : "Payment received. Activating your plan…";
 
   return (

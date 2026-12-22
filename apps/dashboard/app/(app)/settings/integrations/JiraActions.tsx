@@ -40,7 +40,7 @@ export function ConnectJiraButton({ disabled, reconnect }: { disabled?: boolean;
 
 function siteError(code: string): string {
   switch (code) {
-    case "list_failed":    return "Couldn't load your Jira sites from Atlassian. Reload the page to try again.";
+    case "list_failed":    return "Couldn't load your Jira sites from Atlassian.";
     case "site_not_found": return "Your Atlassian login no longer reaches that site. Choose another.";
     case "not_connected":  return "Jira isn't connected anymore. Connect it again.";
     default:               return errorMessage(code);
@@ -54,6 +54,8 @@ export function JiraSitePicker() {
   const [sites, setSites] = useState<Array<{ id: string; name: string; url: string }> | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  // Bumped by Try again, which loads the list once more.
+  const [tries, setTries] = useState(0);
 
   useEffect(() => {
     let live = true;
@@ -68,7 +70,7 @@ export function JiraSitePicker() {
       () => { if (live) setError(siteError("list_failed")); },
     );
     return () => { live = false; };
-  }, [router]);
+  }, [router, tries]);
 
   function choose(id: string) {
     setError(null);
@@ -96,6 +98,7 @@ export function JiraSitePicker() {
         />
       )}
       {error && <span className="text-xs" style={{ color: "var(--err-text)" }}>{error}</span>}
+      {error && !sites && <span><Btn sm onClick={() => { setError(null); setTries(n => n + 1); }}>Try again</Btn></span>}
     </div>
   );
 }

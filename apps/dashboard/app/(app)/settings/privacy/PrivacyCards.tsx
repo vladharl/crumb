@@ -484,7 +484,7 @@ export function PhiReviewCard({ reports, vault, checks }: { reports: ReportRow[]
           reports.length ? (
             <ul className="col gap-1" style={{ listStyle: "none", margin: 0, padding: 0 }}>
               {reports.map(r => (
-                <li key={r.id} className="row gap-3 center" style={{ justifyContent: "space-between", padding: "6px 0", borderBottom: "var(--border)" }}>
+                <li key={r.id} data-gone={`/thread/${r.shortId}`} className="row gap-3 center" style={{ justifyContent: "space-between", padding: "6px 0", borderBottom: "var(--border)" }}>
                   <a className="text-sm" href={`/thread/${r.shortId}`} style={{ color: "inherit", textDecoration: "none" }}>
                     <span className="mono">{r.shortId}</span>
                     <span className="muted"> · reported {r.by ? `by ${r.by} ` : ""}{new Date(r.at).toLocaleDateString()}</span>

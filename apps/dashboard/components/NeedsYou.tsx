@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import type { NeedsItem, NeedsSection } from "@/lib/needs-you";
 
 // Client half of "Needs you" (lib/needs-you.ts). The shell holds the list,
@@ -35,6 +35,8 @@ function readLater(): Record<string, number> {
 export function NeedsYouProvider({ initial, children }: { initial: NeedsItem[]; children: ReactNode }) {
   const [all, setAll] = useState(initial);
   const [later, setLater] = useState<Record<string, number>>({});
+  // A refreshed page brings a fresh list with it.
+  useEffect(() => setAll(initial), [initial]);
 
   useEffect(() => {
     setLater(readLater());
@@ -104,6 +106,7 @@ export function NeedsCount({ section, strong = false }: { section?: NeedsSection
 // A reviewer proposal: the title opens the request to look first; Yes does
 // the one change it names, No means it never comes back.
 function ProposalRow({ item, compact }: { item: NeedsItem; compact?: boolean }) {
+  const router = useRouter();
   const { drop } = useNeedsYou();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -119,6 +122,8 @@ function ProposalRow({ item, compact }: { item: NeedsItem; compact?: boolean }) 
       const demo = res.status === 403 && (await res.json().catch(() => null))?.error === "demo";
       if (!res.ok && !demo) throw new Error(String(res.status));
       drop(item.key);
+      // Yes changed a request: show it on the page around this list too.
+      if (!demo) router.refresh();
     } catch {
       setError("That didn’t go through. Try again.");
       setBusy(false);

@@ -71,7 +71,7 @@ test("the inbox answers to j, ?, Escape and Enter, and arrows still scroll from 
 
 test("Delete waits behind Undo: Undo keeps the item, letting it run removes it", async ({ page }) => {
   const title = `Delete me ${uniqueTag()}`;
-  await composeItem(page, title);
+  const shortId = await composeItem(page, title);
   expect(itemExists(title)).toBe(true);
 
   // Undo inside the window: nothing is deleted.
@@ -81,7 +81,12 @@ test("Delete waits behind Undo: Undo keeps the item, letting it run removes it",
   await expect(page.getByText("Undone. Nothing was deleted.")).toBeVisible();
   expect(itemExists(title)).toBe(true);
 
-  // Let the window run out: the item is gone and the admin lands on the inbox.
+  // The thread went back to the inbox at once, and Undo put the row back.
+  await page.waitForURL(/\/inbox$/);
+  await page.locator(`a[href="/thread/${shortId}"]`).first().click();
+  await page.waitForURL(new RegExp(`/thread/${shortId}$`));
+
+  // Let the window run out: the item is gone.
   await page.getByRole("button", { name: "Delete", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
   await page.waitForURL(/\/inbox$/, { timeout: 20_000 });
