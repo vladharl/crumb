@@ -3,7 +3,7 @@
 // finds the passage (it must be there exactly once), swaps it and writes the
 // unified diff that people read and git applies.
 
-import { blockedPath, MAX_CHANGED_LINES, MAX_FILES, removesCheck, riskyAddition, sensitivePath, type PeopleWhy } from "./rules";
+import { blockedPath, MAX_CHANGED_LINES, MAX_FILES, offLimits, removesCheck, riskyAddition, sensitivePath, type PeopleWhy } from "./rules";
 
 export type Edit = { path: string; find: string; replace: string };
 
@@ -114,7 +114,11 @@ function closest(lines: string[], find: string[]): string {
 const bad = (detail: string): PatchResult => ({ ok: false, why: "failed", detail, retry: true });
 
 // `files`: only the files the model was shown. An edit to anything else is refused.
-export function buildPatch(edits: Edit[], files: Map<string, string>): PatchResult {
+// `limits`: the team's own, tighter than the fixed ones or the same.
+export type PatchLimits = { lines: number; files: number; never: readonly string[] };
+const FIXED: PatchLimits = { lines: MAX_CHANGED_LINES, files: MAX_FILES, never: [] };
+
+export function buildPatch(edits: Edit[], files: Map<string, string>, limits: PatchLimits = FIXED): PatchResult {
   if (edits.length === 0) return bad("No edit was given.");
   const byFile = new Map<string, Edit[]>();
   for (const e of edits) byFile.set(e.path, [...(byFile.get(e.path) ?? []), e]);
@@ -127,7 +131,7 @@ export function buildPatch(edits: Edit[], files: Map<string, string>): PatchResu
   for (const [path, list] of byFile) {
     const text = files.get(path);
     if (text === undefined) return bad(`${path} is not one of the files shown.`);
-    if (blockedPath(path) || sensitivePath(path)) return { ok: false, why: "sensitive", detail: path, retry: false };
+    if (blockedPath(path) || sensitivePath(path) || offLimits(path, limits.never)) return { ok: false, why: "sensitive", detail: path, retry: false };
     const lines = text.split("\n");
     const spots: Array<{ at: number; len: number; ops: Op[] }> = [];
     for (const e of list) {
@@ -169,7 +173,7 @@ export function buildPatch(edits: Edit[], files: Map<string, string>): PatchResu
     diff += unified(path, ops, text.endsWith("\n"));
     wide += unified(path, ops, text.endsWith("\n"), 14);
   }
-  if (byFile.size > MAX_FILES || changed > MAX_CHANGED_LINES) {
+  if (byFile.size > Math.min(MAX_FILES, limits.files) || changed > Math.min(MAX_CHANGED_LINES, limits.lines)) {
     return { ok: false, why: "too_big", detail: `${changed} lines in ${byFile.size} ${byFile.size === 1 ? "file" : "files"}`, retry: false };
   }
   return { ok: true, patch: { diff, wide, files: [...byFile.keys()], changed, after, added: allAdded } };

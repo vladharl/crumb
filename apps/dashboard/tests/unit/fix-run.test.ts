@@ -2,7 +2,7 @@ import { createHmac, randomUUID } from "node:crypto";
 import { gzipSync } from "node:zlib";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { eq, inArray } from "drizzle-orm";
-import { accounts, accountUsers, db, fixRuns, items, itemTickets, workspaces, workspaceUsers } from "@crumb/db";
+import { accounts, accountUsers, db, fixRuns, items, itemTickets, routingRules, workspaces, workspaceUsers } from "@crumb/db";
 
 // "Fix with AI" from the click to the pull request, with GitHub and the model
 // answered here: what Crumb sends to GitHub, what comes back by webhook, and
@@ -38,7 +38,8 @@ vi.mock("@/lib/integrations/github", async (orig) => {
   };
 });
 
-import { autoFix, startFix, latestFix } from "@/lib/fix/run";
+import { startFix, latestFix } from "@/lib/fix/run";
+import { settleItem } from "@/lib/flow/run";
 import { customerStep, MAX_AUTO_RUNS, readFixAuto } from "@/lib/fix/auto";
 import { untar } from "@/lib/fix/repo";
 import { loadNeedsYou } from "@/lib/needs-you";
@@ -203,7 +204,7 @@ describe.skipIf(!reachable && !process.env.CI)("fix with AI", () => {
       const r = await report(who, type);
       answers.list = [...GOOD];
       gh.calls.length = 0;
-      return { ...r, started: await autoFix(ws, { email: r.email }, r.item, null) };
+      return { ...r, started: (await settleItem(ws.id, r.item.id))?.started ?? false };
     };
     const labels = () => gh.calls.find((c) => c.path.endsWith("/issues") && c.method === "POST")?.body.labels;
     const status = async (id: string) => (await db.select({ s: items.status }).from(items).where(eq(items.id, id)))[0]!.s;
@@ -222,11 +223,16 @@ describe.skipIf(!reachable && !process.env.CI)("fix with AI", () => {
     });
 
     it("never ships what a real customer wrote", async () => {
-      await turn("all");
+      await turn("ship");
+      await db.update(workspaces).set({ fix: { ...ws.fix, dial: "draft" } }).where(eq(workspaces.id, ws.id));
+      const [rule] = await db.insert(routingRules).values({ workspaceId: ws.id, name: "Small bugs", match: { types: ["bug"] }, outcome: "fix" }).returning();
       const all = await go("real");
+      await db.delete(routingRules).where(eq(routingRules.id, rule!.id));
       expect(all.started).toBe(true);
       expect(await settled(all.item.id)).toMatchObject({ auto: true, ship: false });
       expect(labels()).toEqual(["crumb-fix"]);
+      expect(await status(all.item.id)).toBe("open"); // a draft is no news for the customer
+      expect(customerStep(await latestFix(all.item.id), false)).toBeNull();
       // Not even when a teammate clicks on it while shipping is on.
       await turn("ship");
       const { item } = await report("real");
@@ -252,7 +258,7 @@ describe.skipIf(!reachable && !process.env.CI)("fix with AI", () => {
       const seen: unknown[] = [];
       for (const l of ["crumb-fix-ready", "crumb-fix-shipping", "crumb-fix-ready", "crumb-fix-shipped", "crumb-fix-shipping"]) {
         await deliver(ws.githubAppInstallId!, run.issueKey!, l);
-        seen.push(customerStep(await latestFix(item.id)));
+        seen.push(customerStep(await latestFix(item.id), true));
       }
       expect(seen).toEqual(["testing", "shipping", "shipping", "shipped", "shipped"]);
       expect(await status(item.id)).toBe("shipped");
@@ -268,7 +274,7 @@ describe.skipIf(!reachable && !process.env.CI)("fix with AI", () => {
       await deliver(ws.githubAppInstallId!, run.issueKey!, "crumb-needs-person");
       const now = (await latestFix(item.id))!;
       expect(now).toMatchObject({ status: "people", why: "ship" });
-      expect(customerStep(now)).toBeNull();
+      expect(customerStep(now, true)).toBeNull();
       expect(await status(item.id)).toBe("progress");
     });
 

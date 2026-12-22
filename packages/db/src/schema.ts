@@ -640,7 +640,14 @@ export type PortalConfig = {
 };
 
 // repo: the one repository these settings hold for.
-export type FixConfig = { repo?: string; auto?: "off" | "test" | "ship" | "all"; testUrl?: string | null; by?: string | null };
+// `auto` is about the test customer; `dial` is about real ones: off, watch
+// (decide and record, start nothing) or draft. The limits only tighten what
+// lib/fix/rules.ts allows. `paused`: Crumb stopped it by itself.
+export type FixConfig = {
+  repo?: string; auto?: "off" | "test" | "ship" | "all"; testUrl?: string | null; by?: string | null;
+  dial?: "off" | "watch" | "draft"; lines?: number; files?: number; perDay?: number; never?: string[];
+  paused?: { at: string; bad: number; of: number } | null; since?: string | null;
+};
 
 // requireDecision: Planned, Set aside and Won't ship each need a reason and a
 // decision owner (status_events.owner_workspace_user_id).
@@ -873,6 +880,8 @@ export const items = pgTable("items", {
   // reply falls due (that queue's target, else the workspace's). Reminders
   // already sent for this due date: 1 due soon, 2 overdue.
   queueId: uuid("queue_id").references((): AnyPgColumn => queues.id, { onDelete: "set null" }),
+  // fix | product | person: where it is now. null: the rules don't say.
+  lane: varchar("lane", { length: 8 }),
   replyDueAt: timestamp("reply_due_at", { withTimezone: true }),
   replyReminded: integer("reply_reminded").notNull().default(0),
   initiativeId: uuid("initiative_id").references(() => initiatives.id, { onDelete: "set null" }),
@@ -2359,12 +2368,38 @@ export const routingRules = pgTable("routing_rules", {
   queueId: uuid("queue_id").references(() => queues.id, { onDelete: "set null" }),
   assigneeId: uuid("assignee_id").references(() => workspaceUsers.id, { onDelete: "set null" }),
   setType: varchar("set_type", { length: 16 }),
+  // Where it goes: fix | product | person (lib/flow). null: a person.
+  outcome: varchar("outcome", { length: 8 }),
   enabled: boolean("enabled").notNull().default(true),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({
   byWs: index("routing_rules_ws_idx").on(t.workspaceId, t.position),
 }));
 export type RoutingRule = typeof routingRules.$inferSelect;
+
+// Where each request went and why (apps/dashboard/lib/flow): the rule that
+// matched, every check on the way to an auto-fix, and the one that stopped it.
+// Written once per request. A teammate's correction is kept beside it, so the
+// share that was right the first time can be counted.
+export const flowDecisions = pgTable("flow_decisions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  itemId: uuid("item_id").notNull().references(() => items.id, { onDelete: "cascade" }).unique(),
+  ruleId: uuid("rule_id").references(() => routingRules.id, { onDelete: "set null" }),
+  ruleName: varchar("rule_name", { length: 80 }), // as it was then; null: no rule matched
+  type: varchar("type", { length: 16 }).notNull(), // what it was read as
+  wanted: varchar("wanted", { length: 8 }).notNull(), // fix | product | person
+  lane: varchar("lane", { length: 8 }).notNull(), // where it went
+  stopped: varchar("stopped", { length: 12 }), // the check that stopped a fix
+  checks: jsonb("checks").$type<Array<{ key: string; ok: boolean }>>().notNull().default([]),
+  correctedLane: varchar("corrected_lane", { length: 8 }),
+  correctedById: uuid("corrected_by_id").references(() => workspaceUsers.id, { onDelete: "set null" }),
+  correctedAt: timestamp("corrected_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  byWs: index("flow_decisions_ws_idx").on(t.workspaceId, t.createdAt),
+}));
+export type FlowDecision = typeof flowDecisions.$inferSelect;
 
 // ─── signals (feedback analytics at volume) ───────────────────
 // High-volume feedback records for analytics: app store reviews, TestFlight
@@ -2766,6 +2801,10 @@ export const fixRuns = pgTable("fix_runs", {
   issueKey: text("issue_key"), // owner/repo#N
   issueUrl: text("issue_url"),
   prUrl: text("pr_url"),
+  // merged | rejected, by whom on GitHub, once the pull request is closed.
+  verdict: varchar("verdict", { length: 8 }),
+  decidedBy: text("decided_by"),
+  decidedAt: timestamp("decided_at", { withTimezone: true }),
   model: varchar("model", { length: 64 }),
   requestedById: uuid("requested_by_id").references(() => workspaceUsers.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

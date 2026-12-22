@@ -1,5 +1,5 @@
 import "server-only";
-import { and, count, desc, eq, gt, inArray, isNull, lt } from "drizzle-orm";
+import { and, desc, eq, inArray, lt } from "drizzle-orm";
 import { accountUsers, db, fixRuns, items, workspaces, workspaceUsers, type FixRun, type Workspace, type WorkspaceUser } from "@crumb/db";
 import { createIssue, githubApi, issueTicketRef } from "@/lib/integrations/github";
 import { fixChat, fixConfigured, FIX_MODEL } from "@/lib/ai/fix";
@@ -8,16 +8,15 @@ import { newGuard } from "@/lib/ai/guard";
 import { hasFeature, integrationsAllowed } from "@/lib/entitlements";
 import { linkTicket } from "@/lib/item-tickets";
 import { updateItemStatus } from "@/lib/items/mutations";
-import { aiAllowedFor } from "@/lib/privacy/policy";
 import { WIDGET_SOURCE } from "@/lib/feedback/source";
 import { log } from "@/lib/log";
 import { hasFixWorkflow, loadRepo } from "./repo";
 import { FIX_LABEL, issueBody, issueTitle, PERSON_LABEL, prFromComments, READY_LABEL, SHIP_LABEL, SHIPPED_LABEL, SHIPPING_LABEL } from "./issue";
-import { isTestCustomer, MAX_AUTO_RUNS, readFixAuto } from "./auto";
+import { isTestCustomer, readFixAuto, type FixLimits } from "./auto";
 import { writeFix } from "./write";
 
-// "Fix with AI": a teammate clicks (or, where an admin turned it on, a
-// customer reports a bug: auto.ts), Crumb writes a small change and hands it
+// "Fix with AI": a teammate clicks (or the team's rules start it: lib/flow),
+// Crumb writes a small change and hands it
 // to the repository's own workflow in a GitHub issue. Crumb never writes to
 // the code: its GitHub app can read files and write issues, nothing more.
 
@@ -62,8 +61,9 @@ export async function startFix(ws: Workspace, user: WorkspaceUser, itemShortId: 
   await expire(item.id);
 
   // Only what a teammate wrote as the test customer may skip review.
+  const cfg = readFixAuto(ws.fix, repo);
   let ship = false;
-  if (readFixAuto(ws.fix, repo).mode === "ship" && item.source === WIDGET_SOURCE && item.submitterId) {
+  if (cfg.mode === "ship" && item.source === WIDGET_SOURCE && item.submitterId) {
     const [by] = await db.select({ email: accountUsers.email }).from(accountUsers).where(eq(accountUsers.id, item.submitterId)).limit(1);
     ship = isTestCustomer(by?.email ?? null, ws.slug);
   }
@@ -74,20 +74,21 @@ export async function startFix(ws: Workspace, user: WorkspaceUser, itemShortId: 
       .values({ workspaceId: ws.id, itemId: item.id, repo, model: FIX_MODEL, requestedById: user.id, auto, ship })
       .onConflictDoNothing().returning({ id: fixRuns.id });
     if (!run) return false;
-    void work({ id: run.id, auto, ship }, ws, item, repo, origin ? `${origin}/thread/${itemShortId}` : null);
+    void work({ id: run.id, auto, ship, limits: cfg.limits }, ws, item, repo, origin ? `${origin}/thread/${itemShortId}` : null);
     return true;
   });
   if (!budget.ok) return { ok: false, error: budget.error };
   return budget.value ? { ok: true } : { ok: false, error: "fix_running" };
 }
 
-async function work({ id: runId, auto, ship }: { id: string; auto: boolean; ship: boolean }, ws: Workspace, item: { id: string; title: string; body: string; type: string }, repo: string, threadUrl: string | null) {
+async function work({ id: runId, auto, ship, limits }: { id: string; auto: boolean; ship: boolean; limits: FixLimits }, ws: Workspace, item: { id: string; title: string; body: string; type: string }, repo: string, threadUrl: string | null) {
   const set = (v: Partial<typeof fixRuns.$inferInsert>) => db.update(fixRuns).set({ ...v, updatedAt: new Date() }).where(eq(fixRuns.id, runId));
   try {
     const files = await loadRepo(ws.githubAppInstallId!, repo);
-    const r = await writeFix(item, files, fixChat, newGuard);
+    const r = await writeFix(item, files, fixChat, newGuard, limits);
     if (r.kind === "people") {
       await set({ status: "people", why: r.why, detail: r.detail.slice(0, 500) });
+      if (auto) await leaveFix(item.id, r.idea ? "product" : "person");
       return;
     }
     const { patch, summary } = r;
@@ -101,13 +102,20 @@ async function work({ id: runId, auto, ship }: { id: string; auto: boolean; ship
     });
     const key = issueTicketRef(repo, issue.number);
     await set({ status: "testing", issueKey: key, issueUrl: issue.url });
-    if (auto || ship) await moveItem(runId, "progress");
+    // A draft an engineer may still turn down is no news for the customer yet.
+    if (ship) await moveItem(runId, "progress");
     await linkTicket(ws.id, item.id, { provider: "github", key, uid: issue.nodeId, url: issue.url, status: issue.state });
   } catch (err) {
     log.error("fix run failed", { scope: "crumb/fix", runId, err });
     const big = err instanceof Error && err.message === "repo_too_big";
     await set({ status: "people", why: "failed", detail: big ? "The repository is too big to read." : "GitHub or the AI didn't answer." }).catch(() => {});
+    if (auto) await leaveFix(item.id, "person").catch(() => {});
   }
+}
+
+// No fix came of it: the request moves on by itself, unless someone moved it.
+async function leaveFix(itemId: string, lane: "product" | "person") {
+  await db.update(items).set({ lane }).where(and(eq(items.id, itemId), eq(items.lane, "fix")));
 }
 
 // A run nobody has to watch also moves the request itself, so the customer
@@ -125,27 +133,6 @@ async function moveItem(runId: string, status: "progress" | "shipped") {
   if (!moved.ok) log.warn("fix status move refused", { scope: "crumb/fix", runId, error: moved.error });
 }
 
-// A signed-in customer reported a bug in the widget. Starts a fix when an
-// admin turned that on for this kind of customer. True: a run has started.
-export async function autoFix(ws: Workspace, customer: { email: string | null }, item: { shortId: string; type: string; source: string | null }, origin: string | null): Promise<boolean> {
-  const cfg = readFixAuto(ws.fix, ws.githubDefaultRepo);
-  if (cfg.mode === "off" || !cfg.by || item.type !== "bug" || item.source !== WIDGET_SOURCE) return false;
-  if (cfg.mode !== "all" && !isTestCustomer(customer.email, ws.slug)) return false;
-  if (!fixAvailable(ws) || !aiAllowedFor(ws, item.source)) return false;
-  const [user] = await db.select().from(workspaceUsers)
-    .where(and(eq(workspaceUsers.id, cfg.by), eq(workspaceUsers.workspaceId, ws.id), isNull(workspaceUsers.deactivatedAt))).limit(1);
-  if (user?.role !== "admin") return false;
-  const [today] = await db.select({ n: count() }).from(fixRuns)
-    .where(and(eq(fixRuns.workspaceId, ws.id), eq(fixRuns.auto, true), gt(fixRuns.createdAt, new Date(Date.now() - 24 * 60 * 60_000))));
-  if ((today?.n ?? 0) >= MAX_AUTO_RUNS) {
-    log.warn("auto fix cap reached", { scope: "crumb/fix", workspaceId: ws.id });
-    return false;
-  }
-  const r = await startFix(ws, user, item.shortId, origin, true);
-  if (!r.ok) log.warn("auto fix not started", { scope: "crumb/fix", workspaceId: ws.id, error: r.error });
-  return r.ok;
-}
-
 // The workflow's answer: a label on the fix's issue (GitHub webhook, already
 // signature-checked). Scoped to workspaces that hold the sending installation.
 // Labels can arrive out of order, so each one only moves a run forward.
@@ -156,15 +143,17 @@ const FROM: Record<string, Array<FixRun["status"]>> = {
   [PERSON_LABEL]: ["testing", "ready", "shipping"],
 };
 
-export async function fixLabeled(installationId: string, repo: string, issueNumber: number, label: string): Promise<void> {
+// Returns the workspaces where a run ended, for the brake (lib/flow).
+export async function fixLabeled(installationId: string, repo: string, issueNumber: number, label: string): Promise<string[]> {
   const from = FROM[label];
-  if (!from) return;
+  if (!from) return [];
+  const ended: string[] = [];
   const key = issueTicketRef(repo, issueNumber);
-  const runs = await db.select({ id: fixRuns.id, status: fixRuns.status, ship: fixRuns.ship, prUrl: fixRuns.prUrl }).from(fixRuns).where(and(
+  const runs = await db.select({ id: fixRuns.id, workspaceId: fixRuns.workspaceId, itemId: fixRuns.itemId, status: fixRuns.status, ship: fixRuns.ship, prUrl: fixRuns.prUrl }).from(fixRuns).where(and(
     eq(fixRuns.issueKey, key), inArray(fixRuns.status, from),
     inArray(fixRuns.workspaceId, db.select({ id: workspaces.id }).from(workspaces).where(eq(workspaces.githubAppInstallId, installationId))),
   ));
-  if (runs.length === 0) return;
+  if (runs.length === 0) return ended;
   let prUrl: string | null = null;
   if (label !== PERSON_LABEL && runs.some((r) => !r.prUrl)) {
     const r = await githubApi(installationId, `/repos/${repo}/issues/${issueNumber}/comments?per_page=100`);
@@ -178,8 +167,13 @@ export async function fixLabeled(installationId: string, repo: string, issueNumb
     const next: Partial<typeof fixRuns.$inferInsert> = label === PERSON_LABEL || !pr
       ? { status: "people", why: pr ? "ship" : "tests", detail: null }
       : { status: label === READY_LABEL ? "ready" : label === SHIPPING_LABEL ? "shipping" : "shipped", prUrl: pr };
+    if (next.status === "shipped") Object.assign(next, { verdict: "merged", decidedAt: new Date() });
     const [moved] = await db.update(fixRuns).set({ ...next, updatedAt: new Date() })
       .where(and(eq(fixRuns.id, run.id), inArray(fixRuns.status, from))).returning({ id: fixRuns.id });
-    if (moved && next.status === "shipped") await moveItem(run.id, "shipped");
+    if (!moved) continue;
+    if (next.status === "shipped") await moveItem(run.id, "shipped");
+    if (next.status === "people") await leaveFix(run.itemId, "person");
+    if (next.status === "shipped" || next.status === "people") ended.push(run.workspaceId);
   }
+  return ended;
 }

@@ -7,6 +7,7 @@ import { callerIpFromRequest, checkRateLimitAsync, tooManyRequests } from "@/lib
 import { log } from "@/lib/log";
 import { byTicket, syncExternalStatus } from "@/lib/item-tickets";
 import { fixLabeled } from "@/lib/fix/run";
+import { checkBrake, fixClosed } from "@/lib/flow/run";
 import { fromDiscussion, fromIssue, ingestGithubPost } from "@/lib/integrations/github-ingest";
 
 export const dynamic = "force-dynamic";
@@ -41,6 +42,7 @@ type IssuesEvent = {
   issue: Issue;
   label?: { name: string }; // on `labeled`
   repository: { full_name: string };
+  sender?: { login?: string };
   // On `transferred`: the issue as it now is, in its new repository.
   changes?: { new_issue?: Issue; new_repository?: { full_name: string } };
   installation?: { id: number }; // on every delivery to a GitHub App webhook
@@ -116,10 +118,19 @@ export async function POST(req: Request) {
   // The fix workflow's answer to an AI-written change (lib/fix).
   if (event.action === "labeled" && event.label?.name) {
     try {
-      await fixLabeled(String(installationId), event.repository.full_name, event.issue.number, event.label.name);
+      const ended = await fixLabeled(String(installationId), event.repository.full_name, event.issue.number, event.label.name);
+      for (const id of new Set(ended)) await checkBrake(id);
     } catch (err) {
       log.error("github fix label failed", { scope: "crumb/fix", ticketRef, err });
       return NextResponse.json({ error: "handler_failed" }, { status: 500 });
+    }
+  }
+  if (event.action === "closed") {
+    try {
+      await fixClosed(String(installationId), ticketRef, event.issue.state_reason ?? null, event.sender?.login ?? null);
+    } catch (err) {
+      // The cron asks again (syncVerdicts).
+      log.warn("github fix verdict failed", { scope: "crumb/fix", ticketRef, err: String(err) });
     }
   }
   const { new_issue: movedTo, new_repository: movedRepo } = event.changes ?? {};

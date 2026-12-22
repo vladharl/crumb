@@ -1,0 +1,279 @@
+import "server-only";
+import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { accountUsers, db, dedupeSuggestions, fixRuns, flowDecisions, items, routingRules, workspaces, workspaceUsers, type FlowDecision, type RoutingRule, type Workspace, type WorkspaceUser } from "@crumb/db";
+import { WIDGET_SOURCE } from "@/lib/feedback/source";
+import { originFromHeaders } from "@/lib/origin";
+import { aiAllowedFor } from "@/lib/privacy/policy";
+import { firstMatch, ITEM_TYPES } from "@/lib/routing";
+import { applyRule, areaPath } from "@/lib/routing-db";
+import { githubApi } from "@/lib/integrations/github";
+import { isTestCustomer, MAX_PER_CUSTOMER, readFixAuto } from "@/lib/fix/auto";
+import { fixAvailable, startFix } from "@/lib/fix/run";
+import { recordAudit } from "@/lib/audit";
+import { log } from "@/lib/log";
+import { brake } from "./brake";
+import { decide, type Decision, type Facts, type Lane } from "./decide";
+
+// Runs lib/flow/decide.ts on a new request, writes down what it said, and
+// starts the fix when that is the answer. Once per request: what a teammate
+// changes afterwards stays.
+
+const DAY = 24 * 60 * 60_000;
+// A fix on its way, or merged and maybe not live yet.
+const LIVE_RUN = sql`(${fixRuns.status} IN ('writing', 'testing', 'ready', 'shipping', 'shipped') AND ${fixRuns.verdict} IS DISTINCT FROM 'rejected')`;
+
+// One decision at a time per workspace, so a burst of reports can't all see
+// "nothing started yet today". The app is one process.
+const lines = new Map<string, Promise<unknown>>();
+function inLine<T>(key: string, fn: () => Promise<T>): Promise<T> {
+  const next = (lines.get(key) ?? Promise.resolve()).then(fn, fn);
+  const tail = next.catch(() => {}).finally(() => { if (lines.get(key) === tail) lines.delete(key); });
+  lines.set(key, tail);
+  return next;
+}
+
+export type Settled = { lane: Lane; started: boolean } | null;
+
+/**
+ * `type`: what Crumb AI read the request as, when it did. `placed`: the rule
+ * that already placed it (lib/routing-db). Null: this workspace's rules don't
+ * say where requests go. Never throws.
+ */
+export async function settleItem(workspaceId: string, itemId: string, read: { type?: string | null; placed?: RoutingRule | null } = {}): Promise<Settled> {
+  return inLine(workspaceId, () => settle(workspaceId, itemId, read)).catch((err: unknown) => {
+    log.error("feedback flow failed", { scope: "crumb/flow", itemId, err });
+    return null;
+  });
+}
+
+async function settle(workspaceId: string, itemId: string, read: { type?: string | null; placed?: RoutingRule | null }): Promise<Settled> {
+  const [[ws], rules, [row]] = await Promise.all([
+    db.select().from(workspaces).where(eq(workspaces.id, workspaceId)).limit(1),
+    db.select().from(routingRules).where(eq(routingRules.workspaceId, workspaceId)).orderBy(asc(routingRules.position)),
+    db.select({ item: items, email: accountUsers.email }).from(items).leftJoin(accountUsers, eq(accountUsers.id, items.submitterId))
+      .where(and(eq(items.id, itemId), eq(items.workspaceId, workspaceId), isNull(items.mergedIntoId))).limit(1),
+  ]);
+  if (!ws || !row) return null;
+  const { item } = row;
+  const auto = readFixAuto(ws.fix, ws.githubDefaultRepo);
+  const test = auto.mode !== "off" && item.source === WIDGET_SOURCE && isTestCustomer(row.email, ws.slug);
+  if (!test && !rules.some((r) => r.enabled && r.outcome)) return null;
+
+  // Decided already. Only "no rule matched" is worth another look: an area
+  // rule can match once the request is on the product map.
+  const [before] = await db.select().from(flowDecisions).where(eq(flowDecisions.itemId, itemId)).limit(1);
+  if (before && (before.ruleName || before.correctedLane)) return null;
+
+  // A rule that marks the type has the last word; then what Crumb AI read
+  // (customers often leave the widget on "Idea"); then what they picked. The
+  // test customer's own pick counts, so a demo does what it says.
+  const asRead = read.type ?? item.aiType;
+  const readType = !test && !read.placed?.setType && ITEM_TYPES.some((t) => t === asRead) ? asRead! : item.type;
+  const routable = { title: item.title, body: item.body, type: readType, source: item.source, areaPath: await areaPath(ws.id, item.productAreaId) };
+  const d = decide(rules, routable, await facts(ws, item, test));
+
+  const values = { ruleId: d.ruleId, ruleName: d.ruleName, type: d.type, wanted: d.wanted, lane: d.lane, stopped: d.stopped, checks: d.checks };
+  const [saved] = before
+    ? (d.ruleName ? await db.update(flowDecisions).set(values).where(and(eq(flowDecisions.id, before.id), isNull(flowDecisions.ruleName), isNull(flowDecisions.correctedLane))).returning() : [])
+    : await db.insert(flowDecisions).values({ workspaceId: ws.id, itemId: item.id, ...values }).onConflictDoNothing().returning();
+  if (!saved) return null;
+  await db.update(items).set({ lane: d.lane }).where(eq(items.id, item.id));
+
+  // The same rule decides the queue and the owner, now that the type is known.
+  const rule = rules.find((r) => r.id === d.ruleId);
+  if (rule && rule.id !== read.placed?.id) await applyRule(item, rule, read.placed);
+
+  if (d.lane !== "fix") return { lane: d.lane, started: false };
+  const started = await begin(ws, item.shortId, auto.by);
+  if (started.ok) return { lane: "fix", started: true };
+  log.warn("auto fix not started", { scope: "crumb/flow", workspaceId: ws.id, error: started.error });
+  await db.update(flowDecisions).set({ lane: "person", stopped: "start" }).where(eq(flowDecisions.id, saved.id));
+  await db.update(items).set({ lane: "person" }).where(eq(items.id, item.id));
+  return { lane: "person", started: false };
+}
+
+// Runs go out in the name of the admin who turned it on, while they're one.
+async function begin(ws: Workspace, shortId: string, by: string | null): Promise<{ ok: true } | { ok: false; error: string }> {
+  const [user] = by ? await db.select().from(workspaceUsers)
+    .where(and(eq(workspaceUsers.id, by), eq(workspaceUsers.workspaceId, ws.id), isNull(workspaceUsers.deactivatedAt))).limit(1) : [];
+  if (user?.role !== "admin") return { ok: false, error: "no_admin" };
+  return startFix(ws, user, shortId, originFromHeaders(new Headers()), true);
+}
+
+async function facts(ws: Workspace, item: typeof items.$inferSelect, test: boolean): Promise<Facts> {
+  const auto = readFixAuto(ws.fix, ws.githubDefaultRepo);
+  const recent = and(eq(fixRuns.workspaceId, ws.id), eq(fixRuns.auto, true), gt(fixRuns.createdAt, new Date(Date.now() - DAY)));
+  const [[today], [mine], twins] = await Promise.all([
+    db.select({ n: count() }).from(fixRuns).where(recent),
+    db.select({ n: count() }).from(fixRuns).innerJoin(items, eq(items.id, fixRuns.itemId)).where(and(recent, eq(items.submitterId, item.submitterId))),
+    test ? [] : db.select({ id: fixRuns.id }).from(dedupeSuggestions).innerJoin(fixRuns, eq(fixRuns.itemId, dedupeSuggestions.candidateItemId))
+      .where(and(eq(dedupeSuggestions.itemId, item.id), eq(dedupeSuggestions.status, "pending"), eq(fixRuns.workspaceId, ws.id), LIVE_RUN)).limit(1),
+  ]);
+  return {
+    dial: auto.dial, paused: !!auto.paused, test,
+    repo: !!ws.githubDefaultRepo && !!ws.githubAppInstallId,
+    ai: fixAvailable(ws) && aiAllowedFor(ws, item.source),
+    spoken: (item.context as { voice?: string } | null)?.voice === "recorded",
+    same: twins.length > 0,
+    today: today?.n ?? 0, perDay: auto.limits.perDay,
+    byCustomer: mine?.n ?? 0, perCustomer: MAX_PER_CUSTOMER,
+  };
+}
+
+// ─── a teammate knows better ─────────────────────────────────
+
+/** Moves a request by hand. The first decision stays on record, corrected. */
+export async function setLane(ws: Workspace, user: WorkspaceUser, itemShortId: string, lane: Lane): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (user.role !== "admin" && user.role !== "pm") return { ok: false, error: "forbidden" };
+  const [it] = await db.select({ id: items.id }).from(items).where(and(eq(items.workspaceId, ws.id), eq(items.shortId, itemShortId))).limit(1);
+  if (!it) return { ok: false, error: "not_found" };
+  if (lane === "fix") {
+    const r = await startFix(ws, user, itemShortId, originFromHeaders(new Headers()));
+    if (!r.ok && r.error !== "fix_running") return r;
+  }
+  await db.update(items).set({ lane }).where(eq(items.id, it.id));
+  const [d] = await db.select().from(flowDecisions).where(eq(flowDecisions.itemId, it.id)).limit(1);
+  if (d) {
+    // Back to where it first went: the decision was right after all.
+    const same = d.lane === lane;
+    await db.update(flowDecisions).set({ correctedLane: same ? null : lane, correctedById: same ? null : user.id, correctedAt: same ? null : new Date() }).where(eq(flowDecisions.id, d.id));
+  }
+  return { ok: true };
+}
+
+// ─── how fixes end ───────────────────────────────────────────
+
+/** An engineer merged or closed a fix's pull request. */
+async function setVerdict(run: { id: string; workspaceId: string; itemId: string }, verdict: "merged" | "rejected", by: string | null, at: Date): Promise<void> {
+  const [moved] = await db.update(fixRuns).set({ verdict, decidedBy: by, decidedAt: at })
+    .where(and(eq(fixRuns.id, run.id), isNull(fixRuns.verdict))).returning({ id: fixRuns.id });
+  if (!moved) return;
+  // Turned down: a person has it now.
+  if (verdict === "rejected") await db.update(items).set({ lane: "person" }).where(and(eq(items.id, run.itemId), eq(items.lane, "fix")));
+  await checkBrake(run.workspaceId);
+}
+
+// What GitHub says of a pull request. Null: open, or this app can't see it
+// (it holds no permission for pull requests, only for issues).
+async function pullState(installationId: string, prUrl: string): Promise<{ merged: boolean; by: string | null; at: Date } | "open" | null> {
+  const m = prUrl.match(/^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/(\d+)$/);
+  if (!m) return null;
+  const r = await githubApi(installationId, `/repos/${m[1]}/issues/${m[2]}`);
+  if (!r.ok) return null;
+  const pr = (await r.json()) as { state?: string; closed_at?: string | null; closed_by?: { login?: string } | null; pull_request?: { merged_at?: string | null } };
+  if (!pr.pull_request) return null;
+  if (pr.state !== "closed") return "open";
+  const at = pr.pull_request.merged_at ?? pr.closed_at;
+  return { merged: !!pr.pull_request.merged_at, by: pr.closed_by?.login ?? null, at: at ? new Date(at) : new Date() };
+}
+
+/** GitHub closed a fix's issue: merging its pull request does that. */
+export async function fixClosed(installationId: string, issueKey: string, reason: string | null, by: string | null): Promise<void> {
+  const runs = await db.select({ id: fixRuns.id, workspaceId: fixRuns.workspaceId, itemId: fixRuns.itemId, prUrl: fixRuns.prUrl }).from(fixRuns)
+    .where(and(eq(fixRuns.issueKey, issueKey), eq(fixRuns.status, "ready"), isNull(fixRuns.verdict),
+      inArray(fixRuns.workspaceId, db.select({ id: workspaces.id }).from(workspaces).where(eq(workspaces.githubAppInstallId, installationId)))));
+  for (const run of runs) {
+    const pr = run.prUrl ? await pullState(installationId, run.prUrl) : null;
+    if (pr === "open") continue; // someone closed only the issue: syncVerdicts sees the rest
+    if (pr) await setVerdict(run, pr.merged ? "merged" : "rejected", pr.by ?? by, pr.at);
+    else await setVerdict(run, !reason || reason === "completed" ? "merged" : "rejected", by, new Date());
+  }
+}
+
+/** Pull requests closed without a merge send no event here, so the cron asks. */
+export async function syncVerdicts(limit = 40): Promise<number> {
+  const open = await db.select({ id: fixRuns.id, workspaceId: fixRuns.workspaceId, itemId: fixRuns.itemId, prUrl: fixRuns.prUrl, install: workspaces.githubAppInstallId })
+    .from(fixRuns).innerJoin(workspaces, eq(workspaces.id, fixRuns.workspaceId))
+    .where(and(eq(fixRuns.status, "ready"), isNull(fixRuns.verdict), isNotNull(fixRuns.prUrl), isNotNull(workspaces.githubAppInstallId), gt(fixRuns.createdAt, new Date(Date.now() - 60 * DAY))))
+    .orderBy(desc(fixRuns.createdAt)).limit(limit);
+  let n = 0;
+  for (const run of open) {
+    try {
+      const pr = await pullState(run.install!, run.prUrl!);
+      if (!pr || pr === "open") continue;
+      await setVerdict(run, pr.merged ? "merged" : "rejected", pr.by, pr.at);
+      n++;
+    } catch (err) {
+      log.warn("fix verdict check failed", { scope: "crumb/flow", runId: run.id, err });
+    }
+  }
+  return n;
+}
+
+/** Stops automatic fixes when three of the last five went wrong. */
+export async function checkBrake(workspaceId: string): Promise<void> {
+  const [ws] = await db.select().from(workspaces).where(eq(workspaces.id, workspaceId)).limit(1);
+  if (!ws) return;
+  const auto = readFixAuto(ws.fix, ws.githubDefaultRepo);
+  if (auto.paused || (auto.dial === "off" && auto.mode === "off")) return;
+  const runs = await db.select({ status: fixRuns.status, why: fixRuns.why, verdict: fixRuns.verdict }).from(fixRuns)
+    .where(and(eq(fixRuns.workspaceId, ws.id), eq(fixRuns.auto, true), eq(fixRuns.repo, ws.githubDefaultRepo!), auto.since ? gt(fixRuns.createdAt, new Date(auto.since)) : undefined))
+    .orderBy(desc(fixRuns.createdAt)).limit(50);
+  const hit = brake(runs);
+  if (!hit) return;
+  // Only this key changes, so a setting saved at the same moment survives.
+  await db.update(workspaces).set({ fix: sql`jsonb_set(${workspaces.fix}, '{paused}', ${JSON.stringify({ at: new Date().toISOString(), ...hit })}::jsonb)` }).where(eq(workspaces.id, ws.id));
+  await recordAudit(ws.id, { action: "fix.paused", actor: { type: "system", label: "Crumb" }, meta: { repo: ws.githubDefaultRepo, ...hit } });
+}
+
+// ─── for Settings ────────────────────────────────────────────
+
+export type Tally = { decided: number; right: number; lanes: Record<Lane, number>; drafts: number; merged: number; rejected: number; waiting: number; noChange: number };
+
+/** The last 30 days in numbers. */
+export async function flowTally(workspaceId: string): Promise<Tally> {
+  const since = new Date(Date.now() - 30 * DAY);
+  const [ds, runs] = await Promise.all([
+    db.select({ lane: flowDecisions.lane, fixed: flowDecisions.correctedLane, n: count() }).from(flowDecisions)
+      .where(and(eq(flowDecisions.workspaceId, workspaceId), gt(flowDecisions.createdAt, since))).groupBy(flowDecisions.lane, flowDecisions.correctedLane),
+    db.select({ status: fixRuns.status, verdict: fixRuns.verdict, n: count() }).from(fixRuns)
+      .where(and(eq(fixRuns.workspaceId, workspaceId), eq(fixRuns.auto, true), gt(fixRuns.createdAt, since))).groupBy(fixRuns.status, fixRuns.verdict),
+  ]);
+  const t: Tally = { decided: 0, right: 0, lanes: { fix: 0, product: 0, person: 0 }, drafts: 0, merged: 0, rejected: 0, waiting: 0, noChange: 0 };
+  for (const d of ds) {
+    t.decided += d.n;
+    if (!d.fixed) t.right += d.n;
+    t.lanes[d.lane as Lane] += d.n;
+  }
+  for (const r of runs) {
+    t.drafts += r.n;
+    if (r.verdict === "merged") t.merged += r.n;
+    else if (r.verdict === "rejected") t.rejected += r.n;
+    else if (r.status === "people") t.noChange += r.n;
+    else t.waiting += r.n;
+  }
+  return t;
+}
+
+export type Preview = { total: number; lanes: Record<Lane, number>; rows: Array<{ shortId: string; title: string; lane: Lane; rule: string | null; stopped: string | null }> };
+
+/** Today's rules on requests that already came in. Starts and changes nothing. */
+export async function previewFlow(ws: Workspace): Promise<Preview> {
+  const [rules, past] = await Promise.all([
+    db.select().from(routingRules).where(eq(routingRules.workspaceId, ws.id)).orderBy(asc(routingRules.position)),
+    db.select().from(items).where(and(eq(items.workspaceId, ws.id), isNull(items.mergedIntoId), gt(items.createdAt, new Date(Date.now() - 90 * DAY))))
+      .orderBy(desc(items.createdAt)).limit(200),
+  ]);
+  const paths = new Map<string, string[]>();
+  for (const id of new Set(past.map((i) => i.productAreaId).filter((v): v is string => !!v))) paths.set(id, await areaPath(ws.id, id));
+  const out: Preview = { total: past.length, lanes: { fix: 0, product: 0, person: 0 }, rows: [] };
+  for (const it of past) {
+    const item = { title: it.title, body: it.body, type: it.type, source: it.source, areaPath: it.productAreaId ? paths.get(it.productAreaId)! : [] };
+    const placed = firstMatch(rules, item);
+    const type = placed?.setType ?? it.aiType ?? it.type;
+    // As if auto-fix were on, with the day's limits still open.
+    const d: Decision = decide(rules, { ...item, type }, {
+      dial: "draft", paused: false, test: false, repo: true, ai: aiAllowedFor(ws, it.source),
+      spoken: (it.context as { voice?: string } | null)?.voice === "recorded", same: false, today: 0, perDay: 1, byCustomer: 0, perCustomer: 1,
+    });
+    out.lanes[d.lane]++;
+    if (out.rows.length < 60) out.rows.push({ shortId: it.shortId, title: it.title, lane: d.lane, rule: d.ruleName, stopped: d.stopped });
+  }
+  return out;
+}
+
+export async function decisionFor(itemId: string): Promise<(FlowDecision & { movedBy: string | null }) | null> {
+  const [r] = await db.select({ d: flowDecisions, movedBy: workspaceUsers.name }).from(flowDecisions)
+    .leftJoin(workspaceUsers, eq(workspaceUsers.id, flowDecisions.correctedById)).where(eq(flowDecisions.itemId, itemId)).limit(1);
+  return r ? { ...r.d, movedBy: r.movedBy } : null;
+}

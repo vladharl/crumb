@@ -19,6 +19,8 @@ import { aiAllowedFor, privacyFields, redactFor, stripUrlQuery } from "@/lib/pri
 import { keepOriginals } from "@/lib/privacy/vault";
 import { log } from "@/lib/log";
 import { routeItem } from "@/lib/routing-db";
+import { settleItem } from "@/lib/flow/run";
+import { isTestCustomer } from "@/lib/fix/auto";
 
 // The one way an item is born, whatever the source. The widget POST
 // (app/api/v1/items) calls it once it has resolved the identified customer;
@@ -87,7 +89,7 @@ export async function createItem(input: CreateItemInput): Promise<Item> {
 
   // Before anything is written, so a refusal uses no FB number.
   const [submitter] = await db
-    .select({ blockedAt: accountUsers.blockedAt })
+    .select({ blockedAt: accountUsers.blockedAt, email: accountUsers.email })
     .from(accountUsers)
     .where(eq(accountUsers.id, input.submitterId))
     .limit(1);
@@ -152,7 +154,7 @@ export async function createItem(input: CreateItemInput): Promise<Item> {
 
   // Routing rules: queue, reply timer, type and assignee, before anyone is
   // told about it. Never fails the create.
-  await routeItem(input.workspaceId, created.id);
+  const placed = await routeItem(input.workspaceId, created.id);
 
   // The insert above can't succeed without the workspace row, so bumped is set.
   const announce = input.announce !== false;
@@ -185,13 +187,20 @@ export async function createItem(input: CreateItemInput): Promise<Item> {
   // AI enrichment: Cloud deployment capability AND the workspace's plan.
   const ws: WsForAi = input.workspace
     ?? { id: input.workspaceId, planId: bumped.planId, subscriptionStatus: bumped.subscriptionStatus };
+  // Where it goes: auto-fix, product or a person (lib/flow). Once Crumb AI has
+  // read what it is, or right away when it won't, and for the test customer,
+  // who waits to see it. A duplicate goes where its original went.
+  const reads = aiAllowedFor({ ...ws, ...privacy }, input.source) && input.triage !== false && (triageConfigured() || embeddingsConfigured());
+  const settle = (type: string | null) => (announce ? settleItem(input.workspaceId, created.id, { type, placed }) : null);
+  if (isTestCustomer(submitter?.email ?? null, bumped.slug)) await settle(null);
+  else if (!reads) void settle(null);
   if (aiAllowedFor({ ...ws, ...privacy }, input.source)) {
     // Initiative suggestion, its own metered unit.
     if (announce && clusterConfigured()) {
       void autoClusterItem(ws, { itemId: created.id, title, body, type: input.type });
     }
-    if (input.triage !== false && (triageConfigured() || embeddingsConfigured())) {
-      void autoTriage(ws, created.id, title, body, input.type);
+    if (reads) {
+      void autoTriage(ws, created.id, title, body, input.type).then(settle);
     }
   }
 
@@ -202,7 +211,8 @@ export async function createItem(input: CreateItemInput): Promise<Item> {
 // search) under a single metered unit, to bound cost on a path that touches
 // every new item. Best-effort: any failure is swallowed, since the item is
 // already saved and these are enrichment.
-async function autoTriage(ws: WsForAi, itemId: string, title: string, body: string, type: string): Promise<void> {
+async function autoTriage(ws: WsForAi, itemId: string, title: string, body: string, type: string): Promise<string | null> {
+  let readAs: string | null = null;
   try {
     const members = await db
       .select({ id: workspaceUsers.id, name: workspaceUsers.name, role: workspaceUsers.role })
@@ -219,12 +229,13 @@ async function autoTriage(ws: WsForAi, itemId: string, title: string, body: stri
       if (res.error === "ai_cap_reached") {
         log.warn("ai cap reached, skipping autoTriage", { scope: "crumb/ai", workspaceId: ws.id });
       }
-      return;
+      return null;
     }
 
     const { triage, embedding } = res.value;
 
     if (triage) {
+      readAs = triage.type;
       await db
         .update(items)
         .set({
@@ -276,6 +287,7 @@ async function autoTriage(ws: WsForAi, itemId: string, title: string, body: stri
   } catch (err) {
     log.error("autoTriage failed", { scope: "crumb/ai", err });
   }
+  return readAs;
 }
 
 // Only auto-flag a duplicate at capture when we're quite sure, which keeps the

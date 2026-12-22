@@ -9,6 +9,8 @@ import { useToast } from "@/components/toast";
 import { useConfirm } from "@/components/confirm";
 import { ITEM_TYPES, matchesEverything, parseKeywords } from "@/lib/routing";
 import { CHECK_LABELS } from "@/lib/agent/config";
+import { LANE_LABEL, LANES, readLane } from "@/lib/flow/decide";
+import { AutoFixCard, TryRules, type AutoFixView } from "./AutoFixCard";
 import { deleteQueue, deleteRule, reorderRules, saveQueue, saveRule, setAgent, setDecisionLog, type Result, type RuleInput } from "./actions";
 
 type Opt = { value: string; label: string };
@@ -39,7 +41,7 @@ function summary(m: RoutingMatch, areas: Opt[]): string {
 
 type AgentView = { on: boolean; checks: string[]; lastRunAt: string | null };
 
-export function WorkflowPanel({ canEdit, decisionLog, defaultHours, queues, rules, members, areas, agent }: {
+export function WorkflowPanel({ canEdit, decisionLog, defaultHours, queues, rules, members, areas, agent, autoFix, canStop }: {
   canEdit: boolean;
   decisionLog: boolean;
   defaultHours: number;
@@ -48,6 +50,8 @@ export function WorkflowPanel({ canEdit, decisionLog, defaultHours, queues, rule
   members: Opt[];
   areas: Opt[];
   agent: AgentView | null;
+  autoFix: AutoFixView | null;
+  canStop: boolean;
 }) {
   const router = useRouter();
   const toast = useToast();
@@ -128,6 +132,7 @@ export function WorkflowPanel({ canEdit, decisionLog, defaultHours, queues, rule
                 <span className="fw-med truncate">{r.name}</span>
                 <span className="text-xs muted">
                   {summary(r.match, areas)} → {[
+                    readLane(r.outcome) && LANE_LABEL[readLane(r.outcome)!],
                     r.queueId && label(queueOpts, r.queueId),
                     r.assigneeId && `assign ${label(members, r.assigneeId)}`,
                     r.setType && `mark ${TYPE_LABEL[r.setType]}`,
@@ -146,8 +151,11 @@ export function WorkflowPanel({ canEdit, decisionLog, defaultHours, queues, rule
               )}
             </div>
           ))}
+          {rules.length > 0 && editRule === null && (canEdit || canStop) && <TryRules />}
         </div>
       </Card>
+
+      {autoFix && <AutoFixCard key={autoFix.limits.never.join()} view={autoFix} canEdit={canEdit} canStop={canStop} />}
 
       <Card>
         <CardHead title="Decision log" />
@@ -225,6 +233,7 @@ function RuleForm({ initial, members, areas, queues, busy, onCancel, onSave }: {
   const [queueId, setQueueId] = useState<string | null>(initial?.queueId ?? null);
   const [assigneeId, setAssigneeId] = useState<string | null>(initial?.assigneeId ?? null);
   const [setType, setSetType] = useState<string | null>(initial?.setType ?? null);
+  const [outcome, setOutcome] = useState<string | null>(initial?.outcome ?? null);
   const [enabled, setEnabled] = useState(initial?.enabled ?? true);
   return (
     <div className="wf-form col gap-2">
@@ -241,6 +250,9 @@ function RuleForm({ initial, members, areas, queues, busy, onCancel, onSave }: {
         <label className="text-xs muted">Mentions any of</label>
         <input className="input" value={keywords} placeholder="refund, printer, offline" onChange={e => setKeywords(e.target.value)} />
         <span className="eyebrow wf-span">Then</span>
+        <label className="text-xs muted">Goes to</label>
+        <Dropdown ariaLabel="Goes to" value={outcome ?? "__none"} onChange={v => setOutcome(v === "__none" ? null : v)}
+          options={[{ value: "__none", label: "Not set" }, ...LANES.map(l => ({ value: l, label: LANE_LABEL[l] }))]} />
         <label className="text-xs muted">Queue</label>
         <Dropdown ariaLabel="Queue" value={queueId ?? "__none"} onChange={v => setQueueId(v === "__none" ? null : v)}
           options={[{ value: "__none", label: queues.length ? "No queue" : "Add a queue first" }, ...queues]} />
@@ -256,7 +268,7 @@ function RuleForm({ initial, members, areas, queues, busy, onCancel, onSave }: {
       <div className="row gap-2">
         <Btn sm onClick={onCancel} disabled={busy}>Cancel</Btn>
         <Btn sm variant="primary" disabled={busy || !name.trim()} onClick={() => onSave({
-          name, enabled, queueId, assigneeId, setType,
+          name, enabled, queueId, assigneeId, setType, outcome,
           match: { types, areaIds, sources, keywords: parseKeywords(keywords) },
         })}>Save</Btn>
       </div>

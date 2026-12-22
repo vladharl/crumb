@@ -5,6 +5,7 @@ import {
   type Workspace, type WorkspaceUser,
 } from "@crumb/db";
 import { routeItem } from "@/lib/routing-db";
+import { settleItem } from "@/lib/flow/run";
 import { mergeItems } from "@/app/(app)/thread/[shortId]/actions";
 
 // A teammate's yes or no on a reviewer proposal (lib/agent/heartbeat.ts).
@@ -45,7 +46,7 @@ export async function decideProposal(ws: Workspace, user: WorkspaceUser, id: str
       const r = await db.update(items).set({ productAreaId: p.areaId, productAreaSource: "ai" })
         .where(and(eq(items.id, p.itemId), eq(items.workspaceId, ws.id), isNull(items.productAreaId))).returning({ id: items.id });
       if (!r.length) return close("stale");
-      await routeItem(ws.id, p.itemId);
+      await settleItem(ws.id, p.itemId, { placed: await routeItem(ws.id, p.itemId) });
       return close("accepted");
     }
     case "merge": {

@@ -41,6 +41,7 @@ import { byScoreDesc, compileFormula, evaluate, formatScore, scoreInputs } from 
 import type { ClientScoring } from "@/lib/scoring-config";
 import { CLOSE_WINDOWS, PIPELINE_FILTERS, RENEW_WINDOWS, renewalLabel, type RequestPipeline } from "@/lib/pipeline";
 import { useDeleteItems } from "@/components/useDeleteItems";
+import { LANE_LABEL, LANES } from "@/lib/flow/decide";
 import { useRowSwipe } from "@/lib/useRowSwipe";
 import { openRowMenu } from "./RowActionMenu";
 import css from "./inbox.module.css";
@@ -79,6 +80,8 @@ export type InboxRow = {
   assigneeId: string | null;
   // Its queue (routing rules) and when its first reply falls due.
   queueId?: string | null;
+  // Where the rules sent it: fix | product | person (lib/flow).
+  lane?: string | null;
   // Its product line (through its product area), for the line filter.
   lineId?: string | null;
   replyDueAtIso?: string | null;
@@ -730,7 +733,7 @@ export function InboxTable({
   const pageSelected = renderedRows.length > 0 && renderedRows.every(r => selected.has(r.id));
   const someSelected = selected.size > 0 && !pageSelected;
   const filtersActive = query.trim() !== "" || filters.status !== null || filters.type !== null
-    || filters.assignee !== null || filters.account !== null || filters.initiative !== null || filters.queue !== null || filters.line !== null
+    || filters.assignee !== null || filters.account !== null || filters.initiative !== null || filters.queue !== null || filters.lane !== null || filters.line !== null
     || hasAccountFilters(filters.acct);
 
   function toggle(id: string) {
@@ -756,7 +759,7 @@ export function InboxTable({
 
   function clearFilters() {
     setQuery("");
-    setFilters({ status: null, type: null, assignee: null, account: null, initiative: null, queue: null, line: null, acct: EMPTY_ACCOUNT_FILTERS });
+    setFilters({ status: null, type: null, assignee: null, account: null, initiative: null, queue: null, lane: null, line: null, acct: EMPTY_ACCOUNT_FILTERS });
   }
 
   // ── Saved views: the current filters + search under a name, per member. ──
@@ -1273,6 +1276,11 @@ export function InboxTable({
                 onChange: (v: string) => setFilters({ queue: v === ANY ? null : v }),
                 options: [{ value: ANY, label: "Any queue" }, ...queues.map(q => ({ value: q.id, label: q.name }))],
               }] : []),
+              ...(rows.some(r => r.lane) || filters.lane ? [{
+                key: "lane", label: "Goes to", any: ANY, value: filters.lane ?? ANY,
+                onChange: (v: string) => setFilters({ lane: v === ANY ? null : v }),
+                options: [{ value: ANY, label: "Anywhere" }, ...LANES.map(l => ({ value: l, label: LANE_LABEL[l] }))],
+              }] : []),
               ...(arrHidden ? [] : [{
                 key: "arr", label: "ARR", any: ANY, value: filters.acct.arr ?? ANY,
                 onChange: (v: string) => setAcct(a => ({ ...a, arr: v === ANY ? null : (v as ArrBand) })),
@@ -1318,7 +1326,7 @@ export function InboxTable({
             resultCount={visibleRows.length}
             onReset={() => {
               setShowMerged(false);
-              setFilters({ sort: "newest", status: null, type: null, assignee: null, account: null, initiative: null, queue: null, line: null, acct: EMPTY_ACCOUNT_FILTERS, pipe: null, closes: null, renews: null });
+              setFilters({ sort: "newest", status: null, type: null, assignee: null, account: null, initiative: null, queue: null, lane: null, line: null, acct: EMPTY_ACCOUNT_FILTERS, pipe: null, closes: null, renews: null });
             }}
           />
           <div ref={viewTools} className={css.filtersEnd}>

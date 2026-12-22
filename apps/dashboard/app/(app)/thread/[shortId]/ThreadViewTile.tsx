@@ -3,7 +3,7 @@ import { tellList } from "@/lib/items/mutations";
 import { loadEvidence } from "@/lib/signals/evidence";
 import { notFound } from "next/navigation";
 import { sentLater } from "@/lib/sent-later";
-import { db, conversations, conversationMessages, items, itemRecords, accounts, accountUsers, workspaceUsers, replies, statusEvents, attachments, initiatives, initiativeSuggestions, dedupeSuggestions, replaySummaries, customerNotifications, productAreas, queues, type ItemContext, type TrackerConfig } from "@crumb/db";
+import { db, conversations, conversationMessages, items, itemRecords, accounts, accountUsers, workspaceUsers, replies, statusEvents, attachments, initiatives, initiativeSuggestions, dedupeSuggestions, replaySummaries, customerNotifications, productAreas, queues, type ItemContext, type TrackerConfig, type FixConfig } from "@crumb/db";
 import { and, asc, desc, eq, inArray, isNotNull, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { getActiveSession } from "@/lib/server";
@@ -37,6 +37,9 @@ import { ThreadView, type ThreadData } from "./ThreadView";
 import type { TicketView } from "./ExternalTicketTile";
 import type { FixView } from "./FixPanel";
 import { fixAvailable, latestFix } from "@/lib/fix/run";
+import { readFixAuto } from "@/lib/fix/auto";
+import { readLane } from "@/lib/flow/decide";
+import { decisionFor } from "@/lib/flow/run";
 import type { TicketProvider } from "@/lib/ticket-providers";
 import { trackersConnected } from "@/lib/tracker-sync";
 
@@ -123,6 +126,8 @@ type WorkspaceForThread = {
   jiraInstalledAt: Date | null;
   githubInstalledAt: Date | null;
   githubAppInstallId: string | null;
+  fix: FixConfig | null;
+  githubDefaultRepo: string | null;
   trackers: TrackerConfig | null;
   // Billing columns drive the AI entitlement check below. The full session
   // workspace row carries these; the type just narrows what loadThread uses.
@@ -176,6 +181,7 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
       submitterNotifyStatus: accountUsers.notifyStatus,
       assigneeId: items.assigneeId,
       queueId: items.queueId,
+      lane: items.lane,
       replyDueAt: items.replyDueAt,
       assigneeInitials: workspaceUsers.initials,
       assigneeName: workspaceUsers.name,
@@ -502,7 +508,8 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
     : null;
 
   const fixOn = fixAvailable(workspace);
-  const fixRun = fixOn ? await latestFix(head.id) : null;
+  const lane = readLane(head.lane);
+  const [fixRun, decision] = await Promise.all([fixOn || lane ? latestFix(head.id) : null, lane ? decisionFor(head.id) : null]);
 
   return {
     item: {
@@ -601,6 +608,16 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
           reason: suggestionRow.reason,
         }
       : null,
+    route: lane && {
+      lane,
+      dial: readFixAuto(workspace.fix, workspace.githubDefaultRepo).dial,
+      decision: decision && {
+        rule: decision.ruleName, type: decision.type, stopped: decision.stopped, checks: decision.checks, at: decision.createdAt.toISOString(),
+        movedBy: decision.correctedLane ? decision.movedBy ?? "a teammate" : null, first: readLane(decision.lane) ?? "person",
+      },
+      verdict: fixRun?.verdict ? { merged: fixRun.verdict === "merged", by: fixRun.decidedBy, at: (fixRun.decidedAt ?? fixRun.updatedAt).toISOString(), noReview: fixRun.ship } : null,
+      told: noticeRows.at(-1)?.sentAt.toISOString() ?? null,
+    },
     fix: fixOn
       ? {
           latest: fixRun && {
@@ -608,7 +625,8 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
             changedLines: fixRun.changedLines, issueUrl: fixRun.issueUrl, prUrl: fixRun.prUrl,
           },
           // The workflow's pull request closes the issue when it merges.
-          merged: !!fixRun?.prUrl && ticketRows.some(t => t.ticketKey === fixRun.issueKey && rowDone(t)),
+          turnedDown: fixRun?.verdict === "rejected",
+          merged: fixRun?.verdict === "merged" || !fixRun?.verdict && !!fixRun?.prUrl && ticketRows.some(t => t.ticketKey === fixRun.issueKey && rowDone(t)),
         }
       : null,
     workspaceIntegrations: {
