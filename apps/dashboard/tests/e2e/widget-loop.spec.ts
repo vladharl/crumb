@@ -1,7 +1,7 @@
 import { test, expect, type Browser, type Locator, type Page } from "@playwright/test";
 import { resolve } from "node:path";
 import { psql } from "./helpers/mint";
-import { SLUG, launcher, openPanel, startWidgetHost, widgetCustomer } from "./helpers/widget-host";
+import { SLUG, launcher, openPanel, sendFeedback, startWidgetHost, widgetCustomer } from "./helpers/widget-host";
 
 // The customer's side of the loop, through the real widget embedded in a host
 // page on its own origin and signed in with minted identity tokens (the HS256
@@ -50,12 +50,9 @@ test("a submission carries where it came from into the vendor's Details", async 
   await page.goto(host.url("/reports/42", { "user-jwt": c.jwt, "app-version": "4.2.1" }), { referer: "http://news.example/launch" });
 
   const dialog = await openPanel(page);
-  await dialog.getByRole("button", { name: "Share feedback" }).first().click();
   await dialog.getByRole("textbox", { name: "Title" }).fill("Export is empty");
   await dialog.getByRole("textbox", { name: /^Details/ }).fill("The CSV has headers only.");
-  await dialog.getByRole("button", { name: "Send", exact: true }).click();
-  await expect(dialog.getByRole("heading", { name: "Feedback sent" })).toBeVisible();
-  const shortId = (await dialog.locator(".short-id").innerText()).trim();
+  const shortId = await sendFeedback(page, dialog);
   expect(shortId).toMatch(/^FB-\d+$/);
 
   const { v, close } = await vendorThread(browser, baseURL, shortId);
@@ -75,16 +72,13 @@ test("compose files ride on the first message, with no empty reply, and open thr
   await page.goto(host.url("/billing", { "user-jwt": c.jwt }));
 
   const dialog = await openPanel(page);
-  await dialog.getByRole("button", { name: "Share feedback" }).first().click();
   await dialog.getByRole("textbox", { name: "Title" }).fill("Invoice total is off");
   await dialog.getByRole("textbox", { name: /^Details/ }).fill("Screenshot attached.");
   const chooser = page.waitForEvent("filechooser");
   await dialog.getByRole("button", { name: "Attach file" }).click();
   await (await chooser).setFiles({ name: "invoice.png", mimeType: "image/png", buffer: PNG });
   await expect(dialog.getByRole("button", { name: "Remove invoice.png" })).toBeVisible();
-  await dialog.getByRole("button", { name: "Send", exact: true }).click();
-  await expect(dialog.getByRole("heading", { name: "Feedback sent" })).toBeVisible();
-  const shortId = (await dialog.locator(".short-id").innerText()).trim();
+  const shortId = await sendFeedback(page, dialog);
 
   // One message: the customer's words with the file on it. No second, empty
   // "customer replied" message (the old two-request send) behind it.
@@ -97,8 +91,6 @@ test("compose files ride on the first message, with no empty reply, and open thr
 
   // In the thread the file opens in a new tab through its signed link: this
   // browser has no Crumb cookie, and a new tab can't carry the widget's token.
-  await dialog.getByRole("button", { name: "See your feedback" }).click();
-  await dialog.locator(`[data-short="${shortId}"]`).click();
   const file = dialog.getByRole("link", { name: /invoice\.png/ });
   await expect(file).toHaveAttribute("href", /\/api\/v1\/uploads\/[\w-]+\?exp=\d+&sig=[\w-]{22}$/);
   const [tab] = await Promise.all([context.waitForEvent("page"), file.click()]);
@@ -224,13 +216,11 @@ test("identify() switches the customer in place, and shutdown() signs them out",
 
   await page.evaluate((jwt) => window.crumb!.identify({ jwt }), a.jwt);
   let dialog = await openPanel(page);
-  await expect(dialog).toContainText("Ana Ruiz Co");
   await expect(dialog).toContainText("Ana's request");
   await page.keyboard.press("Escape");
 
   await page.evaluate((jwt) => window.crumb!.identify({ jwt }), b.jwt);
   dialog = await openPanel(page);
-  await expect(dialog).toContainText("Ben Okafor Co");
   await expect(dialog).toContainText("Ben's request");
   await expect(dialog).not.toContainText("Ana");
   await page.keyboard.press("Escape");

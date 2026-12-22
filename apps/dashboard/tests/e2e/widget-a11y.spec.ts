@@ -34,8 +34,8 @@ test("the panel is a modal dialog: focus goes in on open, Tab stays inside, Esca
   // Opened from the launcher by keyboard: a named modal dialog, focus inside.
   await launcher(page).focus();
   await page.keyboard.press("Enter");
-  // Named by its title, "<Workspace> feedback".
-  const dialog = page.getByRole("dialog", { name: /feedback$/ });
+  // Named by its title: the workspace over tabs, else what it shows.
+  const dialog = page.getByRole("dialog", { name: /^(Southbeam|Your feedback)/ });
   await expect(dialog).toBeVisible();
   await expect(dialog).toHaveAttribute("aria-modal", "true");
   await expect(launcher(page)).toHaveAttribute("aria-expanded", "true");
@@ -88,7 +88,7 @@ test("the reply button keeps a name while it sends", async ({ page, request }) =
   await expect(dialog.getByRole("button", { name: "Send", exact: true })).toBeVisible();
 });
 
-test("removing a teammate moves focus to the next row, then to the list's heading", async ({ page, request }) => {
+test("removing a teammate moves focus to the next row, then to what is left", async ({ page, request }) => {
   const account = `Focus Co ${Date.now()}`;
   const ada = widgetCustomer("Ada Admin", { account_name: account, role: "admin" });
   for (const name of ["Bo Teammate", "Cy Teammate"]) {
@@ -97,8 +97,8 @@ test("removing a teammate moves focus to the next row, then to the list's headin
   }
   await page.goto(host.url("/app", { "user-jwt": ada.jwt }));
   const dialog = await openPanel(page);
-  await dialog.getByRole("tab", { name: "Admin" }).click();
-  await expect(dialog.getByRole("textbox", { name: "Slack webhook URL" })).toBeVisible(); // channels loaded
+  await dialog.getByRole("button", { name: "Settings" }).click();
+  await dialog.getByRole("button", { name: "Members" }).click();
 
   // Bo's row goes; focus moves on to Cy's Remove, not up to the tabs.
   await dialog.getByRole("button", { name: "Remove Bo Teammate" }).click();
@@ -107,16 +107,17 @@ test("removing a teammate moves focus to the next row, then to the list's headin
   await expect(dialog).not.toContainText("Bo Teammate");
   await expect(dialog.getByRole("button", { name: "Remove Cy Teammate" })).toBeFocused();
 
-  // The last removable row goes: focus lands on the list's heading, and Tab
-  // carries on from there.
+  // The last removable row goes, and Members with it: focus stays in the
+  // panel, on the settings left.
   await page.keyboard.press("Enter");
   await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
   await page.keyboard.press("Tab");
   await page.keyboard.press("Enter");
   await expect(dialog).not.toContainText("Cy Teammate");
-  await expect(dialog.locator("#crumb-members-head")).toBeFocused();
-  await page.keyboard.press("Tab");
-  await expect(dialog.getByRole("textbox", { name: "Slack webhook URL" })).toBeFocused();
+  await expect(dialog.getByRole("button", { name: "Members" })).toHaveCount(0);
+  await expect(dialog.locator(":focus")).toHaveCount(1);
+  await dialog.getByRole("button", { name: "Notify a channel" }).click();
+  await expect(dialog.getByRole("textbox", { name: "Slack webhook URL" })).toBeVisible();
 });
 
 test.describe("on a phone", () => {

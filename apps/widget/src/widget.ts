@@ -210,13 +210,12 @@ type ThreadData = {
 
 type View =
   | { kind: "list" }
-  | { kind: "admin" }
   | { kind: "roadmap" }
   | { kind: "news" }
   | { kind: "settings" }
+  | { kind: "setting"; part: SettingPart }
   | { kind: "compose"; type: ItemType; title: string; body: string }
-  | { kind: "thread"; shortId: string; reply: string }
-  | { kind: "confirm"; shortId: string };
+  | { kind: "thread"; shortId: string; reply: string };
 
 // Now, Next and Later, then Recently shipped (the most recent few).
 const LANES = ["now", "next", "later", "shipped"] as const;
@@ -338,9 +337,9 @@ const ICONS = {
   back:     `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4l-4 4 4 4"/></svg>`,
   expand:   `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h4v4M13 3l-5 5M7 13H3v-4M3 13l5-5"/></svg>`,
   collapse: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13 7H9V3M9 7l4-4M3 9h4v4M7 9l-4 4"/></svg>`,
-  attach:   `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13 7L7.5 12.5a3 3 0 0 1-4.24-4.24L9 2.5a2 2 0 0 1 2.83 2.83L6 10.78"/></svg>`,
+  attach:   `<svg viewBox="-0.27 -0.39 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13 7L7.5 12.5a3 3 0 0 1-4.24-4.24L9 2.5a2 2 0 0 1 2.83 2.83L6 10.78"/></svg>`,
   screen:   `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.75" y="2.75" width="12.5" height="8.5" rx="1.5"/><path d="M5.5 14h5M8 11.25V14"/></svg>`,
-  gear:     `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="2.1"/><path d="M8 1.4v1.7M8 12.9v1.7M14.6 8h-1.7M3.1 8H1.4M12.66 3.34l-1.2 1.2M4.54 11.46l-1.2 1.2M12.66 12.66l-1.2-1.2M4.54 4.54l-1.2-1.2"/></svg>`,
+  gear:     `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="2.2"/><path d="M6.81 3.04L7.07 1.47L8.93 1.47L9.19 3.04L10.66 3.65L11.96 2.72L13.28 4.04L12.35 5.34L12.96 6.81L14.53 7.07L14.53 8.93L12.96 9.19L12.35 10.66L13.28 11.96L11.96 13.28L10.66 12.35L9.19 12.96L8.93 14.53L7.07 14.53L6.81 12.96L5.34 12.35L4.04 13.28L2.72 11.96L3.65 10.66L3.04 9.19L1.47 8.93L1.47 7.07L3.04 6.81L3.65 5.34L2.72 4.04L4.04 2.72L5.34 3.65Z"/></svg>`,
   trash:    `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M5 4.5l.5 8h5l.5-8"/></svg>`,
   alert:    `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8" r="6.5"/><path d="M8 4.75v4M8 11.25v.01"/></svg>`,
 };
@@ -350,10 +349,11 @@ const TYPES: ItemType[] = ["bug", "idea", "question"];
 // Statuses worth interrupting the customer for: their loop moved somewhere
 // meaningful (committed, in motion, or closed with an outcome). open/review/
 // deferred/duplicate are vendor bookkeeping — the launcher stays quiet.
-// Views that live in the left pane of the two-pane layout; the rest (a
-// thread, a new request, settings, the sent note) open on the right.
-type Side = "list" | "roadmap" | "news" | "admin";
-const SIDE_VIEWS = new Set<View["kind"]>(["list", "roadmap", "news", "admin"]);
+// The menu: what the panel opens on. The rest (a thread, a new request, one
+// setting) are details, which slide out beside it on a wide screen.
+type Side = "list" | "roadmap" | "news" | "settings";
+type SettingPart = "email" | "channels" | "members";
+const SIDE_VIEWS = new Set<View["kind"]>(["list", "roadmap", "news", "settings"]);
 
 const NEWS_STATUSES = new Set<Status>(["planned", "progress", "shipped", "declined"]);
 
@@ -874,17 +874,33 @@ function init(config: Config) {
 
   // Two panes on a wide screen (desktop), one view at a time below it.
   const wideMQ = window.matchMedia?.("(min-width: 900px)");
-  const isWide = () => !!wideMQ?.matches;
+  const wideScreen = () => !!wideMQ?.matches;
+  // The menu's tabs. A customer with no requests yet gets the form as the
+  // first one, where the list will be.
+  function tabKeys(): Side[] {
+    const s: Side[] = ["list"];
+    if (me?.has_roadmap) s.push("roadmap");
+    if (news?.length) s.push("news");
+    return s;
+  }
+  const noRequests = () => !!items && !items.length;
+  // The form in the list's place (never a detail while there's no list).
+  const landing = () => noRequests() && side === "list";
+  // A detail is out beside the menu.
+  const isTwo = (v: View = view) => wideScreen() && !SIDE_VIEWS.has(v.kind) && !landing();
+  // The menu on screen, beside a detail or alone; null while a detail covers it.
+  const menuOf = (v: View): Side | null => SIDE_VIEWS.has(v.kind) ? v.kind as Side : isTwo(v) ? side : null;
   wideMQ?.addEventListener?.("change", () => { if (open) { expanded = false; render(); } });
   // Where render functions write: the panel, or one of its two panes.
   let root: HTMLElement = panel;
   let mainPane: HTMLElement | null = null;
-  // The left pane's view while a thread or form is open on the right.
+  // The menu last shown: beside an open detail, and where Back goes.
   let side: Side = "list";
 
   // state
   let open = false;
   let expanded = false;
+  let leaving: HTMLElement | null = null; // a detail sliding shut
   let items: ItemSummary[] | null = null; // null = not yet loaded
   // Pending attachments for one composer: "compose" or a thread's short id
   // (attachFor). Cleared when another composer opens or on a successful send.
@@ -948,17 +964,13 @@ function init(config: Config) {
   let opener: HTMLElement | null = null;
   let lastSaid = "";  // [data-live] text already announced
   let prevNews = -1;  // unread count at the last render; -1 = list not loaded
-  let renderedAt = ""; // the view (and its thread) the panel last showed
+  let renderedAt: string[] = []; // what each pane last showed
+  let justSent = ""; // the request they sent last: its thread says who replies
 
   // Every navigation moves focus to the new view; `focus` names a control
   // (a selector) or opts out (false) when the view only changes in place.
   const setView = (v: View, focus: boolean | string = true) => {
-    // Leaving the feedback list drops any active search so a return starts clean.
-    if (v.kind !== "list") {
-      searchQuery = "";
-      if (view.kind === "list") markAllStatusesSeen();
-    }
-    if (view.kind === "news" && v.kind !== "news") markNewsSeen();
+    leaveMenu(menuOf(view), menuOf(v));
     // Files belong to the composer they were attached in.
     const box = v.kind === "compose" ? "compose" : v.kind === "thread" ? v.shortId : attachFor;
     if (box !== attachFor) { attachFor = box; pendingAttachments = []; attachmentError = null; }
@@ -968,6 +980,45 @@ function init(config: Config) {
     moveFocus = focus;
     render();
   };
+
+  // What was on screen in the menu counts as seen once it goes, and a search
+  // is dropped so a return starts clean.
+  function leaveMenu(from: Side | null, to: Side | null) {
+    if (from === to) return;
+    if (from === "list") { markAllStatusesSeen(); searchQuery = ""; }
+    if (from === "news") markNewsSeen();
+  }
+
+  // A detail is out: swap the menu, and the detail stays.
+  function showSide(s: Side) {
+    leaveMenu(side, s);
+    followMsg = null;
+    side = s;
+    moveFocus = `[data-tab="${s}"]`;
+    render();
+  }
+
+  // The form, with any unsent draft.
+  function composeView(): Extract<View, { kind: "compose" }> {
+    const c = readDrafts().compose;
+    return { kind: "compose", type: c?.type ?? "idea", title: c?.title ?? "", body: c?.body ?? "" };
+  }
+
+  // Before each render: keep the view one that exists. A setting that went
+  // away falls back to the menu, and with no requests the form is the list.
+  function settleView() {
+    if (view.kind === "setting" && me && !settingParts().includes(view.part)) view = { kind: settingParts().length ? "settings" : "list" };
+    if (SIDE_VIEWS.has(view.kind)) side = view.kind as Side;
+    if (side !== "settings" && !tabKeys().includes(side)) side = "list";
+    if (view.kind === "list" && noRequests()) {
+      view = composeView();
+      if (attachFor !== "compose") { attachFor = "compose"; pendingAttachments = []; attachmentError = null; }
+    }
+    if (menuOf(view) === "roadmap" && roadmap === null && roadmapState.kind === "idle") {
+      // After this render, which it would otherwise start again halfway.
+      queueMicrotask(() => { if (roadmap === null && roadmapState.kind === "idle") void fetchRoadmap(); });
+    }
+  }
 
   // ── branding cache (instant first paint) ──────────────────
   // Persist /me branding so repeat visits paint the launcher with the correct
@@ -1311,12 +1362,6 @@ function init(config: Config) {
       meState = failed(err);
     }
     render();
-    loadComingNext();
-  }
-
-  // "Coming next" under the list needs the roadmap: load it once on open.
-  function loadComingNext() {
-    if (open && me?.has_roadmap && roadmap === null && roadmapState.kind === "idle") void fetchRoadmap();
   }
 
   // `quiet`: the thread on screen again (fresh file links), without the skeleton.
@@ -1578,13 +1623,18 @@ function init(config: Config) {
       markThreadSeen(sid, 0);
       markStatusSeen(sid, "open");
       // Swap the form out before Send re-enables, so a second click can't
-      // post the same request again; the list refreshes behind the confirm.
+      // post the same request again: the request itself opens, which shows it
+      // was sent, where replies land and how far a fix is.
       submitState = { kind: "idle" };
-      // A fix has started: the request itself shows how far it is.
-      if (data.fixing) {
-        setView({ kind: "thread", shortId: sid, reply: "" });
-        void fetchThread(sid);
-      } else setView({ kind: "confirm", shortId: sid });
+      justSent = sid;
+      // Listed at once, in the menu; fetchList()
+      // below brings the server's own row.
+      const at = new Date().toISOString();
+      items = [{ short_id: sid, title: v.title.trim(), body: v.body, type: v.type, status: "open", created_at: at, updated_at: at, reply_count: 1 }, ...(items ?? [])];
+      side = "list";
+      say(`${t.feedbackSent}.`);
+      setView({ kind: "thread", shortId: sid, reply: "" });
+      void fetchThread(sid);
       void fetchList();
       // The server links a token to one report: the next one records anew.
       if (token && endLinkedSession(userKey(), token)) syncRecorder();
@@ -1887,47 +1937,53 @@ function init(config: Config) {
     const lost = !document.activeElement || document.activeElement === document.body;
     // The same view rebuilt (a follow, a toggle, a role change) keeps its
     // scroll, so an action low in a long list doesn't snap it to the top.
-    const wide = isWide();
-    if (wide && SIDE_VIEWS.has(view.kind)) side = view.kind as Side;
-    const at = (view.kind === "thread" || view.kind === "confirm" ? `${view.kind}:${view.shortId}` : view.kind)
-      + (wide ? `|${side}` : "");
-    const scrolls = !opening && at === renderedAt
-      ? Array.from(panel.querySelectorAll(".body"), b => b.scrollTop) : [];
+    settleView();
+    const wide = wideScreen();
+    const two = isTwo();
+    const shown = view.kind === "thread" ? `thread:${view.shortId}` : view.kind === "setting" ? view.part : view.kind;
+    const at = two ? [side, shown] : [shown];
+    const scrolls = opening || at.length !== renderedAt.length ? []
+      : Array.from(panel.querySelectorAll(".body"), (b, i) => at[i] === renderedAt[i] ? b.scrollTop : 0);
     renderedAt = at;
-    panel.classList.toggle("two", wide);
+    // Closing a detail: it stays drawn while the panel slides shut over it.
+    const wasTwo = panel.classList.contains("two");
+    if (two || opening || !wide) leaving = null;
+    else if (wasTwo) {
+      leaving = panel.querySelector<HTMLElement>(".pane-main");
+      if (leaving) {
+        leaving.inert = true;
+        leaving.setAttribute("aria-hidden", "true");
+        leaving.querySelectorAll("[id], [data-act], [data-live]").forEach(el => { el.removeAttribute("id"); el.removeAttribute("data-act"); el.removeAttribute("data-live"); });
+        const gone = leaving;
+        gone.className = "pane-gone";
+        setTimeout(() => { gone.remove(); if (leaving === gone) leaving = null; }, 300);
+      }
+    }
+    panel.classList.toggle("wide", wide);
+    panel.classList.toggle("two", two);
+    // The form alone takes only the height it needs.
+    panel.classList.toggle("fit", view.kind === "compose" && landing() && tabKeys().length < 2);
 
     if (wide) {
-      // Left: requests, roadmap or updates. Right: the open thread or form,
-      // else what's coming next and a way to start a new request.
-      panel.innerHTML = `<div class="pane-side"></div><div class="pane-main"></div>`;
+      // The menu, and beside it the open detail.
+      panel.innerHTML = `<div class="pane-side"></div>${two ? `<div class="pane-main"></div>` : ""}`;
+      if (leaving) panel.appendChild(leaving);
       root = panel.querySelector(".pane-side") as HTMLElement;
-      mainPane = panel.querySelector(".pane-main") as HTMLElement;
-      if (side === "roadmap") renderRoadmap();
-      else if (side === "news") renderNews();
-      else renderList(side === "admin" ? "admin" : "feedback");
-      root = mainPane;
-      if (view.kind === "admin") renderAdmin();
-      else if (view.kind === "settings") renderSettings();
-      else if (view.kind === "compose") renderCompose(view);
-      else if (view.kind === "thread") renderThread(view);
-      else if (view.kind === "confirm") renderConfirm(view);
-      else renderOverview();
+      if (two) renderMenu(side);
+      else renderView();
+    }
+    if (two) {
+      root = mainPane = panel.querySelector(".pane-main") as HTMLElement;
+      renderView();
       // One failure (an expired session, say) fails both panes the same way:
       // say it once, on the left, so there is one Try again.
       const sideErr = panel.querySelector(".pane-side .empty p[data-live]");
       const mainErr = mainPane.querySelector(".empty p[data-live]");
       if (sideErr && mainErr && sideErr.textContent === mainErr.textContent) mainErr.closest(".empty")?.remove();
-      root = panel;
       mainPane = null;
     }
-    else if (view.kind === "list") renderList();
-    else if (view.kind === "admin") renderAdmin();
-    else if (view.kind === "roadmap") renderRoadmap();
-    else if (view.kind === "news") renderNews();
-    else if (view.kind === "settings") renderSettings();
-    else if (view.kind === "compose") renderCompose(view);
-    else if (view.kind === "thread") renderThread(view);
-    else if (view.kind === "confirm") renderConfirm(view);
+    root = panel;
+    if (!wide) renderView();
     panel.querySelectorAll(".body").forEach((b, i) => { if (scrolls[i]) b.scrollTop = scrolls[i]!; });
     const scrollTop = scrolls.some(Boolean) ? 1 : 0;
     // Free Cloud workspaces carry a small "Powered by Crumb" link (the server
@@ -1966,15 +2022,31 @@ function init(config: Config) {
     }
   }
 
+  function renderMenu(s: Side) {
+    if (s === "roadmap") renderRoadmap();
+    else if (s === "news") renderNews();
+    else if (s === "settings") renderSettings();
+    else renderList();
+  }
+
+  function renderView() {
+    if (view.kind === "compose") renderCompose(view);
+    else if (view.kind === "thread") renderThread(view);
+    else if (view.kind === "setting") renderSetting(view.part);
+    else renderMenu(view.kind);
+  }
+
   // The view's first sensible control: a named one, else the text box where
   // typing is the point (the reply box only off touch screens), else the
   // selected tab or first button, so focus never falls out of the dialog.
   function focusView(sel?: string) {
-    const q = (s: string) => panel.querySelector<HTMLElement>(s);
+    // Two panes: the detail is what just opened.
+    const q = (s: string) => panel.querySelector<HTMLElement>(`.pane-main ${s}`) ?? panel.querySelector<HTMLElement>(s);
     const el = (sel && q(sel))
-      || (view.kind === "compose" && q('[data-act="title"]'))
+      || (view.kind === "compose" && !(coarse && landing()) && q('[data-act="title"]'))
+      || (view.kind === "setting" && view.part === "channels" && ((!coarse && q(".body input")) || q('[data-act="back"]')))
       || (view.kind === "thread" && q(coarse ? '[data-act="back"]' : '[data-act="reply"]'))
-      || q('.body button:not(:disabled):not([tabindex="-1"]), .foot button:not(:disabled)')
+      || q('.body button:not(:disabled):not([tabindex="-1"])') || q(".foot button:not(:disabled)")
       || q('[data-act="close"]');
     el?.focus();
   }
@@ -1997,33 +2069,51 @@ function init(config: Config) {
 
   // The tab strip and its panel. Arrow keys move between tabs (panel keydown);
   // only the selected tab is in the Tab order.
-  function tabbed(active: "feedback" | "roadmap" | "news" | "admin", inner: string): string {
-    // The right pane never repeats the left pane's switch.
-    if (mainPane && root === mainPane) return inner;
-    const tabs: Array<[string, string]> = [["feedback", t.yourFeedback]];
-    if (me?.has_roadmap) tabs.push(["roadmap", t.roadmap]);
-    if (news?.length) tabs.push(["news", t.whatsNew]);
-    if (me?.is_account_admin) tabs.push(["admin", t.admin]);
-    // No tabs when there's nothing beyond the feedback list.
-    if (tabs.length === 1) return inner;
+  function tabbed(active: Side, inner: string): string {
+    const label = { list: noRequests() ? t.shareFeedback : t.yourFeedback, roadmap: t.roadmap, news: t.whatsNew, settings: "" };
+    const tabs = tabKeys();
+    // No tabs when there's nothing to switch between.
+    if (tabs.length < 2) return inner;
     // What's new wears a dot while it has entries the customer hasn't seen.
     const seenAt = newsSeenAt();
     const unseen = active === "news" ? 0 : (news ?? []).filter(e => newsUnseen(e, seenAt)).length;
     const dot = unseen ? `<span class="news-dot" aria-hidden="true"></span><span class="sr-only">, ${t.updates(unseen)}</span>` : "";
-    return `<div class="tabs" role="tablist">${tabs.map(([k, label]) =>
-        `<button class="tab" role="tab" id="crumb-tab-${k}" aria-controls="crumb-tabpanel" aria-selected="${k === active}" tabindex="${k === active ? 0 : -1}" data-act="tab" data-tab="${k}">${label}${k === "news" ? dot : ""}</button>`).join("")}</div>
+    return `<div class="tabs" role="tablist">${tabs.map(k =>
+        `<button class="tab" role="tab" id="crumb-tab-${k}" aria-controls="crumb-tabpanel" aria-selected="${k === active}" tabindex="${k === active ? 0 : -1}" data-act="tab" data-tab="${k}">${label[k]}${k === "news" ? dot : ""}</button>`).join("")}</div>
       <div class="tabpanel" role="tabpanel" id="crumb-tabpanel" aria-labelledby="crumb-tab-${active}">${inner}</div>`;
   }
 
-  function header(title: string, sub?: string, withBack = false, expandable = false): string {
+  // Over tabs, whose panel this is (the vendor's name); with none, what it shows.
+  function sideTitle(only: string): string {
+    return tabKeys().length > 1 ? me?.workspace.name || t.feedback : only;
+  }
+
+  // Settings holds only what this customer can change; none of it, no gear.
+  function settingParts(): SettingPart[] {
+    const s: SettingPart[] = [];
+    if (me?.email_enabled) s.push("email");
+    if (me?.is_account_admin && config.jwt) s.push("channels");
+    if (me?.is_account_admin && me.members.some(m => m.id !== me!.user.id)) s.push("members");
+    return s;
+  }
+  const settingName = (p: SettingPart) => ({ email: t.email, channels: t.notifyChannel, members: t.members })[p];
+
+  function header(title: string, withBack = false, expandable = false): string {
+    const inMain = !!mainPane && root === mainPane;
+    const back = `<button class="back" aria-label="${t.back}" data-act="back">${ICONS.back}</button>`;
+    // A detail beside the menu closes back into it, from the side they share.
+    if (inMain) return `
+      <div class="head">
+        <div class="title"><span id="crumb-title-main">${escapeHtml(title)}</span></div>
+        ${back}
+      </div>`;
+    const gear = !withBack && settingParts().length > 0;
     return `
       <div class="head">
-        ${withBack
-          ? `<button class="back" aria-label="${t.back}" data-act="back">${ICONS.back}</button>`
-          : `<span class="brand-mark">${MARK}</span>`}
-        <div class="title"><span id="${mainPane && root === mainPane ? "crumb-title-main" : "crumb-title"}">${escapeHtml(title)}</span>${sub ? `<div class="sub">${escapeHtml(sub)}</div>` : ""}</div>
-        ${(!withBack && me?.email_enabled) ? `<button class="close" aria-label="${t.notifSettings}" data-act="open-settings">${ICONS.gear}</button>` : ""}
-        ${expandable ? `<button class="close" aria-label="${expanded ? t.collapse : t.expand}" data-act="toggle-expand">${expanded ? ICONS.collapse : ICONS.expand}</button>` : ""}
+        ${withBack ? back : `<span class="brand-mark">${MARK}</span>`}
+        <div class="title"><span id="crumb-title">${escapeHtml(title)}</span></div>
+        ${gear ? `<button class="close" aria-label="${t.settings}" data-act="open-settings">${ICONS.gear}</button>` : ""}
+        ${expandable && !wideScreen() ? `<button class="close" aria-label="${expanded ? t.collapse : t.expand}" data-act="toggle-expand">${expanded ? ICONS.collapse : ICONS.expand}</button>` : ""}
         <button class="close" aria-label="${t.close}" data-act="close">${ICONS.x}</button>
       </div>`;
   }
@@ -2031,10 +2121,6 @@ function init(config: Config) {
   function statusPillHtml(status: Status): string {
     return `<span class="status-pill"><span class="status-dot ${status}"></span>${t.statuses[status]}</span>`;
   }
-
-  // Header subtitle: /me once it answers, the embed's data-* attributes until
-  // then (identify() clears those, so a switch never shows the last customer).
-  function accountName(): string { return me?.account.name || config.accountName; }
 
   // A load that failed: plain copy and a way forward. Retrying can't fix a
   // request that isn't theirs (a forwarded link) or that's gone, so those
@@ -2064,7 +2150,7 @@ function init(config: Config) {
       .filter(Boolean).join(" · ");
     // Title first, whole; where it stands and when under it, so the title
     // gets the full width. The open thread is marked in the two-pane list.
-    const current = view.kind === "thread" && view.shortId === it.short_id && isWide();
+    const current = view.kind === "thread" && view.shortId === it.short_id && isTwo();
     return `
       <button class="item-row" data-act="open-thread" data-short="${escapeHtml(it.short_id)}"${current ? ` aria-current="true"` : ""}>
         <div class="title">${news ? `<span class="news-dot" aria-hidden="true"></span><span class="sr-only">${news}.</span>` : ""}${escapeHtml(it.title)}</div>
@@ -2077,8 +2163,9 @@ function init(config: Config) {
   }
 
   // A public roadmap initiative, on the Roadmap tab and in search results:
-  // where it stands, and Follow until it ships (then when it shipped).
-  function roadmapCardHtml(e: RoadmapEntry): string {
+  // Vote until it ships (then when it shipped). The tab's Now/Next/Later
+  // headings say where it stands; search results say it on the card.
+  function roadmapCardHtml(e: RoadmapEntry, withStatus = false): string {
     const shipped = e.lane === "shipped";
     return `
       <div class="rm-card">
@@ -2087,7 +2174,7 @@ function init(config: Config) {
           ${shipped ? "" : `<button class="rm-follow${e.following ? " on" : ""}" title="${escapeHtml(t.voteHint)}" aria-pressed="${e.following ? "true" : "false"}" data-act="follow" data-id="${escapeHtml(e.id)}" data-following="${e.following ? "1" : "0"}">${e.following ? t.following : t.follow}</button>`}
         </div>
         ${e.description ? `<p class="rm-desc">${escapeHtml(e.description)}</p>` : ""}
-        <div class="rm-meta">${statusPillHtml(INITIATIVE_STATUS[e.status] ?? "open")}${shipped && e.shipped_at ? timeHtml(e.shipped_at, "rm-when") : ""}</div>
+        ${withStatus || (shipped && e.shipped_at) ? `<div class="rm-meta">${withStatus ? statusPillHtml(INITIATIVE_STATUS[e.status] ?? "open") : ""}${shipped && e.shipped_at ? timeHtml(e.shipped_at, "rm-when") : ""}</div>` : ""}
       </div>`;
   }
 
@@ -2095,7 +2182,9 @@ function init(config: Config) {
   // the title being typed, so a customer can vote on one before filing it
   // again. Up to two, best first. Shipped ones are left out (nothing to vote).
   // ponytail: word overlap, not AI; swap for embeddings if matches feel thin.
+  // Nothing when the roadmap itself is open beside the form.
   function plannedHtml(title: string): string {
+    if (isTwo() && side === "roadmap") return "";
     const words = new Set(title.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w.length >= 4));
     if (!words.size) return "";
     const hits = ([] as RoadmapEntry[]).concat(...LANES.filter(k => k !== "shipped").map(laneOf))
@@ -2146,87 +2235,33 @@ function init(config: Config) {
       html += `<div class="results-section">
         <div class="results-head">${t.fromRoadmap}</div>
         ${followMsg ? `<div class="err" data-live>${escapeHtml(followMsg)}</div>` : ""}
-        <div class="rm-results">${rmMatched.map(x => roadmapCardHtml(x.e)).join("")}</div>
+        <div class="rm-results">${rmMatched.map(x => roadmapCardHtml(x.e, true)).join("")}</div>
       </div>`;
     }
     return html;
   }
 
-  // Coming next on the roadmap: the first of Now, then Next, up to two, with
-  // whether they voted. Empty until the roadmap has loaded or when it has none.
-  function nextStripHtml(limit = 2, link = true): string {
-    const picks = ([] as Array<[RoadmapEntry, string]>)
-      .concat(laneOf("now").map(e => [e, t.columns.now] as [RoadmapEntry, string]))
-      .concat(laneOf("next").map(e => [e, t.columns.next] as [RoadmapEntry, string]))
-      .slice(0, limit);
-    if (!picks.length) return "";
-    return `
-      <div class="next">
-        <div class="next-head">
-          <span class="next-label">${t.comingNext}</span>
-          ${link ? `<button class="next-link" data-act="tab" data-tab="roadmap">${t.roadmap}</button>` : ""}
-        </div>
-        ${picks.map(([e, lane]) => `
-          <div class="next-row"><span class="next-name">${escapeHtml(e.name)}</span><span class="next-when">${e.following ? `${lane} · ${t.following}` : lane}</span></div>`).join("")}
-      </div>`;
-  }
-
-  // The right pane before a thread is picked: a way to start a new request,
-  // and what's coming next.
-  function renderOverview() {
-    // The list on the left already asks "Got something to share?" when it is
-    // empty: the right pane doesn't say it twice.
-    const leftEmpty = side === "list" && items !== null && items.length === 0;
-    root.innerHTML = `
-      ${header(t.shareFeedback)}
-      <div class="body">
-        <div class="overview">
-          <div class="empty">
-            <span class="icon">${ICONS.chat}</span>
-            ${leftEmpty ? "" : `<h2>${t.emptyTitle}</h2>
-            <p>${t.emptyBody}</p>`}
-            <button class="primary" data-act="new" style="margin-top:8px">${ICONS.plus}<span>${t.shareFeedback}</span></button>
-          </div>
-          ${nextStripHtml(4)}
-        </div>
-      </div>`;
-  }
-
-  function renderList(active: "feedback" | "admin" = "feedback") {
-    const isLoading = listState.kind === "loading" && items === null;
+  function renderList() {
     let bodyHtml = "";
-
-    if (isLoading) {
-      bodyHtml += `<div class="skeleton">${`<div class="skel row"></div>`.repeat(4)}</div>`;
-    } else if (listState.kind === "error" && !items) {
-      // Never loaded: a failure, not an empty inbox.
-      bodyHtml += errorStateHtml(listState);
-    } else if (!items || items.length === 0) {
-      if (listState.kind === "error") bodyHtml += errBannerHtml(listState.message);
-      bodyHtml += `
-        <div class="empty">
-          <span class="icon">${ICONS.chat}</span>
-          <h2>${t.emptyTitle}</h2>
-          <p>${t.emptyBody}</p>
-          <button class="primary" data-act="new" style="margin-top:8px">
-            ${ICONS.plus}<span>${t.shareFeedback}</span>
-          </button>
-        </div>`;
+    if (!items) {
+      // Never loaded: on its way, or a failure (not an empty inbox).
+      bodyHtml = listState.kind === "error" ? errorStateHtml(listState)
+        : `<div class="skeleton">${`<div class="skel row"></div>`.repeat(4)}</div>`;
     } else {
       if (listState.kind === "error") bodyHtml += errBannerHtml(listState.message);
+      // A handful of requests needs no search.
+      if (items.length > 5 || searchQuery) bodyHtml += `
+        <input class="field search-input" data-act="search" type="text" placeholder="${t.searchFeedback}…" aria-label="${t.searchFeedback}" />`;
       bodyHtml += `
-        <input class="field search-input" data-act="search" type="text" placeholder="${t.searchFeedback}…" aria-label="${t.searchFeedback}" />
         <div class="results" data-results>${buildResultsHtml()}</div>`;
     }
 
-    // Titled with the vendor's name, so it reads as their product's, not ours.
     root.innerHTML = `
-      ${header(t.feedbackFor(me?.workspace.name ?? ""), accountName())}
-      <div class="body">${tabbed(active, bodyHtml)}</div>
-      <div class="foot">
-        ${nextStripHtml()}
+      ${header(sideTitle(t.yourFeedback))}
+      <div class="body">${tabbed("list", bodyHtml)}</div>
+      ${view.kind === "compose" ? "" : `<div class="foot">
         <button class="primary wide" data-act="new">${ICONS.plus}<span>${t.shareFeedback}</span></button>
-      </div>`;
+      </div>`}`;
 
     // A full re-render (roadmap arrival, follow toggle) rebuilds the input:
     // set its value via property (no HTML-escaping pitfalls); render() puts
@@ -2236,114 +2271,97 @@ function init(config: Config) {
     if (searchEl) searchEl.value = searchQuery;
   }
 
-  function renderAdmin() {
-    if (!me) {
-      root.innerHTML = `
-        ${header(accountName())}
-        <div class="body">${meState.kind === "error"
-          ? errorStateHtml(meState)
-          : `<div class="skeleton"><div class="skel row"></div><div class="skel row"></div></div>`}</div>`;
-      return;
-    }
+  // Settings, for account admins: teammates who opened Feedback (once there
+  // are any besides them), to change a role or remove someone.
+  function membersHtml(): string {
+    const rows = me!.members.map(m => {
+      const self = m.id === me!.user.id;
+      const controls = self ? `<span class="role-pill">${t.roleAdmin}</span>`
+        : askRemove === m.id ? askRemoveHtml(m.id, m.name, "member-remove") : `<div class="member-actions">
+             <button class="member-role" data-act="member-role" data-id="${escapeHtml(m.id)}" data-next="${m.role === "admin" ? "member" : "admin"}" title="${t.changeRole}">${m.role === "admin" ? t.roleAdmin : t.roleMember}</button>
+             <button class="member-remove" data-act="remove-ask" data-id="${escapeHtml(m.id)}" aria-label="${escapeHtml(t.removeName(m.name))}">${ICONS.trash}</button>
+           </div>`;
+      return `<div class="member-row">
+        <span class="member-avatar">${escapeHtml(m.initials)}</span>
+        <div class="member-meta">
+          <span class="member-name">${escapeHtml(m.name)}${self ? ` <span class="member-you">${t.you}</span>` : ""}</span>
+          <span class="member-email">${escapeHtml(m.email)}</span>
+        </div>
+        ${controls}
+      </div>`;
+    }).join("");
+    return `${memberMsg ? `<div class="err" data-live>${escapeHtml(memberMsg)}</div>` : ""}
+        <div class="members">${rows}</div>`;
+  }
 
-    const isAdmin = me.is_account_admin;
-    // A removal asks once, in place: Cancel (focused first) or Remove.
-    const askHtml = (id: string, what: string, act: string) => `
+  // A removal asks once, in place: Cancel (focused first) or Remove.
+  function askRemoveHtml(id: string, what: string, act: string): string {
+    return `
       <div class="member-actions" role="group" aria-label="${escapeHtml(t.removeAsk(what))}">
         <button class="member-role" data-act="ask-cancel" data-id="${escapeHtml(id)}">${t.cancel}</button>
         <button class="member-role danger" data-act="${act}" data-id="${escapeHtml(id)}">${t.remove}</button>
       </div>`;
-    const membersHtml = me.members.length === 0
-      ? `<p class="text-sm muted" style="margin:0">${t.noTeammates}</p>`
-      : `<div class="members">${me.members.map(m => {
-          const self = m.id === me!.user.id;
-          const controls = (isAdmin && !self)
-            ? askRemove === m.id ? askHtml(m.id, m.name, "member-remove") : `<div class="member-actions">
-                 <button class="member-role" data-act="member-role" data-id="${escapeHtml(m.id)}" data-next="${m.role === "admin" ? "member" : "admin"}" title="${t.changeRole}">${m.role === "admin" ? t.roleAdmin : t.roleMember}</button>
-                 <button class="member-remove" data-act="remove-ask" data-id="${escapeHtml(m.id)}" aria-label="${escapeHtml(t.removeName(m.name))}">${ICONS.trash}</button>
-               </div>`
-            : (m.role === "admin" ? `<span class="role-pill">${t.roleAdmin}</span>` : `<span class="member-count">${m.item_count}</span>`);
-          return `<div class="member-row">
-            <span class="member-avatar">${escapeHtml(m.initials)}</span>
-            <div class="member-meta">
-              <span class="member-name">${escapeHtml(m.name)}${self ? ` <span class="member-you">${t.you}</span>` : ""}</span>
-              <span class="member-email">${escapeHtml(m.email)}</span>
-            </div>
-            ${controls}
-          </div>`;
-        }).join("")}
-        </div>`;
+  }
 
-    // A connected channel shows masked, with Remove; one that isn't takes a URL.
-    const example = { slack: "https://hooks.slack.com/…", teams: "https://…webhook.office.com/…" };
-    const channelRow = (p: "slack" | "teams", c: { connected: boolean; masked_url: string | null }) => c.connected ? `
+  // The account's own Slack or Teams channel. A connected one shows masked,
+  // with Remove; one that isn't takes a URL, and Save shows once there is one.
+  function channelsHtml(): string {
+    const row = (p: "slack" | "teams", c: { connected: boolean; masked_url: string | null }) => c.connected ? `
       <div class="channel-row">
         <span class="channel-name">${CHANNEL_LABEL[p]}</span>
         <span class="channel-url">${escapeHtml(c.masked_url ?? t.connected)}</span>
-        ${askRemove === p ? askHtml(p, t.channel(CHANNEL_LABEL[p]), "channel-remove")
+        ${askRemove === p ? askRemoveHtml(p, t.channel(CHANNEL_LABEL[p]), "channel-remove")
           : `<button class="member-role" data-act="remove-ask" data-id="${p}" aria-label="${t.removeName(t.channel(CHANNEL_LABEL[p]))}">${t.remove}</button>`}
       </div>`
-      : `<input class="field" data-act="${p}-webhook" aria-label="${t.webhookUrl(CHANNEL_LABEL[p])}" placeholder="${t.webhookHint(CHANNEL_LABEL[p], example[p])}" />`;
-    let channelsHtml = channelsState.kind === "error" ? errBannerHtml(channelsState.message) : "";
+      : `<input class="field" data-act="${p}-webhook" aria-label="${t.webhookUrl(CHANNEL_LABEL[p])}" placeholder="${t.webhookUrl(CHANNEL_LABEL[p])}" />`;
+    let rows = channelsState.kind === "error" ? errBannerHtml(channelsState.message) : "";
     if (channels) {
-      channelsHtml += channelRow("slack", channels.slack) + channelRow("teams", channels.teams);
-      if (!channels.slack.connected || !channels.teams.connected) channelsHtml += `<button class="primary" data-act="save-channels">${t.saveChannel}</button>`;
+      rows += row("slack", channels.slack) + row("teams", channels.teams);
+      if (!channels.slack.connected || !channels.teams.connected) rows += `<button class="primary" data-act="save-channels">${t.saveChannel}</button>`;
     } else if (channelsState.kind !== "error") {
-      channelsHtml += `<div class="skel row"></div>`;
+      rows += `<div class="skel row"></div>`;
     }
-
-    const count = t.memberCount(me.account.member_count, me.account.name);
-    root.innerHTML = `
-      ${header(me.account.name, count)}
-      <div class="body">${tabbed("admin", `
-        <section class="admin-card">
-          <div class="admin-card-head">
-            <span class="admin-card-title" id="crumb-members-head" tabindex="-1">${t.members}</span>
-            <span class="admin-card-sub">${escapeHtml(count)}</span>
-          </div>
-          ${memberMsg ? `<div class="err" data-live style="margin-bottom:10px">${escapeHtml(memberMsg)}</div>` : ""}
-          ${membersHtml}
-          ${isAdmin ? `<p class="set-sub" style="margin:12px 2px 0">${t.membersHelp}</p>` : ""}
-        </section>
-        ${isAdmin && config.jwt ? `
-        <section class="admin-card">
-          <div class="admin-card-head">
-            <span class="admin-card-title" id="crumb-channels-head" tabindex="-1">${t.notifyChannel}</span>
-            <span class="admin-card-sub">Slack / Teams</span>
-          </div>
-          <p class="set-sub" style="margin:0 2px">${t.channelHelp}</p>
-          ${channelMsg ? `<div class="set-sub" data-live style="margin:0 2px">${escapeHtml(channelMsg)}</div>` : ""}
-          ${channelsHtml}
-        </section>` : ""}`)}
+    return `<div class="channels">
+        ${channelMsg ? `<div class="set-sub" data-live>${escapeHtml(channelMsg)}</div>` : ""}
+        ${rows}
       </div>`;
+  }
+
+  function emailsHtml(): string {
+    const n: NotifPrefs = me?.notifications ?? { replies: true, status: true, roadmap: true, unsubscribed_all: false };
+    const paused = n.unsubscribed_all;
+    const row = (id: string, label: string, on: boolean, act: string, off = false) => `
+      <div class="set-row${off ? " disabled" : ""}">
+        <span class="set-label" id="crumb-${id}">${label}</span>
+        <button class="sw${on ? " on" : ""}" role="switch" aria-checked="${on}" aria-labelledby="crumb-${id}" ${act}${off ? " disabled" : ""}></button>
+      </div>`;
+    const toggleRow = (key: "replies" | "status" | "roadmap", label: string) =>
+      row(key, label, n[key] && !paused, `data-act="notif-toggle" data-key="${key}"`, paused);
+    return `<div>
+        ${toggleRow("replies", t.notifReplies)}
+        ${toggleRow("status", t.notifStatus)}
+        ${me?.has_roadmap ? toggleRow("roadmap", t.notifRoadmap) : ""}
+        ${row("pause", t.pauseAll, paused, 'data-act="notif-pause"')}
+      </div>`;
+  }
+
+  // The settings there are, by name; each opens on its own.
+  function renderSettings() {
+    root.innerHTML = `
+      ${header(t.settings, true)}
+      <div class="body"><div class="menu">${settingParts().map(p => `
+        <button class="menu-row" data-act="open-setting" data-part="${p}"${view.kind === "setting" && view.part === p ? ` aria-current="true"` : ""}><span>${settingName(p)}</span>${ICONS.back}</button>`).join("")}</div></div>`;
+  }
+
+  function renderSetting(p: SettingPart) {
+    root.innerHTML = `
+      ${header(settingName(p), true)}
+      <div class="body">${p === "email" ? emailsHtml() : p === "channels" ? channelsHtml() : membersHtml()}</div>`;
     // Typed URLs survive the rebuild (set via property, like compose's fields).
     for (const p of ["slack", "teams"] as const) {
       const el = panel.querySelector<HTMLInputElement>(`input[data-act="${p}-webhook"]`);
       if (el) el.value = channelDraft[p];
     }
-  }
-
-  function renderSettings() {
-    const n: NotifPrefs = me?.notifications ?? { replies: true, status: true, roadmap: true, unsubscribed_all: false };
-    const paused = n.unsubscribed_all;
-    // Each switch is named by its label and described by its hint.
-    const row = (id: string, label: string, sub: string, on: boolean, act: string, off = false) => `
-      <div class="set-row${off ? " disabled" : ""}">
-        <div class="set-meta"><span class="set-label" id="crumb-${id}">${label}</span><span class="set-sub" id="crumb-${id}-sub">${sub}</span></div>
-        <button class="sw${on ? " on" : ""}" role="switch" aria-checked="${on}" aria-labelledby="crumb-${id}" aria-describedby="crumb-${id}-sub" ${act}${off ? " disabled" : ""}></button>
-      </div>`;
-    const toggleRow = (key: "replies" | "status" | "roadmap", label: string, sub: string) =>
-      row(key, label, sub, n[key] && !paused, `data-act="notif-toggle" data-key="${key}"`, paused);
-    root.innerHTML = `
-      ${header(t.notifications, accountName(), true)}
-      <div class="body">
-        <p class="lede" style="margin:0 0 14px">${t.notifLede(escapeHtml(me?.workspace.name ?? ""))}</p>
-        ${toggleRow("replies", t.notifReplies, t.notifRepliesHint)}
-        ${toggleRow("status", t.notifStatus, t.notifStatusHint)}
-        ${toggleRow("roadmap", t.notifRoadmap, t.notifRoadmapHint)}
-        <div class="set-divider"></div>
-        ${row("pause", t.pauseAll, t.pauseAllHint, paused, 'data-act="notif-pause"')}
-      </div>`;
   }
 
   function renderRoadmap() {
@@ -2362,7 +2380,6 @@ function init(config: Config) {
           <div class="empty">
             <span class="icon">${ICONS.idea}</span>
             <h2>${t.roadmapEmpty}</h2>
-            <p>${t.roadmapEmptyBody}</p>
           </div>`;
       } else {
         // Recently shipped is the last lane: the newest few, newest first.
@@ -2372,14 +2389,14 @@ function init(config: Config) {
           return `
             <div class="rm-col">
               <div class="rm-col-head">${t.columns[key]}</div>
-              ${entries.map(roadmapCardHtml).join("")}
+              ${entries.map(e => roadmapCardHtml(e)).join("")}
             </div>`;
         }).join("") + `</div>`;
       }
     }
 
     root.innerHTML = `
-      ${header(t.roadmap, accountName())}
+      ${header(sideTitle(t.roadmap))}
       <div class="body">${tabbed("roadmap", bodyHtml)}</div>`;
   }
 
@@ -2398,7 +2415,7 @@ function init(config: Config) {
         ${newsMetaHtml(e)}
       </article>`).join("");
     root.innerHTML = `
-      ${header(t.whatsNew, accountName())}
+      ${header(sideTitle(t.whatsNew))}
       <div class="body">${tabbed("news", `<div class="news-list">${entries}</div>`)}</div>`;
   }
 
@@ -2417,57 +2434,44 @@ function init(config: Config) {
   function renderCompose(v: Extract<View, { kind: "compose" }>) {
     const submitting = submitState.kind === "loading";
     const err = submitState.kind === "error" ? submitState.message : "";
-    // Who and which account the request goes in as: /me on JWT installs.
-    const who = me?.user.name || config.userName;
     // aria-disabled, not disabled, so focus stays put while a file uploads or
     // the request sends (submitNew ignores a click until then).
     const busy = uploadingAttachment ? ` aria-disabled="true"` : "";
-    root.innerHTML = `
-      ${header(t.shareFeedback, undefined, true)}
-      <div class="body">
-        <div>
-          <span class="field-label" id="crumb-type-label">${t.type}</span>
-          <div class="types" role="group" aria-labelledby="crumb-type-label">
-            ${TYPES.map(k => `
-              <button class="type-btn" data-act="type" data-type="${k}" aria-pressed="${v.type === k}">
-                ${ICONS[k]}
-                <span>${t.types[k]}</span>
-              </button>`).join("")}
-          </div>
+    // Replays help with bugs: the choice shows there, and wherever it's
+    // already on, so it can always be turned off.
+    const recordHtml = me?.workspace.session_record_enabled && !config.recordOff && (v.type === "bug" || hasRecordConsent()) ? `
+        <div class="record">
+          <label>
+            <input type="checkbox" data-act="record-consent" ${hasRecordConsent() ? "checked" : ""} />
+            <span>${t.recordConsent}</span>
+          </label>
+          <details>
+            <summary>${t.recordWhat}</summary>
+            <p>${config.recordNetworkBodies ? t.recordBodies : t.recordNoBodies} ${t.recordWindow} ${t.recordMasking}</p>
+          </details>
+        </div>` : "";
+    const form = `
+        <div class="types" role="group" aria-label="${t.type}">
+          ${TYPES.map(k => `
+            <button class="type-btn" data-act="type" data-type="${k}" aria-pressed="${v.type === k}">
+              ${ICONS[k]}
+              <span>${t.types[k]}</span>
+            </button>`).join("")}
         </div>
-
-        <label>
-          <span class="field-label">${t.title}</span>
-          <input class="field" data-act="title" maxlength="${MAX_LEN.title}" placeholder="${t.titleHint}" />
-        </label>
+        <input class="field" data-act="title" maxlength="${MAX_LEN.title}" aria-label="${t.title}" placeholder="${t.title}" />
         <div data-planned>${plannedHtml(v.title)}</div>
-
-        <label>
-          <span class="field-label">${t.details}</span>
-          <textarea class="field" data-act="body" maxlength="${MAX_LEN.body}" placeholder="${t.detailsHint}"></textarea>
-        </label>
-
-        <div class="attach-row">
-          <button class="outline" data-act="pick-attachment"${busy}>${ICONS.attach}<span>${t.attachFile}</span></button>
-          ${canCapture ? `<button class="outline" data-act="capture"${busy}>${ICONS.screen}<span>${t.capture}</span></button>` : ""}
-          ${uploadingAttachment ? `<span class="attach-note">${t.uploading}</span>` : ""}
-        </div>
+        <textarea class="field details" data-act="body" maxlength="${MAX_LEN.body}" aria-label="${t.details}" placeholder="${t.details}"></textarea>
         ${pendingHtml()}
-
-        ${me?.workspace.session_record_enabled && !config.recordOff ? `
-        <label data-act="record-consent-row" style="display:flex;gap:8px;align-items:flex-start;margin-top:2px;cursor:pointer">
-          <input type="checkbox" data-act="record-consent" ${hasRecordConsent() ? "checked" : ""} style="margin-top:2px;flex:none" />
-          <span style="display:flex;flex-direction:column;gap:2px">
-            <span style="font-size:13px;font-weight:600">${t.recordConsent}</span>
-            <span style="font-size:11px;color:var(--c-ink-2);line-height:1.45">${config.recordNetworkBodies ? t.recordBodies : t.recordNoBodies} ${t.recordWindow} ${t.recordMasking}</span>
-          </span>
-        </label>` : ""}
-
-        ${err ? `<div class="err" data-live>${escapeHtml(err)}</div>` : ""}
-      </div>
+        ${recordHtml}
+        ${err ? `<div class="err" data-live>${escapeHtml(err)}</div>` : ""}`;
+    root.innerHTML = `
+      ${landing() ? header(sideTitle(t.shareFeedback)) : header(t.shareFeedback, true)}
+      <div class="body">${landing() ? tabbed("list", form) : form}</div>
       <div class="foot">
         <div class="row">
-          <span class="meta">${escapeHtml(who ? t.postingAs(who, accountName()) : accountName())}</span>
+          <button class="ghost" data-act="pick-attachment" aria-label="${t.attachFile}" title="${t.attachFile}"${busy}>${ICONS.attach}</button>
+          ${canCapture ? `<button class="ghost" data-act="capture" aria-label="${t.capture}" title="${t.capture}"${busy}>${ICONS.screen}</button>` : ""}
+          <span class="meta">${uploadingAttachment ? t.uploading : ""}</span>
           <button class="primary" data-act="submit"${submitting || uploadingAttachment ? ` aria-disabled="true"` : ""}>
             ${ICONS.send}<span>${submitting ? t.sending : t.send}</span>
           </button>
@@ -2483,7 +2487,6 @@ function init(config: Config) {
 
   function renderThread(v: Extract<View, { kind: "thread" }>) {
     let body = "";
-    let footMeta = "";
 
     if (threadState.kind === "error") {
       body = errorStateHtml(threadState);
@@ -2510,6 +2513,11 @@ function init(config: Config) {
           </div>`;
       });
 
+      // Replies come by email too when this deployment sends it and they
+      // haven't muted it.
+      const prefs = me?.notifications;
+      const byEmail = !!(me?.email_enabled && prefs?.replies && !prefs.unsubscribed_all);
+
       // Merged into another request: it reads with that one's status.
       const merged = !!thread.item.merged;
 
@@ -2533,11 +2541,12 @@ function init(config: Config) {
       // The conversation with each status move in line, by time ("Moved to
       // In progress"), so it reads like a thread at any width. Expanded, the
       // side rail shows the history instead and these hide (CSS).
+      const reason = statusReason(thread.item);
       const lines: Array<{ at: number; html: string }> = thread.messages.map((m, k) => ({ at: Date.parse(m.created_at), html: msgList[k]! }));
       for (const e of thread.events) {
         if (e.from_status === null) continue; // "Submitted" is the first message
         const label = merged && e.to_status === "duplicate" ? t.combined : (t.statuses[e.to_status as Status] ?? e.to_status);
-        lines.push({ at: Date.parse(e.at), html: `<div class="event-inline">${escapeHtml(t.movedTo(label))} · ${timeHtml(e.at, "event-age")}${e.reason ? `<span class="event-reason">${escapeHtml(e.reason)}</span>` : ""}</div>` });
+        lines.push({ at: Date.parse(e.at), html: `<div class="event-inline">${escapeHtml(t.movedTo(label))} · ${timeHtml(e.at, "event-age")}${e.reason && e.reason !== reason ? `<span class="event-reason">${escapeHtml(e.reason)}</span>` : ""}</div>` });
       }
       const msgs = lines.sort((a, b) => a.at - b.at).map(l => l.html).join("");
 
@@ -2545,16 +2554,18 @@ function init(config: Config) {
       // Two-tap: "Close this request" reveals a confirm so a stray tap can't
       // resolve it. Hidden once the loop is closed (vendor outcome or resolved),
       // and on a merged request: it follows the one it joined, and the close
-      // endpoint answers already_closed for it.
-      const canClose = !merged && !CLOSED_STATUSES.has(thread.item.status);
+      // endpoint answers already_closed for it. One they just sent, or one a
+      // fix is on its way for, has nothing to close yet.
+      const fixing = !!thread.item.fix_step;
+      const fresh = justSent === v.shortId && !fixing && !thread.messages.some(m => m.kind === "vendor");
+      const canClose = !fresh && !fixing && !merged && !CLOSED_STATUSES.has(thread.item.status);
       const closing = closeState.kind === "loading";
       const closeErr = closeState.kind === "error" ? closeState.message : "";
       const closeHtml = canClose ? `
         <div class="rail-close">
           ${closeErr ? `<div class="err" data-live>${escapeHtml(closeErr)}</div>` : ""}
           ${closeConfirm ? `
-            <p class="lede" style="margin:0 0 8px">${t.closeAsk}</p>
-            <div class="row">
+            <div class="row" role="group" aria-label="${t.closeThis}">
               <button class="outline" data-act="close-request-cancel" ${closing ? "disabled" : ""}>${t.cancel}</button>
               <button class="primary" data-act="close-request" ${closing ? "disabled" : ""}>${closing ? t.closing : t.closeRequest}</button>
             </div>
@@ -2568,18 +2579,15 @@ function init(config: Config) {
 
       // Where it stands, why and since when, in plain words, without opening
       // the rail: "Won't ship. Not in v2: the upkeep outweighs the use. 3 days ago"
-      const reason = statusReason(thread.item);
       const since = thread.item.status_changed_at;
       body = `
         <div class="thread-grid">
           <div class="thread-messages">
-            <div class="thread-meta">
-              ${statusPillHtml(thread.item.status)}
-              ${timeHtml(thread.item.created_at, "event-age")}
-            </div>
+            ${fixing || reason ? "" : `<div class="thread-meta">${statusPillHtml(thread.item.status)}</div>`}
             ${fixStepsHtml(thread.item.fix_step)}
             ${reason ? `<p class="status-note"><strong>${t.statuses[thread.item.status]}.</strong> ${escapeHtml(reason)}${since ? ` ${timeHtml(since, "event-age")}` : ""}</p>` : ""}
             ${msgs || `<p class="lede">${t.noMessages}</p>`}
+            ${fresh ? `<p class="event-inline sent">${t.willReply(escapeHtml(me?.workspace.name ?? ""), byEmail)}</p>` : ""}
             ${closeHtml}
           </div>
           <aside class="status-rail">
@@ -2588,7 +2596,6 @@ function init(config: Config) {
           </aside>
         </div>
       `;
-      footMeta = thread.workspace.name;
     }
 
     const submitting = submitState.kind === "loading";
@@ -2603,7 +2610,7 @@ function init(config: Config) {
     const headerTitle = thread?.item.title ?? listRowTitle ?? v.shortId;
     // No reply box under a thread that didn't load (it may not be theirs).
     root.innerHTML = `
-      ${header(headerTitle, footMeta || undefined, true, true)}
+      ${header(headerTitle, true, true)}
       <div class="body">${body}</div>
       ${threadState.kind === "error" ? "" : `<div class="foot">
         ${submitErr ? `<div class="err" data-live>${escapeHtml(submitErr)}</div>` : ""}
@@ -2625,30 +2632,6 @@ function init(config: Config) {
       replyEl.value = v.reply;
       autoGrow(replyEl);
     }
-  }
-
-  function renderConfirm(v: Extract<View, { kind: "confirm" }>) {
-    // In the vendor's name, promising only what will happen: replies land
-    // here, and by email when this deployment sends it and they haven't muted it.
-    const n = me?.notifications;
-    const byEmail = me?.email_enabled && n?.replies && !n.unsubscribed_all;
-    root.innerHTML = `
-      ${header(t.shareFeedback, undefined, false)}
-      <div class="body">
-        <div class="empty">
-          <span class="icon">${ICONS.check}</span>
-          <h2 data-live>${t.feedbackSent}</h2>
-          <p data-live>${t.willReply(escapeHtml(me?.workspace.name ?? ""), !!byEmail)}</p>
-          <span class="short-id">${escapeHtml(v.shortId)}</span>
-        </div>
-      </div>
-      <div class="foot">
-        <div class="row">
-          <button class="outline" data-act="see-list">${t.seeYourFeedback}</button>
-          <div class="spacer"></div>
-          <button class="primary" data-act="new">${ICONS.plus}<span>${t.sendAnother}</span></button>
-        </div>
-      </div>`;
   }
 
   // ── event delegation ───────────────────────────────────
@@ -2673,23 +2656,35 @@ function init(config: Config) {
       submitState = { kind: "idle" };
       memberMsg = null;
       expanded = false;
-      // Back from a thread lands on its row, so a keyboard keeps its place.
-      setView({ kind: "list" }, view.kind === "thread" ? `[data-short="${CSS.escape(view.shortId)}"]` : true);
+      // A detail goes back to its menu, onto the control that opened it, so a
+      // keyboard keeps its place. Settings itself goes back to the list.
+      const menu = view.kind === "settings" || (isTwo() && target.closest(".pane-side"));
+      const from = view.kind === "thread" ? `[data-short="${CSS.escape(view.shortId)}"]`
+        : view.kind === "setting" ? (side === "settings" ? `[data-part="${view.part}"]` : '[data-act="open-settings"]')
+        : view.kind === "compose" ? '[data-act="new"]' : '[data-act="open-settings"]';
+      setView({ kind: menu ? "list" : side } as View, menu ? '[data-act="open-settings"]' : from);
       return;
     }
     if (act === "tab") {
-      const t = target.dataset.tab;
-      memberMsg = channelMsg = null;
-      if (t === "admin") {
-        setView({ kind: "admin" });
-        if (config.jwt && me?.is_account_admin && !channels && channelsState.kind !== "loading") fetchChannels();
-      }
-      else if (t === "feedback") setView({ kind: "list" });
-      else if (t === "roadmap") { setView({ kind: "roadmap" }); if (roadmap === null) fetchRoadmap(); }
-      else if (t === "news") setView({ kind: "news" });
+      const to = target.dataset.tab as Side;
+      if (isTwo()) showSide(to);
+      else setView({ kind: to } as View);
       return;
     }
-    if (act === "open-settings") { memberMsg = null; setView({ kind: "settings" }); return; }
+    if (act === "open-settings") {
+      memberMsg = channelMsg = null;
+      // Only one thing to set: straight to it.
+      const parts = settingParts();
+      setView(parts.length > 1 ? { kind: "settings" } : { kind: "setting", part: parts[0]! });
+      return;
+    }
+    if (act === "open-setting") {
+      const part = target.dataset.part as SettingPart;
+      memberMsg = channelMsg = null;
+      setView({ kind: "setting", part });
+      if (part === "channels" && !channels && channelsState.kind !== "loading") void fetchChannels();
+      return;
+    }
     if (act === "notif-toggle") {
       const key = target.dataset.key;
       if ((key === "replies" || key === "status" || key === "roadmap") && me?.notifications && !me.notifications.unsubscribed_all) {
@@ -2724,11 +2719,11 @@ function init(config: Config) {
     if (act === "member-remove" || act === "channel-remove") {
       const id = target.dataset.id;
       // The row goes, and focus with it: on to the next row's Remove, else the
-      // list's heading. Never back up to the tabs.
-      const removes = Array.from(target.closest(".admin-card")?.querySelectorAll<HTMLElement>(`[data-act="remove-ask"], [data-act="${act}"]`) ?? []);
+      // first control left (focusView).
+      const removes = Array.from(target.closest(".members, .channels")?.querySelectorAll<HTMLElement>(`[data-act="remove-ask"], [data-act="${act}"]`) ?? []);
       const next = removes.slice(removes.indexOf(target) + 1).find(el => el.dataset.act === "remove-ask");
       moveFocus = next ? `[data-act="remove-ask"][data-id="${CSS.escape(next.dataset.id ?? "")}"]`
-        : act === "member-remove" ? "#crumb-members-head" : "#crumb-channels-head";
+        : true;
       askRemove = null;
       if (act === "member-remove" && id) removeMember(id);
       if (act === "channel-remove" && (id === "slack" || id === "teams")) void removeChannel(id);
@@ -2738,7 +2733,8 @@ function init(config: Config) {
     if (act === "retry") {
       if (view.kind === "thread") fetchThread(view.shortId);
       else if (view.kind === "roadmap") fetchRoadmap();
-      else if (view.kind === "admin") void (me ? fetchChannels() : fetchMe());
+      else if (target.closest(".channels")) void fetchChannels();
+      else if (menuOf(view) === "roadmap") fetchRoadmap();
       else fetchList();
       return;
     }
@@ -2749,8 +2745,7 @@ function init(config: Config) {
     }
     if (act === "new") {
       submitState = { kind: "idle" };
-      const c = readDrafts().compose; // pick up an unsent draft
-      setView({ kind: "compose", type: c?.type ?? "idea", title: c?.title ?? "", body: c?.body ?? "" });
+      setView(composeView());
       return;
     }
     if (act === "see-list") {
@@ -2827,7 +2822,7 @@ function init(config: Config) {
     const target = e.target as HTMLElement;
     const act = (target as HTMLInputElement | HTMLTextAreaElement).dataset?.act;
     if (!act) return;
-    if (view.kind === "list" && act === "search") {
+    if (act === "search") {
       searchQuery = (target as HTMLInputElement).value;
       // Pull the roadmap in lazily the first time someone searches, so its
       // initiatives can join the results (only if this workspace has one).
@@ -2940,9 +2935,10 @@ function init(config: Config) {
     if (!open) return;
     if (e.key === "Tab") trapTab(e);
     else if (e.key === "Escape" && !e.isComposing) {
-      // Two-stage: collapse first, then close. Mirrors the way most modals
+      // Two-stage: collapse (or slide a detail shut) first, then close. Mirrors the way most modals
       // dismiss a deeper layer before closing the whole thing.
       if (expanded) { expanded = false; render(); }
+      else if (isTwo()) panel.querySelector<HTMLElement>('.pane-main [data-act="back"]')?.click();
       else closeApi();
     }
   });
@@ -2960,23 +2956,15 @@ function init(config: Config) {
       opener = a instanceof HTMLElement && a !== document.body && a !== host ? a : null;
       moveFocus = true;
     }
+    // Always the menu first, unless they closed it mid-send.
+    if (!open && !shortId && submitState.kind !== "loading") { view = { kind: "list" }; side = "list"; }
     open = true;
     peekDismissed = peekShown;
-    // Two panes: opening on the list lands on the conversation with news, so
-    // the right pane starts on what brought them here.
-    if (!shortId && isWide() && SIDE_VIEWS.has(view.kind)) {
-      const nw = (items ?? []).filter(it => { const x = newsOf(it); return x.reply || x.status; });
-      if (nw.length) {
-        const at = (it: ItemSummary) => new Date(it.last_event?.at ?? it.updated_at).getTime();
-        shortId = nw.reduce((a, b) => (at(b) > at(a) ? b : a)).short_id;
-      }
-    }
     if (me === null && meState.kind !== "loading") void fetchMe();
     // Refresh on every open so new vendor replies show (unless one's in flight).
     if (listState.kind !== "loading") fetchList();
     // What's new loads once a page (its tab appears with it), not on page load.
     if (news === null && newsState.kind !== "loading") void fetchNews();
-    loadComingNext();
     if (shortId) openThread(shortId);
     else render();
   }
@@ -2986,8 +2974,7 @@ function init(config: Config) {
     // closed panel leaves the customer's focus alone.
     const a = shadow.activeElement;
     const ours = open && (a ? panel.contains(a) : document.activeElement === document.body);
-    if (open && view.kind === "list") markAllStatusesSeen();
-    if (open && view.kind === "news") markNewsSeen();
+    if (open) leaveMenu(menuOf(view), null);
     open = false;
     expanded = false;
     render();
@@ -3016,6 +3003,8 @@ function init(config: Config) {
     me = null; items = null; thread = null; roadmap = null; news = null;
     meState = listState = threadState = roadmapState = newsState = submitState = closeState = { kind: "idle" };
     view = { kind: "list" };
+    side = "list";
+    justSent = "";
     searchQuery = "";
     closeConfirm = false;
     pendingAttachments = [];
