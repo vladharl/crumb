@@ -6,6 +6,7 @@ import { parseRegistration, redirectPlace, sharedRedirectUri, sharedScopes } fro
 import { disconnect, issueCode, findClient, listGrants, redeemCode, redeemRefresh } from "@/lib/oauth";
 import { TOOL_ANNOTATIONS } from "@/lib/mcp/annotations";
 import { TOOLS, toolScope } from "@/lib/mcp/tools";
+import { POST as token } from "@/app/oauth/token/route";
 import { POST as register } from "@/app/oauth/register/route";
 import { POST as mcp } from "@/app/api/mcp/route";
 import { GET as resource } from "@/app/.well-known/oauth-protected-resource/route";
@@ -27,7 +28,6 @@ describe("who may register itself", () => {
       expect(sharedRedirectUri(u), u).toBe(false);
     }
     expect(parseRegistration({ redirect_uris: [CLAUDE, "https://evil.com/cb"] })).toMatchObject({ ok: false, error: "invalid_redirect_uri" });
-    expect(parseRegistration({ redirect_uris: [CLAUDE], token_endpoint_auth_method: "client_secret_post" })).toMatchObject({ ok: false, error: "invalid_client_metadata" });
     expect(parseRegistration(null)).toMatchObject({ ok: false });
   });
   it("cleans the name, and never grants admin", () => {
@@ -125,6 +125,35 @@ describe.skipIf(!reachable && !process.env.CI)("signing in", () => {
     expect(r.ok).toBe(true);
     // A refresh token works once.
     expect((await redeemRefresh({ clientId: client.clientId, secret: null, refreshToken: t.refresh_token })).ok).toBe(false);
+  });
+
+  it("gives a client secret to an app that asks for one", async () => {
+    for (const m of ["client_secret_post", "client_secret_basic"]) {
+      const reg = await (await post({ redirect_uris: [CLAUDE], client_name: "Claude", token_endpoint_auth_method: m })).json();
+      clientIds.push(reg.client_id);
+      expect(reg).toMatchObject({ token_endpoint_auth_method: m, client_secret: expect.stringMatching(/^crumb_cs_/), client_secret_expires_at: 0 });
+      const client = (await findClient(reg.client_id))!;
+      const redeem = async (secret: string) => {
+        const code = await issueCode(client, ada, ["read"], CLAUDE, challenge);
+        const form = new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: CLAUDE, code_verifier: verifier });
+        const headers: Record<string, string> = {};
+        if (m === "client_secret_basic") headers.authorization = `Basic ${Buffer.from(`${reg.client_id}:${secret}`).toString("base64")}`;
+        else { form.set("client_id", reg.client_id); form.set("client_secret", secret); }
+        return token(new Request("http://localhost/oauth/token", { method: "POST", headers, body: form.toString() }));
+      };
+      expect((await redeem("crumb_cs_wrong")).status).toBe(401);
+      const ok = await redeem(reg.client_secret);
+      expect(ok.status).toBe(200);
+      const { refresh_token } = await ok.json();
+      expect((await redeemRefresh({ clientId: reg.client_id, secret: reg.client_secret, refreshToken: refresh_token })).ok).toBe(true);
+    }
+    // No method, or one Crumb doesn't have: a public client, and the answer says so.
+    for (const m of [undefined, "none", "private_key_jwt"]) {
+      const reg = await (await post({ redirect_uris: [CLAUDE], token_endpoint_auth_method: m })).json();
+      clientIds.push(reg.client_id);
+      expect(reg.token_endpoint_auth_method).toBe("none");
+      expect(reg.client_secret).toBeUndefined();
+    }
   });
 
   it("refuses a code without the right verifier, and a code issued without PKCE", async () => {

@@ -29,20 +29,21 @@ export async function createClient(workspaceId: string, by: string, name: string
 }
 
 /**
- * An AI app registers itself (RFC 7591): no workspace, and a secret nobody
- * holds, so only PKCE can redeem its codes. Registrations that no one ever
+ * An AI app registers itself (RFC 7591), with no workspace. /oauth/authorize
+ * insists on PKCE for it, so its secret (sent only if it asked) is an extra. Registrations that no one ever
  * approved are dropped after a day, so the open endpoint can't fill the table.
  */
-export async function registerSharedClient(name: string, redirectUris: string[]): Promise<OAuthClient> {
+export async function registerSharedClient(name: string, redirectUris: string[]): Promise<{ client: OAuthClient; secret: string }> {
+  const secret = token("crumb_cs_");
   await db.delete(oauthClients).where(and(
     isNull(oauthClients.workspaceId),
     sql`${oauthClients.createdAt} < now() - interval '1 day'`,
     sql`NOT EXISTS (SELECT 1 FROM oauth_refresh_tokens r WHERE r.client_id = ${oauthClients.id})`,
   ));
   const [row] = await db.insert(oauthClients).values({
-    workspaceId: null, name, clientId: token("crumb_ci_").slice(0, 40), secretHash: hashKey(token("crumb_cs_")), redirectUris,
+    workspaceId: null, name, clientId: token("crumb_ci_").slice(0, 40), secretHash: hashKey(secret), redirectUris,
   }).returning();
-  return row!;
+  return { client: row!, secret };
 }
 
 /** A live client by its public client_id. */
