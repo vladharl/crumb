@@ -53,7 +53,7 @@ export function FixAuto({ repo, mode, testUrl }: { repo: string; mode: Settings[
       {mode === "ship" && (
         <p className="text-xs muted" style={{ margin: 0 }}>
           No review. Also set <span className="mono">CRUMB_SHIP</span> to <span className="mono">true</span> in{" "}
-          <a href={`https://github.com/${repo}/settings/variables/actions`} target="_blank" rel="noreferrer">the repository&apos;s variables</a>.
+          <a href={`https://github.com/${repo}/settings/variables/actions`} target="_blank" rel="noreferrer" style={{ color: "inherit" }}>the repository&apos;s variables</a>.
         </p>
       )}
       {mode !== "off" && (

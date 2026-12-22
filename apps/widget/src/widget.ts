@@ -1369,6 +1369,7 @@ function init(config: Config) {
           thread = next;
           markThreadSeen(shortId, next.messages.filter(m => m.kind === "vendor").length);
           markStatusSeen(shortId, next.item.status);
+          items = items?.map(it => (it.short_id === shortId ? { ...it, status: next.item.status } : it)) ?? null;
           if (next.item.fix_step) say(t.fixSteps[next.item.fix_step]);
           render();
         }
