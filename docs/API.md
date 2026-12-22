@@ -771,11 +771,13 @@ Scopes are `read`, `write` and `admin`, as for keys. The token acts as the perso
 
 ## MCP server
 
-Crumb runs a [Model Context Protocol](https://modelcontextprotocol.io) server so an AI assistant can read and triage your feedback with a [workspace API key](#workspace-api-keys-mcp).
+Crumb runs a [Model Context Protocol](https://modelcontextprotocol.io) server so an AI assistant can read and triage your feedback. You sign in, or use a [workspace API key](#workspace-api-keys-mcp).
 
 **URL:** `https://<your Crumb origin>/api/mcp`
 
-**Connecting a client.** **Settings → API keys** shows your exact URL and these snippets. For clients that speak HTTP:
+**Signing in.** Claude and ChatGPT need only the URL. Add it as a custom connector, sign in to Crumb and choose Allow. The app registers itself at `POST /oauth/register` (RFC 7591) and finds the sign-in through `GET /.well-known/oauth-protected-resource` (RFC 9728). It gets the `read` and `write` scopes at most, never `admin`, and acts as you. Only redirect URLs on `claude.ai`, `claude.com`, `chatgpt.com` or http on localhost can register this way. Other apps are [registered by an admin](#oauth-apps). Disconnect it on **Settings → API keys → OAuth apps**.
+
+**Connecting with a key.** **Settings → API keys** shows your exact URL and these snippets. For clients that speak HTTP:
 
 ```json
 {

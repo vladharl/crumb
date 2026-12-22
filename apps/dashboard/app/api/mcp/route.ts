@@ -3,6 +3,7 @@ import { resolveApiKey, bearerFromRequest } from "@/lib/api-keys";
 import { checkRateLimitAsync } from "@/lib/rate-limit";
 import { originFromHeaders } from "@/lib/origin";
 import { TOOLS, type ToolCtx, toolScope } from "@/lib/mcp/tools";
+import { TOOL_ANNOTATIONS } from "@/lib/mcp/annotations";
 import { hasScope } from "@/lib/api-scopes";
 import { log } from "@/lib/log";
 
@@ -15,7 +16,9 @@ export const runtime = "nodejs";
 // implement the protocol directly rather than pulling an SDK so there's no
 // zod-version / Next-version coupling to manage.
 //
-// Auth: Authorization: Bearer <crumb_sk_…> resolves to a workspace + actor
+// Auth: an API key, or an OAuth access token (the same kind of row), which
+// Claude and ChatGPT get by signing the person in (app/oauth). Either way
+// Authorization: Bearer <crumb_sk_…> resolves to a workspace + actor
 // (the key's creator) via lib/api-keys. Read tools need any valid key; write
 // tools additionally require the actor's role to be admin/pm (enforced in the
 // shared mutation cores). Rate-limited per key.
@@ -55,9 +58,11 @@ export function DELETE() {
 export async function POST(req: Request) {
   const key = await resolveApiKey(bearerFromRequest(req));
   if (!key) {
+    // Points a client with no key at the sign-in (RFC 9728).
+    const origin = originFromHeaders(req.headers) ?? new URL(req.url).origin;
     return NextResponse.json(
       { jsonrpc: "2.0", id: null, error: { code: INVALID_REQUEST, message: "unauthorized" } },
-      { status: 401, headers: { "WWW-Authenticate": "Bearer" } },
+      { status: 401, headers: { "WWW-Authenticate": `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource"` } },
     );
   }
 
@@ -104,7 +109,7 @@ export async function POST(req: Request) {
       case "tools/list":
         return result(id, {
           // Only the tools this key's scopes allow.
-          tools: TOOLS.filter(t => hasScope(key, toolScope(t.name))).map(t => ({ name: t.name, description: t.description, inputSchema: t.inputSchema })),
+          tools: TOOLS.filter(t => hasScope(key, toolScope(t.name))).map(t => ({ name: t.name, title: TOOL_ANNOTATIONS[t.name]?.title, description: t.description, inputSchema: t.inputSchema, annotations: TOOL_ANNOTATIONS[t.name] })),
         });
 
       case "tools/call": {

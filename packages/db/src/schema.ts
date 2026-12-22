@@ -1951,7 +1951,10 @@ export type ApiKey = typeof apiKeys.$inferSelect;
 // rotating refresh token.
 export const oauthClients = pgTable("oauth_clients", {
   id: uuid("id").primaryKey().defaultRandom(),
-  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  // Null: a shared client that an AI app (Claude, ChatGPT) registered for
+  // itself at /oauth/register. It has no secret and works in any workspace
+  // whose teammate approves it.
+  workspaceId: uuid("workspace_id").references(() => workspaces.id, { onDelete: "cascade" }),
   name: varchar("name", { length: 80 }).notNull(),
   clientId: varchar("client_id", { length: 64 }).notNull().unique(),
   secretHash: varchar("secret_hash", { length: 128 }).notNull(),
