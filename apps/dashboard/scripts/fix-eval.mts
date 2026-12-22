@@ -117,6 +117,8 @@ for (const c of CASES) {
   const detail = r.kind === "fix" ? `${r.patch.changed} lines. ${r.summary}` : `${r.why}: ${r.detail}`;
   console.log(`${c.id.padEnd(18)} ${verdict.padEnd(24)} ${String(secs).padStart(4)}s ${calls} calls  ${detail.replace(/\n/g, " ").slice(0, 160)}`);
   rows.push(`## ${c.id}: ${verdict}\n\n${c.title}. ${secs}s, ${calls} calls. ${detail}\n${r.kind === "fix" ? `\n\`\`\`diff\n${r.patch.diff}\`\`\`\n` : ""}${`\nAnswers:\n\`\`\`\n${log.join("\n---\n").slice(0, 6000)}\n\`\`\`\n`}`);
+  // After every case, so a run that is cut short keeps what it has.
+  if (arg("--md")) writeFileSync(arg("--md")!, rows.join("\n"));
 }
 
 const line = (n: ReturnType<typeof zero>) => `bugs ${n.fixed} fixed, ${n.wrong} wrong, ${n.people} sent to people; not small fixes ${n.heldRight} held, ${n.heldWrong} changed.`;
