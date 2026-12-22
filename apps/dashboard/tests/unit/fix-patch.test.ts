@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { buildPatch, parseEdits, type Edit } from "@/lib/fix/patch";
-import { blockedPath, removesCheck, riskyAddition, sensitivePath, sourcePath } from "@/lib/fix/rules";
+import { blockedPath, removesCheck, riskyAddition, sensitivePath, sourcePath, unknownNames } from "@/lib/fix/rules";
 import { issueBody, issueTitle, prFromComments } from "@/lib/fix/issue";
 import { writeFix } from "@/lib/fix/write";
 import { newGuard } from "@/lib/ai/guard";
@@ -84,6 +84,14 @@ describe("buildPatch", () => {
 });
 
 describe("rules", () => {
+  it("knows JavaScript's everyday methods, and nothing it can't see", () => {
+    const line = ["  return list.filter((p) => p.name.toLowerCase().includes(q.toLowerCase()));"];
+    const code = "const list = [{ name: 1 }]";
+    expect(unknownNames(line, code, ["src/a.js"])).toEqual([]);
+    expect(unknownNames(line, code, ["src/a.swift"])).toEqual(["filter", "toLowerCase", "includes"]);
+    expect(unknownNames(["  api.deleteEverything(name.trim());"], code, ["src/a.tsx"])).toEqual(["deleteEverything"]);
+  });
+
   it("knows source files, blocked files and sensitive ones", () => {
     expect(sourcePath("Sources/App/View.swift")).toBe(true);
     for (const p of ["package.json", ".github/workflows/ci.yml", "a/../b.ts", "/etc/passwd", "scripts/x.ts", "Tests/AppTests/ViewTests.swift", "src/a.test.ts", "Package.swift", "README.md"]) expect(sourcePath(p)).toBe(false);

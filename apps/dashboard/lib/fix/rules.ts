@@ -57,7 +57,14 @@ export function removesCheck(removed: string[], added: string[]): boolean {
 
 // Names the change calls that appear nowhere in the repository: the model made
 // them up, or the change needs something a small fix shouldn't add.
-export function unknownNames(added: string[], everywhere: string): string[] {
+// In JavaScript, everyday methods that only read a text, number or list always
+// exist, also where a small repository hasn't used them yet.
+const JS_BUILTINS = new Set(("toLowerCase toUpperCase toLocaleLowerCase trim trimStart trimEnd startsWith endsWith includes indexOf slice split join padStart padEnd "
+  + "length map filter some every find findIndex reduce flat concat toFixed toString localeCompare isArray keys values entries round floor ceil min max abs trunc").split(" "));
+const JS_FILE = /\.(m|c)?(j|t)sx?$/;
+
+export function unknownNames(added: string[], everywhere: string, files: string[] = []): string[] {
+  const js = files.length > 0 && files.every((f) => JS_FILE.test(f));
   const names = added.flatMap((l) => [...l.replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\/\/.*$/g, "").matchAll(/\.([A-Za-z_]\w{2,})/g)].map((m) => m[1]!));
-  return [...new Set(names)].filter((n) => !new RegExp(`\\b${n}\\b`).test(everywhere));
+  return [...new Set(names)].filter((n) => !(js && JS_BUILTINS.has(n)) && !new RegExp(`\\b${n}\\b`).test(everywhere));
 }
