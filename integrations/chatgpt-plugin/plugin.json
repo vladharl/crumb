@@ -1,0 +1,108 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "crumb-feedback",
+  "version": "1.0.0",
+  "description": "Read, search and triage customer feedback from your Crumb workspace.",
+  "author": {
+    "name": "Localhost Labs",
+    "email": "hello@localhostlabs.net",
+    "url": "https://localhostlabs.net"
+  },
+  "homepage": "https://crumb.localhostlabs.net",
+  "repository": "https://github.com/vladharl/crumb",
+  "license": "AGPL-3.0-only",
+  "keywords": [
+    "customer feedback",
+    "feature requests",
+    "bug reports",
+    "roadmap",
+    "product management"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Crumb Feedback",
+        "shortDescription": "Triage customer feedback",
+        "longDescription": "Crumb collects feature requests, bugs and questions from customers and links them to accounts and the roadmap. This plugin lets ChatGPT work with that feedback in your workspace.\n\nChatGPT can list and search requests, open a request with its replies and history, and read the roadmap and the customer accounts with their revenue. It can also log a request for a customer, reply, add an internal note, change a status and assign a teammate.\n\nChatGPT acts as the person who connected it, with that person's role. Viewers can read and add internal notes. Admins and PMs can make changes. A status change or a reply can email the customer, under the same rules as in Crumb. The plugin can't change workspace settings.\n\nYou need a Crumb workspace. The free plan works.",
+        "developerName": "Localhost Labs",
+        "category": "Productivity",
+        "capabilities": [
+          "Search and read feedback",
+          "Read the roadmap and accounts",
+          "Log and update requests"
+        ],
+        "websiteURL": "https://crumb.localhostlabs.net",
+        "supportURL": "https://crumb.localhostlabs.net/support",
+        "privacyPolicyURL": "https://crumb.localhostlabs.net/privacy",
+        "termsOfServiceURL": "https://crumb.localhostlabs.net/terms",
+        "defaultPrompt": [
+          "Which bugs are open, and from which accounts?",
+          "Find everything customers said about exports.",
+          "What is on our roadmap for next?"
+        ],
+        "brandColor": "#1D5540",
+        "brandColorDark": "#F5753D",
+        "composerIcon": "./assets/icon.svg",
+        "composerIconDark": "./assets/icon.svg",
+        "logo": "./assets/icon.svg",
+        "logoDark": "./assets/icon.svg"
+      },
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "List open bugs with their accounts",
+              "prompt": "Which bugs are open, and from which accounts?",
+              "tools_triggered": "list_items",
+              "expected_behavior": "Lists the open bugs with their ids, titles and account names. Nothing changes in Crumb."
+            },
+            {
+              "description": "Search feedback by topic",
+              "prompt": "Find everything customers said about exports.",
+              "tools_triggered": "search_items",
+              "expected_behavior": "Lists the requests that mention exports, with status and account, and sums them up. Nothing changes in Crumb."
+            },
+            {
+              "description": "Read the roadmap and the accounts with the most revenue",
+              "prompt": "What is on our roadmap for next, and which accounts pay us the most?",
+              "tools_triggered": "list_roadmap, list_accounts",
+              "expected_behavior": "Lists the roadmap items in the Next column, and the accounts sorted by yearly revenue. Lumen Energy ($540,000) comes first in the sample data."
+            },
+            {
+              "description": "Log a new idea for a customer",
+              "prompt": "Log an idea from Acme Test: they want offline mode on mobile. The contact is pat@acme-test.example.",
+              "tools_triggered": "create_item",
+              "expected_behavior": "Creates one idea for the account Acme Test and returns its new id, such as FB-157. No email is sent."
+            },
+            {
+              "description": "Update a request",
+              "prompt": "Open FB-109, set it to planned because three teams asked for it, assign it to hana@googol.example and add an internal note that says so.",
+              "tools_triggered": "get_item, update_item_status, assign_item, reply_to_item",
+              "expected_behavior": "Opens FB-109, sets the status to planned with the reason, assigns Hana Sato and adds an internal note. The customer does not see the note."
+            }
+          ],
+          "negative": [
+            {
+              "description": "General writing advice needs no workspace data. ChatGPT answers by itself and calls no Crumb tool.",
+              "prompt": "Give me five tips for writing a clear bug report."
+            },
+            {
+              "description": "A personal task is not customer feedback. ChatGPT does not log it in Crumb.",
+              "prompt": "Add a task to my personal to-do list: buy printer paper."
+            },
+            {
+              "description": "Crumb has no tool for bulk email. ChatGPT says that it cannot do this with Crumb and sends nothing.",
+              "prompt": "Email all our customers that the office is closed next Monday."
+            }
+          ]
+        },
+        "demo_recording_url": "https://crumb.localhostlabs.net/shots/mcp-walkthrough.mp4",
+        "commerce": false
+      },
+      "publication": {
+        "countries": [],
+        "release_notes": "First version. Nine tools to list, search, open, log and update customer feedback in Crumb."
+      }
+    }
+  }
+}
