@@ -447,7 +447,7 @@ All endpoints CORS-enabled (`Access-Control-Allow-Origin: *`) until auth narrows
 
 The full reference (customer API, MCP server, outgoing webhooks and operator endpoints, with request and response shapes) is in [docs/API.md](docs/API.md).
 
-**MCP server.** AI assistants (Claude Desktop, Cursor, any MCP client) can read and triage your feedback over the Model Context Protocol at `{dashboard origin}/api/mcp`. In Claude or ChatGPT, add that address and sign in. For other clients, create a key under **Settings → API keys** and send it as `Authorization: Bearer <key>`; the key acts as the teammate who created it. Tools and limits: [docs/API.md](docs/API.md#mcp-server).
+**MCP server.** AI assistants (Claude Desktop, Cursor, any MCP client) can read and triage your feedback over the Model Context Protocol at `{dashboard origin}/api/mcp`. On Crumb Cloud, Claude users can connect [Crumb Feedback](https://claude.ai/directory/connectors/crumb-feedback) from Claude's directory. For ChatGPT or a self-hosted Crumb, add that address and sign in. For other clients, create a key under **Settings → API keys** and send it as `Authorization: Bearer <key>`; the key acts as the teammate who created it. Tools and limits: [docs/API.md](docs/API.md#mcp-server).
 
 ### Try the create endpoint directly
 
