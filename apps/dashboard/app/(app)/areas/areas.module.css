@@ -149,7 +149,7 @@ summary .outName::before { text-align: center; transform-origin: 50% 50%; }
 .optCount { font-size: var(--fs-xs); color: var(--mute); font-variant-numeric: tabular-nums; }
 .tickBox { display: inline-flex; width: 12px; justify-content: center; }
 .customRange { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 8px 4px 4px; }
-.customRange :global(.input) { flex: 1 1 120px; min-width: 0; padding: 6px 8px; font-size: var(--fs-sm); }
+.customRange > :global(.dd) { flex: 1 1 120px; min-width: 0; }
 
 
 /* ── Phone and narrow tablet ─────────────────────────────── */

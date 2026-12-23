@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { Dropdown, Ic, STATUS_LABELS, StatusDot, OPEN_STATUSES, type Status } from "@crumb/ui";
+import { Dropdown, Ic, STATUS_LABELS, StatusDot, OPEN_STATUSES, type Status, DatePicker } from "@crumb/ui";
 import { RANGES, rangeText, resolveRange } from "@/lib/areas-range";
 import { MAP_STATUSES, isDefaultStatuses, mapHref, type MapState, type MapView, type SizeBy } from "@/lib/areas-url";
 import { switchView } from "./MapMotion";
@@ -201,9 +201,9 @@ export function MapControls({ state, statusCounts, areaCount, fields = [], arrHi
                   {custom && (
                     <form className={s.customRange}
                       onSubmit={(e) => { e.preventDefault(); if (from || to) go({ t: "custom", from: from || undefined, to: to || undefined }); }}>
-                      <input type="date" className="input" aria-label="From" value={from} onChange={(e) => setFrom(e.target.value)} />
+                      <DatePicker size="sm" clearable ariaLabel="From" placeholder="Any day" value={from} onChange={setFrom} />
                       <span className="text-xs muted">to</span>
-                      <input type="date" className="input" aria-label="To" value={to} onChange={(e) => setTo(e.target.value)} />
+                      <DatePicker size="sm" clearable ariaLabel="To" placeholder="Today" value={to} onChange={setTo} />
                       <button type="submit" className="btn sm" disabled={!from && !to}>Apply</button>
                     </form>
                   )}

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { Dropdown, Ic } from "@crumb/ui";
+import { Dropdown, Ic, DatePicker } from "@crumb/ui";
 import { SortFilter, type SortFilterGroup } from "../inbox/SortFilter";
 import { useToast } from "@/components/toast";
 import { NOT_SET } from "@/lib/account-filters";
@@ -166,8 +166,8 @@ export function Toolbar({ query, options, views, canManage, isAdmin, arrHidden =
       </div>
       {custom && (
         <form className={s.customRange} onSubmit={e => { e.preventDefault(); go({ range: resolveRange({ from, to }) }); }}>
-          <label>From <input type="date" className="input" value={from} onChange={e => setFrom(e.target.value)} /></label>
-          <label>To <input type="date" className="input" value={to} onChange={e => setTo(e.target.value)} /></label>
+          <div>From <DatePicker size="sm" clearable ariaLabel="From" placeholder="Any day" value={from} onChange={setFrom} /></div>
+          <div>To <DatePicker size="sm" clearable ariaLabel="To" placeholder="Today" value={to} onChange={setTo} /></div>
           <button type="submit" className="btn sm primary" disabled={!from && !to}>Apply</button>
         </form>
       )}

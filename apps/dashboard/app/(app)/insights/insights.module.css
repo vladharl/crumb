@@ -11,8 +11,8 @@
 .toolRight { display: flex; align-items: center; gap: 8px; margin-left: auto; flex: 0 0 auto; }
 .sections { align-self: flex-start; max-width: 100%; overflow-x: auto; }
 .customRange { display: flex; align-items: flex-end; gap: 8px; flex-wrap: wrap; font-size: var(--fs-sm); color: var(--mute); }
-.customRange label { display: flex; flex-direction: column; gap: 4px; }
-.customRange input { width: auto; }
+.customRange > div { display: flex; flex-direction: column; gap: 4px; }
+.customRange > div :global(.dd-trigger) { width: 140px; }
 
 .more { position: relative; }
 .menu {

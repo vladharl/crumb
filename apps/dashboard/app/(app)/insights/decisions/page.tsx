@@ -30,7 +30,7 @@ export default async function DecisionLog({ searchParams }: { searchParams?: Rec
         <DecisionFilters status={status} owner={owner} owners={owners.map(o => ({ value: o.id, label: o.name }))} />
         <span className="text-sm muted">{rows.length}{rows.length === LIMIT ? "+" : ""} decisions</span>
         <a className={s.linkBtn} href={`/insights/decisions/export${qs ? `?${qs}` : ""}`}>Export CSV</a>
-        {!on && <Link href="/settings/fields#reasons" className="text-xs muted" style={{ marginLeft: "auto" }}>Ask for a reason →</Link>}
+        {!on && <Link href="/settings/fields#reasons" className="btn sm" style={{ marginLeft: "auto", textDecoration: "none" }}>Ask for a reason</Link>}
       </div>
       <Card>
         {rows.length === 0 ? <div className="card-body"><p className="text-sm muted" style={{ margin: 0 }}>No decisions yet.</p></div> : (

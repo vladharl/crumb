@@ -68,7 +68,7 @@ export default async function Impact({ searchParams }: { searchParams?: Record<s
               <tbody>
                 {report.rows.map(r => (
                   <tr key={r.id}>
-                    <td><Link href={`/signals/topics/${r.id}`}>{r.name}</Link></td>
+                    <td><Link className="link-quiet" href={`/signals/topics/${r.id}`}>{r.name}</Link></td>
                     <td className={s.num}>{r.n.toLocaleString("en-US")}</td>
                     <td className={s.num}>{pct(r.rate)} <span className="text-xs muted">({r.x})</span></td>
                     <td className={s.num}>{pct(r.baseRate)} <span className="text-xs muted">({r.baseX} of {r.baseN})</span></td>

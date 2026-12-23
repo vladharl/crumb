@@ -111,7 +111,7 @@ export default async function TopicPage({ params, searchParams }: { params: { id
         <SplitList title="Source" rows={detail.kinds} label={sourceLabel} />
       </div>
       <Card>
-        <CardHead title="Signals" after={<Link className="text-sm" href={`/signals${signalQuery(scope)}`}>See all</Link>} />
+        <CardHead title="Signals" after={<Link className="text-sm link-quiet" href={`/signals${signalQuery(scope)}`}>See all</Link>} />
         {examples.length === 0 ? <div className={s.note} style={{ borderTop: 0 }}>Nothing in this view.</div>
           : <SignalList rows={examples} topics={canEdit ? options.topics : undefined} />}
       </Card>

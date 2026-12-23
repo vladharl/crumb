@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BrandMark, BrandName, Ic } from "@crumb/ui";
+import { BrandMark, BrandName, Dropdown, Ic } from "@crumb/ui";
 import { ConfirmProvider } from "@/components/confirm";
 import { inert } from "@/components/Dialog";
 import { ToastProvider } from "@/components/toast";
@@ -170,6 +170,9 @@ const BAR_IDS = new Set(["home", "inbox", "roadmap", "customers"]);
 
 export function AppShell({ user, showAsk = false, showAi = false, portalHref = null, tourDone = true, supportEnabled = false, demo = false, needs = [], needsReply = 0, off = [], sideMini = false, children }: { user: ShellUser; showAsk?: boolean; showAi?: boolean; portalHref?: string | null; tourDone?: boolean; supportEnabled?: boolean; demo?: boolean; needs?: NeedsItem[]; needsReply?: number; off?: OffNotice[]; sideMini?: boolean; children: ReactNode }) {
   const pathname = usePathname();
+  // On Home already, the logo has nowhere to go: it bounces instead.
+  const [bounces, setBounces] = useState(0);
+  const bounce = () => { if (pathname === "/home") setBounces(n => n + 1); };
   const [open, setOpen] = useState(false);
   // Wide screens: the sidebar folds to its icons. Settings always opens wide,
   // since its sections have no icons.
@@ -236,8 +239,8 @@ export function AppShell({ user, showAsk = false, showAi = false, portalHref = n
       {/* Wide screens: one sidebar. Settings opens into its sections. */}
       <aside className="side" aria-label="App">
         <div className="side-head">
-          <Link href="/home" className="side-brand">
-            <BrandMark width={24} height={24} />
+          <Link href="/home" className="side-brand" onClick={bounce}>
+            <BounceMark key={bounces} on={bounces > 0} />
             <span className="side-brand-text">
               <span className="topbar-name"><BrandName height={14} /></span>
               <span className="side-ws">{user.workspaceName}</span>
@@ -289,8 +292,8 @@ export function AppShell({ user, showAsk = false, showAi = false, portalHref = n
 
       {/* Narrow screens: a slim top bar, and a tab bar at the bottom. */}
       <header className="topbar">
-        <Link href="/home" className="topbar-brand">
-          <BrandMark width={24} height={24} />
+        <Link href="/home" className="topbar-brand" onClick={bounce}>
+          <BounceMark key={bounces} on={bounces > 0} />
           <span className="topbar-name"><BrandName height={14} /></span>
           <span className="topbar-ws">{user.workspaceName}</span>
         </Link>
@@ -455,6 +458,11 @@ function SkipLink() {
   );
 }
 
+/** The logo mark; a new key plays the bubble-and-crumb bounce again. */
+function BounceMark({ on }: { on: boolean }) {
+  return <span className={`brand-mark ${on ? "land" : ""}`}><BrandMark width={24} height={24} /></span>;
+}
+
 // Avatar dropdown: identity + Getting started (relaunch tour) + Help + Theme +
 // Sign out. Settings lives in the sidebar and the More sheet, not here too. A disclosure, not an ARIA menu: the trigger says whether it's
 // open, and the buttons and links inside are plain Tab stops.
@@ -470,7 +478,8 @@ function UserMenu({ user, theme, up = false }: { user: ShellUser; theme: ReturnT
     const onDown = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
     // Escape from inside goes back to the trigger, not to <body>.
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
+      // The Theme menu inside takes its own Escape first.
+      if (e.key !== "Escape" || e.defaultPrevented) return;
       if (ref.current?.contains(document.activeElement)) triggerRef.current?.focus();
       setOpen(false);
     };
@@ -507,19 +516,15 @@ function UserMenu({ user, theme, up = false }: { user: ShellUser; theme: ReturnT
           <button type="button" className="usermenu-item" onClick={() => { setOpen(false); triggerRef.current?.focus(); openHelp(); }}>
             Help &amp; support
           </button>
-          {/* Theme: one dropdown (native, so the phone gets its own picker). */}
-          <label className="usermenu-item usermenu-row">
+          {/* Not a <label>: the menu's rows would pass their clicks back to its button. */}
+          <div className="usermenu-item usermenu-row">
             <span>Theme</span>
-            <select
-              className="usermenu-select"
-              value={theme.pref}
-              onChange={e => theme.setPref(e.target.value as ThemePref)}
-            >
-              {(Object.keys(THEME_LABELS) as ThemePref[]).map(k => (
-                <option key={k} value={k}>{THEME_LABELS[k]}</option>
-              ))}
-            </select>
-          </label>
+            <Dropdown
+              size="sm" ariaLabel="Theme" buttonStyle={{ width: "auto" }}
+              value={theme.pref} onChange={v => theme.setPref(v as ThemePref)}
+              options={(Object.keys(THEME_LABELS) as ThemePref[]).map(k => ({ value: k, label: THEME_LABELS[k] }))}
+            />
+          </div>
           <a href="/logout" className="usermenu-item">Sign out</a>
           <div className="text-xs muted" style={{ display: "flex", gap: 10, padding: "8px 12px", borderTop: "var(--border)" }}>
             <a href="https://crumb.localhostlabs.net/terms" target="_blank" rel="noopener noreferrer" style={{ color: "inherit" }}>Terms</a>

@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Btn, Ic } from "@crumb/ui";
+import { Btn, DatePicker, Dropdown, Ic, SuggestInput } from "@crumb/ui";
 import type { Announce } from "@/lib/changelog";
 import { AnnouncePrompt } from "@/app/(app)/changelog/Announce";
 import { setInitiativePublic, updateInitiative } from "../actions";
@@ -274,30 +274,21 @@ export function EditPanel({
         <span id="ed-notes-help" className="text-2xs muted">Team only. Never shown to customers.</span>
       </div>
       <div className="col gap-1">
-        <label className="eyebrow" htmlFor="ed-status">Status</label>
-        <select id="ed-status" value={status} onChange={e => pickStatus(e.target.value)} className="input">
-          {STATUSES.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
-        </select>
+        <span className="eyebrow">Status</span>
+        <Dropdown ariaLabel="Status" value={status} onChange={pickStatus} options={STATUSES} />
       </div>
       {announce && <AnnouncePrompt announce={announce} onClose={() => setAnnounce(null)} />}
       <div className="col gap-1">
-        <label className="eyebrow" htmlFor="ed-column">Column</label>
-        <select
-          id="ed-column"
+        <span className="eyebrow">Column</span>
+        <Dropdown
+          ariaLabel="Column"
           value={shipped ? "shipped" : column.shown ?? ""}
-          onChange={e => (e.target.value === "shipped" ? pickStatus("shipped") : pickColumn(e.target.value))}
+          onChange={v => (v === "shipped" ? pickStatus("shipped") : pickColumn(v))}
           disabled={shipped}
-          aria-describedby={shipped ? "ed-column-help" : undefined}
-          className="input"
-        >
-          <option value="">Unscheduled</option>
-          <option value="now">Now</option>
-          <option value="next">Next</option>
-          <option value="later">Later</option>
-          <option value="shipped">Shipped</option>
-        </select>
+          options={[...Object.entries(COLUMN_NAME).map(([value, label]) => ({ value, label })), { value: "shipped", label: "Shipped" }]}
+        />
         {shipped ? (
-          <span id="ed-column-help" className="text-2xs muted">
+          <span className="text-2xs muted">
             It stays in Shipped while its status is Shipped. Change the status to move it back to {COLUMN_NAME[column.shown ?? ""]}.
           </span>
         ) : null}
@@ -313,30 +304,31 @@ export function EditPanel({
       </div>
       <div className="row gap-3" style={{ flexWrap: "wrap" }}>
         <div className="col gap-1" style={{ flex: "1 1 140px" }}>
-          <span className="row center"><label className="eyebrow" htmlFor="ed-day">Target date</label> <Info label="Who sees the target date">Your team sees the day. Customers see only the quarter.</Info></span>
-          <input
-            id="ed-day" type="date" className="input" value={day}
-            onChange={e => setDay(e.target.value)}
-            onBlur={() => {
-              if (day === (initiative.targetDate ?? "")) return;
-              if (day) setQuarter(quarterOf(new Date(`${day}T12:00:00Z`)));
-              persist({ targetDate: day || null });
+          <span className="row center"><span className="eyebrow">Target date</span> <Info label="Who sees the target date">Your team sees the day. Customers see only the quarter.</Info></span>
+          <DatePicker
+            ariaLabel="Target date" placeholder="No date" clearable value={day}
+            onChange={d => {
+              setDay(d);
+              if (d) setQuarter(quarterOf(new Date(`${d}T12:00:00Z`)));
+              persist({ targetDate: d || null });
             }}
           />
         </div>
         <div className="col gap-1" style={{ flex: "1 1 140px" }}>
-          <label className="eyebrow" htmlFor="ed-quarter">Quarter</label>
-          <select id="ed-quarter" value={quarter} disabled={!!day} onChange={e => { setQuarter(e.target.value); persist({ targetQuarter: e.target.value || null }); }} className="input">
-            <option value="">Not dated</option>
-            {quarterOptions(new Date(), initiative.targetQuarter).map(q => <option key={q} value={q}>{quarterLabel(q)}</option>)}
-          </select>
+          <span className="eyebrow">Quarter</span>
+          <Dropdown
+            ariaLabel="Quarter" value={quarter} disabled={!!day}
+            onChange={v => { setQuarter(v); persist({ targetQuarter: v || null }); }}
+            options={[{ value: "", label: "Not dated" }, ...quarterOptions(new Date(), initiative.targetQuarter).map(q => ({ value: q, label: quarterLabel(q) }))]}
+          />
         </div>
         <div className="col gap-1" style={{ flex: "1 1 140px" }}>
-          <label className="eyebrow" htmlFor="ed-confidence">Confidence</label>
-          <select id="ed-confidence" value={confidence} onChange={e => { setConfidence(e.target.value); persist({ confidence: e.target.value || null }); }} className="input">
-            <option value="">Not set</option>
-            {CONFIDENCE.map(c => <option key={c} value={c}>{CONFIDENCE_LABEL[c].replace(" confidence", "")}</option>)}
-          </select>
+          <span className="eyebrow">Confidence</span>
+          <Dropdown
+            ariaLabel="Confidence" value={confidence}
+            onChange={v => { setConfidence(v); persist({ confidence: v || null }); }}
+            options={[{ value: "", label: "Not set" }, ...CONFIDENCE.map(c => ({ value: c, label: CONFIDENCE_LABEL[c].replace(" confidence", "") }))]}
+          />
         </div>
       </div>
       <div className="col gap-1">
@@ -353,11 +345,11 @@ export function EditPanel({
         </span>
       </div>
       <div className="col gap-1">
-        <label className="eyebrow" htmlFor="ed-owner">Owner</label>
-        <select id="ed-owner" value={ownerId} onChange={e => pickOwner(e.target.value)} className="input">
-          <option value="">Unassigned</option>
-          {members.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
-        </select>
+        <span className="eyebrow">Owner</span>
+        <Dropdown
+          ariaLabel="Owner" value={ownerId} onChange={pickOwner} searchable={members.length > 8}
+          options={[{ value: "", label: "Unassigned" }, ...members.map(m => ({ value: m.id, label: m.name }))]}
+        />
       </div>
       <div className="col gap-1">
         <span className="eyebrow">Color</span>
@@ -408,9 +400,10 @@ export function EditPanel({
             ))}
           </div>
         )}
-        <input
+        <SuggestInput
           id="ed-tracked"
-          list="ed-tracked-options"
+          suggestions={eventOptions.filter(o => !tracked.includes(o.name)).map(o => ({ value: o.name, note: `${o.count.toLocaleString()}×` }))}
+          onPick={v => { addEvents(v); setEventDraft(""); }}
           value={eventDraft}
           onChange={e => {
             const v = e.target.value;
@@ -435,11 +428,6 @@ export function EditPanel({
           disabled={tracked.length >= EVENT_LIST_MAX}
           className="input"
         />
-        <datalist id="ed-tracked-options">
-          {eventOptions.filter(o => !tracked.includes(o.name)).map(o => (
-            <option key={o.name} value={o.name} label={`${o.count.toLocaleString()}×`} />
-          ))}
-        </datalist>
         <span className="text-2xs muted">
           {eventOptions.length
             ? "Pick from crumb.track() events seen in the last 90 days, or type a new name. When this ships, the page shows adoption before vs after."

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Dropdown } from "@crumb/ui";
+import { DatePicker, Dropdown } from "@crumb/ui";
 import { dayOf, promiseLabel, type PromiseOn } from "@/lib/promise";
 
 const DAY = 86_400_000;
@@ -27,12 +27,12 @@ export function PromisePicker({ value, onChange, disabled, words = "", wide = fa
     ? [{ value, label: say(`${words ? "on " : ""}${promiseLabel(value)}`) }] : [];
   if (picking) {
     return (
-      <input
-        type="date" className="input" style={{ width: "auto", padding: "4px 8px" }} aria-label="Remind me on" autoFocus
-        min={dayOf(now)} disabled={disabled}
-        onChange={(e) => { if (e.target.value && e.target.value >= dayOf(now)) onChange(e.target.value); }}
-        onBlur={() => setPicking(false)}
-        onKeyDown={(e) => { if (e.key === "Enter" || e.key === "Escape") { e.preventDefault(); setPicking(false); } }}
+      <DatePicker
+        size="sm" ariaLabel="Remind me on" autoOpen min={dayOf(now)} disabled={disabled}
+        className={wide ? undefined : "dd-inline"} buttonStyle={wide ? undefined : { width: "auto" }}
+        value={value && value !== "ship" ? value : ""}
+        onChange={onChange}
+        onClose={() => setPicking(false)}
       />
     );
   }
