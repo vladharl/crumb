@@ -10,7 +10,9 @@ import { errorMessage } from "@/lib/action-error";
 import { deleteItems } from "@/app/(app)/items/delete-actions";
 
 type Mode = "delete" | "spam";
-type Target = { shortId: string; title: string };
+// mergedCount: requests merged into it, not counting any that are in the
+// selection themselves.
+type Target = { shortId: string; title: string; mergedCount: number };
 
 export type DeleteItemsOptions = {
   onHidden?: (shortIds: string[]) => void;
@@ -24,18 +26,23 @@ const DELETE_MAX = 50;
 function confirmCopy(list: Target[], mode: Mode) {
   const n = list.length;
   const one = n === 1;
+  const merged = list.reduce((sum, i) => sum + i.mergedCount, 0);
+  const mergedNoun = merged === 1 ? "1 request" : `${merged} requests`;
   const named = one ? `“${list[0]!.title}”` : `These ${n} requests`;
   if (mode === "spam") {
     return {
       title: one ? "Mark this as spam?" : `Mark ${n} requests as spam?`,
-      body: `${named} will be deleted for good, and ${one ? "its submitter is" : "their submitters are"} blocked: new feedback and email replies from them are turned away. Nobody is emailed. You can undo right after.`,
+      body: `${named} will be deleted for good, and ${one ? "its submitter is" : "their submitters are"} blocked: new feedback and email replies from them are turned away. ${merged > 0 ? `The ${mergedNoun} merged into ${one ? "it" : "them"} ${merged === 1 ? "goes" : "go"} back to the inbox. ` : ""}Nobody is emailed. You can undo right after.`,
       confirmLabel: "Mark as spam",
+      // Other people sent those, so spam never takes them along.
+      optionLabel: null,
     };
   }
   return {
     title: one ? "Delete this request?" : `Delete ${n} requests?`,
     body: `${named} and ${one ? "its conversation" : "their conversations"} will be deleted for good. ${one ? "It stops" : "They stop"} counting toward ARR and Insights, and nobody is emailed. You can undo right after.`,
     confirmLabel: one ? "Delete" : `Delete ${n}`,
+    optionLabel: merged > 0 ? `Also delete the ${mergedNoun} merged into ${one ? "it" : "them"}` : null,
   };
 }
 
@@ -67,9 +74,9 @@ export function DeleteItemsProvider({ children }: { children: ReactNode }) {
     return () => { for (const flush of [...flushes]) flush(); };
   }, []);
 
-  async function commit(shortIds: string[], mode: Mode) {
+  async function commit(shortIds: string[], mode: Mode, withMerged: boolean) {
     const n = shortIds.length;
-    const res = await runAction(toast, () => deleteItems(shortIds, mode));
+    const res = await runAction(toast, () => deleteItems(shortIds, mode, withMerged));
     if (!res) show(shortIds.map(threadHref));
     // The action's answer carries the page it was sent from. Moving to another
     // page meanwhile drops that answer, so ask for the page on screen.
@@ -86,7 +93,13 @@ export function DeleteItemsProvider({ children }: { children: ReactNode }) {
       toast.show({ message: errorMessage("too_many_items"), tone: "error" });
       return;
     }
-    if (!(await confirm({ ...confirmCopy(list, mode), destructive: true }))) return;
+    // On unless it's turned off: left behind, a merged request shows up in the
+    // inbox as its original goes, which reads as a delete that didn't work.
+    const { optionLabel, ...copy } = confirmCopy(list, mode);
+    let withMerged = optionLabel !== null;
+    const option = optionLabel === null ? undefined
+      : { label: optionLabel, defaultChecked: true, onChange: (on: boolean) => { withMerged = on; } };
+    if (!(await confirm({ ...copy, option, destructive: true }))) return;
 
     const shortIds = list.map(i => i.shortId);
     const hrefs = shortIds.map(threadHref);
@@ -101,7 +114,7 @@ export function DeleteItemsProvider({ children }: { children: ReactNode }) {
       // Committing, on time or early (page hidden or left): Undo is over.
       waiting.current.delete(pending.flush);
       toast.dismiss(toastId);
-      void commit(shortIds, mode);
+      void commit(shortIds, mode, withMerged);
     }, STATUS_EMAIL_DELAY_MS);
     waiting.current.add(pending.flush);
     toastId = toast.show({
@@ -136,7 +149,7 @@ export function DeleteItemsProvider({ children }: { children: ReactNode }) {
  */
 export function useDeleteItems(
   opts: DeleteItemsOptions = {},
-): (items: Array<{ shortId: string; title: string }>, mode: "delete" | "spam") => void {
+): (items: Target[], mode: Mode) => void {
   const remove = useContext(RemoveCtx);
   return (list, mode) => remove(list, mode, opts);
 }

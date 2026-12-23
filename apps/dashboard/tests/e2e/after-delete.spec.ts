@@ -115,3 +115,27 @@ test("two deletes in a row each go back to the same list", async ({ page }) => {
     await expect(page.locator(`a[href="/thread/${shortId}"]`)).toHaveCount(0);
   }
 });
+
+test("deleting a request takes what was merged into it along, unless that's turned off", async ({ page }) => {
+  for (const keep of [false, true]) {
+    const title = `Original ${uniqueTag()}`;
+    const mergedTitle = `Merged ${uniqueTag()}`;
+    const original = addItem(title);
+    const merged = addItem(mergedTitle);
+    psql(`UPDATE items SET status = 'duplicate', merged_at = now(), merged_into_id = (SELECT id FROM items WHERE short_id = '${original.shortId}' AND workspace_id = ${WS}) WHERE short_id = '${merged.shortId}' AND workspace_id = ${WS}`);
+
+    await page.goto("/inbox?sort=newest");
+    await page.locator(`a[href="/thread/${original.shortId}"]`).first().click();
+    await page.waitForURL(`**/thread/${original.shortId}`);
+    await page.getByRole("button", { name: "Delete", exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    const option = dialog.getByLabel("Also delete the 1 request merged into it");
+    await expect(option).toBeChecked();
+    if (keep) await option.uncheck();
+    await dialog.getByRole("button", { name: "Delete", exact: true }).click();
+    await page.waitForURL("**/inbox?sort=newest", { timeout: 4_000 });
+    await expect.poll(() => itemExists(title), { timeout: 15_000 }).toBe(false);
+    expect(itemExists(mergedTitle)).toBe(keep);
+    await expect(page.locator(`a[href="/thread/${merged.shortId}"]`)).toHaveCount(keep ? 1 : 0);
+  }
+});

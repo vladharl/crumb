@@ -394,7 +394,7 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
   // still works and the item is already off the list.
   const leave = useLeave();
   const removeItems = useDeleteItems({ onHidden: () => leave("/inbox") });
-  const remove = (mode: "delete" | "spam") => removeItems([{ shortId: item.shortId, title: item.title }], mode);
+  const remove = (mode: "delete" | "spam") => removeItems([{ shortId: item.shortId, title: item.title, mergedCount: merge.mergedCount }], mode);
 
   // Details-card property edits (assignee / type) — single-item, in place.
   function onAssign(value: string) {
