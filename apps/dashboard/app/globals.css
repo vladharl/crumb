@@ -1838,20 +1838,23 @@ details > summary::-webkit-details-marker { display: none; }
 .inbox-toolbar-main {
   display: flex;
   align-items: center;
-  gap: 10px 14px;
+  gap: 8px 10px;
   flex-wrap: wrap;
 }
 .inbox-turn { flex: 0 0 auto; }
 .inbox-turn .dd-trigger { width: auto; min-width: 150px; font-weight: 500; }
 .inbox-search {
-  flex: 1 1 200px;
-  min-width: 160px;
+  flex: 1 1 140px;
+  min-width: 140px;
   display: flex;
   align-items: center;
   gap: 8px;
   border: var(--border);
   border-radius: var(--r-sm);
-  padding: 6px 10px;
+  /* As tall as the menus beside it. */
+  align-self: stretch;
+  min-height: 28px;
+  padding: 0 10px;
 }
 /* The whole field lights as one input on focus: the box wears the focus ring
    and the inner input hands its own over (see :focus-visible up top). */
@@ -2331,12 +2334,11 @@ details > summary::-webkit-details-marker { display: none; }
 }
 
 /* ── 6 · Inbox toolbar — phone reflow ───────────────────────
-   The view picker and search share one line; search takes the rest. */
+   Search takes what is left of the line it lands on. */
 @media (max-width: 640px) {
-  .inbox-toolbar-main { gap: 8px; flex-wrap: nowrap; }
-  .inbox-search { flex: 1 1 0 !important; min-width: 0 !important; }
-  /* The view and the owner share the first line, search and sort the second. */
-  .inbox-toolbar-main:has(.inbox-owner) { flex-wrap: wrap; }
+  .inbox-toolbar-main { gap: 8px; }
+  .inbox-search { flex: 1 1 120px; min-width: 0; min-height: 40px; }
+  /* The view and the owner share the first line, sort and search the second. */
   .inbox-toolbar-main:has(.inbox-owner) .inbox-turn, .inbox-owner { flex: 1 1 calc(50% - 4px); max-width: calc(50% - 4px); }
   .inbox-toolbar-main:has(.inbox-owner) .inbox-turn .dd-trigger, .inbox-owner .dd-trigger { width: 100%; min-width: 0; }
   .inbox-turn .dd-trigger { min-width: 0; }

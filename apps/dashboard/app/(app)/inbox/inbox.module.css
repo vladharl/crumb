@@ -3,20 +3,14 @@
    A row the keyboard moves to scrolls clear of the sticky 52px top bar. */
 .row { scroll-margin-top: 64px; scroll-margin-bottom: 12px; }
 
-/* The filters and saved views line under the tabs. */
-.filters {
-  display: flex;
-  align-items: center;
-  gap: 8px 10px;
-  flex-wrap: wrap;
-}
+/* Saved views, at the end of the toolbar's line. */
 .filtersEnd {
-  margin-left: auto;
   display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
 }
+.filtersEnd:empty { display: none; }
 .viewName {
   width: 180px;
   padding: 5px 8px;

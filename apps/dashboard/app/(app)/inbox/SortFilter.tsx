@@ -35,6 +35,8 @@ export type SortFilterProps = {
   /** Rows the current choices show, for the phone sheet's "Show N" button. */
   resultCount: number;
   onReset: () => void;
+  /** The button is one item of the wrapping row around it; the chips take a line of their own below. */
+  inline?: boolean;
 };
 
 /** A group's chosen option, or null when it is on its "any" value. */
@@ -53,7 +55,7 @@ export function activeOption(g: SortFilterGroup): SortFilterOption | null {
  * wide screen it is a popover under the button. On a phone it is a sheet
  * from the bottom edge, with a "Show N" button that closes it.
  */
-export function SortFilter({ sort, groups, toggles = [], resultCount, onReset }: SortFilterProps) {
+export function SortFilter({ sort, groups, toggles = [], resultCount, onReset, inline = false }: SortFilterProps) {
   const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -289,22 +291,25 @@ export function SortFilter({ sort, groups, toggles = [], resultCount, onReset }:
   );
 
   return (
-    <div className={css.root} onKeyDown={onKey}>
-      <button
-        ref={btnRef}
-        type="button"
-        className={`dd-trigger sm ${css.trigger} ${open ? css.triggerOpen : ""}`}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        aria-controls={open ? panelId : undefined}
-        aria-label={`Sort and filter. Sorted by ${sortLabel}${count ? `, ${count} ${count === 1 ? "filter" : "filters"} on` : ""}`}
-        onClick={() => (open ? close() : setOpen(true))}
-      >
-        <Ic.filter className={css.triggerIcon} aria-hidden />
-        <span className={css.triggerText}>Sort & filter</span>
-        {count > 0 && <span className={css.badge} aria-hidden>{count}</span>}
-        <Ic.chevD className="dd-chev" aria-hidden />
-      </button>
+    <div className={inline ? css.inline : css.root} onKeyDown={onKey}>
+      <div className={css.anchor}>
+        <button
+          ref={btnRef}
+          type="button"
+          className={`dd-trigger sm ${css.trigger} ${open ? css.triggerOpen : ""}`}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          aria-controls={open ? panelId : undefined}
+          aria-label={`Sort and filter. Sorted by ${sortLabel}${count ? `, ${count} ${count === 1 ? "filter" : "filters"} on` : ""}`}
+          onClick={() => (open ? close() : setOpen(true))}
+        >
+          <Ic.filter className={css.triggerIcon} aria-hidden />
+          <span className={css.triggerText}>Sort & filter</span>
+          {count > 0 && <span className={css.badge} aria-hidden>{count}</span>}
+          <Ic.chevD className="dd-chev" aria-hidden />
+        </button>
+        {open && (sheet ? createPortal(panel, document.body) : panel)}
+      </div>
 
       {/* The chips: one per active filter, each removes its own. */}
       {count > 0 && (
@@ -337,8 +342,6 @@ export function SortFilter({ sort, groups, toggles = [], resultCount, onReset }:
           ))}
         </div>
       )}
-
-      {open && (sheet ? createPortal(panel, document.body) : panel)}
     </div>
   );
 }

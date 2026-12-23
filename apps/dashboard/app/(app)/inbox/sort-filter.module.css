@@ -8,6 +8,9 @@
   min-width: 0;
   flex: 1 1 auto;
 }
+.inline { display: contents; }
+.inline .chips { order: 1; flex: 1 0 100%; }
+.anchor { position: relative; flex: 0 0 auto; }
 
 /* ── Trigger ─────────────────────────────────────────────── */
 .trigger {
