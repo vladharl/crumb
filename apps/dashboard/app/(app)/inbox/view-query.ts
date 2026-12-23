@@ -3,7 +3,7 @@ import { engDoneUntold, loopTurn } from "@/lib/loop";
 import { LANES } from "@/lib/flow/decide";
 import type { InboxRow } from "./InboxTable";
 import { CLOSE_WINDOWS, PIPELINE_FILTERS, RENEW_WINDOWS, matchesPipeline } from "@/lib/pipeline";
-import { matchesAccountFilters, readAccountFilters, withAccountFilters, type AccountFilters } from "@/lib/account-filters";
+import { EMPTY_ACCOUNT_FILTERS, matchesAccountFilters, readAccountFilters, withAccountFilters, type AccountFilters } from "@/lib/account-filters";
 
 // The inbox's working view lives in the URL, so a link or Back lands on the
 // same rows: the tab, the sort, the filters (here) and the search (`q`, kept
@@ -35,6 +35,12 @@ export type InboxFilters = {
   pipe: string | null;
   closes: string | null;
   renews: string | null;
+};
+
+/** Every filter off. */
+export const NO_FILTERS: InboxFilters = {
+  tab: "yours", sort: "newest", status: null, type: null, assignee: null, account: null, initiative: null, queue: null, lane: null, line: null,
+  acct: EMPTY_ACCOUNT_FILTERS, pipe: null, closes: null, renews: null,
 };
 
 const TABS: ReadonlySet<string> = new Set<Tab>(["yours", "others", "waiting", "closed", "mine", "all", "eng-done"]);
@@ -95,7 +101,7 @@ export function withFilters(params: URLSearchParams, f: InboxFilters): URLSearch
   return out;
 }
 
-/** The view a link opens. Filtered to a colleague, "Needs your reply" could only be empty, so it shows theirs. */
+/** The view a link opens. Filtered to a colleague, "To answer" could only be empty, so it shows theirs. */
 export function shownTab(f: InboxFilters, meId: string): Tab {
   const colleague = f.assignee && f.assignee !== ASSIGNEE_ME && f.assignee !== ASSIGNEE_NONE && f.assignee !== meId;
   return f.tab === "yours" && colleague ? "others" : f.tab;

@@ -27,7 +27,7 @@ import { InboxTable, type InboxRow, type Assignee, type InitiativeOption } from 
 import { CaptureTriage, type CaptureRow, type AccountOption } from "./CaptureTriage";
 import type { SavedView } from "./views-actions";
 
-export async function loadItems(workspaceId: string): Promise<InboxRow[]> {
+export async function loadItems(workspaceId: string, usualHours = 24): Promise<InboxRow[]> {
   // Fully-qualified raw refs, NOT ${items.id}/${repliesTbl.*}: inside a raw
   // subquery template drizzle renders interpolated columns unqualified, so
   // ${items.id} -> "id" resolves to replies.id (the inner table's own id)
@@ -146,6 +146,7 @@ export async function loadItems(workspaceId: string): Promise<InboxRow[]> {
       lane: items.lane,
       lineId: sql<string | null>`crumb_area_line(${items.productAreaId})`,
       replyDueAt: items.replyDueAt,
+      teamHours: queues.replyTargetHours,
       createdAt: items.createdAt,
       accountId: items.accountId,
       accountName: accounts.name,
@@ -195,6 +196,7 @@ export async function loadItems(workspaceId: string): Promise<InboxRow[]> {
     .innerJoin(accounts, eq(accounts.id, items.accountId))
     .innerJoin(accountUsers, eq(accountUsers.id, items.submitterId))
     .leftJoin(workspaceUsers, eq(workspaceUsers.id, items.assigneeId))
+    .leftJoin(queues, eq(queues.id, items.queueId))
     .leftJoin(initiatives, eq(initiatives.id, items.initiativeId))
     .leftJoin(initiativeSuggestions, and(
       eq(initiativeSuggestions.itemId, items.id),
@@ -223,6 +225,7 @@ export async function loadItems(workspaceId: string): Promise<InboxRow[]> {
     lane: r.lane,
     lineId: r.lineId,
     replyDueAtIso: r.replyDueAt?.toISOString() ?? null,
+    targetHours: r.teamHours ?? usualHours,
     createdAtIso: r.createdAt.toISOString(),
     accountId: r.accountId,
     accountName: r.accountName,
@@ -346,7 +349,7 @@ async function loadAssignees(workspaceId: string): Promise<Assignee[]> {
 export async function InboxTableTile() {
   const { workspace, user: me } = await getActiveSession();
   const [rawRows, assignees, initiativeOptions, captureData, aiUsage, views, accountFieldDefs, itemFieldDefs, perms, pipelineOn, queueOptions, lineOptions, cohortOptions] = await Promise.all([
-    loadItems(workspace.id),
+    loadItems(workspace.id, workspace.firstReplyTargetHours ?? 24),
     loadAssignees(workspace.id),
     loadInitiativeOptions(workspace.id),
     loadPendingCaptures(workspace.id),

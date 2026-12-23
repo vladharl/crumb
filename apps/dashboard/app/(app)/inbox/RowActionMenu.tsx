@@ -136,7 +136,7 @@ export function ReasonForm({ status, count, emailConfigured, reach, pending, onC
 }
 
 /** Opens a row's ⋯ menu from outside it (a swipe or long press on the row). */
-export type RowMenuRequest = { pane: "root" | "status" } | { pane: "reason"; status: VendorStatus };
+export type RowMenuRequest = { pane: "root" | "status" | "assign" } | { pane: "reason"; status: VendorStatus };
 const OPEN_EVENT = "crumb:row-menu";
 export function openRowMenu(row: HTMLElement, req: RowMenuRequest) {
   row.querySelector<HTMLElement>('[aria-haspopup="menu"]')?.dispatchEvent(new CustomEvent<RowMenuRequest>(OPEN_EVENT, { detail: req }));
@@ -199,7 +199,7 @@ export function RowActionMenu({
     if (!btn) return;
     const onOpen = (e: Event) => {
       const req = (e as CustomEvent<RowMenuRequest>).detail;
-      if (req.pane !== "root" && (!canStatus || merged)) return;
+      if (req.pane === "assign" ? !canWrite : req.pane !== "root" && (!canStatus || merged)) return;
       setDir(0);
       if (req.pane === "reason") {
         if (req.status === status) return;

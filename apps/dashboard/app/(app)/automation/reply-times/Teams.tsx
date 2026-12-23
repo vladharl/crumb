@@ -37,11 +37,11 @@ export function Teams({ canEdit, usual, people, teams }: { canEdit: boolean; usu
 
   return (
     <Card>
-      <div className={`${s.team} ${s.teamHead}`} aria-hidden="true"><span>Team</span><span>First reply within</span><span>Gets the reminder</span><span /></div>
+      <div className={`${s.team} ${s.teamHead}`} aria-hidden="true"><span>Team</span><span>Answer within</span><span>Gets the reminder</span><span /></div>
       {teams.map(t => (
         <div key={t.id} className={s.team} role="group" aria-label={t.name}>
           <TeamName key={t.name} team={t} canEdit={canEdit} busy={busy} onSave={v => save({ ...t, name: v })} />
-          <Dropdown ariaLabel="First reply within" value={t.hours ? String(t.hours) : NONE} disabled={!canEdit || busy}
+          <Dropdown ariaLabel="Answer within" value={t.hours ? String(t.hours) : NONE} disabled={!canEdit || busy}
             onChange={v => save({ ...t, hours: v === NONE ? null : Number(v) })}
             options={[{ value: NONE, label: `Usual (${inWords(usual)})` }, ...hourOptions(HOURS, t.hours)]} />
           <Dropdown ariaLabel="Gets the reminder" value={t.ownerId ?? NONE} disabled={!canEdit || busy} searchable={people.length > 8}
@@ -58,7 +58,7 @@ export function Teams({ canEdit, usual, people, teams }: { canEdit: boolean; usu
       ))}
       <div className={s.team} role="group" aria-label="Usual">
         <span className="text-sm muted">Usual</span>
-        <Dropdown ariaLabel="First reply within" value={String(usual)} disabled={!canEdit || busy}
+        <Dropdown ariaLabel="Answer within" value={String(usual)} disabled={!canEdit || busy}
           onChange={v => run(() => setReplyTarget(Number(v)), "Saved")} options={hourOptions(USUAL, usual)} />
         <span /><span />
       </div>

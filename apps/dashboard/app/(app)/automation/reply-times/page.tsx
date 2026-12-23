@@ -17,7 +17,7 @@ export default async function ReplyTimes() {
   ]);
   return (
     <>
-      <PageHead title={<>Reply times <Info label="How reply times work">How soon each team should send its first reply. Crumb reminds the person on the request and the person named here before time runs out.</Info></>} />
+      <PageHead title={<>Reply times <Info label="How reply times work">How soon each team should answer a customer. It sets the due time in the inbox, counted from the last message. Crumb sends a reminder before the first answer is late.</Info></>} />
       <Teams
         canEdit={user.role === "admin" && !isDemo(workspace)}
         usual={workspace.firstReplyTargetHours ?? 24}

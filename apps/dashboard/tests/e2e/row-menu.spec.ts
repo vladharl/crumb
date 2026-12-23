@@ -19,7 +19,7 @@ test("row ⋯ menu assigns a teammate, and the row moves to the colleague's view
   // It is the colleague's to answer now: a message says so, and the row moves.
   await expect(page.getByText(`${shortId} assigned to Ravi Patel.`)).toBeVisible({ timeout: 10_000 });
   await expect(row).toHaveCount(0, { timeout: 10_000 });
-  await pickView(page, "Needs a colleague's reply");
+  await pickView(page, "A colleague's to answer");
   await expect(row.getByText("RP", { exact: true })).toBeVisible({ timeout: 10_000 });
 });
 
@@ -39,7 +39,7 @@ test("row ⋯ menu sets status and the loop moves to Closed", async ({ page }) =
   await page.getByRole("dialog").getByRole("button", { name: "Move to Shipped" }).click();
 
   // Shipped is a terminal status: the loop closes, so the item leaves the
-  // "Needs a colleague's reply" view and appears under Closed.
+  // "A colleague's to answer" view and appears under Closed.
   await expect(page.locator(".list-row", { hasText: shortId })).toHaveCount(0, { timeout: 10_000 });
   await pickView(page, "Closed");
   await expect(page.locator(".list-row", { hasText: shortId })).toBeVisible({ timeout: 10_000 });
