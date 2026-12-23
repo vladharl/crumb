@@ -4,6 +4,7 @@ import { isCloud } from "@/lib/tier";
 import { hasFeature, usageAnalyticsAllowed, workspacePlan } from "@/lib/entitlements";
 import { getAiUsage } from "@/lib/usage";
 import { AiUsageNotice, UpgradeNotice } from "@/components/UpgradeNotice";
+import { isDemo } from "@/lib/demo";
 import { AskBox } from "./AskBox";
 
 export const dynamic = "force-dynamic";
@@ -34,6 +35,7 @@ export default async function AskPage({ searchParams }: { searchParams?: { q?: s
       {aiEnabled ? (
         <AskBox
           initialQuestion={q}
+          demo={isDemo(workspace)}
           usageEnabled={usageEnabled}
           notice={usage && <AiUsageNotice percent={usage.percent} resetsAt={usage.resetsAt} isAdmin={isAdmin} plan={plan} />}
           capNotice={usage && <AiUsageNotice percent={100} resetsAt={usage.resetsAt} isAdmin={isAdmin} plan={plan} />}

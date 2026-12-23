@@ -3746,7 +3746,7 @@ a.needs-text:focus-visible { outline: 2px solid var(--focus-ring); outline-offse
 /* ── Room pages (components/RoomNav): the Roadmap's tabs, the Reports picker ── */
 .room-nav { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; min-width: 0; }
 .room-nav .seg { max-width: 100%; overflow-x: auto; }
-.room-pick { position: relative; }
+.room-pick { position: relative; width: fit-content; }
 .room-pick > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
 .room-pick > summary::-webkit-details-marker { display: none; }
 .room-pick b { font-weight: 600; }

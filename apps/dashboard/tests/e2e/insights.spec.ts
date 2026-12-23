@@ -34,3 +34,26 @@ test("the Reports link on Why we said no opens the loop report", async ({ page }
   await expect(page).toHaveURL(/\/insights\?v=loop$/);
   await expect(page.getByRole("heading", { name: "How fast we answer", exact: true })).toBeVisible();
 });
+
+test("a column's requests can be opened with the mouse", async ({ page }) => {
+  await page.goto("/insights?v=themes&t=12m");
+  const columns = page.getByRole("button", { name: /: [1-9]\d* requests$/ });
+  await expect(columns.first()).toBeVisible({ timeout: 15_000 });
+  for (const column of [columns.first(), columns.last()]) {
+    const link = page.getByRole("link", { name: "See these requests" });
+    // The report streams in, so the first columns can still be swapped for the live ones.
+    await expect(async () => {
+      await column.hover({ timeout: 1000 });
+      await expect(link).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 15_000 });
+    const [c, l] = [(await column.boundingBox())!, (await link.boundingBox())!];
+    // A real path: small steps from the column to the link, over what lies between.
+    await page.mouse.move(c.x + c.width / 2, c.y + c.height - 4);
+    const href = await link.getAttribute("href");
+    await page.mouse.move(l.x + l.width / 2, l.y + l.height / 2, { steps: 25 });
+    await expect(link).toHaveAttribute("href", href!);
+  }
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(page).toHaveURL(/\/insights\/requests\?/);
+});

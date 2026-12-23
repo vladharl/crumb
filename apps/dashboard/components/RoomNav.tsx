@@ -21,8 +21,14 @@ export function RoomNav({ room, pages, questions = 6 }: { room: string; pages: R
   useEffect(() => { if (ref.current) ref.current.open = false; }, [path, q]);
   useEffect(() => {
     const away = (e: MouseEvent) => { if (ref.current?.open && !ref.current.contains(e.target as Node)) ref.current.open = false; };
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || !ref.current?.open) return;
+      ref.current.open = false;
+      ref.current.querySelector("summary")?.focus();
+    };
     document.addEventListener("mousedown", away);
-    return () => document.removeEventListener("mousedown", away);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc); };
   }, []);
 
   if (room === "reports") {
