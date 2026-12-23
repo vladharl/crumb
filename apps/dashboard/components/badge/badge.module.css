@@ -1,5 +1,5 @@
-/* /signup: the look of the marketing site's home page. Tomato side with the
-   visitor's badge on a cord, plain form beside it. */
+/* Sign-up and sign-in: the look of the marketing site's home page. Tomato side
+   with the visitor's badge on a cord, plain form beside it. */
 
 .page { min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); background: var(--cream); }
 
@@ -52,6 +52,7 @@
 .terms { display: flex; align-items: flex-start; gap: 10px; font-size: 15px; cursor: pointer; }
 .terms input { flex: none; width: 20px; height: 20px; margin: 1px 0 0; accent-color: #17352A; }
 .error { padding: 12px 14px; border: 1px solid var(--err-border); border-radius: 12px; background: var(--err-bg); color: var(--err-text); font-size: 15px; }
+.fine { display: flex; gap: 16px; font-size: 14px; color: var(--mute); }
 .row { display: flex; flex-wrap: wrap; gap: 10px; }
 
 /* Phone: the badge hangs in a short band above the form. */

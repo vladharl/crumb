@@ -1,5 +1,7 @@
-import { BrandMark, BrandName } from "@crumb/ui";
+import { BadgeFrame } from "@/components/badge/BadgeFrame";
+import css from "@/components/badge/badge.module.css";
 import { safeNextPath } from "@/lib/auth";
+import { isCloud } from "@/lib/tier";
 import { ContinueForm } from "../LoginForm";
 
 export const dynamic = "force-dynamic";
@@ -10,34 +12,12 @@ export const metadata = { title: "Sign in" };
 // burn it; the button POSTs the token back to /login/verify, which does.
 export default function ContinuePage({ searchParams }: { searchParams: { token?: string; next?: string } }) {
   return (
-    <main style={{
-      background: "var(--cream)",
-      minHeight: "100dvh",
-      display: "grid",
-      placeItems: "center",
-      padding: 16,
-    }}>
-      <div className="card" style={{ width: 380, maxWidth: "calc(100vw - 32px)", padding: 28 }}>
-        <div className="col gap-4">
-          <div className="row gap-3 center">
-            <BrandMark width={36} height={36} />
-            <div className="col">
-              <BrandName height={19} />
-            </div>
-          </div>
-
-          <hr className="divider" />
-
-          <div className="col gap-1">
-            <h1 className="display" style={{ fontSize: 20, lineHeight: 1.2, margin: 0 }}>You're almost in</h1>
-            <p className="text-sm muted" style={{ margin: 0, lineHeight: 1.5 }}>
-              Continue to finish signing in on this device.
-            </p>
-          </div>
-
-          <ContinueForm token={searchParams.token ?? ""} next={safeNextPath(searchParams.next)} />
-        </div>
+    <BadgeFrame site={isCloud()} role="On the team">
+      <div className={css.head}>
+        <h1>You're almost in.</h1>
+        <p>Continue to finish signing in on this device.</p>
       </div>
-    </main>
+      <ContinueForm token={searchParams.token ?? ""} next={safeNextPath(searchParams.next)} />
+    </BadgeFrame>
   );
 }

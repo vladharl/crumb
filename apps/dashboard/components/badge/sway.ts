@@ -1,4 +1,4 @@
-// The badge on /signup hangs on a phone cord, like the ones on the marketing
+// The badge on /signup and /login hangs on a phone cord, like the ones on the marketing
 // site's home page (assets/cords.js there), and sways when a pointer passes or
 // a finger taps. The cord is one picture: while it moves, a small shader bends
 // it along three slow waves, and at rest the plain <img> shows. Without WebGL,
