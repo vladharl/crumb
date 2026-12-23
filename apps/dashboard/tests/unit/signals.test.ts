@@ -196,4 +196,34 @@ describe("signal sources (stand-in APIs)", () => {
     expect(rel.map(r => r.version)).toEqual(["4.3.0", "4.2.1"]);
     expect(rel[1]).toMatchObject({ beta: 1 });
   });
+
+  // The copy covers every workspace in one statement, so a workspace deleted
+  // at that moment must not stop it for the others.
+  it("still mirrors requests when another workspace is deleted at the same time", async () => {
+    const tag = randomUUID().slice(0, 8);
+    const [gone] = await db.insert(workspaces).values({ slug: `gone-${tag}`, name: "Gone" }).returning();
+    const add = async (ws: string, shortId: string, seq: number) => {
+      const [a] = await db.insert(accounts).values({ workspaceId: ws, name: `Co ${shortId}` }).returning();
+      const [u] = await db.insert(accountUsers).values({ workspaceId: ws, accountId: a!.id, name: "P", initials: "P", email: `${randomUUID()}@x.test` }).returning();
+      const [i] = await db.insert(items).values({ workspaceId: ws, accountId: a!.id, submitterId: u!.id, seq, shortId, title: shortId, type: "idea" }).returning();
+      return i!.id;
+    };
+    await add(gone!.id, "GONE-1", 1);
+    const kept = await add(workspaceId!, "SIG-2", 2);
+
+    let mirror!: Promise<number>;
+    await db.transaction(async tx => {
+      await tx.delete(workspaces).where(eq(workspaces.id, gone!.id));
+      mirror = mirrorItems(new Date(Date.now() - 60_000));
+      mirror.catch(() => {});
+      // Commit only once the copy is waiting on the deleted workspace.
+      await vi.waitFor(async () => {
+        const [w] = await db.execute<{ n: number }>(sql`SELECT count(*)::int AS n FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query LIKE '%crumb_mirror_items%'`);
+        expect(w!.n).toBeGreaterThan(0);
+      }, { timeout: 4000 });
+    });
+    await mirror;
+    const rows = await db.select().from(signals).where(eq(signals.itemId, kept));
+    expect(rows).toHaveLength(1);
+  });
 });

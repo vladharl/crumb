@@ -3,7 +3,7 @@ import { firstShortId, pickView, viewButton } from "./helpers/inbox-view";
 import { uniqueTag } from "./helpers/unique";
 
 // The loop reframe end-to-end: replying to a customer flips the item from
-// "Needs a reply" to "Answered" in the inbox. The e2e run uses the stdout email
+// "Needs your reply" to "Answered" in the inbox. The e2e run uses the stdout email
 // provider, which delivers nothing, so the composer says the customer wasn't
 // emailed and the Trail shows no "was notified" crumb: those come only from
 // the customer_notifications ledger, which records emails a real provider
@@ -11,8 +11,8 @@ import { uniqueTag } from "./helpers/unique";
 test("vendor reply closes the turn: no stdout notice in Trail, item moves to Answered", async ({ page }) => {
   await page.goto("/inbox");
 
-  // Land on the default "Needs a reply" view and open its first item.
-  await expect(viewButton(page)).toHaveAccessibleName(/^Inbox view: Needs a reply/, { timeout: 10_000 });
+  // Land on the default "Needs your reply" view and open its first item.
+  await expect(viewButton(page)).toHaveAccessibleName(/^Inbox view: Needs your reply/, { timeout: 10_000 });
 
   const shortId = await firstShortId(page);
   // The row's title link covers the row, so click it rather than the id cell.
@@ -35,7 +35,7 @@ test("vendor reply closes the turn: no stdout notice in Trail, item moves to Ans
   await expect(trail).toContainText(replyBody, { timeout: 10_000 });
   await expect(trail).not.toContainText("was notified of the reply");
 
-  // Back in the inbox, the loop's turn flipped: gone from "Needs a reply",
+  // Back in the inbox, the loop's turn flipped: gone from "Needs your reply",
   // present under "Answered".
   await page.goto("/inbox");
   await expect(viewButton(page)).toBeVisible({ timeout: 10_000 });

@@ -78,7 +78,7 @@ export async function loadNeedsYou(ws: Workspace, user: WorkspaceUser): Promise<
   const customerAt = sql<Date>`(SELECT MAX(r.created_at) FROM replies r WHERE r.item_id = ${items.id} AND r.internal = false AND r.workspace_user_id IS NULL)`;
 
   const [waiting, mentions, done, portal, unmatched] = await Promise.all([
-    // Your part of the inbox's "Needs a reply": no answer yet, or the customer wrote last.
+    // The inbox's "Needs your reply": no answer yet, or the customer wrote last.
     db.select({
       shortId: items.shortId,
       title: items.title,
@@ -369,15 +369,16 @@ export function arrangeNeeds(list: NeedsItem[]): NeedsItem[] {
 }
 
 /**
- * Open requests where the customer waits for an answer, across the team: the
- * same rows as the inbox's "Needs a reply" view (loopTurn() in lib/loop.ts),
- * so the menu and the page show one number.
+ * Open requests where the customer waits for an answer, and this person owns
+ * the request or nobody does: the same rows as the inbox's "Needs your reply"
+ * view (inTab() in inbox/view-query.ts), so the menu and the page show one number.
  */
-export async function countNeedsReply(workspaceId: string): Promise<number> {
+export async function countNeedsReply(workspaceId: string, userId: string): Promise<number> {
   const [r] = await db.select({ n: sql<number>`count(*)::int` }).from(items).where(and(
     eq(items.workspaceId, workspaceId),
     loopOpenSql(items.status),
     notMergedSql(items.mergedIntoId),
+    or(isNull(items.assigneeId), eq(items.assigneeId, userId)),
     sql`${lastTurnSideSql(items.id)} IS DISTINCT FROM 'vendor'`,
   ));
   return r?.n ?? 0;

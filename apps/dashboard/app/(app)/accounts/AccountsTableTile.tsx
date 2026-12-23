@@ -53,7 +53,7 @@ async function loadAccounts(workspaceId: string) {
     SELECT COUNT(*)::int FROM items WHERE items.account_id = accounts.id AND items.merged_into_id IS NULL
   )`.as("total_count");
   // Open requests where the customer waits for an answer: the same rows as the
-  // inbox's "Needs a reply" (lib/loop.ts), so the two pages agree.
+  // inbox's two "Needs ... reply" views together (lib/loop.ts), so the two pages agree.
   const awaitingCount = sql<number>`(
     SELECT COUNT(*)::int FROM items i
     WHERE i.account_id = accounts.id AND i.merged_into_id IS NULL

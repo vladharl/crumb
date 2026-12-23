@@ -27,7 +27,7 @@ export const HELP_GROUPS: HelpGroup[] = [
     items: [
       {
         q: "What do the inbox numbers mean?",
-        a: "Needs a reply is every open request where the customer wrote last or has no answer yet. It is the number beside Inbox in the menu. Answered requests are still open, but your team wrote last. A request closes when you mark it Shipped, Won't ship or Duplicate, or when the customer closes it from the widget.",
+        a: "Needs your reply is every open request where the customer waits for an answer and you own the request, or nobody does. It is the number beside Inbox in the menu and on Home. Requests a colleague owns are under Needs a colleague's reply. Answered requests are still open, but your team wrote last. A request closes when you mark it Shipped, Won't ship or Duplicate, or when the customer closes it from the widget.",
         keywords: "loop concept thesis follow-through close closed",
       },
       {
