@@ -22,10 +22,11 @@ test.afterAll(() => {
   psql(`UPDATE items SET status = '${before.status}', source = ${before.source ? `'${before.source}'` : "NULL"}, source_url = ${before.url ? `'${before.url}'` : "NULL"} WHERE workspace_id = ${WS} AND short_id = '${shortId}'`);
 });
 
-test("Roadmap > Tell customers lists it, and leads to the request", async ({ page }) => {
-  await page.goto("/initiatives");
-  await page.getByRole("navigation", { name: "Roadmap" }).getByRole("link", { name: "Tell customers" }).click();
+test("Customers > Tell customers lists it, and leads to the request", async ({ page }) => {
+  await page.goto("/accounts");
+  await page.getByRole("navigation", { name: "Customers" }).getByRole("link", { name: "Tell customers" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Tell customers");
+  await expect(page.locator(".side-nav a[href='/accounts']")).toHaveAttribute("aria-current", "page");
   const row = page.locator(".tell-row", { has: page.locator(`a[href="/thread/${shortId}#tell"]`) });
   await expect(row).toContainText("asked in Zendesk");
   await row.getByRole("link", { name: "Open request" }).click();

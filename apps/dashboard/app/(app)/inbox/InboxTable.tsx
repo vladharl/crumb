@@ -560,7 +560,7 @@ export function InboxTable({
     for (const r of rows) byId.set(r.accountId, r.accountName);
     return [...byId].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label));
   }, [rows]);
-  // Roadmap > Tell customers lists these now. The view shows only when a saved
+  // Customers > Tell customers lists these now. The view shows only when a saved
   // view or an old link asks for it.
   const showEngDone = useMemo(() => tab === "eng-done", [tab]);
 

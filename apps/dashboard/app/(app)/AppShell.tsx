@@ -38,7 +38,8 @@ type NavGroup = { title: string; links: NavLink[] };
 // (RoomNav), not listed in the sidebar.
 const on = (href: string) => (p: string) => p === href || p.startsWith(`${href}/`);
 
-// Notices message many customers at once: part of telling them.
+// Telling customers lives in the Customers room (its address is older than the
+// room). Notices message many customers at once: part of telling them.
 const tellPage = (p: string) => on("/initiatives/tell")(p) || on("/notices")(p);
 
 function roomPages(showAsk: boolean, portalHref: string | null, showAi: boolean): Record<string, RoomPage[]> {
@@ -47,11 +48,14 @@ function roomPages(showAsk: boolean, portalHref: string | null, showAi: boolean)
     roadmap: [
       { href: "/initiatives", label: "Board", match: p => (on("/initiatives")(p) && !tellPage(p)) || p === "/roadmap" },
       { href: "/areas", label: "Areas", match: on("/areas") },
-      { href: "/initiatives/tell", label: "Tell customers", match: tellPage },
       { href: "/changelog", label: "Changelog", match: on("/changelog") },
       portalHref
         ? { href: portalHref, label: "Ideas portal", external: true }
         : { href: "/settings/portal", label: "Ideas portal" },
+    ],
+    customers: [
+      { href: "/accounts", label: "All customers", match: on("/accounts") },
+      { href: "/initiatives/tell", label: "Tell customers", match: tellPage },
     ],
     // Reports: plain questions first, then every other report.
     reports: [
@@ -89,9 +93,9 @@ function navGroups(): NavGroup[] {
       { id: "inbox", href: "/inbox", label: "Inbox", icon: Ic.inbox,
         match: p => p === "/inbox" || p.startsWith("/thread"), needs: "inbox" },
       { id: "roadmap", href: "/initiatives", label: "Roadmap", icon: Ic.road,
-        match: p => ["/initiatives", "/areas", "/changelog", "/notices"].some(h => on(h)(p)) || p === "/roadmap" },
+        match: p => (["/initiatives", "/areas", "/changelog"].some(h => on(h)(p)) && !tellPage(p)) || p === "/roadmap" },
       { id: "customers", href: "/accounts", label: "Customers", icon: Ic.building,
-        match: on("/accounts") },
+        match: p => on("/accounts")(p) || tellPage(p) },
       { id: "reports", href: "/insights", label: "Reports", icon: Ic.chart,
         match: p => on("/insights")(p) || on("/signals")(p) || p === "/ask" },
       { id: "automation", href: "/automation", label: "Automation", icon: Ic.bolt, match: on("/automation") },
