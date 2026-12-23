@@ -196,6 +196,9 @@ jobs:
         run: |
           sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
           pnpm --filter dashboard exec playwright install --with-deps chromium
+      - name: build the widget
+        # Served from dashboard/public; widget-record.spec.ts loads the real one.
+        run: pnpm --filter @crumb/widget build
       - name: run e2e (AI, cloud tier + stub)
         run: pnpm --filter dashboard test:e2e:ai
       - uses: actions/upload-artifact@v4
