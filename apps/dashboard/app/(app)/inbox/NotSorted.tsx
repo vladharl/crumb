@@ -26,7 +26,7 @@ export function NotSorted({ total, groups, requests, canWrite }: {
   if (total === 0) return null;
   return (
     <Card id="not-sorted">
-      <CardHead title={`Not sorted yet · ${total}`} />
+      <CardHead title={`Reviews and posts · ${total}`} />
       <div>
         {groups.map((g) => <Group key={g.key} group={g} requests={requests} canWrite={canWrite} />)}
       </div>

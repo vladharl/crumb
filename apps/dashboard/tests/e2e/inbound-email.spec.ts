@@ -30,10 +30,11 @@ test("forwarded email creates a pending capture you can confirm", async ({ page,
   expect(resp.ok()).toBeTruthy();
   expect((await resp.json()).ok).toBe(true);
 
-  // Captures now surface in the Inbox's "Needs triage" section (the standalone
+  // Captures now surface in the Inbox's "Sort them" list (the standalone
   // /captures page was retired), with the quoted tail stripped.
   await page.goto("/inbox");
-  const card = page.locator(".card", { hasText: "Needs triage" });
+  await page.locator("#sort").getByRole("button", { name: /^Sort/ }).click();
+  const card = page.locator(".card", { hasText: "Messages ·" });
   await expect(card.getByText(body).first()).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText(`quoted history ${tag}`)).toHaveCount(0);
 

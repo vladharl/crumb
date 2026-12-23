@@ -127,7 +127,8 @@ test("Shipping the customer's item emails them as the workspace, with one-click 
   // The thread's own status move. stdout isn't a delivery, so the toast says
   // Sam wasn't emailed even though the email is printed.
   await page.goto(`/thread/${shortId}`);
-  await page.getByRole("button", { name: "Shipped", exact: true }).click();
+  await page.locator("#details").getByRole("button", { name: /^Status/ }).click();
+  await page.getByRole("option", { name: /^Shipped/ }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Mark Shipped" }).click();
   await expect(page.getByText("Marked Shipped. Sam wasn't emailed.")).toBeVisible();
 

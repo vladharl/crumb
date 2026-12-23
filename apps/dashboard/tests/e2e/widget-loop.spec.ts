@@ -56,6 +56,7 @@ test("a submission carries where it came from into the vendor's Details", async 
   expect(shortId).toMatch(/^FB-\d+$/);
 
   const { v, close } = await vendorThread(browser, baseURL, shortId);
+  await v.getByRole("button", { name: "All details" }).click();
   const from = v.locator(".card", { hasText: "Submitted from" });
   // The page, as a link, without the token that was in its query.
   const pageLink = from.getByRole("link", { name: `${new URL(host.origin).host}/reports/42` });

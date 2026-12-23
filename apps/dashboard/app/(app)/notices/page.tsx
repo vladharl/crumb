@@ -10,7 +10,7 @@ import { NoticeRow } from "./NoticeRow";
 import s from "./notices.module.css";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Notices" };
+export const metadata = { title: "Message many customers" };
 
 export default async function Notices({ searchParams }: { searchParams?: Record<string, string | undefined> }) {
   const { workspace, user } = await getActiveSession();
@@ -35,7 +35,7 @@ export default async function Notices({ searchParams }: { searchParams?: Record<
 
   return (
     <div className={s.page}>
-      <PageHead title="Notices" />
+      <PageHead crumb={<Link href="/initiatives/tell">Tell customers</Link>} title="Message many customers" />
       {canManage && (
         <div className={s.head}>
           <NewNotice

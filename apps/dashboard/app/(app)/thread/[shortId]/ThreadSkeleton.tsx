@@ -1,14 +1,13 @@
 import Link from "next/link";
 import {
-  Card, CardHead, Ic, PageHead, SkeletonBlock, SkeletonCircle, SkeletonLine, SkeletonPill, StatusDot,
-  VENDOR_STATUS_OPTIONS,
+  Card, CardHead, Ic, PageHead, SkeletonBlock, SkeletonCircle, SkeletonLine, SkeletonPill,
 } from "@crumb/ui";
 
 // Mirrors ThreadView in order and size so nothing jumps when the thread lands:
 // the header (trail, status pill), the status bar it shows under 1024px, the
 // Customer / Internal / Trail tabs, then the conversation with its reply
-// composer beside the Details and Status cards. Fixed chrome (tab names, card
-// titles, the status list) renders as itself; only the data shimmers.
+// composer beside the Details card. Fixed chrome (tab names, card titles, row
+// labels) renders as itself; only the data shimmers.
 export function ThreadSkeleton({ shortId }: { shortId?: string }) {
   return (
     <>
@@ -86,25 +85,10 @@ export function ThreadSkeleton({ shortId }: { shortId?: string }) {
                   <SkeletonLine width="32%" height={10} />
                 </div>
               </div>
-              <span className="eyebrow">Submitter</span>
-              <div className="row gap-2 center">
-                <SkeletonCircle size={22} />
-                <SkeletonLine width="45%" />
-              </div>
-              <span className="eyebrow">Assignee</span>
-              <SkeletonBlock height={28} />
-              <span className="eyebrow">Type</span>
-              <SkeletonBlock height={28} />
-            </div>
-          </Card>
-
-          <Card>
-            <CardHead title="Status" />
-            <div className="card-body col gap-1">
-              {VENDOR_STATUS_OPTIONS.map(({ value, label }) => (
-                <div key={value} className="nav-item" style={{ gap: 12, cursor: "default" }}>
-                  <StatusDot status={value} />
-                  <span>{label}</span>
+              {["Status", "Team", "Person", "Roadmap"].map((label) => (
+                <div key={label} className="prop">
+                  <span className="text-sm muted">{label}</span>
+                  <SkeletonBlock height={28} />
                 </div>
               ))}
             </div>

@@ -3763,3 +3763,19 @@ a.needs-text:focus-visible { outline: 2px solid var(--focus-ring); outline-offse
 .room-menu-head { font-size: var(--fs-xs); color: var(--mute); padding: 10px 10px 4px; border-top: 1px solid var(--hair); margin-top: 4px; }
 @media (prefers-reduced-motion: reduce) { .room-menu { animation: none; } }
 .needs-more { display: inline-block; margin-top: 8px; font-size: var(--fs-sm); color: var(--accent-deep, var(--accent)); }
+
+/* ─── Inbox: the line for what needs sorting ───────────────── */
+.sort-strip { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 18px; background: var(--tint-butter, var(--surface-2)); }
+
+/* ─── Request page: one property per line ──────────────────── */
+.prop { display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: center; gap: 8px; }
+.prop > .col { min-width: 0; }
+.linkish { appearance: none; align-self: flex-start; padding: 4px 0; border: 0; background: none; color: var(--accent-deep); cursor: pointer; }
+.linkish:hover { text-decoration: underline; }
+
+/* ─── Roadmap > Tell customers ─────────────────────────────── */
+.tell-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px var(--pad-card); border-top: var(--border); }
+.tell-row:first-child { border-top: 0; }
+.tell-row a:not(.btn) { color: inherit; text-decoration: none; }
+.tell-row a:not(.btn):hover { text-decoration: underline; }
+.tell-row .btn { flex-shrink: 0; }
