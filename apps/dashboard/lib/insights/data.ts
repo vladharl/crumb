@@ -180,7 +180,8 @@ export async function loadFunnel(ctx: Ctx): Promise<Funnel> {
       count(*) filter (where exists (select 1 from replies x where x.item_id = i.id and x.workspace_user_id is not null and x.internal = false))::int as replied,
       count(*) filter (where exists (select 1 from status_events e where e.item_id = i.id and e.to_status in ('planned','progress','shipped','declined')))::int as decided,
       count(*) filter (where exists (select 1 from status_events e where e.item_id = i.id and e.to_status = 'shipped'))::int as shipped,
-      count(*) filter (where exists (select 1 from customer_notifications c where c.item_id = i.id and c.kind = 'status' and c.to_status in ('shipped','declined')))::int as told
+      count(*) filter (where exists (select 1 from customer_notifications c where c.item_id = i.id and c.kind = 'status' and c.to_status = 'shipped')
+        and exists (select 1 from status_events e where e.item_id = i.id and e.to_status = 'shipped'))::int as told
     from items i where ${F(ctx)} and ${w.cur}`);
   return { received: num(r?.received), replied: num(r?.replied), decided: num(r?.decided), shipped: num(r?.shipped), told: num(r?.told) };
 }
@@ -306,7 +307,7 @@ export async function loadTopRequests(ctx: Ctx, limit = 8): Promise<{ rows: Requ
     rows<Record<string, unknown>>(sql`
       select i.short_id, i.title, i.status, ${GROUP_ARR} as arr, ${GROUP_REACH} as reach, ${GROUP_LOCATIONS} as locations,
         (select json_agg(distinct g.account_id) from items g where g.id = i.id or g.merged_into_id = i.id) as accounts
-      from items i where ${f} and i.status not in ('shipped','declined','duplicate','resolved')
+      from items i where ${f} and i.status in ('open','review')
       order by ${order}, i.created_at desc limit ${limit}`),
     rows<{ arr: unknown }>(sql`
       select coalesce(sum(a.arr_cents), 0)::bigint as arr from accounts a where a.id in (

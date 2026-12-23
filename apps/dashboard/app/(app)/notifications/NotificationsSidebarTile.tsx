@@ -47,7 +47,7 @@ export async function NotificationsSidebarTile() {
   const headline = digest.sections.length === 0
     ? "Nothing to report yet. Quiet day."
     : digest.waiting > 0
-      ? `${digest.waiting} ${digest.waiting === 1 ? "loop" : "loops"} waiting on your team.`
+      ? `${digest.waiting} ${digest.waiting === 1 ? "request needs" : "requests need"} a reply.`
       : "Nothing waiting on your team.";
 
   return (

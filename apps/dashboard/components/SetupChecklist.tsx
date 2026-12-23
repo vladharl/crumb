@@ -61,12 +61,10 @@ export function setupSteps(f: SetupFacts): SetupStep[] {
       title: "Wire email delivery",
       // The Email delivery card on the Settings overview, not the install page.
       href: "/settings#email-delivery",
-      done: f.cloud || f.emailProvider !== null,
-      detail: f.cloud
-        ? "Handled by Crumb Cloud."
-        : f.emailProvider
-          ? `Via ${f.emailProvider.name} (${f.emailProvider.from}).`
-          : "Customers can't get email replies yet.",
+      done: f.emailProvider !== null,
+      detail: f.emailProvider
+        ? f.cloud ? "Handled by Crumb Cloud." : `Via ${f.emailProvider.name} (${f.emailProvider.from}).`
+        : "Customers can't get email replies yet.",
     },
     {
       title: "Connect a tool",
@@ -102,7 +100,9 @@ async function clearSamples() {
   await clearSampleData();
 }
 
-export async function SetupChecklist({ workspace, isAdmin, hasSamples, hideWhenDone = false, skippable = false }: {
+export async function SetupChecklist({ workspace, isAdmin, hasSamples, hideWhenDone = false, keepForSamples = false, skippable = false }: {
+  // Settings keeps the finished card while there is sample data to clear.
+  keepForSamples?: boolean;
   workspace: Workspace;
   isAdmin: boolean;
   // Home offers "Skip setup", which hides the card there. Settings keeps it.
@@ -138,7 +138,7 @@ export async function SetupChecklist({ workspace, isAdmin, hasSamples, hideWhenD
     roadmapPublished: (roadmap?.n ?? 0) > 0,
   });
   const doneCount = steps.filter(s => s.done).length;
-  if (hideWhenDone && doneCount === steps.length) return null;
+  if (hideWhenDone && !(keepForSamples && samples) && doneCount === steps.length) return null;
 
   return (
     <Card>
@@ -171,7 +171,7 @@ export async function SetupChecklist({ workspace, isAdmin, hasSamples, hideWhenD
           >
             {s.done ? (
               <span aria-hidden style={{
-                width: 12, height: 12, borderRadius: 999, background: "var(--ember)",
+                width: 12, height: 12, borderRadius: 999, background: "var(--green)",
                 flexShrink: 0, marginTop: 4,
               }} />
             ) : (

@@ -416,7 +416,7 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
   const assigneePicker = (
     <Dropdown
       size="sm"
-      ariaLabel="Person"
+      ariaLabel="Owner"
       placeholder="Nobody yet"
       value={assignee?.id ?? null}
       disabled={pending}
@@ -548,7 +548,7 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
         buttonStyle={{ width: "auto", minWidth: 150 }}
         className="dd-inline"
         options={[
-          { value: "customer", label: `Customer · ${customerMsgs.length}` },
+          { value: "customer", label: `Customer · ${plural(customerMsgs.length, "message")}` },
           { value: "internal", label: `Internal · ${internalMsgs.length}` },
           { value: "trail", label: `Trail · ${trail.length}` },
         ]}
@@ -644,7 +644,7 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
                                 : ` was told it's ${(entry.notice.toStatus ? statusLabel(entry.notice.toStatus) : "updated").toLowerCase()}`}
                           </span>
                           {entry.notice.kind === "status" && CLOSED_STATUSES.has(entry.notice.toStatus ?? "") && (
-                            <strong style={{ fontWeight: 500, color: "var(--accent-deep)" }}> · loop closed</strong>
+                            <strong style={{ fontWeight: 500, color: "var(--accent-deep)" }}> · closed</strong>
                           )}
                         </span>
                       </div>
@@ -787,7 +787,7 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
                 <Avatar kind="ink">{account.name[0]}</Avatar>
                 <div className="col grow">
                   <span className="fw-med text-md">{account.name}</span>
-                  <span className="text-xs muted">{formatArr(account.arrCents, " ARR")}</span>
+                  <span className="text-xs muted">{formatArr(account.arrCents, " ARR")}{merge.accountCount > 1 && ` · ${merge.accountCount} accounts ask, ${formatArr(merge.combinedArrCents, " ARR")}`}</span>
                 </div>
                 <Ic.chevR style={{ width: 12, height: 12, color: "var(--mute-2)" }} />
               </Link>
@@ -840,7 +840,7 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
                 </div>
               )}
               <div className="prop">
-                <span className="text-sm muted">Person</span>
+                <span className="text-sm muted">Owner</span>
                 {canWrite ? assigneePicker : <span className="text-sm">{assignee?.name ?? "Nobody yet"}</span>}
               </div>
               <InitiativePanel

@@ -65,7 +65,7 @@ export default async function InsightsPage({ searchParams }: { searchParams?: Re
         <Card>
           <div className="inbox-empty">
             <p className="inbox-empty-head">Nothing to measure yet</p>
-            <p className="inbox-empty-sub">Once customers send feedback, this page shows how fast you answer and close loops, and the ARR still waiting on you.</p>
+            <p className="inbox-empty-sub">Once customers send feedback, this page shows how fast you answer and close requests, and the ARR behind the open ones.</p>
             <Link href="/settings/install" className="inbox-empty-link">Install the widget <Ic.chevR style={{ width: 11, height: 11 }} /></Link>
           </div>
         </Card>
@@ -121,7 +121,7 @@ export default async function InsightsPage({ searchParams }: { searchParams?: Re
             </div>
             <Slot><C.UntoldCard {...p} /></Slot>
             <div className={s.grid2}>
-              <Slot title="Open loops by age"><C.AgingCard {...p} /></Slot>
+              <Slot title="Open requests by age"><C.AgingCard {...p} /></Slot>
               <Slot title="Waiting longest for a first reply"><C.OldestCard {...p} /></Slot>
             </div>
             <div className={s.grid2}>

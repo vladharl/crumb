@@ -16,11 +16,13 @@ const LATER_MS = 7 * 24 * 60 * 60 * 1000; // Later hides an item for a week
 type Ctx = {
   items: NeedsItem[];
   count: (section?: NeedsSection) => number;
+  // Open requests that need a reply, across the team: the inbox's own number.
+  needsReply: number;
   later: (key: string) => void;
   // Takes an answered item off the list now; the next refresh confirms it.
   drop: (key: string) => void;
 };
-const NeedsCtx = createContext<Ctx>({ items: [], count: () => 0, later: () => {}, drop: () => {} });
+const NeedsCtx = createContext<Ctx>({ items: [], count: () => 0, needsReply: 0, later: () => {}, drop: () => {} });
 
 function readLater(): Record<string, number> {
   try {
@@ -32,7 +34,9 @@ function readLater(): Record<string, number> {
   }
 }
 
-export function NeedsYouProvider({ initial, children }: { initial: NeedsItem[]; children: ReactNode }) {
+export function NeedsYouProvider({ initial, initialReply, children }: { initial: NeedsItem[]; initialReply: number; children: ReactNode }) {
+  const [needsReply, setNeedsReply] = useState(initialReply);
+  useEffect(() => setNeedsReply(initialReply), [initialReply]);
   const [all, setAll] = useState(initial);
   const [later, setLater] = useState<Record<string, number>>({});
   // A refreshed page brings a fresh list with it.
@@ -55,6 +59,7 @@ export function NeedsYouProvider({ initial, children }: { initial: NeedsItem[]; 
       if (!res.ok) return;
       const data = await res.json();
       if (Array.isArray(data.items)) setAll(data.items);
+      if (typeof data.needsReply === "number") setNeedsReply(data.needsReply);
     } catch { /* best-effort */ }
   }, []);
   const [mounted, setMounted] = useState(false);
@@ -82,10 +87,11 @@ export function NeedsYouProvider({ initial, children }: { initial: NeedsItem[]; 
     return {
       items,
       count: (section) => (section ? items.filter((i) => i.section === section).length : items.length),
+      needsReply,
       later: putOff,
       drop,
     };
-  }, [all, later, putOff, drop]);
+  }, [all, needsReply, later, putOff, drop]);
 
   return <NeedsCtx.Provider value={value}>{children}</NeedsCtx.Provider>;
 }
@@ -93,11 +99,12 @@ export function NeedsYouProvider({ initial, children }: { initial: NeedsItem[]; 
 export const useNeedsYou = () => useContext(NeedsCtx);
 
 /** A count bubble for a nav link; nothing at zero. */
-export function NeedsCount({ section, strong = false }: { section?: NeedsSection; strong?: boolean }) {
-  const n = useNeedsYou().count(section);
+export function NeedsCount({ of }: { of: "inbox" | "settings" }) {
+  const { count, needsReply } = useNeedsYou();
+  const n = of === "inbox" ? needsReply : count("settings");
   if (n === 0) return null;
   return (
-    <span className={strong ? "needs-count strong" : "needs-count"} aria-label={`${n} need you`}>
+    <span className={of === "inbox" ? "needs-count strong" : "needs-count"} aria-label={of === "inbox" ? `${n} need a reply` : `${n} to fix`}>
       {n > 99 ? "99+" : n}
     </span>
   );
@@ -143,13 +150,20 @@ function ProposalRow({ item, compact }: { item: NeedsItem; compact?: boolean }) 
   );
 }
 
+/** "3d" since a customer started waiting; nothing under an hour. */
+function waited(at: string): string | null {
+  const h = Math.floor((Date.now() - new Date(at).getTime()) / 3_600_000);
+  return h < 1 ? null : h < 24 ? `${h}h` : `${Math.floor(h / 24)}d`;
+}
+
 function Row({ item, compact }: { item: NeedsItem; compact?: boolean }) {
   const { later } = useNeedsYou();
   if (item.proposal) return <ProposalRow item={item} compact={compact} />;
+  const wait = item.kind === "reply" || item.kind === "line" ? waited(item.at) : null;
   return (
     <div className={compact ? "needs-row compact" : "needs-row"}>
       <div className="needs-text">
-        <span className="needs-title">{item.title}</span>
+        <span className="needs-title">{item.title}{wait && <span className="needs-wait" suppressHydrationWarning>waiting {wait}</span>}</span>
         <span className="needs-sub">{item.sub}</span>
       </div>
       <div className="needs-acts">
@@ -167,9 +181,9 @@ export function NeedsStrip({ section }: { section: NeedsSection }) {
   if (mine.length === 0) return null;
   const total = count();
   return (
-    <section className="needs-strip" aria-label="Needs you">
+    <section className="needs-strip" aria-label="Waiting on you">
       <div className="needs-strip-head">
-        <h2>Needs you · {mine.length}</h2>
+        <h2>Waiting on you · {mine.length}</h2>
         {total > Math.min(mine.length, 3) && <Link href="/needs-you">All {total}</Link>}
       </div>
       {mine.slice(0, 3).map((i) => <Row key={i.key} item={i} compact />)}
@@ -177,19 +191,35 @@ export function NeedsStrip({ section }: { section: NeedsSection }) {
   );
 }
 
-/** The full list on /needs-you. */
+/** What waits on this person, in groups; `limit` is how many of each to show. */
 export function NeedsList({ limit }: { limit?: number } = {}) {
   const { items } = useNeedsYou();
   if (items.length === 0) {
-    return <div className="needs-empty card-empty">Nothing needs you right now.</div>;
+    return <div className="needs-empty card-empty">Nothing waits on you right now.</div>;
   }
-  const shown = limit ? items.slice(0, limit) : items;
+  const replies = items.filter((i) => i.kind === "reply" || i.kind === "line");
+  const asks = items.filter((i) => i.proposal);
+  const tasks = items.filter((i) => !replies.includes(i) && !asks.includes(i));
+  // Named groups with their own counts. One total over all three would sit
+  // beside the inbox's number and look like the same thing.
+  const groups = [
+    { title: "Replies, yours or with no owner", list: replies },
+    { title: "To check", list: tasks },
+    { title: "Suggestions from Crumb", list: asks },
+  ].filter((g) => g.list.length > 0);
+  // Home shows the first two of each group.
+  const cut = limit ? groups.some((g) => g.list.length > limit) : false;
   return (
     <div className="needs-list">
-      {shown.map((i) => <Row key={i.key} item={i} />)}
-      {shown.length < items.length && (
-        <Link href="/needs-you" className="needs-more">See all {items.length}</Link>
-      )}
+      {groups.map((g) => {
+        return (
+          <section key={g.title} className="needs-list" aria-label={g.title}>
+            <h2 className="needs-split">{g.title} · {g.list.length}</h2>
+            {g.list.slice(0, limit).map((i) => <Row key={i.key} item={i} />)}
+          </section>
+        );
+      })}
+      {cut && <Link href="/needs-you" className="needs-more">See all</Link>}
     </div>
   );
 }

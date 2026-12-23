@@ -129,7 +129,7 @@ export async function WhatChanged({ ctx, q, empty }: CardProps) {
   const r = durDelta(k.resp, k.hasPrev);
   if (r && r.tone !== "muted") lines.push({ text: `First reply ${r.tone === "good" ? "sped up" : "slowed"} to ${dur(k.resp.cur)} (from ${dur(k.resp.prev)}).`, href: insightsHref(ctx.s, { section: "loop" }) });
   const l = durDelta(k.loop, k.hasPrev);
-  if (l && l.tone !== "muted" && lines.length < 3) lines.push({ text: `Loop time ${l.tone === "good" ? "fell" : "rose"} to ${dur(k.loop.cur)} (from ${dur(k.loop.prev)}).`, href: insightsHref(ctx.s, { section: "loop" }) });
+  if (l && l.tone !== "muted" && lines.length < 3) lines.push({ text: `Time to outcome ${l.tone === "good" ? "fell" : "rose"} to ${dur(k.loop.cur)} (from ${dur(k.loop.prev)}).`, href: insightsHref(ctx.s, { section: "loop" }) });
   if (untold.n > 0 && lines.length < 3) lines.push({ text: `${untold.n} shipped ${untold.n === 1 ? "request's customer hasn't" : "requests' customers haven't"} heard yet.`, href: requestsHref(ctx.s, "untold") });
   if (!lines.length) return <Quiet q={q} empty={empty} />;
   return (
@@ -151,10 +151,10 @@ export async function KpiGrid({ ctx, targetHours, aiEntitled }: CardProps & { ta
     aiEntitled ? riskSignals(ctx) : null,
   ]);
   const tiles = (x: D.Kpis, link: boolean) => [
-    { label: "Median loop time", value: dur(x.loop.cur), info: "From a customer speaking up to hearing the outcome: shipped or declined.", delta: durDelta(x.loop, x.hasPrev), spark: x.spark.loop, down: true, sub: x.loop.curN ? `${x.loop.curN} closed loops` : "no closed loops yet", href: requestsHref(ctx.s, "told") },
+    { label: "Median time to outcome", value: dur(x.loop.cur), info: "From a customer speaking up to hearing the outcome: shipped or declined.", delta: durDelta(x.loop, x.hasPrev), spark: x.spark.loop, down: true, sub: x.loop.curN ? `${x.loop.curN} requests closed` : "none closed yet", href: requestsHref(ctx.s, "told") },
     { label: "Median first reply", value: dur(x.resp.cur), info: "From a request coming in to the team's first reply the customer can see.", delta: durDelta(x.resp, x.hasPrev), spark: x.spark.resp, down: true, sub: x.resp.curN ? `${x.resp.curN} answered` : "none answered yet", href: requestsHref(ctx.s, "new") },
-    { label: "Open loops", value: String(x.open), info: "Requests not yet shipped, declined or resolved. Right now, whatever the range.", delta: null, spark: [], down: false, sub: `${x.awaiting} waiting on a first reply`, href: requestsHref(ctx.s, "open") },
-    { label: "ARR at stake", value: formatArr(x.openArr, "", "$0"), info: "Combined ARR of the accounts with an open loop. Each account counts once.", delta: null, spark: [], down: false, sub: "accounts waiting on an answer", href: requestsHref(ctx.s, "open") },
+    { label: "Open requests", value: String(x.open), info: "Requests not yet shipped, declined or resolved. Right now, whatever the range.", delta: null, spark: [], down: false, sub: "right now", href: requestsHref(ctx.s, "open") },
+    { label: "ARR with open requests", value: formatArr(x.openArr, "", "$0"), info: "Combined ARR of the accounts with an open request. Each account counts once.", delta: null, spark: [], down: false, sub: "each account once", href: requestsHref(ctx.s, "open") },
     { label: "New requests", value: String(x.vol.cur), info: "Requests that came in during the range. Duplicates merged into another count once.", delta: countDelta(x.vol.cur, x.vol.prev, x.hasPrev), spark: x.spark.vol, down: false, sub: rangeLabel(ctx.s.range).toLowerCase(), href: requestsHref(ctx.s, "new") },
   ].map(t => ({ ...t, href: link ? t.href : undefined }));
   const riskArr = risk ? atRiskArrCents(risk) : 0;
@@ -208,7 +208,7 @@ export async function FunnelCard({ ctx, q }: CardProps) {
   ];
   return (
     <Card>
-      <CardHead title={q ?? <>The loop <Info>For requests that came in during the range: how many got a reply, a decision (planned, declined or shipped), shipped, and how many customers heard the outcome.</Info></>} after={<Pill ring>{rangeLabel(ctx.s.range)}</Pill>} />
+      <CardHead title={q ?? <>From request to told <Info>For requests that came in during the range: how many got a reply, a decision (planned, declined or shipped), shipped, and how many of those customers were told.</Info></>} after={<Pill ring>{rangeLabel(ctx.s.range)}</Pill>} />
       <div className="card-body">
         {f.received === 0 ? <Empty>No requests came in during this range.</Empty> : (
           <ol className={s.funnel}>
@@ -221,7 +221,7 @@ export async function FunnelCard({ ctx, q }: CardProps) {
                     <span className={s.funnelLabel}>{x.label}</span>
                     <Bar pct={(x.n / f.received) * 100} color={x.key === "told" ? "var(--green)" : "var(--accent)"} />
                     <span className={s.num}>{x.n}</span>
-                    <span className={s.funnelDrop}>{i > 0 && drop > 0 ? `${drop} stopped here` : ""}</span>
+                    <span className={s.funnelDrop}>{i > 0 && drop > 0 ? `${drop} not yet` : ""}</span>
                   </Link>
                 </li>
               );
@@ -317,7 +317,7 @@ export async function TopRequestsCard({ ctx, q }: CardProps) {
   const max = Math.max(1, ...t.rows.map(measure));
   return (
     <Card>
-      <CardHead title={q ?? <>Top requests to build <Info>Requests that are open, planned or in progress, ranked by the ARR behind them (merged duplicates included, each account once) or by how many accounts asked. Change it in Sort &amp; filter.</Info></>} after={<Pill ring>{ctx.s.rank === "arr" ? "by ARR" : ctx.s.rank === "locations" ? "by locations" : "by accounts"}</Pill>} />
+      <CardHead title={q ?? <>Top requests to build <Info>Requests nobody has decided on yet (Open or In review), ranked by the ARR behind them (merged duplicates included, each account once) or by how many accounts asked. Change it in Sort &amp; filter.</Info></>} after={<Pill ring>{ctx.s.rank === "arr" ? "by ARR" : ctx.s.rank === "locations" ? "by locations" : "by accounts"}</Pill>} />
       <div className="card-body col gap-1">
         {t.rows.length === 0 ? <Empty>Nothing open in this view.</Empty> : t.rows.map(r => (
           <Link key={r.shortId} href={`/thread/${r.shortId}`} className={s.barRow}>
@@ -330,7 +330,7 @@ export async function TopRequestsCard({ ctx, q }: CardProps) {
         {conc && conc.share > 0 && (
           <p className={s.note}>
             <span className="fw-med">{Math.round(conc.share * 100)}%</span> of the open demand&apos;s ARR ({ctx.hideArr ? HIDDEN_ARR : formatArr(conc.total, "", "$0")}) sits with the accounts behind the top {conc.k} requests.
-            <Info label="About concentration">When a few requests carry most of the revenue, shipping them closes the most loops for the most money.</Info>
+            <Info label="About concentration">When a few requests carry most of the revenue, shipping them answers the most customers for the most money.</Info>
           </p>
         )}
       </div>
@@ -370,10 +370,10 @@ export async function AgingCard({ ctx }: CardProps) {
   const total = a.reduce((n, x) => n + x.n, 0);
   return (
     <Card>
-      <CardHead title={<>Open loops by age <Info>How long each open request has waited since it came in, and the ARR of the accounts in each group. Right now, whatever the range.</Info></>} after={<Pill ring>{total} open</Pill>} />
+      <CardHead title={<>Open requests by age <Info>How long each open request has waited since it came in, and the ARR of the accounts in each group. Right now, whatever the range.</Info></>} after={<Pill ring>{total} open</Pill>} />
       <div className="card-body">
-        {total === 0 ? <Empty>No open loops. Nothing is slipping.</Empty> : (
-          <ChartOrTable label="Open loops by age" head={["Age", "Open", "ARR"]} rows={a.map(x => [x.label, x.n, formatArr(x.arr, "", "$0")])} chart={
+        {total === 0 ? <Empty>No open requests.</Empty> : (
+          <ChartOrTable label="Open requests by age" head={["Age", "Open", "ARR"]} rows={a.map(x => [x.label, x.n, formatArr(x.arr, "", "$0")])} chart={
             <div className={s.columns}>
               {a.map((x, i) => (
                 <Link key={x.key} href={requestsHref(ctx.s, "aged", { age: x.key })} className={s.column} aria-label={`${x.label}: ${x.n} open, ${formatArr(x.arr, " ARR", "$0 ARR")}`}>
@@ -420,9 +420,9 @@ export async function SpreadCard({ ctx }: CardProps) {
   const max = Math.max(1, ...bins);
   return (
     <Card>
-      <CardHead title={<>Loop time spread <Info>How long loops took, for requests from the range that reached an outcome. p50 is the median. p90 is how long the slowest tenth waited.</Info></>} after={<Pill ring>p50 {dur(k.loop.cur)} · p90 {dur(k.loop.p90)}</Pill>} />
+      <CardHead title={<>Time to outcome, spread <Info>How long it took, for requests from the range that reached an outcome. p50 is the median. p90 is how long the slowest tenth waited.</Info></>} after={<Pill ring>p50 {dur(k.loop.cur)} · p90 {dur(k.loop.p90)}</Pill>} />
       <div className="card-body">
-        {total === 0 ? <Empty>No loops closed in this range yet.</Empty> : (
+        {total === 0 ? <Empty>Nothing closed in this range yet.</Empty> : (
           <ChartOrTable label="Loop time spread" head={["Took", "Loops"]} rows={D.SPREAD_BINS.map((b, i) => [b.label, bins[i]])} chart={
             <div className={s.columns}>
               {D.SPREAD_BINS.map((b, i) => (
@@ -488,7 +488,7 @@ export async function TeamCard({ ctx }: CardProps) {
   if (!rows.length) return null;
   return (
     <Card>
-      <CardHead title={<>Loop health by teammate <Info>Open loops assigned to each person now, their median first reply and the loops they closed during the range.</Info></>} />
+      <CardHead title={<>By teammate <Info>Open requests assigned to each person now, their median first reply and the requests they closed during the range.</Info></>} />
       <div className={`card-body ${s.tableWrap}`}>
         <table className={s.table}>
           <thead><tr><th scope="col">Person</th><th scope="col">Open now</th><th scope="col">First reply</th><th scope="col">Closed</th></tr></thead>
@@ -520,7 +520,7 @@ export async function SegmentCard({ ctx, seg, fields }: CardProps & { seg: strin
   const pct = (a: number, b: number) => b ? `${Math.round((a / b) * 100)}%` : "\u2014";
   return (
     <Card>
-      <CardHead title={<>Loop health by segment <Info>For requests from the range: median time to the first team reply, median time to a decision, and how many closed loops told the customer.</Info></>} after={<SegmentPick value={pick} options={options} />} />
+      <CardHead title={<>Reply speed by segment <Info>For requests from the range: median time to the first team reply, median time to a decision, and how many closed requests told the customer.</Info></>} after={<SegmentPick value={pick} options={options} />} />
       <div className={`card-body ${s.tableWrap}`}>
         {!rows.length ? <Empty>No requests in this range.</Empty> : (
           <table className={s.table}>
@@ -608,7 +608,7 @@ export async function TopAccountsCard({ ctx }: CardProps) {
   const rows = await D.loadTopAccounts(ctx);
   return (
     <Card>
-      <CardHead title={<>Top accounts <Info>Accounts with open loops or new requests in this view, highest ARR first. The line shows their requests per week over 12 weeks.</Info></>} />
+      <CardHead title={<>Top accounts <Info>Accounts with open requests or new requests in this view, highest ARR first. The line shows their requests per week over 12 weeks.</Info></>} />
       <div className={`card-body ${s.tableWrap}`}>
         {rows.length === 0 ? <Empty>No accounts in this view.</Empty> : (
           <table className={s.table}>
@@ -756,10 +756,10 @@ export async function AccountHeadCard({ ctx }: CardProps) {
           <span className="text-sm muted">{formatArr(a.arr, " ARR", "ARR not set")} · {a.people} {a.people === 1 ? "person" : "people"} · last contact {a.last ? formatDate(a.last) : "never"}</span>
         </div>
         <div className={s.acctStats}>
-          <Link href={requestsHref(ctx.s, "open")}><span className="serif">{a.open}</span><span className="text-xs muted">open loops</span></Link>
+          <Link href={requestsHref(ctx.s, "open")}><span className="serif">{a.open}</span><span className="text-xs muted">open requests</span></Link>
           <span>
             <span className="serif" style={{ color: slower && slower > 1.2 ? "var(--rust-deep)" : undefined }}>{dur(a.loop)}</span>
-            <span className="text-xs muted">loop time (you: {dur(a.wsLoop)})</span>
+            <span className="text-xs muted">time to outcome (all: {dur(a.wsLoop)})</span>
           </span>
           <Link href={requestsHref(ctx.s, "shipped")}><span className="serif">{a.shipped}</span><span className="text-xs muted">shipped for them</span></Link>
           <Link href={requestsHref(ctx.s, "new")}><span className="serif">{a.requests}</span><span className="text-xs muted">requests</span></Link>

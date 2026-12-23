@@ -85,7 +85,7 @@ export function ThreadSkeleton({ shortId }: { shortId?: string }) {
                   <SkeletonLine width="32%" height={10} />
                 </div>
               </div>
-              {["Status", "Team", "Person", "Roadmap"].map((label) => (
+              {["Status", "Team", "Owner", "Roadmap"].map((label) => (
                 <div key={label} className="prop">
                   <span className="text-sm muted">{label}</span>
                   <SkeletonBlock height={28} />

@@ -66,7 +66,7 @@ export function Toolbar({ query, options, views, canManage, isAdmin, arrHidden =
     { key: "source", label: "Source", value: scope.source ?? ANY, any: ANY, onChange: set("source"), options: [{ value: ANY, label: "Any source" }, ...options.sources.map(k => ({ value: k, label: sourceLabel(k) }))] },
     ...(options.tags.length ? [{ key: "tag", label: "Tag", value: scope.tag ?? ANY, any: ANY, searchable: options.tags.length > 8, onChange: set("tag"), options: [{ value: ANY, label: "Any tag" }, ...options.tags.map(t => ({ value: t.id, label: t.name }))] }] : []),
     {
-      key: "assignee", label: "Assignee", value: scope.assignee ?? ANY, any: ANY, searchable: options.members.length > 8, onChange: set("assignee"),
+      key: "assignee", label: "Owner", value: scope.assignee ?? ANY, any: ANY, searchable: options.members.length > 8, onChange: set("assignee"),
       options: [{ value: ANY, label: "Anyone" }, { value: "me", label: "Me" }, { value: "none", label: "Unassigned" }, ...options.members.map(m => ({ value: m.id, label: m.name }))],
     },
     ...(options.initiatives.length ? [{

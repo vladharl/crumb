@@ -45,7 +45,7 @@ const STEPS: TourStep[] = [
   { target: "reports", icon: "chart", title: "Reports", body: "What customers want, how fast you answer, and why you said no." },
   { target: "automation", icon: "bolt", title: "Automation", body: "Say who gets which requests and how soon they should answer. You also see what Crumb did." },
   { target: "cmdk", icon: "search", title: "Search", body: "Press ⌘K (Ctrl-K) to open any page or setting." },
-  { target: "notifs", icon: "check", title: "Needs you", body: "Replies, mentions and fixes that wait for you, each with the one button that does it." },
+  { target: "notifs", icon: "check", title: "Waiting on you", body: "Replies, mentions and fixes that wait for you, each with the one button that does it." },
   { target: "settings", icon: "settings", title: "Settings", body: "Install the widget, connect your tools and invite your team." },
 ];
 

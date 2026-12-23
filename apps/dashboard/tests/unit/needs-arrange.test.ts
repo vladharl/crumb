@@ -1,0 +1,36 @@
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("server-only", () => ({}));
+
+import { arrangeNeeds, type NeedsItem } from "@/lib/needs-you";
+
+const row = (kind: NeedsItem["kind"], id: string, at: string, more: Partial<NeedsItem> = {}): NeedsItem => ({
+  key: `${kind}:${id}`, kind, section: "inbox", title: kind, sub: "", href: `/thread/${id}`, action: "Open", at, ...more,
+});
+
+describe("arrangeNeeds", () => {
+  it("shows a request once, with the thing to do first", () => {
+    const out = arrangeNeeds([
+      row("reply", "FB-1", "2026-12-02"), row("portal", "FB-1", "2026-12-01"),
+      row("reply", "FB-2", "2026-12-03"), row("fix", "FB-2", "2026-12-03"),
+      row("mention", "FB-3", "2026-12-03"), row("reply", "FB-3", "2026-12-04"),
+    ]);
+    expect(out.map(n => n.key).sort()).toEqual(["fix:FB-2", "portal:FB-1", "reply:FB-3"]);
+  });
+
+  it("puts safety first, then the longest wait, then the rest, and suggestions last", () => {
+    const out = arrangeNeeds([
+      row("agent", "FB-9", "2026-12-20", { key: "agent:1", proposal: { id: "1" } }),
+      row("mention", "FB-5", "2026-12-19"),
+      row("reply", "FB-1", "2026-12-10"),
+      row("reply", "FB-2", "2026-12-01"),
+      row("line", "FB-3", "2026-12-18", { action: "Open now" }),
+    ]);
+    expect(out.map(n => n.href.slice(8))).toEqual(["FB-3", "FB-2", "FB-1", "FB-5", "FB-9"]);
+  });
+
+  it("keeps a suggestion about a request that also waits for a reply", () => {
+    const out = arrangeNeeds([row("reply", "FB-1", "2026-12-01"), row("agent", "FB-1", "2026-12-01", { key: "agent:1", proposal: { id: "1" } })]);
+    expect(out).toHaveLength(2);
+  });
+});

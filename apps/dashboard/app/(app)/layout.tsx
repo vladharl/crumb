@@ -5,7 +5,7 @@ import { isCloud } from "@/lib/tier";
 import { supportContactEnabled } from "@/lib/email";
 import { isDemo } from "@/lib/demo";
 import { hasFeature } from "@/lib/entitlements";
-import { loadNeedsYou } from "@/lib/needs-you";
+import { countNeedsReply, loadNeedsYou } from "@/lib/needs-you";
 import { readPortal } from "@/lib/portal/config";
 import { AppShell } from "./AppShell";
 import { THEME_BOOT } from "@/components/theme";
@@ -14,7 +14,10 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const { workspace, user } = await requireSession();
   // What waits on this teammate: the sidebar counts and the page strips start
   // from it, and the shell keeps it fresh after that.
-  const needs = await loadNeedsYou(workspace, user).catch(() => []);
+  const [needs, needsReply] = await Promise.all([
+    loadNeedsYou(workspace, user).catch(() => []),
+    countNeedsReply(workspace.id).catch(() => 0),
+  ]);
   return (
     <>
     {/* Sets light or dark before the first paint, so dark never flashes light. */}
@@ -34,6 +37,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       tourDone={user.guideCompletedAt != null || isDemo(workspace)}
       supportEnabled={supportContactEnabled()}
       needs={needs}
+      needsReply={needsReply}
       // The wide sidebar remembers being collapsed (a cookie, so the first
       // paint is already right).
       sideMini={cookies().get("crumb_side")?.value === "mini"}

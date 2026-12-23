@@ -171,7 +171,7 @@ export function RowReplyDrawer({
           <span className="text-xs muted truncate" style={{ maxWidth: 160 }}>{row.submitterName}</span>
           {/* ARR seeds instantly from the row — the revenue unit is visible the
               moment the drawer opens, before the conversation streams in. */}
-          {row.arrAtStakeCents > 0 && <Pill ring>{formatArr(row.arrAtStakeCents, " ARR at stake")}</Pill>}
+          {row.arrAtStakeCents > 0 && <Pill ring>{formatArr(row.arrAtStakeCents, " ARR asking")}</Pill>}
           <StatusPill status={shown as Status} />
           <TrailDots progress={progress} size={13} />
         </div>
@@ -305,7 +305,7 @@ export function RowReplyDrawer({
           </div>
         ) : (
           <div className="rd-foot row gap-2 center" style={{ flexWrap: "wrap" }}>
-            <span className="eyebrow">Close the loop</span>
+            <span className="eyebrow">Send and close</span>
             {emailees && <span className="text-2xs muted">emails {emailees}</span>}
             <div className="row gap-2 center" style={{ marginLeft: "auto" }}>
               <Btn sm icon={<StatusDot status="shipped" />} onClick={() => void statusMove.move("shipped")} disabled={closeDisabled}>Mark shipped</Btn>

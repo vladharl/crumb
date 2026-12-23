@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
-// The inbox's loop-turn views (Your turn, Waiting, Closed, Mine, All) live in
+// The inbox's loop-turn views (Needs a reply, Answered, Closed, Assigned to me, All) live in
 // one dropdown. Its button is named "Inbox view: <label>".
 export const viewButton = (page: Page) => page.getByRole("button", { name: /^Inbox view/ });
 

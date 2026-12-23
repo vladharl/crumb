@@ -36,7 +36,7 @@ test("row ⋯ menu sets status and the loop moves to Closed", async ({ page }) =
   await page.getByRole("dialog").getByRole("button", { name: "Move to Shipped" }).click();
 
   // Shipped is a terminal status: the loop closes, so the item leaves the
-  // default "Your turn" tab and appears under Closed.
+  // default "Needs a reply" tab and appears under Closed.
   await expect(page.locator(".list-row", { hasText: shortId })).toHaveCount(0, { timeout: 10_000 });
   await pickView(page, "Closed");
   await expect(page.locator(".list-row", { hasText: shortId })).toBeVisible({ timeout: 10_000 });

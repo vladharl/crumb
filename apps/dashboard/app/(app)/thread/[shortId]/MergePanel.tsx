@@ -163,7 +163,7 @@ export function MergePanel({
                 distinct accounts asking (followers — people — kept as the
                 secondary count). */}
             <span className="text-xs muted">
-              {formatArr(merge.combinedArrCents, " ARR at stake")} · {merge.accountCount} {merge.accountCount === 1 ? "account" : "accounts"}
+              {formatArr(merge.combinedArrCents, " ARR asking")} · {merge.accountCount} {merge.accountCount === 1 ? "account" : "accounts"}
               {merge.followerCount > merge.accountCount && ` · ${merge.followerCount} ${merge.followerCount === 1 ? "follower" : "followers"}`}
             </span>
           </div>

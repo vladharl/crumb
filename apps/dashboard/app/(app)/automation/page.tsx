@@ -50,7 +50,7 @@ export default async function WhoGetsWhat() {
             <Lines n={pic.to.length + (pic.left ? 1 : 0)} other={pic.from.length} flip />
             <div className={s.side}>
               {pic.to.map(b => <PicBox key={b.key} box={b} tone={s.to!} />)}
-              {pic.left > 0 && <PicBox box={{ key: "left", label: "Nobody yet", n: pic.left }} tone={s.left!} />}
+              {pic.left > 0 && <PicBox box={{ key: "left", label: "No rule matched", n: pic.left }} tone={s.left!} />}
             </div>
           </div>
           <p className={s.when}>Last {PAST_DAYS} days</p>
