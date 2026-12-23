@@ -61,6 +61,7 @@ VALUES: <one sentence: what the old code gives for your example, and what the fi
 Rules:
 - The test must fail on the old code and pass on the fixed code. Take an example where the two give a different result.
 - Work out the expected value from what the customer should see, step by step.
+- Make small example data of your own inside the test. Don't rely on values from a file that isn't shown here.
 - Call the changed code itself. Don't copy it into the test, and don't read source files.
 - Use only what the test file already imports. If the changed function isn't imported there, but can be, put the import line first in the test.
 - At most 15 lines. No network, no files, no clock, no random values.
