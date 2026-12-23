@@ -31,7 +31,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         workspaceName: workspace.name,
       }}
       showAi={hasFeature(workspace, "ai")}
-      showAsk={isCloud() && !isDemo(workspace)}
+      showAsk={isCloud()}
       // The sidebar's "Ideas portal" opens the live page once it's published.
       portalHref={readPortal(workspace.portal).enabled ? `/${workspace.slug}/ideas` : null}
       demo={isDemo(workspace)}

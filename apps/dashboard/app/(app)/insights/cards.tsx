@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Card, CardHead, Pill, StatusPill, STATUS_LABELS, type Status } from "@crumb/ui";
+import { viewQuestions } from "@/lib/ask-questions";
 import { formatArr } from "@/lib/priority";
 import { formatDate } from "@/lib/timefmt";
 import { riskReasons } from "@/lib/insights/risk-words";
@@ -333,11 +334,7 @@ export async function BuildCard({ ctx, q }: CardProps) {
 
 /** Ask a question about this view (Cloud AI): opens Ask with the scope written in. */
 export function AskCard({ scopeText }: { scopeText: string }) {
-  const suggestions = [
-    `Which enterprise accounts are waiting the longest${scopeText}?`,
-    `What do customers ask for most${scopeText}?`,
-    `Which bugs come up again and again${scopeText}?`,
-  ];
+  const suggestions = viewQuestions(scopeText);
   return (
     <Card>
       <CardHead title="Ask about this view" after={<Pill ring>AI</Pill>} />
