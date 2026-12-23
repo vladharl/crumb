@@ -10,13 +10,14 @@
 
 import { record, EventType, type eventWithTime } from "rrweb";
 import { currentOs, readOs } from "./os";
-import { isSecretKey, redactPairs, redactUrl } from "./redact";
+import { MAX_READ, toNetEvent, type NetHeader, type RawNet } from "./net";
+import { redactUrl } from "./redact";
 
 type BufferOpts = {
   apiBase: string;
   workspaceSlug: string;
-  /** Host opted in with data-record-network-bodies="true" on the widget
-   *  script tag. Off by default: requests record without bodies. */
+  /** Requests record with headers, payload and response, unless the host set
+   *  data-record-network-bodies="false" on the widget script tag. */
   captureBodies?: boolean;
 };
 type StartOpts = BufferOpts & { sessionToken: string };
@@ -47,10 +48,14 @@ const WINDOW_LOOKBACK_MS = 5 * 60_000;
 // snapshot is usually bigger), so only small chunks ask for it.
 const KEEPALIVE_MAX_BYTES = 60_000;
 
-// Network capture: cap per-body size + total count so the network stream can't
-// blow past the per-session byte/event caps on its own.
-const MAX_NET_BODY = 2048;
-const MAX_NET_EVENTS = 200;
+// Network capture: cap the count and the size of all headers and bodies (one
+// body's cap is in net.ts), so requests can't use up the session's caps, or a
+// stretch of the pre-consent window, on their own.
+const MAX_NET_EVENTS = 500;
+const MAX_NET_CHARS = 3_000_000;
+const WINDOW_NET_CHARS = 400_000;
+// A response still arriving after this records without its text.
+const READ_MS = 5_000;
 
 // One stretch of the window: a full snapshot and what followed it. `full`: it
 // hit the caps on its own, so it keeps its start and drops the rest.
@@ -72,6 +77,7 @@ type State = {
   flushTimer: ReturnType<typeof setTimeout> | null;
   stopped: boolean;
   netCount: number;
+  netChars: number;
   restoreNetwork: (() => void) | null;
 };
 
@@ -209,7 +215,7 @@ function emit(e: eventWithTime, isCheckout?: boolean) {
   if (!state || state.stopped) return;
   // rrweb's Meta event records the page URL too (see page_url in flush).
   if (e.type === EventType.Meta) e.data.href = redactUrl(e.data.href);
-  if (!state.token) { keepRecent(state.window, e, isCheckout); return; }
+  if (!state.token) { if (isCheckout && e.type === EventType.Meta) state.netChars = 0; keepRecent(state.window, e, isCheckout); return; }
   state.buffer.push(e);
   // Approximate the new bytes without re-summing the whole buffer each time.
   state.bufferBytes += size(e);
@@ -239,103 +245,68 @@ function emit(e: eventWithTime, isCheckout?: boolean) {
 // ride the same rrweb stream via addCustomEvent, so they chunk/store/align on
 // the timeline for free. The player extracts them by `data.tag === "network"`.
 //
-// Privacy: a request records as method, URL (secret-looking query values
-// redacted), status and timing. Bodies are recorded only when the host opts in
-// (StartOpts.captureBodies), and even then secret-looking form, query and JSON
-// values are redacted. Headers and cookies are never recorded. toNetEvent is the
-// one place that policy lives; both wrappers route through it.
-
-type NetEvent = {
-  method: string;
-  url: string;
-  status: number;
-  durationMs: number;
-  reqBody?: string;
-  respBody?: string;
-  reqBytes?: number;
-  respBytes?: number;
-  error?: string;
-};
-
-// What a wrapper saw, before the policy is applied.
-type RawNet = {
-  method: string;
-  url: string;
-  status: number;
-  durationMs: number;
-  error?: string;
-  reqBody?: unknown;  // whatever was handed to fetch / XHR.send
-  respText?: string;  // only read when bodies are on
-};
-
-function clip(s: string): string {
-  return s.length > MAX_NET_BODY ? s.slice(0, MAX_NET_BODY) + "…[truncated]" : s;
-}
-
-// Secret-named values (query string, form body, JSON key) go by the names in
-// ./redact, the same ones the widget's page URLs and the server use. With
-// bodies on, a secret under an innocent name still records.
-
-// Parsed JSON: secret-keyed values go, strings get the pair pass (a presigned
-// URL inside a response, say).
-function scrub(v: unknown, key = ""): unknown {
-  if (isSecretKey(key)) return "[redacted]";
-  if (typeof v === "string") return redactPairs(v);
-  if (Array.isArray(v)) return v.map(x => scrub(x));
-  if (v && typeof v === "object") {
-    const out: Record<string, unknown> = {};
-    for (const k of Object.keys(v)) out[k] = scrub((v as Record<string, unknown>)[k], k);
-    return out;
-  }
-  return v;
-}
-
-// "key": value pairs in text that isn't one JSON document (NDJSON, JSONP).
-const JSON_PAIR = /("([^"\\]*)"\s*:\s*)("(?:[^"\\]|\\.)*"|[^\s,}\]]+)/g;
-
-export function redactBody(s: string): string {
-  try { return JSON.stringify(scrub(JSON.parse(s))); } catch { /* not a JSON document */ }
-  return redactPairs(s.replace(JSON_PAIR, (m, head: string, k: string) => (isSecretKey(k) ? `${head}"[redacted]"` : m)));
-}
-
-function bodyToText(body: unknown): { text?: string; bytes?: number } {
-  if (body == null) return {};
-  if (typeof body === "string" || body instanceof URLSearchParams) {
-    const s = String(body);
-    return { text: clip(redactBody(s)), bytes: s.length };
-  }
-  const name = (body as { constructor?: { name?: string } })?.constructor?.name;
-  return { text: `[${name ?? "binary"}]` };
-}
-
-// What one captured request becomes on the recording.
-export function toNetEvent(r: RawNet, withBodies: boolean): NetEvent {
-  const ev: NetEvent = { method: r.method, url: redactUrl(r.url), status: r.status, durationMs: r.durationMs };
-  if (r.error) ev.error = r.error;
-  if (!withBodies) return ev;
-  const req = bodyToText(r.reqBody);
-  if (req.text !== undefined) { ev.reqBody = req.text; ev.reqBytes = req.bytes; }
-  if (r.respText !== undefined) { ev.respBody = clip(redactBody(r.respText)); ev.respBytes = r.respText.length; }
-  return ev;
-}
+// Privacy: what stays of a request is decided in net.ts; both wrappers route
+// through it. Browsers don't show a page its cookies or the headers they add
+// themselves (User-Agent, Origin), and for another site's answer only the
+// headers that site exposes.
 
 function isTextContentType(ct: string): boolean {
-  return /json|text|xml|form-urlencoded|javascript/i.test(ct);
+  return /json|text|xml|form-urlencoded|javascript/i.test(ct) && !/event-stream/i.test(ct);
+}
+
+const list = (h: HeadersInit | undefined): NetHeader[] => {
+  const out: NetHeader[] = [];
+  try { new Headers(h).forEach((v, k) => { out.push([k, v]); }); } catch { /* not headers: fetch throws on them too */ }
+  return out;
+};
+
+// Why a response has no text on the recording, or undefined when it should.
+function unread(contentType: string, length: number): string | undefined {
+  if (contentType && !isTextContentType(contentType)) return `[${contentType.split(";")[0]!.slice(0, 100)}]`;
+  return length > MAX_READ ? `[too large: ${Math.round(length / 1000)} KB]` : undefined;
+}
+
+// The text of a copied response. Gives up on one that is too large or still
+// open after a few seconds, so a stream never holds its request back.
+async function readText(res: Response): Promise<Pick<RawNet, "respText" | "respNote">> {
+  const reader = res.body?.getReader();
+  if (!reader) return {};
+  const decoder = new TextDecoder();
+  let text = "";
+  let late: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<null>(done => { late = setTimeout(() => done(null), READ_MS); });
+  try {
+    for (;;) {
+      const part = await Promise.race([reader.read(), timeout]);
+      if (!part) return { respNote: "[still loading]" };
+      if (part.done) return { respText: text + decoder.decode() };
+      text += decoder.decode(part.value, { stream: true });
+      if (text.length > MAX_READ) return { respNote: `[too large: over ${MAX_READ / 1000} KB]` };
+    }
+  } finally {
+    clearTimeout(late);
+    void reader.cancel().catch(() => {});
+  }
 }
 
 const bodiesOn = (): boolean => state?.opts.captureBodies === true;
 
 function recordNet(r: RawNet): void {
   if (!state || state.stopped) return;
+  try { r.url = new URL(r.url, document.baseURI).href; } catch { /* keep it as the page wrote it */ }
   // The count caps a session; the window's own caps bound it before consent.
   if (state.token) {
     if (state.netCount >= MAX_NET_EVENTS) return;
     state.netCount += 1;
   }
-  try { record.addCustomEvent("network", toNetEvent(r, bodiesOn())); } catch { /* recorder gone */ }
+  let ev = toNetEvent(r, bodiesOn());
+  const chars = JSON.stringify(ev).length;
+  if (state.netChars + chars > (state.token ? MAX_NET_CHARS : WINDOW_NET_CHARS)) ev = toNetEvent(r, false);
+  else state.netChars += chars;
+  try { record.addCustomEvent("network", ev); } catch { /* recorder gone */ }
 }
 
-type XhrMeta = { method: string; url: string; started: number; body?: unknown };
+type XhrMeta = { method: string; url: string; started: number; headers: NetHeader[]; body?: unknown };
 interface XhrWithMeta extends XMLHttpRequest { __crumbNet?: XhrMeta }
 
 function patchNetwork(apiBase: string): () => void {
@@ -351,22 +322,40 @@ function patchNetwork(apiBase: string): () => void {
       method = (init?.method || (typeof input !== "string" && !(input instanceof URL) ? input.method : "") || "GET").toUpperCase();
     } catch { /* leave defaults */ }
     if (skip(url)) return origFetch.apply(this, args);
-    const started = Date.now();
-    const reqBody = init?.body;
+    const at = Date.now();
+    let reqHeaders: NetHeader[] = [];
+    let reqBody: unknown = init?.body;
+    if (bodiesOn()) {
+      const req = typeof input !== "string" && !(input instanceof URL) ? input : null;
+      reqHeaders = list(init?.headers ?? req?.headers);
+      // A Request carries its own payload: copy it before fetch uses it up.
+      if (req?.body && !init?.body && !unread(req.headers.get("content-type") ?? "", 0)) {
+        try { reqBody = readText(req.clone() as unknown as Response); } catch { /* already used */ }
+      }
+    }
+    // The rest is read in the background: the page never waits for it.
+    const done = async (r: Omit<RawNet, "at" | "method" | "url" | "durationMs" | "reqHeaders" | "reqBody">, copy?: Response): Promise<void> => {
+      const seen: RawNet = { at, method, url, durationMs: Date.now() - at, reqHeaders, ...r };
+      if (reqBody instanceof Promise) {
+        const got = await (reqBody as ReturnType<typeof readText>).catch(() => ({}) as Awaited<ReturnType<typeof readText>>);
+        seen.reqBody = got.respText ?? got.respNote;
+      } else seen.reqBody = reqBody;
+      if (copy) Object.assign(seen, await readText(copy).catch(() => ({})));
+      recordNet(seen);
+    };
     return origFetch.apply(this, args).then(
       (res) => {
-        const r: RawNet = { method, url, status: res.status, durationMs: Date.now() - started, reqBody };
-        // Response text only when the host opted into bodies; read from a
-        // clone in the background so we never delay the caller's response.
-        if (bodiesOn() && isTextContentType(res.headers.get("content-type") ?? "")) {
-          res.clone().text().then(t => recordNet({ ...r, respText: t }), () => recordNet(r));
-        } else {
-          recordNet(r);
+        let copy: Response | undefined;
+        let respNote: string | undefined;
+        if (bodiesOn()) {
+          respNote = unread(res.headers.get("content-type") ?? "", Number(res.headers.get("content-length")) || 0);
+          if (!respNote && res.body) try { copy = res.clone(); } catch { /* already used */ }
         }
+        void done({ status: res.status, respHeaders: bodiesOn() ? list(res.headers) : undefined, respNote }, copy);
         return res;
       },
       (err: unknown) => {
-        recordNet({ method, url, status: 0, durationMs: Date.now() - started, reqBody, error: err instanceof Error ? err.message : String(err) });
+        void done({ status: 0, error: err instanceof Error ? err.message : String(err) });
         throw err;
       },
     );
@@ -376,6 +365,7 @@ function patchNetwork(apiBase: string): () => void {
   // structurally satisfy both overloads — so we type the wrapper loosely and
   // assert it back to the prototype's type.
   const origOpen = XMLHttpRequest.prototype.open as (...a: unknown[]) => void;
+  const origHeader = XMLHttpRequest.prototype.setRequestHeader;
   const origSend = XMLHttpRequest.prototype.send as (...a: unknown[]) => void;
   XMLHttpRequest.prototype.open = function (this: XhrWithMeta, ...args: unknown[]) {
     const url = args[1];
@@ -383,26 +373,34 @@ function patchNetwork(apiBase: string): () => void {
       method: String(args[0] ?? "GET").toUpperCase(),
       url: typeof url === "string" ? url : url instanceof URL ? url.href : String(url),
       started: 0,
+      headers: [],
     };
     return origOpen.apply(this, args);
   } as typeof XMLHttpRequest.prototype.open;
+  XMLHttpRequest.prototype.setRequestHeader = function (this: XhrWithMeta, name: string, value: string) {
+    this.__crumbNet?.headers.push([String(name), String(value)]);
+    return origHeader.call(this, name, value);
+  };
   XMLHttpRequest.prototype.send = function (this: XhrWithMeta, ...args: unknown[]) {
     const meta = this.__crumbNet;
     if (meta && !skip(meta.url)) {
       meta.started = Date.now();
       meta.body = args[0];
       this.addEventListener("loadend", () => {
-        let respText: string | undefined;
+        const seen: RawNet = { at: meta.started, method: meta.method, url: meta.url, status: this.status, durationMs: Date.now() - meta.started, reqHeaders: meta.headers, reqBody: meta.body };
         if (bodiesOn()) {
           try {
-            const ct = this.getResponseHeader("content-type") ?? "";
-            if ((this.responseType === "" || this.responseType === "text") && isTextContentType(ct)) {
-              respText = String(this.responseText ?? "");
-            }
+            seen.respHeaders = this.getAllResponseHeaders().trim().split(/[\r\n]+/).filter(Boolean).map(l => {
+              const i = l.indexOf(":");
+              return [l.slice(0, i), l.slice(i + 1).trim()];
+            });
+            seen.respNote = unread(this.getResponseHeader("content-type") ?? "", 0);
+            if (!seen.respNote && (this.responseType === "" || this.responseType === "text")) seen.respText = String(this.responseText ?? "");
+            else if (!seen.respNote && this.responseType === "json" && this.response != null) seen.respText = JSON.stringify(this.response);
           } catch { /* cross-origin response text may throw */ }
         }
-        recordNet({ method: meta.method, url: meta.url, status: this.status, durationMs: Date.now() - meta.started, reqBody: meta.body, respText });
-      });
+        recordNet(seen);
+      }, { once: true });
     }
     return origSend.apply(this, args);
   } as typeof XMLHttpRequest.prototype.send;
@@ -410,6 +408,7 @@ function patchNetwork(apiBase: string): () => void {
   return () => {
     window.fetch = origFetch;
     XMLHttpRequest.prototype.open = origOpen as typeof XMLHttpRequest.prototype.open;
+    XMLHttpRequest.prototype.setRequestHeader = origHeader;
     XMLHttpRequest.prototype.send = origSend as typeof XMLHttpRequest.prototype.send;
   };
 }
@@ -452,6 +451,7 @@ function begin(opts: BufferOpts, token: string | null) {
     flushTimer: null,
     stopped: false,
     netCount: 0,
+    netChars: 0,
     restoreNetwork: null,
   };
   void readOs();

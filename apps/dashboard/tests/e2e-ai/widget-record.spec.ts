@@ -21,7 +21,7 @@ async function openForm(page: Page, baseURL: string) {
   await page.route("http://shop.test/**", (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === "/api/cart") return route.fulfill({ status: 500, body: "no" });
-    if (path !== "/") return route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
+    if (path !== "/") return route.fulfill({ status: 200, contentType: "application/json", body: '{"ok":true}' });
     return route.fulfill({
       contentType: "text/html",
       body: `<!doctype html><title>Shop</title><h1>Shop</h1>
@@ -49,6 +49,20 @@ test("every type of feedback offers the recording, and an idea's recording shows
   const chunks: string[] = [];
   page.on("request", r => { if (r.url().includes("/replay-sessions/")) chunks.push(r.url()); });
   await openForm(page, baseURL!);
+  // The recorder is a second bundle; it buffers from when it lands.
+  await page.waitForFunction(() => "__crumbRecord__" in window);
+  await page.waitForTimeout(300);
+  await page.evaluate(async () => {
+    await fetch("/api/order", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer t0psecret" }, body: JSON.stringify({ bread: "baguette", password: "hunter2" }) });
+    await fetch(new Request("/api/copy", { method: "POST", headers: { "Content-Type": "text/plain" }, body: "from a Request" }));
+    await new Promise<void>(done => {
+      const x = new XMLHttpRequest();
+      x.open("PUT", "/api/cart/1");
+      x.setRequestHeader("X-Shop", "tiny");
+      x.onloadend = () => done();
+      x.send("qty=2&token=s3cret");
+    });
+  });
   const record = page.getByRole("switch", { name: "Record my session" });
   for (const type of ["bug", "question", "idea"]) {
     await page.locator(`[data-act="type"][data-type="${type}"]`).click();
@@ -61,6 +75,27 @@ test("every type of feedback offers the recording, and an idea's recording shows
   const shortId = await send(page);
   await page.goto(`/thread/${shortId}`);
   await expect(page.getByText("Session replay").first()).toBeVisible();
+
+  // Every request opens to what was sent and what came back.
+  const network = page.getByRole("region", { name: "Network" });
+  await expect(async () => { // a click before the page is ready is lost
+    await page.getByRole("button", { name: "Watch replay" }).click({ timeout: 1000 });
+    await expect(page.getByRole("dialog", { name: "Session replay" })).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await expect(network).toBeVisible({ timeout: 15_000 });
+  await expect(network.locator("li[data-lit]").first()).toBeVisible();
+  await network.getByRole("button", { name: /\/api\/order/ }).click();
+  await expect(network).toContainText("http://shop.test/api/order");
+  await expect(network).toContainText('"bread": "baguette"');
+  await expect(network).toContainText("authorization: [redacted]");
+  await expect(network).toContainText('"ok": true');
+  await expect(network).toContainText("content-type: application/json");
+  await network.getByRole("button", { name: /\/api\/copy/ }).click();
+  await expect(network).toContainText("from a Request");
+  await network.getByRole("button", { name: /\/api\/cart\/1/ }).click();
+  await expect(network).toContainText("X-Shop: tiny");
+  await expect(network).toContainText("qty=2&token=[redacted]");
+  await expect(network).not.toContainText(/hunter2|t0psecret|s3cret/);
 });
 
 test("an idea carries the page's console, network and errors, without the secrets", async ({ page, baseURL }) => {
