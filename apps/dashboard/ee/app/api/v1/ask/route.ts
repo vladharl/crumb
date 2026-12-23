@@ -4,6 +4,7 @@ import { getActiveSession } from "@/lib/server";
 import { hasFeature, usageAnalyticsAllowed } from "@/lib/entitlements";
 import { askFeedback } from "@/lib/ai/ask";
 import { askUsage } from "@/lib/ai/ask-usage";
+import { askDemo } from "@/lib/ask-demo";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -33,8 +34,6 @@ function classifyAsk(question: string): "feedback" | "usage" {
 
 export async function POST(req: Request) {
   const { workspace, user } = await getActiveSession();
-  if (isDemo(workspace)) return NextResponse.json({ error: "demo_read_only" }, { status: 403 });
-
   let body: { question?: unknown } = {};
   try {
     body = await req.json();
@@ -43,6 +42,12 @@ export async function POST(req: Request) {
   }
   const question = typeof body.question === "string" ? body.question : "";
   if (!question.trim()) return NextResponse.json({ error: "empty" }, { status: 400 });
+
+  // The public demo never calls the model: it answers the suggested questions only.
+  if (isDemo(workspace)) {
+    const a = await askDemo(workspace.id, question);
+    return a ? NextResponse.json(a) : NextResponse.json({ error: "demo_question" }, { status: 403 });
+  }
 
   // Usage analytics needs both the AI stack and the usage_analytics entitlement.
   // Without it, every question goes to the feedback engine.
