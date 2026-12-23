@@ -19,7 +19,7 @@ export async function saveFixAuto(input: { mode: string; testUrl: string }): Pro
   if (typeof input.testUrl === "string" && input.testUrl.trim() && !testUrl) return { ok: false, error: "bad_test_url" };
   const auto = readFixMode(input.mode);
   const before = readFixAuto(workspace.fix, repo);
-  // What Settings > Routing holds for this repository stays (lib/flow).
+  // What Automation holds for this repository stays (lib/flow).
   const kept = workspace.fix?.repo?.toLowerCase() === repo.toLowerCase() ? workspace.fix : {};
   await db.update(workspaces).set({ fix: { ...kept, repo, auto, testUrl, by: user.id } }).where(eq(workspaces.id, workspace.id));
   if (before.mode !== auto) await auditAs(workspace.id, user, { action: "fix.updated", meta: { repo, from: before.mode, to: auto } });

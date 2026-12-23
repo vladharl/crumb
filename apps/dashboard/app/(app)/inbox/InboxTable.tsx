@@ -267,7 +267,7 @@ export function InboxTable({
 }: {
   // Product analytics cohorts picked in Settings > Integrations, offered as a filter.
   cohorts?: Array<{ id: string; name: string }>;
-  // The workspace's queues, offered as a filter (Settings > Workflow).
+  // The workspace's teams, offered as a filter (Automation).
   queues?: Array<{ id: string; name: string }>;
   // The workspace's product lines, offered as a filter (Settings > Product lines).
   lines?: Array<{ id: string; name: string }>;
@@ -1266,9 +1266,9 @@ export function InboxTable({
                 options: [{ value: ANY, label: "Any product line" }, ...lines.map(l => ({ value: l.id, label: l.name })), { value: INITIATIVE_NONE, label: "No product line" }],
               }] : []),
               ...(queues.length > 0 ? [{
-                key: "queue", label: "Queue", any: ANY, value: filters.queue ?? ANY,
+                key: "queue", label: "Team", any: ANY, value: filters.queue ?? ANY,
                 onChange: (v: string) => setFilters({ queue: v === ANY ? null : v }),
-                options: [{ value: ANY, label: "Any queue" }, ...queues.map(q => ({ value: q.id, label: q.name }))],
+                options: [{ value: ANY, label: "Any team" }, ...queues.map(q => ({ value: q.id, label: q.name }))],
               }] : []),
               ...(rows.some(r => r.lane) || filters.lane ? [{
                 key: "lane", label: "Goes to", any: ANY, value: filters.lane ?? ANY,
@@ -1676,7 +1676,7 @@ export function InboxTable({
                       </span>
                     )}
                     {dueLabel(it, nowMs) && (
-                      <span className={`inbox-due${dueLabel(it, nowMs)!.over ? " over" : ""}`} title="First reply target for its queue">
+                      <span className={`inbox-due${dueLabel(it, nowMs)!.over ? " over" : ""}`} title="First reply target for its team">
                         {dueLabel(it, nowMs)!.text}
                       </span>
                     )}

@@ -10,7 +10,7 @@ import { releaseTopics } from "@/lib/signals/topic-query";
 import s from "../signals.module.css";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Release compare · Signals" };
+export const metadata = { title: "App releases and reviews" };
 
 const pct = (n: number, d: number) => (d ? Math.round((n / d) * 100) : 0);
 
@@ -61,7 +61,7 @@ export default async function Releases({ searchParams }: { searchParams?: Record
 
   return (
     <div className={s.page}>
-      <PageHead crumb={<Link href="/signals">Signals</Link>} title="Release compare" />
+      <PageHead crumb="Reports" title="App releases and reviews" />
       <SignalsToolbar path="/signals/releases" query={query} options={{ ...options, versions: [] }} resultCount={releases.length} />
       {!platform || releases.length === 0 ? (
         <Card><div className={s.empty}>No app versions in this range yet. Versions come from App Store, TestFlight and Google Play, or from <span className="mono">crumb.setContext({"{ app_version }"})</span> in the widget.</div></Card>

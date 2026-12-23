@@ -221,7 +221,7 @@ export type ThreadData = {
   decisionLog?: boolean;
   // Revenue impact over a location > account > parent hierarchy, counted once.
   impact?: { arrCents: number; locations: number; accounts: number; parents: number } | null;
-  // Its queue (Settings > Workflow), first-reply due time and the choices.
+  // Its team (Automation), first-reply due time and the choices.
   queue?: { id: string | null; replyDueAt: string | null; options: Array<{ value: string; label: string }> };
   initiative: ThreadInitiativeOption | null;
   initiativeOptions: ThreadInitiativeOption[];
@@ -856,20 +856,20 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
               )}
               {data.queue && data.queue.options.length > 0 && (
                 <>
-                  <span className="eyebrow">Queue</span>
+                  <span className="eyebrow">Team</span>
                   {canWrite ? (
                     <Dropdown
                       size="sm"
-                      ariaLabel="Queue"
+                      ariaLabel="Team"
                       value={data.queue.id ?? "__none"}
                       disabled={pending}
                       onChange={v => startTransition(async () => {
                         if (await runAction(toast, () => setQueue(item.shortId, v === "__none" ? null : v))) router.refresh();
                       })}
-                      options={[{ value: "__none", label: "No queue" }, ...data.queue.options]}
+                      options={[{ value: "__none", label: "No team" }, ...data.queue.options]}
                     />
                   ) : (
-                    <span className="text-sm">{data.queue.options.find(o => o.value === data.queue?.id)?.label ?? "No queue"}</span>
+                    <span className="text-sm">{data.queue.options.find(o => o.value === data.queue?.id)?.label ?? "No team"}</span>
                   )}
                   {data.queue.replyDueAt && !messages.some(m => m.kind === "vendor" && !m.internal) && (
                     <span className="text-xs muted">{dueText(data.queue.replyDueAt)}</span>

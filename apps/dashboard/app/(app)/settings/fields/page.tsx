@@ -3,7 +3,9 @@ import { getActiveSession } from "@/lib/server";
 import { isDemo } from "@/lib/demo";
 import { listFields } from "@/lib/custom-fields-db";
 import { ENTITIES } from "@/lib/custom-fields";
+import { decisionLogOn } from "@/lib/workflow";
 import { FieldsPanel } from "./FieldsPanel";
+import { ReasonSwitch } from "./ReasonSwitch";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Fields · Settings" };
@@ -22,6 +24,10 @@ export default async function FieldsPage() {
           </div>
         </Card>
       ))}
+      <Card id="reasons">
+        <CardHead title="Reasons" />
+        <div className="card-body"><ReasonSwitch on={decisionLogOn(workspace.workflow)} canEdit={canEdit} /></div>
+      </Card>
     </>
   );
 }

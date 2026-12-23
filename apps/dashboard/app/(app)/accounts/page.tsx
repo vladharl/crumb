@@ -12,7 +12,7 @@ import { ArrSourceMenu } from "./ArrSourceMenu";
 import { AccountsView } from "./AccountsView";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Accounts" };
+export const metadata = { title: "Customers" };
 
 export default async function AccountsListPage({ searchParams }: { searchParams?: { view?: string } }) {
   const view = searchParams?.view === "tree" ? "tree" : "flat";
@@ -31,8 +31,7 @@ export default async function AccountsListPage({ searchParams }: { searchParams?
   return (
     <>
       <PageHead
-        crumb="Accounts"
-        title="Customer accounts"
+                title="Customers"
         actions={
           <>
             {(arr?.nested ?? 0) > 0 && <AccountsView view={view} />}

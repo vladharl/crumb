@@ -7,7 +7,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 export type RoomPage = { href: string; label: string; external?: boolean; match?: (p: string, q: URLSearchParams) => boolean };
 
 /**
- * A room's own pages, above the page. The Roadmap's few pages are tabs; the
+ * A room's own pages, above the page. The Roadmap's and Automation's few pages are tabs; the
  * Reports list is long, so it is one dropdown: the plain questions first,
  * then "More reports".
  */
@@ -45,7 +45,7 @@ export function RoomNav({ room, pages, questions = 6 }: { room: string; pages: R
 
   return (
     <div className="room-nav">
-      <nav className="seg" aria-label={room === "roadmap" ? "Roadmap" : room}>
+      <nav className="seg" aria-label={room[0]!.toUpperCase() + room.slice(1)}>
         {pages.map(p => p.external ? (
           <a key={p.href} href={p.href} target="_blank" rel="noopener noreferrer" aria-label={`${p.label} (opens in a new tab)`}>{p.label} ↗</a>
         ) : (

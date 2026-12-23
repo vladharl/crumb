@@ -5,7 +5,7 @@ import { test, expect } from "@playwright/test";
 // columns render empty; we assert the board chrome, not specific cards.)
 test("initiatives renders the Now/Next/Later board", async ({ page }) => {
   await page.goto("/initiatives");
-  await expect(page.getByRole("heading", { name: /^Roadmap items$/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Roadmap$/ })).toBeVisible();
   await expect(page.getByText("Now", { exact: true })).toBeVisible();
   await expect(page.getByText("Next", { exact: true })).toBeVisible();
   await expect(page.getByText("Later", { exact: true })).toBeVisible();

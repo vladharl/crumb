@@ -52,13 +52,13 @@ test("a setup link creates a workspace and its signed-in admin, once", async ({ 
   await context.clearCookies();
   await page.goto(link);
   await expect(page).toHaveURL(/\/login$/);
-  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Welcome back." })).toBeVisible();
 });
 
 test("/onboard without a valid link sends people to sign in", async ({ page }) => {
   for (const path of ["/onboard", "/onboard?token=not-a-setup-token"]) {
     await page.goto(path);
     await expect(page).toHaveURL(/\/login$/);
-    await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Welcome back." })).toBeVisible();
   }
 });

@@ -476,7 +476,7 @@ export async function TargetCard({ ctx, canManage, targetHours }: CardProps & { 
               <span className="text-xs muted">Shipped {k.decided.shipped} · Planned or in progress {k.decided.planned} · Declined {k.decided.declined} · Open {k.decided.of - k.decided.n}</span>
             </>
           )}
-          <Link href="/insights/decisions" className="text-xs">Decision log →</Link>
+          <Link href="/insights/decisions" className="text-xs">Why we said no →</Link>
         </div>
       </div>
     </Card>
@@ -511,12 +511,12 @@ const TIER_NAMES: Record<string, string> = { enterprise: "Enterprise ($100k+)", 
 export async function SegmentCard({ ctx, seg, fields }: CardProps & { seg: string; fields: Array<{ id: string; label: string }> }) {
   const options = [
     ...(ctx.hideArr ? [] : [{ value: "tier", label: "By account tier" }]),
-    { value: "queue", label: "By queue" },
+    { value: "queue", label: "By team" },
     ...fields.map(f => ({ value: `field:${f.id}`, label: `By ${f.label}` })),
   ];
   const pick = options.find(o => o.value === seg)?.value ?? options[0].value;
   const rows = await D.loadLoopBySegment(ctx, pick as D.SegmentSplit);
-  const name = (k: string) => !k ? (pick === "queue" ? "No queue" : "Not set") : pick === "tier" ? (TIER_NAMES[k] ?? k) : k;
+  const name = (k: string) => !k ? (pick === "queue" ? "No team" : "Not set") : pick === "tier" ? (TIER_NAMES[k] ?? k) : k;
   const pct = (a: number, b: number) => b ? `${Math.round((a / b) * 100)}%` : "\u2014";
   return (
     <Card>

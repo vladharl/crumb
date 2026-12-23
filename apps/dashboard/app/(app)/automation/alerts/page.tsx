@@ -9,19 +9,20 @@ import { parseSignalScope, PLATFORM_LABEL, signalQuery } from "@/lib/signals/sco
 import { sourceLabel } from "@/lib/signals/types";
 import { fmtExpected } from "@/lib/signals/spikes";
 import { gmailTime } from "@/lib/timefmt";
+import { Info } from "../../insights/charts";
 import { AlertRules, NewAlert, type RuleRow } from "./AlertRules";
 import s from "./alerts.module.css";
-import sig from "../signals.module.css";
+import sig from "../../signals/signals.module.css";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Alerts · Signals" };
+export const metadata = { title: "Alerts · Automation" };
 
 const WIN = { 1: "hour", 6: "6 hours", 24: "24 hours" } as const;
 
 function describe(c: SignalAlertConfig, topicName: (id: string) => string): string {
   const q = new URLSearchParams(c.query);
-  const what = c.metric === "negative" ? "negative signals" : "signals";
-  const where = q.get("topic") ? `in ${topicName(q.get("topic")!)}` : c.perTopic ? "in any one topic" : "overall";
+  const what = c.metric === "negative" ? "complaints" : "feedback";
+  const where = q.get("topic") ? `about ${topicName(q.get("topic")!)}` : c.perTopic ? "about any one topic" : "overall";
   const filters = [
     q.get("kind") && sourceLabel(q.get("kind")!),
     q.get("platform") && (PLATFORM_LABEL[q.get("platform")!] ?? q.get("platform")),
@@ -64,18 +65,17 @@ export default async function Alerts() {
   };
   return (
     <div className={sig.page}>
-      <PageHead crumb={<Link href="/signals">Signals</Link>} title="Alerts"
-        lede="Crumb checks every 5 minutes for more signals, or more negative ones, than the last 28 days predict." />
+      <PageHead title={<>Alerts <Info label="How alerts work">Crumb checks every 5 minutes. It warns you when more comes in than the last 28 days predict.</Info></>} />
       {canEdit && <div className={s.head}><NewAlert {...editor} /></div>}
       <Card>
-        <CardHead title="Rules" />
+        <CardHead title="Alerts" />
         {rows.length === 0
           ? <div className={s.note}>No alerts yet.{canEdit ? " Start with one on each topic: a new crash or outage shows up within minutes." : " An admin or PM can add one."}</div>
           : <AlertRules rules={rows} canEdit={canEdit} editor={editor} />}
       </Card>
       <Card>
-        <CardHead title="Fired" />
-        {fired.length === 0 ? <div className={s.note}>Nothing has fired yet.</div> : (
+        <CardHead title="Sent" />
+        {fired.length === 0 ? <div className={s.note}>Nothing sent yet.</div> : (
           <div className={s.tableWrap}>
             <table className={s.table}>
               <thead><tr><th scope="col">When</th><th scope="col">Alert</th><th scope="col">What</th><th scope="col" className={s.num}>Count</th><th scope="col" className={s.num}>Usual</th><th scope="col">Sent</th></tr></thead>
@@ -87,7 +87,7 @@ export default async function Alerts() {
                     <tr key={f.id}>
                       <td>{gmailTime(f.createdAt)}</td>
                       <td>{f.ruleName}</td>
-                      <td><Link href={`/signals${signalQuery(scope)}`}>{f.metric === "negative" ? "Negative signals" : "Signals"}{f.topicName ? ` in ${f.topicName}` : ""}</Link> <span className="text-xs muted">in {hours === 1 ? "an hour" : `${hours} hours`}</span></td>
+                      <td><Link href={`/signals${signalQuery(scope)}`} style={{ color: "inherit" }}>{f.metric === "negative" ? "Complaints" : "Feedback"}{f.topicName ? ` about ${f.topicName}` : ""}</Link> <span className="text-xs muted">in {hours === 1 ? "an hour" : `${hours} hours`}</span></td>
                       <td className={`${s.num} ${s.up}`}>{f.observed}</td>
                       <td className={s.num}>{fmtExpected(f.expected)}</td>
                       <td className="text-xs muted">{[f.delivered.emails ? `${f.delivered.emails} email${f.delivered.emails === 1 ? "" : "s"}` : null, f.delivered.slack ? "Slack" : null, f.delivered.webhook ? "webhooks" : null].filter(Boolean).join(", ") || "Not sent"}</td>

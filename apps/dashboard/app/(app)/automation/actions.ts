@@ -12,10 +12,11 @@ import { readDial, readFixAuto, readLimits } from "@/lib/fix/auto";
 import { fixAvailable } from "@/lib/fix/run";
 import { readLane } from "@/lib/flow/decide";
 import { previewFlow, type Preview } from "@/lib/flow/run";
+import { wouldCatch, type Caught } from "@/lib/flow/picture";
 
 export type Result = { ok: true } | { ok: false; error: string };
 
-const QUEUE_LIMIT = 30;
+const TEAM_LIMIT = 30;
 const UUID = /^[0-9a-f-]{36}$/i;
 
 async function admin() {
@@ -75,7 +76,7 @@ export async function tryRules(): Promise<{ ok: true; preview: Preview } | { ok:
   return { ok: true, preview: await previewFlow(workspace) };
 }
 
-const done = () => { revalidatePath("/settings/workflow"); revalidatePath("/inbox"); };
+const done = () => { revalidatePath("/automation", "layout"); revalidatePath("/inbox"); };
 
 async function memberOk(workspaceId: string, id: string | null): Promise<boolean> {
   if (!id) return true;
@@ -101,30 +102,30 @@ export async function setAgent(input: { on: boolean; checks: string[] }): Promis
 }
 
 export async function saveQueue(input: { id?: string; name: string; hours: number | null; ownerId: string | null }): Promise<Result> {
-  let ws; try { ws = await admin(); } catch { return { ok: false, error: "Only admins can change queues." }; }
+  let ws; try { ws = await admin(); } catch { return { ok: false, error: "Only admins can change teams." }; }
   const name = String(input.name ?? "").replace(/\s+/g, " ").trim().slice(0, 60);
-  if (!name) return { ok: false, error: "Name the queue." };
+  if (!name) return { ok: false, error: "Name the team." };
   const hours = input.hours == null || Number.isNaN(input.hours) ? null : Math.round(input.hours);
   if (hours !== null && (hours < 1 || hours > 720)) return { ok: false, error: "Pick a reply target from 1 to 720 hours." };
-  if (!(await memberOk(ws.id, input.ownerId))) return { ok: false, error: "Pick a teammate as the owner." };
+  if (!(await memberOk(ws.id, input.ownerId))) return { ok: false, error: "Pick a teammate for the reminder." };
   try {
     if (input.id) {
       await db.update(queues).set({ name, replyTargetHours: hours, ownerWorkspaceUserId: input.ownerId })
         .where(and(eq(queues.id, input.id), eq(queues.workspaceId, ws.id)));
     } else {
       const n = await db.$count(queues, eq(queues.workspaceId, ws.id));
-      if (n >= QUEUE_LIMIT) return { ok: false, error: `A workspace can have ${QUEUE_LIMIT} queues.` };
+      if (n >= TEAM_LIMIT) return { ok: false, error: `A workspace can have ${TEAM_LIMIT} teams.` };
       await db.insert(queues).values({ workspaceId: ws.id, name, replyTargetHours: hours, ownerWorkspaceUserId: input.ownerId });
     }
   } catch {
-    return { ok: false, error: "There's already a queue with that name." };
+    return { ok: false, error: "There's already a team with that name." };
   }
   done();
   return { ok: true };
 }
 
 export async function deleteQueue(id: string): Promise<Result> {
-  let ws; try { ws = await admin(); } catch { return { ok: false, error: "Only admins can change queues." }; }
+  let ws; try { ws = await admin(); } catch { return { ok: false, error: "Only admins can change teams." }; }
   await db.delete(queues).where(and(eq(queues.id, id), eq(queues.workspaceId, ws.id)));
   done();
   return { ok: true };
@@ -141,17 +142,26 @@ export type RuleInput = {
   enabled: boolean;
 };
 
+function readMatch(m: RoutingMatch | null | undefined): RoutingMatch {
+  return {
+    areaIds: (m?.areaIds ?? []).filter(id => UUID.test(id)).slice(0, 50),
+    keywords: (m?.keywords ?? []).map(k => String(k).trim().slice(0, 60)).filter(Boolean).slice(0, KEYWORD_LIMIT),
+    types: (m?.types ?? []).filter(t => (ITEM_TYPES as readonly string[]).includes(t)),
+    sources: (m?.sources ?? []).map(s => String(s).slice(0, 16)).slice(0, 20),
+  };
+}
+
+/** What a rule would have taken of the last requests, before it is saved. Changes nothing. */
+export async function tryRule(match: RoutingMatch, id: string | null): Promise<{ ok: true; caught: Caught } | { ok: false; error: string }> {
+  const { workspace } = await getActiveSession();
+  return { ok: true, caught: await wouldCatch(workspace.id, readMatch(match), id && UUID.test(id) ? id : null) };
+}
+
 export async function saveRule(input: RuleInput): Promise<Result> {
-  let ws; try { ws = await admin(); } catch { return { ok: false, error: "Only admins can change routing." }; }
+  let ws; try { ws = await admin(); } catch { return { ok: false, error: "Only admins can change rules." }; }
   const name = String(input.name ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
   if (!name) return { ok: false, error: "Name the rule." };
-  const m = input.match ?? {};
-  const match: RoutingMatch = {
-    areaIds: (m.areaIds ?? []).filter(id => UUID.test(id)).slice(0, 50),
-    keywords: (m.keywords ?? []).map(k => String(k).trim().slice(0, 60)).filter(Boolean).slice(0, KEYWORD_LIMIT),
-    types: (m.types ?? []).filter(t => (ITEM_TYPES as readonly string[]).includes(t)),
-    sources: (m.sources ?? []).map(s => String(s).slice(0, 16)).slice(0, 20),
-  };
+  const match = readMatch(input.match);
   if (match.areaIds!.length) {
     const found = await db.select({ id: productAreas.id }).from(productAreas)
       .where(and(eq(productAreas.workspaceId, ws.id), inArray(productAreas.id, match.areaIds!)));
@@ -159,12 +169,12 @@ export async function saveRule(input: RuleInput): Promise<Result> {
   }
   if (input.queueId) {
     const [q] = await db.select({ id: queues.id }).from(queues).where(and(eq(queues.id, input.queueId), eq(queues.workspaceId, ws.id))).limit(1);
-    if (!q) return { ok: false, error: "Pick a queue." };
+    if (!q) return { ok: false, error: "Pick a team." };
   }
-  if (!(await memberOk(ws.id, input.assigneeId))) return { ok: false, error: "Pick a teammate to assign." };
+  if (!(await memberOk(ws.id, input.assigneeId))) return { ok: false, error: "Pick a teammate." };
   const setType = input.setType && (ITEM_TYPES as readonly string[]).includes(input.setType) ? input.setType : null;
   const outcome = readLane(input.outcome);
-  if (!input.queueId && !input.assigneeId && !setType && !outcome) return { ok: false, error: "Pick what the rule does." };
+  if (!input.queueId && !input.assigneeId && !setType && !outcome) return { ok: false, error: "Pick where the rule sends it." };
   const values = { name, match, queueId: input.queueId, assigneeId: input.assigneeId, setType, outcome, enabled: !!input.enabled };
   if (input.id) {
     await db.update(routingRules).set(values).where(and(eq(routingRules.id, input.id), eq(routingRules.workspaceId, ws.id)));
@@ -180,7 +190,7 @@ export async function saveRule(input: RuleInput): Promise<Result> {
 }
 
 export async function deleteRule(id: string): Promise<Result> {
-  let ws; try { ws = await admin(); } catch { return { ok: false, error: "Only admins can change routing." }; }
+  let ws; try { ws = await admin(); } catch { return { ok: false, error: "Only admins can change rules." }; }
   const [gone] = await db.delete(routingRules).where(and(eq(routingRules.id, id), eq(routingRules.workspaceId, ws.id))).returning({ name: routingRules.name });
   if (gone) await logRules(ws.id, "deleted", gone.name);
   done();
@@ -189,7 +199,7 @@ export async function deleteRule(id: string): Promise<Result> {
 
 /** Saves the rule order: ids top to bottom. */
 export async function reorderRules(ids: string[]): Promise<Result> {
-  let ws; try { ws = await admin(); } catch { return { ok: false, error: "Only admins can change routing." }; }
+  let ws; try { ws = await admin(); } catch { return { ok: false, error: "Only admins can change rules." }; }
   await db.transaction(async tx => {
     for (const [i, id] of ids.slice(0, RULE_LIMIT).entries()) {
       await tx.update(routingRules).set({ position: i }).where(and(eq(routingRules.id, id), eq(routingRules.workspaceId, ws.id)));

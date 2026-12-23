@@ -23,8 +23,8 @@ export function writeAgent(s: { on: boolean; checks: Iterable<string> }): AgentC
 }
 
 export const CHECK_LABELS: Record<ProposalKind, string> = {
-  place: "Put new requests on the product map",
+  place: "Put new requests in their area",
   merge: "Find duplicate requests",
-  vote: "Add chat requests to a roadmap entry",
+  vote: "Add chat requests to a roadmap item",
   handoff: "Catch chats that needed a person",
 };

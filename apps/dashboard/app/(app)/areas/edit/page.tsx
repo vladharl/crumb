@@ -23,7 +23,7 @@ export default async function EditMapPage() {
   ]);
   return (
     <>
-      <PageHead crumb="Product map" title="Edit map" actions={<Link href="/areas" className="btn primary sm" style={{ textDecoration: "none" }}>Done</Link>} />
+      <PageHead crumb="Areas" title="Edit map" actions={<Link href="/areas" className="btn primary sm" style={{ textDecoration: "none" }}>Done</Link>} />
       <MapEditor initial={initial} />
     </>
   );

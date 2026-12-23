@@ -3262,7 +3262,7 @@ html:has(.sheet-scrim, .cmdk-scrim, .mobile-nav.open) { overflow: hidden; }
   .btn[data-done] > svg:first-child { animation: none; }
 }
 
-/* Settings > Workflow: queue and rule rows, and their inline forms. */
+/* Automation: rows, and the alert form. */
 .wf-row { padding: 8px 0; border-bottom: var(--border); flex-wrap: wrap; }
 .wf-row:last-child { border-bottom: 0; }
 .wf-form { padding: 12px; border: var(--border); border-radius: var(--r-sm); background: var(--surface-2); }
@@ -3540,15 +3540,19 @@ html:has(.sheet-scrim, .cmdk-scrim, .mobile-nav.open) { overflow: hidden; }
 }
 
 /* Counts of what needs you, on nav links and tabs. */
+/* Plain or filled, a count takes the same box with its number in the middle,
+   so the counts line up down the sidebar (one digit to "99+"). */
 .needs-count {
   margin-left: auto;
-  font-size: var(--fs-sm);
+  min-width: 28px;
+  padding: 1px 3px;
+  text-align: center;
+  font-size: var(--fs-xs);
+  line-height: 18px;
   font-weight: 700;
   color: var(--rust-deep);
 }
 .needs-count.strong {
-  min-width: 20px;
-  padding: 1px 7px;
   border-radius: 999px;
   background: var(--alert-fill);
   color: #fff;

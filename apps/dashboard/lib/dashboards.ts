@@ -19,7 +19,7 @@ export const CARDS: ReadonlyArray<{ key: CardKey; label: string; arr?: boolean; 
   { key: "spread", label: "Loop time spread" },
   { key: "status", label: "Status breakdown" },
   { key: "team", label: "Loop health by teammate", wide: true },
-  { key: "segment", label: "Loop health by queue", wide: true },
+  { key: "segment", label: "Loop health by team", wide: true },
   { key: "statusArr", label: "ARR by status", arr: true },
   { key: "tier", label: "Requests by account tier", arr: true },
   { key: "topAccounts", label: "Top accounts", arr: true, wide: true },

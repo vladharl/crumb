@@ -175,7 +175,7 @@ async function fire(ws: Workspace, rule: SignalAlertRule, f: Fired, now: Date): 
     await emitEvent(ws.id, {
       type: "signal.spike", workspace: ws.slug, at: now.toISOString(),
       alert: { id: alert!.id, rule: rule.name, metric: cfg.metric, topic: f.topic, window_start: winStart.toISOString(), window_end: now.toISOString(),
-        observed: f.observed, expected: Math.round(f.expected * 10) / 10, url: origin ? `${origin}/signals/alerts` : null },
+        observed: f.observed, expected: Math.round(f.expected * 10) / 10, url: origin ? `${origin}/automation/alerts` : null },
     }).then(() => { delivered.webhook = true; }).catch(err => log.warn("signal alert webhook failed", { scope: "crumb/signals", ruleId: rule.id, err: String(err) }));
   }
   await db.update(signalAlerts).set({ delivered }).where(eq(signalAlerts.id, alert!.id));

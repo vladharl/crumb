@@ -207,6 +207,8 @@ const nextConfig = {
   async redirects() {
     return [
       { source: "/notifications", destination: "/needs-you?show=activity", permanent: false },
+      { source: "/settings/workflow", destination: "/automation", permanent: false },
+      { source: "/signals/alerts", destination: "/automation/alerts", permanent: false },
       { source: "/captures", destination: "/inbox", permanent: false },
     ];
   },

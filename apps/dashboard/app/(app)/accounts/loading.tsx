@@ -5,8 +5,7 @@ export default function Loading() {
   return (
     <>
       <PageHead
-        crumb="Accounts"
-        title="Customer accounts"
+                title="Customers"
         actions={
           <>
             <Btn icon={<Ic.doc style={{ width: 12, height: 12 }} />}>Export</Btn>

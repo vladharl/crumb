@@ -33,12 +33,12 @@ type NavLink = {
 };
 type NavGroup = { title: string; links: NavLink[] };
 
-// The five rooms, the same for everyone. Each room's own pages (the Roadmap's
+// The six rooms, the same for everyone. Each room's own pages (the Roadmap's
 // board, areas, changelog...; every report) are picked inside the room
 // (RoomNav), not listed in the sidebar.
 const on = (href: string) => (p: string) => p === href || p.startsWith(`${href}/`);
 
-function roomPages(showAsk: boolean, portalHref: string | null): Record<string, RoomPage[]> {
+function roomPages(showAsk: boolean, portalHref: string | null, showAi: boolean): Record<string, RoomPage[]> {
   const v = (want: string | null) => (p: string, q: URLSearchParams) => p === "/insights" && (q.get("v") ?? null) === want;
   return {
     roadmap: [
@@ -61,10 +61,17 @@ function roomPages(showAsk: boolean, portalHref: string | null): Record<string, 
       { href: "/insights?v=themes", label: "Areas over time", match: v("themes") },
       { href: "/signals", label: "All feedback", match: p => p === "/signals" },
       { href: "/signals/topics", label: "Topics", match: on("/signals/topics") },
-      { href: "/signals/alerts", label: "Spike alerts", match: on("/signals/alerts") },
       { href: "/insights/dashboards", label: "Dashboards", match: on("/insights/dashboards") },
       { href: "/insights/portfolio", label: "Portfolio", match: on("/insights/portfolio") },
       ...(showAsk ? [{ href: "/ask", label: "Ask", match: (p: string) => p === "/ask" }] : []),
+    ],
+    // What Crumb does on its own.
+    automation: [
+      { href: "/automation", label: "Who gets what", match: p => p === "/automation" || on("/automation/rules")(p) },
+      { href: "/automation/reply-times", label: "Reply times" },
+      ...(showAi ? [{ href: "/automation/auto-fix", label: "Auto-fix" }] : []),
+      { href: "/automation/alerts", label: "Alerts" },
+      { href: "/automation/log", label: "What Crumb did" },
     ],
   };
 }
@@ -84,6 +91,7 @@ function navGroups(): NavGroup[] {
         match: on("/accounts") },
       { id: "reports", href: "/insights", label: "Reports", icon: Ic.chart,
         match: p => on("/insights")(p) || on("/signals")(p) || p === "/ask" },
+      { id: "automation", href: "/automation", label: "Automation", icon: Ic.bolt, match: on("/automation") },
     ] },
   ];
 }
@@ -96,6 +104,7 @@ const ACTIONS: CommandItem[] = [
   { label: "New roadmap item", href: "/initiatives?new=1", keywords: "create theme roadmap", roles: ["admin", "pm"] },
   { label: "Invite a teammate", href: "/settings/team?invite=1", keywords: "member add user team", roles: ["admin"] },
   { label: "New notice", href: "/notices?new=1", keywords: "mass notify everyone shipped email braze marketing cloud announce", roles: ["admin", "pm"] },
+  { label: "New rule", href: "/automation/rules/new", keywords: "routing route assign team queue who gets what automation", roles: ["admin"] },
   { label: "Install the widget", href: "/settings/install", keywords: "embed snippet script setup" },
 ];
 
@@ -109,6 +118,18 @@ const SETTINGS_ITEMS: CommandItem[] = settingsGroups().flatMap(g => g.items.flat
   { label: `Settings → ${n.label}`, href: n.href, keywords: `${g.title} ${n.keywords ?? ""} ${(n.parts ?? []).map(p => p.label).join(" ")}` },
   ...(n.parts ?? []).slice(1).map(p => ({ label: `Settings → ${n.label} → ${p.label}`, href: p.href, keywords: `${g.title} ${n.keywords ?? ""}` })),
 ]));
+// Words people still use for a room's pages (old names too).
+const PAGE_KEYWORDS: Record<string, string> = {
+  "/automation/reply-times": "queues teams sla target reminder routing workflow",
+  "/automation/auto-fix": "github fix ai background reviewer suggestions",
+  "/automation/alerts": "spike warning notify",
+  "/automation/log": "history activity ai agent",
+  "/areas": "product map",
+  "/insights/decisions": "decision log",
+  "/signals": "signals reviews posts",
+  "/signals/releases": "release compare",
+  "/signals/impact": "impact",
+};
 const NEEDS_ITEM: CommandItem = { label: "Needs you", href: "/needs-you", keywords: "notifications bell activity mentions replies todo" };
 
 export type ShellUser = {
@@ -137,7 +158,7 @@ function greetTheConsole() {
 // Tabs the phone bar shows; the rest wait under More.
 const BAR_IDS = new Set(["home", "inbox", "roadmap", "customers"]);
 
-export function AppShell({ user, showAsk = false, portalHref = null, tourDone = true, supportEnabled = false, demo = false, needs = [], sideMini = false, children }: { user: ShellUser; showAsk?: boolean; portalHref?: string | null; tourDone?: boolean; supportEnabled?: boolean; demo?: boolean; needs?: NeedsItem[]; sideMini?: boolean; children: ReactNode }) {
+export function AppShell({ user, showAsk = false, showAi = false, portalHref = null, tourDone = true, supportEnabled = false, demo = false, needs = [], sideMini = false, children }: { user: ShellUser; showAsk?: boolean; showAi?: boolean; portalHref?: string | null; tourDone?: boolean; supportEnabled?: boolean; demo?: boolean; needs?: NeedsItem[]; sideMini?: boolean; children: ReactNode }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   // Wide screens: the sidebar folds to its icons. Settings always opens wide,
@@ -166,7 +187,7 @@ export function AppShell({ user, showAsk = false, portalHref = null, tourDone = 
   useEffect(() => { if (!pathname.startsWith("/settings")) setBackHref(pathname); }, [pathname]);
 
   const groups = navGroups();
-  const rooms = roomPages(showAsk, portalHref);
+  const rooms = roomPages(showAsk, portalHref, showAi);
   const tabs = groups.flatMap(g => g.links);
   const active = tabs.find(n => (n.match ?? (p => p === n.href))(pathname));
   const onSettings = pathname.startsWith("/settings");
@@ -184,7 +205,7 @@ export function AppShell({ user, showAsk = false, portalHref = null, tourDone = 
     { label: "Actions", items: ACTIONS },
     { label: "Go to", items: [
       ...tabs.filter(n => !n.external).map(n => ({ label: n.label, href: n.href })),
-      ...Object.entries(rooms).flatMap(([room, pages]) => pages.filter(x => !x.external).slice(1).map(x => ({ label: x.label, href: x.href, keywords: room }))),
+      ...Object.entries(rooms).flatMap(([room, pages]) => pages.filter(x => !x.external).slice(1).map(x => ({ label: x.label, href: x.href, keywords: `${room} ${PAGE_KEYWORDS[x.href] ?? ""}` }))),
       NEEDS_ITEM,
     ] },
     { label: "Settings", items: SETTINGS_ITEMS },

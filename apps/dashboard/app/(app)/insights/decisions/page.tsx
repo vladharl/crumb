@@ -10,7 +10,7 @@ import { DecisionFilters } from "./DecisionFilters";
 import s from "../insights.module.css";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Decision log" };
+export const metadata = { title: "Why we said no" };
 
 
 export default async function DecisionLog({ searchParams }: { searchParams?: Record<string, string | undefined> }) {
@@ -25,12 +25,12 @@ export default async function DecisionLog({ searchParams }: { searchParams?: Rec
   const qs = new URLSearchParams({ ...(status ? { status } : {}), ...(owner ? { owner } : {}) }).toString();
   return (
     <div className={s.page}>
-      <PageHead crumb={<Link href="/insights?v=loop">Insights</Link>} title="Decision log" />
+      <PageHead crumb={<Link href="/insights?v=loop">Reports</Link>} title="Why we said no" />
       <div className={s.reqHead}>
         <DecisionFilters status={status} owner={owner} owners={owners.map(o => ({ value: o.id, label: o.name }))} />
         <span className="text-sm muted">{rows.length}{rows.length === LIMIT ? "+" : ""} decisions</span>
         <a className={s.linkBtn} href={`/insights/decisions/export${qs ? `?${qs}` : ""}`}>Export CSV</a>
-        {!on && <Link href="/settings/workflow" className="text-xs muted" style={{ marginLeft: "auto" }}>Require a reason and owner →</Link>}
+        {!on && <Link href="/settings/fields#reasons" className="text-xs muted" style={{ marginLeft: "auto" }}>Ask for a reason →</Link>}
       </div>
       <Card>
         {rows.length === 0 ? <div className="card-body"><p className="text-sm muted" style={{ margin: 0 }}>No decisions yet.</p></div> : (

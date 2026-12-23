@@ -1,0 +1,73 @@
+/* Who gets what: where requests come from, the rules, and who gets them. */
+.pic { display: flex; align-items: center; padding: 16px 18px 6px; }
+.side { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.box {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 34px; padding: 0 12px;
+  border-radius: 10px; font-size: var(--fs-sm); font-weight: 600; color: var(--text); text-decoration: none; min-width: 0;
+}
+.box > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.n { color: var(--mute); font-weight: 400; font-variant-numeric: tabular-nums; }
+.from { background: var(--tint-blue); }
+.to { background: var(--tint-peach); }
+.left { background: var(--surface-2); }
+.lines { flex: 0 0 72px; width: 72px; overflow: visible; }
+.hub {
+  flex: none; padding: 16px 18px; border-radius: 14px; background: var(--accent); color: var(--cream);
+  font: 600 var(--fs-lg)/1.2 var(--font-display); white-space: nowrap;
+}
+.when { margin: 0; padding: 6px 18px 14px; font-size: var(--fs-xs); color: var(--mute); }
+
+.rule {
+  display: grid; grid-template-columns: minmax(0, 1fr) 20px 190px 48px 64px; align-items: center; gap: 12px;
+  padding: 12px 16px; border-bottom: 1px solid var(--hair); min-width: 0;
+}
+.rule:last-child { border-bottom: 0; }
+.ruleOff { opacity: 0.55; }
+.ruleWhen { color: var(--text); font-weight: 600; font-size: var(--fs-sm); text-decoration: none; overflow-wrap: anywhere; }
+@media (hover: hover) { a.ruleWhen:hover { text-decoration: underline; } }
+.ruleTo { display: flex; flex-direction: column; min-width: 0; font-size: var(--fs-sm); }
+.ruleTo b { font-weight: 600; }
+.arrow { color: var(--mute); }
+.count { text-align: right; font-size: var(--fs-sm); color: var(--mute); font-variant-numeric: tabular-nums; }
+.move { display: flex; justify-content: flex-end; }
+.team > :last-child { justify-self: end; }
+
+/* The rule as one sentence: words with dropdowns in between. */
+.say { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 8px; padding: 20px; font-size: var(--fs-md); }
+.say :global(.dd-inline), .say :global(.dd) { max-width: 100%; }
+.say input { width: 220px; max-width: 100%; }
+.break { flex-basis: 100%; height: 0; }
+
+.team {
+  display: grid; grid-template-columns: minmax(0, 1fr) 150px 210px 84px; align-items: center; gap: 12px;
+  padding: 10px 16px; border-bottom: 1px solid var(--hair);
+}
+.team:last-child { border-bottom: 0; }
+.team input { min-width: 0; }
+.teamHead { font-size: var(--fs-xs); color: var(--mute); padding-top: 8px; padding-bottom: 8px; }
+
+.log { display: grid; grid-template-columns: 110px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--hair); font-size: var(--fs-sm); }
+.log:last-child { border-bottom: 0; }
+.log > div { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+
+@media (max-width: 640px) {
+  .pic { flex-direction: column; align-items: stretch; gap: 10px; }
+  .side { display: grid; grid-template-columns: 1fr 1fr; }
+  .lines { display: none; }
+  .hub { text-align: center; padding: 10px; }
+  .rule { grid-template-columns: minmax(0, 1fr) 40px; gap: 4px 12px; }
+  .ruleTo { grid-row: 2; }
+  .arrow { display: none; }
+  .count { grid-row: 1; grid-column: 2; }
+  .move { grid-row: 2; grid-column: 2; }
+  .say input { width: 100%; }
+  /* The name and its button on one line, the two picks below. */
+  .team { grid-template-columns: 1fr 1fr; }
+  .team > :first-child { grid-column: 1 / -1; grid-row: 1; }
+  .team > input:first-child { width: calc(100% - 92px); }
+  .team > :last-child { grid-column: 2; grid-row: 1; }
+  .team > span:empty { display: none; }
+  .teamHead { display: none; }
+  .log { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; }
+  .log > :first-child { grid-column: 1 / -1; }
+}
