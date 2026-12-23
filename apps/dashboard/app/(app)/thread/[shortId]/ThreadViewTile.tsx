@@ -118,7 +118,7 @@ function contextView(c: ItemContext | null, createdAt: Date | string = new Date(
     sentLater: later,
     // The mobile SDKs send no user agent; the widget in an app's web view does.
     app: !c.os || c.user_agent ? null : c.platform === "ios" ? "the iOS app" : c.platform === "android" ? "the Android app" : null,
-    errors: c.errors ?? [],
+    errors: c.errors ?? null,
   };
 }
 

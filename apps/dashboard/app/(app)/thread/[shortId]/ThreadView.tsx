@@ -206,7 +206,8 @@ export type ThreadData = {
       // Sent by a mobile SDK (it sends the OS): "the iOS app" in place of "the widget".
       app: string | null;
       // Bug reports: the page's last errors before the customer wrote in.
-      errors: Array<{ t: string; kind: "error" | "console" | "network"; msg: string }>;
+      // Null when the widget didn't watch for them.
+      errors: Array<{ t: string; kind: "error" | "console" | "network"; msg: string }> | null;
     } | null;
   };
   notifyPlan: ItemNotifyPlan;
@@ -931,7 +932,10 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
                     {item.context.sentLater && (
                       <span className="text-xs muted">{item.context.sentLater}</span>
                     )}
-                    {item.context.errors.length > 0 && (
+                    {item.context.errors?.length === 0 && (
+                      <span className="text-xs muted">No errors on the page</span>
+                    )}
+                    {!!item.context.errors?.length && (
                       <details className="text-xs" style={{ marginTop: 4 }}>
                         <summary style={{ cursor: "pointer", color: "var(--rust-deep)" }}>
                           {item.context.errors.length} recent {item.context.errors.length === 1 ? "error" : "errors"} on the page

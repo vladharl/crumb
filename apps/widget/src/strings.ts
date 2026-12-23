@@ -71,7 +71,7 @@ export const en = {
   undo: "Undo",
   attachShot: "Attach",
   sizeUnits: ["B", "KB", "MB"] as [string, string, string],
-  recordConsent: "Record my session to help us reproduce this",
+  recordConsent: "Record my session",
   recordWhat: "What’s recorded",
   recordBodies: "Captures this page as you see it, your clicks and scrolling, and the page's network requests including their contents, with secret-looking values such as passwords and tokens removed.",
   recordNoBodies: "Captures this page as you see it, your clicks and scrolling, and the address, status and timing of the page's network requests, but not their contents.",

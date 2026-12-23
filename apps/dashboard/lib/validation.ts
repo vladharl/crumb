@@ -89,8 +89,11 @@ export const submissionContextSchema = z
       kind: z.enum(["error", "console", "network"]).catch("error"),
       msg: ctxText(300),
     }).strip().catch({ t: undefined, kind: "error", msg: undefined }))
-      .transform(a => a.filter(e => e.msg).slice(-10) as Array<{ t: string; kind: "error" | "console" | "network"; msg: string }>)
-      .transform(a => (a.length ? a : undefined))
+      // An empty list says the page had none; a list of only junk says nothing.
+      .transform(a => {
+        const kept = a.filter(e => e.msg).slice(-10) as Array<{ t: string; kind: "error" | "console" | "network"; msg: string }>;
+        return kept.length || !a.length ? kept : undefined;
+      })
       .optional().catch(undefined),
   })
   .strip()

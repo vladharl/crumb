@@ -5,6 +5,7 @@ import { and, asc, eq, isNull, notIlike, sql } from "drizzle-orm";
 import { cors, fail, preflight, resolveCustomer } from "@/lib/public-api";
 import { hasFeature, usageAnalyticsAllowed } from "@/lib/entitlements";
 import { emailConfigured } from "@/lib/email";
+import { phiOn } from "@/lib/privacy/phi-gate";
 import { onPublicRoadmapSql } from "@/lib/roadmap";
 import { TEST_CUSTOMER_ACCOUNT } from "@/app/(app)/settings/install/test-customer";
 
@@ -127,9 +128,10 @@ export async function GET(req: Request) {
       launcher_visibility: workspace.launcherVisibility ?? "auto",
       launcher_offset_y: workspace.launcherOffsetY ?? 0,
       // Only advertise recording to the widget when the workspace both
-      // toggled it on AND its plan entitles it — otherwise the recorder
+      // toggled it on AND its plan entitles it, and health information
+      // protection is off (lib/replay/ingest). Otherwise the recorder
       // bundle would load and every chunk POST would 403.
-      session_record_enabled: (workspace.sessionRecordEnabled ?? false) && hasFeature(workspace, "session_record"),
+      session_record_enabled: (workspace.sessionRecordEnabled ?? false) && hasFeature(workspace, "session_record") && !phiOn(workspace),
       // Tells the widget whether to ship crumb.track() events. Capability-gated:
       // on (self-host) or requires the usage_analytics plan feature (Cloud).
       usage_tracking_enabled: usageAnalyticsAllowed(workspace),

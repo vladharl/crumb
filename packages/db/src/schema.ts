@@ -867,6 +867,7 @@ export type ItemContext = {
   // the "Voice note" placeholder ("transcribed").
   voice?: "recorded" | "transcribed";
   // Bug reports only: the page's last few errors, scrubbed by the widget.
+  // Empty = it watched and saw none; missing = it didn't watch.
   errors?: Array<{ t: string; kind: "error" | "console" | "network"; msg: string }>;
 };
 

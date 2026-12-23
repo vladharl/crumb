@@ -28,4 +28,9 @@ describe("widget recent errors", () => {
     expect(c?.errors?.[9]?.msg).toBe("m11");
     expect(submissionContextSchema.parse({ page_url: "https://a.example/", errors: "x" })?.errors).toBeUndefined();
   });
+
+  it("keeps an empty list: the page had no errors", () => {
+    expect(submissionContextSchema.parse({ page_url: "https://a.example/", errors: [] })?.errors).toEqual([]);
+    expect(submissionContextSchema.parse({ page_url: "https://a.example/", errors: [7] })?.errors).toBeUndefined();
+  });
 });

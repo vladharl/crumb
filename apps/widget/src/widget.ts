@@ -1355,8 +1355,8 @@ function init(config: Config) {
         launcher_visibility: w.launcher_visibility,
         launcher_offset_y: w.launcher_offset_y,
       });
-      // The recorder loads now, so the minutes before a customer reports a
-      // bug are there to send if they consent. Nothing leaves the page until
+      // The recorder loads now, so the minutes before a customer writes
+      // in are there to send if they consent. Nothing leaves the page until
       // they tick the box in the compose form (or did earlier this tab).
       if (w.session_record_enabled && !config.recordOff) loadRecorder(config.apiBase, syncRecorder);
     } catch (err) {
@@ -1616,7 +1616,7 @@ function init(config: Config) {
       if (replayToken()) await Promise.race([window.__crumbRecord__?.flush?.(), new Promise(r => setTimeout(r, 3000))]);
       if (gen !== epoch) return; // the customer changed while it sent: forgetUser reset the form
       const token = replayToken();
-      const data = await call("items", "POST", authBody({ type: v.type, title: v.title.trim(), body: v.body.trim(), session_token: token, context: { ...submissionContext(), ...(v.type === "bug" && recentErrors().length ? { errors: recentErrors() } : {}) }, attachment_ids: pendingAttachments.map(a => a.id) }));
+      const data = await call("items", "POST", authBody({ type: v.type, title: v.title.trim(), body: v.body.trim(), session_token: token, context: { ...submissionContext(), ...(v.type === "bug" && config.captureErrors ? { errors: recentErrors() } : {}) }, attachment_ids: pendingAttachments.map(a => a.id) }));
       const sid: string = data.short_id;
       pendingAttachments = [];
       attachmentError = null;
@@ -2439,9 +2439,7 @@ function init(config: Config) {
     // aria-disabled, not disabled, so focus stays put while a file uploads or
     // the request sends (submitNew ignores a click until then).
     const busy = uploadingAttachment ? ` aria-disabled="true"` : "";
-    // Replays help with bugs: the choice shows there, and wherever it's
-    // already on, so it can always be turned off.
-    const recordHtml = me?.workspace.session_record_enabled && !config.recordOff && (v.type === "bug" || hasRecordConsent()) ? `
+    const recordHtml = me?.workspace.session_record_enabled && !config.recordOff ? `
         <div class="record">
           <label>
             <input type="checkbox" data-act="record-consent" ${hasRecordConsent() ? "checked" : ""} />
