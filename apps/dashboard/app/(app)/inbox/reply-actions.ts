@@ -20,7 +20,7 @@ export type ReplyDrawerMessage = {
 };
 
 // Everything the inbox reply-in-place drawer needs that the lightweight inbox
-// row doesn't already carry: the customer's ARR, the recent conversation, and
+// row doesn't already carry: the recent conversation, and
 // the composer's context (teammates for @-mentions, AI-draft availability,
 // translation strings). Account/submitter/status are seeded from the row for
 // an instant header; only this slower part streams in.
@@ -30,7 +30,6 @@ export type ReplyContext = {
   status: string;
   type: string;
   accountName: string;
-  accountArrCents: number;
   submitterName: string;
   submitterInitials: string;
   detectedLang: string | null;
@@ -66,7 +65,6 @@ export async function getReplyContext(
       status: items.status,
       type: items.type,
       accountName: accounts.name,
-      accountArr: accounts.arrCents,
       submitterName: accountUsers.name,
       submitterInitials: accountUsers.initials,
       source: items.source,
@@ -155,7 +153,6 @@ export async function getReplyContext(
       status: head.status,
       type: head.type,
       accountName: head.accountName,
-      accountArrCents: head.accountArr,
       submitterName: head.submitterName,
       submitterInitials: head.submitterInitials,
       detectedLang: head.detectedLang,

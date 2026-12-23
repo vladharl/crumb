@@ -12,7 +12,7 @@ import { getPerms } from "@/lib/permissions-server";
 import { can } from "@/lib/permissions";
 import { maskArrDeep } from "@/lib/arr-mask";
 
-async function loadHierarchy(workspaceId: string, accountId: string): Promise<HierarchyData | null> {
+async function loadHierarchy(workspaceId: string, accountId: string, hideArr: boolean): Promise<HierarchyData | null> {
   const all = await db.select({
     id: accounts.id, name: accounts.name, level: accounts.level, parentId: accounts.parentAccountId,
     rollup: sql<string>`crumb_account_rollup(${accounts.id})`,
@@ -31,7 +31,8 @@ async function loadHierarchy(workspaceId: string, accountId: string): Promise<Hi
     rollupArrCents: Number(me.rollup),
     children: all.filter(a => a.parentId === accountId && a.id !== accountId)
       .map(a => ({ id: a.id, name: a.name, level: a.level, rollupArrCents: Number(a.rollup) }))
-      .sort((a, b) => b.rollupArrCents - a.rollupArrCents || a.name.localeCompare(b.name)),
+      // Without ARR they go by name, so the order shows no revenue rank.
+      .sort((a, b) => (hideArr ? 0 : b.rollupArrCents - a.rollupArrCents) || a.name.localeCompare(b.name)),
     parentOptions: all.filter(a => !under.has(a.id) && a.level !== "location")
       .map(a => ({ value: a.id, label: a.name })).sort((a, b) => a.label.localeCompare(b.label)),
   };
@@ -71,13 +72,13 @@ async function loadStatusMix(workspaceId: string, accountId: string) {
 
 export async function AccountSidebarTile({ accountId }: { accountId: string }) {
   const { workspace, user } = await getActiveSession();
-  const [requesters, stats, rawHierarchy, perms] = await Promise.all([
+  const hideArr = !can(await getPerms(), "arr.view");
+  const [requesters, stats, rawHierarchy] = await Promise.all([
     loadRequesters(workspace.id, accountId),
     loadStatusMix(workspace.id, accountId),
-    loadHierarchy(workspace.id, accountId),
-    getPerms(),
+    loadHierarchy(workspace.id, accountId, hideArr),
   ]);
-  const hierarchy = rawHierarchy && !can(perms, "arr.view") ? maskArrDeep(rawHierarchy) : rawHierarchy;
+  const hierarchy = rawHierarchy && hideArr ? maskArrDeep(rawHierarchy) : rawHierarchy;
 
   return (
     <div className="col gap-4">

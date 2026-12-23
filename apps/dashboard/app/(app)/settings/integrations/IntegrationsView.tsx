@@ -290,7 +290,7 @@ export async function IntegrationsView({ searchParams, reviews, reviewKinds }: {
   const salesforceBanner = bannerFor(CRM_BANNER, searchParams.salesforce, "Salesforce", cloud);
   const salesforceTwoWay = salesforceInstalled ? await loadSalesforceTwoWay(ws.id) : null;
   const showArr = can(await getPerms(), "arr.view");
-  const stripe = ws.billingStripeKey ? await stripeCardData(ws.id) : null;
+  const stripe = ws.billingStripeKey ? await stripeCardData(ws.id, showArr) : null;
   let stripeKeyLabel = "key";
   try { if (ws.billingStripeKey) stripeKeyLabel = describeKey(openSealed(ws.billingStripeKey)); } catch { /* unreadable key: the sync says so */ }
 
@@ -1087,8 +1087,9 @@ async function loadSalesforceTwoWay(workspaceId: string): Promise<{
 }
 
 // The Stripe card's numbers: paying customers, how many Crumb placed, their
-// ARR, and the ones it couldn't place (largest first).
-async function stripeCardData(workspaceId: string) {
+// ARR, and the ones it couldn't place (largest first, or
+// by name for a role that can't see ARR).
+async function stripeCardData(workspaceId: string, showArr: boolean) {
   const where = and(eq(billingCustomers.workspaceId, workspaceId), eq(billingCustomers.provider, "stripe"), sql`${billingCustomers.arrCents} > 0`);
   const [totals] = await db
     .select({
@@ -1102,7 +1103,7 @@ async function stripeCardData(workspaceId: string) {
     .select({ id: billingCustomers.id, name: billingCustomers.name, email: billingCustomers.email, arrCents: billingCustomers.arrCents })
     .from(billingCustomers)
     .where(and(where, sql`${billingCustomers.accountId} IS NULL`, eq(billingCustomers.ignored, false)))
-    .orderBy(sql`${billingCustomers.arrCents} DESC`)
+    .orderBy(showArr ? sql`${billingCustomers.arrCents} DESC` : sql`${billingCustomers.name} NULLS LAST`)
     .limit(50);
   const accountRows = unmatched.length
     ? await db.select({ id: accounts.id, name: accounts.name }).from(accounts).where(eq(accounts.workspaceId, workspaceId)).orderBy(accounts.name)

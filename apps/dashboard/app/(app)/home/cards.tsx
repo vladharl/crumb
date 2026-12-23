@@ -59,7 +59,7 @@ export async function RiskCard({ ws, q, hideArr, ai }: Props & { ai: boolean }) 
         (select count(*)::int from items i where i.account_id = a.id and i.merged_into_id is null and i.status in (${sql.join(OPEN.map(x => sql`${x}`), sql`, `)})) as open
       from accounts a
       where a.workspace_id = ${ws}::uuid
-      order by a.renewal_date asc nulls last, a.arr_cents desc`),
+      order by a.renewal_date asc nulls last, ${hideArr ? sql`a.name` : sql`a.arr_cents desc`}`),
     ai ? accountRiskSignals(ws) : Promise.resolve([]),
   ]);
   const now = Date.now();

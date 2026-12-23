@@ -11,6 +11,8 @@ import { withAiBudget } from "@/lib/ai/run";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { getActiveSession } from "@/lib/server";
+import { can } from "@/lib/permissions";
+import { permsFor } from "@/lib/permissions-db";
 import { originFromHeaders } from "@/lib/origin";
 import { integrationsAllowed } from "@/lib/entitlements";
 import { isCloud } from "@/lib/tier";
@@ -568,6 +570,8 @@ export async function suggestExternalTicket(
     .limit(1);
   if (!item) return { ok: false, error: "not_found" };
   const origin = originFromHeaders(headers());
+  // A teammate who can't see ARR gets a draft without it.
+  const showArr = can(await permsFor(user), "arr.view");
 
   // One metered unit; the entitlement check inside answers not_entitled after
   // a downgrade instead of a misleading "limit reached".
@@ -595,9 +599,9 @@ export async function suggestExternalTicket(
       repoContext,
       impact: {
         accountName: item.accountName,
-        arrCents: item.arrCents,
+        arrCents: showArr ? item.arrCents : null,
         accounts: reach.accounts,
-        combinedArrCents: reach.arrCents,
+        combinedArrCents: showArr ? reach.arrCents : null,
         requesters: reach.requesters,
         threadUrl: origin ? `${origin}/thread/${itemShortId}` : null,
       },

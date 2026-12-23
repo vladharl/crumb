@@ -18,6 +18,9 @@ import {
 /** hideArr: the viewer may not see ARR, so cards get masked amounts (lib/arr-mask). */
 export type Ctx = { ws: string; s: Scope; me: string; now: Date; hideArr?: boolean };
 
+/** An ORDER BY that starts with ARR, or its fallback alone when the viewer may not see ARR: the order would tell them. */
+const arrFirst = (ctx: Ctx, arr: SQL, rest: SQL): SQL => (ctx.hideArr ? rest : sql`${arr} desc, ${rest}`);
+
 export function withScope(ctx: Ctx, patch: ScopePatch): Ctx {
   return { ...ctx, s: { ...ctx.s, ...patch, range: patch.range ?? ctx.s.range } };
 }
@@ -150,7 +153,7 @@ export async function loadTrend(ctx: Ctx): Promise<{ unit: "week" | "month"; buc
     )
     select to_char(b.b, 'YYYY-MM-DD') as b, x.k, count(x.k)::int as n,
       (select json_agg(json_build_object('s', y.short_id, 't', y.title)) from (
-        select short_id, title from x x2 where x2.b = b.b order by x2.arr desc, x2.short_id limit 3) y) as top
+        select short_id, title from x x2 where x2.b = b.b order by ${arrFirst(ctx, sql`x2.arr`, sql`x2.short_id`)} limit 3) y) as top
     from b left join x on x.b = b.b
     group by b.b, x.k order by b.b`);
   const by = new Map<string, TrendBucket>();
@@ -199,7 +202,7 @@ export async function loadUntold(ctx: Ctx, limit = 5): Promise<{ n: number; rows
     rows<Record<string, unknown>>(sql`
       select i.short_id, i.title, a.name as account, a.arr_cents as arr, to_char(s.at, 'YYYY-MM-DD') as at
       from items i join ${se} s on s.item_id = i.id join accounts a on a.id = i.account_id
-      where ${where} order by a.arr_cents desc, s.at desc limit ${limit}`),
+      where ${where} order by ${arrFirst(ctx, sql`a.arr_cents`, sql`s.at desc`)} limit ${limit}`),
   ]);
   return { n: num(cnt[0]?.n), rows: list.map(lineOf) };
 }
@@ -310,7 +313,7 @@ export type NeedRow = {
  * the reader picks that. An account and the parent above it count once.
  */
 export async function loadNeeds(ctx: Ctx): Promise<{ build: NeedRow[]; fix: NeedRow[] }> {
-  const order = ctx.s.rank === "arr" ? sql`arr desc, reach desc` : ctx.s.rank === "locations" ? sql`locations desc, reach desc` : sql`reach desc, arr desc`;
+  const order = ctx.s.rank === "arr" ? sql`arr desc, reach desc` : ctx.s.rank === "locations" ? sql`locations desc, reach desc` : ctx.hideArr ? sql`reach desc` : sql`reach desc, arr desc`;
   const list = await rows<Record<string, unknown>>(sql`
     with base as (
       select i.id, i.short_id, i.title, i.status, i.created_at, i.type = 'bug' as bug, i.product_area_id as area,
@@ -364,7 +367,7 @@ export async function loadTopAccounts(ctx: Ctx, limit = 8): Promise<AccountRow[]
     group by a.id, a.name, a.arr_cents
     having count(*) filter (where x.status not in ('shipped','declined','duplicate','resolved')) > 0
         or count(*) filter (where ${inRange(sql`x.created_at`, ctx.s.range.since, ctx.s.range.until)}) > 0
-    order by a.arr_cents desc, open desc limit ${limit}`);
+    order by ${arrFirst(ctx, sql`a.arr_cents`, sql`open desc, a.name`)} limit ${limit}`);
   return data.map(r => ({ id: String(r.id), name: String(r.name), arr: num(r.arr), fresh: num(r.fresh), open: num(r.open), last: r.last ? String(r.last) : null, spark: ((r.spark as number[] | null) ?? []).map(num) }));
 }
 
@@ -400,7 +403,7 @@ export async function loadShipped(ctx: Ctx): Promise<{ list: Array<{ shortId: st
   for (const r of data) for (const a of r.accounts) byAccount.set(a.id, num(a.arr));
   const list = data
     .map(r => ({ shortId: r.short_id, title: r.title, accounts: r.accounts.length, arr: r.accounts.reduce((t, a) => t + num(a.arr), 0) }))
-    .sort((x, y) => y.arr - x.arr || y.accounts - x.accounts);
+    .sort((x, y) => (ctx.hideArr ? 0 : y.arr - x.arr) || y.accounts - x.accounts);
   return { list, accounts: byAccount.size, arr: [...byAccount.values()].reduce((t, n) => t + n, 0) };
 }
 
@@ -414,7 +417,7 @@ export async function loadQuiet(ctx: Ctx, limit = 6): Promise<Array<{ id: string
     from accounts a
     where a.workspace_id = ${ctx.ws}::uuid and a.arr_cents > 0 ${tier}
       and not exists (select 1 from items i where i.account_id = a.id and i.created_at > now() - interval '60 days')
-    order by a.arr_cents desc limit ${limit}`);
+    order by ${arrFirst(ctx, sql`a.arr_cents`, sql`a.name`)} limit ${limit}`);
   return data.map(r => ({ id: String(r.id), name: String(r.name), arr: num(r.arr), lastFeedback: r.last_feedback ? String(r.last_feedback) : null, lastUse: r.last_use ? String(r.last_use) : null }));
 }
 function filtersTierOnly(ctx: Ctx): SQL {

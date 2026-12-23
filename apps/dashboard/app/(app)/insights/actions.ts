@@ -5,6 +5,8 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { db, insightViews, items, workspaces } from "@crumb/db";
 import { getActiveSession } from "@/lib/server";
+import { can } from "@/lib/permissions";
+import { permsFor } from "@/lib/permissions-db";
 import { originFromHeaders } from "@/lib/origin";
 import { notifyOutcome, type VendorRole } from "@/lib/items/mutations";
 import { parseScope, scopeQuery } from "@/lib/insights/scope";
@@ -30,7 +32,10 @@ export async function notifyUntoldAll(query: string): Promise<Result<{ emailed: 
   const { workspace, user } = await getActiveSession();
   if (!canManage(user.role)) return { ok: false, error: "forbidden" };
   const s = parseScope(Object.fromEntries(new URLSearchParams(query)));
-  const { rows } = await loadUntold({ ws: workspace.id, s, me: user.id, now: new Date() }, 200);
+  // As on the page: a role that can't see ARR can't narrow by tier, an ARR band.
+  const hideArr = !can(await permsFor(user), "arr.view");
+  if (hideArr) s.tier = null;
+  const { rows } = await loadUntold({ ws: workspace.id, s, me: user.id, now: new Date(), hideArr }, 200);
   const actor = { workspaceId: workspace.id, actorWorkspaceUserId: user.id, role: user.role as VendorRole };
   const origin = originFromHeaders(headers());
   let emailed = 0, skipped = 0;

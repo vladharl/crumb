@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { db, accounts, accountUsers } from "@crumb/db";
 import { CLOSED_STATUSES } from "@crumb/ui";
 import { verifySlackSignature } from "@/lib/slack/verify";
@@ -13,6 +13,8 @@ import { suggestAccount } from "@/lib/ai/match-account";
 import { sizeRequest, type SizeRequestResult } from "@/lib/ai/size-request";
 import { getRepoContext } from "@/lib/integrations/github";
 import { formatArr } from "@/lib/priority";
+import { can } from "@/lib/permissions";
+import { permsFor } from "@/lib/permissions-db";
 import { log } from "@/lib/log";
 import { integrationsAllowed } from "@/lib/entitlements";
 import { createInboundCapture } from "@/lib/captures";
@@ -150,7 +152,7 @@ async function processAppMention(teamId: string | undefined, event: SlackMention
       return;
     }
 
-    const { text, blocks } = buildSizingBlocks(analysis);
+    const { text, blocks } = buildSizingBlocks(analysis, can(await permsFor(teammate), "arr.view"));
     await post(text, blocks);
   } catch (err) {
     log.error("slack app_mention sizing failed", { scope: "crumb/slack", err });
@@ -253,7 +255,7 @@ async function findSimilar(
       SELECT DISTINCT g.account_id FROM items g
       WHERE g.workspace_id = ${workspaceId}
         AND g.account_id IS NOT NULL
-        AND (g.id = ANY(${ids}::uuid[]) OR g.merged_into_id = ANY(${ids}::uuid[]))
+        AND (${inArray(sql`g.id`, ids)} OR ${inArray(sql`g.merged_into_id`, ids)})
     ) grp
     JOIN accounts a ON a.id = grp.account_id
   `)) as unknown as Array<{ combined_arr: string | number; account_count: number | string }>;
@@ -268,17 +270,18 @@ async function findSimilar(
 
 type SlackBlock = Record<string, unknown>;
 
-function buildSizingBlocks(a: Analysis): { text: string; blocks: SlackBlock[] } {
+// showArr: whether the teammate who asked may see ARR; without it no amount is posted.
+function buildSizingBlocks(a: Analysis, showArr: boolean): { text: string; blocks: SlackBlock[] } {
   const s = a.sizing as SizeRequestResult;
 
   const requesterLine = a.account
-    ? `*Requester:* ${escapeSlackText(a.account.name)} (${formatArr(a.account.arrCents, " ARR")})`
+    ? `*Requester:* ${escapeSlackText(a.account.name)}${showArr ? ` (${formatArr(a.account.arrCents, " ARR")})` : ""}`
     : "*Requester:* no matching account";
 
   const shown = a.similar.items.slice(0, 3);
   const extra = a.similar.items.length - shown.length;
   const similarLine = a.similar.items.length
-    ? `*Similar open requests:* ${shown.map(i => `${i.shortId} “${escapeSlackText(i.title)}”`).join(", ")}${extra > 0 ? ` +${extra} more` : ""} (${a.similar.accountCount} ${a.similar.accountCount === 1 ? "account" : "accounts"}, ${formatArr(a.similar.combinedArrCents, " ARR at stake")})`
+    ? `*Similar open requests:* ${shown.map(i => `${i.shortId} “${escapeSlackText(i.title)}”`).join(", ")}${extra > 0 ? ` +${extra} more` : ""} (${a.similar.accountCount} ${a.similar.accountCount === 1 ? "account" : "accounts"}${showArr ? `, ${formatArr(a.similar.combinedArrCents, " ARR at stake")}` : ""})`
     : "*Similar open requests:* none found";
 
   const scopeLine = `*Scope:* ${s.size}. ${escapeSlackText(s.rationale)}`;
