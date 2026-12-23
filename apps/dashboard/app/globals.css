@@ -3796,6 +3796,29 @@ a.needs-text:focus-visible { outline: 2px solid var(--focus-ring); outline-offse
 .page-logs li[data-tone="error"] span { color: var(--rust-deep); }
 .page-logs li[data-tone="warn"] span { color: var(--amber-deep); }
 
+/* ─── Session replay: the page, and its requests beside it ─── */
+.replay-body { flex: 1; display: flex; min-height: min(560px, 60dvh); overflow: hidden; }
+.replay-stage { flex: 1; min-width: 0; }
+.replay-net { display: flex; flex-direction: column; width: 400px; border-left: var(--border); overflow: hidden; }
+.replay-net ul { flex: 1; margin: 0; padding: 0; overflow: auto; list-style: none; overscroll-behavior: contain; }
+.replay-net li { border-bottom: var(--border); box-shadow: inset 3px 0 0 transparent; transition: background .2s, box-shadow .2s; }
+.replay-net li[data-lit] { background: var(--tint-blue); box-shadow: inset 3px 0 0 var(--accent); }
+.replay-net li > button { display: grid; grid-template-columns: 28px 26px 34px minmax(0, 1fr) auto; gap: 8px; align-items: center; width: 100%; padding: 7px 12px; border: 0; background: none; color: var(--mute); font-size: 11px; text-align: left; cursor: pointer; }
+.replay-net li > button:hover { background: var(--surface); }
+.replay-net li > button .truncate { color: var(--ink); }
+.replay-net-more { display: grid; gap: 8px; padding: 2px 12px 12px; }
+.replay-net-more h4 { margin: 0 0 2px; color: var(--mute); font-size: 11px; font-weight: 600; }
+.replay-net-more pre { max-height: 180px; margin: 0; padding: 6px 8px; border-radius: 6px; background: var(--surface); overflow: auto; font-family: var(--font-mono); font-size: 11px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.replay-controls input[type="range"] { accent-color: var(--accent); }
+.replay-tick { position: absolute; top: -3px; width: 2px; height: 9px; border-radius: 1px; pointer-events: none; }
+@media (max-width: 760px) {
+  .replay-body { flex-direction: column; }
+  .replay-stage { min-height: 180px; }
+  .replay-controls { flex-wrap: wrap; }
+  .replay-controls > .replay-scrub { flex: 1 0 100% !important; order: -1; }
+  .replay-net { width: auto; max-height: 45dvh; border-left: 0; border-top: var(--border); }
+}
+
 /* ─── Roadmap > Tell customers ─────────────────────────────── */
 .tell-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px var(--pad-card); border-top: var(--border); }
 .tell-row:first-child { border-top: 0; }
