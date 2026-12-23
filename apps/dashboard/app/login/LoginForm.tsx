@@ -1,12 +1,23 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { Btn, Field, Ic } from "@crumb/ui";
+import { useEffect, useState, useTransition, type ReactNode } from "react";
+import { Btn, Field } from "@crumb/ui";
+import { useBadge } from "@/components/badge/BadgeFrame";
+import css from "@/components/badge/badge.module.css";
 import { requestMagicLink } from "./actions";
 
+// dana.whitfield@acme.com reads "Dana Whitfield" and "acme.com" on the badge.
+function whoIs(email: string) {
+  const [box = "", company = ""] = email.trim().split("@");
+  const name = box.split("+")[0].split(/[._-]+/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(" ");
+  return { name, company };
+}
+
 // `next` is the page to land on after signing in (already sanitized);
-// `stdoutHint` is true only on a self-host that has no email provider yet.
-export function LoginForm({ next, stdoutHint }: { next: string | null; stdoutHint: boolean }) {
+// `stdoutHint` is true only on a self-host that has no email provider yet;
+// `problem` is what went wrong with the link or sign-in they came from.
+export function LoginForm({ next, stdoutHint, problem, children }: { next: string | null; stdoutHint: boolean; problem: string | null; children: ReactNode }) {
+  const [typed, setTyped] = useState("");
   const [state, setState] = useState<
     | { kind: "idle" }
     | { kind: "sent"; email: string }
@@ -15,30 +26,35 @@ export function LoginForm({ next, stdoutHint }: { next: string | null; stdoutHin
   >({ kind: "idle" });
   const [pending, startTransition] = useTransition();
 
+  // The badge beside the form carries what they type.
+  const setBadge = useBadge();
+  useEffect(() => setBadge(whoIs(typed)), [setBadge, typed]);
+
   if (state.kind === "sent") {
     return (
-      <div className="col gap-3">
-        <div className="col gap-1">
-          <span className="serif text-md">Check your email.</span>
-          <p className="text-sm muted" style={{ margin: 0, lineHeight: 1.5 }}>
-            If <span className="mono">{state.email}</span> is on a Crumb workspace, a link is on its way. Open it on the same device to sign in.
+      <div className={css.steps}>
+        <div className={css.head}>
+          <h1>Check your email.</h1>
+          <p>
+            If <strong>{state.email}</strong> is on a Crumb workspace, a link is on its way. Open it on the same device to sign in.
           </p>
         </div>
         {stdoutHint && (
-          <p className="text-xs muted" style={{ margin: 0, lineHeight: 1.55 }}>
+          <p>
             This server can't send email yet, so the link is in its logs: <span className="mono">docker compose logs dashboard</span>.
           </p>
         )}
-        <Btn variant="ghost" sm onClick={() => setState({ kind: "idle" })} style={{ alignSelf: "flex-start", paddingLeft: 0 }}>
-          ← Use a different email
-        </Btn>
+        <div className={css.row}>
+          <Btn type="button" onClick={() => setState({ kind: "idle" })}>Use a different email</Btn>
+        </div>
       </div>
     );
   }
 
   if (state.kind === "password") {
     return (
-      <form method="post" action="/login/review" className="col gap-3">
+      <form key="password" method="post" action="/login/review" className={css.steps}>
+        <h1>Welcome back.</h1>
         <input type="hidden" name="email" value={state.email} />
         {next && <input type="hidden" name="next" value={next} />}
         <Field label="Password" htmlFor="login-password">
@@ -51,7 +67,7 @@ export function LoginForm({ next, stdoutHint }: { next: string | null; stdoutHin
 
   return (
     <form
-      className="col gap-3"
+      className={css.steps}
       onSubmit={(e) => {
         e.preventDefault();
         const form = new FormData(e.currentTarget);
@@ -67,6 +83,11 @@ export function LoginForm({ next, stdoutHint }: { next: string | null; stdoutHin
         });
       }}
     >
+      <div className={css.head}>
+        <h1>Welcome back.</h1>
+        <p>{children}</p>
+      </div>
+      {problem && state.kind !== "error" && <div className={css.error} role="alert">{problem}</div>}
       {next && <input type="hidden" name="next" value={next} />}
 
       <Field label="Work email" htmlFor="login-email">
@@ -78,17 +99,19 @@ export function LoginForm({ next, stdoutHint }: { next: string | null; stdoutHin
           autoFocus
           autoComplete="email"
           className="input"
-          placeholder="you@yourcompany.com"
+          placeholder="you@acme.com"
+          value={typed}
+          onChange={(e) => setTyped(e.target.value)}
           aria-invalid={state.kind === "error" ? true : undefined}
           disabled={pending}
         />
       </Field>
 
       {state.kind === "error" && (
-        <div className="text-sm" style={{ color: "var(--err-text)" }}>{state.message}</div>
+        <div className={css.error} role="alert">{state.message}</div>
       )}
 
-      <Btn variant="primary" lg full icon={<Ic.send style={{ width: 12, height: 12 }} />} disabled={pending}>
+      <Btn variant="primary" lg full disabled={pending}>
         {pending ? "Sending…" : "Email me a link"}
       </Btn>
     </form>
@@ -101,7 +124,7 @@ export function LoginForm({ next, stdoutHint }: { next: string | null; stdoutHin
 export function ContinueForm({ token, next }: { token: string; next: string | null }) {
   const [sent, setSent] = useState(false);
   return (
-    <form method="post" action="/login/verify" className="col gap-3" onSubmit={() => setSent(true)}>
+    <form method="post" action="/login/verify" className={css.steps} onSubmit={() => setSent(true)}>
       <input type="hidden" name="token" value={token} />
       {next && <input type="hidden" name="next" value={next} />}
       <Btn variant="primary" lg full disabled={sent}>

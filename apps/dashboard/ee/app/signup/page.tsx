@@ -2,10 +2,10 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { isCloud } from "@/lib/tier";
 import { signupSource } from "@/lib/growth";
-import { BadgeFrame } from "./BadgeFrame";
+import { BadgeFrame } from "@/components/badge/BadgeFrame";
 import { ConfirmSignup, SignupForm } from "./SignupForm";
 import { billingParams, findOpenPendingSignup } from "./pending";
-import css from "./signup.module.css";
+import css from "@/components/badge/badge.module.css";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Sign up" };
@@ -40,7 +40,7 @@ export default async function SignupPage({ searchParams }: { searchParams: Searc
   const turnstileSiteKey = process.env.TURNSTILE_SITE_KEY?.trim() || null;
 
   return (
-    <BadgeFrame name={signup?.adminName ?? ""} company={signup?.workspaceName ?? ""}>
+    <BadgeFrame site role="The boss" name={signup?.adminName ?? ""} company={signup?.workspaceName ?? ""}>
       {live ? (
         <>
           <h1>Create {live.workspaceName}</h1>

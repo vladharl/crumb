@@ -1,11 +1,12 @@
 import { redirect } from "next/navigation";
 import { db, workspaces } from "@crumb/db";
+import { BadgeFrame } from "@/components/badge/BadgeFrame";
+import css from "@/components/badge/badge.module.css";
 import { getSession, safeNextPath } from "@/lib/auth";
 import { isDemo } from "@/lib/demo";
 import { emailConfigured } from "@/lib/email";
 import { isCloud } from "@/lib/tier";
 import { LoginForm } from "./LoginForm";
-import { BrandMark, BrandName } from "@crumb/ui";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Sign in" };
@@ -49,58 +50,16 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
     ?? (searchParams.sso_error ? (SSO_ERROR_COPY[searchParams.sso_error] ?? "Single sign-on didn't work. Try again.") : null);
 
   return (
-    <main style={{
-      background: "var(--cream)",
-      minHeight: "100dvh",
-      display: "grid",
-      placeItems: "center",
-      padding: 16,
-    }}>
-      <div className="card" style={{ width: 380, maxWidth: "calc(100vw - 32px)", padding: 28 }}>
-        <div className="col gap-4">
-          <div className="row gap-3 center">
-            <BrandMark width={36} height={36} />
-            <div className="col">
-              <BrandName height={19} />
-            </div>
-          </div>
-
-          <hr className="divider" />
-
-          <h1 className="display" style={{ fontSize: 20, lineHeight: 1.2, margin: 0 }}>Sign in</h1>
-
-          {error && (
-            <div className="text-sm" style={{
-              background: "var(--err-bg)",
-              border: "1px solid var(--err-border)",
-              color: "var(--err-text)",
-              borderRadius: "var(--r-sm)",
-              padding: "10px 12px",
-            }}>{error}</div>
-          )}
-
-          <LoginForm next={next} stdoutHint={!cloud && !emailConfigured()} />
-
-          {cloud ? (
-            <p className="text-sm muted" style={{ margin: 0, lineHeight: 1.55 }}>
-              New to Crumb? <a href="/signup" style={{ color: "var(--ink)" }}>Start free</a>.
-            </p>
-          ) : fresh ? (
-            <p className="text-xs muted" style={{ margin: 0, lineHeight: 1.55 }}>
-              Setting up a new server? Create the first admin with a <a href="/onboard" style={{ color: "var(--ink)" }}>setup link</a>.
-            </p>
-          ) : (
-            <p className="text-xs muted" style={{ margin: 0, lineHeight: 1.55 }}>
-              No account yet? Ask an admin to invite you.
-            </p>
-          )}
-
-          <div className="text-xs muted" style={{ display: "flex", gap: 10, justifyContent: "center", borderTop: "var(--border)", paddingTop: 12 }}>
-            <a href="https://crumb.localhostlabs.net/terms" target="_blank" rel="noopener noreferrer" style={{ color: "inherit" }}>Terms</a>
-            <a href="https://crumb.localhostlabs.net/privacy" target="_blank" rel="noopener noreferrer" style={{ color: "inherit" }}>Privacy</a>
-          </div>
-        </div>
+    <BadgeFrame site={cloud} role="On the team">
+      <LoginForm next={next} stdoutHint={!cloud && !emailConfigured()} problem={error}>
+        {cloud ? <>New to Crumb? <a href="/signup">Start free</a></>
+          : fresh ? <>New server? Create the first admin with a <a href="/onboard">setup link</a>.</>
+          : "No account yet? Ask an admin to invite you."}
+      </LoginForm>
+      <div className={css.fine}>
+        <a href="https://crumb.localhostlabs.net/terms" target="_blank" rel="noopener noreferrer">Terms</a>
+        <a href="https://crumb.localhostlabs.net/privacy" target="_blank" rel="noopener noreferrer">Privacy</a>
       </div>
-    </main>
+    </BadgeFrame>
   );
 }

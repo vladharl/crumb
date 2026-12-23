@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { Btn, Field } from "@crumb/ui";
 import { resendSignup, startSignup } from "./actions";
-import { useBadge } from "./BadgeFrame";
-import css from "./signup.module.css";
+import { useBadge } from "@/components/badge/BadgeFrame";
+import css from "@/components/badge/badge.module.css";
 import { TurnstileWidget } from "./TurnstileWidget";
 
 type Details = { workspaceName: string; adminName: string; adminEmail: string };
