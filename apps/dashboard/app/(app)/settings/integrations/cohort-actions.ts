@@ -15,7 +15,7 @@ import { syncConnection } from "@/lib/integrations/analytics/sync";
 import { ANALYTICS_NAMES, MAX_SELECTED, type AnalyticsProvider, type Region } from "@/lib/integrations/analytics/types";
 import { log } from "@/lib/log";
 
-// Settings > Integrations > Product analytics. Admin only: the key reads
+// Settings > Connections > Product analytics. Admin only: the key reads
 // every person in the tool. Errors are codes CohortCard.tsx words.
 export type CohortResult = { ok: true } | { ok: false; error: string };
 

@@ -397,7 +397,7 @@ function humanError(code: string, provider: Provider): string {
     // ai_cap_reached reads as everywhere else (errorMessage).
     case "linear_revoked":
     case "jira_revoked":
-    case "github_revoked":         return "That integration was disconnected. Reconnect it in Settings → Integrations.";
+    case "github_revoked":         return "That integration was disconnected. Reconnect it in Settings → Connections.";
     case "forbidden":              return "Only admins and PMs can create tickets.";
     default:                       return errorMessage(code);
   }

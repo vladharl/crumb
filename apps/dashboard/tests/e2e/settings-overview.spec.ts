@@ -36,7 +36,7 @@ test("settings overview shows the setup checklist with derived states", async ({
   await expect(page.getByText("Email delivery", { exact: true })).toBeVisible();
 
   // Settings takes the app sidebar over, grouped by job (desktop width).
-  for (const group of ["Workspace", "What customers see", "Connections", "Requests", "Accounts", "Security", "You"]) {
+  for (const group of ["Workspace", "What customers see", "Your tools", "Requests", "Accounts", "Security", "You"]) {
     await expect(page.locator(".side-sub-title", { hasText: group }).first()).toBeVisible();
   }
 

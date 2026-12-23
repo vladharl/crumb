@@ -30,7 +30,7 @@ export async function POST(req: Request) {
   if (!i.guild_id) return reply("Use this in a server.");
 
   const ws = await workspaceForGuild(i.guild_id);
-  if (!ws) return reply("This server isn't connected to a Crumb workspace. An admin can connect it in Crumb under Settings, Integrations.");
+  if (!ws) return reply("This server isn't connected to a Crumb workspace. An admin can connect it in Crumb under Settings, Connections.");
 
   void fileFromAction(ws, i)
     .catch(err => {

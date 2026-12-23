@@ -13,7 +13,7 @@ import {
 } from "@/lib/ticket-sync-config";
 import { log } from "@/lib/log";
 
-// Settings, Integrations, Two-way sync: the admin's status mapping per Linear
+// Settings, Connections, Two-way sync: the admin's status mapping per Linear
 // team or Jira project, the evidence comment and the push switch.
 
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };

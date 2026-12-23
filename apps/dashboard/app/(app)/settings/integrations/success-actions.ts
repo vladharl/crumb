@@ -13,7 +13,7 @@ import { GainsightAuthError, cleanGainsightUrl, listCompanies, validField, type 
 import { syncGainsight } from "@/lib/success-sync";
 import { log } from "@/lib/log";
 
-// Settings > Integrations > Gainsight. Admin only. Connect checks the key with
+// Settings > Connections > Gainsight. Admin only. Connect checks the key with
 // one Company query before it is stored (sealed), then syncs once.
 export type SuccessResult = { ok: true; matched?: number } | { ok: false; error: string };
 

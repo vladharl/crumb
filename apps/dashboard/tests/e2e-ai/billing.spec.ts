@@ -115,8 +115,8 @@ test("integrations shows the admin a neutral upgrade notice with See plans", asy
   await expect(notice.getByRole("link", { name: "See plans" })).toHaveAttribute("href", "/settings/billing?plan=team");
   // Neutral: the card surface, not the success or error banner.
   expect(await notice.evaluate((el) => (el as HTMLElement).style.background)).toBe("var(--surface)");
-  // Session replay, under Sources, names the plan that has it.
-  await page.goto("/settings/sources");
+  // Session replay, under Connections, names the plan that has it.
+  await page.goto("/settings/integrations#session-record");
   await expect(
     page.getByRole("note").filter({ hasText: "The Growth plan adds session replay." }).getByRole("link", { name: "See plans" }),
   ).toHaveAttribute("href", "/settings/billing?plan=growth");
@@ -124,7 +124,7 @@ test("integrations shows the admin a neutral upgrade notice with See plans", asy
 
 test("a Team subscriber's notice says Change plan, and billing offers Growth above it", async ({ page }) => {
   psql(`UPDATE workspaces SET plan_id = 'team', subscription_status = 'active' WHERE ${WS}`);
-  await page.goto("/settings/sources");
+  await page.goto("/settings/integrations#session-record");
   await page.getByRole("note").filter({ hasText: "The Growth plan adds session replay." })
     .getByRole("link", { name: "Change plan" }).click();
 

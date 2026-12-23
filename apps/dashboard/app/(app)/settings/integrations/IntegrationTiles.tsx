@@ -1,6 +1,5 @@
-// Integrations overview: one pastel tile per job (Capture, Ship, Revenue,
-// Alerts, Build your own). Each row links down to its card and shows its
-// state. Server component: plain links, no client JS.
+// Connections overview: one pastel tile per job. Each row opens its tool's card
+// and shows its state. Server component: plain links, no client JS.
 
 export type TileApp = {
   name: string;
@@ -16,7 +15,7 @@ export type Tile = {
 };
 
 const LABEL: Record<TileApp["state"], string> = {
-  on: "Connected",
+  on: "On",
   off: "Add",
   fix: "Reconnect",
   link: "Open",
@@ -24,7 +23,7 @@ const LABEL: Record<TileApp["state"], string> = {
 
 export function IntegrationTiles({ tiles }: { tiles: Tile[] }) {
   return (
-    <nav className="int-tiles" aria-label="Integrations by job">
+    <nav className="int-tiles" aria-label="Tools">
       {tiles.map((t) => {
         const on = t.apps.filter((a) => a.state === "on").length;
         const total = t.apps.filter((a) => a.state !== "link").length;

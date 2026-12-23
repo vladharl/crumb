@@ -1,17 +1,34 @@
-import { redirect } from "next/navigation";
+import { desc, eq } from "drizzle-orm";
+import { db, signalSources } from "@crumb/db";
+import { getActiveSession } from "@/lib/server";
+import { isDemo } from "@/lib/demo";
+import { integrationsAllowed } from "@/lib/entitlements";
 import { IntegrationsView, type IntegrationsSearch } from "./IntegrationsView";
+import { SourcesPanel } from "../signals/SourcesPanel";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Integrations · Settings" };
+export const metadata = { title: "Connections · Settings" };
 
-export default async function IntegrationsPage({ searchParams }: { searchParams: IntegrationsSearch }) {
-  // Slack and Discord live in Sources now. Old links and install callbacks
-  // that carry their result go there, with the result.
-  if (searchParams.slack || searchParams.discord) {
-    const q = new URLSearchParams();
-    if (searchParams.slack) q.set("slack", searchParams.slack);
-    if (searchParams.discord) q.set("discord", searchParams.discord);
-    redirect(`/settings/sources?${q}`);
-  }
-  return <IntegrationsView searchParams={searchParams} view="tools" />;
+// Every tool Crumb works with: where feedback comes from, where work goes, and
+// what tells Crumb about customers.
+export default async function ConnectionsPage({ searchParams }: { searchParams: IntegrationsSearch }) {
+  const { workspace, user } = await getActiveSession();
+  const rows = await db.select().from(signalSources).where(eq(signalSources.workspaceId, workspace.id)).orderBy(desc(signalSources.createdAt));
+  const broken = (r: (typeof rows)[number]) => r.status === "error" || r.failures > 0;
+  return (
+    <IntegrationsView
+      searchParams={searchParams}
+      reviewKinds={{ on: new Set(rows.map((r) => r.kind)), fix: new Set(rows.filter(broken).map((r) => r.kind)) }}
+      reviews={
+        <SourcesPanel
+          canEdit={user.role === "admin" && !isDemo(workspace)}
+          allowed={integrationsAllowed(workspace)}
+          sources={rows.map((r) => ({
+            id: r.id, kind: r.kind, name: r.name, config: r.config as Record<string, string>, status: r.status, error: r.error,
+            failures: r.failures, lastSyncedAt: r.lastSyncedAt?.toISOString() ?? null,
+          }))}
+        />
+      }
+    />
+  );
 }

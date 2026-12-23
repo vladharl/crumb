@@ -50,8 +50,8 @@ test("Settings takes the sidebar over and Back returns", async ({ page }) => {
   await side.getByRole("link", { name: /^Settings/ }).click();
   await expect(page).toHaveURL(/\/settings$/);
   await expect(side.getByRole("link", { name: /^Roadmap/ })).toHaveCount(0);
-  await expect(side.locator(".side-sub-title", { hasText: "Connections" })).toBeVisible();
-  await side.getByRole("link", { name: "Integrations" }).click();
+  await expect(side.locator(".side-sub-title", { hasText: "Your tools" })).toBeVisible();
+  await side.getByRole("link", { name: "Connections" }).click();
   await expect(page).toHaveURL(/\/settings\/integrations$/);
   await side.getByRole("link", { name: "Back to Crumb" }).click();
   await expect(page).toHaveURL(/\/accounts$/);

@@ -42,13 +42,13 @@ async function load(ws: Awaited<ReturnType<typeof gate>> & object, tool: IdeaToo
     if (tool === "canny") return { plan: planIdeas(tool, await fetchCanny(key)) };
     if (tool === "aha") return { plan: planIdeas(tool, await fetchAha(creds.subdomain ?? "", key)) };
     const sf = sfClient(ws);
-    if (!sf) return { error: "Connect Salesforce first (Settings, Integrations, Salesforce)." };
+    if (!sf) return { error: "Connect Salesforce first (Settings, Connections, Salesforce)." };
     return { plan: planIdeas(tool, await fetchSalesforceIdeas(sf)) };
   } catch (err) {
     if (err instanceof IdeaToolAuthError) {
       return { error: err.message === "aha_subdomain" ? "That isn't an Aha! subdomain. Use the part before .aha.io." : `${label} didn't accept that key.` };
     }
-    if (err instanceof IntegrationAuthError) return { error: "Salesforce signed Crumb out. Reconnect it in Settings, Integrations." };
+    if (err instanceof IntegrationAuthError) return { error: "Salesforce signed Crumb out. Reconnect it in Settings, Connections." };
     if (tool === "experience_cloud" && /salesforce_get_failed: 400/.test(String(err))) return { error: "This Salesforce org has no Ideas, or Crumb's user can't read them." };
     log.warn("idea import fetch failed", { scope: `crumb/import-${tool}`, err });
     return { error: `${label} didn't answer. Try again in a minute.` };

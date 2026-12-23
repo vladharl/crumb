@@ -7,7 +7,7 @@ import { useConfirm } from "@/components/confirm";
 import { errorMessage } from "@/lib/action-error";
 import { connectAzureDevops, connectServicenow, disconnectTracker } from "./tracker-actions";
 
-// Settings > Integrations > Azure DevOps and ServiceNow: paste a token (or a
+// Settings > Connections > Azure DevOps and ServiceNow: paste a token (or a
 // user and password), Crumb checks it with one call, then tickets can be
 // created and linked from any request.
 

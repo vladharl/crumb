@@ -18,6 +18,7 @@ import { githubConfigured } from "@/lib/integrations/github";
 import { readGithubIngest } from "@/lib/integrations/github-ingest-config";
 import { GithubIngestCard } from "./GithubIngestCard";
 import { StatusPicker, type IntegrationShow } from "./StatusPicker";
+import { ToolView } from "./ToolView";
 import { IntegrationTiles, type Tile, type TileApp } from "./IntegrationTiles";
 import { discordConfigured } from "@/lib/integrations/discord";
 import { readDiscord } from "@/lib/integrations/discord-config";
@@ -204,15 +205,13 @@ function Banner({ kind, text }: { kind: "ok" | "err"; text: string }) {
 
 export type IntegrationsSearch = { slack?: string; linear?: string; jira?: string; github?: string; hubspot?: string; salesforce?: string; discord?: string; show?: string };
 
-// Two pages share this view. "sources" lists where feedback comes from
-// (Settings > Sources); "tools" lists the tools Crumb works with after that:
-// trackers, revenue, usage and alerts (Settings > Integrations).
-export async function IntegrationsView({
-  searchParams,
-  view,
-}: {
+// Settings > Connections: three tiles hold every tool by what it does, and
+// picking one opens its card (ToolView). `reviews` is the app stores and
+// public posts card, which the page loads.
+export async function IntegrationsView({ searchParams, reviews, reviewKinds }: {
   searchParams: IntegrationsSearch;
-  view: "sources" | "tools";
+  reviews: ReactNode;
+  reviewKinds: { on: Set<string>; fix: Set<string> };
 }) {
   const { workspace: ws, user } = await getActiveSession();
   const cloud = isCloud();
@@ -333,112 +332,53 @@ export async function IntegrationsView({
 
   const teamsConnected = !!ws.teamsWebhookUrl;
 
-  // The overview at the top: every integration by the job it does, with its
-  // state, each linking down to its card. Slack's card sits in Sources; the
-  // Alerts tile links there because Slack both captures feedback and carries alerts.
   const state = (installed: boolean, provider?: Provider): TileApp["state"] =>
     provider && disconnectNotice(ws, provider) ? "fix" : installed ? "on" : "off";
-  const feedbackOn = new Set(feedbackConnections.map((c) => c.provider));
-  const allTiles: Tile[] = [
-    { id: "site", title: "Your site and app", tint: "mint", apps: [
-      { name: "Widget", href: "/settings/install", state: "link" },
-      { name: "Mobile SDKs", href: "/settings/install#mobile-sdks", state: "link" },
-      { name: "Ideas portal", href: "/settings/portal", state: "link" },
-      ...(cloud ? [{ name: "Crumb Line", href: "/settings/line", state: "link" as const }] : []),
-    ] },
-    { id: "capture", title: "Chat, support and email", tint: "blue", apps: [
+  const feedback = (...ids: string[]): TileApp["state"] => {
+    const mine = feedbackConnections.filter((c) => ids.includes(c.provider));
+    return mine.some((c) => c.status === "error") ? "fix" : mine.length ? "on" : "off";
+  };
+  const review = (...kinds: string[]): TileApp["state"] =>
+    kinds.some((k) => reviewKinds.fix.has(k)) ? "fix" : kinds.some((k) => reviewKinds.on.has(k)) ? "on" : "off";
+  const tiles: Tile[] = [
+    { id: "in", title: "Feedback comes in", tint: "mint", apps: [
       { name: "Slack", href: "#slack", state: state(slackInstalled, "slack") },
-      { name: "Intercom", href: "#intercom", state: state(feedbackOn.has("intercom")) },
+      { name: "Intercom", href: "#intercom", state: feedback("intercom") },
+      { name: "Zendesk", href: "#zendesk", state: feedback("zendesk") },
+      { name: "Freshdesk", href: "#freshdesk", state: feedback("freshdesk", "freshchat") },
       { name: "Discord", href: "#discord", state: state(discordInstalled, "discord") },
-      { name: "GitHub community", href: githubInstalled ? "#github-community" : "/settings/integrations#github", state: state(githubInstalled && !!readGithubIngest(ws.githubIngest).repos.length, "github") },
-      { name: "Zendesk", href: "#zendesk", state: state(feedbackOn.has("zendesk")) },
-      { name: "Freshdesk", href: "#freshdesk", state: state(feedbackOn.has("freshdesk") || feedbackOn.has("freshchat")) },
-      { name: "Gong", href: "#gong", state: state(feedbackOn.has("gong")) },
-      { name: "Pendo", href: "#pendo", state: state(feedbackOn.has("pendo")) },
-      { name: "Qualtrics", href: "#qualtrics", state: state(feedbackOn.has("qualtrics")) },
+      { name: "GitHub issues", href: "#github-community", state: state(githubInstalled && readGithubIngest(ws.githubIngest).repos.length > 0, "github") },
+      { name: "Gong", href: "#gong", state: feedback("gong") },
+      { name: "Pendo", href: "#pendo", state: feedback("pendo") },
+      { name: "Qualtrics", href: "#qualtrics", state: feedback("qualtrics") },
+      { name: "App Store", href: "#reviews", state: review("appstore", "testflight") },
+      { name: "Google Play", href: "#reviews", state: review("googleplay") },
+      { name: "Reddit, X, Discourse", href: "#reviews", state: review("reddit", "x", "discourse") },
+      { name: "Session record", href: "#session-record", state: sessionRecordEntitled && ws.sessionRecordEnabled ? "on" : "off" },
+      { name: "Upload a file", href: "#reviews", state: "link" },
       { name: "Outlook", href: "#outlook", state: "link" },
       { name: "Browser extension", href: "#browser-extension", state: "link" },
     ] },
-    { id: "reviews", title: "Reviews and posts", tint: "lilac", apps: [
-      { name: "App Store and TestFlight", href: "#reviews", state: "link" },
-      { name: "Google Play", href: "#reviews", state: "link" },
-      { name: "Reddit, X and Discourse", href: "#reviews", state: "link" },
-      { name: "File upload", href: "#reviews", state: "link" },
-    ] },
-    { id: "ship", title: "Ship", tint: "peach", apps: [
+    { id: "out", title: "Work goes out", tint: "peach", apps: [
       { name: "Linear", href: "#linear", state: state(linearInstalled, "linear") },
       { name: "Jira", href: "#jira", state: state(jiraInstalled, "jira") },
-      { name: "GitHub issues", href: "#github", state: state(githubInstalled, "github") },
+      { name: "GitHub", href: "#github", state: state(githubInstalled, "github") },
       { name: "Azure DevOps", href: "#azure-devops", state: trackerState(ado) },
       { name: "ServiceNow", href: "#servicenow", state: trackerState(sn) },
+      { name: "Microsoft Teams", href: "#teams", state: state(teamsConnected) },
     ] },
-    { id: "revenue", title: "Revenue", tint: "mint", apps: [
+    { id: "data", title: "Customer data", tint: "butter", apps: [
       { name: "Salesforce", href: "#salesforce", state: state(salesforceInstalled, "salesforce") },
-      { name: "Stripe", href: "#stripe", state: state(!!stripe) },
       { name: "HubSpot", href: "#hubspot", state: state(hubspotInstalled, "hubspot") },
+      { name: "Stripe", href: "#stripe", state: state(!!stripe) },
       { name: "Gainsight", href: "#gainsight", state: trackerState(gs) },
-    ] },
-    { id: "usage", title: "Usage", tint: "blue", apps: [
       { name: "PostHog", href: "#product-analytics", state: state(analyticsOn.has("posthog")) },
       { name: "Amplitude", href: "#product-analytics", state: state(analyticsOn.has("amplitude")) },
     ] },
-    { id: "alerts", title: "Alerts", tint: "butter", apps: [
-      { name: "Slack", href: "/settings/sources#slack", state: state(slackInstalled, "slack") },
-      { name: "Microsoft Teams", href: "#teams", state: state(teamsConnected) },
-    ] },
-    { id: "build", title: "Build your own", tint: "lilac", apps: [
-      { name: "Webhooks", href: "/settings/webhooks", state: "link" },
-      { name: "API keys", href: "/settings/api-keys", state: "link" },
-    ] },
   ];
-  const tiles = allTiles.filter((t) => (view === "sources" ? ["site", "capture", "reviews"] : ["ship", "revenue", "usage", "alerts", "build"]).includes(t.id));
 
-  // Show: one dropdown filters the page by state. Hiding is plain CSS on
-  // ids, so the cards render as usual and keep their own state.
+  // One dropdown filters the tiles by state.
   const show: IntegrationShow = (["on", "fix", "off"] as const).find((v) => v === searchParams.show) ?? "all";
-  const cardState: Record<string, TileApp["state"]> = {
-    slack: state(slackInstalled, "slack"),
-    discord: state(discordInstalled, "discord"),
-    "github-community": state(readGithubIngest(ws.githubIngest).repos.length > 0, "github"),
-    zendesk: state(feedbackOn.has("zendesk")),
-    freshdesk: state(feedbackOn.has("freshdesk")),
-    freshchat: state(feedbackOn.has("freshchat")),
-    intercom: state(feedbackOn.has("intercom")),
-    gong: state(feedbackOn.has("gong")),
-    pendo: state(feedbackOn.has("pendo")),
-    qualtrics: state(feedbackOn.has("qualtrics")),
-    linear: state(linearInstalled, "linear"),
-    jira: state(jiraInstalled, "jira"),
-    github: state(githubInstalled, "github"),
-    "azure-devops": trackerState(ado),
-    servicenow: trackerState(sn),
-    salesforce: state(salesforceInstalled, "salesforce"),
-    hubspot: state(hubspotInstalled, "hubspot"),
-    stripe: state(!!stripe),
-    gainsight: trackerState(gs),
-    teams: state(teamsConnected),
-    "product-analytics": state(analytics.length > 0),
-  };
-  // Cards that render only in some setups count only when they are there.
-  if (isAdmin && integrationsEntitled && (linearInstalled || (jiraInstalled && !!ws.jiraCloudId))) cardState["two-way-sync"] = "on";
-  if (!(githubInstalled && isAdmin && integrationsEntitled)) delete cardState["github-community"];
-  const feedbackIds = ["zendesk", "freshdesk", "freshchat", "intercom", "gong", "pendo", "qualtrics"];
-  const groupIds: Record<string, string[]> = {
-    "grp-capture": ["slack", "discord", "github-community", "feedback-sources", "session-record"],
-    "grp-ship": ["linear", "jira", "two-way-sync", "github", "azure-devops", "servicenow"],
-    "grp-revenue": ["salesforce", "hubspot", "stripe", "gainsight"],
-    "grp-usage": ["product-analytics"],
-    "grp-alerts": ["teams"],
-  };
-  const keep = (id: string) =>
-    id === "feedback-sources"
-      ? (integrationsEntitled || feedbackConnections.length > 0) && feedbackIds.some((f) => cardState[f] === show)
-      : cardState[id] === show;
-  const hidden = show === "all" ? [] : [
-    ...Object.keys(cardState).filter((id) => cardState[id] !== show),
-    ...["session-record", "feedback-sources", "outlook", "browser-extension"].filter((id) => !keep(id)),
-    ...Object.keys(groupIds).filter((g) => !groupIds[g].some(keep)),
-  ];
   const tileApps = tiles.flatMap((t) => t.apps).filter((a) => a.state !== "link");
   const counts: Record<IntegrationShow, number> = {
     all: tileApps.length,
@@ -449,23 +389,19 @@ export async function IntegrationsView({
   const shownTiles = show === "all" ? tiles : tiles
     .map((t) => ({ ...t, apps: t.apps.filter((a) => a.state === show) }))
     .filter((t) => t.apps.length > 0);
+  // Back from a provider's sign-in page: open the card with its result.
+  const returned = (["slack", "linear", "jira", "github", "hubspot", "salesforce", "discord"] as const).find((p) => searchParams[p]) ?? null;
 
   return (
     <>
       {integrationsPlanLocked && <UpgradeNotice feature="integrations" isAdmin={isAdmin} />}
-      {hidden.length > 0 && <style>{`${hidden.map((id) => `#${id}`).join(", ")} { display: none !important; }`}</style>}
-
-      <div className="int-show">
-        <StatusPicker show={show} counts={counts} />
-      </div>
-
-      {shownTiles.length > 0
-        ? <IntegrationTiles tiles={shownTiles} />
-        : <p className="text-sm note">Nothing here.</p>}
-
-      {view === "sources" && (
-      <section id="grp-capture" className="int-group" aria-labelledby="g-capture">
-        <h2 id="g-capture" className="int-group-title">Chat, support and email</h2>
+      <ToolView
+        returned={returned}
+        tiles={<>
+          <div className="int-show"><StatusPicker show={show} counts={counts} /></div>
+          {shownTiles.length > 0 ? <IntegrationTiles tiles={shownTiles} /> : <p className="text-sm note">Nothing here.</p>}
+        </>}
+      >
       {/* ─── Slack (your team's alerts, /crumb, @mention sizing) ─ */}
       <Card id="slack">
         <CardHead
@@ -626,12 +562,6 @@ export async function IntegrationsView({
           )}
         </div>
       </Card>
-      </section>
-      )}
-
-      {view === "tools" && (<>
-      <section id="grp-ship" className="int-group" aria-labelledby="g-ship">
-        <h2 id="g-ship" className="int-group-title">Ship</h2>
       {/* ─── Linear ─────────────────────────────────────────── */}
       <Card id="linear">
         <CardHead
@@ -904,10 +834,7 @@ export async function IntegrationsView({
           )}
         </div>
       </Card>
-      </section>
 
-      <section id="grp-revenue" className="int-group" aria-labelledby="g-revenue">
-        <h2 id="g-revenue" className="int-group-title">Revenue</h2>
       {/* ─── Salesforce (CRM: accounts + ARR) ───────────────── */}
       <Card id="salesforce">
         <CardHead
@@ -1083,10 +1010,7 @@ export async function IntegrationsView({
           )}
         </div>
       </Card>
-      </section>
 
-      <section id="grp-usage" className="int-group" aria-labelledby="g-usage">
-        <h2 id="g-usage" className="int-group-title">Usage</h2>
       {/* ─── Product analytics (cohorts to filter requests by) ─── */}
       <Card id="product-analytics">
         <CardHead title="Product analytics" after={connectionPill(analytics.length > 0, true, !integrationsEntitled)} />
@@ -1098,10 +1022,7 @@ export async function IntegrationsView({
             : !isAdmin && analytics.length === 0 ? <p className="text-xs muted note">Ask a workspace admin to connect a tool.</p> : null}
         </div>
       </Card>
-      </section>
 
-      <section id="grp-alerts" className="int-group" aria-labelledby="g-alerts">
-        <h2 id="g-alerts" className="int-group-title">Alerts</h2>
       {/* ─── MS Teams (channel notifications) ───────────────── */}
       <Card id="teams">
         <CardHead
@@ -1128,8 +1049,8 @@ export async function IntegrationsView({
           )}
         </div>
       </Card>
-      </section>
-      </>)}
+      <div id="reviews">{reviews}</div>
+      </ToolView>
     </>
   );
 }

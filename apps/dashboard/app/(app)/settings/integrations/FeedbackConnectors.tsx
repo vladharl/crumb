@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Card, CardHead, Dropdown, Pill } from "@crumb/ui";
+import { Dropdown, Pill } from "@crumb/ui";
+import { Info } from "../../insights/charts";
 import { useToast } from "@/components/toast";
 import { useConfirm } from "@/components/confirm";
 import { useAutoRefresh } from "@/components/fresh";
@@ -158,25 +159,11 @@ export function FeedbackConnectors({
   const byProvider = new Map(connections.map((c) => [c.provider, c]));
   const shown = paused ? PROVIDERS.filter((p) => byProvider.has(p.id)) : PROVIDERS;
   return (
-    <Card id="feedback-sources">
-      <CardHead
-        title="Support, calls and surveys"
-        after={<Pill>{paused ? "Paused" : connections.length ? `${connections.length} connected` : "None connected"}</Pill>}
-      />
-      <div className="col gap-3" style={{ padding: "0 4px 4px" }}>
-        <p className="text-xs muted" style={{ margin: 0, lineHeight: 1.55 }}>
-          {paused
-            ? `Paused: your plan no longer includes feedback connectors, so nothing syncs. ${canManage ? "You" : "A workspace admin"} can still disconnect them.`
-            : <>{aiEnabled
-                ? "New requests are added for you. Unclear ones wait in the Inbox."
-                : "Pulled records land in the Inbox."}
-                {!canManage && " Only workspace admins can connect or change them."}</>}
-        </p>
-        {shown.map((p) => (
-          <ConnectorRow key={p.id} def={p} conn={byProvider.get(p.id)} canManage={canManage} aiEnabled={aiEnabled} paused={paused} />
-        ))}
-      </div>
-    </Card>
+    <>
+      {shown.map((p) => (
+        <ConnectorRow key={p.id} def={p} conn={byProvider.get(p.id)} canManage={canManage} aiEnabled={aiEnabled} paused={paused} />
+      ))}
+    </>
   );
 }
 
@@ -230,11 +217,16 @@ function ConnectorRow({
     });
 
   return (
-    <div id={def.id} className="card" style={{ background: "var(--surface-2, transparent)" }}>
+    <div id={def.id} className="card">
       <div className="card-body col gap-2">
         <div className="row between center" style={{ flexWrap: "wrap", gap: 8 }}>
           <div className="col" style={{ gap: 2 }}>
-            <span className="text-sm fw-med">{def.name}</span>
+            <span className="text-sm fw-med">
+              {def.name}{" "}
+              <Info label={`What happens with ${def.name}`}>
+                {aiEnabled ? "New requests are added for you. Unclear ones wait in the Inbox." : "What comes in lands in the Inbox."}
+              </Info>
+            </span>
             <span className="text-xs muted">{def.blurb}</span>
           </div>
           <div className="row gap-2 center">
@@ -254,6 +246,14 @@ function ConnectorRow({
             )}
           </div>
         </div>
+
+        {(paused || !canManage) && (
+          <p className="text-xs muted" style={{ margin: 0 }}>
+            {paused
+              ? `Your plan no longer includes this, so nothing syncs. ${canManage ? "You" : "A workspace admin"} can still disconnect it.`
+              : "Only workspace admins can connect or change this."}
+          </p>
+        )}
 
         {connected && (
           <div className="row gap-2 center" style={{ flexWrap: "wrap" }}>

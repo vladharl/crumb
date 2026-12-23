@@ -27,7 +27,7 @@ test.afterAll(async () => {
 });
 
 test("vendor Teams webhook delivers an Adaptive Card", async ({ page }) => {
-  await page.goto("/settings/integrations");
+  await page.goto("/settings/integrations#teams");
   const teamsInput = page.getByPlaceholder(/webhook\.office\.com/i);
   await teamsInput.fill(`http://localhost:${PORT}/teams-vendor`);
   // Several integration cards have a Connect button; use the one in the Teams form.

@@ -51,18 +51,18 @@ export function LineSettings({ initial, isAdmin, cloud, entitled, modelReady, ur
   return (
     <>
       <Card>
-        <CardHead title="Crumb Line" />
+        <CardHead title="Chat assistant" />
         <div className="card-body col gap-4">
           <p className="text-sm note" style={{ margin: 0 }}>
             An assistant your customers talk to instead of filling in a form. It only takes product feedback: it asks one or two
             questions, files a request, and answers from your public roadmap. Every chat ends in a request, and the chat is in that request&apos;s Trail.
           </p>
-          {!cloud && <p className="text-sm note" style={{ margin: 0 }}>Crumb Line runs on Crumb Cloud only.</p>}
-          {cloud && !entitled && <p className="text-sm note" style={{ margin: 0 }}>Crumb Line needs a plan with AI. <Link href="/settings/billing">See plans</Link></p>}
+          {!cloud && <p className="text-sm note" style={{ margin: 0 }}>The chat assistant runs on Crumb Cloud only.</p>}
+          {cloud && !entitled && <p className="text-sm note" style={{ margin: 0 }}>The chat assistant needs a plan with AI. <Link href="/settings/billing">See plans</Link></p>}
           {cloud && entitled && !modelReady && <p className="text-sm note" style={{ margin: 0 }}>The AI service isn&apos;t reachable right now. Messages still reach your team.</p>}
           <label className="row gap-3 center" style={{ opacity: pending ? 0.55 : 1, cursor: locked ? "default" : "pointer" }}>
             <Switch on={cfg.enabled} onClick={() => !pending && !locked && save({ ...cfg, enabled: !cfg.enabled })} disabled={locked} />
-            <span className="text-sm fw-med">Turn on Crumb Line</span>
+            <span className="text-sm fw-med">Turn on the chat assistant</span>
           </label>
           {!isAdmin && <p className="text-xs muted note" style={{ margin: 0 }}>Only workspace admins can change this.</p>}
           {cfg.enabled && (

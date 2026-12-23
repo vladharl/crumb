@@ -7,7 +7,7 @@ import { useConfirm } from "@/components/confirm";
 import { errorMessage } from "@/lib/action-error";
 import { connectGainsight, disconnectGainsight, syncGainsightNow, type GainsightInput } from "./success-actions";
 
-// Settings > Integrations > Gainsight: tenant URL + access key, the three
+// Settings > Connections > Gainsight: tenant URL + access key, the three
 // fields Crumb reads, and (optional) the Timeline activity type Crumb writes
 // status changes as.
 

@@ -15,7 +15,7 @@ import {
 const SOURCES = [
   { value: "native", label: "Widget, dashboard and API" },
   { value: "email", label: "Forwarded email" },
-  { value: "line", label: "Crumb Line (the assistant customers talk to)" },
+  { value: "line", label: "Chat assistant (the one customers talk to)" },
   { value: "slack", label: "Slack" },
   { value: "mcp", label: "AI assistants (MCP)" },
   { value: "extension", label: "Browser extension" },

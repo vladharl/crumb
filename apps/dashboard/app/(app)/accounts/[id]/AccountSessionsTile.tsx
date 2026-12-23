@@ -74,7 +74,7 @@ export async function AccountSessionsTile({ accountId }: { accountId: string }) 
   // Off-by-default cleanly: a freshly-created workspace with the feature
   // off has zero sessions; rendering an empty card adds visual clutter.
   // We hide the whole tile when there's nothing — the Session Record
-  // capability is then discovered through Settings → Integrations rather
+  // capability is then discovered through Settings → Connections rather
   // than via an "empty state" advertisement on every account.
   if (!workspace.sessionRecordEnabled && rows.length === 0) return null;
 

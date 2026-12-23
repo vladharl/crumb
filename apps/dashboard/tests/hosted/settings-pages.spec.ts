@@ -12,23 +12,16 @@ test.describe("settings pages render", () => {
     test.skip(!SESSION, "no hosted dashboard session — set CRUMB_E2E_SESSION (or CRUMB_E2E_SSH_BOOTSTRAP=1)");
   });
 
-  test("integrations page shows every integration card", async ({ page }) => {
+  test("connections page lists every tool", async ({ page }) => {
     await page.goto("/settings/integrations");
-    for (const title of ["Linear", "Jira", "GitHub", "HubSpot", "Salesforce", "Microsoft Teams"]) {
-      await expect(page.getByText(title, { exact: false }).first(), `card: ${title}`).toBeVisible();
-    }
-  });
-
-  test("sources page shows every way feedback comes in", async ({ page }) => {
-    await page.goto("/settings/sources");
-    for (const title of ["Slack", "Discord", "Outlook", "Session record", "App stores and public posts"]) {
-      await expect(page.getByText(title, { exact: false }).first(), `card: ${title}`).toBeVisible();
+    for (const title of ["Slack", "Discord", "Outlook", "App Store", "Linear", "Jira", "GitHub", "Microsoft Teams", "HubSpot", "Salesforce"]) {
+      await expect(page.getByRole("navigation", { name: "Tools" }).getByText(title, { exact: true }), title).toBeVisible();
     }
   });
 
   test("session-record is cloud-gated on a self-host build", async ({ page }) => {
     test.skip(IS_CLOUD_EDITION, "cloud edition exposes session record — gating copy differs");
-    await page.goto("/settings/sources");
+    await page.goto("/settings/integrations#session-record");
     // Self-host, not entitled → the card explains it's a Cloud feature.
     await expect(page.getByText("Session record is available on Crumb Cloud", { exact: false })).toBeVisible();
   });

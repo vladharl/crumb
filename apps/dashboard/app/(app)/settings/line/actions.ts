@@ -11,7 +11,7 @@ export type Result = { ok: true } | { ok: false; error: string };
 
 export async function saveLine(input: Line): Promise<Result> {
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin" || isDemo(workspace)) return { ok: false, error: "Only admins can change Crumb Line." };
+  if (user.role !== "admin" || isDemo(workspace)) return { ok: false, error: "Only admins can change the chat assistant." };
   for (const c of [input.salesContact, input.supportContact]) {
     if (c && c.trim() && !readContact(c)) return { ok: false, error: "Use an email address or an https:// link for the contacts." };
   }

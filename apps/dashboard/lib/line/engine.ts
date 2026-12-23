@@ -366,7 +366,7 @@ function clipVisitor(v?: { name?: string; business?: string }) {
 
 function firstWords(text: string): string {
   const s = text.replace(/\s+/g, " ").trim();
-  return s.length > 80 ? `${s.slice(0, 79)}…` : s || "Message from Crumb Line";
+  return s.length > 80 ? `${s.slice(0, 79)}…` : s || "Message from the chat assistant";
 }
 
 function stripContact(text: string): string {

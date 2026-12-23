@@ -31,7 +31,7 @@ type PickRow = { key: string; label: string; value: string | null; options: Arra
 
 export function MapControls({ state, statusCounts, areaCount, fields = [], arrHidden = false, cohorts = [] }: {
   state: MapState;
-  /** Product analytics cohorts picked in Settings > Integrations. */
+  /** Product analytics cohorts picked in Settings > Connections. */
   cohorts?: Array<{ id: string; name: string }>;
   arrHidden?: boolean;
   /** Pick-one and pick-several custom fields, offered as filters. */

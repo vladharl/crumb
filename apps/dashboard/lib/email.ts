@@ -543,7 +543,7 @@ export async function sendLineEmailReply(m: LineEmailReply): Promise<boolean> {
     html: `<div>${html}</div>`,
     text: m.body,
     headers,
-    previewLine: `Crumb Line reply for ${m.workspaceName}`,
+    previewLine: `Chat reply for ${m.workspaceName}`,
   });
   return result.ok && emailConfigured();
 }
@@ -655,7 +655,7 @@ export type IntegrationDisconnected = {
   provider: string;
   /** One sentence on what stopped working. */
   impact: string;
-  /** Settings → Integrations on the app origin; null without CRUMB_APP_URL. */
+  /** Settings → Connections on the app origin; null without CRUMB_APP_URL. */
   reconnectUrl: string | null;
 };
 
@@ -708,7 +708,7 @@ ${m.reconnectUrl ? `Reconnect ${m.provider}: ${m.reconnectUrl}` : howTo}`;
     subject: `${m.provider} disconnected from ${m.workspaceName}`,
     html,
     text,
-    previewLine: `${m.provider} disconnected; reconnect in Settings, Integrations`,
+    previewLine: `${m.provider} disconnected; reconnect in Settings, Connections`,
     link: m.reconnectUrl ?? undefined,
   });
 }

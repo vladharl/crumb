@@ -6,7 +6,6 @@ import { GET as linearCallback } from "@/app/api/integrations/linear/callback/ro
 import { GET as salesforceCallback } from "@/app/api/integrations/salesforce/callback/route";
 import { GET as slackCallback } from "@/app/api/integrations/slack/callback/route";
 import { verifyCallback } from "@/lib/integrations/callback";
-import { settingsPathFor } from "@/lib/integrations/where";
 import { signState, type Provider } from "@/lib/integrations/state";
 
 // An integration callback may only finish for the signed-in admin of the
@@ -60,7 +59,7 @@ describe("integration callbacks", () => {
 
   it.each(routes)("%s: only the state's own signed-in workspace can finish, on the public origin", async (provider, GET, query) => {
     const withState = `${query}&state=${signState(provider, WS)}`;
-    const settings = `${APP}${settingsPathFor(provider)}?${provider}=`;
+    const settings = `${APP}/settings/integrations?${provider}=`;
 
     expect((await GET(callbackReq(provider, ""))).headers.get("location")).toBe(`${settings}error_missing_params`);
 

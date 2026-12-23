@@ -14,7 +14,7 @@ import { TrackerAuthError, type TrackerKind } from "@/lib/integrations/trackers"
 import { adoStateMap, saveTrackers } from "@/lib/tracker-sync";
 import { log } from "@/lib/log";
 
-// Settings > Integrations > Azure DevOps and ServiceNow. Admin only. Connect
+// Settings > Connections > Azure DevOps and ServiceNow. Admin only. Connect
 // checks the credential with one real call before it is stored (sealed).
 // Errors are codes TrackerCards.tsx words.
 export type TrackerResult = { ok: true } | { ok: false; error: string };

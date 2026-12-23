@@ -15,7 +15,7 @@ import { CSM_PROJECT } from "./integrations/servicenow-link";
 
 // Crumb → tracker: move linked Linear and Jira tickets when a request's status
 // changes, and keep the evidence comment on each ticket current. Status push is
-// opt-in, evidence is on unless turned off (Settings, Integrations, Two-way sync), and both are
+// opt-in, evidence is on unless turned off (Settings, Connections, Two-way sync), and both are
 // fire-and-forget: a tracker that is down never fails the Crumb write.
 // GitHub issues have no workflow to map: they get a status label and comment
 // instead, when community ingest write-back is on (writeBackGithub).

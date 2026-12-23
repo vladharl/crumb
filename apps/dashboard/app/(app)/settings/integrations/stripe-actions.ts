@@ -12,7 +12,7 @@ import { checkStripeKey, StripeKeyError } from "@/lib/integrations/billing/strip
 import { applyStripeArr, billingSyncState, syncStripeArr, type BillingSyncError } from "@/lib/integrations/billing/sync";
 import { log } from "@/lib/log";
 
-// Stripe for ARR (Settings > Integrations). Connect and disconnect are admin
+// Stripe for ARR (Settings > Connections). Connect and disconnect are admin
 // only; Sync now and the "Not matched" links are admin or PM, like the CRM
 // cards and the ARR pill. Errors are codes StripeCard.tsx words.
 export type StripeResult = { ok: true } | { ok: false; error: string };

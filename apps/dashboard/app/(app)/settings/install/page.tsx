@@ -135,7 +135,7 @@ export default async function InstallPage() {
             </p>
 
             {/* Env var names and webhook steps are for whoever runs the
-                server: admins only, like Settings, Integrations. */}
+                server: admins only, like Settings, Connections. */}
             {!cloud && user.role === "admin" && (
               <div className="col gap-3">
                 <span className="eyebrow">Server setup (self-host)</span>
