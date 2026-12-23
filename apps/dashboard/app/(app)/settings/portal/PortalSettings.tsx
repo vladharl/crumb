@@ -92,7 +92,7 @@ export function PortalSettings({ initial, pagesOn, isAdmin, canModerate, url, th
                 options={themes.map(t => ({ value: t.id, label: t.name }))}
               />
             ) : (
-              <p className="text-sm note" style={{ margin: 0 }}>Boards come from your <Link href="/areas">product map</Link> themes.</p>
+              <p className="text-sm note" style={{ margin: 0 }}>Boards come from your <Link href="/areas">areas</Link>.</p>
             )}
           </div>
           <div className="col gap-2">

@@ -1312,9 +1312,9 @@ export function InboxTable({
                 ],
               }] : []),
               ...(lines.length > 0 ? [{
-                key: "line", label: "Product line", any: ANY, value: filters.line ?? ANY,
+                key: "line", label: "Product", any: ANY, value: filters.line ?? ANY,
                 onChange: (v: string) => setFilters({ line: v === ANY ? null : v }),
-                options: [{ value: ANY, label: "Any product line" }, ...lines.map(l => ({ value: l.id, label: l.name })), { value: INITIATIVE_NONE, label: "No product line" }],
+                options: [{ value: ANY, label: "Any product" }, ...lines.map(l => ({ value: l.id, label: l.name })), { value: INITIATIVE_NONE, label: "No product" }],
               }] : []),
               ...(queues.length > 0 ? [{
                 key: "queue", label: "Team", any: ANY, value: filters.queue ?? ANY,

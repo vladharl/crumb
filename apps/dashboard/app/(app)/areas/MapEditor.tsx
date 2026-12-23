@@ -20,7 +20,7 @@ import s from "./editor.module.css";
 
 type Focus = { id: string; at: "start" | "end" } | null;
 type Save = "saved" | "saving" | "error";
-const KIND = ["Theme", "Area", "Sub-area"] as const;
+const KIND = ["Area", "Sub-area", "Sub-area"] as const;
 const uid = () => crypto.randomUUID();
 const clone = (r: EditorRow[]) => r.map((x) => ({ ...x }));
 
@@ -281,7 +281,7 @@ export function MapEditor({ initial }: { initial: EditorRow[] }) {
         onBlur={() => setEditing((cur) => (cur === id ? null : cur))}
       />
       {count > 0 && <span className={s.count} title={`${count} open request${count === 1 ? "" : "s"}`}>{count}</span>}
-      {depth < MAX_DEPTH && <button type="button" className={s.ghost} onClick={() => addChild(id)} aria-label={`Add ${depth === 0 ? "an area" : "a sub-area"} to ${name || `this ${kind.toLowerCase()}`}`}>+ {KIND[depth + 1]}</button>}
+      {depth < MAX_DEPTH && <button type="button" className={s.ghost} onClick={() => addChild(id)} aria-label={`Add a sub-area to ${name || `this ${kind.toLowerCase()}`}`}>+ {KIND[depth + 1]}</button>}
       {/* A sub-area has no add button; this keeps its count in line with the rows above. */}
       {depth >= MAX_DEPTH && <span className={s.ghost} aria-hidden style={{ visibility: "hidden" }}>+ Sub-area</span>}
       <button type="button" className={s.ghost} onClick={() => remove(id)} aria-label={`Remove ${name || "this row"}`}>✕</button>
@@ -299,7 +299,7 @@ export function MapEditor({ initial }: { initial: EditorRow[] }) {
   return (
     <div className={s.editor}>
       <div className={s.bar}>
-        <span className="text-xs muted">{tally[0]} theme{tally[0] === 1 ? "" : "s"} · {tally[1]} area{tally[1] === 1 ? "" : "s"}{tally[2] ? ` · ${tally[2]} sub-area${tally[2] === 1 ? "" : "s"}` : ""}</span>
+        <span className="text-xs muted">{tally[0]} area{tally[0] === 1 ? "" : "s"} · {tally[1] + tally[2]} sub-area{tally[1] + tally[2] === 1 ? "" : "s"}</span>
         <span className={`${s.status} ${save === "error" ? s.err : ""}`} role="status">
           {save === "saving" ? "Saving…" : save === "error" ? "Not saved. Retrying on the next change." : "Saved"}
         </span>
@@ -327,7 +327,7 @@ export function MapEditor({ initial }: { initial: EditorRow[] }) {
         ))}
       </div>
       <div className={s.foot}>
-        <button type="button" className="btn sm" onClick={addTheme}>+ Theme</button>
+        <button type="button" className="btn sm" onClick={addTheme}>+ Area</button>
         <span className={`text-xs muted-2 ${s.keys}`}>Enter new row · Tab indent · Shift+Tab outdent · Alt+↑↓ move · ⌘Z undo</span>
       </div>
     </div>

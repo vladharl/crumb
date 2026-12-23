@@ -46,9 +46,9 @@ describe.skipIf(!reachable && !process.env.CI)("product lines", () => {
 
     const rows = await loadPortfolio({ ws: ws.id, s: parseScope({ t: "all" }), me: me!.id, now: new Date() });
     const by = Object.fromEntries(rows.map(r => [r.name, r]));
-    expect(rows.map(r => r.name)).toEqual(["Payments", "POS", "No product line"]);
+    expect(rows.map(r => r.name)).toEqual(["Payments", "POS", "No product"]);
     expect(by.Payments).toMatchObject({ n: 2, open: 2, awaiting: 2, arr: 300_00, accounts: 2 });
     expect(by.POS).toMatchObject({ n: 1, open: 0, arr: 0, accounts: 0, top: null });
-    expect(by["No product line"]).toMatchObject({ n: 1, open: 1, arr: 10_00 });
+    expect(by["No product"]).toMatchObject({ n: 1, open: 1, arr: 10_00 });
   });
 });

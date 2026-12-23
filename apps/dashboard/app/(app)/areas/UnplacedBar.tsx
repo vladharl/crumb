@@ -11,7 +11,7 @@ const ERRORS: Record<string, string> = {
   ai_cap_reached: "This month's AI ops are used up.",
   not_entitled: "Crumb AI isn't on this plan.",
   ai_failed: "Crumb AI didn't answer. Try again in a minute.",
-  no_areas: "Add areas under your themes first.",
+  no_areas: "Add sub-areas under your areas first.",
 };
 
 /** What a run of "Place with AI" did, said in the bar so it can't be missed. */

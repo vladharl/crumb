@@ -44,7 +44,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
   { title: "Requests", items: [
     { href: "/settings/fields",        label: "Fields", keywords: "custom fields properties ask for a reason decision log" },
     { href: "/settings/scoring",       label: "Scoring", keywords: "rice priority score formula" },
-    { href: "/settings/product-lines", label: "Product lines", keywords: "portfolio products" },
+    { href: "/settings/product-lines", label: "Products", keywords: "portfolio product lines" },
   ] },
   { title: "Accounts", items: [
     { href: "/settings/account-mapping", label: "Account matching", keywords: "account mapping crm domains" },

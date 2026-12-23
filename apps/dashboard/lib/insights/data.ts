@@ -813,7 +813,7 @@ export async function loadPortfolio(ctx: Ctx): Promise<LineRow[]> {
     left join agg g on g.line = l.id left join arr r on r.line = l.id left join top t on t.line = l.id
     where l.workspace_id = ${ctx.ws}::uuid
     union all
-    select null, 'No product line', null, 2147483647, g.n, g.open, g.awaiting, g.resp, g.resp_n, g.shipped,
+    select null, 'No product', null, 2147483647, g.n, g.open, g.awaiting, g.resp, g.resp_n, g.shipped,
       coalesce(r.arr, 0), coalesce(r.accounts, 0), t.short_id, t.title
     from agg g left join arr r on r.line is null left join top t on t.line is null
     where g.line is null and (g.n > 0 or g.open > 0)

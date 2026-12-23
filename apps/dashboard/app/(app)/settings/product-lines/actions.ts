@@ -20,9 +20,9 @@ async function admin() {
 const done = () => { revalidatePath("/settings/product-lines"); revalidatePath("/insights/portfolio"); };
 
 export async function saveLine(input: { id?: string; name: string; ownerId: string | null; themeIds: string[] }): Promise<Result> {
-  let ws; try { ws = await admin(); } catch { return { ok: false, error: "Only admins can change product lines." }; }
+  let ws; try { ws = await admin(); } catch { return { ok: false, error: "Only admins can change products." }; }
   const name = String(input.name ?? "").replace(/\s+/g, " ").trim().slice(0, 60);
-  if (!name) return { ok: false, error: "Name the product line." };
+  if (!name) return { ok: false, error: "Name the product." };
   if (input.ownerId) {
     if (!UUID.test(input.ownerId)) return { ok: false, error: "That owner isn't in this workspace." };
     const [m] = await db.select({ id: workspaceUsers.id }).from(workspaceUsers)
@@ -33,11 +33,11 @@ export async function saveLine(input: { id?: string; name: string; ownerId: stri
   if (themeIds.length) {
     const found = await db.select({ id: productAreas.id }).from(productAreas)
       .where(and(eq(productAreas.workspaceId, ws.id), isNull(productAreas.parentId), inArray(productAreas.id, themeIds)));
-    if (found.length !== themeIds.length) return { ok: false, error: "One of the themes no longer exists." };
+    if (found.length !== themeIds.length) return { ok: false, error: "One of the areas no longer exists." };
   }
   const dupe = await db.select({ id: productLines.id }).from(productLines)
     .where(and(eq(productLines.workspaceId, ws.id), eq(productLines.name, name))).limit(1);
-  if (dupe[0] && dupe[0].id !== input.id) return { ok: false, error: "A product line with that name exists." };
+  if (dupe[0] && dupe[0].id !== input.id) return { ok: false, error: "A product with that name exists." };
 
   try {
   await db.transaction(async tx => {
@@ -63,15 +63,15 @@ export async function saveLine(input: { id?: string; name: string; ownerId: stri
   });
   } catch (e) {
     const m = (e as Error).message;
-    return { ok: false, error: m === "limit" ? `A workspace can have ${LIMIT} product lines.` : "Product line not found." };
+    return { ok: false, error: m === "limit" ? `A workspace can have ${LIMIT} products.` : "Product not found." };
   }
   done();
   return { ok: true };
 }
 
 export async function deleteLine(id: string): Promise<Result> {
-  let ws; try { ws = await admin(); } catch { return { ok: false, error: "Only admins can change product lines." }; }
-  if (!UUID.test(id)) return { ok: false, error: "Product line not found." };
+  let ws; try { ws = await admin(); } catch { return { ok: false, error: "Only admins can change products." }; }
+  if (!UUID.test(id)) return { ok: false, error: "Product not found." };
   await db.delete(productLines).where(and(eq(productLines.id, id), eq(productLines.workspaceId, ws.id)));
   done();
   return { ok: true };

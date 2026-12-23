@@ -70,7 +70,7 @@ function roomPages(showAsk: boolean, portalHref: string | null, showAi: boolean)
       { href: "/signals", label: "All feedback", match: p => p === "/signals" },
       { href: "/signals/topics", label: "Topics", match: on("/signals/topics") },
       { href: "/insights/dashboards", label: "Dashboards", match: on("/insights/dashboards") },
-      { href: "/insights/portfolio", label: "Portfolio", match: on("/insights/portfolio") },
+      { href: "/insights/portfolio", label: "Compare products", match: on("/insights/portfolio") },
       ...(showAsk ? [{ href: "/ask", label: "Ask", match: (p: string) => p === "/ask" }] : []),
     ],
     // What Crumb does on its own.
