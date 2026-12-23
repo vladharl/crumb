@@ -610,11 +610,11 @@ function getOrCreateSessionToken(): string {
 }
 
 // Recording is consent-gated: nothing is sent until the customer explicitly
-// opts in (a checkbox in the compose form). The choice is remembered per tab,
+// opts in (a switch in the compose form). The choice is remembered per tab,
 // so a reload mid-session keeps it, and it belongs to that customer: whoever is
 // signed in next on this tab starts unasked, with a session of their own.
 // "off" is an explicit no, which also keeps the pre-consent buffer off until
-// they tick again. Same sessionStorage scope as the replay token above.
+// they turn it on again. Same sessionStorage scope as the replay token above.
 const CONSENT_KEY = "crumb_replay_consent";
 function recordChoice(owner: string): "on" | "off" | null {
   try {
@@ -1248,7 +1248,7 @@ function init(config: Config) {
     const opts = { apiBase: config.apiBase, workspaceSlug: config.workspace, captureBodies: config.recordNetworkBodies };
     const choice = recordChoice(userKey());
     if (choice === "on") rec.start({ ...opts, sessionToken: getOrCreateSessionToken() });
-    // They said no: nothing is kept, not even in memory, until they tick again.
+    // They said no: nothing is kept, not even in memory, until they turn it on again.
     else if (choice === "off") { try { rec.stop(); } catch { /* ignore */ } }
     else rec.buffer?.(opts);
   }
@@ -1357,7 +1357,7 @@ function init(config: Config) {
       });
       // The recorder loads now, so the minutes before a customer writes
       // in are there to send if they consent. Nothing leaves the page until
-      // they tick the box in the compose form (or did earlier this tab).
+      // they turn the switch on in the compose form (or did earlier this tab).
       if (w.session_record_enabled && !config.recordOff) loadRecorder(config.apiBase, syncRecorder);
     } catch (err) {
       meState = failed(err);
@@ -2442,8 +2442,8 @@ function init(config: Config) {
     const recordHtml = me?.workspace.session_record_enabled && !config.recordOff ? `
         <div class="record">
           <label>
-            <input type="checkbox" data-act="record-consent" ${hasRecordConsent() ? "checked" : ""} />
-            <span>${t.recordConsent}</span>
+            <span id="crumb-record">${t.recordConsent}</span>
+            <button type="button" class="sw${hasRecordConsent() ? " on" : ""}" role="switch" aria-checked="${hasRecordConsent()}" aria-labelledby="crumb-record" data-act="record-consent"></button>
           </label>
           <details>
             <summary>${t.recordWhat}</summary>
@@ -2769,11 +2769,14 @@ function init(config: Config) {
       return;
     }
     if (act === "record-consent") {
-      // Ticked: the recorder sends the minutes it kept and records on (the
-      // session_token links to whatever they submit). Unticked: it stops and
-      // drops what it hadn't sent; ticking again starts a fresh session.
-      const on = (target as HTMLInputElement).checked;
+      // On: the recorder sends the minutes it kept and records on (the
+      // session_token links to whatever they submit). Off: it stops and
+      // drops what it hadn't sent; on again starts a fresh session.
+      const on = !hasRecordConsent();
       writeRecordChoice(userKey(), on);
+      // Show what was kept: with sessionStorage blocked, it stays off.
+      target.classList.toggle("on", hasRecordConsent());
+      target.setAttribute("aria-checked", String(hasRecordConsent()));
       if (on) loadRecorder(config.apiBase, syncRecorder);
       else { try { window.__crumbRecord__?.stop(); } catch { /* ignore */ } }
       return;

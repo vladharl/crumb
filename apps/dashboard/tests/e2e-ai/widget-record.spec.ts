@@ -38,14 +38,15 @@ test("every type of feedback offers the recording, and an idea's recording shows
   const chunks: string[] = [];
   page.on("request", r => { if (r.url().includes("/replay-sessions/")) chunks.push(r.url()); });
   await openForm(page);
-  const record = page.getByRole("checkbox", { name: "Record my session" });
+  const record = page.getByRole("switch", { name: "Record my session" });
   for (const type of ["bug", "question", "idea"]) {
     await page.locator(`[data-act="type"][data-type="${type}"]`).click();
     await expect(record).toBeVisible();
     await expect(record).not.toBeChecked();
   }
-  expect(chunks).toEqual([]); // nothing leaves before they tick it
-  await record.check();
+  expect(chunks).toEqual([]); // nothing leaves before they turn it on
+  await record.click();
+  await expect(record).toBeChecked();
   const shortId = await send(page);
   await page.goto(`/thread/${shortId}`);
   await expect(page.getByText("Session replay").first()).toBeVisible();
