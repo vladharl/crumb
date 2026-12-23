@@ -8,8 +8,8 @@ import { permsFor } from "./permissions-db";
 import { can } from "./permissions";
 import { maskArrDeep } from "./arr-mask";
 import { formatArr } from "./priority";
-import { parseScope, type Scope } from "./insights/scope";
-import { loadKpis, loadMoverCounts, loadTopRequests, type Ctx } from "./insights/data";
+import { parseScope, requestsHref, type Scope } from "./insights/scope";
+import { loadKpis, loadMoverCounts, loadNeeds, type Ctx } from "./insights/data";
 import { changeText, rankMovers } from "./insights/trends";
 import { botChannels, dashboardBlocks, postToChannel } from "./slack/channels";
 import { openNullable } from "./crypto-at-rest";
@@ -55,7 +55,7 @@ function dur(seconds: number): string {
 /** The email body for one reader: key numbers and the top requests, masked when they can't see ARR. */
 export async function dashboardSections(workspaceId: string, d: Dashboard, hideArr: boolean, targetHours: number, origin: string | null, now: Date): Promise<DigestSection[]> {
   const ctx: Ctx = { ws: workspaceId, s: dashboardScope(d.query, hideArr, now), me: d.workspaceUserId, now, hideArr };
-  const [k0, top0, moves] = await Promise.all([loadKpis(ctx, targetHours), loadTopRequests(ctx, 5), loadMoverCounts(ctx)]);
+  const [k0, top0, moves] = await Promise.all([loadKpis(ctx, targetHours), loadNeeds(ctx), loadMoverCounts(ctx)]);
   const k = hideArr ? maskArrDeep(k0) : k0;
   const top = hideArr ? maskArrDeep(top0) : top0;
   const numbers: DigestSection = {
@@ -68,21 +68,24 @@ export async function dashboardSections(workspaceId: string, d: Dashboard, hideA
     ],
   };
   numbers.total = numbers.lines.length;
-  const requests: DigestSection = {
-    heading: "Top requests to build", total: top.rows.length,
-    lines: top.rows.map(r => ({
-      shortId: r.shortId, title: r.title,
-      detail: [hideArr ? null : formatArr(r.arr, " ARR", ""), `${r.reach} ${r.reach === 1 ? "account" : "accounts"}`].filter(Boolean).join(" · "),
-      url: origin ? `${origin}/thread/${r.shortId}` : null,
+  // The same two lists as the "What should we build?" card.
+  const needs = (heading: string, list: typeof top.build): DigestSection => ({
+    heading, total: list.length,
+    lines: list.slice(0, 5).map(r => ({
+      shortId: r.shortId ?? "", title: r.n > 1 ? `${r.title}: ${r.asks.join(", ")}` : r.title,
+      detail: [hideArr ? null : formatArr(r.arr, " ARR", ""), `${r.reach} ${r.reach === 1 ? "customer" : "customers"}`].filter(Boolean).join(" · "),
+      url: origin ? (r.shortId ? `${origin}/thread/${r.shortId}` : `${origin}${requestsHref(ctx.s, "build", { own: "1" }, { area: r.area!.id })}`) : null,
     })),
-  };
+  });
+  const build = needs("What to build", top.build);
+  const fix = needs("Bugs to fix", top.fix);
   // Only changes the test calls clear, so a reader isn't sent chasing noise.
   const clear = rankMovers(moves.rows, 8).filter(m => m.significant).slice(0, 3);
   const changed: DigestSection = {
     heading: "Biggest changes", total: clear.length, noCount: true,
     lines: clear.map(m => ({ shortId: "", title: `${m.name}: ${m.prev} → ${m.cur} requests (${changeText(m.cur, m.prev)})` })),
   };
-  return [numbers, ...(requests.lines.length ? [requests] : []), ...(changed.lines.length ? [changed] : [])];
+  return [numbers, ...(build.lines.length ? [build] : []), ...(fix.lines.length ? [fix] : []), ...(changed.lines.length ? [changed] : [])];
 }
 
 /**

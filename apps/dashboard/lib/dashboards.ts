@@ -11,7 +11,7 @@ export type CardKey =
 export const CARDS: ReadonlyArray<{ key: CardKey; label: string; arr?: boolean; wide?: boolean }> = [
   { key: "kpis", label: "Key numbers", wide: true },
   { key: "funnel", label: "The loop" },
-  { key: "top", label: "Top requests to build" },
+  { key: "top", label: "What should we build?" },
   { key: "untold", label: "Shipped, customer not told", wide: true },
   { key: "trend", label: "Requests over time", wide: true },
   { key: "aging", label: "Open loops by age" },

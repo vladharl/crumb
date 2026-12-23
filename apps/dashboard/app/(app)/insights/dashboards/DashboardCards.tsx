@@ -14,7 +14,7 @@ function card(key: CardKey, p: { ctx: Ctx; canManage: boolean }, targetHours: nu
   switch (key) {
     case "kpis": return <C.KpiGrid {...p} targetHours={targetHours} aiEntitled={false} />;
     case "funnel": return <C.FunnelCard {...p} />;
-    case "top": return <C.TopRequestsCard {...p} />;
+    case "top": return <C.BuildCard {...p} />;
     case "untold": return <C.UntoldCard {...p} />;
     case "trend": return <C.TrendCard {...p} />;
     case "aging": return <C.AgingCard {...p} />;

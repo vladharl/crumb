@@ -53,7 +53,7 @@ export default async function HomePage() {
           <div className="card-body"><NeedsList limit={2} /></div>
         </Card>
       );
-      case "build": return <C.TopRequestsCard {...p(id)} />;
+      case "build": return <C.BuildCard {...p(id)} />;
       case "untold": return <C.UntoldCard {...p(id)} empty="Every customer whose request shipped has heard back." />;
       case "release": return <ReleaseCard ws={workspace.id} q={title(id)} hideArr={hideArr} />;
       case "risk": return <RiskCard ws={workspace.id} q={title(id)} hideArr={hideArr} ai={hasFeature(workspace, "ai")} />;
