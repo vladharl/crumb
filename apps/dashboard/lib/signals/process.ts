@@ -170,7 +170,7 @@ async function discoverTopics(ws: Workspace, topics: Array<TopicVec & { name: st
       }).returning({ id: signalTopics.id });
       await tx.update(signals).set({ topicId: row!.id, topicSource: "ai", topicScore: null })
         .where(and(inArray(signals.id, ids), isNull(signals.topicId)));
-      await bumpTaxonomy(tx, ws.id, `Crumb AI found "${named.name}"${parent ? ` under "${topics.find(t => t.id === parent.id)?.name}"` : ""} (${c.members.length} signals)`, null);
+      await bumpTaxonomy(tx, ws.id, `Crumb AI found "${named.name}"${parent ? ` under "${topics.find(t => t.id === parent.id)?.name}"` : ""} (from ${c.members.length} pieces of feedback)`, null);
     });
     made.push(named.name);
   }

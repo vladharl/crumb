@@ -125,7 +125,7 @@ export function AddItemsButton({ initiativeId }: { initiativeId: string }) {
             {loading ? (
               <div className="card-body"><span className="text-sm muted">Loading requests…</span></div>
             ) : filtered.length === 0 ? (
-              <div className="card-body"><span className="text-sm muted">{candidates.length === 0 ? "Every request is already in an initiative." : "No requests match that filter."}</span></div>
+              <div className="card-body"><span className="text-sm muted">{candidates.length === 0 ? "Every request is already on a roadmap item." : "No requests match that filter."}</span></div>
             ) : filtered.map(c => {
               const checked = selected.has(c.id);
               return (

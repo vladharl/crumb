@@ -144,7 +144,7 @@ export function LineSettings({ initial, isAdmin, cloud, entitled, modelReady, ur
             <span className="text-2xs muted">The assistant only takes product feedback. Account help, how-to and anything off topic get this contact instead of an answer.</span>
           </label>
           <label className="col gap-2">
-            <span className="field-label">Account for people who name no business</span>
+            <span className="field-label">Customer for people who name no business</span>
             <input className="input" maxLength={120} disabled={locked || pending} value={draft.account}
               onChange={e => setDraft({ ...draft, account: e.target.value })} />
           </label>

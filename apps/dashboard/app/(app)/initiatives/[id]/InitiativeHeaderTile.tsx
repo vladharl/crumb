@@ -130,12 +130,12 @@ export async function InitiativeHeaderTile({ id }: { id: string }) {
               {initiative.ownerName && <Pill>Owner · {initiative.ownerName}</Pill>}
             </div>
             <div className="text-sm muted">
-              {total} {total === 1 ? "item" : "items"} grouped here.
+              {total} {total === 1 ? "request" : "requests"}.
             </div>
           </div>
           <div className="row gap-6 hero-stats" style={{ alignItems: "flex-end", flexWrap: "wrap" }}>
             {[
-              // statusMix buckets: two statuses each, named as the account sidebar names them.
+              // statusMix buckets: the first two hold two statuses each.
               [String(stats.open),     "Open / In review"],
               [String(stats.progress), "Planned / In progress"],
               [String(stats.shipped),  STATUS_LABELS.shipped],

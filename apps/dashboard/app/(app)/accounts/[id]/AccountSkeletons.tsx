@@ -10,7 +10,7 @@ export function AccountHeroSkeleton() {
   return (
     <>
       <PageHead
-        crumb={<Link href="/accounts" style={{ color: "inherit" }}>Accounts</Link>}
+        crumb={<Link href="/accounts" style={{ color: "inherit" }}>Customers</Link>}
         title={<SkeletonLine width="34%" height={26} />}
       />
       <Card>
@@ -51,8 +51,7 @@ export function AccountFeedbackSkeleton() {
 export function AccountSidebarSkeleton() {
   return (
     <div className="col gap-4">
-      <SkeletonCard title="Top requesters" lines={4} />
-      <SkeletonCard title="Status mix" lines={5} />
+      <SkeletonCard title="People" lines={4} />
     </div>
   );
 }

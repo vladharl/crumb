@@ -20,7 +20,7 @@ export function Sentiment({ v }: { v: number | null }) {
 export function Change({ cur, prev, significant, noBefore, sentiment }: { cur: number; prev: number; significant: boolean; noBefore?: boolean; sentiment?: number | null }) {
   const mood = sentiment == null ? 0 : sentiment <= -0.25 ? -1 : sentiment >= 0.25 ? 1 : 0;
   const tone = (rising: boolean) => mood === 0 ? s.flat : (rising ? mood < 0 : mood > 0) ? s.up : s.down;
-  if (noBefore || (!prev && !cur)) return <span className={s.flat} title={noBefore ? "No signals in the period before" : undefined}>—</span>;
+  if (noBefore || (!prev && !cur)) return <span className={s.flat} title={noBefore ? "No feedback in the period before" : undefined}>—</span>;
   if (!prev) return <span className={significant ? tone(true) : s.flat}>new</span>;
   const pct = Math.round(((cur - prev) / prev) * 100);
   const cls = !significant || pct === 0 ? s.flat : tone(pct > 0);

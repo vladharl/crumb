@@ -60,7 +60,7 @@ export async function dashboardSections(workspaceId: string, d: Dashboard, hideA
   const top = hideArr ? maskArrDeep(top0) : top0;
   const numbers: DigestSection = {
     heading: "Key numbers", total: 0, noCount: true, lines: [
-      { shortId: "", title: `Median loop time: ${dur(k.loop.cur)}` },
+      { shortId: "", title: `Median time to outcome: ${dur(k.loop.cur)}` },
       { shortId: "", title: `Median first reply: ${dur(k.resp.cur)}` },
       { shortId: "", title: `Open requests: ${k.open} (${k.awaiting} waiting on a first reply)` },
       { shortId: "", title: `New requests: ${k.vol.cur}${k.hasPrev ? ` (${k.vol.prev} before)` : ""}` },

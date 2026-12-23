@@ -92,14 +92,14 @@ const SLACK_BANNER: Record<string, BannerCopy> = {
 
 const LINEAR_BANNER: Record<string, BannerCopy> = {
   ...SESSION_BANNER,
-  connected:             { kind: "ok",  text: "Linear connected. From any thread, click Create ticket in the Engineering panel to push the request out." },
+  connected:             { kind: "ok",  text: "Linear connected. To send a request there, open it and click Create ticket." },
   error_missing_params:  { kind: "err", text: "Linear didn't send back everything Crumb needs. Please try again." },
   error_exchange_failed: { kind: "err", text: "Linear didn't accept the connection. Please try again.", operator: "If it keeps failing, check the Linear app's client secret and redirect URL." },
 };
 
 const JIRA_BANNER: Record<string, BannerCopy> = {
   ...SESSION_BANNER,
-  connected:               { kind: "ok",  text: "Jira connected. From any thread, click Create ticket in the Engineering panel to push the request out." },
+  connected:               { kind: "ok",  text: "Jira connected. To send a request there, open it and click Create ticket." },
   connected_no_sync:       { kind: "ok",  text: "Jira connected, but status sync couldn't be set up. Reconnect to try again. Creating tickets works." },
   pick_site:               { kind: "ok",  text: "Jira connected. Your Atlassian login reaches more than one Jira site, so choose the one this workspace uses below." },
   error_missing_params:    { kind: "err", text: "Jira didn't send back everything Crumb needs. Please try again." },
@@ -110,7 +110,7 @@ const JIRA_BANNER: Record<string, BannerCopy> = {
 
 const GITHUB_BANNER: Record<string, BannerCopy> = {
   ...SESSION_BANNER,
-  connected:           { kind: "ok",  text: "GitHub connected. Create issues from any thread, and choose the repository new issues start in below." },
+  connected:           { kind: "ok",  text: "GitHub connected. Create issues from any request, and choose the repository new issues start in below." },
   error_missing_params:{ kind: "err", text: "GitHub didn't send back everything Crumb needs. Please try again." },
   error_meta_failed:   { kind: "err", text: "Crumb couldn't read that GitHub installation. Please try again.", operator: "If it keeps failing, check the GitHub App's private key." },
   error_install_taken: { kind: "err", text: "That GitHub installation is already connected to another Crumb workspace." },
@@ -129,7 +129,7 @@ const DISCORD_BANNER: Record<string, BannerCopy> = {
 
 const CRM_BANNER: Record<string, BannerCopy> = {
   ...SESSION_BANNER,
-  connected:             { kind: "ok",  text: "CRM connected. Accounts are syncing to the Accounts page. ARR syncs from the field chosen below, and manually set ARR is never overwritten." },
+  connected:             { kind: "ok",  text: "CRM connected. Accounts are syncing to Customers. ARR syncs from the field chosen below, and manually set ARR is never overwritten." },
   error_missing_params:  { kind: "err", text: "The CRM didn't send back everything Crumb needs. Please try again." },
   error_exchange_failed: { kind: "err", text: "The CRM didn't accept the connection. Please try again.", operator: "If it keeps failing, check the CRM app's client secret and redirect URL." },
 };
@@ -476,7 +476,7 @@ export async function IntegrationsView({ searchParams, reviews, reviewKinds }: {
       <Card id="outlook">
         <CardHead title="Outlook" after={<Pill>Add-in</Pill>} />
         <div className="card-body col gap-3">
-          <p className="text-sm note">See what a sender&apos;s account asked for, and log an email as a request, from the reading pane.</p>
+          <p className="text-sm note">See what a sender&apos;s company asked for, and log an email as a request, from the reading pane.</p>
           <div className="row gap-2">
             <a className="btn sm" href="/addins/outlook/manifest.xml" download="crumb-outlook.xml">Download add-in</a>
           </div>
@@ -581,7 +581,7 @@ export async function IntegrationsView({ searchParams, reviews, reviewKinds }: {
                   <> since {formatDate(ws.linearInstalledAt)}</>
                 )}.
               </p>
-              {!integrationsEntitled && <PausedNote>threads can&apos;t create Linear issues</PausedNote>}
+              {!integrationsEntitled && <PausedNote>requests can&apos;t create Linear issues</PausedNote>}
               {/* Cloud's Linear app carries the webhook; self-host adds its own,
                   which only an admin (who runs the server) can. */}
               {!cloud && isAdmin && (
@@ -639,7 +639,7 @@ export async function IntegrationsView({ searchParams, reviews, reviewKinds }: {
               <p className="text-sm note">
                 Choose the Jira site this workspace creates tickets in. Until then, tickets can&apos;t go to Jira.
               </p>
-              {!integrationsEntitled && <PausedNote>a site can&apos;t be chosen and threads can&apos;t create Jira issues</PausedNote>}
+              {!integrationsEntitled && <PausedNote>a site can&apos;t be chosen and requests can&apos;t create Jira issues</PausedNote>}
               {isAdmin
                 ? (
                   <div className="row gap-2 center" style={{ flexWrap: "wrap" }}>
@@ -660,7 +660,7 @@ export async function IntegrationsView({ searchParams, reviews, reviewKinds }: {
                   <> · default project <span className="mono">{ws.jiraDefaultProjectKey}</span></>
                 )}.
               </p>
-              {!integrationsEntitled && <PausedNote>threads can&apos;t create Jira issues</PausedNote>}
+              {!integrationsEntitled && <PausedNote>requests can&apos;t create Jira issues</PausedNote>}
               {/* Its remedy (reconnect) and its "still works" need the plan. */}
               {cloud && !jiraStatusSync && integrationsEntitled && (
                 <p className="text-xs note" style={{ color: "var(--err-text)" }}>
@@ -735,7 +735,7 @@ export async function IntegrationsView({ searchParams, reviews, reviewKinds }: {
                   <> · default repo <span className="mono">{ws.githubDefaultRepo}</span></>
                 )}.
               </p>
-              {!integrationsEntitled && <PausedNote>threads can&apos;t create GitHub issues</PausedNote>}
+              {!integrationsEntitled && <PausedNote>requests can&apos;t create GitHub issues</PausedNote>}
               <p className="text-xs muted note">
                 {ws.githubDefaultRepo
                   ? "New issues start in this repo."
@@ -778,7 +778,7 @@ export async function IntegrationsView({ searchParams, reviews, reviewKinds }: {
               <p className="text-sm note">
                 Connected to <strong style={{ fontWeight: 500 }}>{ado.org}</strong> · new tickets are <span className="mono">{ado.type}</span> in <span className="mono">{ado.project}</span>. {linkedLine(trackerLinks.azure_devops)}
               </p>
-              {!integrationsEntitled && <PausedNote>threads can&apos;t create work items</PausedNote>}
+              {!integrationsEntitled && <PausedNote>requests can&apos;t create work items</PausedNote>}
               {isAdmin
                 ? (
                   <div className="row gap-2 center" style={{ flexWrap: "wrap" }}>
@@ -809,7 +809,7 @@ export async function IntegrationsView({ searchParams, reviews, reviewKinds }: {
               <p className="text-sm note">
                 Connected to <strong style={{ fontWeight: 500 }}>{sn.instance}</strong> as <span className="mono">{sn.user}</span> · new tickets go to {SN_TABLES.find(t => t.id === sn.table)?.label ?? <span className="mono">{sn.table}</span>}. {linkedLine(trackerLinks.servicenow)}
               </p>
-              {!integrationsEntitled && <PausedNote>threads can&apos;t create ServiceNow records</PausedNote>}
+              {!integrationsEntitled && <PausedNote>requests can&apos;t create ServiceNow records</PausedNote>}
               {isAdmin
                 ? (
                   <div className="row gap-2 center" style={{ flexWrap: "wrap" }}>
@@ -934,7 +934,7 @@ export async function IntegrationsView({ searchParams, reviews, reviewKinds }: {
             <>
               {notice("hubspot")}
               <p className="text-sm muted note">
-                Read-only. Syncs companies and ARR into Accounts.
+                Read-only. Syncs companies and ARR into Customers.
               </p>
               <ConnectNote name="HubSpot" provider="hubspot" canInstall={hubspotCanInstall} isAdmin={isAdmin} cloud={cloud} origin={origin} />
               <div className="row gap-2">

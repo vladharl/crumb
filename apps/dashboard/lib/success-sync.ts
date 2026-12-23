@@ -14,7 +14,7 @@ import { log } from "@/lib/log";
 
 const STATUS_WORDS: Record<string, string> = {
   open: "Open", review: "In review", planned: "Planned", progress: "In progress",
-  shipped: "Shipped", declined: "Won't do", deferred: "Set aside", duplicate: "Merged", resolved: "Resolved",
+  shipped: "Shipped", declined: "Won't ship", deferred: "Set aside", duplicate: "Merged", resolved: "Resolved",
 };
 
 export type GainsightSyncResult = { ok: true; companies: number; matched: number } | { ok: false; error: string };

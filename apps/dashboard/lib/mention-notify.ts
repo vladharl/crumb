@@ -27,7 +27,7 @@ export async function notifyMentioned(opts: {
     // The title is customer-written; escaped so `<url|label>` stays text.
     slack: {
       text: `*${escapeSlackText(opts.byName)}* mentioned you on _${escapeSlackText(opts.itemTitle)}_ (${opts.itemShortId})`
-        + (threadUrl ? `\n<${threadUrl}|Open thread →>` : ""),
+        + (threadUrl ? `\n<${threadUrl}|Open request →>` : ""),
     },
     email: (to, workspaceName) => sendMentionNotification({
       to,

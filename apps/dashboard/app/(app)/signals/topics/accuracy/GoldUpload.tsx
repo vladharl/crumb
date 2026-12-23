@@ -24,7 +24,7 @@ export function GoldUpload() {
   });
   return (
     <div className={s.form}>
-      <div className="text-sm muted">A CSV or JSON file with a <span className="mono">text</span> column and a <span className="mono">topic</span> column (a topic name, or &quot;none&quot;), a <span className="mono">sentiment</span> column (negative, mixed or positive), or both. Up to 2,000 rows. Rows are not saved as signals.</div>
+      <div className="text-sm muted">A CSV or JSON file with a <span className="mono">text</span> column and a <span className="mono">topic</span> column (a topic name, or &quot;none&quot;), a <span className="mono">sentiment</span> column (negative, mixed or positive), or both. Up to 2,000 rows. Rows are not saved as feedback.</div>
       <div className={s.grid}>
         <label className={s.field}>Name<input className={s.input} value={name} maxLength={120} onChange={e => setName(e.target.value)} placeholder="Q1 support tickets, hand-labeled" /></label>
         <label className={s.field}>File<input ref={file} className={s.input} type="file" accept=".csv,.json,.ndjson,.txt,text/csv,application/json" /></label>

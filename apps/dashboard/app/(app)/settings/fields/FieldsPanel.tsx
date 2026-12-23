@@ -30,7 +30,7 @@ export function FieldsPanel({ entity, fields, canEdit }: { entity: CustomFieldEn
   const remove = async (f: FieldDef) => {
     if (!(await confirm({
       title: `Delete “${f.label}”?`,
-      body: `Its value is removed from every ${entity === "item" ? "request" : "account"}. This can't be undone.`,
+      body: `Its value is removed from every ${entity === "item" ? "request" : "customer"}. This can't be undone.`,
       confirmLabel: "Delete",
       destructive: true,
     }))) return;
@@ -41,7 +41,7 @@ export function FieldsPanel({ entity, fields, canEdit }: { entity: CustomFieldEn
     <div className="col gap-3">
       {fields.length === 0 && (
         <p className="text-sm muted" style={{ margin: 0 }}>
-          {entity === "item" ? "No request fields yet. Try “Deal blocker” or “Competitor”." : "No account fields yet. Try “Segment”, “Plan” or “Region”."}
+          {entity === "item" ? "No request fields yet. Try “Deal blocker” or “Competitor”." : "No customer fields yet. Try “Segment”, “Plan” or “Region”."}
         </p>
       )}
       {fields.map((f, i) => editing === f.id ? (

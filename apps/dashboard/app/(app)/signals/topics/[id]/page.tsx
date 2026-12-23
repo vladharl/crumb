@@ -58,14 +58,14 @@ export default async function TopicPage({ params, searchParams }: { params: { id
       <PageHead
         crumb={<><Link href={`/signals/topics${query}`}>Topics</Link>{parent && <> › <Link href={`/signals/topics/${parent.id}${query}`}>{parent.name}</Link></>}</>}
         title={<>{topic.name} {topic.status === "emerging" && <Pill variant="amber">Emerging</Pill>}</>}
-        lede={topic.description ?? (topic.origin === "ai" ? "Crumb found this topic in your signals." : undefined)} />
+        lede={topic.description ?? (topic.origin === "ai" ? "Crumb found this topic in your feedback." : undefined)} />
       <SignalsToolbar path={`/signals/topics/${topic.id}`} query={signalQuery({ ...scope, topic: null }).slice(1)} options={{ ...options, topics: [] }} resultCount={row?.cur ?? 0} />
       <div className={sig.kpis}>
-        <div className={sig.kpi}><span className="eyebrow">Signals</span><span className="serif">{(row?.cur ?? 0).toLocaleString("en-US")}</span>
+        <div className={sig.kpi}><span className="eyebrow">Feedback</span><span className="serif">{(row?.cur ?? 0).toLocaleString("en-US")}</span>
           <span className="text-xs muted">{row ? <Change cur={row.cur} prev={row.prev} significant={row.significant} sentiment={row.sentiment} noBefore={!table.prevTotal} /> : null} on the period before</span></div>
         <div className={sig.kpi}><span className="eyebrow">Sentiment</span><Sentiment v={row?.sentiment ?? null} />
           <span className="text-xs muted">{row?.cur ? `${Math.round((row.negative / row.cur) * 100)}% negative` : "nothing in this view"}</span></div>
-        <div className={sig.kpi}><span className="eyebrow">Share of signals</span><span className="serif">{table.total ? `${Math.round(((row?.cur ?? 0) / table.total) * 100)}%` : "—"}</span>
+        <div className={sig.kpi}><span className="eyebrow">Share of feedback</span><span className="serif">{table.total ? `${Math.round(((row?.cur ?? 0) / table.total) * 100)}%` : "—"}</span>
           <span className="text-xs muted">of {table.total.toLocaleString("en-US")} in this view</span></div>
       </div>
       {canEdit && (
@@ -111,7 +111,7 @@ export default async function TopicPage({ params, searchParams }: { params: { id
         <SplitList title="Source" rows={detail.kinds} label={sourceLabel} />
       </div>
       <Card>
-        <CardHead title="Signals" after={<Link className="text-sm link-quiet" href={`/signals${signalQuery(scope)}`}>See all</Link>} />
+        <CardHead title="Feedback" after={<Link className="text-sm link-quiet" href={`/signals${signalQuery(scope)}`}>See all</Link>} />
         {examples.length === 0 ? <div className={s.note} style={{ borderTop: 0 }}>Nothing in this view.</div>
           : <SignalList rows={examples} topics={canEdit ? options.topics : undefined} />}
       </Card>

@@ -82,7 +82,7 @@ export function PipelinePanel({ itemShortId, data, canManage, nowMs }: {
           />
         )}
         {data.linked.length === 0 && data.candidates.length === 0 && (
-          <span className="text-xs muted">No deals for the accounts asking.</span>
+          <span className="text-xs muted">No deals for the customers asking.</span>
         )}
 
         {data.renewals.length > 0 && (

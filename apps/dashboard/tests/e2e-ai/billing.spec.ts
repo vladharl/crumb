@@ -87,10 +87,10 @@ test("back from a paid Checkout, it says the plan is activating and polls until 
 });
 
 test("on Free, AI shows locked with the way to upgrade, not hidden", async ({ page }) => {
-  const AI = "The Team plan adds the AI suite: clustering, Ask, ticket and reply drafts.";
+  const AI = "The Team plan adds the AI suite: grouping, Ask, ticket and reply drafts.";
 
   await page.goto("/inbox");
-  const cluster = page.getByRole("button", { name: "Cluster with AI" });
+  const cluster = page.getByRole("button", { name: "Group with AI" });
   await expect(cluster).toHaveAttribute("aria-expanded", "false");
   await cluster.click();
   await expect(cluster).toHaveAttribute("aria-expanded", "true");

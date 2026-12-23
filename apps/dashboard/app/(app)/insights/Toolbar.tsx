@@ -224,7 +224,7 @@ function MoreMenu({ scope, views, canManage, isAdmin, showQbr, canExport }: { sc
             <>
               {showQbr && <a role="menuitem" href={qbr} target="_blank" rel="noreferrer">{scope.account ? "QBR report for this customer" : "QBR report"}</a>}
               {canExport && <a role="menuitem" href={`/insights/export?what=items${q ? `&${q}` : ""}`}>Export this view (CSV)</a>}
-              {canExport && <a role="menuitem" href="/insights/export">Export accounts (CSV)</a>}
+              {canExport && <a role="menuitem" href="/insights/export">Export customers (CSV)</a>}
               <button type="button" role="menuitem" onClick={async () => {
                 try { await navigator.clipboard.writeText(window.location.href); toast.show({ message: "Link copied" }); } catch { toast.show({ message: "Couldn't copy the link." }); }
                 setOpen(false);

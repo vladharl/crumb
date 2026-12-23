@@ -64,7 +64,7 @@ export function ToolImport({ onClose }: { onClose: () => void }) {
       const r = await run.import().finally(() => setStep(null));
       if (!r.ok) { setError(r.error); return; }
       setPreview(null); setKey("");
-      setDone(`Imported ${n(r.created, "request")}, ${n(r.initiatives, "new roadmap item")}, ${n(r.areas, "new product area")} and ${n(r.accountsCreated, "new account")}.${r.skipped ? ` Skipped ${r.skipped}.` : ""} Nobody was emailed.`);
+      setDone(`Imported ${n(r.created, "request")}, ${n(r.initiatives, "new roadmap item")}, ${n(r.areas, "new product area")} and ${n(r.accountsCreated, "new customer")}.${r.skipped ? ` Skipped ${r.skipped}.` : ""} Nobody was emailed.`);
       router.refresh();
     });
   }

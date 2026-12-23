@@ -46,8 +46,8 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
     { href: "/settings/scoring",       label: "Scoring", keywords: "rice priority score formula" },
     { href: "/settings/product-lines", label: "Products", keywords: "portfolio product lines" },
   ] },
-  { title: "Accounts", items: [
-    { href: "/settings/account-mapping", label: "Account matching", keywords: "account mapping crm domains" },
+  { title: "Customers", items: [
+    { href: "/settings/account-mapping", label: "Customer matching", keywords: "account mapping crm domains" },
   ] },
   { title: "Security", items: [
     { href: "/settings/sso",     label: "Sign-in (SSO, SCIM)", keywords: "sso saml scim okta azure single sign-on" },

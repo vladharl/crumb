@@ -45,7 +45,7 @@ export async function AccountFeedbackTile({ accountId }: { accountId: string }) 
   return (
     <Card>
       <CardHead
-        title={`All feedback · ${total}`}
+        title={`Requests · ${total}`}
         after={total > 0 && (
           <Link href={`/inbox?tab=all&account=${accountId}`} className="rd-openthread">
             {/* No count here: the inbox folds merged duplicates under their item. */}
@@ -57,7 +57,7 @@ export async function AccountFeedbackTile({ accountId }: { accountId: string }) 
       <div className="list embed-stack">
         {feedback.length === 0 && (
           <div className="card-body">
-            <p className="text-sm muted" style={{ margin: 0 }}>No feedback yet.</p>
+            <p className="text-sm muted" style={{ margin: 0 }}>No requests yet.</p>
           </div>
         )}
         {feedback.map(it => (

@@ -34,7 +34,7 @@ export function TopicEditor({ topic, parents, others }: { topic: T; parents: Opt
     if (edit.kind === "merge") { router.replace(`/signals/topics/${r.id}`); router.refresh(); }
   });
   const retire = async () => {
-    if (!(await confirm({ title: `Retire ${topic.name}?`, body: "Its signals go back to no topic, and Crumb stops putting new ones in it. The change log keeps the old tree.", confirmLabel: "Retire", destructive: true }))) return;
+    if (!(await confirm({ title: `Retire ${topic.name}?`, body: "Its feedback goes back to no topic, and Crumb stops putting new ones in it. The change log keeps the old tree.", confirmLabel: "Retire", destructive: true }))) return;
     await leaveGone("/signals/topics", async () => {
       const r = await changeTopic(topic.id, { kind: "retire" }).catch(() => ({ ok: false as const, error: "Couldn't retire it. Try again." }));
       toast.show(r.ok ? { message: `Retired ${topic.name}.` } : { message: r.error, tone: "error" });
@@ -44,7 +44,7 @@ export function TopicEditor({ topic, parents, others }: { topic: T; parents: Opt
   const merge = async () => {
     const target = others.find(o => o.id === into);
     if (!target) return;
-    if (!(await confirm({ title: `Merge ${topic.name} into ${target.name}?`, body: "Every signal moves over, and this topic goes away.", confirmLabel: "Merge" }))) return;
+    if (!(await confirm({ title: `Merge ${topic.name} into ${target.name}?`, body: "All its feedback moves over, and this topic goes away.", confirmLabel: "Merge" }))) return;
     run({ kind: "merge", intoId: into }, `Merged into ${target.name}.`);
   };
 

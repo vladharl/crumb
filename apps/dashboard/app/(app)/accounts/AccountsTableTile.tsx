@@ -87,7 +87,7 @@ async function loadAccounts(workspaceId: string) {
 function health(openCount: number, awaitingCount: number): { color: string; label: string } {
   if (awaitingCount > 0) return { color: "var(--err-text)", label: `${awaitingCount} ${awaitingCount === 1 ? "needs" : "need"} a reply` };
   if (openCount > 0) return { color: "var(--amber)", label: `${openCount} open` };
-  return { color: "var(--green)", label: "All addressed" };
+  return { color: "var(--green)", label: "Nothing open" };
 }
 
 function Kpi({ label, value }: { label: ReactNode; value: string }) {
@@ -140,13 +140,13 @@ export async function AccountsTableTile({ view = "flat" }: { view?: AccountsView
   // Without ARR the list goes by name, so its order shows no revenue rank.
   const rows = arrHidden ? maskArrDeep([...rawRows].sort((a, b) => a.name.localeCompare(b.name))) : rawRows;
 
-  // No accounts yet: point at the two ways they arrive, not a row of $0 KPIs
+  // No customers yet: point at the two ways they arrive, not a row of $0 KPIs
   // over a header-only table. (The .inbox-empty styles are the app's empty state.)
   if (rows.length === 0) {
     return (
       <Card>
         <div className="inbox-empty">
-          <p className="inbox-empty-head">No accounts yet</p>
+          <p className="inbox-empty-head">No customers yet</p>
           <p className="inbox-empty-sub">
             They appear when customers send feedback.
           </p>
@@ -197,7 +197,7 @@ export async function AccountsTableTile({ view = "flat" }: { view?: AccountsView
       <Card>
         <div className="card-body row gap-6" style={{ flexWrap: "wrap", alignItems: "flex-end" }}>
           <Kpi label="Total ARR" value={formatArr(totalArr)} />
-          <Kpi label="Accounts" value={String(rows.length)} />
+          <Kpi label="Customers" value={String(rows.length)} />
           <Kpi label="ARR that needs a reply" value={formatArr(atRiskArr, "", "$0")} />
           {hasRenewals && <Kpi label="ARR renewing in 90 days" value={formatArr(renewing, "", "$0")} />}
           {aiEntitled && <Kpi label={<>ARR at high risk <Info label="What high risk means">Two or more serious problems open, clearly unhappy messages, or a customer who stopped using the product. The reason is beside each name.</Info></>} value={formatArr(highRiskArr, "", "$0")} />}
@@ -207,7 +207,7 @@ export async function AccountsTableTile({ view = "flat" }: { view?: AccountsView
       <Card style={{ padding: 0 }}>
         <div className="list">
           <div className={`list-row head accounts-row${usageClass}`}>
-            <span>Account</span>
+            <span>Customer</span>
             <span>ARR</span>
             <span>{hasRenewals ? "Renews" : "Since"}</span>
             <span>Open</span>
@@ -243,7 +243,7 @@ export async function AccountsTableTile({ view = "flat" }: { view?: AccountsView
                     </span>
                     <span className="row gap-2 center text-xs muted" style={{ minWidth: 0 }}>
                       <span aria-hidden style={{ width: 7, height: 7, borderRadius: 999, background: h.color, flexShrink: 0 }} title={h.label} />
-                      <span className="truncate">{[h.label, ...(showRisk ? riskReasons(risk!) : [`${r.userCount} ${r.userCount === 1 ? "user" : "users"}`])].join(" · ")}</span>
+                      <span className="truncate">{[h.label, ...(showRisk ? riskReasons(risk!) : [`${r.userCount} ${r.userCount === 1 ? "person" : "people"}`])].join(" · ")}</span>
                     </span>
                   </div>
                 </div>

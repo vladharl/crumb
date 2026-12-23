@@ -57,7 +57,7 @@ export default async function EvalPage({ params }: { params: { evalId: string } 
         <div className={s.note}>A label names a topic or its parent. A label with no matching topic counts as missed: add the topic, then run the test again.</div>
       </Card>
       <Card>
-        <CardHead title="Placement floor" after={<span className="text-xs muted">How close a signal must be to a topic to go in it</span>} />
+        <CardHead title="Placement floor" after={<span className="text-xs muted">How close feedback must be to a topic to go in it</span>} />
         <div className={s.tableWrap}>
           <table className={s.table}>
             <thead><tr><th scope="col">Floor</th><th scope="col" className={s.num}>Precision</th><th scope="col" className={s.num}>Placed</th></tr></thead>

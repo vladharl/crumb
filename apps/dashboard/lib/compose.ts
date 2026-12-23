@@ -52,7 +52,7 @@ export async function composeItem(input: {
   const body = (input.body ?? "").trim();
 
   if (!accountName) return { ok: false, error: "Account is required." };
-  if (!EMAIL_RE.test(submitterEmail)) return { ok: false, error: "Enter a valid email for the submitter." };
+  if (!EMAIL_RE.test(submitterEmail)) return { ok: false, error: "Enter a valid customer email." };
   if (!COMPOSE_ALLOWED_TYPES.has(input.type)) return { ok: false, error: "Pick a type." };
   if (!title) return { ok: false, error: "Title is required." };
 

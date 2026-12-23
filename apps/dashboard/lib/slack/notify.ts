@@ -168,7 +168,7 @@ export function buildCustomerReplyBlocks(opts: {
       elements: [
         {
           type: "mrkdwn",
-          text: `<${opts.dashboardThreadUrl}|Open thread → ${opts.itemShortId}>`,
+          text: `<${opts.dashboardThreadUrl}|Open request → ${opts.itemShortId}>`,
         },
       ],
     });

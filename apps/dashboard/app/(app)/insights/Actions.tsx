@@ -88,7 +88,7 @@ export function MakeInitiative({ name, shortIds, canManage }: { name: string; sh
       onClick={() => start(async () => {
         const r = await makeInitiativeFromTopic({ name, shortIds });
         if (r.ok) { setMade({ id: r.id, shortId: r.shortId }); toast.show({ message: `Made roadmap item ${r.shortId} with ${shortIds.length === 1 ? "1 request" : `${shortIds.length} requests`}` }); }
-        else toast.show({ message: "Couldn't make the initiative.", tone: "error" });
+        else toast.show({ message: "Couldn't make the roadmap item.", tone: "error" });
       })}>
       Make roadmap item
     </button>

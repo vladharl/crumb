@@ -24,7 +24,7 @@ export const count = (n: number, filtered?: boolean) => (filtered ? plural(n, "r
 
 export function iniPill(i: { status: string; column: string | null }) {
   if (i.status === "shipped") return <Pill variant="green">Shipped</Pill>;
-  if (i.status === "parked") return <Pill variant="muted">Parked</Pill>;
+  if (i.status === "parked") return <Pill variant="muted">Set aside</Pill>;
   if (i.status === "in_progress" || i.column === "now") return <Pill variant="accent">Now</Pill>;
   return <Pill variant="ghost">{COL_LABEL[i.column ?? ""] ?? "Unscheduled"}</Pill>;
 }

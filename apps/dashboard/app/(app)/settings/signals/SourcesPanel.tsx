@@ -82,7 +82,7 @@ function SourceRow({ src, canEdit }: { src: Source; canEdit: boolean }) {
     if (r.ok) toast.show({ message: r.message ?? "Synced." }); else toast.show({ message: r.error, tone: "error" });
   });
   const remove = async () => {
-    if (!(await confirm({ title: `Remove ${src.name}?`, body: "Its signals stay. Crumb stops pulling new ones.", confirmLabel: "Remove", destructive: true }))) return;
+    if (!(await confirm({ title: `Remove ${src.name}?`, body: "Its feedback stays. Crumb stops pulling new ones.", confirmLabel: "Remove", destructive: true }))) return;
     start(async () => { const r = await removeSource(src.id); if (!r.ok) toast.show({ message: r.error, tone: "error" }); });
   };
   const err = src.status === "error" || src.failures > 0 ? ERROR_TEXT[src.error ?? ""] ?? "The last sync failed." : null;

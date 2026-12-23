@@ -61,8 +61,8 @@ export function emailNote(count: number, emailConfigured: boolean, reach: EmailR
   const notes: string[] = [];
   if (reach.submitter) {
     notes.push(count === 1
-      ? "The submitter gets an email about this, unless they opted out."
-      : "Submitters get an email about this, unless they opted out or their request didn't come in through the widget.");
+      ? "The customer gets an email about this, unless they opted out."
+      : "Customers get an email about this, unless they opted out or their request didn't come in through the widget.");
     if (withReason) notes.push("The email includes your reason.");
   }
   if (reach.merged) {
@@ -457,7 +457,7 @@ export function RowActionMenu({
           >
           {pane === "root" && (
             <>
-              {opt({ label: "Open thread", onClick: () => router.push(`/thread/${shortId}`) })}
+              {opt({ label: "Open request", onClick: () => router.push(`/thread/${shortId}`) })}
               {opt({ label: copied ? "Copied" : "Copy link", onClick: copyLink })}
               {canWrite && opt({ label: "Assign to…", drill: true, onClick: () => setPane("assign") })}
               {canStatus && !merged && opt({ label: "Set status…", drill: true, onClick: () => setPane("status") })}

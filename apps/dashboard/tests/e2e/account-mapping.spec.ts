@@ -6,7 +6,7 @@ test("can add an account and it appears in the list", async ({ page }) => {
 
   const name = `E2E Co ${Date.now()}`;
   await page.getByPlaceholder(/New account name/i).fill(name);
-  await page.getByRole("button", { name: /Add account/i }).click();
+  await page.getByRole("button", { name: /Add customer/i }).click();
 
   // The panel calls router.refresh(); the new account row streams in.
   await expect(page.getByText(name, { exact: true })).toBeVisible({ timeout: 10_000 });

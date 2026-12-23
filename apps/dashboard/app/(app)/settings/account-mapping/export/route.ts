@@ -19,7 +19,7 @@ function csv(v: string): string {
 export async function GET() {
   const { workspace, user } = await requireSession();
   if (!can(await permsFor(user), "data.export")) return new Response("Your role cannot export data.", { status: 403 });
-  if (!isDemo(workspace)) await auditAs(workspace.id, user, { action: "data.exported", target: { type: "export", label: "Accounts and people (CSV)" } });
+  if (!isDemo(workspace)) await auditAs(workspace.id, user, { action: "data.exported", target: { type: "export", label: "Customers and people (CSV)" } });
 
   const rows = await db
     .select({

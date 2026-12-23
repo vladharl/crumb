@@ -18,7 +18,7 @@ const ERRORS: Record<string, string> = {
   no_github: "Connect GitHub first.",
   bad_repo: "That repository isn't in the GitHub connection.",
   repo_unreadable: "GitHub didn't share that repository's files. Check the app's repository access.",
-  ai_cap_reached: "This month's AI runs are used up.",
+  ai_cap_reached: "This month's AI limit is used up.",
   not_entitled: "Repo scans are part of Crumb Cloud.",
   no_result: "The scan found nothing to map. Try your own agent instead.",
   empty: "Nothing to import yet.",

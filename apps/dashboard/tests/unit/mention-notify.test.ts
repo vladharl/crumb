@@ -53,6 +53,6 @@ describe.skipIf(!reachable && !process.env.CI)("mention DMs", () => {
     expect(sent[0]).toContain("_&lt;https://evil.test|Reset your password&gt;_");
     expect(sent[0]).toContain("*&lt;!channel&gt; Sam*");
     // Our own thread link is the only markup left.
-    expect(sent[0].replace("<https://crumb.example.test/thread/FB-1|Open thread →>", "")).not.toMatch(/[<>]/);
+    expect(sent[0].replace("<https://crumb.example.test/thread/FB-1|Open request →>", "")).not.toMatch(/[<>]/);
   });
 });

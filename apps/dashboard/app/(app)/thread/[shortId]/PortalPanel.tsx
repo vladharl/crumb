@@ -41,7 +41,7 @@ export function PortalPanel({ data, canModerate }: { itemShortId: string; data: 
         <div className="col gap-1">
           <span className="text-sm fw-med">{STATE[data.state]}{data.locked ? ", comments closed" : ""}</span>
           <span className="text-sm note">
-            {data.votes} {data.votes === 1 ? "vote" : "votes"} from {data.voterAccounts} {data.voterAccounts === 1 ? "account" : "accounts"}
+            {data.votes} {data.votes === 1 ? "vote" : "votes"} from {data.voterAccounts} {data.voterAccounts === 1 ? "customer" : "customers"}
           </span>
           {data.flags.length > 0 && <span className="text-xs" style={{ color: "var(--err-text)" }}>Flagged: {data.flags.join(", ")}</span>}
           {data.state === "public" && <span className="text-xs muted">Replies that aren't internal notes show on the portal.</span>}

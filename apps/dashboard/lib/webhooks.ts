@@ -392,7 +392,7 @@ const AT = "2026-01-01T12:00:00.000Z";
 
 export const EVENT_DOCS: { [K in EventType]: { when: string; sample: Extract<CrumbEvent, { type: K }> } } = {
   "item.created": {
-    when: "A request was created from the widget, the dashboard, Slack, MCP, an accepted capture or an Autopilot connector.",
+    when: "A request was created from the widget, the dashboard, Slack, MCP, a message you accepted in the Inbox or a connected tool.",
     sample: { type: "item.created", workspace: "acme", item: ITEM, account: "Globex", at: AT },
   },
   "item.status_changed": {
@@ -440,7 +440,7 @@ export const EVENT_DOCS: { [K in EventType]: { when: string; sample: Extract<Cru
     },
   },
   "initiative.updated": {
-    when: "An initiative was edited, moved to another roadmap column, or made public or private. changes lists the fields that changed.",
+    when: "A roadmap item was edited, moved to another roadmap column, or made public or private. changes lists the fields that changed.",
     sample: {
       type: "initiative.updated", workspace: "acme",
       initiative: { short_id: "IN-7", name: "Faster exports", status: "in_progress", roadmap_column: "now" },
@@ -448,7 +448,7 @@ export const EVENT_DOCS: { [K in EventType]: { when: string; sample: Extract<Cru
     },
   },
   "initiative.voted": {
-    when: "A customer voted for a public roadmap initiative from the widget, or took the vote back (voted false). votes is the count after the change.",
+    when: "A customer voted for a public roadmap item from the widget, or took the vote back (voted false). votes is the count after the change.",
     sample: {
       type: "initiative.voted", workspace: "acme",
       initiative: { short_id: "IN-7", name: "Faster exports" },
@@ -456,7 +456,7 @@ export const EVENT_DOCS: { [K in EventType]: { when: string; sample: Extract<Cru
     },
   },
   "initiative.shipped": {
-    when: "An initiative moved to Shipped. requests and accounts count the requests linked to it and the accounts behind them.",
+    when: "A roadmap item moved to Shipped. requests and accounts count the requests linked to it and the accounts behind them.",
     sample: {
       type: "initiative.shipped", workspace: "acme",
       initiative: { short_id: "IN-7", name: "Faster exports", roadmap_column: "now" },
@@ -464,7 +464,7 @@ export const EVENT_DOCS: { [K in EventType]: { when: string; sample: Extract<Cru
     },
   },
   "changelog.published": {
-    when: "A changelog entry was published. initiative is set when the entry announces a shipped initiative.",
+    when: "A changelog entry was published. initiative is set when the entry announces a shipped roadmap item.",
     sample: {
       type: "changelog.published", workspace: "acme",
       entry: { id: "3c9e1a47-6b2d-4f80-9e15-7a4d2c8b0f63", title: "Exports are 10x faster", is_public: true },
@@ -472,7 +472,7 @@ export const EVENT_DOCS: { [K in EventType]: { when: string; sample: Extract<Cru
     },
   },
   "capture.created": {
-    when: "Feedback was captured from email, Slack, the browser extension or a connector, ready for triage.",
+    when: "Feedback was captured from email, Slack, the browser extension or a connected tool, and waits in the Inbox.",
     sample: {
       type: "capture.created", workspace: "acme",
       capture: { id: "9a3e5c71-2b84-4d6f-8e10-6c4b2a9d7f58", source: "email", subject: "Exports keep failing", status: "pending" },
@@ -501,7 +501,7 @@ export const EVENT_DOCS: { [K in EventType]: { when: string; sample: Extract<Cru
     sample: { type: "phi.resolved", workspace: "acme", at: AT, item: { short_id: "FB-128" }, incident: { id: "9c2e4b1a-7d3f-4e60-a8b5-1f6c3d2e9a70", outcome: "confirmed", removed: 2 } },
   },
   "signal.spike": {
-    when: "A Signals spike alert fired: more signals, or more negative ones, than usual in its window. Page someone from here.",
+    when: "An alert fired: more feedback, or more complaints, than usual in its window. Page someone from here.",
     sample: {
       type: "signal.spike", workspace: "acme", at: AT,
       alert: {

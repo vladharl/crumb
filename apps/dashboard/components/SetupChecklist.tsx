@@ -209,7 +209,7 @@ export async function SetupChecklist({ workspace, isAdmin, hasSamples, hideWhenD
               <details>
                 <summary className="btn sm">Clear sample data</summary>
                 <form action={clearSamples} className="row gap-3 center" style={{ marginTop: 10, flexWrap: "wrap" }}>
-                  <span className="text-xs">This removes the sample account and all its feedback for everyone. It can’t be undone.</span>
+                  <span className="text-xs">This removes the sample customer and all its feedback for everyone. It can’t be undone.</span>
                   <Btn sm variant="danger" type="submit">Yes, clear it</Btn>
                 </form>
               </details>

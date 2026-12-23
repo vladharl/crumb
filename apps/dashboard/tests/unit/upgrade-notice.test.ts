@@ -26,7 +26,7 @@ describe("AI usage read helpers", () => {
 describe("upgrade notice by role", () => {
   it("names the unlocking plan; admins get See plans with it preselected", () => {
     expect(upgradeNoticeCopy("ai", true)).toEqual({
-      text: "The Team plan adds the AI suite: clustering, Ask, ticket and reply drafts.",
+      text: "The Team plan adds the AI suite: grouping, Ask, ticket and reply drafts.",
       hint: null,
       href: "/settings/billing?plan=team",
       action: "See plans",

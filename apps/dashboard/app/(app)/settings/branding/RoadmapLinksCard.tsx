@@ -53,11 +53,11 @@ export function RoadmapLinksCard({ links, accounts, isAdmin }: {
               <input id="rl-name" className="input" value={name} maxLength={80} placeholder="Acme leadership" onChange={e => setName(e.target.value)} />
             </div>
             <div className="col gap-1">
-              <span className="eyebrow">Account</span>
-              <Dropdown ariaLabel="Account" value={accountId} searchable
-                options={[{ value: "", label: "No account" }, ...accounts.map(a => ({ value: a.id, label: a.name }))]}
+              <span className="eyebrow">Customer</span>
+              <Dropdown ariaLabel="Customer" value={accountId} searchable
+                options={[{ value: "", label: "No customer" }, ...accounts.map(a => ({ value: a.id, label: a.name }))]}
                 onChange={setAccountId} />
-              <span className="text-2xs muted">Marks what this account asked for.</span>
+              <span className="text-2xs muted">Marks what this customer asked for.</span>
             </div>
             <label className="row gap-3 center" style={{ cursor: "pointer" }}>
               <Switch on={unpublished} onClick={() => setUnpublished(v => !v)} />
