@@ -419,7 +419,6 @@ h1, h2, h3, h4 {
   border-radius: var(--r-lg);
   box-shadow: var(--sh-soft);
   z-index: 60;
-  overflow: hidden;
   padding: 4px;
 }
 .usermenu-id { padding: 10px 10px 8px; border-bottom: 1px solid var(--line, var(--hair)); margin-bottom: 4px; }
@@ -440,19 +439,6 @@ h1, h2, h3, h4 {
 }
 @media (hover: hover) { .usermenu-item:hover { background: var(--hover); } }
 .usermenu-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 5px; padding-bottom: 5px; cursor: default; }
-.usermenu-select {
-  appearance: none;
-  -webkit-appearance: none;
-  font: inherit;
-  font-size: var(--fs-sm);
-  color: var(--text);
-  background: var(--surface-2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2385848F' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 8px center;
-  border: 1px solid var(--hair);
-  border-radius: var(--r-sm);
-  padding: 4px 24px 4px 8px;
-  cursor: pointer;
-}
-.usermenu-select:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
 
 /* mobile nav sheet (off-canvas) */
 .mobile-nav { display: none; }

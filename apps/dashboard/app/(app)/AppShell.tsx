@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BrandMark, BrandName, Ic } from "@crumb/ui";
+import { BrandMark, BrandName, Dropdown, Ic } from "@crumb/ui";
 import { ConfirmProvider } from "@/components/confirm";
 import { inert } from "@/components/Dialog";
 import { ToastProvider } from "@/components/toast";
@@ -507,19 +507,16 @@ function UserMenu({ user, theme, up = false }: { user: ShellUser; theme: ReturnT
           <button type="button" className="usermenu-item" onClick={() => { setOpen(false); triggerRef.current?.focus(); openHelp(); }}>
             Help &amp; support
           </button>
-          {/* Theme: one dropdown (native, so the phone gets its own picker). */}
-          <label className="usermenu-item usermenu-row">
+          <div className="usermenu-item usermenu-row">
             <span>Theme</span>
-            <select
-              className="usermenu-select"
+            <Dropdown
+              size="sm"
+              ariaLabel="Theme"
               value={theme.pref}
-              onChange={e => theme.setPref(e.target.value as ThemePref)}
-            >
-              {(Object.keys(THEME_LABELS) as ThemePref[]).map(k => (
-                <option key={k} value={k}>{THEME_LABELS[k]}</option>
-              ))}
-            </select>
-          </label>
+              onChange={v => theme.setPref(v as ThemePref)}
+              options={(Object.keys(THEME_LABELS) as ThemePref[]).map(k => ({ value: k, label: THEME_LABELS[k] }))}
+            />
+          </div>
           <a href="/logout" className="usermenu-item">Sign out</a>
           <div className="text-xs muted" style={{ display: "flex", gap: 10, padding: "8px 12px", borderTop: "var(--border)" }}>
             <a href="https://crumb.localhostlabs.net/terms" target="_blank" rel="noopener noreferrer" style={{ color: "inherit" }}>Terms</a>

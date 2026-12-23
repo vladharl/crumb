@@ -33,24 +33,25 @@ test.afterAll(() => {
 test("moving a followed public item asks first, and can stop asking", async ({ page }) => {
   await page.goto(`/initiatives/${initiativeId}`);
   await page.getByRole("button", { name: "Edit" }).click();
-  const column = page.getByLabel("Column");
-  await expect(column).toHaveValue("now", { timeout: 15_000 });
+  const column = page.getByRole("button", { name: /^Column:/ });
+  const pick = async (label: string) => { await column.click(); await page.getByRole("option", { name: label, exact: true }).click(); };
+  await expect(column).toHaveAccessibleName("Column: Now", { timeout: 15_000 });
 
-  await column.selectOption("next");
+  await pick("Next");
   const dialog = page.getByRole("dialog", { name: "Email 1 follower?" });
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(column).toHaveValue("now");
+  await expect(column).toHaveAccessibleName("Column: Now");
 
-  await column.selectOption("next");
+  await pick("Next");
   await dialog.getByLabel("Don't remind me again").check();
   await dialog.getByRole("button", { name: "Move and email" }).click();
   await expect(page.getByText(/Moved to Next\. Emailing its followers/)).toBeVisible();
-  await expect(column).toHaveValue("next");
+  await expect(column).toHaveAccessibleName("Column: Next");
 
   // Ticked: the next move skips the popup and goes to the Undo toast.
-  await column.selectOption("later");
+  await pick("Later");
   await expect(page.getByText(/Moved to Later\. Emailing its followers/)).toBeVisible();
   await expect(page.getByRole("dialog", { name: /^Email / })).toHaveCount(0);
 });

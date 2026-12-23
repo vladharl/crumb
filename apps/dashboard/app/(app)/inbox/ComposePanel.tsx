@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Btn, Dropdown, Field, Ic } from "@crumb/ui";
 import { Dialog } from "@/components/Dialog";
@@ -118,13 +118,6 @@ function ComposeModal({
   // up front which account the item lands in, and when it starts a new one.
   const typed = fields.accountName.trim();
   const existing = typed ? knownAccounts.find(n => n.toLowerCase() === typed.toLowerCase()) : undefined;
-  const accountRef = useRef<HTMLInputElement>(null);
-  // Picking one removes the picker with the warning: focus goes back to the
-  // field, after the picker has put it on its own button.
-  function pickAccount(name: string) {
-    fields.setAccountName(name);
-    requestAnimationFrame(() => accountRef.current?.focus());
-  }
 
   // A modal Dialog: the page behind goes inert, Tab stays inside, Escape or
   // the scrim closes it (close() keeps the draft), and focus goes back.
@@ -144,42 +137,19 @@ function ComposeModal({
 
       <div className="col gap-3">
         <Field label="Customer account">
-          <input
-            ref={accountRef}
-            className="input"
-            list="known-accounts"
-            placeholder="Acme Co"
-            value={fields.accountName}
-            onChange={e => fields.setAccountName(e.target.value)}
+          <Dropdown
+            ariaLabel="Customer account"
+            placeholder="Pick or type an account"
+            value={existing ?? (typed || null)}
             disabled={pending}
+            allowCreate
             autoFocus
-            aria-label="Customer account"
-            aria-describedby={typed && !existing ? "compose-new-account" : undefined}
+            onCreate={fields.setAccountName}
+            onChange={fields.setAccountName}
+            options={[...(typed && !existing ? [{ value: typed, label: typed }] : []), ...knownAccounts.map(n => ({ value: n, label: n }))]}
           />
-          <datalist id="known-accounts">
-            {knownAccounts.map(n => <option key={n} value={n} />)}
-          </datalist>
           {typed && !existing && (
-            <div className="row gap-2 center" style={{ flexWrap: "wrap", marginTop: 6 }}>
-              <span id="compose-new-account" className="text-xs fw-med">
-                This creates a new account, {typed}.
-              </span>
-              {knownAccounts.length > 0 && (
-                <Dropdown
-                  size="sm"
-                  ariaLabel="Pick an existing account"
-                  placeholder="Pick an existing one"
-                  value={null}
-                  disabled={pending}
-                  searchable={knownAccounts.length > 8}
-                  onChange={pickAccount}
-                  options={knownAccounts.map(n => ({ value: n, label: n }))}
-                />
-              )}
-            </div>
-          )}
-          {existing && existing !== typed && (
-            <span className="text-xs muted" style={{ marginTop: 6 }}>Adds to {existing}.</span>
+            <span className="text-xs fw-med" style={{ marginTop: 6 }}>This creates a new account, {typed}.</span>
           )}
         </Field>
 

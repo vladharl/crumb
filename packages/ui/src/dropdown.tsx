@@ -46,6 +46,7 @@ export type DropdownProps = {
   options: DropdownOption[];
   placeholder?: string;
   disabled?: boolean;
+  autoFocus?: boolean;
   ariaLabel?: string;
   /** Show a filter box inside the menu. Implied by allowCreate. */
   searchable?: boolean;
@@ -94,6 +95,7 @@ export function Dropdown({
   options,
   placeholder = "Select…",
   disabled = false,
+  autoFocus,
   ariaLabel,
   searchable = false,
   allowCreate = false,
@@ -272,6 +274,7 @@ export function Dropdown({
         aria-controls={open ? listId : undefined}
         aria-label={dropdownName(ariaLabel, selected?.label ?? null, placeholder)}
         disabled={disabled}
+        autoFocus={autoFocus}
         onClick={() => (open ? close() : openMenu())}
         onKeyDown={onKey}
         style={buttonStyle}

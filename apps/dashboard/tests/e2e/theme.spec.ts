@@ -9,14 +9,15 @@ const mode = (page: Page) => page.locator("html").getAttribute("data-theme");
 
 async function pick(page: Page, label: string) {
   await page.getByRole("button", { name: "Account menu" }).filter({ visible: true }).click();
-  await page.getByLabel("Theme").selectOption({ label });
+  await page.getByRole("button", { name: /^Theme:/ }).click();
+  await page.getByRole("option", { name: label }).click();
 }
 
 test("light by default on a dark device; each pick is kept", async ({ page }) => {
   await page.goto("/home");
   expect(await mode(page)).toBe("light");
   await page.getByRole("button", { name: "Account menu" }).filter({ visible: true }).click();
-  await expect(page.getByLabel("Theme")).toHaveValue("light");
+  await expect(page.getByRole("button", { name: "Theme: Light" })).toBeVisible();
   await page.keyboard.press("Escape");
 
   await pick(page, "Dark");
@@ -32,5 +33,5 @@ test("light by default on a dark device; each pick is kept", async ({ page }) =>
   await page.reload();
   expect(await mode(page)).toBe("dark");
   await page.getByRole("button", { name: "Account menu" }).filter({ visible: true }).click();
-  await expect(page.getByLabel("Theme")).toHaveValue("system");
+  await expect(page.getByRole("button", { name: "Theme: Match device" })).toBeVisible();
 });
