@@ -38,6 +38,9 @@ export type NeedsItem = {
   section: NeedsSection;
   title: string;
   sub: string;
+  // The sub line without the request's title, for when it sits under another
+  // action on the same request (lib/needs-group.ts).
+  note?: string;
   href: string;
   action: string;
   at: string; // ISO
@@ -273,6 +276,7 @@ export async function loadNeedsYou(ws: Workspace, user: WorkspaceUser): Promise<
       kind: "portal", section: "inbox",
       title: "New idea waits for approval",
       sub: p.who ? `${p.title} · ${p.who}` : p.title,
+      ...(p.who ? { note: p.who } : {}),
       href: `/thread/${p.shortId}`,
       action: "Review",
       at: iso(p.at),
@@ -403,6 +407,7 @@ export async function loadNeedsYou(ws: Workspace, user: WorkspaceUser): Promise<
         kind: "fix", section: "inbox",
         title: ready ? `A fix for ${f.shortId} ${f.status === "held" ? "is ready to read" : "is ready to review"}` : `${f.shortId} needs a person to fix it`,
         sub: ready ? f.title : `${f.title} · ${whyText(f.why)}`,
+        ...(ready ? {} : { note: whyText(f.why) }),
         href: `/thread/${f.shortId}`,
         action: ready ? "Review" : "Open",
         at: iso(f.at),
@@ -416,25 +421,25 @@ export async function loadNeedsYou(ws: Workspace, user: WorkspaceUser): Promise<
   return arrangeNeeds(out);
 }
 
+// Decisions of their own: a reply doesn't settle them.
 const isCheck = (n: NeedsItem) => n.kind === "portal" || n.kind === "fix" || n.kind === "shipped";
 
 /**
  * People who wait come first: safety alerts, then late answers. Among those,
  * and among the rest, customers who renew within 30 days go first, then the
- * answer that is due first. After them, what this
- * person promised, then the rest,
- * newest first. Each group shows a request once. A request that
- * needs a reply and a check (an approval, a finished ticket, a fix) is in both,
- * so the count of replies agrees with the inbox. The reviewer's yes/no
- * suggestions are a list of their own and come last.
+ * answer that is due first. After them, what this person promised, then the
+ * rest, newest first, and the reviewer's yes/no suggestions last.
+ *
+ * What one reply settles (the customer's message, a promise, a mention) is
+ * listed once per request. Each approval, finished ticket, fix and suggestion
+ * stays, and the page puts them on the request's one card (lib/needs-group.ts).
  */
 export function arrangeNeeds(list: NeedsItem[], now = Date.now()): NeedsItem[] {
   const rank = (n: NeedsItem) =>
     n.proposal ? 9 : n.kind === "line" && n.action === "Open now" ? 0 : n.kind === "phi" ? 1 : n.kind === "line" || n.kind === "reply" ? 2 : n.kind === "promise" ? 2.5 : isCheck(n) ? 3 : 4;
-  const waits = new Set(list.filter((n) => n.kind === "line" || n.kind === "reply").map((n) => n.href));
   const best = new Map<string, NeedsItem>();
   for (const n of list) {
-    const id = n.proposal || !n.href.startsWith("/thread/") ? n.key : isCheck(n) && waits.has(n.href) ? `check:${n.href}` : n.href;
+    const id = n.proposal || !n.href.startsWith("/thread/") ? n.key : isCheck(n) ? `${n.kind}:${n.href}` : n.href;
     const had = best.get(id);
     if (!had || rank(n) < rank(had)) best.set(id, n);
   }

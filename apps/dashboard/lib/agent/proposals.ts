@@ -38,6 +38,7 @@ export async function loadProposals(workspaceId: string, limit: number): Promise
       kind: "agent", section: "inbox",
       title,
       sub: `${r.title} · ${r.reason}`,
+      note: r.reason,
       href: `/thread/${r.shortId}`,
       action: "Open",
       at: new Date(r.at).toISOString(),

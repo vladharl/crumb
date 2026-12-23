@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { NeedsItem, NeedsSection } from "@/lib/needs-you";
+import { groupNeeds, type NeedsCard } from "@/lib/needs-group";
 import { dueText } from "@/lib/reply-due";
 
 // Client half of "Needs you" (lib/needs-you.ts). The shell holds the list,
@@ -19,7 +20,7 @@ type Ctx = {
   count: (section?: NeedsSection) => number;
   // Open requests to answer: the inbox's own number.
   needsReply: number;
-  later: (key: string) => void;
+  later: (keys: string[]) => void;
   // Takes an answered item off the list now; the next refresh confirms it.
   drop: (key: string) => void;
 };
@@ -75,8 +76,9 @@ export function NeedsYouProvider({ initial, initialReply, children }: { initial:
     return () => { clearInterval(id); document.removeEventListener("visibilitychange", refresh); };
   }, [refresh]);
 
-  const putOff = useCallback((key: string) => {
-    const next = { ...readLater(), [key]: Date.now() + LATER_MS };
+  const putOff = useCallback((keys: string[]) => {
+    const until = Date.now() + LATER_MS;
+    const next = { ...readLater(), ...Object.fromEntries(keys.map((k) => [k, until])) };
     try { localStorage.setItem(LATER_KEY, JSON.stringify(next)); } catch { /* private mode */ }
     setLater(next);
   }, []);
@@ -87,7 +89,7 @@ export function NeedsYouProvider({ initial, initialReply, children }: { initial:
     const items = all.filter((i) => !later[i.key]);
     return {
       items,
-      count: (section) => (section ? items.filter((i) => i.section === section).length : items.length),
+      count: (section) => (section ? items.filter((i) => i.section === section).length : groupNeeds(items).length),
       needsReply,
       later: putOff,
       drop,
@@ -111,9 +113,8 @@ export function NeedsCount({ of }: { of: "inbox" | "settings" }) {
   );
 }
 
-// A reviewer proposal: the title opens the request to look first; Yes does
-// the one change it names, No means it never comes back.
-function ProposalRow({ item, compact }: { item: NeedsItem; compact?: boolean }) {
+// Yes does the one change a reviewer proposal names, No means it never comes back.
+function useAnswer(item: NeedsItem) {
   const router = useRouter();
   const { drop } = useNeedsYou();
   const [busy, setBusy] = useState(false);
@@ -137,8 +138,14 @@ function ProposalRow({ item, compact }: { item: NeedsItem; compact?: boolean }) 
       setBusy(false);
     }
   }
+  return { busy, error, answer };
+}
+
+// The title opens the request to look first.
+function ProposalRow({ item }: { item: NeedsItem }) {
+  const { busy, error, answer } = useAnswer(item);
   return (
-    <div className={compact ? "needs-row proposal compact" : "needs-row proposal"}>
+    <div className="needs-row proposal">
       <Link href={item.href} className="needs-text">
         <span className="needs-title">{item.title}</span>
         <span className="needs-sub">{error ?? item.sub}</span>
@@ -151,15 +158,37 @@ function ProposalRow({ item, compact }: { item: NeedsItem; compact?: boolean }) 
   );
 }
 
+// Another decision on the same request, under its main one.
+function MoreRow({ item }: { item: NeedsItem }) {
+  const { busy, error, answer } = useAnswer(item);
+  const note = error ?? item.note;
+  return (
+    <div className="needs-also">
+      <div className="needs-text">
+        <span className="needs-also-title">{item.title}</span>
+        {note && <span className="needs-sub">{note}</span>}
+      </div>
+      <div className="needs-acts">
+        {item.proposal ? (
+          <>
+            <button type="button" className="btn ghost sm keep" disabled={busy} onClick={() => answer("no")}>No</button>
+            <button type="button" className="btn sm" disabled={busy} onClick={() => answer("yes")}>Yes</button>
+          </>
+        ) : <Link href={item.href} className="btn sm">{item.action}</Link>}
+      </div>
+    </div>
+  );
+}
+
 /** "3d" since a customer started waiting; nothing under an hour. */
 function waited(at: string): string | null {
   const h = Math.floor((Date.now() - new Date(at).getTime()) / 3_600_000);
   return h < 1 ? null : h < 24 ? `${h}h` : `${Math.floor(h / 24)}d`;
 }
 
-function Row({ item, compact }: { item: NeedsItem; compact?: boolean }) {
+function Row({ item, also = [], compact }: { item: NeedsItem; also?: NeedsItem[]; compact?: boolean }) {
   const { later } = useNeedsYou();
-  if (item.proposal) return <ProposalRow item={item} compact={compact} />;
+  if (item.proposal) return <ProposalRow item={item} />;
   const wait = item.kind === "reply" || item.kind === "line" ? waited(item.at) : null;
   const due = item.due != null ? dueText(item.due, Date.now()) : null;
   return (
@@ -169,9 +198,20 @@ function Row({ item, compact }: { item: NeedsItem; compact?: boolean }) {
         <span className="needs-sub">{[item.worth, item.nobody && "nobody's yet", item.sub].filter(Boolean).join(" · ")}</span>
       </div>
       <div className="needs-acts">
-        <button type="button" className="btn ghost sm" onClick={() => later(item.key)}>Later</button>
+        <button type="button" className="btn ghost sm" onClick={() => later([item, ...also].map((i) => i.key))}>Later</button>
         <Link href={item.href} className="btn primary sm">{item.action}</Link>
       </div>
+    </div>
+  );
+}
+
+/** A request with everything it waits on. Later puts the whole card off. */
+function Card({ card: { lead, more } }: { card: NeedsCard }) {
+  if (more.length === 0) return <Row item={lead} />;
+  return (
+    <div className="needs-card">
+      <Row item={lead} also={more} />
+      {more.map((i) => <MoreRow key={i.key} item={i} />)}
     </div>
   );
 }
@@ -199,17 +239,17 @@ export function NeedsList({ limit }: { limit?: number } = {}) {
   if (items.length === 0) {
     return <div className="needs-empty card-empty">Nothing waits on you right now.</div>;
   }
-  const replies = items.filter((i) => i.kind === "reply" || i.kind === "line");
-  const asks = items.filter((i) => i.proposal);
-  const promised = items.filter((i) => i.kind === "promise");
-  const tasks = items.filter((i) => i.kind !== "promise" && !replies.includes(i) && !asks.includes(i));
+  // A request sits in one group, by its most pressing action.
+  const cards = groupNeeds(items);
+  const group = ({ lead: i }: NeedsCard) => i.kind === "reply" || i.kind === "line" ? "answer" : i.kind === "promise" ? "promise" : i.proposal ? "ask" : "check";
+  const of = (g: ReturnType<typeof group>) => cards.filter((c) => group(c) === g);
   // Named groups with their own counts. One total over all three would sit
   // beside the inbox's number and look like the same thing.
   const groups = [
-    { title: "To answer", list: replies },
-    { title: "You promised", list: promised },
-    { title: "To check", list: tasks },
-    { title: "Suggestions from Crumb", list: asks },
+    { title: "To answer", list: of("answer") },
+    { title: "You promised", list: of("promise") },
+    { title: "To check", list: of("check") },
+    { title: "Suggestions from Crumb", list: of("ask") },
   ].filter((g) => g.list.length > 0);
   // Home shows the first two of each group.
   const cut = limit ? groups.some((g) => g.list.length > limit) : false;
@@ -219,7 +259,7 @@ export function NeedsList({ limit }: { limit?: number } = {}) {
         return (
           <section key={g.title} className="needs-list" aria-label={g.title}>
             <h2 className="needs-split">{g.title} · {g.list.length}</h2>
-            {g.list.slice(0, limit).map((i) => <Row key={i.key} item={i} />)}
+            {g.list.slice(0, limit).map((c) => <Card key={c.lead.key} card={c} />)}
           </section>
         );
       })}

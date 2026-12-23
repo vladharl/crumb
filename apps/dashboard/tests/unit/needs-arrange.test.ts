@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 
 import { arrangeNeeds, type NeedsItem } from "@/lib/needs-you";
+import { groupNeeds } from "@/lib/needs-group";
 
 const row = (kind: NeedsItem["kind"], id: string, at: string, more: Partial<NeedsItem> = {}): NeedsItem => ({
   key: `${kind}:${id}`, kind, section: "inbox", title: kind, sub: "", href: `/thread/${id}`, action: "Open", at, ...more,
@@ -51,5 +52,27 @@ describe("arrangeNeeds", () => {
   it("keeps a suggestion about a request that also waits for a reply", () => {
     const out = arrangeNeeds([row("reply", "FB-1", "2026-12-01"), row("agent", "FB-1", "2026-12-01", { key: "agent:1", proposal: { id: "1" } })]);
     expect(out).toHaveLength(2);
+  });
+});
+
+describe("groupNeeds", () => {
+  it("puts every decision on a request on one card, led by the most pressing", () => {
+    const cards = groupNeeds(arrangeNeeds([
+      row("agent", "FB-1", "2026-12-05", { key: "agent:1", proposal: { id: "1" } }),
+      row("fix", "FB-1", "2026-12-02"), row("portal", "FB-1", "2026-12-01"),
+      row("agent", "FB-2", "2026-12-05", { key: "agent:2", proposal: { id: "2" } }),
+      row("reply", "FB-2", "2026-12-01"),
+      row("agent", "FB-3", "2026-12-05", { key: "agent:3", proposal: { id: "3" } }),
+    ]));
+    expect(cards.map(c => [c.lead.key, ...c.more.map(m => m.key)])).toEqual([
+      ["reply:FB-2", "agent:2"],
+      ["fix:FB-1", "portal:FB-1", "agent:1"],
+      ["agent:3"],
+    ]);
+  });
+
+  it("keeps things that aren't about a request apart", () => {
+    const at = { href: "/settings/integrations#slack", section: "settings" as const };
+    expect(groupNeeds([row("integration", "a", "2026-12-01", at), row("billing", "b", "2026-12-01", at)])).toHaveLength(2);
   });
 });
