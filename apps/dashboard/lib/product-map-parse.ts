@@ -170,7 +170,7 @@ export function normalize(forest: Raw[], format: ParseResult["format"], dropRoot
       }
     }
   }
-  if (dropped) warnings.push(`${dropped} item${dropped === 1 ? "" : "s"} below the sub-area level ${dropped === 1 ? "was" : "were"} left out. The map keeps themes, areas and sub-areas.`);
-  if (!themes.length) warnings.push("No themes found. Paste a Mermaid mindmap, a flowchart or an indented list.");
+  if (dropped) warnings.push(`${dropped} item${dropped === 1 ? "" : "s"} below the sub-area level ${dropped === 1 ? "was" : "were"} left out. The map keeps areas and two levels of sub-areas.`);
+  if (!themes.length) warnings.push("No areas found. Paste a Mermaid mindmap, a flowchart or an indented list.");
   return { themes, format, warnings };
 }

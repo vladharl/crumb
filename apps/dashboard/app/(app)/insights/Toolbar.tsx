@@ -74,8 +74,8 @@ export function Toolbar({ query, options, views, canManage, isAdmin, arrHidden =
       options: [{ value: ANY, label: "Any roadmap item" }, { value: "none", label: "No roadmap item" }, ...options.initiatives.map(i => ({ value: i.id, label: i.name }))],
     }] : []),
     ...(options.lines.length ? [{
-      key: "line", label: "Product line", value: scope.line ?? ANY, any: ANY, onChange: set("line"),
-      options: [{ value: ANY, label: "Any product line" }, ...options.lines.map(l => ({ value: l.id, label: l.name })), { value: "none", label: "No product line" }],
+      key: "line", label: "Product", value: scope.line ?? ANY, any: ANY, onChange: set("line"),
+      options: [{ value: ANY, label: "Any product" }, ...options.lines.map(l => ({ value: l.id, label: l.name })), { value: "none", label: "No product" }],
     }] : []),
     ...(options.areas.length ? [{
       key: "area", label: "Product area", value: scope.area ?? ANY, any: ANY, searchable: options.areas.length > 8, onChange: set("area"),
@@ -232,7 +232,7 @@ function MoreMenu({ scope, views, canManage, isAdmin, showQbr, canExport }: { sc
               {!current && <button type="button" role="menuitem" onClick={() => setSaving(true)}>Save this view…</button>}
               <a role="menuitem" href={`/insights/dashboards?from=${encodeURIComponent(scopeQuery(scope))}`}>New dashboard from this view…</a>
               <a role="menuitem" href="/insights/dashboards">Dashboards</a>
-              <a role="menuitem" href="/insights/portfolio">Portfolio of product lines</a>
+              <a role="menuitem" href="/insights/portfolio">Compare products</a>
               {current && (current.mine || (current.shared && isAdmin)) && (
                 <button type="button" role="menuitem" onClick={() => start(async () => { await deleteInsightView(current.id); setOpen(false); router.refresh(); })}>
                   Delete view "{current.name}"

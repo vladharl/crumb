@@ -142,7 +142,7 @@ export function MapImport({ source, productName, hasMap, onDone }: { source: Imp
           </div>
         )}
         <button type="button" className="btn primary" onClick={use} disabled={!areaCount || saving}>
-          {saving ? "Saving…" : areaCount ? `Use ${draft!.themes.length} themes, ${areaCount} areas` : "Use this map"}
+          {saving ? "Saving…" : areaCount ? `Use ${draft!.themes.length} areas, ${areaCount} sub-areas` : "Use this map"}
         </button>
       </div>
     </div>

@@ -25,10 +25,10 @@ export const CARDS: ReadonlyArray<{ key: CardKey; label: string; arr?: boolean; 
   { key: "topAccounts", label: "Top accounts", arr: true, wide: true },
   { key: "shippedMonth", label: "Shipped ARR by month", arr: true },
   { key: "shippedList", label: "Shipped for customers" },
-  { key: "themes", label: "Top themes" },
+  { key: "themes", label: "Busiest areas" },
   { key: "movers", label: "Biggest changes" },
   { key: "mix", label: "By type and source" },
-  { key: "heatmap", label: "Themes by week", wide: true },
+  { key: "heatmap", label: "Areas by week", wide: true },
 ];
 
 export const CARD_LIMIT = 12;

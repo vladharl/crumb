@@ -817,9 +817,9 @@ export async function ThemesCard({ ctx, q }: CardProps) {
   };
   return (
     <Card>
-      <CardHead title={q ?? <>Top themes <Info>{t.from === "map" ? "Requests per theme on your product map (each theme counts its areas), with the change from the period before." : "Requests per roadmap item, with the change from the period before. Draw a product map to see themes."}</Info></>} after={<Pill ring>{t.from === "map" ? "product map" : "roadmap items"}</Pill>} />
+      <CardHead title={q ?? <>Busiest areas <Info>{t.from === "map" ? "Requests per area (each one counts its sub-areas), with the change from the period before." : "Requests per roadmap item, with the change from the period before. Map your product to see areas."}</Info></>} after={<Pill ring>{t.from === "map" ? "areas" : "roadmap items"}</Pill>} />
       <div className="card-body col gap-1">
-        {t.rows.length === 0 ? <Empty action={<Link href={t.from === "map" ? "/inbox" : "/areas"} className={s.linkBtn}>{t.from === "map" ? "Open the inbox" : "Map your product"}</Link>}>No themed requests in this range yet.</Empty> : t.rows.map(r => (
+        {t.rows.length === 0 ? <Empty action={<Link href={t.from === "map" ? "/inbox" : "/areas"} className={s.linkBtn}>{t.from === "map" ? "Open the inbox" : "Map your product"}</Link>}>No sorted requests in this range yet.</Empty> : t.rows.map(r => (
           <Link key={r.id} href={insightsHref(ctx.s, t.from === "map" ? { area: r.id } : { initiative: r.id })} className={s.barRow}>
             <span className={s.barLabel}>{r.name}</span>
             <Bar pct={(r.cur / max) * 100} color="var(--brown-65)" />

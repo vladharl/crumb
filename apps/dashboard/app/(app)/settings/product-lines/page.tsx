@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { db, productAreas, productLines, workspaceUsers } from "@crumb/db";
 import { getActiveSession } from "@/lib/server";
@@ -6,7 +5,7 @@ import { isDemo } from "@/lib/demo";
 import { LinesPanel } from "./LinesPanel";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Product lines · Settings" };
+export const metadata = { title: "Products · Settings" };
 
 export default async function ProductLinesPage() {
   const { workspace, user } = await getActiveSession();
@@ -25,7 +24,6 @@ export default async function ProductLinesPage() {
         themes={themes.map(t => ({ value: t.id, label: t.name }))}
         members={members.map(m => ({ value: m.id, label: m.name }))}
       />
-      {lines.length > 0 && <Link href="/insights/portfolio" className="text-sm">Open the portfolio →</Link>}
     </div>
   );
 }

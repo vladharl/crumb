@@ -100,7 +100,7 @@ export default async function AreasPage({ searchParams }: { searchParams: Promis
           </>
         ) : null}
       />
-      <MapControls state={state} statusCounts={tree.statusCounts} areaCount={areas.length} fields={filterFields} arrHidden={arrHidden} cohorts={cohorts} />
+      <MapControls state={state} statusCounts={tree.statusCounts} areaCount={themes.length} fields={filterFields} arrHidden={arrHidden} cohorts={cohorts} />
       {unplaced > 0 && <UnplacedBar count={unplaced} requests={tree.unplacedItems} ai={canEdit && ai} />}
       <div className={picked ? s.withDetail : undefined}>
         <div className={s.stage} key={view} data-view={view}>{themes.length ? <FlipStage>{body}</FlipStage> : <p className="muted">No requests on the map match these filters.</p>}</div>

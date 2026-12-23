@@ -12,7 +12,7 @@ import { RangePick } from "./RangePick";
 import s from "../insights.module.css";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Portfolio" };
+export const metadata = { title: "Compare products" };
 
 export default async function Portfolio({ searchParams }: { searchParams?: Record<string, string | undefined> }) {
   const { workspace, user } = await getActiveSession();
@@ -25,19 +25,19 @@ export default async function Portfolio({ searchParams }: { searchParams?: Recor
   const q = searchParams?.t && searchParams.t !== "3m" ? `&t=${encodeURIComponent(searchParams.t)}` : "";
   return (
     <div className={s.page}>
-      <PageHead crumb="Reports" title="Portfolio" />
+      <PageHead crumb="Reports" title="Compare products" />
       <div className={s.reqHead}>
         <RangePick value={scope.range.key === "custom" ? "3m" : scope.range.key} />
         <span className="text-sm muted">New and shipped: {rangeLabel(scope.range).toLowerCase()}. Open and ARR: now.</span>
-        {user.role === "admin" && <Link href="/settings/product-lines" className={s.linkBtn} style={{ marginLeft: "auto" }}>Edit product lines</Link>}
+        {user.role === "admin" && <Link href="/settings/product-lines" className={s.linkBtn} style={{ marginLeft: "auto" }}>Edit products</Link>}
       </div>
       <Card>
         {lines.length === 0 ? (
           <div className="card-body">
             <p className="text-sm muted" style={{ margin: 0 }}>
               {user.role === "admin"
-                ? <>No product lines yet. <Link href="/settings/product-lines">Group your product map themes into lines</Link> to compare them here.</>
-                : "No product lines yet. An admin can group the product map themes into lines."}
+                ? <>No products yet. <Link href="/settings/product-lines">Group your areas by product</Link> to compare them here.</>
+                : "No products yet. An admin can group your areas by product."}
             </p>
           </div>
         ) : (
@@ -45,7 +45,7 @@ export default async function Portfolio({ searchParams }: { searchParams?: Recor
             <table className={s.table}>
               <thead>
                 <tr>
-                  <th scope="col">Product line</th><th scope="col">New</th><th scope="col">Open</th><th scope="col">Awaiting reply</th>
+                  <th scope="col">Product</th><th scope="col">New</th><th scope="col">Open</th><th scope="col">Awaiting reply</th>
                   <th scope="col">First reply</th><th scope="col">Shipped</th>{!hideArr && <th scope="col">ARR with open requests</th>}<th scope="col">Accounts</th><th scope="col">Top open request</th>
                 </tr>
               </thead>

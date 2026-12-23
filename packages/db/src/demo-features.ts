@@ -164,14 +164,12 @@ export async function seedFeatures(c: DemoCtx): Promise<void> {
   }))).returning({ id: crmOpportunities.id, name: crmOpportunities.name });
   const deal = Object.fromEntries(dealRows.map((d) => [d.name, d.id]));
 
-  // ── product lines, owners of areas ──
+  // ── products (what Googol sells, each made of areas), owners of areas ──
   const lines = await db.insert(productLines).values([
-    { workspaceId: wsId, name: "Mail and meetings", ownerWorkspaceUserId: tm.PR!.id, position: 0 },
-    { workspaceId: wsId, name: "Docs and files", ownerWorkspaceUserId: tm.HS!.id, position: 1 },
-    { workspaceId: wsId, name: "Maps", ownerWorkspaceUserId: tm.TO!.id, position: 2 },
-    { workspaceId: wsId, name: "Admin console", ownerWorkspaceUserId: tm.PR!.id, position: 3 },
+    { workspaceId: wsId, name: "Googol Workspace", ownerWorkspaceUserId: tm.PR!.id, position: 0 },
+    { workspaceId: wsId, name: "Googol Maps", ownerWorkspaceUserId: tm.TO!.id, position: 1 },
   ]).returning({ id: productLines.id });
-  const lineOf: Record<string, number> = { Communication: 0, Documents: 1, Files: 1, Maps: 2, Admin: 3 };
+  const lineOf: Record<string, number> = { Communication: 0, Documents: 0, Files: 0, Admin: 0, Maps: 1 };
   for (const [theme, i] of Object.entries(lineOf)) {
     if (c.themeId[theme]) await db.update(productAreas).set({ productLineId: lines[i]!.id }).where(eq(productAreas.id, c.themeId[theme]!));
   }

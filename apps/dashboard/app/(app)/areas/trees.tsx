@@ -83,7 +83,7 @@ function Root({ themes, root, f }: { themes: Theme[]; root: string; f?: boolean 
   return (
     <div className={s.treeRoot}>
       <span className="serif" style={{ fontSize: "var(--fs-lg)" }}>{root}</span>
-      <span className="text-xs muted">{plural(themes.length, "theme")} · {plural(areas, "area")}{subs ? ` · ${plural(subs, "sub-area")}` : ""} · {count(open, f)}</span>
+      <span className="text-xs muted">{plural(themes.length, "area")} · {plural(areas + subs, "sub-area")} · {count(open, f)}</span>
     </div>
   );
 }

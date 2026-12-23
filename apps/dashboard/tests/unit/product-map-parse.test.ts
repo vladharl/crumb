@@ -54,7 +54,7 @@ describe("parseMapText", () => {
 
   it("explains an empty or unreadable paste", () => {
     expect(parseMapText("   ").format).toBe("empty");
-    expect(parseMapText("mindmap\n").warnings[0]).toMatch(/No themes found/);
+    expect(parseMapText("mindmap\n").warnings[0]).toMatch(/No areas found/);
   });
 });
 

@@ -169,9 +169,9 @@ export default async function QbrPage({ searchParams }: { searchParams?: Record<
 
       {themes.length > 0 && (
         <section style={{ marginBottom: 28 }}>
-          <h2 style={{ fontSize: 18, margin: "0 0 8px" }}>Top themes</h2>
+          <h2 style={{ fontSize: 18, margin: "0 0 8px" }}>Top roadmap items</h2>
           <table style={{ width: "100%", borderCollapse: "collapse" }}>
-            <thead><tr><th style={th}>Theme</th><th style={th}>Requests</th></tr></thead>
+            <thead><tr><th style={th}>Roadmap item</th><th style={th}>Requests</th></tr></thead>
             <tbody>
               {themes.map(t => (
                 <tr key={t.name}><td style={td}>{t.name}</td><td style={td}>{t.n}</td></tr>
