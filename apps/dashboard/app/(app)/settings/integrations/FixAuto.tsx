@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Btn, Dropdown, Ic } from "@crumb/ui";
 import { errorMessage } from "@/lib/action-error";
@@ -10,13 +11,13 @@ import { saveFixAuto } from "./fix-actions";
 
 const MODES: Array<{ value: Settings["mode"]; label: string }> = [
   { value: "off", label: "Wait for a teammate" },
-  { value: "test", label: "Fix the test customer's bugs" },
-  { value: "ship", label: "Fix and ship the test customer's bugs" },
-  { value: "all", label: "Fix every customer's bugs" },
+  { value: "test", label: "Fix it" },
+  { value: "ship", label: "Fix and ship it" },
 ];
 
-// GitHub card, admins: what a bug report from the widget starts by itself, and
-// the page where a teammate plays the test customer.
+// GitHub card, admins: what the test customer's bug reports start, and the page
+// where a teammate plays them. Real customers' reports follow the rules in
+// Settings > Routing.
 export function FixAuto({ repo, mode, testUrl }: { repo: string; mode: Settings["mode"]; testUrl: string | null }) {
   const router = useRouter();
   const [url, setUrl] = useState(testUrl ?? "");
@@ -46,8 +47,8 @@ export function FixAuto({ repo, mode, testUrl }: { repo: string; mode: Settings[
   return (
     <div className="col gap-2" style={{ maxWidth: 420 }}>
       <div className="col gap-1">
-        <span className="text-xs muted">When a customer reports a bug</span>
-        <Dropdown ariaLabel="When a customer reports a bug" value={mode} disabled={pending} buttonStyle={{ width: "100%" }}
+        <span className="text-xs muted">When the test customer reports a bug</span>
+        <Dropdown ariaLabel="When the test customer reports a bug" value={mode} disabled={pending} buttonStyle={{ width: "100%" }}
           options={MODES} onChange={(v) => { if (v !== mode) save({ mode: v, testUrl: testUrl ?? "" }); }} />
       </div>
       {mode === "ship" && (
@@ -65,6 +66,7 @@ export function FixAuto({ repo, mode, testUrl }: { repo: string; mode: Settings[
             : testUrl && <Btn sm variant="primary" type="button" icon={<Ic.user style={{ width: 11, height: 11 }} />} disabled={pending} onClick={play}>Play the customer</Btn>}
         </form>
       )}
+      <Link href="/settings/workflow#auto-fix" className="text-xs" style={{ color: "var(--ink)" }}>Set what real customers' reports start</Link>
       {error && <p role="alert" className="text-xs" style={{ margin: 0, color: "var(--err-text)" }}>{errorMessage(error)}</p>}
     </div>
   );

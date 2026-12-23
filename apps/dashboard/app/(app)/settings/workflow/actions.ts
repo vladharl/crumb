@@ -7,6 +7,11 @@ import { getActiveSession } from "@/lib/server";
 import { isDemo } from "@/lib/demo";
 import { ITEM_TYPES, KEYWORD_LIMIT, RULE_LIMIT } from "@/lib/routing";
 import { writeAgent } from "@/lib/agent/config";
+import { auditAs } from "@/lib/audit-server";
+import { readDial, readFixAuto, readLimits } from "@/lib/fix/auto";
+import { fixAvailable } from "@/lib/fix/run";
+import { readLane } from "@/lib/flow/decide";
+import { previewFlow, type Preview } from "@/lib/flow/run";
 
 export type Result = { ok: true } | { ok: false; error: string };
 
@@ -17,6 +22,57 @@ async function admin() {
   const { workspace, user } = await getActiveSession();
   if (user.role !== "admin" || isDemo(workspace)) throw new Error("forbidden");
   return workspace;
+}
+
+// Rules decide what starts a code change, so each change to them is on record.
+async function logRules(workspaceId: string, what: string, name?: string) {
+  const { user } = await getActiveSession();
+  await auditAs(workspaceId, user, { action: "routing.updated", meta: { what, ...(name ? { rule: name } : {}) } });
+}
+
+/**
+ * What the rules may start, and the team's limits on it, for the default
+ * repository. Admins set it. A PM may only turn it down: stopping must never
+ * wait for the right person.
+ */
+export async function saveFlow(input: { dial: string; lines: number; files: number; perDay: number; never: string[] }): Promise<Result> {
+  const { workspace: ws, user } = await getActiveSession();
+  if (isDemo(ws) || (user.role !== "admin" && user.role !== "pm")) return { ok: false, error: "Only admins can change this." };
+  const repo = ws.githubDefaultRepo;
+  if (!repo || !fixAvailable(ws)) return { ok: false, error: "Connect GitHub and pick a default repository first." };
+  const before = readFixAuto(ws.fix, repo);
+  const dial = readDial(input.dial);
+  const rank = { off: 0, watch: 1, draft: 2 };
+  if (user.role !== "admin") {
+    if (rank[dial] >= rank[before.dial]) return { ok: false, error: "Only admins can change this." };
+    await db.update(workspaces).set({ fix: { ...ws.fix, repo, dial } }).where(eq(workspaces.id, ws.id));
+  } else {
+    const kept = ws.fix?.repo?.toLowerCase() === repo.toLowerCase() ? ws.fix : {};
+    await db.update(workspaces).set({ fix: { ...kept, repo, dial, ...readLimits(input), by: user.id } }).where(eq(workspaces.id, ws.id));
+  }
+  const limits = user.role === "admin" ? readLimits(input) : before.limits;
+  await auditAs(ws.id, user, { action: "fix.updated", meta: { repo, from: before.dial, to: dial, ...limits } });
+  done();
+  return { ok: true };
+}
+
+/** After the brake (lib/flow/brake.ts): an admin looked, and counting starts again. */
+export async function resumeFlow(): Promise<Result> {
+  let ws; try { ws = await admin(); } catch { return { ok: false, error: "Only admins can change this." }; }
+  const { user } = await getActiveSession();
+  const fix = readFixAuto(ws.fix, ws.githubDefaultRepo);
+  if (!fix.paused) return { ok: true };
+  await db.update(workspaces).set({ fix: { ...ws.fix, paused: null, since: new Date().toISOString() } }).where(eq(workspaces.id, ws.id));
+  await auditAs(ws.id, user, { action: "fix.resumed", meta: { repo: ws.githubDefaultRepo, bad: fix.paused.bad, of: fix.paused.of } });
+  done();
+  return { ok: true };
+}
+
+/** Where past requests would go under the rules as saved. Changes nothing. */
+export async function tryRules(): Promise<{ ok: true; preview: Preview } | { ok: false; error: string }> {
+  const { workspace, user } = await getActiveSession();
+  if (user.role !== "admin" && user.role !== "pm" && !isDemo(workspace)) return { ok: false, error: "Only admins and PMs can try the rules." };
+  return { ok: true, preview: await previewFlow(workspace) };
 }
 
 const done = () => { revalidatePath("/settings/workflow"); revalidatePath("/inbox"); };
@@ -81,6 +137,7 @@ export type RuleInput = {
   queueId: string | null;
   assigneeId: string | null;
   setType: string | null;
+  outcome: string | null;
   enabled: boolean;
 };
 
@@ -106,8 +163,9 @@ export async function saveRule(input: RuleInput): Promise<Result> {
   }
   if (!(await memberOk(ws.id, input.assigneeId))) return { ok: false, error: "Pick a teammate to assign." };
   const setType = input.setType && (ITEM_TYPES as readonly string[]).includes(input.setType) ? input.setType : null;
-  if (!input.queueId && !input.assigneeId && !setType) return { ok: false, error: "Pick what the rule does: a queue, an assignee or a type." };
-  const values = { name, match, queueId: input.queueId, assigneeId: input.assigneeId, setType, enabled: !!input.enabled };
+  const outcome = readLane(input.outcome);
+  if (!input.queueId && !input.assigneeId && !setType && !outcome) return { ok: false, error: "Pick what the rule does." };
+  const values = { name, match, queueId: input.queueId, assigneeId: input.assigneeId, setType, outcome, enabled: !!input.enabled };
   if (input.id) {
     await db.update(routingRules).set(values).where(and(eq(routingRules.id, input.id), eq(routingRules.workspaceId, ws.id)));
   } else {
@@ -116,13 +174,15 @@ export async function saveRule(input: RuleInput): Promise<Result> {
     const position = existing.reduce((mx, r) => Math.max(mx, r.position), -1) + 1;
     await db.insert(routingRules).values({ workspaceId: ws.id, position, ...values });
   }
+  await logRules(ws.id, input.id ? "changed" : "added", name);
   done();
   return { ok: true };
 }
 
 export async function deleteRule(id: string): Promise<Result> {
   let ws; try { ws = await admin(); } catch { return { ok: false, error: "Only admins can change routing." }; }
-  await db.delete(routingRules).where(and(eq(routingRules.id, id), eq(routingRules.workspaceId, ws.id)));
+  const [gone] = await db.delete(routingRules).where(and(eq(routingRules.id, id), eq(routingRules.workspaceId, ws.id))).returning({ name: routingRules.name });
+  if (gone) await logRules(ws.id, "deleted", gone.name);
   done();
   return { ok: true };
 }
@@ -135,6 +195,7 @@ export async function reorderRules(ids: string[]): Promise<Result> {
       await tx.update(routingRules).set({ position: i }).where(and(eq(routingRules.id, id), eq(routingRules.workspaceId, ws.id)));
     }
   });
+  await logRules(ws.id, "reordered");
   done();
   return { ok: true };
 }

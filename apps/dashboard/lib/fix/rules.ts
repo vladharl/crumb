@@ -26,6 +26,8 @@ const CODE = /\.(ts|tsx|js|jsx|mjs|cjs|vue|svelte|css|scss|less|html|swift|kt|ja
 const NOT_SOURCE = /(^|\/)(tests?|__tests__|spec|e2e|fixtures?|__mocks__|dist|build|out|coverage)\/|\.(test|spec|min|d)\.[a-z]+$|Tests?\.swift$/i;
 
 export const blockedPath = (path: string) => path.startsWith("/") || path.split("/").includes("..") || BLOCKED.some((r) => r.test(path));
+// The team's own list: a folder or a file from the top of the repository.
+export const offLimits = (path: string, never: readonly string[]) => never.some((n) => path.toLowerCase() === n.toLowerCase() || path.toLowerCase().startsWith(`${n.toLowerCase()}/`));
 export const sensitivePath = (path: string) => SENSITIVE.test(path);
 export const sourcePath = (path: string) => CODE.test(path) && !NOT_SOURCE.test(path) && !blockedPath(path);
 

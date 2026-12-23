@@ -26,6 +26,7 @@ import type { CustomValues } from "@crumb/db";
 import { ThreadSuggestionCard, type ThreadSuggestion } from "./ThreadSuggestionCard";
 import { ExternalTicketTile, type TicketView } from "./ExternalTicketTile";
 import { FixPanel, type FixView } from "./FixPanel";
+import { RoutePanel, type RouteView } from "./RoutePanel";
 import { ReplaySessionCard, type ReplayCardData } from "./ReplaySessionCard";
 import { UsageBreadcrumbCard, type UsageBreadcrumbEntry } from "./UsageBreadcrumbCard";
 import { MergePanel, type ThreadMergeData } from "./MergePanel";
@@ -229,7 +230,9 @@ export type ThreadData = {
   fields: { defs: FieldDef[]; values: CustomValues };
   suggestion: ThreadSuggestion | null;
   // "Fix with AI": null where it isn't offered (plan, no GitHub, the demo).
-  fix: { latest: FixView | null; merged: boolean } | null;
+  fix: { latest: FixView | null; merged: boolean; turnedDown: boolean } | null;
+  // Where the team's rules sent it (lib/flow). Null when they don't say.
+  route?: RouteView | null;
   workspaceIntegrations: {
     linearInstalledAt: string | null;
     jiraInstalledAt: string | null;
@@ -987,7 +990,9 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
             <MergePanel itemShortId={item.shortId} canManage={canWrite} merge={merge} />
           )}
 
-          {fix && canManageInitiatives && !demo && <FixPanel itemShortId={item.shortId} fix={fix.latest} merged={fix.merged} />}
+          {data.route && <RoutePanel itemShortId={item.shortId} route={data.route} canMove={canManageInitiatives && !demo} canFix={!!fix} />}
+
+          {fix && canManageInitiatives && !demo && <FixPanel itemShortId={item.shortId} fix={fix.latest} merged={fix.merged} turnedDown={fix.turnedDown} />}
 
           {/* Keyed by whether a ticket is linked, so linking or unlinking
               starts the tile afresh: an unlink doesn't bring back the closed

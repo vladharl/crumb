@@ -12,6 +12,7 @@ import { isPhiReviewer } from "./privacy/phi-gate";
 import { loadProposals } from "./agent/proposals";
 import { isDemo } from "./demo";
 import { whyText } from "./fix/words";
+import { readFixAuto } from "./fix/auto";
 
 // "Needs you": the things that wait on this teammate to act, in place of the
 // old notification bell. Each one says what to do and links to where it's
@@ -222,6 +223,18 @@ export async function loadNeedsYou(ws: Workspace, user: WorkspaceUser): Promise<
         at: iso(n.at),
       });
     }
+    const { paused } = readFixAuto(ws.fix, ws.githubDefaultRepo);
+    if (paused) {
+      out.push({
+        key: `fix-paused:${paused.at}`,
+        kind: "fix", section: "settings",
+        title: "Auto-fix stopped itself",
+        sub: `${paused.bad} of the last ${paused.of} fixes failed or were turned down`,
+        href: "/settings/workflow#auto-fix",
+        action: "Look",
+        at: iso(paused.at),
+      });
+    }
     const n = unmatched[0]?.n ?? 0;
     if (n > 0) {
       out.push({
@@ -302,7 +315,7 @@ export async function loadNeedsYou(ws: Workspace, user: WorkspaceUser): Promise<
         eq(fixRuns.workspaceId, ws.id), notInArray(items.status, CLOSED), isNull(items.mergedIntoId),
         sql`${fixRuns.id} = (SELECT f.id FROM fix_runs f WHERE f.item_id = ${items.id} ORDER BY f.created_at DESC LIMIT 1)`,
         or(
-          and(eq(fixRuns.status, "ready"), sql`NOT EXISTS (SELECT 1 FROM item_tickets t WHERE t.item_id = ${items.id} AND t.ticket_key = ${fixRuns.issueKey} AND t.status LIKE 'closed%')`),
+          and(eq(fixRuns.status, "ready"), isNull(fixRuns.verdict), sql`NOT EXISTS (SELECT 1 FROM item_tickets t WHERE t.item_id = ${items.id} AND t.ticket_key = ${fixRuns.issueKey} AND t.status LIKE 'closed%')`),
           and(eq(fixRuns.status, "people"), isNull(items.assigneeId)),
         ),
       ))

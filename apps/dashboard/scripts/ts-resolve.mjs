@@ -15,6 +15,7 @@ export async function resolve(spec, ctx, next) {
   try { return await next(s, ctx); }
   catch (e) {
     if (e?.code === "ERR_MODULE_NOT_FOUND" && (s !== spec || /^\\.\\.?\\//.test(s)) && !/\\.[cm]?[jt]s$/.test(s)) return next(s + ".ts", ctx);
+    if (e?.code === "ERR_UNSUPPORTED_DIR_IMPORT") return next(s + ".ts", ctx).catch(() => next(s + "/index.ts", ctx));
     throw e;
   }
 }`));
