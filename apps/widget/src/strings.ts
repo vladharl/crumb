@@ -73,7 +73,7 @@ export const en = {
   sizeUnits: ["B", "KB", "MB"] as [string, string, string],
   recordConsent: "Record my session",
   recordWhat: "What’s recorded",
-  recordBodies: "Captures this page as you see it, your clicks and scrolling, and the page's network requests including their contents, with secret-looking values such as passwords and tokens removed.",
+  recordBodies: "Captures this page as you see it, your clicks and scrolling, and what the page sends and receives, including what you submit. Values that look secret, such as passwords and tokens, are removed.",
   recordNoBodies: "Captures this page as you see it, your clicks and scrolling, and the address, status and timing of the page's network requests, but not their contents.",
   recordWindow: "It includes a recording of the few minutes before you turn this on, which never leaves your device unless you do.",
   logsSent: "This page’s logs are sent with your feedback.",

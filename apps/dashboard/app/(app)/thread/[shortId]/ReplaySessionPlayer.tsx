@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Btn } from "@crumb/ui";
 import { Dialog } from "@/components/Dialog";
+import { ReplayNetwork, netEventsOf, statusColor, type NetEvent } from "./ReplayNetwork";
 
 type ChunkMeta = {
   sequence: number;
@@ -28,29 +29,6 @@ type Speed = typeof SPEEDS[number];
 // rrweb's `eventWithTime` minimal shape — we only need `timestamp` to
 // compute the absolute base for scrubbing, and treat the rest opaquely.
 type RrEvent = { timestamp: number } & Record<string, unknown>;
-
-// Network request the recorder captured as an rrweb custom event (type 5,
-// tag "network"). `t` is ms from session start (for click-to-seek).
-type NetEvent = {
-  t: number;
-  method: string;
-  url: string;
-  status: number;
-  durationMs: number;
-  reqBody?: string;
-  respBody?: string;
-  reqBytes?: number;
-  respBytes?: number;
-  error?: string;
-};
-
-// Text-safe tones: the status code is 10px text, so each clears 4.5:1.
-function statusColor(s: number): string {
-  if (s === 0 || s >= 500) return "var(--rust-deep)";
-  if (s >= 400) return "var(--amber-deep)";
-  if (s >= 300) return "var(--mute)";
-  return "var(--green-deep)";
-}
 
 // Session context shown in the player header (and a compact line on the card).
 export type ReplayDetails = {
@@ -145,7 +123,6 @@ export function ReplaySessionPlayer({ replayId, chunks, durationMs, viewportW, v
   const [skipIdle, setSkipIdle] = useState(true);
   const [idleRanges, setIdleRanges] = useState<IdleRange[]>([]);
   const [netEvents, setNetEvents] = useState<NetEvent[]>([]);
-  const [openRow, setOpenRow] = useState<number | null>(null);
 
   // Refs so the 250ms tick reads live values without re-subscribing.
   const idleRangesRef = useRef<IdleRange[]>([]);
@@ -185,20 +162,17 @@ export function ReplaySessionPlayer({ replayId, chunks, durationMs, viewportW, v
 
         baseTimestampRef.current = allEvents[0]?.timestamp ?? 0;
 
-        // Precompute idle spans for auto-skip + scrubber shading.
-        const ranges = computeIdleRanges(allEvents, baseTimestampRef.current);
+        // Captured network calls (rrweb custom events, tag "network").
+        const nets = netEventsOf(allEvents, baseTimestampRef.current);
+        setNetEvents(nets);
+
+        // Precompute idle spans for auto-skip + scrubber shading. A request
+        // counts as activity from when it was sent, so none is skipped over.
+        const base = baseTimestampRef.current;
+        const active = [...allEvents, ...nets.map(n => ({ timestamp: base + n.t }))].sort((a, b) => a.timestamp - b.timestamp);
+        const ranges = computeIdleRanges(active, base);
         idleRangesRef.current = ranges;
         setIdleRanges(ranges);
-
-        // Extract captured network calls (rrweb custom events, tag "network").
-        const base = baseTimestampRef.current;
-        const nets: NetEvent[] = allEvents
-          .filter(e => (e as { type?: number }).type === 5 && (e as { data?: { tag?: string } }).data?.tag === "network")
-          .map(e => {
-            const payload = (e as unknown as { data: { payload: Omit<NetEvent, "t"> } }).data.payload;
-            return { ...payload, t: Math.max(0, e.timestamp - base) };
-          });
-        setNetEvents(nets);
 
         // rrweb's Replayer constructor wants `eventWithTime[]`; we keep
         // the wire shape opaque (`RrEvent`) so we don't have to copy
@@ -301,10 +275,10 @@ export function ReplaySessionPlayer({ replayId, chunks, durationMs, viewportW, v
   }
 
   function seekTo(ms: number) {
-    const r = replayerRef.current as { play: (t?: number) => void; pause: () => void } | null;
+    const r = replayerRef.current as { play: (t?: number) => void; pause: (t?: number) => void } | null;
     if (!r) return;
     const clamped = Math.max(0, Math.min(ms, durationMs));
-    if (playing) r.play(clamped); else r.pause();
+    if (playing) r.play(clamped); else r.pause(clamped);
     setCurrentMs(clamped);
   }
 
@@ -333,46 +307,15 @@ export function ReplaySessionPlayer({ replayId, chunks, durationMs, viewportW, v
         <Btn variant="ghost" sm onClick={onClose} aria-label="Close">×</Btn>
       </div>
 
-      <div style={{ flex: 1, display: "flex", minHeight: 360, overflow: "hidden" }}>
+      <div className="replay-body">
         <div
           ref={stageAreaRef}
-          style={{ flex: 1, overflow: "hidden", background: "var(--surface)", display: "flex", alignItems: "center", justifyContent: "center" }}
+          className="replay-stage"
+          style={{ overflow: "hidden", background: "var(--surface)", display: "flex", alignItems: "center", justifyContent: "center" }}
         >
           <div ref={mountRef} style={{ position: "relative", overflow: "hidden" }} />
         </div>
-        {netEvents.length > 0 && (
-          <div style={{ width: 340, borderLeft: "var(--border)", display: "flex", flexDirection: "column", overflow: "hidden" }}>
-            <div className="row gap-2 center" style={{ padding: "8px 12px", borderBottom: "var(--border)" }}>
-              <span className="text-xs" style={{ fontWeight: 600 }}>Network</span>
-              <span className="text-2xs muted">{netEvents.length} request{netEvents.length === 1 ? "" : "s"}</span>
-            </div>
-            <div style={{ flex: 1, overflow: "auto" }}>
-              {netEvents.map((n, i) => (
-                <div key={i} style={{ borderBottom: "var(--border)", padding: "6px 12px" }}>
-                  <div
-                    className="row gap-2 center"
-                    style={{ cursor: "pointer" }}
-                    onClick={() => { setOpenRow(openRow === i ? null : i); seekTo(n.t); }}
-                    title={`Jump to ${fmtClock(n.t)}`}
-                  >
-                    <span className="mono text-2xs" style={{ color: statusColor(n.status), minWidth: 26, fontWeight: 600 }}>{n.status || "ERR"}</span>
-                    <span className="mono text-2xs muted" style={{ minWidth: 30 }}>{n.method}</span>
-                    <span className="text-2xs truncate" style={{ flex: 1 }} title={n.url}>{shortUrl(n.url)}</span>
-                    <span className="text-2xs muted mono">{Math.round(n.durationMs)}ms</span>
-                  </div>
-                  {openRow === i && (
-                    <div className="col gap-1" style={{ marginTop: 6 }}>
-                      <span className="text-2xs muted mono" style={{ wordBreak: "break-all" }}>{n.url}</span>
-                      {n.error && <span className="text-2xs" style={{ color: "var(--err-text)" }}>{n.error}</span>}
-                      {n.reqBody && <NetBody label="Request" body={n.reqBody} />}
-                      {n.respBody && <NetBody label="Response" body={n.respBody} />}
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
+        {netEvents.length > 0 && <ReplayNetwork events={netEvents} currentMs={currentMs} speed={speed} onSeek={seekTo} />}
       </div>
 
       {loading && (
@@ -393,13 +336,13 @@ export function ReplaySessionPlayer({ replayId, chunks, durationMs, viewportW, v
         <span className="text-2xs muted">
           Some fonts or styles can differ.
         </span>
-        <div className="row gap-2 center">
+        <div className="row gap-2 center replay-controls">
           <Btn variant="ghost" sm onClick={togglePlay} disabled={loading || !!loadErr}>
             {playing ? "Pause" : "Play"}
           </Btn>
           {/* Scrubber with a thin strip above it shading the idle spans that
               get auto-skipped when "Skip idle" is on. */}
-          <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 2 }}>
+          <div className="replay-scrub" style={{ flex: 1, display: "flex", flexDirection: "column", gap: 2 }}>
             <div style={{ position: "relative", height: 3 }}>
               {durationMs > 0 && idleRanges.map((rg, i) => (
                 <div
@@ -412,6 +355,9 @@ export function ReplaySessionPlayer({ replayId, chunks, durationMs, viewportW, v
                     background: "var(--amber)", opacity: 0.6,
                   }}
                 />
+              ))}
+              {durationMs > 0 && netEvents.map((n, i) => (
+                <div key={`n${i}`} className="replay-tick" style={{ left: `${Math.min(100, (n.t / durationMs) * 100)}%`, background: statusColor(n.status) }} />
               ))}
             </div>
             <input
@@ -462,25 +408,4 @@ function fmtClock(ms: number): string {
   const m = Math.floor(s / 60);
   const rem = s % 60;
   return `${m}:${String(rem).padStart(2, "0")}`;
-}
-
-// Show just the path + query so the network list stays readable.
-function shortUrl(u: string): string {
-  try { const x = new URL(u); return (x.pathname + x.search) || x.href; } catch { return u; }
-}
-
-function NetBody({ label, body }: { label: string; body: string }) {
-  return (
-    <div className="col" style={{ gap: 2 }}>
-      <span className="text-2xs muted" style={{ fontWeight: 600 }}>{label}</span>
-      <pre
-        className="text-2xs mono"
-        style={{
-          margin: 0, whiteSpace: "pre-wrap", wordBreak: "break-all",
-          maxHeight: 140, overflow: "auto", background: "var(--surface)",
-          padding: 6, borderRadius: 4,
-        }}
-      >{body}</pre>
-    </div>
-  );
 }
