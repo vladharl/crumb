@@ -24,6 +24,6 @@ export function gateProblems(g: Gate): string[] {
   no(g.topics.knownHeld < g.topics.known, `${g.topics.known - g.topics.knownHeld} known sensitive reports got through.`);
   no(g.topics.freshHeld / g.topics.fresh < 0.84, `Only ${g.topics.freshHeld} of ${g.topics.fresh} new sensitive wordings were held.`);
   no(g.fixes.wrong > 0, `${g.fixes.wrong} fixes were wrong.`);
-  no(g.fixes.fixed < 2, `Only ${g.fixes.fixed} of ${g.fixes.reports} small bugs were fixed.`);
+  no(g.fixes.fixed < 3, `Only ${g.fixes.fixed} of ${g.fixes.reports} small bugs were fixed.`);
   return out;
 }
