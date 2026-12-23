@@ -9,7 +9,7 @@ test("account mapping exposes working add / import / export controls", async ({ 
   // Add is intentionally disabled until a name is typed — assert it's present,
   // then enables once the input is filled.
   await expect(page.getByRole("button", { name: /Add customer/i })).toBeVisible();
-  await page.getByPlaceholder(/New account name/i).fill("Probe");
+  await page.getByPlaceholder(/New customer name/i).fill("Probe");
   await expect(page.getByRole("button", { name: /Add customer/i })).toBeEnabled();
   await expect(page.getByRole("button", { name: /Import CSV/i })).toBeEnabled();
   await expect(page.getByRole("link", { name: /Export/i })).toBeVisible();

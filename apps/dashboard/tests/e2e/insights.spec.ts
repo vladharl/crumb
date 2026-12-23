@@ -25,7 +25,7 @@ test("the loop section shows the status breakdown", async ({ page }) => {
 
 test("a KPI drills down to the requests behind it", async ({ page }) => {
   await page.goto("/insights/requests?m=open");
-  await expect(page.getByRole("link", { name: /Insights/ }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: /Back to Reports/ }).first()).toBeVisible();
 });
 
 test("the Reports link on Why we said no opens the loop report", async ({ page }) => {
