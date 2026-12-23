@@ -37,7 +37,7 @@ export default async function AccountMappingPage() {
     <Card>
       <CardHead
         title="Customer matching"
-        after={<Pill>{initial.length} {initial.length === 1 ? "account" : "accounts"}</Pill>}
+        after={<Pill>{initial.length} {initial.length === 1 ? "customer" : "customers"}</Pill>}
       />
       <div className="card-body col gap-4">
         <p className="text-sm muted" style={{ margin: 0 }}>

@@ -55,7 +55,7 @@ export default async function InsightsPage({ searchParams }: { searchParams?: Re
 
   // The Reports picker above the page names each section as a question.
   const REPORT_TITLE: Record<string, string> = { overview: "Overview", revenue: "What customers want", loop: "How fast we answer", themes: "Areas over time" };
-  const head = <PageHead crumb="Reports" title={REPORT_TITLE[scope.section] ?? "Overview"} />;
+  const head = <PageHead crumb="Reports" title={scope.account && scope.section === "revenue" ? "What this customer wants" : REPORT_TITLE[scope.section] ?? "Overview"} />;
 
   // Nothing has ever come in: name the next step instead of a page of zeros.
   if (!any) {
@@ -135,15 +135,16 @@ export default async function InsightsPage({ searchParams }: { searchParams?: Re
         {scope.section === "revenue" && (
           <>
             {scope.account && <Slot lines={2}><C.AccountHeadCard {...p} /></Slot>}
-            <div className={s.grid2}>
+            {/* One customer has one ARR, so splitting it by status, month or size says nothing. */}
+            {!scope.account && <div className={s.grid2}>
               <Slot title="ARR by status"><C.StatusArrCard {...p} /></Slot>
-              {!hideArr && !scope.account && <Slot title="Requests by customer size"><C.TierCard {...p} /></Slot>}
-            </div>
+              {!hideArr && <Slot title="Requests by customer size"><C.TierCard {...p} /></Slot>}
+            </div>}
             <Slot title="What should we build?"><C.BuildCard {...p} /></Slot>
             {scope.account && <Slot title="Timeline" lines={6}><C.TimelineCard {...p} /></Slot>}
             {!scope.account && <Slot title="Top customers" lines={6}><C.TopAccountsCard {...p} /></Slot>}
-            <div className={s.grid2}>
-              <Slot title="Shipped ARR by month"><C.ShippedMonthCard {...p} /></Slot>
+            <div className={scope.account ? undefined : s.grid2}>
+              {!scope.account && <Slot title="Shipped ARR by month"><C.ShippedMonthCard {...p} /></Slot>}
               <Slot title={scope.account ? "Shipped for this customer" : "Shipped for customers"}><C.ShippedListCard {...p} /></Slot>
             </div>
             {!scope.account && (

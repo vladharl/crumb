@@ -311,10 +311,10 @@ export async function BuildCard({ ctx, q }: CardProps) {
             <span className={s.needTitle}>{r.title}</span>
             <span className={s.needSub}>{r.n > 1 ? `${r.n} ideas: ${r.asks.join(", ")}${r.n > r.asks.length ? "…" : ""}` : r.area?.name ?? r.shortId}</span>
           </span>
-          <span className={s.needNum}>
+          {(!ctx.s.account || by === "locations") && <span className={s.needNum}>
             <span className="fw-med">{by === "locations" ? `${r.locations} ${r.locations === 1 ? "location" : "locations"}` : customers(r.reach)}</span>
             <span className={s.needSub}>{formatArr(r.arr, " ARR", "ARR not set")}</span>
-          </span>
+          </span>}
         </Link>
       ))}
       {rows.length > limit && <Link href={requestsHref(ctx.s, m)} className={s.linkBtn}>See all</Link>}
@@ -562,14 +562,14 @@ export async function StatusCard({ ctx }: CardProps) {
 // ─── Revenue ─────────────────────────────────────────────────
 
 export async function StatusArrCard({ ctx }: CardProps) {
-  const rows = await D.loadStatusArr(ctx);
+  const rows = await D.loadStatusArr(ctx, true);
   const groups = [
     { key: "open", label: "Open", st: ["open", "review", "deferred"], color: "color-mix(in oklab, var(--text) 42%, transparent)" },
     { key: "planned", label: "Planned", st: ["planned"], color: "var(--accent)" },
     { key: "progress", label: "In progress", st: ["progress"], color: "#7C98FF" },
     { key: "shipped", label: "Shipped", st: ["shipped"], color: "var(--green)" },
     { key: "declined", label: STATUS_LABELS.declined, st: ["declined"], color: "var(--rust)" },
-  ].map(g => ({ ...g, arr: rows.filter(r => g.st.includes(r.status)).reduce((n, r) => n + r.arr, 0), n: rows.filter(r => g.st.includes(r.status)).reduce((n, r) => n + r.n, 0) }));
+  ].map(g => { const r = rows.find(x => x.status === g.key); return { ...g, arr: r?.arr ?? 0, n: r?.n ?? 0 }; });
   const total = groups.reduce((n, g) => n + g.arr, 0);
   return (
     <Card>

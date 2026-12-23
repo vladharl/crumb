@@ -133,7 +133,7 @@ export function AccountMappingPanel({ initial, isManager, canImport = true, canE
                     >
                       <Ic.chevR style={{ width: 12, height: 12, transform: expanded[acc.id] ? "rotate(90deg)" : "none", transition: "transform 120ms ease", color: "var(--mute)" }} />
                       <span className="fw-med text-md">{acc.name}</span>
-                      <span className="text-xs muted">{acc.users.length} {acc.users.length === 1 ? "user" : "users"}</span>
+                      <span className="text-xs muted">{acc.users.length} {acc.users.length === 1 ? "person" : "people"}</span>
                     </button>
                     {isManager && (
                       <div className="row gap-2 center">

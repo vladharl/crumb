@@ -264,12 +264,14 @@ export async function loadSpread(ctx: Ctx): Promise<number[]> {
 }
 
 /** Requests from the range by their current status, with the ARR behind each (each account once per status). */
-export async function loadStatusArr(ctx: Ctx): Promise<Array<{ status: string; n: number; arr: number }>> {
+/** `joinOpen`: open, in review and set aside as one "open" row, so a customer with requests in two of them counts once. */
+export async function loadStatusArr(ctx: Ctx, joinOpen = false): Promise<Array<{ status: string; n: number; arr: number }>> {
+  const status = joinOpen ? sql`case when i.status in ('open', 'review', 'deferred') then 'open' else i.status::text end` : sql`i.status::text`;
   const data = await rows<Record<string, unknown>>(sql`
-    with x as (select i.status, g.account_id from items i
+    with x as (select ${status} as status, g.account_id from items i
       join items g on (g.id = i.id or g.merged_into_id = i.id)
       where ${F(ctx)} and ${windows(ctx).cur})
-    select s.status, (select count(*)::int from items i where ${F(ctx)} and ${windows(ctx).cur} and i.status = s.status) as n,
+    select s.status, (select count(*)::int from items i where ${F(ctx)} and ${windows(ctx).cur} and ${status} = s.status) as n,
       (select coalesce(sum(a.arr_cents), 0)::bigint from accounts a where a.id in (select account_id from x where x.status = s.status)) as arr
     from (select distinct status from x) s`);
   return data.map(r => ({ status: String(r.status), n: num(r.n), arr: num(r.arr) }));
