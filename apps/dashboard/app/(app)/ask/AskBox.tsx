@@ -3,21 +3,14 @@
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import { Btn, Card, Ic, Pill } from "@crumb/ui";
-
-// One mixed list — the server auto-routes feedback vs usage questions.
-const EXAMPLES: string[] = [
-  "What do enterprise accounts want before renewal?",
-  "Which bugs are blocking the most customers?",
-  "How many accounts were active in the last 30 days?",
-  "What integrations are people asking for?",
-  "Is adoption of the new dashboard trending up?",
-];
+import { ASK_EXAMPLES, DEMO_EXAMPLES } from "@/lib/ask-questions";
 
 function errText(code: string | undefined, status: number): string {
   switch (code) {
     case "no_data":        return "There's no feedback to search yet.";
     case "not_entitled":   return "AI features aren't enabled on this workspace.";
     case "unclear":        return "Couldn't map that to a usage metric. Try naming a tracked event, e.g. \"how many accounts used export last week?\"";
+    case "demo_question":  return "The demo only answers the suggested questions above. In your own workspace you can ask anything about your feedback.";
     case "embed_failed":
     case "answer_failed":  return "Couldn't generate an answer. Try rephrasing.";
     default:               return status === 404 ? "Ask isn't available on this deployment." : "Something went wrong. Try again.";
@@ -27,10 +20,12 @@ function errText(code: string | undefined, status: number): string {
 // notice: this month's AI-budget banner (null under 80%). capNotice: the
 // "paused until" notice, swapped in when a question hits the cap. Both are
 // rendered by the page (they read the plan + role on the server).
-export function AskBox({ usageEnabled = false, notice, capNotice, initialQuestion }: {
+export function AskBox({ usageEnabled = false, notice, capNotice, initialQuestion, demo = false }: {
   usageEnabled?: boolean;
   /** Asked once on arrival: Insights' "Ask about this view" links here with ?q=. */
   initialQuestion?: string;
+  /** The public demo: only the questions it can answer are offered. */
+  demo?: boolean;
   notice?: ReactNode;
   capNotice?: ReactNode;
 }) {
@@ -104,7 +99,7 @@ export function AskBox({ usageEnabled = false, notice, capNotice, initialQuestio
             </Btn>
           </div>
           <div className="row gap-2" style={{ flexWrap: "wrap" }}>
-            {EXAMPLES.map(ex => (
+            {(demo ? DEMO_EXAMPLES : ASK_EXAMPLES).map(ex => (
               <button
                 key={ex}
                 type="button"
