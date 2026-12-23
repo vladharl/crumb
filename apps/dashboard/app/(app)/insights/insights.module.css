@@ -31,19 +31,6 @@
 .saveCheck { display: flex; align-items: center; gap: 6px; font-size: var(--fs-sm); }
 
 /* Small dropdown of links (split by) that works without script. */
-.mini { position: relative; }
-.mini > summary { list-style: none; width: auto; cursor: pointer; }
-.mini > summary::-webkit-details-marker { display: none; }
-.chev { font-size: 10px; opacity: .55; }
-.miniMenu {
-  position: absolute; right: 0; top: calc(100% + 4px); z-index: 40; min-width: 140px; padding: 4px;
-  display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--hair);
-  border-radius: 10px; box-shadow: var(--sh-soft);
-}
-.miniMenu a { padding: 7px 10px; border-radius: 6px; color: var(--text); text-decoration: none; font-size: var(--fs-body); }
-.miniMenu a:hover { background: var(--hover); }
-.miniMenu a[aria-current] { font-weight: 600; color: var(--accent-deep); }
-.splitLinks { display: inline-flex; }
 
 /* ── KPI tiles ───────────────────────────────────────────── */
 .kpiWrap { display: flex; flex-direction: column; gap: 8px; }
@@ -192,7 +179,11 @@ a.column:hover .columnBar > span { filter: brightness(0.92); }
 .colPeak { position: absolute; top: -16px; font-size: var(--fs-xs); font-weight: 600; }
 .trendAxis { display: flex; gap: 3px; font-size: var(--fs-2xs); color: var(--mute); }
 .trendAxis > span { flex: 1 1 0; min-width: 0; text-align: center; white-space: nowrap; overflow: visible; }
-.trendTip { min-height: 40px; font-size: var(--fs-sm); display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; }
+.trendTip { min-height: 62px; font-size: var(--fs-sm); display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; }
+@media (min-width: 721px) {
+  .trendTip { padding-left: var(--tip-inset); }
+  .tipRight { padding-left: 0; padding-right: var(--tip-inset); justify-content: flex-end; text-align: right; }
+}
 .tipTop { flex-basis: 100%; color: var(--mute); font-size: var(--fs-xs); }
 .tipLink { color: var(--accent-deep); font-size: var(--fs-xs); }
 .line { width: 100%; overflow: hidden; }

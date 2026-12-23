@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import s from "./insights.module.css";
 
 // The page's charts. Each draws in HTML or a small SVG, works by touch
@@ -79,7 +79,9 @@ export type TrendPoint = {
 
 /**
  * Requests over time as columns, stacked when split. Hover or tap a column
- * to see its count and top requests, with a link to all of them.
+ * to see its count and top requests, with a link to all of them. The details
+ * stay when the pointer leaves, and sit under their column, so the way down to
+ * the link crosses no other column.
  */
 export function TrendBars({ points, legend }: { points: TrendPoint[]; legend: Array<{ label: string; color: string }> }) {
   const [at, setAt] = useState<number | null>(null);
@@ -87,17 +89,20 @@ export function TrendBars({ points, legend }: { points: TrendPoint[]; legend: Ar
   const peak = points.reduce((m, p, i) => (p.total > points[m].total ? i : m), 0);
   const labelEvery = Math.max(1, Math.ceil(points.length / 6));
   const p = at != null ? points[at] : null;
+  // Which edge of the chart the details hang from, and how far in.
+  const side = at != null && at >= points.length / 2 ? "right" : "left";
+  const inset = at == null ? 0 : (side === "right" ? points.length - 1 - at : at) / points.length;
   return (
     <div className={s.trend}>
       {legend.length > 1 && (
         <div className={s.legend}>{legend.map(l => <span key={l.label}><i style={{ background: l.color }} />{l.label}</span>)}</div>
       )}
-      <div className={s.trendPlot} onMouseLeave={() => setAt(null)}>
+      <div className={s.trendPlot}>
         <span className={s.trendMax}>{max}</span>
         {points.map((pt, i) => (
           <button key={i} type="button" className={`${s.col} ${at === i ? s.colOn : ""}`}
             aria-label={`${pt.label}: ${pt.total} requests`}
-            onMouseEnter={() => setAt(i)} onFocus={() => setAt(i)} onClick={() => setAt(at === i ? null : i)}>
+            onMouseEnter={() => setAt(i)} onFocus={() => setAt(i)} onClick={() => setAt(i)}>
             <span className={s.colStack} style={{ height: `${(pt.total / max) * 100}%` }}>
               {pt.parts.filter(x => x.n > 0).map(x => <span key={x.key} style={{ flexGrow: x.n, background: x.color }} />)}
             </span>
@@ -108,7 +113,7 @@ export function TrendBars({ points, legend }: { points: TrendPoint[]; legend: Ar
       <div className={s.trendAxis}>
         {points.map((pt, i) => <span key={i}>{(points.length - 1 - i) % labelEvery === 0 ? pt.label : ""}</span>)}
       </div>
-      <div className={s.trendTip} aria-live="polite">
+      <div className={`${s.trendTip} ${side === "right" ? s.tipRight : ""}`} style={{ "--tip-inset": `${inset * 100}%` } as CSSProperties} aria-live="polite">
         {p ? (
           <>
             <span className="fw-med">{p.label} · {p.total} {p.total === 1 ? "request" : "requests"}</span>

@@ -57,7 +57,6 @@ export function SortFilter({ sort, groups, toggles = [], resultCount, onReset }:
   const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [query, setQuery] = useState("");
-  const rootRef = useRef<HTMLDivElement>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const id = useId();
@@ -91,12 +90,13 @@ export function SortFilter({ sort, groups, toggles = [], resultCount, onReset }:
     if (focusButton) btnRef.current?.focus();
   }
 
-  // A click outside closes it (the phone sheet's scrim is outside too).
+  // A click outside closes it (the phone sheet's scrim is outside too, and so is
+  // the empty part of the filter's own row).
   useEffect(() => {
     if (!open) return;
     const onDown = (e: PointerEvent) => {
       const t = e.target as Node;
-      if (rootRef.current?.contains(t) || panelRef.current?.contains(t)) return;
+      if (btnRef.current?.contains(t) || panelRef.current?.contains(t)) return;
       close(false);
     };
     document.addEventListener("pointerdown", onDown);
@@ -289,7 +289,7 @@ export function SortFilter({ sort, groups, toggles = [], resultCount, onReset }:
   );
 
   return (
-    <div ref={rootRef} className={css.root} onKeyDown={onKey}>
+    <div className={css.root} onKeyDown={onKey}>
       <button
         ref={btnRef}
         type="button"
