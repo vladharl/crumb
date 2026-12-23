@@ -3,7 +3,7 @@ import { tellList } from "@/lib/items/mutations";
 import { loadEvidence } from "@/lib/signals/evidence";
 import { notFound } from "next/navigation";
 import { sentLater } from "@/lib/sent-later";
-import { db, conversations, conversationMessages, items, itemRecords, accounts, accountUsers, workspaceUsers, replies, statusEvents, attachments, initiatives, initiativeSuggestions, dedupeSuggestions, replaySummaries, customerNotifications, productAreas, queues, type ItemContext, type TrackerConfig, type FixConfig } from "@crumb/db";
+import { db, conversations, conversationMessages, items, itemLogs, itemRecords, accounts, accountUsers, workspaceUsers, replies, statusEvents, attachments, initiatives, initiativeSuggestions, dedupeSuggestions, replaySummaries, customerNotifications, productAreas, queues, type ItemContext, type TrackerConfig, type FixConfig } from "@crumb/db";
 import { and, asc, desc, eq, inArray, isNotNull, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { getActiveSession } from "@/lib/server";
@@ -258,6 +258,7 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
     evidence,
     tellData,
     accountRisk,
+    pageLogs,
   ] = await Promise.all([
     listTickets(head.id),
     head.mergedIntoId
@@ -358,6 +359,7 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
     loadEvidence(workspaceId, head.id),
     head.status === "shipped" || head.status === "declined" ? tellList(workspaceId, head.shortId) : Promise.resolve(null),
     hasFeature(workspace, "ai") ? accountRiskSignals(workspaceId, head.accountId).then(r => r[0] ?? null) : Promise.resolve(null),
+    db.select({ lines: itemLogs.lines }).from(itemLogs).where(eq(itemLogs.itemId, head.id)).then(r => r[0]?.lines ?? null),
   ]);
 
   const { combinedArrCents, accountCount, followerCount } = mergeGroup;
@@ -667,6 +669,7 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
     aiReplyAvailable: replyConfigured() && hasFeature(workspace, "ai"),
     replay,
     usageBreadcrumb,
+    pageLogs,
     merge: {
       mergedInto: head.mergedIntoId && mergedIntoRow ? { shortId: mergedIntoRow.shortId, title: mergedIntoRow.title } : null,
       mergedCount,

@@ -2,7 +2,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import {
-  db, accountUsers, accounts, items, replies, attachments, inboundCaptures, replaySessions,
+  db, accountUsers, accounts, items, itemLogs, replies, attachments, inboundCaptures, replaySessions,
   usageEvents, publicFollows, replayChunks, roadmapFollows, customerNotifications, deletionLog,
   signals, signalOutcomes,
 } from "@crumb/db";
@@ -113,8 +113,8 @@ export async function exportSubject(workspaceId: string, email: string) {
   const ids = who.map(p => p.id);
   const none = ids.length === 0;
   const [reqs, msgs, files, replays, events, roadmap, captures, publicF, sigs, outs] = await Promise.all([
-    none ? [] : db.select({ id: items.shortId, title: items.title, body: items.body, type: items.type, status: items.status, source: items.source, context: items.context, createdAt: items.createdAt, updatedAt: items.updatedAt })
-      .from(items).where(and(eq(items.workspaceId, workspaceId), inArray(items.submitterId, ids))),
+    none ? [] : db.select({ id: items.shortId, title: items.title, body: items.body, type: items.type, status: items.status, source: items.source, context: items.context, pageLogs: itemLogs.lines, createdAt: items.createdAt, updatedAt: items.updatedAt })
+      .from(items).leftJoin(itemLogs, eq(itemLogs.itemId, items.id)).where(and(eq(items.workspaceId, workspaceId), inArray(items.submitterId, ids))),
     none ? [] : db.select({ request: items.shortId, body: replies.body, createdAt: replies.createdAt })
       .from(replies).innerJoin(items, eq(items.id, replies.itemId)).where(and(inArray(replies.accountUserId, ids), eq(replies.internal, false))),
     none ? [] : db.select({ name: attachments.filename, bytes: attachments.sizeBytes, createdAt: attachments.createdAt })

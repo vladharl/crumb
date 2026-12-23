@@ -151,7 +151,7 @@ export async function POST(req: Request) {
 
   const parsed = await parseJsonBody(req, createItemSchema);
   if (!parsed.ok) return fail(parsed.status, parsed.error);
-  const { workspace_slug, account_user_email, account_user_name, account_name, type, title, body, session_token, context, attachment_ids, client_ref, voice } = parsed.data;
+  const { workspace_slug, account_user_email, account_user_name, account_name, type, title, body, session_token, context, logs, attachment_ids, client_ref, voice } = parsed.data;
 
   const r = await resolveCustomer(req, {
     workspaceSlug: workspace_slug ?? null,
@@ -209,6 +209,7 @@ export async function POST(req: Request) {
     context: client_ref || voice
       ? { ...(context ?? {}), ...(client_ref ? { client_ref } : {}), ...(voice ? { voice: "recorded" as const } : {}) }
       : context ?? null,
+    logs,
     attachmentIds: attachment_ids,
     fixPass: r.ctx.fixPass,
   }).catch((err: unknown) => {
