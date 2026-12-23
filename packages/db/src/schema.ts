@@ -2794,16 +2794,20 @@ export const fixRuns = pgTable("fix_runs", {
   workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
   itemId: uuid("item_id").notNull().references(() => items.id, { onDelete: "cascade" }),
   repo: text("repo").notNull(),
-  // writing | testing | ready | shipping | shipped | people
+  // writing | held | testing | ready | shipping | shipped | people
+  // held: written, not on GitHub yet. In a public repository a teammate reads
+  // it before the world does.
   status: varchar("status", { length: 10 }).notNull().default("writing"),
   // Started by a customer's report, not a click; asked to ship without review.
   auto: boolean("auto").notNull().default(false),
   ship: boolean("ship").notNull().default(false),
-  // too_big | sensitive | unsure | no_code | failed | tests | ship
+  // too_big | sensitive | unsure | no_code | no_test | failed | tests | ship | undone | stuck | turned_down
   why: varchar("why", { length: 12 }),
   detail: text("detail"),
   summary: text("summary"),
   diff: text("diff"),
+  // The new test that comes with it: fails without the fix, passes with it.
+  testDiff: text("test_diff"),
   changedLines: integer("changed_lines"),
   issueKey: text("issue_key"), // owner/repo#N
   issueUrl: text("issue_url"),
@@ -2820,7 +2824,24 @@ export const fixRuns = pgTable("fix_runs", {
   byItem: index("fix_runs_item_idx").on(t.itemId, t.createdAt),
   byWsStatus: index("fix_runs_ws_status_idx").on(t.workspaceId, t.status),
   // One at a time per request, also when two people click at once.
-  oneActive: uniqueIndex("fix_runs_active_uniq").on(t.itemId).where(sql`status in ('writing', 'testing', 'shipping')`),
+  oneActive: uniqueIndex("fix_runs_active_uniq").on(t.itemId).where(sql`status in ('writing', 'held', 'testing', 'shipping')`),
 }));
 
 export type FixRun = typeof fixRuns.$inferSelect;
+
+// "This one report may ship without review": made when an admin clicks "Play
+// the customer", good for one request and one run, for a few minutes. The test
+// customer's address alone proves nothing: anyone who holds the widget's
+// signing secret can write it. Only the hash of the pass is kept.
+export const fixPasses = pgTable("fix_passes", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  repo: text("repo").notNull(),
+  hash: varchar("hash", { length: 64 }).notNull().unique(),
+  createdById: uuid("created_by_id").notNull().references(() => workspaceUsers.id, { onDelete: "cascade" }),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  // The request that took it, then the run that used it up.
+  itemId: uuid("item_id").references(() => items.id, { onDelete: "cascade" }),
+  usedAt: timestamp("used_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({ byItem: index("fix_passes_item_idx").on(t.itemId) }));

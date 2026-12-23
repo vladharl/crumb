@@ -8,6 +8,8 @@ export const PERSON_LABEL = "crumb-needs-person";
 export const SHIP_LABEL = "crumb-ship";
 export const SHIPPING_LABEL = "crumb-fix-shipping";
 export const SHIPPED_LABEL = "crumb-fix-shipped";
+// The app had errors after the deploy: the change is out of the code again.
+export const UNDONE_LABEL = "crumb-fix-undone";
 
 const FENCE = "~~~~~~~";
 
@@ -20,10 +22,11 @@ export function issueTitle(summary: string): string {
   return `Fix: ${s.length > 90 ? `${s.slice(0, 89).replace(/\s+\S*$/, "")}…` : s}`;
 }
 
-export function issueBody(f: { diff: string; files: string[]; changed: number; threadUrl: string | null }): string {
+export function issueBody(f: { diff: string; test: string; files: string[]; changed: number; threadUrl: string | null }): string {
   return [
     `Crumb wrote this change from customer feedback: ${f.changed} changed lines in ${f.files.length === 1 ? "1 file" : `${f.files.length} files`}. The Crumb fix workflow tests it and opens a pull request.`,
     `${FENCE}diff\n${f.diff.replace(/\n$/, "")}\n${FENCE}`,
+    `Its test:\n\n${FENCE}test\n${f.test.replace(/\n$/, "")}\n${FENCE}`,
     ...(f.threadUrl ? [`Request in Crumb: ${f.threadUrl}`] : []),
   ].join("\n\n");
 }

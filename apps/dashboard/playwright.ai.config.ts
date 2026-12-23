@@ -46,6 +46,8 @@ export default defineConfig({
         CRUMB_EDITION: "cloud",
         AISTACK_API_KEY: "e2e",
         AISTACK_BASE_URL: `${AI_STUB}/v1`,
+        // Auto-fix starts only on the model that passed the AI tests (ai-gate.json).
+        AISTACK_MODEL: "qwen3.5:9b",
         EMBEDDINGS_BASE_URL: `${AI_STUB}/v1`,
         AISTACK_EMBEDDINGS_MODEL: "stub-embed",
         CRUMB_APP_URL: baseURL,

@@ -8,13 +8,14 @@ import { firstMatch, ITEM_TYPES } from "@/lib/routing";
 import { applyRule, areaPath } from "@/lib/routing-db";
 import { githubApi } from "@/lib/integrations/github";
 import { isTestCustomer, MAX_PER_CUSTOMER, readFixAuto } from "@/lib/fix/auto";
-import { fixChat } from "@/lib/ai/fix";
+import { fixChat, FIX_MODEL } from "@/lib/ai/fix";
 import { newGuard } from "@/lib/ai/guard";
 import { withAiBudget } from "@/lib/ai/run";
 import { fixAvailable, startFix } from "@/lib/fix/run";
 import { recordAudit } from "@/lib/audit";
 import { log } from "@/lib/log";
 import { brake } from "./brake";
+import { modelTested } from "./gate";
 import { needsPersonByModel } from "./topic";
 import { decide, type Decision, type Facts, type Lane } from "./decide";
 
@@ -24,7 +25,7 @@ import { decide, type Decision, type Facts, type Lane } from "./decide";
 
 const DAY = 24 * 60 * 60_000;
 // A fix on its way, or merged and maybe not live yet.
-const LIVE_RUN = sql`(${fixRuns.status} IN ('writing', 'testing', 'ready', 'shipping', 'shipped') AND ${fixRuns.verdict} IS DISTINCT FROM 'rejected')`;
+const LIVE_RUN = sql`(${fixRuns.status} IN ('writing', 'held', 'testing', 'ready', 'shipping', 'shipped') AND ${fixRuns.verdict} IS DISTINCT FROM 'rejected')`;
 
 // One decision at a time per workspace, so a burst of reports can't all see
 // "nothing started yet today". The app is one process.
@@ -124,7 +125,8 @@ async function facts(ws: Workspace, item: typeof items.$inferSelect, test: boole
   return {
     dial: auto.dial, paused: !!auto.paused, test,
     repo: !!ws.githubDefaultRepo && !!ws.githubAppInstallId,
-    ai: fixAvailable(ws) && aiAllowedFor(ws, item.source),
+    // Nothing starts by itself on a model that didn't pass the AI tests.
+    ai: fixAvailable(ws) && modelTested(FIX_MODEL) && aiAllowedFor(ws, item.source),
     sensitive: false, // asked last, in settle()
     spoken: (item.context as { voice?: string } | null)?.voice === "recorded",
     same: twins.length > 0,
@@ -164,6 +166,17 @@ async function setVerdict(run: { id: string; workspaceId: string; itemId: string
   // Turned down: a person has it now.
   if (verdict === "rejected") await db.update(items).set({ lane: "person" }).where(and(eq(items.id, run.itemId), eq(items.lane, "fix")));
   await checkBrake(run.workspaceId);
+}
+
+/** A teammate read a fix that waits here (lib/fix/run.ts) and doesn't want it. */
+export async function turnDownFix(ws: Workspace, user: WorkspaceUser, itemShortId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (user.role !== "admin" && user.role !== "pm") return { ok: false, error: "forbidden" };
+  const [run] = await db.update(fixRuns).set({ status: "people", why: "turned_down", detail: null, updatedAt: new Date() })
+    .where(and(eq(fixRuns.workspaceId, ws.id), eq(fixRuns.status, "held"), inArray(fixRuns.itemId, db.select({ id: items.id }).from(items).where(and(eq(items.workspaceId, ws.id), eq(items.shortId, itemShortId))))))
+    .returning({ id: fixRuns.id, workspaceId: fixRuns.workspaceId, itemId: fixRuns.itemId });
+  if (!run) return { ok: false, error: "not_found" };
+  await setVerdict(run, "rejected", user.name, new Date());
+  return { ok: true };
 }
 
 // What GitHub says of a pull request. Null: open, or this app can't see it

@@ -38,7 +38,7 @@ export function FixAuto({ repo, mode, testUrl }: { repo: string; mode: Settings[
     const tab = window.open("", "_blank");
     if (tab) tab.opener = null;
     start(async () => {
-      const r = await mintTestToken().catch(() => ({ ok: false as const, error: "failed" }));
+      const r = await mintTestToken(mode === "ship").catch(() => ({ ok: false as const, error: "failed" }));
       if (r.ok && tab) tab.location.replace(`${testUrl}#crumb=${r.token}`);
       else { tab?.close(); setError(r.ok ? "popup_blocked" : r.error); }
     });
@@ -53,7 +53,7 @@ export function FixAuto({ repo, mode, testUrl }: { repo: string; mode: Settings[
       </div>
       {mode === "ship" && (
         <p className="text-xs muted" style={{ margin: 0 }}>
-          No review. Also set <span className="mono">CRUMB_SHIP</span> to <span className="mono">true</span> in{" "}
+          No review, one fix for each click on Play the customer. Also set <span className="mono">CRUMB_SHIP</span> to <span className="mono">true</span> in{" "}
           <a href={`https://github.com/${repo}/settings/variables/actions`} target="_blank" rel="noreferrer" style={{ color: "inherit" }}>the repository&apos;s variables</a>.
         </p>
       )}

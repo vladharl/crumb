@@ -9,7 +9,8 @@ import { ITEM_TYPES, KEYWORD_LIMIT, RULE_LIMIT } from "@/lib/routing";
 import { writeAgent } from "@/lib/agent/config";
 import { auditAs } from "@/lib/audit-server";
 import { readDial, readFixAuto, readLimits } from "@/lib/fix/auto";
-import { fixAvailable } from "@/lib/fix/run";
+import { fixAvailable, fixProblem } from "@/lib/fix/run";
+import { errorMessage } from "@/lib/action-error";
 import { readLane } from "@/lib/flow/decide";
 import { previewFlow, type Preview } from "@/lib/flow/run";
 import { wouldCatch, type Caught } from "@/lib/flow/picture";
@@ -48,6 +49,10 @@ export async function saveFlow(input: { dial: string; lines: number; files: numb
     if (rank[dial] >= rank[before.dial]) return { ok: false, error: "Only admins can change this." };
     await db.update(workspaces).set({ fix: { ...ws.fix, repo, dial } }).where(eq(workspaces.id, ws.id));
   } else {
+    if (dial === "draft" && before.dial !== "draft") {
+      const problem = await fixProblem(ws, false);
+      if (problem) return { ok: false, error: errorMessage(problem) };
+    }
     const kept = ws.fix?.repo?.toLowerCase() === repo.toLowerCase() ? ws.fix : {};
     await db.update(workspaces).set({ fix: { ...kept, repo, dial, ...readLimits(input), by: user.id } }).where(eq(workspaces.id, ws.id));
   }

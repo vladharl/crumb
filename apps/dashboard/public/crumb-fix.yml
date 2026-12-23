@@ -4,17 +4,24 @@
 # Crumb can't write to your code. It opens an issue holding the change as a
 # diff, and this workflow does the rest here, with your rules:
 #   rules    only Crumb's own issues, small, and no CI, dependency or secret files
-#   test     your test command, with no secrets and a read-only token
-#   publish  the pull request, after the first two pass. You review and merge it.
-#   ship     off unless you turn it on: merges and deploys with no review
+#   scan     a security scan of the change (Semgrep)
+#   test     the change comes with a new test, which must fail without the fix
+#            and pass with it, next to all your other tests. No secrets here.
+#   publish  the pull request, after the first three pass. You review and merge it.
+#   ship     off unless you turn it on: merges, deploys and watches, no review
 #
-# Set your test command under "Test" below. Also turn on, in this repository's
-# Settings, Actions, General: "Allow GitHub Actions to create and approve pull
-# requests".
+# Change only what is between "crumb:yours" and "crumb:end". Crumb compares the
+# rest with its own copy and starts nothing when it differs. In your parts,
+# secrets are not allowed and every action needs its full commit id.
 #
-# To ship without review, put your deploy command under "Deploy" below and set
-# the repository variable CRUMB_SHIP to "true". It only ships what Crumb marks
-# with "crumb-ship", which is what your own test customer reports.
+# Also needed in this repository's settings:
+#   Actions, General: "Allow GitHub Actions to create and approve pull requests"
+#   Rules: a ruleset on the default branch that requires a pull request with one
+#   approval and at least one status check
+#
+# To ship what your own test customer reports without review, fill in CHECK,
+# DEPLOY and HEALTH, set the repository variable CRUMB_SHIP to "true", and let
+# the ruleset require a pull request with no approval.
 name: Crumb fix
 
 on:
@@ -31,10 +38,25 @@ concurrency:
   group: crumb-fix-${{ github.event.issue.number }}
 
 env:
+  # crumb:yours
+  # The command that runs all your tests.
+  TEST: npm test
+  # Only to ship without review:
+  #   CHECK   the name of the status check your ruleset requires
+  #   DEPLOY  your deploy workflow's file name, such as deploy.yml. It needs
+  #           "workflow_dispatch" under "on".
+  #   HEALTH  a command that fails when the live app has errors
+  CHECK: ""
+  DEPLOY: ""
+  HEALTH: ""
+  WATCH_MINUTES: "10"
+  # crumb:end
   # The issue as it was when Crumb labeled it. Read as text, never as code.
   ISSUE_BODY: ${{ github.event.issue.body }}
   MAX_LINES: "20"
   MAX_FILES: "2"
+  MAX_TEST_LINES: "40"
+  SEMGREP: semgrep/semgrep@sha256:2408c330d17e5454690bb878ecbe48161ca20dca131c763128f0dc4b01e27d40 # 1.189.0
 
 jobs:
   rules:
@@ -50,54 +72,125 @@ jobs:
     outputs:
       base: ${{ steps.check.outputs.base }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
       - name: Check the change
         id: check
         run: |
           set -euo pipefail
-          printf '%s\n' "$ISSUE_BODY" | tr -d '\r' | awk '/^~~~~~~~$/{on=0} on{print} /^~~~~~~~diff$/{on=1}' > "$RUNNER_TEMP/fix.diff"
+          part() { printf '%s\n' "$ISSUE_BODY" | tr -d '\r' | awk -v name="$1" '/^~~~~~~~$/{on=0} on{print} $0=="~~~~~~~" name{on=1}'; }
+          part diff > "$RUNNER_TEMP/fix.diff"
+          part test > "$RUNNER_TEMP/test.diff"
           test -s "$RUNNER_TEMP/fix.diff" || { echo "::error::The issue holds no change."; exit 1; }
+          test -s "$RUNNER_TEMP/test.diff" || { echo "::error::The change comes without a test."; exit 1; }
+          blocked='(^|/)\.|(^|/)(package(-lock)?\.json|[^/]*\.lock|pnpm-(lock|workspace)\.yaml|bun\.lockb|Package\.(swift|resolved)|Podfile|Gemfile|Cargo\.toml|go\.(mod|sum)|requirements[^/]*\.txt|pyproject\.toml|composer\.json|Makefile|Dockerfile[^/]*|docker-compose[^/]*|(CLAUDE|AGENTS|GEMINI)\.md)$|\.(sh|bash|zsh|ps1|bat|pem|key|p12|entitlements|plist|ya?ml|sql)$|(^|/)(migrations?|scripts|ci|deploy|infra|terraform|vendor|node_modules)/'
+          tests='(^|/)(tests?|__tests__|spec)/|\.(test|spec)\.[a-z]+$|_test\.(go|py)$|(^|/)test_[^/]+\.py$|Tests?\.(swift|java|kt|cs)$|_spec\.rb$'
+          # Existing, ordinary files only: nothing new, deleted, linked or made executable.
+          ordinary() {
+            if git diff --cached --raw --no-renames | grep -vE '^:(100644 100644|100755 100755) [0-9a-f]+ [0-9a-f]+ M'; then
+              echo "::error::Only edits to existing files are allowed."; exit 1
+            fi
+            if git diff --cached --name-only --no-renames | grep -iE "$blocked"; then
+              echo "::error::This file is not one an automatic fix may change."; exit 1
+            fi
+          }
+
           git apply --index "$RUNNER_TEMP/fix.diff" || { echo "::error::The change no longer fits the code."; exit 1; }
           files=$(git diff --cached --name-only --no-renames | wc -l)
           lines=$(git diff --cached --numstat --no-renames | awk '$1=="-"{print 9999; exit} {n+=$1+$2} END{print n+0}' | head -1)
           if [ "$files" -gt "$MAX_FILES" ] || [ "$lines" -gt "$MAX_LINES" ]; then
             echo "::error::Too big: $lines lines in $files files."; exit 1
           fi
-          # Existing, ordinary files only: nothing new, deleted, linked or made executable.
-          if git diff --cached --raw --no-renames | grep -vE '^:(100644 100644|100755 100755) [0-9a-f]+ [0-9a-f]+ M'; then
-            echo "::error::Only edits to existing files are allowed."; exit 1
+          ordinary
+          if git diff --cached --name-only --no-renames | grep -E "$tests"; then
+            echo "::error::The fix changes a test."; exit 1
           fi
-          blocked='(^|/)\.|(^|/)(package(-lock)?\.json|[^/]*\.lock|pnpm-(lock|workspace)\.yaml|bun\.lockb|Package\.(swift|resolved)|Podfile|Gemfile|Cargo\.toml|go\.(mod|sum)|requirements[^/]*\.txt|pyproject\.toml|composer\.json|Makefile|Dockerfile[^/]*|docker-compose[^/]*|(CLAUDE|AGENTS|GEMINI)\.md)$|\.(sh|bash|zsh|ps1|bat|pem|key|p12|entitlements|plist|ya?ml|sql)$|(^|/)(migrations?|scripts|ci|deploy|infra|terraform|vendor|node_modules)/'
-          if git diff --cached --name-only --no-renames | grep -iE "$blocked"; then
-            echo "::error::This file is not one an automatic fix may change."; exit 1
+          git reset -q --hard
+
+          # The test: lines added to one test file, and nothing taken out.
+          git apply --index "$RUNNER_TEMP/test.diff" || { echo "::error::The new test no longer fits the code."; exit 1; }
+          files=$(git diff --cached --name-only --no-renames | wc -l)
+          read -r added removed _ < <(git diff --cached --numstat --no-renames | sed 's/^-/9999/')
+          if [ "$files" -ne 1 ] || [ "$removed" != 0 ] || [ "$added" -gt "$MAX_TEST_LINES" ]; then
+            echo "::error::The new test may only add up to $MAX_TEST_LINES lines to one file."; exit 1
+          fi
+          ordinary
+          if git diff --cached --name-only --no-renames | grep -vE "$tests"; then
+            echo "::error::The new test is not in a test file."; exit 1
           fi
           echo "base=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
-  test:
+  scan:
     needs: rules
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           ref: ${{ needs.rules.outputs.base }}
           persist-credentials: false
-      - name: Apply the change
+          path: code
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          repository: semgrep/semgrep-rules
+          ref: bcee624f7732fd29d7fea9a3256a4aa9d3a9bbe3
+          persist-credentials: false
+          path: rules
+      # Only what the change brings in counts. The scanner has no network.
+      - name: Scan the change
         run: |
           set -euo pipefail
-          printf '%s\n' "$ISSUE_BODY" | tr -d '\r' | awk '/^~~~~~~~$/{on=0} on{print} /^~~~~~~~diff$/{on=1}' | git apply
-      # Put your install and test commands here. Don't add secrets to this job.
-      - name: Test
+          mkdir picked
+          (cd rules && find c csharp generic go html java javascript kotlin ocaml php python ruby rust scala swift typescript \
+            -path '*/security/*' -name '*.yaml' ! -name '*.test.yaml' ! -name '*.fixed.yaml' -print0 | tar --null -T - -cf -) | tar -C picked -xf -
+          test "$(find picked -name '*.yaml' | wc -l)" -gt 500 || { echo "::error::The scan rules are missing."; exit 1; }
+          cd code
+          printf '%s\n' "$ISSUE_BODY" | tr -d '\r' | awk '/^~~~~~~~$/{on=0} on{print} $0=="~~~~~~~diff"{on=1}' | git apply --index
+          base=$(git rev-parse HEAD)
+          git -c user.name=crumb -c user.email=crumb@example.invalid commit -qm "The change"
+          mapfile -t changed < <(git diff --name-only "$base" HEAD)
+          docker run --rm --network none -v "$PWD:/src" -v "$PWD/../picked:/rules:ro" -w /src \
+            -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' \
+            "${SEMGREP%% *}" semgrep scan --metrics=off --disable-version-check --error \
+            --severity ERROR --severity WARNING --baseline-commit "$base" --config /rules -- "${changed[@]}" \
+            || { echo "::error::The security scan found something in this change, or could not finish."; exit 1; }
+
+  test:
+    needs: rules
+    permissions:
+      contents: read
+    # crumb:yours
+    # Where the tests run, with any services or variables they need.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # crumb:end
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ needs.rules.outputs.base }}
+          persist-credentials: false
+      # crumb:yours
+      # What your tests need installed.
+      - run: npm ci
+      # crumb:end
+      - name: The new test fails without the fix
         run: |
-          npm ci
-          npm test
+          set -euo pipefail
+          part() { printf '%s\n' "$ISSUE_BODY" | tr -d '\r' | awk -v name="$1" '/^~~~~~~~$/{on=0} on{print} $0=="~~~~~~~" name{on=1}'; }
+          part test | git apply
+          code=0
+          bash -eo pipefail -c "$TEST" || code=$?
+          if [ "$code" -eq 0 ]; then echo "::error::The new test passes without the fix, so it proves nothing."; exit 1; fi
+          if [ "$code" -ge 126 ]; then echo "::error::The test command didn't run."; exit 1; fi
+          part diff | git apply
+      - name: Every test passes with the fix
+        run: bash -eo pipefail -c "$TEST"
 
   publish:
-    needs: [rules, test]
+    needs: [rules, scan, test]
     outputs:
       url: ${{ steps.pr.outputs.url }}
       head: ${{ steps.pr.outputs.head }}
@@ -115,9 +208,9 @@ jobs:
       ISSUE_TITLE: ${{ github.event.issue.title }}
       BASE_BRANCH: ${{ github.event.repository.default_branch }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-      PASSED: ${{ needs.rules.result == 'success' && needs.test.result == 'success' }}
+      PASSED: ${{ needs.rules.result == 'success' && needs.scan.result == 'success' && needs.test.result == 'success' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         if: env.PASSED == 'true'
         with:
           ref: ${{ needs.rules.outputs.base }}
@@ -126,14 +219,16 @@ jobs:
         if: env.PASSED == 'true'
         run: |
           set -euo pipefail
+          part() { printf '%s\n' "$ISSUE_BODY" | tr -d '\r' | awk -v name="$1" '/^~~~~~~~$/{on=0} on{print} $0=="~~~~~~~" name{on=1}'; }
           branch="crumb/fix-$NUMBER-${{ github.run_id }}"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -c "$branch"
-          printf '%s\n' "$ISSUE_BODY" | tr -d '\r' | awk '/^~~~~~~~$/{on=0} on{print} /^~~~~~~~diff$/{on=1}' | git apply --index
+          part diff | git apply --index
+          part test | git apply --index
           printf '%s\n\nFixes #%s\n' "$ISSUE_TITLE" "$NUMBER" | git commit -q -F -
           git push -q origin "$branch"
-          printf 'Fixes #%s\n\nCrumb wrote this change from customer feedback. It passed the size and file rules and [the test step](%s). Read it before you merge.\n' "$NUMBER" "$RUN_URL" > "$RUNNER_TEMP/body.md"
+          printf 'Fixes #%s\n\nCrumb wrote this change from customer feedback. Its new test fails without the fix and passes with it, and the security scan found nothing new: [see the run](%s). Read it before you merge.\n' "$NUMBER" "$RUN_URL" > "$RUNNER_TEMP/body.md"
           url=$(gh pr create --base "$BASE_BRANCH" --head "$branch" --title "$ISSUE_TITLE" --body-file "$RUNNER_TEMP/body.md")
           echo "url=$url" >> "$GITHUB_OUTPUT"
           echo "head=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
@@ -161,14 +256,16 @@ jobs:
       needs.publish.outputs.url != '' &&
       contains(github.event.issue.labels.*.name, 'crumb-ship')
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 90
     # One at a time, so a deploy never overtakes another.
     concurrency:
-      group: crumb-ship
+      group: crumb-fix-ship
     permissions:
+      actions: write
       contents: write
-      pull-requests: write
       issues: write
+      pull-requests: write
+      statuses: write
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
@@ -178,55 +275,114 @@ jobs:
       BASE_BRANCH: ${{ github.event.repository.default_branch }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
+      - name: Get ready
+        run: |
+          set -euo pipefail
+          [ -n "$DEPLOY" ] && [ -n "$HEALTH" ] || { echo "::error::Fill in DEPLOY and HEALTH first."; exit 1; }
+          cat > "$RUNNER_TEMP/tools.sh" <<'TOOLS'
+          set -euo pipefail
+          # land <pull request> <commit>: merges it. The tests above ran on this
+          # code, and GitHub runs no checks by itself on a workflow's pull
+          # request, so their result is reported under your check's name.
+          land() {
+            if [ -n "$CHECK" ]; then
+              gh api "repos/$GH_REPO/statuses/$2" -f state=success -f context="$CHECK" -f description="Run by Crumb fix" -f target_url="$RUN_URL" > /dev/null
+            fi
+            # GitHub works out if a new pull request can merge: give it a moment.
+            for i in 1 2 3 4 5 6; do
+              if gh pr merge "$1" --squash --delete-branch --match-head-commit "$2"; then return 0; fi
+              sleep 5
+            done
+            return 1
+          }
+          # Starts your deploy workflow and waits for it.
+          deploy() {
+            local since id="" state=""
+            since=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+            gh workflow run "$DEPLOY" --ref "$BASE_BRANCH"
+            for i in $(seq 1 30); do
+              id=$(gh api "repos/$GH_REPO/actions/workflows/$DEPLOY/runs?event=workflow_dispatch&created=%3E%3D$since" --jq '[.workflow_runs[] | select(.actor.login == "github-actions[bot]")] | last | .id // empty')
+              [ -z "$id" ] || break
+              sleep 2
+            done
+            [ -n "$id" ] || { echo "::error::The deploy didn't start."; return 1; }
+            for i in $(seq 1 360); do
+              state=$(gh api "repos/$GH_REPO/actions/runs/$id" --jq '.status + " " + (.conclusion // "")' || true)
+              case "$state" in "completed success") return 0 ;; completed*) echo "::error::The deploy failed."; return 1 ;; esac
+              sleep 5
+            done
+            echo "::error::The deploy didn't finish."; return 1
+          }
+          healthy() { timeout 60 bash -eo pipefail -c "$HEALTH" > /dev/null 2>&1; }
+          # Well within three minutes of a deploy.
+          comes_up() { for i in $(seq 1 18); do healthy && return 0; sleep 10; done; echo "::error::The health check fails after the deploy."; return 1; }
+          TOOLS
+      # Broken before the change: then nothing after it says anything about it.
+      - name: The app is healthy now
+        run: |
+          source "$RUNNER_TEMP/tools.sh"
+          healthy || { echo "::error::The health check already fails, so nothing ships."; exit 1; }
       - name: Merge
         id: merge
         run: |
-          set -euo pipefail
+          source "$RUNNER_TEMP/tools.sh"
           gh label create crumb-fix-shipping --color 0969da --force
           gh issue edit "$NUMBER" --add-label crumb-fix-shipping
-          # GitHub works out if a new pull request can merge: give it a moment.
-          for i in 1 2 3 4 5 6; do
-            if gh pr merge "$PR_URL" --squash --delete-branch --match-head-commit "$HEAD_SHA"; then break; fi
-            [ "$i" -lt 6 ] || exit 1
-            sleep 5
-          done
+          land "$PR_URL" "$HEAD_SHA"
           echo "sha=$(gh pr view "$PR_URL" --json mergeCommit --jq .mergeCommit.oid)" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ steps.merge.outputs.sha }}
-          fetch-depth: 2
-      # Put your deploy command here, and a check that the live site works.
       - name: Deploy
-        id: deploy
         run: |
-          echo "::error::Add your deploy command to this step."
-          exit 1
-      # Takes the change back out of the code. If your deploy can fail halfway,
-      # deploy again after this step.
+          source "$RUNNER_TEMP/tools.sh"
+          deploy
+          comes_up
+          gh label create crumb-fix-shipped --color 1a7f37 --force
+          gh issue edit "$NUMBER" --add-label crumb-fix-shipped
+      # Three failed looks in a row, half a minute apart, take the change back.
+      - name: Watch the app
+        run: |
+          source "$RUNNER_TEMP/tools.sh"
+          bad=0
+          end=$(( $(date +%s) + WATCH_MINUTES * 60 ))
+          while [ "$(date +%s)" -lt "$end" ]; do
+            if healthy; then bad=0; else bad=$((bad + 1)); echo "Failed look $bad"; fi
+            if [ "$bad" -ge 3 ]; then echo "::error::The app has errors since the deploy."; exit 1; fi
+            sleep 30
+          done
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        if: ${{ failure() && steps.merge.outputs.sha != '' }}
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 50
       - name: Take the change back
+        id: undo
         if: ${{ failure() && steps.merge.outputs.sha != '' }}
         env:
           SHA: ${{ steps.merge.outputs.sha }}
         run: |
-          set -euo pipefail
+          source "$RUNNER_TEMP/tools.sh"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git fetch -q --depth=50 origin "$BASE_BRANCH"
-          git switch -q -C take-back FETCH_HEAD
+          branch="crumb/undo-$NUMBER-${{ github.run_id }}"
+          git switch -q -c "$branch"
           git revert --no-edit "$SHA"
-          git push -q origin "HEAD:$BASE_BRANCH"
+          git push -q origin "$branch"
+          url=$(gh pr create --base "$BASE_BRANCH" --head "$branch" --title "Take back the fix for #$NUMBER" --body "The app had errors after the deploy: $RUN_URL")
+          land "$url" "$(git rev-parse HEAD)"
+          deploy
+          comes_up
       - name: Tell Crumb
-        if: ${{ !cancelled() }}
+        if: ${{ failure() }}
         env:
-          LIVE: ${{ job.status == 'success' }}
+          UNDONE: ${{ steps.undo.outcome == 'success' }}
         run: |
           set -euo pipefail
-          if [ "$LIVE" = "true" ]; then
-            gh label create crumb-fix-shipped --color 1a7f37 --force
-            gh issue edit "$NUMBER" --add-label crumb-fix-shipped
+          if [ "$UNDONE" = "true" ]; then
+            label=crumb-fix-undone
+            gh issue comment "$NUMBER" --body "The app had errors after this change, so it was taken back. A person needs to look: $RUN_URL"
           else
-            gh label create crumb-needs-person --color d29922 --force
-            gh issue comment "$NUMBER" --body "This change didn't ship. A person needs to look: $RUN_URL"
-            gh issue reopen "$NUMBER" || true
-            gh issue edit "$NUMBER" --add-label crumb-needs-person
+            label=crumb-needs-person
+            gh issue comment "$NUMBER" --body "This change didn't ship as planned. A person needs to look now: $RUN_URL"
           fi
+          gh issue reopen "$NUMBER" || true
+          gh label create "$label" --color d29922 --force
+          gh issue edit "$NUMBER" --add-label "$label"

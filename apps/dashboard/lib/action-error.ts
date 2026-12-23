@@ -48,6 +48,10 @@ export function errorMessage(code: string | undefined | null): string {
     case "bad_test_url":          return "Use a full https:// address.";
     case "popup_blocked":         return "Your browser blocked the new tab. Allow pop-ups for Crumb and try again.";
     case "no_fix_workflow":       return "The repository doesn't have the Crumb fix workflow yet.";
+    case "fix_workflow_changed":  return "The fix workflow in the repository isn't the one Crumb ships now. Copy it again and keep your own parts.";
+    case "fix_workflow_secrets":  return "Take secrets and extra permissions out of your parts of the fix workflow.";
+    case "fix_workflow_unpinned": return "Give each action in your parts of the fix workflow its full commit id.";
+    case "unprotected_main":      return "The default branch needs a ruleset that requires a pull request, an approval and a status check.";
     case "fix_running":           return "A fix for this request is already running.";
     case "fix_github":            return "GitHub didn't answer. Try again in a moment.";
     case "provider_fetch_failed": return "The tracker didn't answer. Try again in a moment.";

@@ -10,19 +10,23 @@
 // A small model is often sure and wrong, so it never decides alone: only a
 // clear bug report starts a change, two of three separate tries must write the
 // same one, and then it has to tell the old code from the new without being
-// told which is which.
+// told which is which. Last, it writes a test (./test) that the workflow runs
+// against both.
 
 import type { Guard } from "@/lib/ai/guard";
 import { excerpt, rankFiles, type RepoFile } from "./find";
 import { buildPatch, parseEdits, sameFix, type Patch, type PatchLimits } from "./patch";
+import { writeTest, type NewTest } from "./test";
 import { MAX_CHANGED_LINES, MAX_FILES, offLimits, sensitivePath, sourcePath, unknownNames, type PeopleWhy } from "./rules";
 
 export type FixChat = (prompt: string, o: { maxTokens: number; temperature: number; guard: Guard }) => Promise<string | null>;
 export type FixRequest = { title: string; body: string; type: string };
 export type FixResult =
-  | { kind: "fix"; patch: Patch; summary: string }
+  | { kind: "fix"; patch: Patch; test: NewTest; summary: string }
   // `idea`: it asks for something new, so it belongs with product.
-  | { kind: "people"; why: PeopleWhy; detail: string; idea?: true };
+  | { kind: "people"; why: PeopleWhy; detail: string; idea?: true;
+      // What it would have changed, when only the test is missing.
+      patch?: Patch; summary?: string };
 
 const FIXED: PatchLimits = { lines: MAX_CHANGED_LINES, files: MAX_FILES, never: [] };
 
@@ -233,5 +237,7 @@ export async function writeFix(req: FixRequest, repo: RepoFile[], chat: FixChat,
   }
   if (!agreed) return people("unsure", "Three tries didn't come to the same change.");
   if (!(await tellsApart(req, agreed.patch, chat, newGuard))) return people("unsure", "The last check didn't agree with the change.");
-  return { kind: "fix", patch: agreed.patch, summary: agreed.cause };
+  const test = await writeTest(req, agreed.patch, repo, everywhere, chat, newGuard);
+  if (!test) return { ...people("no_test", ""), patch: agreed.patch, summary: agreed.cause } as Extract<FixResult, { kind: "people" }>;
+  return { kind: "fix", patch: agreed.patch, test, summary: agreed.cause };
 }

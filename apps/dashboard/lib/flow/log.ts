@@ -64,6 +64,7 @@ function fixState(status: string, verdict: string | null): string {
   if (verdict === "rejected") return "Turned down";
   switch (status) {
     case "ready": return "Waiting for review";
+    case "held": return "Waiting for someone to read it";
     case "testing": return "Tests are running";
     case "shipping": case "shipped": return "Shipped";
     case "people": return "A person has it now";
