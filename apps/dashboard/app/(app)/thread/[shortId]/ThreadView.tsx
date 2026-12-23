@@ -25,12 +25,13 @@ import { InitiativePanel, type ThreadInitiativeOption } from "./InitiativePanel"
 import { AreaPanel, type AreaPanelData } from "./AreaPanel";
 import { CustomFieldsCard } from "@/components/CustomFieldsCard";
 import type { FieldDef } from "@/lib/custom-fields";
-import type { CustomValues } from "@crumb/db";
+import type { CustomValues, PageLog } from "@crumb/db";
 import { ThreadSuggestionCard, type ThreadSuggestion } from "./ThreadSuggestionCard";
 import { ExternalTicketTile, type TicketView } from "./ExternalTicketTile";
 import { FixPanel, type FixView } from "./FixPanel";
 import { RoutePanel, type RouteView } from "./RoutePanel";
 import { ReplaySessionCard, type ReplayCardData } from "./ReplaySessionCard";
+import { PageLogsCard } from "./PageLogsCard";
 import { UsageBreadcrumbCard, type UsageBreadcrumbEntry } from "./UsageBreadcrumbCard";
 import { MergePanel, type ThreadMergeData } from "./MergePanel";
 import { PhiPanel } from "./PhiPanel";
@@ -249,6 +250,8 @@ export type ThreadData = {
   aiTicketAvailable: boolean;
   aiReplyAvailable: boolean;
   replay: ReplayCardData | null;
+  // What the page logged before the customer sent it, oldest first.
+  pageLogs: PageLog[] | null;
   usageBreadcrumb: UsageBreadcrumbEntry[] | null;
   merge: ThreadMergeData;
   // CRM deals and renewals; null when the workspace has none.
@@ -1008,6 +1011,8 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
           {!!data.evidence?.length && <EvidencePanel rows={data.evidence} canWrite={canWrite && !demo} />}
 
           {replay && <ReplaySessionCard replay={replay} />}
+
+          {!!data.pageLogs?.length && <PageLogsCard lines={data.pageLogs} sentAt={item.createdAt} />}
 
           {all && (
             <div id="all-details" className="col gap-4">

@@ -2,8 +2,8 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import {
-  db, workspaces, workspaceUsers, accountUsers, items, itemEmbeddings, dedupeSuggestions, replies, statusEvents, attachments,
-  type Item, type ItemContext, type Workspace,
+  db, workspaces, workspaceUsers, accountUsers, items, itemLogs, itemEmbeddings, dedupeSuggestions, replies, statusEvents, attachments,
+  type Item, type ItemContext, type PageLog, type Workspace,
 } from "@crumb/db";
 import { emitEvent } from "@/lib/webhooks";
 import { notifyWorkspaceChannel } from "@/lib/notify/chat";
@@ -49,6 +49,8 @@ export type CreateItemInput = {
   sourceUrl?: string | null;
   // Widget only: page, browser, app build (capped and redacted by the caller).
   context?: ItemContext | null;
+  // Widget only: what the page logged (scrubbed and capped by lib/page-logs).
+  logs?: PageLog[];
   // The submitter's own uploads not yet on a message, linked to the seed one.
   attachmentIds?: string[];
   // The teammate who logged it for the customer: the opening status event's
@@ -78,6 +80,19 @@ export class SubmitterBlockedError extends Error {
   }
 }
 
+// What a workspace with health information protection keeps of where the
+// customer was: no query strings, a redacted title, no page errors.
+function phiContext(privacy: Awaited<ReturnType<typeof privacyFields>>, c: ItemContext | null | undefined): ItemContext | null {
+  if (!c) return null;
+  const { errors: _errors, page_url, referrer, page_title, ...rest } = c;
+  return {
+    ...rest,
+    ...(page_url ? { page_url: stripUrlQuery(page_url) ?? undefined } : {}),
+    ...(referrer ? { referrer: stripUrlQuery(referrer) ?? undefined } : {}),
+    ...(page_title ? { page_title: redactFor(privacy, page_title) } : {}),
+  };
+}
+
 export async function createItem(input: CreateItemInput): Promise<Item> {
   // Redaction first, so neither the row nor any AI call sees what it removes.
   const privacy = await privacyFields(input.workspaceId);
@@ -87,7 +102,8 @@ export async function createItem(input: CreateItemInput): Promise<Item> {
   const body = redactFor(privacy, rawBody);
   // Health information on: the page URL can carry a patient id in its query
   // or hash, so only the origin and path are kept.
-  const sourceUrl = privacy.redactKinds.includes("phi") ? stripUrlQuery(input.sourceUrl ?? null) : input.sourceUrl ?? null;
+  const phi = privacy.redactKinds.includes("phi");
+  const sourceUrl = phi ? stripUrlQuery(input.sourceUrl ?? null) : input.sourceUrl ?? null;
   const attachmentIds = input.attachmentIds ?? [];
 
   // Before anything is written, so a refusal uses no FB number.
@@ -123,8 +139,14 @@ export async function createItem(input: CreateItemInput): Promise<Item> {
     status: "open",
     source: input.source ?? null,
     sourceUrl,
-    context: input.context ?? null,
+    context: phi ? phiContext(privacy, input.context) : input.context ?? null,
   }).returning();
+  // A page's own logs can hold anything, so health information protection
+  // keeps none. Best effort: the request is what matters.
+  if (input.logs?.length && !phi) {
+    await db.insert(itemLogs).values({ itemId: created.id, lines: input.logs })
+      .catch((err: unknown) => log.error("saving page logs failed", { scope: "crumb/items", err }));
+  }
   // The originals of what redaction removed, if the PHI vault is on.
   await keepOriginals(input.workspaceId, { itemId: created.id }, [["title", rawTitle, title], ["body", rawBody, body]]);
 

@@ -168,7 +168,10 @@ const KINDS = [
   { value: "feedback", label: "Requests" },
   { value: "captures", label: "Captured emails and records" },
   { value: "replays", label: "Session replays" },
+  { value: "logs", label: "Page logs" },
 ];
+// Only the widget makes these, so a rule has no source to pick.
+const hasSource = (k: string) => k !== "replays" && k !== "logs";
 const kindLabel = (k: string) => KINDS.find(x => x.value === k)?.label ?? k;
 const DAY_PRESETS = [
   { value: "30", label: "30 days" }, { value: "90", label: "90 days" }, { value: "180", label: "180 days" },
@@ -208,7 +211,7 @@ export function RetentionCard({ rules, log, isAdmin }: { rules: Rule[]; log: Log
             {rules.map(r => (
               <li key={r.id} className="row gap-3 center" style={{ justifyContent: "space-between", padding: "6px 0", borderBottom: "var(--border)" }}>
                 <span className="text-sm">
-                  {kindLabel(r.kind)}{r.kind !== "replays" && <span className="muted"> · {sourceLabel(r.source)}</span>}
+                  {kindLabel(r.kind)}{hasSource(r.kind) && <span className="muted"> · {sourceLabel(r.source)}</span>}
                 </span>
                 <span className="row gap-2 center">
                   <Pill>{daysLabel(r.days)}</Pill>
@@ -223,7 +226,7 @@ export function RetentionCard({ rules, log, isAdmin }: { rules: Rule[]; log: Log
         {isAdmin ? (
           <div className="row gap-2 center" style={{ flexWrap: "wrap" }}>
             <Dropdown size="sm" ariaLabel="Delete" value={kind} options={KINDS} onChange={setKind} disabled={pending} />
-            {kind !== "replays" && (
+            {hasSource(kind) && (
               <Dropdown size="sm" ariaLabel="From" value={source} options={[{ value: "*", label: "All sources" }, ...SOURCES]} onChange={setSource} disabled={pending} />
             )}
             <span className="text-sm muted">after</span>

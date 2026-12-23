@@ -1,6 +1,6 @@
 import "server-only";
 import { and, asc, eq, inArray, isNotNull, lt } from "drizzle-orm";
-import { db, items, replies, attachments, itemEmbeddings, phiVault, phiIncidents, workspaces, type Workspace } from "@crumb/db";
+import { db, items, itemLogs, replies, attachments, itemEmbeddings, phiVault, phiIncidents, workspaces, type Workspace } from "@crumb/db";
 import { isEncryptionConfigured, open, seal } from "@/lib/crypto-at-rest";
 import { deleteBytes, getBytes, newStorageKey, putBytes } from "@/lib/storage";
 import { emitEvent } from "@/lib/webhooks";
@@ -147,6 +147,8 @@ export async function reportPhi(workspaceId: string, user: Actor, itemId: string
     if (reps.length) await tx.update(replies).set({ body: QUARANTINED_TITLE }).where(eq(replies.itemId, itemId));
     // The embedding was made from the text: drop it so search can't find it.
     await tx.delete(itemEmbeddings).where(eq(itemEmbeddings.itemId, itemId));
+    // Page logs from before protection was on: gone for good, not held.
+    await tx.delete(itemLogs).where(eq(itemLogs.itemId, itemId));
     return inc!.id;
   });
 

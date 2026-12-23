@@ -1,6 +1,6 @@
 import "server-only";
 import { and, eq, inArray, lt, sql, type SQL } from "drizzle-orm";
-import { db, inboundCaptures, items, replaySessions, replayChunks, retentionRules, deletionLog, type RetentionRule } from "@crumb/db";
+import { db, inboundCaptures, itemLogs, items, replaySessions, replayChunks, retentionRules, deletionLog, type RetentionRule } from "@crumb/db";
 import { deleteItems } from "@/lib/items/delete";
 import { deleteBytes } from "@/lib/storage";
 import { log } from "@/lib/log";
@@ -16,8 +16,9 @@ import { log } from "@/lib/log";
 //             also Autopilot's "already ingested" marker, so a connector that
 //             re-lists a record older than the rule can bring it back as new.
 //   replays:  session replays by start, with their recorded bytes
+//   logs:     the page logs that came with a request; the request stays
 
-export const RETENTION_KINDS = ["feedback", "captures", "replays"] as const;
+export const RETENTION_KINDS = ["feedback", "captures", "replays", "logs"] as const;
 export type RetentionKind = (typeof RETENTION_KINDS)[number];
 export const MIN_RETENTION_DAYS = 7;
 export const MAX_RETENTION_DAYS = 3650;
@@ -78,6 +79,15 @@ async function runRule(rule: RetentionRule, siblings: RetentionRule[], limit: nu
     await db.delete(replaySessions).where(inArray(replaySessions.id, ids));
     for (const k of keys) await deleteBytes(k.key).catch(() => undefined);
     return ids.length;
+  }
+
+  if (rule.kind === "logs") {
+    const doomed = db.select({ id: itemLogs.itemId }).from(itemLogs)
+      .innerJoin(items, eq(items.id, itemLogs.itemId))
+      .where(and(eq(items.workspaceId, rule.workspaceId), lt(itemLogs.createdAt, before)))
+      .limit(limit);
+    const rows = await db.delete(itemLogs).where(inArray(itemLogs.itemId, doomed)).returning({ id: itemLogs.itemId });
+    return rows.length;
   }
   return 0;
 }

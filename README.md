@@ -358,9 +358,17 @@ Ask a plain-English question across your feedback and get an answer grounded in 
 
 **Reports** (`/insights`) shows median loop time (submission → outcome), open loops and the ARR behind them, first-response time, volume by status, a 12-week trend, and volume by account ARR tier. Stream product usage in via `POST /api/v1/usage-events` (`crumb.track()` from the widget) and accounts that go quiet or trend negative surface as **at-risk** churn signals. Export a per-account, QBR-style CSV with the page's **Export** button (`/insights/export`, signed-in session). The non-AI metrics run on self-host; the AI-enriched churn/sentiment signals need a Cloud Team plan.
 
-### Recent errors on bug reports
+### Page logs
 
-A bug report from the widget carries the page's last 10 errors before the customer wrote in: uncaught errors and rejected promises, `console.error` calls, and `fetch` requests that failed or returned 400 or higher (method, URL without its query string, status). The widget's own requests are left out. Messages are cut to 300 characters, with email addresses, numbers of 8 or more digits, bearer tokens and secret-looking `key=value` pairs replaced. They show under **Submitted from** on the request. Nothing is kept for ideas or questions. Turn it off per embed with `data-capture-errors="false"` on the widget `<script>` tag.
+Every request from the widget carries what the page logged before the customer wrote in, whatever its type. The request shows it under **Logs**, with a filter for errors, console and network. The form tells the customer that the logs go with their feedback.
+
+- **Console:** `log`, `info`, `warn`, `error` and `debug` calls.
+- **Network:** method, URL, status and timing of each `fetch` and XHR request, and of the scripts, styles, images and fonts the page loaded. Requests from before the widget loaded show as `FETCH` without their method. Request and response bodies, headers, cookies and the widget's own requests are never included.
+- **Errors:** uncaught errors and rejected promises, with the first lines of the stack.
+
+The logs stay in the tab's memory until the customer sends. One request carries at most the last 250 console lines and 250 requests, up to 100 KB, and a line is cut at 1,000 characters. Email addresses, card numbers, numbers of 8 or more digits, bearer tokens, JWTs, common API keys, and values with a secret-looking name (`password`, `token`, `session` and similar) are replaced in the browser and again on the server. Other personal data that your own code logs is not recognized, so check what your site writes to the console.
+
+Turn it off per embed with `data-capture-logs="false"` on the widget `<script>` tag (`data-capture-errors="false"` still works). Workspaces with health information protection never receive or keep page logs. Logs are deleted with their request, or sooner with a **Page logs** rule in **Settings → Privacy and AI → Retention**. No AI feature reads them. In your browser's own console, the widget shows as the source of console lines, because it passes them on.
 
 ### Moving from Canny, Featurebase or UserVoice
 
@@ -377,7 +385,7 @@ When a customer drops feedback through the widget, Crumb Cloud can attach a vide
 Enable per-workspace at **Settings → Integrations → Session record**. When on, the widget injects a second small bundle (`/widget-record.js`) after `/me` resolves; the launcher itself stays lean. Captured chunks flush every ~5s via `fetch`, with a `sendBeacon` final-flush on `pagehide`.
 
 What a replay contains, exactly:
-- Nothing leaves the browser until the customer ticks **Record my session** in the widget. From page load the recorder keeps only the last ~2 minutes in memory (never stored or sent); ticking sends those minutes and records on, so the replay shows the moment before they opened the form. The choice is remembered for that tab and that customer; unticking stops recording and drops what's in memory, and keeps it off until they tick again.
+- Nothing leaves the browser until the customer turns on **Record my session** in the widget. From page load the recorder keeps only the last ~2 minutes in memory (never stored or sent); turning it on sends those minutes and records on, so the replay shows the moment before they opened the form. The choice is remembered for that tab and that customer; turning it off stops recording and drops what's in memory, and keeps it off until they turn it on again.
 - The page's DOM as rendered (snapshot and changes), mouse movement, clicks, scrolling, the page URL (secret-looking query and fragment values redacted, as for requests below), browser user agent, and viewport and screen size.
 - For each `fetch` / XHR request the page makes: method, URL, status and timing. Query-string values whose names look secret (`password`, `token`, `secret`, `auth`, `…key`, `session`, `signature`, `code` and similar) are replaced with `[redacted]`, and `user:pass@` credentials are dropped. Headers and cookies are never recorded, and Crumb's own API calls aren't captured.
 - **No request or response bodies.** A host can opt in per embed with `data-record-network-bodies="true"` on the widget `<script>` tag. Bodies are then kept (truncated to 2 KB), with secret-looking keys still redacted in form-encoded, query-string and JSON bodies, and the widget's consent text says so.

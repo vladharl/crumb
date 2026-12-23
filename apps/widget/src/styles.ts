@@ -521,11 +521,18 @@ textarea.field.details { flex: 0 1 200px; min-height: 120px; }
 .type-btn svg { width: 15px; height: 15px; }
 [data-planned]:empty { display: none; }
 .record { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; }
-.record label { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; }
-.record input { margin: 2px 0 0; flex: none; }
-.record details { padding-left: 21px; color: var(--c-ink-2); font-size: 11.5px; line-height: 1.5; }
-.record summary { cursor: pointer; }
+.record label { display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; }
+.record details { color: var(--c-ink-2); font-size: 11.5px; line-height: 1.5; }
+.record summary { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; list-style: none; }
+.record summary::-webkit-details-marker { display: none; }
+.record summary::after {
+  content: ""; width: 5px; height: 5px; margin-top: -3px;
+  border: solid currentColor; border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg); transition: transform 160ms var(--ease);
+}
+.record details[open] summary::after { margin-top: 3px; transform: rotate(225deg); }
 .record p { margin: 4px 0 0; }
+.logs-sent { margin: 0; color: var(--c-ink-2); font-size: 11.5px; line-height: 1.5; }
 
 .attachments { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .attachment {
