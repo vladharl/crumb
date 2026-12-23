@@ -296,41 +296,54 @@ function loopOpenSqlRaw(): SQL {
 
 // ─── Revenue ─────────────────────────────────────────────────
 
-export type RequestRow = { shortId: string; title: string; status: string; arr: number; reach: number; locations: number; accounts: string[] };
+/** One line of "What should we build?": an area with several open ideas, or one request. */
+export type NeedRow = {
+  key: string; title: string; shortId: string | null; area: { id: string; name: string } | null;
+  n: number; asks: string[]; status: string; arr: number; reach: number; locations: number;
+};
 
-/** Requests still to be built (open, planned, in progress), ranked by ARR or by accounts. */
-export async function loadTopRequests(ctx: Ctx, limit = 8): Promise<{ rows: RequestRow[]; openArr: number }> {
-  const order = ctx.s.rank === "accounts" ? sql`reach desc, arr desc`
-    : ctx.s.rank === "locations" ? sql`locations desc, arr desc` : sql`arr desc, reach desc`;
-  const f = F(ctx);
-  const [list, total] = await Promise.all([
-    rows<Record<string, unknown>>(sql`
-      select i.short_id, i.title, i.status, ${GROUP_ARR} as arr, ${GROUP_REACH} as reach, ${GROUP_LOCATIONS} as locations,
-        (select json_agg(distinct g.account_id) from items g where g.id = i.id or g.merged_into_id = i.id) as accounts
-      from items i where ${f} and i.status in ('open','review')
-      order by ${order}, i.created_at desc limit ${limit}`),
-    rows<{ arr: unknown }>(sql`
-      select coalesce(sum(a.arr_cents), 0)::bigint as arr from accounts a where a.id in (
-        select g.account_id from items i join items g on (g.id = i.id or g.merged_into_id = i.id)
-        where ${f} and i.status not in ('shipped','declined','duplicate','resolved'))`),
-  ]);
-  return {
-    rows: list.map(r => ({ shortId: String(r.short_id), title: String(r.title), status: String(r.status), arr: num(r.arr), reach: num(r.reach), locations: num(r.locations), accounts: (r.accounts as string[] | null) ?? [] })),
-    openArr: num(total[0]?.arr),
-  };
-}
-
-/** Share of the open demand's ARR that sits with the accounts behind the top `k` requests by ARR. */
-export async function loadConcentration(ctx: Ctx, k = 5): Promise<{ share: number; arr: number; total: number; k: number } | null> {
-  const top = await loadTopRequests(withScope(ctx, { rank: "arr" }), k);
-  if (!top.openArr || !top.rows.length) return null;
-  const ids = [...new Set(top.rows.flatMap(r => r.accounts))];
-  if (!ids.length) return null;
-  const [r] = await rows<{ arr: unknown }>(sql`
-    select coalesce(sum(arr_cents), 0)::bigint as arr from accounts where workspace_id = ${ctx.ws}::uuid
-      and id in (${sql.join(ids.map(x => sql`${x}::uuid`), sql`, `)})`);
-  const arr = num(r?.arr);
-  return { share: arr / top.openArr, arr, total: top.openArr, k: top.rows.length };
+/**
+ * What nobody has decided on yet (Open or In review). Ideas that are not on
+ * the roadmap are grouped by area, because ten customers rarely ask in the
+ * same words; one without an area stands alone. Bugs are their own list, one
+ * line each. Both go by how many customers ask, or by ARR or locations when
+ * the reader picks that. An account and the parent above it count once.
+ */
+export async function loadNeeds(ctx: Ctx): Promise<{ build: NeedRow[]; fix: NeedRow[] }> {
+  const order = ctx.s.rank === "arr" ? sql`arr desc, reach desc` : ctx.s.rank === "locations" ? sql`locations desc, reach desc` : sql`reach desc, arr desc`;
+  const list = await rows<Record<string, unknown>>(sql`
+    with base as (
+      select i.id, i.short_id, i.title, i.status, i.created_at, i.type = 'bug' as bug, i.product_area_id as area,
+        case when i.type = 'bug' or i.product_area_id is null then i.id::text else i.product_area_id::text end as grp,
+        ${GROUP_REACH} as reach
+      from items i
+      where ${F(ctx)} and i.status in ('open','review') and (i.type = 'bug' or i.initiative_id is null)
+    ), asking as (
+      select b.grp, array_agg(distinct case when ga.level = 'location' and ga.parent_account_id is not null then ga.parent_account_id else ga.id end) as ids
+      from base b join items g on g.id = b.id or g.merged_into_id = b.id join accounts ga on ga.id = g.account_id
+      group by b.grp
+    )
+    select b.grp, bool_or(b.bug) as bug, count(*)::int as n, min(b.status) as status, min(b.short_id) as short_id,
+      (array_agg(b.title order by b.reach desc, b.created_at desc))[1:2] as asks,
+      min(b.area::text) as area_id, (select pa.name from product_areas pa where pa.id = min(b.area::text)::uuid) as area,
+      cardinality(k.ids) as reach,
+      case when count(*) = 1 then (select arr from crumb_item_impact(min(b.id::text)::uuid))
+        else (select coalesce(sum(a.arr_cents), 0) from accounts a where a.id = any(k.ids) and (a.parent_account_id is null or a.parent_account_id <> all(k.ids))) end as arr,
+      (select count(*)::int from accounts l where l.workspace_id = ${ctx.ws}::uuid and l.level = 'location' and (l.id = any(k.ids) or l.parent_account_id = any(k.ids))) as locations
+    from base b join asking k on k.grp = b.grp
+    group by b.grp, k.ids
+    order by ${order}, max(b.created_at) desc`);
+  const all = list.map(r => {
+    const n = num(r.n), asks = (r.asks as string[]) ?? [];
+    return {
+      bug: r.bug === true, key: String(r.grp), n, asks, status: String(r.status),
+      title: n > 1 ? String(r.area) : asks[0] ?? "", shortId: n > 1 ? null : String(r.short_id),
+      area: r.area_id && r.area ? { id: String(r.area_id), name: String(r.area) } : null,
+      arr: num(r.arr), reach: num(r.reach), locations: num(r.locations),
+    };
+  });
+  const pick = (bug: boolean) => all.filter(r => r.bug === bug).map(({ bug: _, ...r }) => r);
+  return { build: pick(false), fix: pick(true) };
 }
 
 export type AccountRow = { id: string; name: string; arr: number; fresh: number; open: number; last: string | null; spark: number[] };

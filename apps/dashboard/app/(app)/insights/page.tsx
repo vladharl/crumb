@@ -105,7 +105,7 @@ export default async function InsightsPage({ searchParams }: { searchParams?: Re
             <Slot lines={2}><C.WhatChanged {...p} /></Slot>
             <div className={s.grid2}>
               <Slot title="The loop"><C.FunnelCard {...p} /></Slot>
-              <Slot title="Top requests to build"><C.TopRequestsCard {...p} /></Slot>
+              <Slot title="What should we build?"><C.BuildCard {...p} /></Slot>
             </div>
             <Slot><C.UntoldCard {...p} /></Slot>
             <Slot title="Requests over time" lines={6}><C.TrendCard {...p} /></Slot>
@@ -139,7 +139,7 @@ export default async function InsightsPage({ searchParams }: { searchParams?: Re
               <Slot title="ARR by status"><C.StatusArrCard {...p} /></Slot>
               {!hideArr && <Slot title="Requests by account tier"><C.TierCard {...p} /></Slot>}
             </div>
-            <Slot title="Top requests to build"><C.TopRequestsCard {...p} /></Slot>
+            <Slot title="What should we build?"><C.BuildCard {...p} /></Slot>
             {scope.account && <Slot title="Account timeline" lines={6}><C.TimelineCard {...p} /></Slot>}
             {!scope.account && <Slot title="Top accounts" lines={6}><C.TopAccountsCard {...p} /></Slot>}
             <div className={s.grid2}>

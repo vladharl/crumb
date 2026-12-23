@@ -24,7 +24,7 @@ describe("parseScope", () => {
   });
 
   it("round-trips filters through the query string", () => {
-    const sp = { v: "revenue", t: "12m", account: "0b6f7c2e-9a51-4d8e-8f3a-2c1d5e7a9b10", tier: "enterprise", type: "bug", source: "zendesk", rank: "accounts", cmp: "all" };
+    const sp = { v: "revenue", t: "12m", account: "0b6f7c2e-9a51-4d8e-8f3a-2c1d5e7a9b10", tier: "enterprise", type: "bug", source: "zendesk", rank: "arr", cmp: "all" };
     const s = parseScope(sp, NOW);
     const again = parseScope(Object.fromEntries(new URLSearchParams(scopeQuery(s))), NOW);
     expect(again).toEqual(s);

@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Card, CardHead, Pill, StatusPill, STATUS_LABELS, type Status } from "@crumb/ui";
 import { formatArr } from "@/lib/priority";
 import { formatDate } from "@/lib/timefmt";
+import { riskReasons } from "@/lib/insights/risk-words";
 import { accountRiskSignals, atRiskAccounts, atRiskArrCents } from "@/lib/insights/churn";
 import {
   compareScope, requestsHref, insightsHref, rangeLabel, sourceLabel, TIERS, TYPES, type Scope,
@@ -33,7 +34,7 @@ const D = new Proxy(Raw, {
     };
   },
 }) as typeof Raw;
-declare namespace D { type Ctx = Raw.Ctx; type Pair = Raw.Pair; type Kpis = Raw.Kpis; type ThemeRow = Raw.ThemeRow; type RequestRowT = Raw.RequestRow; type SegmentSplit = Raw.SegmentSplit }
+declare namespace D { type Ctx = Raw.Ctx; type Pair = Raw.Pair; type Kpis = Raw.Kpis; type ThemeRow = Raw.ThemeRow; type NeedRowT = Raw.NeedRow; type SegmentSplit = Raw.SegmentSplit }
 
 /** The churn signals, masked like the loaders when ARR is hidden. */
 const riskSignals = async (ctx: Raw.Ctx)=> {
@@ -310,29 +311,36 @@ function SplitMenu({ scope }: { scope: Scope }) {
   );
 }
 
-/** What to build next: requests still to be built, by ARR or by accounts. */
-export async function TopRequestsCard({ ctx, q }: CardProps) {
-  const [t, conc] = await Promise.all([D.loadTopRequests(ctx), ctx.s.rank === "arr" ? D.loadConcentration(ctx) : null]);
-  const measure = (r: D.RequestRowT) => (ctx.s.rank === "arr" ? r.arr : ctx.s.rank === "locations" ? r.locations : r.reach);
-  const max = Math.max(1, ...t.rows.map(measure));
+const customers = (n: number) => `${n} ${n === 1 ? "customer" : "customers"}`;
+
+/** What to build next, and what to fix: two lists, by how many customers ask. */
+export async function BuildCard({ ctx, q }: CardProps) {
+  const t = await D.loadNeeds(ctx);
+  const by = ctx.s.rank;
+  const list = (rows: D.NeedRowT[], m: "build" | "fix", limit: number) => (
+    <>
+      {rows.slice(0, limit).map(r => (
+        <Link key={r.key} href={r.shortId ? `/thread/${r.shortId}` : requestsHref(ctx.s, m, { own: "1" }, { area: r.area!.id })} className={s.needRow}>
+          <span className="col" style={{ minWidth: 0 }}>
+            <span className={s.needTitle}>{r.title}</span>
+            <span className={s.needSub}>{r.n > 1 ? `${r.n} ideas: ${r.asks.join(", ")}${r.n > r.asks.length ? "…" : ""}` : r.area?.name ?? r.shortId}</span>
+          </span>
+          <span className={s.needNum}>
+            <span className="fw-med">{by === "locations" ? `${r.locations} ${r.locations === 1 ? "location" : "locations"}` : customers(r.reach)}</span>
+            <span className={s.needSub}>{formatArr(r.arr, " ARR", "ARR not set")}</span>
+          </span>
+        </Link>
+      ))}
+      {rows.length > limit && <Link href={requestsHref(ctx.s, m)} className={s.linkBtn}>See all</Link>}
+    </>
+  );
   return (
     <Card>
-      <CardHead title={q ?? <>Top requests to build <Info>Requests nobody has decided on yet (Open or In review), ranked by the ARR behind them (merged duplicates included, each account once) or by how many accounts asked. Change it in Sort &amp; filter.</Info></>} after={<Pill ring>{ctx.s.rank === "arr" ? "by ARR" : ctx.s.rank === "locations" ? "by locations" : "by accounts"}</Pill>} />
+      <CardHead title={q ?? "What should we build?"} after={<Info label="What is in this list">Requests nobody has decided on yet, {by === "arr" ? "by the ARR of the customers who ask" : by === "locations" ? "by how many locations ask" : "by how many customers ask"}. Ideas are grouped by area and leave the list once they are on the roadmap.</Info>} />
       <div className="card-body col gap-1">
-        {t.rows.length === 0 ? <Empty>Nothing open in this view.</Empty> : t.rows.map(r => (
-          <Link key={r.shortId} href={`/thread/${r.shortId}`} className={s.barRow}>
-            <span className={s.barLabel}><span className="mono text-xs muted">{r.shortId}</span> {r.title}</span>
-            <Bar pct={(measure(r) / max) * 100} color="var(--accent)" />
-            <span className={s.num}>{ctx.s.rank === "arr" ? formatArr(r.arr, "", "$0") : measure(r)}</span>
-            <span className={s.barSub}>{r.reach} {r.reach === 1 ? "account" : "accounts"}{r.locations > 0 ? ` · ${r.locations} ${r.locations === 1 ? "location" : "locations"}` : ""} · {STATUS_LABELS[r.status as Status] ?? r.status}</span>
-          </Link>
-        ))}
-        {conc && conc.share > 0 && (
-          <p className={s.note}>
-            <span className="fw-med">{Math.round(conc.share * 100)}%</span> of the open demand&apos;s ARR ({ctx.hideArr ? HIDDEN_ARR : formatArr(conc.total, "", "$0")}) sits with the accounts behind the top {conc.k} requests.
-            <Info label="About concentration">When a few requests carry most of the revenue, shipping them answers the most customers for the most money.</Info>
-          </p>
-        )}
+        {t.build.length + t.fix.length === 0 && <Empty>Nothing waits for a decision in this view.</Empty>}
+        {t.build.length > 0 && <><h3 className={s.needHead}>Ideas not on the roadmap</h3>{list(t.build, "build", 5)}</>}
+        {t.fix.length > 0 && <><h3 className={s.needHead}>Bugs to fix</h3>{list(t.fix, "fix", 3)}</>}
       </div>
     </Card>
   );
@@ -702,12 +710,12 @@ export async function AtRiskCard({ ctx }: CardProps) {
   if (!list.length) return null;
   return (
     <Card>
-      <CardHead title={<>Accounts at risk <Info>High-ARR accounts trending negative on sentiment, or with open severe issues. Cloud AI.</Info></>} after={<Pill ring>{ctx.hideArr ? `${HIDDEN_ARR} ARR` : formatArr(atRiskArrCents(sig), " ARR", "$0 ARR")}</Pill>} />
+      <CardHead title={<>Accounts at risk <Info>Customers with serious problems open, less happy messages, or less use than last month. Cloud AI.</Info></>} after={<Pill ring>{ctx.hideArr ? `${HIDDEN_ARR} ARR` : formatArr(atRiskArrCents(sig), " ARR", "$0 ARR")}</Pill>} />
       <div className="card-body col gap-1">
         {list.map(a => (
           <RowLink key={a.accountId} href={insightsHref(ctx.s, { account: a.accountId })}
             left={<><span className={s.riskDot} data-level={a.riskLevel} aria-hidden /><span className="text-xs fw-med" style={{ textTransform: "capitalize" }}>{a.riskLevel}</span><span className="truncate fw-med">{a.name}</span></>}
-            right={<><span className="mono">{formatArr(a.arrCents)}</span>{a.sentimentTrend != null && <span style={{ color: a.sentimentTrend < 0 ? "var(--rust-deep)" : "var(--green-deep)" }}>{a.sentimentTrend < 0 ? "↓" : "↑"} {a.sentimentTrend.toFixed(2)}</span>}{a.openCount > 0 && <span>{a.openCount} open</span>}</>} />
+            right={<><span className="mono">{formatArr(a.arrCents)}</span><span className="muted">{riskReasons(a).join(", ")}</span>{a.openCount > 0 && <span>{a.openCount} open</span>}</>} />
         ))}
       </div>
     </Card>

@@ -106,7 +106,7 @@ export function Toolbar({ query, options, views, canManage, isAdmin, arrHidden =
   ];
 
   const reset = () => start(() => router.push(insightsHref(scope, {
-    account: null, tier: null, type: null, source: null, tag: null, assignee: null, initiative: null, area: null, line: null, cmp: null, rank: "arr", fields: {}, cohort: null,
+    account: null, tier: null, type: null, source: null, tag: null, assignee: null, initiative: null, area: null, line: null, cmp: null, rank: "accounts", fields: {}, cohort: null,
   }), { scroll: false }));
 
   // The range: presets, or "Custom range" with two dates.
@@ -127,8 +127,8 @@ export function Toolbar({ query, options, views, canManage, isAdmin, arrHidden =
           sort={{
             value: scope.rank,
             options: [
-              ...(arrHidden ? [] : [{ value: "arr", label: "Rank by ARR" }]),
-              { value: "accounts", label: "By accounts" },
+              { value: "accounts", label: "By customers" },
+              ...(arrHidden ? [] : [{ value: "arr", label: "By ARR" }]),
               ...(hasLocations ? [{ value: "locations", label: "By locations" }] : []),
             ],
             onChange: v => go({ rank: v as Scope["rank"] }),

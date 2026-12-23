@@ -109,6 +109,14 @@ a.row:hover .rowLeft { color: var(--accent-deep); }
 @media (max-width: 560px) {
   .moverRow { grid-template-columns: minmax(0, 1fr) auto; }
 }
+.needRow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 7px 0; border-top: var(--border); color: inherit; text-decoration: none; }
+.needHead + .needRow { border-top: 0; }
+.needRow:hover .needTitle { color: var(--accent-deep); }
+.needHead { margin: 8px 0 0; font-size: var(--fs-xs); font-weight: 600; color: var(--mute); }
+.needHead:first-child { margin-top: 0; }
+.needTitle { font-size: var(--fs-md); font-weight: 500; }
+.needSub { font-size: var(--fs-xs); color: var(--mute); }
+.needNum { display: flex; flex-direction: column; align-items: flex-end; font-size: var(--fs-sm); white-space: nowrap; }
 .barLabel { font-size: var(--fs-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .barSub { grid-column: 2 / -1; font-size: var(--fs-xs); color: var(--mute); margin-top: -2px; }
 .track { display: block; height: 8px; background: var(--surface-2); border-radius: 999px; overflow: hidden; }

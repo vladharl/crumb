@@ -115,7 +115,7 @@ export function parseScope(sp: Params, now = new Date()): Scope {
     area: id(g("area")),
     line: id(g("line"), "none"),
     split: pick(g("split"), ["none", "type", "status"] as const) ?? "none",
-    rank: pick(g("rank"), ["arr", "accounts", "locations"] as const) ?? "arr",
+    rank: pick(g("rank"), ["arr", "accounts", "locations"] as const) ?? "accounts",
     cmp: cmp && CMP_RE.test(cmp) ? cmp : null,
     fields: readAccountFilters(paramsOf(sp)).fields,
     cohort: readAccountFilters(paramsOf(sp)).cohort ?? null,
@@ -143,7 +143,7 @@ export function scopeQuery(scope: Scope, patch: ScopePatch = {}): string {
   if (s.area) p.set("area", s.area);
   if (s.line) p.set("line", s.line);
   if (s.split !== "none") p.set("split", s.split);
-  if (s.rank !== "arr") p.set("rank", s.rank);
+  if (s.rank !== "accounts") p.set("rank", s.rank);
   if (s.cmp) p.set("cmp", s.cmp);
   return withAccountFilters(p, { arr: null, cohort: s.cohort ?? null, fields: s.fields }).toString();
 }
@@ -154,7 +154,7 @@ export function insightsHref(scope: Scope, patch: ScopePatch = {}): string {
 }
 
 /** Drill-down: the requests behind a number, as a list. `m` names the metric. */
-export type Metric = "new" | "open" | "awaiting" | "untold" | "shipped" | "decided" | "status" | "aged" | "told";
+export type Metric = "new" | "open" | "awaiting" | "untold" | "shipped" | "decided" | "status" | "aged" | "told" | "build" | "fix";
 export function requestsHref(scope: Scope, m: Metric, extra: Record<string, string> = {}, patch: ScopePatch = {}): string {
   const p = new URLSearchParams(scopeQuery(scope, { ...patch, section: "overview", split: "none", cmp: null }));
   p.set("m", m);
