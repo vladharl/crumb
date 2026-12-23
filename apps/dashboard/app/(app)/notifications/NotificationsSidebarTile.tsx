@@ -4,6 +4,8 @@ import { db, notificationPreferences, type WorkspaceUser } from "@crumb/db";
 import { eq } from "drizzle-orm";
 import { getActiveSession } from "@/lib/server";
 import { previewDigest } from "@/lib/vendor-notify";
+import { can } from "@/lib/permissions";
+import { getPerms } from "@/lib/permissions-server";
 import { PreferencesCard, type PrefsState } from "./PreferencesCard";
 
 async function loadPreferences(user: Pick<WorkspaceUser, "id" | "role">): Promise<PrefsState & { lastDigestAt: Date | null }> {
@@ -42,7 +44,7 @@ export async function NotificationsSidebarTile() {
   const { workspace, user } = await getActiveSession();
   const { lastDigestAt, ...prefs } = await loadPreferences(user);
   // The same sections the digest email would carry right now.
-  const digest = await previewDigest(workspace.id, { id: user.id, frequency: prefs.digestFrequency, lastDigestAt });
+  const digest = await previewDigest(workspace.id, { id: user.id, frequency: prefs.digestFrequency, lastDigestAt, hideArr: !can(await getPerms(), "arr.view") });
 
   const headline = digest.sections.length === 0
     ? "Nothing to report yet. Quiet day."

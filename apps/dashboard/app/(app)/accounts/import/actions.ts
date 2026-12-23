@@ -11,8 +11,9 @@ import { importAccountAttributes, type AttrResult } from "@/lib/account-attribut
 export async function runAttributeImport(text: string, opts: { create: boolean; apply: boolean }): Promise<AttrResult | { ok: false; error: string }> {
   const { workspace, user } = await requireSession();
   if (user.role !== "admin" && user.role !== "pm") return { ok: false, error: "Only admins and PMs can import account data." };
-  if (!can(await permsFor(user), "accounts.import")) return { ok: false, error: "Your role cannot import account data." };
-  const r = await importAccountAttributes(workspace.id, text, { dryRun: !opts.apply, create: opts.create });
+  const perms = await permsFor(user);
+  if (!can(perms, "accounts.import")) return { ok: false, error: "Your role cannot import account data." };
+  const r = await importAccountAttributes(workspace.id, text, { dryRun: !opts.apply, create: opts.create, hideArr: !can(perms, "arr.view") });
   if (opts.apply && r.ok) {
     await auditAs(workspace.id, user, { action: "accounts.imported", target: { type: "accounts" }, meta: { created: r.created, updated: r.updated, failed: r.failed, via: "app" } });
     revalidatePath("/accounts");

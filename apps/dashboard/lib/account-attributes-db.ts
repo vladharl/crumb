@@ -32,16 +32,22 @@ type Acct = { id: string | null; name: string; crmId: string | null; arrCents: n
  * Read `text`, match each record to an account and set its ARR and custom
  * values. With dryRun nothing is written: the result says what would change.
  * With create, a record whose name matches no account makes a new one.
+ * With hideArr (a role that can't see ARR) a file that sets ARR is refused whole:
+ * the preview would show the current amount, and the count of changed rows
+ * would confirm a guess.
  * A record that fails leaves its account as it was; the others still apply.
  */
 export async function importAccountAttributes(
   workspaceId: string,
   text: string,
-  opts: { dryRun: boolean; create: boolean },
+  opts: { dryRun: boolean; create: boolean; hideArr: boolean },
 ): Promise<AttrResult> {
   const base: AttrResult = { ok: false, dryRun: opts.dryRun, created: 0, updated: 0, unchanged: 0, failed: 0, ignored: [], errors: [], changes: [] };
   const parsed = parseAttributeRecords(text);
   if (parsed.error) return { ...base, error: parsed.error };
+  if (opts.hideArr && parsed.records.some((r) => r.arr !== undefined || r.arrCents !== undefined)) {
+    return { ...base, error: "Your role can't see ARR, so it can't import it. Remove the ARR column and try again." };
+  }
 
   const [rows, fields] = await Promise.all([
     db.select({ id: accounts.id, name: accounts.name, crmId: accounts.externalCrmId, arrCents: accounts.arrCents, values: accounts.customValues, parentId: accounts.parentAccountId, level: accounts.level })

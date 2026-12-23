@@ -103,6 +103,9 @@ describe("ticket drafts", () => {
     );
     expect(ticketImpactFooter({ ...impact, arrCents: 0, accounts: 1, requesters: 1, threadUrl: null }))
       .toBe("Customer impact: Acme Co, ARR not set. 1 requester.");
+    // A role that can't see ARR: left out, not "ARR not set".
+    expect(ticketImpactFooter({ ...impact, arrCents: null, combinedArrCents: null, threadUrl: null }))
+      .toBe("Customer impact: Acme Co. 4 requesters across 3 accounts.");
     // A GitHub repo may be public: no customer name or revenue.
     expect(ticketImpactFooter(impact, "github")).toBe(
       "Customer impact: 4 requesters across 3 accounts.\n\nThread in Crumb: https://app.test/thread/FB-12",

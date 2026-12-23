@@ -15,6 +15,9 @@ import { checkRateLimitAsync } from "./rate-limit";
 import { lastTurnSideSql, loopOpenSql, notMergedSql } from "./loop-sql";
 import { loopTurn, waitingDays, waitingSince } from "./loop";
 import { byPriorityDesc, formatArr, priority } from "./priority";
+import { maskOne } from "./arr-mask";
+import { can } from "./permissions";
+import { permsFor } from "./permissions-db";
 import { SAMPLE_ACCOUNT_EXTERNAL_ID } from "./samples";
 import { log } from "./log";
 import { weeklyInsightSection } from "./insights/notify";
@@ -436,10 +439,12 @@ async function loadDigestData(workspaceId: string, since: Date, now: number) {
     .innerJoin(accounts, eq(accounts.id, items.accountId))
     .where(and(eq(items.workspaceId, workspaceId), loopOpenSql(items.status), notMergedSql(items.mergedIntoId), real));
 
-  const waiting = open
+  // For a member who can't see ARR: no amounts, and an order that ignores
+  // them (every loop gets the same stand-in, as in the inbox).
+  const waitingFor = (hideArr: boolean) => open
     .map(r => {
       const input = {
-        arrAtStakeCents: Number(r.arrAtStake),
+        arrAtStakeCents: hideArr ? maskOne(0) : Number(r.arrAtStake),
         reachAccounts: r.reachAccounts,
         aiSeverity: r.aiSeverity,
         status: r.status,
@@ -450,7 +455,7 @@ async function loadDigestData(workspaceId: string, since: Date, now: number) {
       const days = Math.floor(waitingDays(waitingSince(input), now));
       const detail = [
         r.accountName,
-        input.arrAtStakeCents > 0 ? formatArr(input.arrAtStakeCents, " ARR at stake") : null,
+        !hideArr && input.arrAtStakeCents > 0 ? formatArr(input.arrAtStakeCents, " ARR at stake") : null,
         days >= 1 ? `waiting ${days} ${days === 1 ? "day" : "days"}` : null,
       ].filter(Boolean).join(" · ");
       return { ...r, ...priority(input, now), createdAtIso: input.createdAtIso, yours: loopTurn(input) === "yours", detail };
@@ -478,7 +483,7 @@ async function loadDigestData(workspaceId: string, since: Date, now: number) {
     .groupBy(items.id, accounts.id)
     .orderBy(desc(closedAt));
 
-  return { waiting, fresh, closed };
+  return { waiting: waitingFor(false), waitingNoArr: waitingFor(true), fresh, closed };
 }
 
 type DigestData = Awaited<ReturnType<typeof loadDigestData>>;
@@ -486,7 +491,7 @@ type DigestData = Awaited<ReturnType<typeof loadDigestData>>;
 /** One member's sections, empty when there's nothing to tell them. Pure. */
 export function digestSections(
   data: DigestData,
-  member: { id: string; cadence: Cadence; since: Date; first: boolean },
+  member: { id: string; cadence: Cadence; since: Date; first: boolean; hideArr: boolean },
   origin: string | null,
 ): DigestSection[] {
   const url = (shortId: string) => (origin ? `${origin}/thread/${shortId}` : null);
@@ -497,8 +502,9 @@ export function digestSections(
   const loop = (r: DigestData["waiting"][number]) => ({ shortId: r.shortId, title: r.title, detail: r.detail, url: url(r.shortId) });
   const when = member.first ? DIGEST[member.cadence].first : "since your last digest";
 
-  add("Waiting on your team", data.waiting, loop);
-  add("Assigned to you and waiting", data.waiting.filter(r => r.assigneeId === member.id), loop);
+  const waiting = member.hideArr ? data.waitingNoArr : data.waiting;
+  add("Waiting on your team", waiting, loop);
+  add("Assigned to you and waiting", waiting.filter(r => r.assigneeId === member.id), loop);
   add(`New ${when}`, data.fresh.filter(r => r.at > member.since), r => ({
     shortId: r.shortId, title: r.title, detail: r.accountName, url: url(r.shortId),
   }));
@@ -511,7 +517,7 @@ export function digestSections(
 /** What a member's next digest would hold right now, for the Settings preview. */
 export async function previewDigest(
   workspaceId: string,
-  member: { id: string; frequency: string; lastDigestAt: Date | null },
+  member: { id: string; frequency: string; lastDigestAt: Date | null; hideArr: boolean },
 ): Promise<{ waiting: number; sections: DigestSection[] }> {
   const now = Date.now();
   const cadence: Cadence = member.frequency === "weekly" ? "weekly" : "daily";
@@ -519,7 +525,7 @@ export async function previewDigest(
   const data = await loadDigestData(workspaceId, since, now);
   return {
     waiting: data.waiting.length,
-    sections: digestSections(data, { id: member.id, cadence, since, first: !member.lastDigestAt }, null),
+    sections: digestSections(data, { id: member.id, cadence, since, first: !member.lastDigestAt, hideArr: member.hideArr }, null),
   };
 }
 
@@ -552,6 +558,7 @@ export async function sendDigests(now = Date.now(), scope?: SQL): Promise<
         workspaceName: workspaces.name,
         email: workspaceUsers.email,
         role: workspaceUsers.role,
+        customRoleId: workspaceUsers.customRoleId,
         frequency: notificationPreferences.digestFrequency,
         lastDigestAt: notificationPreferences.lastDigestAt,
       })
@@ -577,7 +584,8 @@ export async function sendDigests(now = Date.now(), scope?: SQL): Promise<
         // Weekly digests close with the week in numbers, only when there's other news.
         const insights = group.some(m => m.cadence === "weekly") ? await weeklyInsightSection(workspaceId, now, origin) : null;
         for (const m of group) {
-          const sections = digestSections(data, m, origin);
+          const hideArr = !can(await permsFor(m), "arr.view");
+          const sections = digestSections(data, { ...m, hideArr }, origin);
           if (insights && m.cadence === "weekly" && sections.length > 0) sections.push(insights);
           if (sections.length === 0) {
             await markDigested(m, at);

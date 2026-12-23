@@ -22,6 +22,8 @@ export const runtime = "nodejs";
 // dollars; every other key is a custom field by label or id. An empty value
 // clears a field; a key left out keeps its value.
 //
+// A key whose creator can't see ARR gets a 400 for a file that sets it.
+//
 // Query: ?dry_run=1 reports what would change without writing.
 //        ?create=1 makes an account for a name that matches none.
 
@@ -32,7 +34,8 @@ export async function POST(req: Request) {
   if (!key) return NextResponse.json({ error: "unauthorized" }, { status: 401, headers: { "WWW-Authenticate": "Bearer" } });
   if (key.role === "viewer" || !hasScope(key, "write")) return NextResponse.json({ error: "forbidden" }, { status: 403 });
   if (isDemo({ slug: key.workspaceSlug })) return NextResponse.json({ error: "demo_read_only" }, { status: 403 });
-  if (!can(await keyPerms(key), "accounts.import")) return NextResponse.json({ error: "forbidden" }, { status: 403 });
+  const perms = await keyPerms(key);
+  if (!can(perms, "accounts.import")) return NextResponse.json({ error: "forbidden" }, { status: 403 });
 
   const rl = await checkRateLimitAsync(`attrs:${key.apiKeyId}`, { capacity: 10, refillPerSec: 0.2 });
   if (!rl.ok) return tooManyRequests(rl.retryAfterSeconds);
@@ -45,7 +48,7 @@ export async function POST(req: Request) {
   const url = new URL(req.url);
   const flag = (k: string) => ["1", "true", "yes"].includes((url.searchParams.get(k) ?? "").toLowerCase());
   const dryRun = flag("dry_run");
-  const r = await importAccountAttributes(key.workspaceId, text, { dryRun, create: flag("create") });
+  const r = await importAccountAttributes(key.workspaceId, text, { dryRun, create: flag("create"), hideArr: !can(perms, "arr.view") });
   if (r.error) return NextResponse.json({ error: "bad_input", message: r.error }, { status: 400 });
   if (!dryRun) {
     await recordAudit(key.workspaceId, {

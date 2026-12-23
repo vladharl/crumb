@@ -9,9 +9,9 @@ export const TICKET_MODEL = "qwen-35b-8bit";
 
 export type TicketImpact = {
   accountName: string;
-  arrCents: number;
+  arrCents: number | null;
   accounts: number;
-  combinedArrCents: number;
+  combinedArrCents: number | null;
   requesters: number;
   threadUrl: string | null;
 };

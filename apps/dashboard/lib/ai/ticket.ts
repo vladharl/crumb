@@ -18,9 +18,9 @@ export const TICKET_MODEL = AISTACK_MODEL;
 // so no figure in the ticket can be made up.
 export type TicketImpact = {
   accountName: string;
-  arrCents: number;
+  arrCents: number | null;   // null: the drafter's role can't see ARR, so the ticket leaves it out
   accounts: number;          // distinct accounts asking
-  combinedArrCents: number;  // their summed ARR
+  combinedArrCents: number | null;  // their summed ARR, null as above
   requesters: number;        // distinct people asking
   threadUrl: string | null;
 };
@@ -58,12 +58,12 @@ export type SuggestTicketResult = {
 // 4 requesters across 3 accounts." and the link.
 export function ticketImpactFooter(t: TicketImpact, provider?: SuggestTicketInput["provider"]): string {
   const publicRepo = provider === "github";
-  const arr = formatArr(t.arrCents, " ARR");
+  const who = t.arrCents === null ? t.accountName : `${t.accountName}, ${formatArr(t.arrCents, " ARR")}`;
   const people = `${t.requesters} ${t.requesters === 1 ? "requester" : "requesters"}`;
   const reach = t.accounts > 1
-    ? `${people} across ${t.accounts} accounts${!publicRepo && t.combinedArrCents > 0 ? `, ${formatArr(t.combinedArrCents, " ARR at stake")}` : ""}`
+    ? `${people} across ${t.accounts} accounts${!publicRepo && t.combinedArrCents !== null && t.combinedArrCents > 0 ? `, ${formatArr(t.combinedArrCents, " ARR at stake")}` : ""}`
     : people;
-  const lines = [publicRepo ? `Customer impact: ${reach}.` : `Customer impact: ${t.accountName}, ${arr}. ${reach}.`];
+  const lines = [publicRepo ? `Customer impact: ${reach}.` : `Customer impact: ${who}. ${reach}.`];
   if (t.threadUrl) lines.push(`Thread in Crumb: ${t.threadUrl}`);
   return lines.join("\n\n");
 }
