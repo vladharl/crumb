@@ -80,7 +80,7 @@ export function useToast(): ToastApi {
   return ctx;
 }
 
-export function ToastProvider({ children }: { children: ReactNode }) {
+export function ToastProvider({ demo = false, children }: { demo?: boolean; children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const seq = useRef(0);
   const [clocks] = useState(() => toastClocks(id => setToasts(prev => prev.filter(t => t.id !== id))));
@@ -92,10 +92,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const show = useCallback((opts: ToastOptions) => {
     const id = ++seq.current;
-    setToasts(prev => [...prev, { ...opts, id }]);
+    // The public demo refuses every change, which reaches the page as a failed
+    // call. Nothing broke, and a second try gives the same answer.
+    const refused = demo && opts.tone === "error" && /try again/i.test(opts.message);
+    const said: ToastOptions = refused ? { message: "The demo is read-only, so nothing was saved." } : opts;
+    setToasts(prev => [...prev, { ...said, id }]);
     clocks.start(id, opts.duration ?? (opts.action ? 8000 : 6000));
     return id;
-  }, [clocks]);
+  }, [clocks, demo]);
 
   // Clear any outstanding timers on unmount.
   useEffect(() => () => clocks.stopAll(), [clocks]);

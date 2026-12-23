@@ -40,7 +40,7 @@ function randomToken(bytes = 32): string {
 // session join. cache() collapses them to one query per render pass (the
 // cookie can't change mid-request), saving a DB round trip on every
 // authenticated render — including each thread open.
-export const getSession = cache(async function getSession(): Promise<Session | null> {
+const loadSession = cache(async function loadSession(): Promise<Session | null> {
   const cookie = cookies().get(SESSION_COOKIE)?.value;
   if (!cookie) return null;
   const tokenHash = hashCookie(cookie);
@@ -63,14 +63,23 @@ export const getSession = cache(async function getSession(): Promise<Session | n
     ))
     .limit(1);
 
-  if (!row) return null;
-  // The public demo is read-only: no server action runs as its visitor.
-  if (isDemo(row.workspace) && headers().get("next-action")) throw new Error("demo_read_only");
-  return { workspace: row.workspace, user: row.user };
+  return row ? { workspace: row.workspace, user: row.user } : null;
 });
 
-export async function requireSession(): Promise<Session> {
-  const s = await getSession();
+/**
+ * The public demo is read-only: no server action runs as its visitor, except
+ * one that asks for `demoReads`. Pass it only from an action that writes
+ * nothing, sends nothing and calls no other service
+ * (tests/unit/demo-reads.test.ts lists them).
+ */
+export async function getSession(opts: { demoReads?: true } = {}): Promise<Session | null> {
+  const s = await loadSession();
+  if (s && !opts.demoReads && isDemo(s.workspace) && headers().get("next-action")) throw new Error("demo_read_only");
+  return s;
+}
+
+export async function requireSession(opts: { demoReads?: true } = {}): Promise<Session> {
+  const s = await getSession(opts);
   if (!s) {
     // Come back to the page that was asked for once signed in.
     // ponytail: reads a Next 14 internal; if an upgrade drops it, this falls

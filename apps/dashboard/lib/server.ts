@@ -7,8 +7,8 @@ export async function getActiveWorkspace(): Promise<Workspace> {
   return s.workspace;
 }
 
-export async function getActiveSession(): Promise<{ workspace: Workspace; user: WorkspaceUser }> {
-  return requireSession();
+export async function getActiveSession(opts: { demoReads?: true } = {}): Promise<{ workspace: Workspace; user: WorkspaceUser }> {
+  return requireSession(opts);
 }
 
 const RELATIVE_DIVS: Array<[unit: string, ms: number]> = [

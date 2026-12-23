@@ -71,7 +71,7 @@ export async function resumeFlow(): Promise<Result> {
 
 /** Where past requests would go under the rules as saved. Changes nothing. */
 export async function tryRules(): Promise<{ ok: true; preview: Preview } | { ok: false; error: string }> {
-  const { workspace, user } = await getActiveSession();
+  const { workspace, user } = await getActiveSession({ demoReads: true });
   if (user.role !== "admin" && user.role !== "pm" && !isDemo(workspace)) return { ok: false, error: "Only admins and PMs can try the rules." };
   return { ok: true, preview: await previewFlow(workspace) };
 }
