@@ -59,9 +59,19 @@ export async function upsertSignals(
 }
 
 // Requests made since `since` become signals too (SQL fn, migration 0067).
+// One statement covers every workspace, so a workspace, account or request
+// deleted while it runs fails the whole copy on its foreign key (23503). The
+// next try no longer sees the deleted rows.
 export async function mirrorItems(since: Date): Promise<number> {
-  const [r] = await db.execute<{ n: number }>(sql`SELECT crumb_mirror_items(${since.toISOString()}::timestamptz) AS n`);
-  return Number(r?.n ?? 0);
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const [r] = await db.execute<{ n: number }>(sql`SELECT crumb_mirror_items(${since.toISOString()}::timestamptz) AS n`);
+      return Number(r?.n ?? 0);
+    } catch (err) {
+      const e = err as { code?: string; cause?: { code?: string } };
+      if ((e.code ?? e.cause?.code) !== "23503" || attempt >= 5) throw err;
+    }
+  }
 }
 
 // Account names in an upload, matched case-insensitively to this workspace's
