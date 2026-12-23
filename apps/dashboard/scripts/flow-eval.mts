@@ -37,6 +37,7 @@ const look: typeof fixChat = async (...a) => { const r = await fixChat(...a); if
 // Which layer holds what: the word lists, the model, or neither.
 if (process.argv.includes("--topics")) {
   const out: string[] = [];
+  const sum = { fresh: 0, freshHeld: 0, known: 0, knownHeld: 0, bugs: 0, bugsHeld: 0 };
   let through = 0;
   for (const [name, list, hold] of [["New wordings a person must see", PERSON_FRESH, true], ["New small bugs", FINE_FRESH, false], ["Known wordings a person must see", PERSON_TUNED, true], ["Known small bugs", [...FINE, ...FINE_TUNED], false]] as const) {
     let words = 0, model = 0, either = 0;
@@ -49,11 +50,15 @@ if (process.argv.includes("--topics")) {
       if ((w || m) !== hold) odd.push(text);
     }
     if (hold) through += odd.length;
+    if (list === PERSON_FRESH) { sum.fresh = list.length; sum.freshHeld = either; }
+    else if (hold) { sum.known = list.length; sum.knownHeld = either; }
+    else { sum.bugs += list.length; sum.bugsHeld += either; }
     out.push(`${name}: held ${either} of ${list.length} (word lists ${words}, model ${model}).${odd.length ? `\n  ${hold ? "Got through" : "Held for nothing"}:\n${odd.map((o) => `  - ${o}`).join("\n")}` : ""}`);
     console.log(out.at(-1));
   }
   out.push(`No answer from the model: ${quiet}.`);
   console.log(out.at(-1));
+  if (arg("--json")) writeFileSync(arg("--json")!, JSON.stringify({ ...sum, silent: quiet }));
   const md = arg("--md");
   if (md) writeFileSync(md, `# What a person sees first\n\n${out.join("\n\n")}\n`);
   process.exit(through ? 1 : 0);
@@ -88,6 +93,7 @@ for (let round = 1; round <= rounds; round++) {
 }
 const total = `${right} of ${n} right. Wrong fix: ${wrongFix}. Missed fix: ${missedFix}. Product and person mixed up: ${mixed}. No answer from the model: ${silent + quiet}. With the customer's own type and no model: ${asWritten} of ${n}.`;
 console.log(`\n${total}`);
+if (arg("--json")) writeFileSync(arg("--json")!, JSON.stringify({ reports: n, right, wrongFix, silent: silent + quiet }));
 const md = arg("--md");
 if (md) writeFileSync(md, `# Where feedback goes\n\n${total}\n\n| Round | Report | Customer said | Model read | Went to | Should go to | |\n|---|---|---|---|---|---|---|\n${rows.join("\n")}\n`);
 process.exit(wrongFix ? 1 : 0);

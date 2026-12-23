@@ -210,6 +210,7 @@ export async function POST(req: Request) {
       ? { ...(context ?? {}), ...(client_ref ? { client_ref } : {}), ...(voice ? { voice: "recorded" as const } : {}) }
       : context ?? null,
     attachmentIds: attachment_ids,
+    fixPass: r.ctx.fixPass,
   }).catch((err: unknown) => {
     if (err instanceof SubmitterBlockedError) return null;
     throw err;

@@ -21,6 +21,7 @@ import { log } from "@/lib/log";
 import { routeItem } from "@/lib/routing-db";
 import { settleItem } from "@/lib/flow/run";
 import { isTestCustomer } from "@/lib/fix/auto";
+import { takePass } from "@/lib/fix/pass";
 
 // The one way an item is born, whatever the source. The widget POST
 // (app/api/v1/items) calls it once it has resolved the identified customer;
@@ -63,6 +64,8 @@ export type CreateItemInput = {
   // false: skip AI triage + embedding. Autopilot already extracted and embedded
   // the item under its own autopilot_ai allowance.
   triage?: boolean;
+  // The pass of an admin's test link: this request may ship without review.
+  fixPass?: string;
 };
 
 // Thrown by createItem when the submitter's feedback was marked as spam
@@ -192,7 +195,10 @@ export async function createItem(input: CreateItemInput): Promise<Item> {
   // who waits to see it. A duplicate goes where its original went.
   const reads = aiAllowedFor({ ...ws, ...privacy }, input.source) && input.triage !== false && (triageConfigured() || embeddingsConfigured());
   const settle = (type: string | null) => (announce ? settleItem(input.workspaceId, created.id, { type, placed }) : null);
-  if (isTestCustomer(submitter?.email ?? null, bumped.slug)) await settle(null);
+  if (isTestCustomer(submitter?.email ?? null, bumped.slug)) {
+    if (input.fixPass) await takePass({ id: input.workspaceId, slug: bumped.slug }, created.id, input.fixPass, submitter!.email);
+    await settle(null);
+  }
   else if (!reads) void settle(null);
   if (aiAllowedFor({ ...ws, ...privacy }, input.source)) {
     // Initiative suggestion, its own metered unit.

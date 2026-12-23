@@ -11,7 +11,7 @@ export type Ended = { status: string; why: string | null; verdict: string | null
 export function endedWell(r: Ended): boolean | null {
   if (r.verdict === "merged") return true;
   if (r.verdict === "rejected") return false;
-  if (r.status === "people" && (r.why === "tests" || r.why === "ship")) return false;
+  if (r.status === "people" && ["tests", "ship", "undone", "stuck"].includes(r.why ?? "")) return false;
   return null;
 }
 

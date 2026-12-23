@@ -149,10 +149,11 @@ describe("where a request goes", () => {
 });
 
 describe("the brake", () => {
-  const run = (x: "merged" | "rejected" | "tests" | "ship" | "unsure" | "open") =>
+  const run = (x: "merged" | "rejected" | "tests" | "ship" | "undone" | "stuck" | "unsure" | "open") =>
     x === "merged" || x === "rejected" ? { status: "ready", why: null, verdict: x } : x === "open" ? { status: "ready", why: null, verdict: null } : { status: "people", why: x, verdict: null };
   it("stops at three bad ones of the last five that ended", () => {
     expect(brake([run("rejected"), run("tests"), run("ship")])).toEqual({ bad: 3, of: 3 });
+    expect(brake([run("undone"), run("undone"), run("stuck")])).toEqual({ bad: 3, of: 3 });
     expect(brake([run("rejected"), run("merged"), run("tests"), run("merged"), run("rejected")])).toEqual({ bad: 3, of: 5 });
     expect(brake([run("rejected"), run("merged"), run("tests"), run("merged"), run("merged"), run("rejected"), run("rejected")])).toBeNull();
     // A run that made no change, or is still open, says nothing.

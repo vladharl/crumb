@@ -52,6 +52,8 @@ export const AUDIT_ACTIONS = {
   "scim.user_reactivated":   "Turned a teammate back on by SCIM",
   "scim.group_mapped":       "Mapped a SCIM group to a role",
   "routing.updated":         "Changed routing rules",
+  "fix.pass":                "Let one test report ship without review",
+  "fix.published":           "Sent a fix to a public repository",
   "fix.paused":              "Auto-fix paused itself",
   "fix.resumed":             "Turned auto-fix back on",
   "fix.updated":             "Changed when Fix with AI starts and ships",

@@ -390,17 +390,18 @@ export async function loadNeedsYou(ws: Workspace, user: WorkspaceUser): Promise<
         sql`${fixRuns.id} = (SELECT f.id FROM fix_runs f WHERE f.item_id = ${items.id} ORDER BY f.created_at DESC LIMIT 1)`,
         or(
           and(eq(fixRuns.status, "ready"), isNull(fixRuns.verdict), sql`NOT EXISTS (SELECT 1 FROM item_tickets t WHERE t.item_id = ${items.id} AND t.ticket_key = ${fixRuns.issueKey} AND t.status LIKE 'closed%')`),
+          eq(fixRuns.status, "held"),
           and(eq(fixRuns.status, "people"), isNull(items.assigneeId)),
         ),
       ))
       .orderBy(desc(fixRuns.updatedAt))
       .limit(MAX_PER_KIND);
     for (const f of fixes) {
-      const ready = f.status === "ready";
+      const ready = f.status === "ready" || f.status === "held";
       out.push({
         key: `fix:${f.id}`,
         kind: "fix", section: "inbox",
-        title: ready ? `A fix for ${f.shortId} is ready to review` : `${f.shortId} needs a person to fix it`,
+        title: ready ? `A fix for ${f.shortId} ${f.status === "held" ? "is ready to read" : "is ready to review"}` : `${f.shortId} needs a person to fix it`,
         sub: ready ? f.title : `${f.title} · ${whyText(f.why)}`,
         href: `/thread/${f.shortId}`,
         action: ready ? "Review" : "Open",

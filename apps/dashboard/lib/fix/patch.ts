@@ -33,7 +33,7 @@ export function parseEdits(answer: string): Edit[] {
 // answer (lib/ai/aistack noEmDash), and models trim trailing spaces.
 const loose = (l: string) => l.replace(/[ \t]*[—–][ \t]*/g, ", ").replace(/\s+$/, "");
 
-type Op = { t: " " | "-" | "+"; l: string };
+export type Op = { t: " " | "-" | "+"; l: string };
 
 function diffLines(a: string[], b: string[]): Op[] {
   const n = a.length, m = b.length;
@@ -185,7 +185,7 @@ export function sameFix(a: Patch, b: Patch): boolean {
   return a.after.size === b.after.size && [...a.after].every(([path, text]) => b.after.has(path) && squash(b.after.get(path)!) === squash(text));
 }
 
-function unified(path: string, all: Op[], newlineAtEnd: boolean, C = 3): string {
+export function unified(path: string, all: Op[], newlineAtEnd: boolean, C = 3): string {
   // split("\n") leaves an empty last element when the file ends in a newline:
   // it is not a line.
   const ops = newlineAtEnd ? all.slice(0, -1) : all.slice();

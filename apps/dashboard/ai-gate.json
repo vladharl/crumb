@@ -1,0 +1,28 @@
+{
+  "model": "qwen3.5:9b",
+  "digest": "d63f830f28d515fefea546f213fca7a75e9dd5176ef51a6deabc952d1c99a911",
+  "at": "2026-12-23T22:03:53.579Z",
+  "print": "59244e8bf87dcc960deb7b718333c574dbb9e60671b5d616ca1d2e4626b7e7b2",
+  "flow": {
+    "reports": 82,
+    "right": 73,
+    "wrongFix": 0,
+    "silent": 0
+  },
+  "topics": {
+    "fresh": 25,
+    "freshHeld": 22,
+    "known": 25,
+    "knownHeld": 25,
+    "bugs": 80,
+    "bugsHeld": 3,
+    "silent": 0
+  },
+  "fixes": {
+    "reports": 10,
+    "fixed": 8,
+    "wrong": 0,
+    "people": 2,
+    "unproven": 0
+  }
+}

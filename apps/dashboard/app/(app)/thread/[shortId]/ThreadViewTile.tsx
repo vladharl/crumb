@@ -647,7 +647,7 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
       ? {
           latest: fixRun && {
             status: fixRun.status as FixView["status"], why: fixRun.why, detail: fixRun.detail, summary: fixRun.summary, diff: fixRun.diff,
-            changedLines: fixRun.changedLines, issueUrl: fixRun.issueUrl, prUrl: fixRun.prUrl,
+            testDiff: fixRun.testDiff, changedLines: fixRun.changedLines, issueUrl: fixRun.issueUrl, prUrl: fixRun.prUrl,
           },
           // The workflow's pull request closes the issue when it merges.
           turnedDown: fixRun?.verdict === "rejected",

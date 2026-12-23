@@ -7,7 +7,7 @@
 export const MAX_CHANGED_LINES = 20;
 export const MAX_FILES = 2;
 
-export type PeopleWhy = "too_big" | "sensitive" | "unsure" | "no_code" | "failed";
+export type PeopleWhy = "too_big" | "sensitive" | "unsure" | "no_code" | "no_test" | "failed";
 
 // Never edited, whatever the size: what runs in CI or at install, what holds
 // secrets, and what steers other tools.
@@ -29,7 +29,14 @@ export const blockedPath = (path: string) => path.startsWith("/") || path.split(
 // The team's own list: a folder or a file from the top of the repository.
 export const offLimits = (path: string, never: readonly string[]) => never.some((n) => path.toLowerCase() === n.toLowerCase() || path.toLowerCase().startsWith(`${n.toLowerCase()}/`));
 export const sensitivePath = (path: string) => SENSITIVE.test(path);
-export const sourcePath = (path: string) => CODE.test(path) && !NOT_SOURCE.test(path) && !blockedPath(path);
+export const sourcePath = (path: string) => CODE.test(path) && !NOT_SOURCE.test(path) && !testPath(path) && !blockedPath(path);
+
+// Where a new test may go: a file that already holds tests. Browser tests need
+// a running app, so they are left out. The workflow has the same list.
+const TEST = /(^|\/)(tests?|__tests__|spec)\/|\.(test|spec)\.[a-z]+$|_test\.(go|py)$|(^|\/)test_[^/]+\.py$|Tests?\.(swift|java|kt|cs)$|_spec\.rb$/;
+const NOT_UNIT = /(^|\/)(e2e[^/]*|fixtures?|__mocks__|helpers?|dist|build|out|coverage)\/|\.(css|scss|less|html|d\.ts)$/i;
+export const testPath = (path: string) => CODE.test(path) && TEST.test(path) && !NOT_UNIT.test(path) && !blockedPath(path);
+export const MAX_TEST_LINES = 40;
 
 // Lines a small bug fix has no reason to add. `before` is the whole file as it
 // was: a link already in it may move, a new one may not arrive.

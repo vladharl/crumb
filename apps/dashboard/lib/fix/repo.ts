@@ -3,7 +3,8 @@ import { gunzip } from "node:zlib";
 import { promisify } from "node:util";
 import { githubApi } from "@/lib/integrations/github";
 import type { RepoFile } from "./find";
-import { sourcePath } from "./rules";
+import { sourcePath, testPath } from "./rules";
+import { checkWorkflow } from "./workflow";
 
 // The source files of a repository's default branch, read in one download
 // (GitHub's tarball) and kept in memory for this run only.
@@ -14,11 +15,37 @@ const MAX_FILE = 200_000;
 
 export const FIX_WORKFLOW_PATH = ".github/workflows/crumb-fix.yml";
 
-export async function hasFixWorkflow(installationId: string, repo: string): Promise<boolean> {
-  const r = await githubApi(installationId, `/repos/${repo}/contents/${FIX_WORKFLOW_PATH}`);
-  if (r.status === 404) return false;
-  if (!r.ok) throw new Error(`github_contents_failed: ${r.status}`);
-  return true;
+export type RepoProblem = "no_fix_workflow" | "fix_workflow_changed" | "fix_workflow_secrets" | "fix_workflow_unpinned" | "unprotected_main";
+type Rule = { type?: string; parameters?: { required_approving_review_count?: number; required_status_checks?: unknown[] } };
+
+/**
+ * May a fix start here? The workflow must still be ours (./workflow), and
+ * nothing may reach the default branch past a pull request with a status check
+ * and an approval. A run that ships by an admin's pass needs no approval.
+ *
+ * Only rulesets count: this app may not read who has to approve under GitHub's
+ * older branch protection, and a guess is no guardrail. Throws when GitHub
+ * doesn't answer.
+ */
+export async function checkRepo(installationId: string, repo: string, ship: boolean): Promise<{ ok: true; isPublic: boolean } | { ok: false; error: RepoProblem }> {
+  const get = async (path: string) => {
+    const r = await githubApi(installationId, `/repos/${repo}${path}`);
+    if (!r.ok && r.status !== 404) throw new Error(`github_repo_check_failed: ${r.status}`);
+    return r.ok ? ((await r.json()) as unknown) : null;
+  };
+  const [file, about] = await Promise.all([get(`/contents/${FIX_WORKFLOW_PATH}`), get("")]) as [{ content?: string } | null, { default_branch?: string; private?: boolean } | null];
+  if (!about?.default_branch) throw new Error("github_repo_check_failed: no default branch");
+  if (!file) return { ok: false, error: "no_fix_workflow" };
+  const state = checkWorkflow(Buffer.from(file.content ?? "", "base64").toString("utf8"));
+  if (state !== "ok") return { ok: false, error: `fix_workflow_${state}` };
+
+  const rules = (await get(`/rules/branches/${encodeURIComponent(about.default_branch)}?per_page=100`)) as Rule[] | null;
+  const has = (type: string, ok: (p: NonNullable<Rule["parameters"]>) => boolean) => Array.isArray(rules) && rules.some((r) => r.type === type && ok(r.parameters ?? {}));
+  if (!has("pull_request", (p) => ship || (p.required_approving_review_count ?? 0) >= 1) || !has("required_status_checks", (p) => !!p.required_status_checks?.length)) {
+    return { ok: false, error: "unprotected_main" };
+  }
+  // Unsure counts as public.
+  return { ok: true, isPublic: about.private !== true };
 }
 
 export async function loadRepo(installationId: string, repo: string): Promise<RepoFile[]> {
@@ -36,7 +63,7 @@ export async function loadRepo(installationId: string, repo: string): Promise<Re
 
 const str = (b: Buffer) => { const end = b.indexOf(0); return b.toString("utf8", 0, end < 0 ? b.length : end); };
 
-// Regular source files of a tar, without the top folder GitHub adds. Long
+// Regular source and test files of a tar, without the top folder GitHub adds. Long
 // paths come in a pax header ("path=…") before the file.
 export function untar(tar: Buffer): RepoFile[] {
   const out: RepoFile[] = [];
@@ -58,7 +85,7 @@ export function untar(tar: Buffer): RepoFile[] {
     if (type !== "g") long = null;
     if (type !== "0" && type !== "\0") continue;
     const path = full.slice(full.indexOf("/") + 1);
-    if (size > MAX_FILE || !sourcePath(path) || body.includes(0)) continue;
+    if (size > MAX_FILE || !(sourcePath(path) || testPath(path)) || body.includes(0)) continue;
     out.push({ path, text: body.toString("utf8") });
   }
   return out;
