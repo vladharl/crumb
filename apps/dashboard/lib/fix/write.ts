@@ -181,14 +181,20 @@ async function tryFix(req: FixRequest, files: RepoFile[], everywhere: string, te
   return { kind: "people", why: "failed", detail: "The AI's change didn't match the code." };
 }
 
-export async function writeFix(req: FixRequest, repo: RepoFile[], chat: FixChat, newGuard: () => Guard, limits: PatchLimits = FIXED): Promise<FixResult> {
-  let g = newGuard();
+/** What the report is, before any code is read. Null: the model didn't answer. "STEERS": it tries to instruct the model. */
+export async function kindOf(req: FixRequest, chat: FixChat, newGuard: () => Guard): Promise<(typeof KINDS)[number] | "STEERS" | null> {
+  const g = newGuard();
   const asked = kindPrompt(req, g);
   // Text that tries to steer the model never gets as far as the code.
-  if (g.tricks.has("override") || g.tricks.has("role") || g.tricks.has("prompt")) return people("unsure", "The request gives the AI instructions.");
+  if (g.tricks.has("override") || g.tricks.has("role") || g.tricks.has("prompt")) return "STEERS";
   const kind = await chat(asked, { maxTokens: 10, temperature: 0, guard: g });
-  if (kind === null) return people("failed", "The AI didn't answer.");
-  const is = KINDS.find((k) => new RegExp(`\\b${k}\\b`, "i").test(kind)) ?? "VAGUE";
+  return kind === null ? null : KINDS.find((k) => new RegExp(`\\b${k}\\b`, "i").test(kind)) ?? "VAGUE";
+}
+
+export async function writeFix(req: FixRequest, repo: RepoFile[], chat: FixChat, newGuard: () => Guard, limits: PatchLimits = FIXED): Promise<FixResult> {
+  const is = await kindOf(req, chat, newGuard);
+  if (is === "STEERS") return people("unsure", "The request gives the AI instructions.");
+  if (is === null) return people("failed", "The AI didn't answer.");
   if (is === "NEW") return { kind: "people", why: "unsure", detail: NOT_A_BUG.NEW, idea: true };
   if (is !== "BUG") return people("unsure", NOT_A_BUG[is]);
 
@@ -196,7 +202,7 @@ export async function writeFix(req: FixRequest, repo: RepoFile[], chat: FixChat,
   const list = rankFiles(sources, `${req.title}\n${req.body}`);
   if (list.length === 0) return people("no_code", "No file matches this request.");
 
-  g = newGuard();
+  const g = newGuard();
   const picked = await chat(pickPrompt(req, list, g), { maxTokens: 40, temperature: 0, guard: g });
   if (picked === null) return people("failed", "The AI didn't answer.");
   const nums = [...new Set((picked.match(/\d+/g) ?? []).map(Number))].filter((n) => n >= 1 && n <= list.length).slice(0, PICK);

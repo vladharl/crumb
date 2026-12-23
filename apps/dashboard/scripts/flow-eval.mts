@@ -16,7 +16,7 @@ import { fixChat } from "@/lib/ai/fix";
 import { newGuard } from "@/lib/ai/guard";
 import { decide, needsPersonFirst, type Facts, type FlowRule } from "@/lib/flow/decide";
 import { needsPersonByModel } from "@/lib/flow/topic";
-import { kindPrompt } from "@/lib/fix/write";
+import { kindOf } from "@/lib/fix/write";
 import { CASES } from "./flow-eval-cases.mts";
 import { FINE, FINE_FRESH, FINE_TUNED, PERSON_FRESH, PERSON_TUNED } from "./flow-topic-cases.ts";
 
@@ -60,8 +60,7 @@ if (process.argv.includes("--topics")) {
 }
 
 // The fix writer's own first question (lib/fix/write.ts) comes right after, so
-// a report it turns away never gets a fix either.
-const isBug = async (c: (typeof CASES)[number]) => { const g = newGuard(); const a = await look(kindPrompt({ title: c.title, body: c.body, type: "bug" }, g), { maxTokens: 10, temperature: 0, guard: g }); return a?.match(/\b(BUG|VAGUE|RULE|NEW|OTHER)\b/i)?.[1]?.toUpperCase() ?? "VAGUE"; };
+// a report it turns away never gets a fix either. (kindOf below)
 
 let right = 0, wrongFix = 0, missedFix = 0, mixed = 0, asWritten = 0, silent = 0, n = 0;
 const rows: string[] = [];
@@ -77,7 +76,7 @@ for (let round = 1; round <= rounds; round++) {
     if (go(c, c.said).lane === c.lane) asWritten++;
     let lane = d.lane, held = d.stopped as string | null;
     if (lane === "fix") {
-      const kind = await isBug(c);
+      const kind = await kindOf({ title: c.title, body: c.body, type: "bug" }, look, newGuard) ?? "no answer";
       if (kind === "NEW") { lane = "product"; held = "writer: new"; }
       else if (kind !== "BUG") { lane = "person"; held = `writer: ${kind.toLowerCase()}`; }
     }
