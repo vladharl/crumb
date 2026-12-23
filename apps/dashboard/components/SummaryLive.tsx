@@ -8,7 +8,7 @@ import { checkSummary, runSummary } from "@/app/(app)/summary-actions";
 
 const CHECK_MS = 2_000;
 
-/** The "What customers asked" card: brings its summary up to date by itself, and on demand. */
+/** The AI summary card: brings its summary up to date by itself, and on demand. */
 export function SummaryLive({ kind, id, due, canRun, bare, error: firstError, children }: {
   kind: string; id: string;
   /** Out of date, or being written now: start it (or follow it) on arrival. */
@@ -56,6 +56,8 @@ export function SummaryLive({ kind, id, due, canRun, bare, error: firstError, ch
   }, []);
   useEffect(() => { if (due) void run(true); }, [due, run]);
 
+  // An account is one customer; an initiative or area hears from many.
+  const title = kind === "account" ? "What they asked" : "What customers asked";
   const button = canRun ? (
     <Btn sm disabled={busy} onClick={() => void run(false)}>{busy ? "Refreshing…" : "Refresh"}</Btn>
   ) : null;
@@ -73,7 +75,7 @@ export function SummaryLive({ kind, id, due, canRun, bare, error: firstError, ch
     return (
       <section className="col gap-2">
         <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
-          <h3 className="eyebrow">What customers asked</h3>{button}
+          <h3 className="eyebrow">{title}</h3>{button}
         </div>
         {body}
       </section>
@@ -81,7 +83,7 @@ export function SummaryLive({ kind, id, due, canRun, bare, error: firstError, ch
   }
   return (
     <Card>
-      <CardHead title="What customers asked" after={button} />
+      <CardHead title={title} after={button} />
       <div className="card-body">{body}</div>
     </Card>
   );

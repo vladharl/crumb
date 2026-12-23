@@ -15,7 +15,7 @@ test("summarizes an account by itself, with links to its requests", async ({ pag
   await page.goto("/accounts");
   // By its address: a click before the page is interactive is lost.
   await page.goto((await page.getByRole("link", { name: account }).first().getAttribute("href"))!);
-  const card = page.locator(".card", { hasText: "What customers asked" });
+  const card = page.locator(".card", { hasText: "What they asked" });
   await expect(card).toBeVisible();
   await expect(card.getByText("Export to CSV.")).toBeVisible({ timeout: 20_000 });
   await expect(card.getByRole("link", { name: a })).toHaveAttribute("href", `/thread/${a}`);
