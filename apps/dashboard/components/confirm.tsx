@@ -12,6 +12,8 @@ export type ConfirmOptions = {
   cancelLabel?: string;
   /** Styles the confirm button as a destructive (red) action. */
   destructive?: boolean;
+  /** One extra choice under the body, as a checkbox. `onChange` hears each flip. */
+  option?: { label: string; defaultChecked: boolean; onChange: (checked: boolean) => void };
 };
 
 type Pending = ConfirmOptions & { resolve: (ok: boolean) => void };
@@ -75,6 +77,16 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
           <h3 className="serif" style={{ margin: "0 0 8px", fontSize: 17 }}>{pending.title}</h3>
           {pending.body && (
             <p className="text-sm muted" style={{ margin: "0 0 16px", lineHeight: 1.55 }}>{pending.body}</p>
+          )}
+          {pending.option && (
+            <label className="row gap-2 center text-sm" style={{ margin: "0 0 16px", minHeight: 24, cursor: "pointer" }}>
+              <input
+                type="checkbox"
+                defaultChecked={pending.option.defaultChecked}
+                onChange={e => pending.option?.onChange(e.target.checked)}
+              />
+              {pending.option.label}
+            </label>
           )}
           {/* Initial focus: Cancel on destructive confirms so a reflex Enter
               backs out, the primary action otherwise. */}

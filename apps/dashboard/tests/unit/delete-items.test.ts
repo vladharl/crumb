@@ -140,6 +140,33 @@ describe.skipIf(!reachable && !process.env.CI)("Delete and Mark as spam", () => 
     expect(submitter!.blockedAt).toBeNull();
   });
 
+  it("deletes what was merged into an item along with it when asked, and never for spam", async () => {
+    const a = await workspace();
+    const admin = await a.member("admin");
+    const pat = await a.person("pat@acme.test");
+    const lee = await a.person("lee@acme.test");
+    const pair = async () => {
+      const canonical = await a.item(pat);
+      const merged = await a.item(lee, { status: "duplicate", mergedIntoId: canonical.id, mergedAt: new Date() });
+      return { canonical, merged };
+    };
+    const left = async (ids: string[]) => (await db.select({ id: items.id }).from(items).where(inArray(items.id, ids))).map(r => r.id);
+
+    const one = await pair();
+    const other = await pair();
+    expect(await deleteItems(a.actor(admin, "admin"), { shortIds: [one.canonical.shortId], mode: "delete", withMerged: true }))
+      .toEqual({ ok: true, deleted: 2, restored: 0, blocked: 0 });
+    expect(await left([one.canonical.id, one.merged.id])).toEqual([]);
+    expect(await left([other.canonical.id, other.merged.id])).toHaveLength(2);
+
+    // Spam: lee sent the merged one, and isn't the spammer.
+    expect(await deleteItems(a.actor(admin, "admin"), { shortIds: [other.canonical.shortId], mode: "spam", withMerged: true }))
+      .toEqual({ ok: true, deleted: 1, restored: 1, blocked: 1 });
+    expect(await left([other.canonical.id, other.merged.id])).toEqual([other.merged.id]);
+    const [sender] = await db.select({ blockedAt: accountUsers.blockedAt }).from(accountUsers).where(eq(accountUsers.id, lee));
+    expect(sender!.blockedAt).toBeNull();
+  });
+
   it("marks as spam: blocks the submitter, refuses their next request and widget replies, and drops their emails", async () => {
     vi.stubEnv("CRUMB_INBOUND_SECRET", "inbound-test-secret");
     const a = await workspace();

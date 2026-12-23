@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, inArray, isNotNull, isNull, notIlike, notInArray, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, notIlike, notInArray, sql, type SQL } from "drizzle-orm";
 import { db, items, accountUsers, attachments, replies, replayChunks, replaySessions, statusEvents } from "@crumb/db";
 import { deleteBytes } from "@/lib/storage";
 import { log } from "@/lib/log";
@@ -18,6 +18,7 @@ import type { VendorActor } from "@/lib/items/mutations";
 // re-ingests the record), and items.merged_into_id, which would strand every
 // request merged into a deleted one as Duplicate of nothing. Those are
 // restored first: back to the status they had before the merge, unmerged.
+// Unless the admin chose to delete them too (withMerged).
 // Spam also blocks each item's submitter (account_users.blocked_at): their new
 // requests, widget replies, email replies and forwarded emails are turned
 // away. Not a reserved .invalid placeholder, which stands for a teammate (their
@@ -33,7 +34,7 @@ const DELETE_MAX = 50;
 // (lib/privacy/retention) and data subject requests by API key.
 export async function deleteItems(
   actor: Omit<VendorActor, "actorWorkspaceUserId"> & { actorWorkspaceUserId: string | null },
-  input: { shortIds: string[]; mode: DeleteMode },
+  input: { shortIds: string[]; mode: DeleteMode; withMerged?: boolean },
 ): Promise<{ ok: true; deleted: number; restored: number; blocked: number } | { ok: false; error: string }> {
   const { shortIds, mode } = input;
   if (actor.role !== "admin") return { ok: false, error: "admin_only" };
@@ -45,11 +46,17 @@ export async function deleteItems(
   if (wanted.length > DELETE_MAX) return { ok: false, error: "too_many_items" };
 
   const done = await db.transaction(async (tx) => {
-    const targets = await tx
+    const pick = (which: SQL) => tx
       .select({ id: items.id, shortId: items.shortId, submitterId: items.submitterId, mergedIntoId: items.mergedIntoId })
       .from(items)
-      .where(and(eq(items.workspaceId, actor.workspaceId), inArray(items.shortId, wanted)));
+      .where(and(eq(items.workspaceId, actor.workspaceId), which));
+    const targets = await pick(inArray(items.shortId, wanted));
     if (targets.length === 0) return null;
+    // Never for spam, which would block everyone who sent one of them.
+    if (input.withMerged && mode === "delete") {
+      const named = targets.map(t => t.id);
+      targets.push(...await pick(and(inArray(items.mergedIntoId, named), notInArray(items.id, named))!));
+    }
     const ids = targets.map(t => t.id);
     const now = new Date();
 

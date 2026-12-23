@@ -824,7 +824,12 @@ export function InboxTable({
   });
 
   function removeSelected(mode: "delete" | "spam") {
-    deleteItems(rows.filter(r => selected.has(r.id)).map(r => ({ shortId: r.shortId, title: r.title })), mode);
+    const picked = rows.filter(r => selected.has(r.id));
+    deleteItems(picked.map(r => ({
+      shortId: r.shortId,
+      title: r.title,
+      mergedCount: r.mergedCount - picked.filter(m => m.mergedIntoId === r.id).length,
+    })), mode);
   }
 
   // ── Keyboard triage (triage-keys.ts): j/k walk the rows by focusing each
@@ -1759,7 +1764,7 @@ export function InboxTable({
                         mergedCount={it.mergedCount}
                         decisionLog={decisionLog}
                         onStatusOptimistic={s => setOptimisticStatus([it.id], s)}  // s===null reverts
-                        onDelete={isAdmin ? mode => deleteItems([{ shortId: it.shortId, title: it.title }], mode) : undefined}
+                        onDelete={isAdmin ? mode => deleteItems([{ shortId: it.shortId, title: it.title, mergedCount: it.mergedCount }], mode) : undefined}
                       />
                     </div>
                   </span>

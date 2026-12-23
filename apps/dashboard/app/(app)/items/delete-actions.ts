@@ -12,12 +12,13 @@ import { log } from "@/lib/log";
 export async function deleteItems(
   shortIds: string[],
   mode: DeleteMode,
+  withMerged = false,
 ): Promise<{ ok: true; deleted: number; restored: number; blocked: number } | { ok: false; error: string }> {
   const { workspace, user } = await getActiveSession();
   try {
     const r = await deleteItemsCore(
       { workspaceId: workspace.id, actorWorkspaceUserId: user.id, role: user.role as VendorRole },
-      { shortIds, mode },
+      { shortIds, mode, withMerged: withMerged === true },
     );
     // Items count everywhere: inbox, threads, accounts, initiatives, Insights.
     if (r.ok) revalidatePath("/", "layout");
