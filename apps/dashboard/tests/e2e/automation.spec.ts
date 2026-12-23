@@ -59,3 +59,15 @@ test("the counts in the sidebar line up", async ({ page }) => {
   expect(centers.length).toBeGreaterThan(1);
   expect(Math.max(...centers) - Math.min(...centers)).toBeLessThanOrEqual(1);
 });
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  test("a tap opens the help on a title and keeps it on the screen", async ({ page }) => {
+    await page.goto("/automation/reply-times");
+    await page.waitForLoadState("networkidle");
+    await page.getByRole("button", { name: "How reply times work" }).tap();
+    const box = (await page.getByRole("tooltip").boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(390);
+  });
+});

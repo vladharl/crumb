@@ -8,7 +8,9 @@ import s from "./insights.module.css";
 // (tap a point or bar to see it, tap its link to open the requests), and can
 // show its numbers as a table instead.
 
-/** A small "i" that shows a metric's definition on hover, focus or tap. */
+/** A small raised "i" that shows a definition on hover, keyboard focus or tap.
+ *  A tap also enters and focuses the button, so those two leave touch alone:
+ *  otherwise the tap's click would close what they had just opened. */
 export function Info({ children, label = "What this means" }: { children: ReactNode; label?: string }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
@@ -20,9 +22,9 @@ export function Info({ children, label = "What this means" }: { children: ReactN
     return () => document.removeEventListener("pointerdown", off);
   }, [open]);
   return (
-    <span ref={ref} className={s.info} onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
+    <span ref={ref} className={s.info} onPointerEnter={e => { if (e.pointerType === "mouse") setOpen(true); }} onPointerLeave={e => { if (e.pointerType === "mouse") setOpen(false); }}>
       <button type="button" className={s.infoBtn} aria-label={label} aria-expanded={open} aria-describedby={open ? id : undefined}
-        onClick={() => setOpen(o => !o)} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)}
+        onClick={() => setOpen(o => !o)} onFocus={e => { if (e.currentTarget.matches(":focus-visible")) setOpen(true); }} onBlur={() => setOpen(false)}
         onKeyDown={e => { if (e.key === "Escape") setOpen(false); }}>i</button>
       {open && <span role="tooltip" id={id} className={s.infoTip}>{children}</span>}
     </span>

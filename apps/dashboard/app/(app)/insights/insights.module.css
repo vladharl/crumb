@@ -65,12 +65,16 @@ a.kpiLink:hover { background: var(--hover); }
 .spark { flex-shrink: 0; }
 
 /* ── Info tooltip ────────────────────────────────────────── */
-.info { position: relative; display: inline-flex; vertical-align: middle; margin-left: 4px; }
+/* Raised like an exponent, at the top right of the words it explains. The em
+   values follow the title's size, and take back most of the space before it. */
+.info { position: relative; display: inline-flex; vertical-align: calc(0.6em - 3px); margin-left: calc(2px - 0.12em); line-height: 0; }
 .infoBtn {
-  appearance: none; width: 18px; height: 18px; padding: 0; border-radius: 999px; border: 1px solid var(--hair-strong);
-  background: var(--surface); color: var(--mute); font: 600 10px/1 var(--font-body); cursor: help;
+  appearance: none; position: relative; width: 13px; height: 13px; padding: 0; border-radius: 999px; border: 1px solid var(--hair-strong);
+  background: none; color: var(--mute); font: 600 9px/1 var(--font-body); letter-spacing: 0; text-transform: none; cursor: help;
   display: inline-flex; align-items: center; justify-content: center;
 }
+/* Small to look at, still easy to point at or tap. */
+.infoBtn::after { content: ""; position: absolute; inset: -9px; }
 .infoBtn:hover { color: var(--text); border-color: var(--brown-50); }
 .infoTip {
   position: absolute; z-index: 70; top: calc(100% + 6px); right: -8px; width: 240px; max-width: 70vw;
@@ -78,6 +82,8 @@ a.kpiLink:hover { background: var(--hover); }
   font: 400 var(--fs-sm)/1.45 var(--font-body); text-transform: none; letter-spacing: 0; white-space: normal; text-align: left;
   box-shadow: var(--sh-soft);
 }
+/* Under a page title, below the title's own words. */
+h1 .infoTip { top: calc(100% + 26px); }
 
 /* ── Rows, bars, lists ───────────────────────────────────── */
 .row {
