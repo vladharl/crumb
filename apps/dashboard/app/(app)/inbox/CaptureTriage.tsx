@@ -104,7 +104,7 @@ function CaptureRowInline({ capture, accounts, canWrite }: { capture: CaptureRow
   async function dismiss() {
     const ok = await confirm({
       title: "Dismiss this capture?",
-      body: "It won't become a request. You can undo right after.",
+      body: "It won't become a request.",
       confirmLabel: "Dismiss",
       destructive: true,
     });

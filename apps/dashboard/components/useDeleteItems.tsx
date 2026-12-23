@@ -22,7 +22,7 @@ export type DeleteItemsOptions = {
 // bigger selection is turned down before anything disappears.
 const DELETE_MAX = 50;
 
-// What goes, what spam does on top, and that nobody hears about it.
+// What goes, and what spam does on top. The toast offers Undo, so this doesn't.
 function confirmCopy(list: Target[], mode: Mode) {
   const n = list.length;
   const one = n === 1;
@@ -32,7 +32,7 @@ function confirmCopy(list: Target[], mode: Mode) {
   if (mode === "spam") {
     return {
       title: one ? "Mark this as spam?" : `Mark ${n} requests as spam?`,
-      body: `${named} will be deleted for good, and ${one ? "its submitter is" : "their submitters are"} blocked: new feedback and email replies from them are turned away. ${merged > 0 ? `The ${mergedNoun} merged into ${one ? "it" : "them"} ${merged === 1 ? "goes" : "go"} back to the inbox. ` : ""}Nobody is emailed. You can undo right after.`,
+      body: `${named} will be deleted and ${one ? "its submitter" : "their submitters"} blocked.${merged > 0 ? ` The ${mergedNoun} merged into ${one ? "it" : "them"} ${merged === 1 ? "goes" : "go"} back to the inbox.` : ""}`,
       confirmLabel: "Mark as spam",
       // Other people sent those, so spam never takes them along.
       optionLabel: null,
@@ -40,7 +40,7 @@ function confirmCopy(list: Target[], mode: Mode) {
   }
   return {
     title: one ? "Delete this request?" : `Delete ${n} requests?`,
-    body: `${named} and ${one ? "its conversation" : "their conversations"} will be deleted for good. ${one ? "It stops" : "They stop"} counting toward ARR and Insights, and nobody is emailed. You can undo right after.`,
+    body: `${named} and ${one ? "its conversation" : "their conversations"} will be deleted.`,
     confirmLabel: one ? "Delete" : `Delete ${n}`,
     optionLabel: merged > 0 ? `Also delete the ${mergedNoun} merged into ${one ? "it" : "them"}` : null,
   };
