@@ -35,3 +35,21 @@ test("light by default on a dark device; each pick is kept", async ({ page }) =>
   await page.getByRole("button", { name: "Account menu" }).filter({ visible: true }).click();
   await expect(page.getByRole("button", { name: "Theme: Match device" })).toBeVisible();
 });
+
+// The sidebar clips what leaves it, so the open menu must stay inside.
+for (const side of ["full", "mini"]) {
+  test(`the Theme menu shows whole in the ${side} sidebar`, async ({ page, context, baseURL }) => {
+    await context.addCookies([{ name: "crumb_side", value: side, url: baseURL! }]);
+    await page.goto("/home");
+    await page.getByRole("button", { name: "Account menu" }).filter({ visible: true }).click();
+    await page.getByRole("button", { name: /^Theme:/ }).click();
+    await page.waitForTimeout(400); // the menu's open animation
+    for (const label of ["Light", "Dark", "Match device"]) {
+      const whole = await page.getByRole("option", { name: label }).evaluate(el => {
+        const r = el.getBoundingClientRect(), y = r.top + r.height / 2;
+        return [r.left + 4, r.right - 4].every(x => el.contains(document.elementFromPoint(x, y)));
+      });
+      expect(whole, label).toBe(true);
+    }
+  });
+}
