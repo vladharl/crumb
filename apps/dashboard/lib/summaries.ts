@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { db, accounts, aiSummaries, initiatives, items, productAreas, type AiSummary, type Workspace } from "@crumb/db";
 import { withAiBudget } from "@/lib/ai/run";
@@ -55,6 +56,24 @@ export async function summaryRequests(ws: Workspace, kind: SummaryKind, id: stri
     }));
 }
 
+/** Changes when a request is added, removed or edited. Not on a status change: what was asked is the same. */
+export function inputsHash(requests: SummaryInput["requests"]): string {
+  const h = createHash("sha256");
+  for (const r of requests) h.update(JSON.stringify([r.shortId, r.title, r.body]));
+  return h.digest("hex");
+}
+
+// A busy account gets a new summary at most this often on its own. The button has no such wait.
+const AUTO_EVERY_MS = 60 * 60_000;
+
+/** Whether a summary should be written without anyone asking for it. */
+export function summaryDue(row: Pick<AiSummary, "body" | "createdAt"> | null, requests: SummaryInput["requests"], now = Date.now()): boolean {
+  if (requests.length === 0) return false;
+  if (!row) return true;
+  if (row.body.inputs === inputsHash(requests)) return false;
+  return !row.body.inputs || now - row.createdAt.getTime() > AUTO_EVERY_MS;
+}
+
 export type RefreshResult = { ok: true; summary: AiSummary } | { ok: false; error: string };
 
 export async function refreshSummary(ws: Workspace, userId: string, kind: SummaryKind, id: string): Promise<RefreshResult> {
@@ -66,9 +85,43 @@ export async function refreshSummary(ws: Workspace, userId: string, kind: Summar
   const run = await withAiBudget(ws, () => summarizeRequests({ kind, name, requests }));
   if (!run.ok) return { ok: false, error: run.error === "ai_cap_reached" ? "This month's AI limit is used up." : "AI isn't on for this workspace." };
   if (!run.value || run.value.points.length === 0) return { ok: false, error: "The summary didn't come back. Try again." };
-  const values = { workspaceId: ws.id, targetType: kind, targetId: id, body: run.value, itemCount: requests.length, createdByWorkspaceUserId: userId, createdAt: new Date() };
+  const values = { workspaceId: ws.id, targetType: kind, targetId: id, body: { ...run.value, inputs: inputsHash(requests) }, itemCount: requests.length, createdByWorkspaceUserId: userId, createdAt: new Date() };
   const [row] = await db.insert(aiSummaries).values(values)
     .onConflictDoUpdate({ target: [aiSummaries.workspaceId, aiSummaries.targetType, aiSummaries.targetId], set: values })
     .returning();
   return { ok: true, summary: row! };
+}
+
+// Summaries being written now, and the last failure of each. The model can
+// have a queue, so the page starts one and checks back (SummaryLive) instead
+// of holding a request open. On globalThis: pages and actions are bundled apart.
+type Job = { running: true } | { running: false; error: string; at: number };
+const jobs: Map<string, Job> = ((globalThis as { __crumbSummaryJobs?: Map<string, Job> }).__crumbSummaryJobs ??= new Map());
+const jobKey = (workspaceId: string, kind: SummaryKind, id: string) => `${workspaceId}:${kind}:${id}`;
+// Each try uses one AI call of the month, so after a failure only the button tries again for a while.
+const RETRY_MS = 15 * 60_000;
+
+export type SummaryState = { running: boolean; error: string | null };
+
+export function summaryState(workspaceId: string, kind: SummaryKind, id: string): SummaryState {
+  const j = jobs.get(jobKey(workspaceId, kind, id));
+  if (!j) return { running: false, error: null };
+  if (j.running) return { running: true, error: null };
+  return { running: false, error: Date.now() - j.at < RETRY_MS ? j.error : null };
+}
+
+/** Starts writing a summary, unless that one is being written already. */
+export function startSummary(ws: Workspace, userId: string, kind: SummaryKind, id: string): void {
+  const key = jobKey(ws.id, kind, id);
+  if (jobs.get(key)?.running) return;
+  jobs.set(key, { running: true });
+  void refreshSummary(ws, userId, kind, id)
+    .catch((e): RefreshResult => {
+      console.error("[summaries] failed", e);
+      return { ok: false, error: "The summary didn't come back. Try again." };
+    })
+    .then(r => {
+      if (r.ok) jobs.delete(key);
+      else jobs.set(key, { running: false, error: r.error, at: Date.now() });
+    });
 }

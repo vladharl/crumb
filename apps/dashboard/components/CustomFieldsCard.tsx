@@ -32,7 +32,7 @@ export function CustomFieldsCard({
       <Card>
         <CardHead title="Fields" />
         <div className="card-body">
-          <Link href="/settings/fields" className="text-sm">Add fields such as segment or plan</Link>
+          <Link href="/settings/fields" className="text-sm">Add fields</Link>
         </div>
       </Card>
     );
