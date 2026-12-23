@@ -45,7 +45,7 @@ export default async function InsightsRequests({ searchParams }: { searchParams?
     untold: sql`i.status = 'shipped' and ${shippedIn} and not exists (select 1 from customer_notifications c where c.item_id = i.id and c.kind = 'status' and c.to_status = 'shipped')`,
     shipped: sql`i.status = 'shipped' and ${shippedIn}`,
     decided: sql`${created} and i.status in ('planned','progress','shipped','declined','deferred','resolved')`,
-    build: sql`i.status in ('open','review') and i.type <> 'bug' and i.initiative_id is null`,
+    build: sql`i.status in ('open','review') and i.type = 'idea' and i.initiative_id is null`,
     fix: sql`i.status in ('open','review') and i.type = 'bug'`,
     told: sql`${created} and exists (select 1 from status_events e where e.item_id = i.id and e.to_status in ('shipped','declined'))`,
     status: statuses.length ? sql`${created} and i.status in (${sql.join(statuses.map(x => sql`${x}`), sql`, `)})` : created,

@@ -269,7 +269,7 @@ export async function seedFeatures(c: DemoCtx): Promise<void> {
       body: "Shared from Slack: Rotterdam drivers lose time at busy chargers. Can the route show which ones are free?" },
     { title: "Phone app forgets which account I use to send", type: "bug", status: "progress", who: "Jonah Park", days: 16, source: "intercom", area: "Communication / Mail", severity: "medium", mood: -0.4, conf: 0.9, effort: 1, queue: "Bugs", reason: "Small fix, and it hits everyone with two addresses", owner: "PR",
       body: "I have a personal and a newsroom address. New mails start from the personal one every time.",
-      thread: [["v:PR", "Found it. The fix is on its way to the next release.", 2]] },
+      thread: [["v:PR", "Found it. The fix is on its way to the next release. I'll let you know in two weeks.", 2]] },
     // The quarter before, finished: gives every report something to compare
     // this quarter with. Numbered below the first 28.
     ...HISTORY.map(([title, type, status, who, days, closed, to, area, body, reason], i): Req => ({
@@ -476,6 +476,14 @@ export async function seedFeatures(c: DemoCtx): Promise<void> {
   const quarter = (plus: number) => { const d = new Date(c.now); const n = d.getUTCFullYear() * 4 + Math.floor(d.getUTCMonth() / 3) + plus; return `${Math.floor(n / 4)}-Q${(n % 4) + 1}`; };
   const plan: Array<[string, string, string]> = [["undo", quarter(0), "high"], ["pageless", quarter(0), "medium"], ["captions", quarter(1), "high"], ["storage", quarter(1), "medium"], ["audit", quarter(1), "medium"], ["ev", quarter(2), "low"], ["focus", quarter(2), "low"]];
   for (const [k, targetQuarter, confidence] of plan) await db.update(initiatives).set({ targetQuarter, confidence }).where(eq(initiatives.id, ini[k]!.id));
+  // The days the team aims for: one close, one missed, two next quarter.
+  for (const [k, days] of [["undo", -12], ["pageless", 3], ["captions", -48], ["storage", -75]] as const) {
+    const day = new Date(`${ago(days).toISOString().slice(0, 10)}T12:00:00.000Z`);
+    await db.update(initiatives).set({ targetDate: day, targetQuarter: `${day.getUTCFullYear()}-Q${Math.floor(day.getUTCMonth() / 3) + 1}` }).where(eq(initiatives.id, ini[k]!.id));
+  }
+  // What Priya told customers they'd do: write when it ships, and a day that has come.
+  await db.update(items).set({ promiseOnShip: true, promiseById: tm.PR!.id }).where(eq(items.id, find("Drafts disappear after switching apps").id));
+  await db.update(items).set({ promiseDueAt: ago(0.1), promiseById: tm.PR!.id }).where(eq(items.id, find("Phone app forgets which account").id));
   await db.update(initiatives).set({ trackedEventNames: ["xlookup_used"] }).where(eq(initiatives.id, ini.xlookup!.id));
   await db.update(initiatives).set({ trackedEventNames: ["photos_exported"] }).where(eq(initiatives.id, ini.photos!.id));
   await db.insert(roadmapFollows).values(([["undo", "Lea Novak"], ["captions", "Piotr Zieliński"], ["storage", "Oluwaseun Ade"], ["storage", "Karin Lund"], ["ev", "Femke de Vries"], ["pageless", "Claire Dubois"]] as const).map(([k, who], i) => ({

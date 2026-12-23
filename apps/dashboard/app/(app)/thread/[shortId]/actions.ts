@@ -29,10 +29,11 @@ import { suggestTicket, ticketSuggestionConfigured, TICKET_MODEL } from "@/lib/a
 import { IntegrationAuthError, clearProviderInstall } from "@/lib/integrations/revoke";
 import { emitEvent } from "@/lib/webhooks";
 import {
-  createItemReply, updateItemStatus, replyAndSetItemStatus, assignItemTo, notifyMergedItem, mergeNoticePlan,
+  createItemReply, updateItemStatus, replyAndSetItemStatus, assignItemTo, notifyMergedItem, mergeNoticePlan, setPromise,
   type Status, type VendorRole,
 } from "@/lib/items/mutations";
 import type { NotifyPlan } from "@/lib/notify/customer-plan";
+import { cleanPromise } from "@/lib/promise";
 import { log } from "@/lib/log";
 import { setItemQueue } from "@/lib/routing-db";
 
@@ -61,6 +62,8 @@ export async function createReply(input: {
   body: string;
   internal: boolean;
   attachmentIds?: string[];
+  // When to write to them again: "ship" or a day (lib/promise).
+  promise?: string | null;
 }) {
   const { workspace, user } = await getActiveSession();
   const r = await createItemReply(
@@ -132,6 +135,17 @@ export async function assignItem(
     revalidatePath("/inbox");
   }
   return r;
+}
+
+// The reminder to write to the customer again; null takes it off.
+export async function changePromise(itemShortId: string, on: string | null): Promise<{ ok: true } | { ok: false; error: string }> {
+  const { workspace, user } = await getActiveSession();
+  if (user.role !== "admin" && user.role !== "pm") return { ok: false, error: "forbidden" };
+  const clean = on === null ? null : cleanPromise(on);
+  if (on !== null && clean === null) return { ok: false, error: "bad_date" };
+  if (!(await setPromise(workspace.id, itemShortId, clean, user.id))) return { ok: false, error: "not_found" };
+  revalidatePath(`/thread/${itemShortId}`);
+  return { ok: true };
 }
 
 const ALLOWED_TYPES = new Set(["bug", "idea", "question"]);

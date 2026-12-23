@@ -21,6 +21,8 @@ import { redactTeamText } from "@/lib/privacy/policy";
 import { keepOriginals } from "@/lib/privacy/vault";
 import { customerStatusLabel, pickCustomerLang } from "@/lib/email/customer-i18n";
 import { createNotice } from "@/lib/notices/db";
+import { cleanPromise, dayToDate } from "@/lib/promise";
+import { NO_PROMISE, promiseDueSql } from "@/lib/promise-sql";
 import { decisionLogOn, needsOwner, needsReason } from "@/lib/workflow";
 
 // Session-free cores of the vendor-side item mutations (status / reply /
@@ -422,7 +424,7 @@ export async function mergedReach(workspaceId: string, itemId: string): Promise<
 // can suppress this core's email, or show the status the item is moving to.
 export async function createItemReply(
   actor: VendorActor,
-  input: { itemShortId: string; body: string; internal: boolean; attachmentIds?: string[]; origin?: string | null },
+  input: { itemShortId: string; body: string; internal: boolean; attachmentIds?: string[]; origin?: string | null; promise?: string | null },
   opts: { customerEmail?: boolean; shownStatus?: string } = {},
 ): Promise<{ ok: true; replyId: string; emailed: boolean } | { ok: false; error: string }> {
   const typed = input.body.trim();
@@ -467,6 +469,14 @@ export async function createItemReply(
   if (created) await keepOriginals(workspace.id, { itemId: row.id, replyId: created.id }, [["reply", typed, body]]);
 
   await db.update(items).set({ updatedAt: new Date() }).where(eq(items.id, row.id));
+
+  // A reply to the customer keeps a promise that has come due, and can make
+  // the next one.
+  if (!input.internal) {
+    await db.update(items).set(NO_PROMISE).where(and(eq(items.id, row.id), promiseDueSql()));
+    const on = cleanPromise(input.promise);
+    if (on) await setPromise(workspace.id, input.itemShortId, on, actor.actorWorkspaceUserId);
+  }
 
   const origin = input.origin ?? null;
 
@@ -597,6 +607,14 @@ export async function replyAndSetItemStatus(
   if (!moved.ok) return moved;
 
   return { ok: true, replyId: reply.replyId, emailed: reply.emailed || moved.emailed, mergedEmailed: moved.mergedEmailed };
+}
+
+/** Set or clear the reminder to write to the customer again. */
+export async function setPromise(workspaceId: string, itemShortId: string, on: string | null, byId: string): Promise<boolean> {
+  const set = on === null ? NO_PROMISE : { promiseDueAt: on === "ship" ? null : dayToDate(on), promiseOnShip: on === "ship", promiseById: byId };
+  const rows = await db.update(items).set(set)
+    .where(and(eq(items.workspaceId, workspaceId), eq(items.shortId, itemShortId))).returning({ id: items.id });
+  return rows.length > 0;
 }
 
 // ─── assignment ──────────────────────────────────────────────

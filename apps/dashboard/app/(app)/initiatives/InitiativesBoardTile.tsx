@@ -35,6 +35,8 @@ export async function InitiativesBoardTile() {
       roadmapOrder: initiatives.roadmapOrder,
       isPublic: initiatives.isPublic,
       createdAt: initiatives.createdAt,
+      targetDate: initiatives.targetDate,
+      targetQuarter: initiatives.targetQuarter,
       ownerName: workspaceUsers.name,
       // Correlated on fully-qualified raw refs, NOT ${initiatives.id}: inside
       // a raw subquery template drizzle renders an interpolated column
@@ -75,6 +77,8 @@ export async function InitiativesBoardTile() {
     accountCount: r.accountCount,
     ownerName: r.ownerName ?? null,
     createdAt: r.createdAt.toISOString(),
+    targetDate: r.targetDate?.toISOString().slice(0, 10) ?? null,
+    targetQuarter: r.targetQuarter,
     shippedAt: r.shippedAt?.toISOString() ?? null,
   }));
 

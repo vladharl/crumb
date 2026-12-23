@@ -11,6 +11,8 @@ import { permsFor } from "./permissions-db";
 import { can } from "./permissions";
 import { formatArr } from "./priority";
 import { renewalLabel, withinDays } from "./pipeline";
+import { formatDate } from "./timefmt";
+import { promiseDueSql } from "./promise-sql";
 import { answerDueMs } from "./reply-due";
 import { isPhiReviewer } from "./privacy/phi-gate";
 import { loadProposals } from "./agent/proposals";
@@ -32,7 +34,7 @@ export type NeedsSection = "inbox" | "settings";
 
 export type NeedsItem = {
   key: string;
-  kind: "reply" | "mention" | "shipped" | "portal" | "integration" | "billing" | "phi" | "line" | "agent" | "fix";
+  kind: "reply" | "mention" | "shipped" | "portal" | "integration" | "billing" | "phi" | "line" | "agent" | "fix" | "promise";
   section: NeedsSection;
   title: string;
   sub: string;
@@ -92,7 +94,7 @@ export async function loadNeedsYou(ws: Workspace, user: WorkspaceUser): Promise<
   // When the customer last wrote (non-internal reply from their side).
   const customerAt = sql<Date>`(SELECT MAX(r.created_at) FROM replies r WHERE r.item_id = ${items.id} AND r.internal = false AND r.workspace_user_id IS NULL)`;
 
-  const [waiting, mentions, done, portal, unmatched] = await Promise.all([
+  const [waiting, promised, mentions, done, portal, unmatched] = await Promise.all([
     // The inbox's "To answer": no answer yet, or the customer wrote last.
     db.select({
       shortId: items.shortId,
@@ -115,6 +117,20 @@ export async function loadNeedsYou(ws: Workspace, user: WorkspaceUser): Promise<
         sql`NOT EXISTS (SELECT 1 FROM conversations c WHERE c.item_id = ${items.id} AND c.status = 'human')`))
       .orderBy(sql`coalesce(${customerAt}, ${items.createdAt})`)
       .limit(MAX_REPLIES),
+
+    // What you told a customer you'd do, now that its day is here or it's done.
+    db.select({
+      shortId: items.shortId, title: items.title, who: accountUsers.name, dueAt: items.promiseDueAt, updatedAt: items.updatedAt,
+    })
+      .from(items)
+      .innerJoin(accountUsers, eq(accountUsers.id, items.submitterId))
+      .where(and(
+        eq(items.workspaceId, ws.id), isNull(items.mergedIntoId), eq(items.promiseById, user.id), promiseDueSql(),
+        // The shipped email already told them.
+        sql`NOT (${items.promiseOnShip} AND EXISTS (SELECT 1 FROM customer_notifications c WHERE c.item_id = ${items.id} AND c.kind = 'status' AND c.to_status IN ('shipped', 'declined')))`,
+      ))
+      .orderBy(items.promiseDueAt)
+      .limit(MAX_PER_KIND),
 
     // Internal notes that tag you, with no reply of yours on that request since.
     db.select({
@@ -181,18 +197,25 @@ export async function loadNeedsYou(ws: Workspace, user: WorkspaceUser): Promise<
   const out: NeedsItem[] = [];
   const iso = (d: Date | string | null | undefined) => (d ? new Date(d).toISOString() : new Date(0).toISOString());
 
-  for (const r of waiting) {
+  // What a waiting customer is worth, when they renew, and when the answer is due.
+  const waitFacts = (r: { arrCents: number; renewalDate: Date | null; owned: boolean; wroteAt: Date | string; teamHours: number | null; firstDueAt: Date | null; answered?: boolean }) => {
     const renewal = r.renewalDate?.getTime() ?? null;
     const label = withinDays(renewal, 90, now) ? renewalLabel(renewal, now) : null;
     const worth = [showArr && r.arrCents > 0 ? formatArr(r.arrCents, " ARR") : null, label].filter(Boolean).join(" · ");
-    out.push({
+    return {
       ...(worth ? { worth } : {}),
       ...(r.owned ? {} : { nobody: true }),
       due: answerDueMs({
-        sinceMs: new Date(r.wroteAt ?? r.createdAt).getTime(), targetHours: r.teamHours ?? ws.firstReplyTargetHours ?? 24,
+        sinceMs: new Date(r.wroteAt).getTime(), targetHours: r.teamHours ?? ws.firstReplyTargetHours ?? 24,
         firstDueMs: r.firstDueAt?.getTime() ?? null, answeredBefore: r.answered,
       }) ?? undefined,
       ...(withinDays(renewal, 30, now) ? { soon: true } : {}),
+    };
+  };
+
+  for (const r of waiting) {
+    out.push({
+      ...waitFacts({ ...r, wroteAt: r.wroteAt ?? r.createdAt }),
       key: `reply:${r.shortId}:${iso(r.wroteAt ?? r.createdAt)}`,
       kind: "reply", section: "inbox",
       title: r.wroteAt ? `${r.account} replied` : `${r.account} asked`,
@@ -200,6 +223,17 @@ export async function loadNeedsYou(ws: Workspace, user: WorkspaceUser): Promise<
       href: `/thread/${r.shortId}`,
       action: "Reply",
       at: iso(r.wroteAt ?? r.createdAt),
+    });
+  }
+  for (const p of promised) {
+    out.push({
+      key: `promise:${p.shortId}:${iso(p.dueAt ?? p.updatedAt)}`,
+      kind: "promise", section: "inbox",
+      title: p.title,
+      sub: p.dueAt ? `You said you'd write to ${p.who} by ${formatDate(p.dueAt, { utc: true })}` : `It's done. You said you'd write to ${p.who}`,
+      href: `/thread/${p.shortId}`,
+      action: "Write back",
+      at: iso(p.dueAt ?? p.updatedAt),
     });
   }
   for (const m of mentions) {
@@ -311,10 +345,14 @@ export async function loadNeedsYou(ws: Workspace, user: WorkspaceUser): Promise<
   // ones go first and to everyone who can act; the rest to admins and PMs.
   const lineRows = await db.select({
     id: conversations.id, reason: conversations.handoffReason, safety: conversations.safety,
+    account: accounts.name, arrCents: accounts.arrCents, renewalDate: accounts.renewalDate, title: items.title, owned: sql<boolean>`${items.assigneeId} IS NOT NULL`,
+    wroteAt: sql<Date>`coalesce(${conversations.lastCustomerAt}, ${conversations.createdAt})`, firstDueAt: items.replyDueAt, teamHours: queues.replyTargetHours,
     at: conversations.updatedAt, who: accountUsers.name, business: conversations.visitor, shortId: items.shortId,
   })
     .from(conversations)
     .innerJoin(items, eq(items.id, conversations.itemId))
+    .innerJoin(accounts, eq(accounts.id, items.accountId))
+    .leftJoin(queues, eq(queues.id, items.queueId))
     .leftJoin(accountUsers, eq(accountUsers.id, conversations.accountUserId))
     .where(and(
       eq(conversations.workspaceId, ws.id), eq(conversations.status, "human"),
@@ -329,7 +367,8 @@ export async function loadNeedsYou(ws: Workspace, user: WorkspaceUser): Promise<
       key: `line:${c.id}:${iso(c.at)}`,
       kind: "line", section: "inbox",
       title: c.safety ? `Safety: ${who} may need help now` : `${who} ${LINE_REASON[c.reason ?? "asked"] ?? "needs a person"}`,
-      sub: `${c.shortId} · from the chat assistant`,
+      ...waitFacts(c),
+      sub: `${c.title} · from the chat assistant`,
       href: `/thread/${c.shortId}`,
       action: c.safety ? "Open now" : "Reply",
       at: iso(c.at),
@@ -379,16 +418,18 @@ export async function loadNeedsYou(ws: Workspace, user: WorkspaceUser): Promise<
 const isCheck = (n: NeedsItem) => n.kind === "portal" || n.kind === "fix" || n.kind === "shipped";
 
 /**
- * People who wait come first: safety alerts, then replies to customers who
- * renew within 30 days, then the answer that is due first, then the rest,
+ * People who wait come first: safety alerts, then late answers. Among those,
+ * and among the rest, customers who renew within 30 days go first, then the
+ * answer that is due first. After them, what this
+ * person promised, then the rest,
  * newest first. Each group shows a request once. A request that
  * needs a reply and a check (an approval, a finished ticket, a fix) is in both,
  * so the count of replies agrees with the inbox. The reviewer's yes/no
  * suggestions are a list of their own and come last.
  */
-export function arrangeNeeds(list: NeedsItem[]): NeedsItem[] {
+export function arrangeNeeds(list: NeedsItem[], now = Date.now()): NeedsItem[] {
   const rank = (n: NeedsItem) =>
-    n.proposal ? 9 : n.kind === "line" && n.action === "Open now" ? 0 : n.kind === "phi" ? 1 : n.kind === "line" || n.kind === "reply" ? 2 : isCheck(n) ? 3 : 4;
+    n.proposal ? 9 : n.kind === "line" && n.action === "Open now" ? 0 : n.kind === "phi" ? 1 : n.kind === "line" || n.kind === "reply" ? 2 : n.kind === "promise" ? 2.5 : isCheck(n) ? 3 : 4;
   const waits = new Set(list.filter((n) => n.kind === "line" || n.kind === "reply").map((n) => n.href));
   const best = new Map<string, NeedsItem>();
   for (const n of list) {
@@ -398,8 +439,9 @@ export function arrangeNeeds(list: NeedsItem[]): NeedsItem[] {
   }
   // Checks and mentions are one list, newest first.
   const place = (n: NeedsItem) => Math.min(rank(n), 3) + (n.proposal ? 1 : 0);
+  const late = (n: NeedsItem) => n.due != null && n.due <= now;
   return [...best.values()].sort((a, b) =>
-    place(a) - place(b) || (place(a) === 2 ? Number(b.soon ?? false) - Number(a.soon ?? false) || (a.due ?? Infinity) - (b.due ?? Infinity) || a.at.localeCompare(b.at) : b.at.localeCompare(a.at)));
+    place(a) - place(b) || (place(a) === 2 ? Number(late(b)) - Number(late(a)) || Number(b.soon ?? false) - Number(a.soon ?? false) || (a.due ?? Infinity) - (b.due ?? Infinity) || a.at.localeCompare(b.at) : b.at.localeCompare(a.at)));
 }
 
 /**

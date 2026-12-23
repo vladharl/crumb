@@ -6,8 +6,9 @@ import { Btn, Ic } from "@crumb/ui";
 import type { Announce } from "@/lib/changelog";
 import { AnnouncePrompt } from "@/app/(app)/changelog/Announce";
 import { setInitiativePublic, updateInitiative } from "../actions";
-import { CONFIDENCE, CONFIDENCE_LABEL, quarterLabel, quarterOptions } from "@/lib/roadmap-timeline";
+import { CONFIDENCE, CONFIDENCE_LABEL, quarterLabel, quarterOf, quarterOptions } from "@/lib/roadmap-timeline";
 import { PUBLIC_HINT, PublicSwitch, type BoardCol } from "../InitiativesBoard";
+import { Info } from "@/app/(app)/insights/charts";
 import { PRESET_COLORS } from "../presetColors";
 import { moveEmailsFollowers, useColumnMove } from "../useColumnMove";
 import { EmailMoveConfirm, skipEmailConfirm } from "../EmailMoveConfirm";
@@ -31,6 +32,7 @@ type Patch = {
   ownerWorkspaceUserId?: string | null;
   trackedEventNames?: string[] | null;
   targetQuarter?: string | null;
+  targetDate?: string | null;
   confidence?: string | null;
 };
 
@@ -45,6 +47,7 @@ function humanError(code: string): string {
     case "description_too_long": return "Description is too long.";
     case "notes_too_long":       return "Internal notes are too long.";
     case "bad_color":            return "That's not a valid color.";
+    case "bad_date":             return "That's not a valid date.";
     case "bad_quarter":          return "Pick a quarter from the list.";
     case "bad_confidence":       return "Pick a confidence from the list.";
     case "bad_owner":            return "That teammate isn't in this workspace.";
@@ -85,6 +88,7 @@ export function EditPanel({
     isPublic: boolean;
     followers: number;
     targetQuarter: string | null;
+    targetDate: string | null;
     confidence: string | null;
   };
   members: Array<{ id: string; name: string }>;
@@ -110,6 +114,7 @@ export function EditPanel({
   const router = useRouter();
   const [isPublic, setIsPublic] = useState(initiative.isPublic);
   const [quarter, setQuarter] = useState(initiative.targetQuarter ?? "");
+  const [day, setDay] = useState(initiative.targetDate ?? "");
   const [confidence, setConfidence] = useState(initiative.confidence ?? "");
   // The board's Now / Next / Later without a drag. Moving a public initiative
   // waits behind Undo before its followers are emailed, as a drop does.
@@ -308,8 +313,20 @@ export function EditPanel({
       </div>
       <div className="row gap-3" style={{ flexWrap: "wrap" }}>
         <div className="col gap-1" style={{ flex: "1 1 140px" }}>
+          <span className="row center"><label className="eyebrow" htmlFor="ed-day">Target date</label> <Info label="Who sees the target date">Your team sees the day. Customers see only the quarter.</Info></span>
+          <input
+            id="ed-day" type="date" className="input" value={day}
+            onChange={e => setDay(e.target.value)}
+            onBlur={() => {
+              if (day === (initiative.targetDate ?? "")) return;
+              if (day) setQuarter(quarterOf(new Date(`${day}T12:00:00Z`)));
+              persist({ targetDate: day || null });
+            }}
+          />
+        </div>
+        <div className="col gap-1" style={{ flex: "1 1 140px" }}>
           <label className="eyebrow" htmlFor="ed-quarter">Quarter</label>
-          <select id="ed-quarter" value={quarter} onChange={e => { setQuarter(e.target.value); persist({ targetQuarter: e.target.value || null }); }} className="input">
+          <select id="ed-quarter" value={quarter} disabled={!!day} onChange={e => { setQuarter(e.target.value); persist({ targetQuarter: e.target.value || null }); }} className="input">
             <option value="">Not dated</option>
             {quarterOptions(new Date(), initiative.targetQuarter).map(q => <option key={q} value={q}>{quarterLabel(q)}</option>)}
           </select>

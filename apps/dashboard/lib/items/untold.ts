@@ -5,7 +5,7 @@ import { loopOpenSql, notMergedSql } from "../loop-sql";
 import { tellList, type TellPerson } from "./mutations";
 
 export type UntoldRequest = { shortId: string; title: string; people: TellPerson[] };
-export type ToldRequest = { shortId: string; title: string; n: number; at: string };
+export type ToldRequest = { shortId: string; title: string; n: number; who: string | null; at: string };
 
 // Every read here is one workspace's own requests. A request that others were
 // merged into stands for all of them.
@@ -59,7 +59,7 @@ export async function ticketDoneUntold(workspaceId: string, limit = 30): Promise
 
 /** The last shipped requests whose customers were told, and how many people heard, mass messages included. */
 export async function toldRequests(workspaceId: string, limit = 10): Promise<ToldRequest[]> {
-  const rows = await db.execute<{ short_id: string; title: string; n: number; at: string }>(sql`
+  const rows = await db.execute<{ short_id: string; title: string; n: number; who: string | null; at: string }>(sql`
     WITH heard AS (
       SELECT i.id AS item_id, c.account_user_id, c.sent_at AS at
       FROM customer_notifications c JOIN items i ON i.id = c.item_id
@@ -68,11 +68,13 @@ export async function toldRequests(workspaceId: string, limit = 10): Promise<Tol
       SELECT n.item_id, r.account_user_id, coalesce(r.done_at, n.finished_at, n.created_at)
       FROM notices n JOIN notice_recipients r ON r.notice_id = n.id
       WHERE n.workspace_id = ${workspaceId} AND n.to_status = 'shipped' AND r.state = 'sent')
-    SELECT h.short_id, h.title, count(DISTINCT x.account_user_id)::int AS n, max(x.at)::text AS at
+    SELECT h.short_id, h.title, count(DISTINCT x.account_user_id)::int AS n, min(u.name || ' at ' || a.name) AS who, max(x.at)::text AS at
     FROM heard x
     JOIN items i ON i.id = x.item_id
+    JOIN account_users u ON u.id = x.account_user_id
+    JOIN accounts a ON a.id = u.account_id
     JOIN items h ON h.id = coalesce(i.merged_into_id, i.id)
     WHERE h.workspace_id = ${workspaceId}
     GROUP BY h.id ORDER BY max(x.at) DESC LIMIT ${limit}`);
-  return [...rows].map((r) => ({ shortId: r.short_id, title: r.title, n: r.n, at: new Date(r.at).toISOString() }));
+  return [...rows].map((r) => ({ shortId: r.short_id, title: r.title, n: r.n, who: r.n === 1 ? r.who : null, at: new Date(r.at).toISOString() }));
 }

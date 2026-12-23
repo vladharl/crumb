@@ -15,7 +15,8 @@ import { notifyRoadmapFollowers, type RoadmapLane } from "@/lib/roadmap-notify";
 import { announcementAudience, draftChangelogForInitiative, type Announce } from "@/lib/changelog";
 import { emitEvent } from "@/lib/webhooks";
 import { log } from "@/lib/log";
-import { cleanConfidence, cleanQuarter } from "@/lib/roadmap-timeline";
+import { cleanPromise, dayToDate } from "@/lib/promise";
+import { cleanConfidence, cleanQuarter, quarterOf } from "@/lib/roadmap-timeline";
 
 const ROADMAP_COLUMNS = new Set(["now", "next", "later"]);
 
@@ -145,6 +146,8 @@ export async function updateInitiative(
     ownerWorkspaceUserId?: string | null;
     trackedEventNames?: string[] | null;
     targetQuarter?: string | null;
+    // YYYY-MM-DD.
+    targetDate?: string | null;
     confidence?: string | null;
   },
 ): Promise<{ ok: true; announce?: Announce } | { ok: false; error: string }> {
@@ -218,6 +221,14 @@ export async function updateInitiative(
     const q = patch.targetQuarter ? cleanQuarter(patch.targetQuarter) : null;
     if (patch.targetQuarter && !q) return { ok: false, error: "bad_quarter" };
     updates.targetQuarter = q;
+    updates.targetDate = null;
+  }
+  // The day sets the quarter, so the two can't disagree.
+  if (patch.targetDate !== undefined) {
+    const day = patch.targetDate ? cleanPromise(patch.targetDate) : null;
+    if (patch.targetDate && (!day || day === "ship")) return { ok: false, error: "bad_date" };
+    updates.targetDate = day ? dayToDate(day) : null;
+    if (day) updates.targetQuarter = quarterOf(dayToDate(day));
   }
   if (patch.confidence !== undefined) {
     const c = patch.confidence ? cleanConfidence(patch.confidence) : null;

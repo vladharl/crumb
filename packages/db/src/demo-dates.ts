@@ -29,7 +29,7 @@ const JSON_DATES: PgColumn[] = [
 
 // Dates the seed can put ahead of now. Every other column records something
 // that happened, so it never moves past now.
-const AHEAD = /due|renewal|close|expires|until|next/;
+const AHEAD = /due|target|renewal|close|expires|until|next/;
 
 /** Whole days the demo is behind. */
 export function demoDaysBehind(createdAt: Date, now = Date.now()): number {
@@ -122,6 +122,8 @@ export async function freshenDemo(slug: string, now = Date.now()): Promise<{ day
         if (q) await tx.update(initiatives).set({ targetQuarter: moveQuarter(q, quarters) }).where(and(eq(initiatives.id, id), eq(initiatives.workspaceId, ws.id)));
       }
     }
+    // An item aimed at a day takes that day's quarter.
+    await tx.execute(sql`UPDATE ${initiatives} SET target_quarter = to_char(target_date AT TIME ZONE 'UTC', 'YYYY"-Q"Q') WHERE workspace_id = ${ws.id} AND target_date IS NOT NULL`);
     return { days };
   });
 }

@@ -8,8 +8,11 @@ import {
   CLOSED_STATUSES, REASON_PLACEHOLDER, VENDOR_STATUS_OPTIONS, statusLabel,
 } from "@crumb/ui";
 import type { Status, VendorStatus } from "@crumb/ui";
-import { translateItem, assignItem, updateType, setQueue } from "./actions";
+import { translateItem, assignItem, updateType, setQueue, changePromise } from "./actions";
 import { useToast } from "@/components/toast";
+import { PromisePicker } from "@/components/PromisePicker";
+import { promiseLabel } from "@/lib/promise";
+import { dueText } from "@/lib/reply-due";
 import {
   ReplyComposer, useStatusMove, runAction, firstName, sourceLabel, noEmailNote, statusWillEmail, statusEmailees, reasonNote, type ItemNotifyPlan,
 } from "@/components/ReplyComposer";
@@ -223,7 +226,9 @@ export type ThreadData = {
   // Revenue impact over a location > account > parent hierarchy, counted once.
   impact?: { arrCents: number; locations: number; accounts: number; parents: number } | null;
   // Its team (Automation), first-reply due time and the choices.
-  queue?: { id: string | null; replyDueAt: string | null; options: Array<{ value: string; label: string }> };
+  queue?: { id: string | null; dueAt: number | null; options: Array<{ value: string; label: string }> };
+  // When a teammate said they'd write again: "ship" or a day (lib/promise).
+  promise: string | null;
   initiative: ThreadInitiativeOption | null;
   initiativeOptions: ThreadInitiativeOption[];
   canManageInitiatives: boolean;
@@ -262,13 +267,6 @@ export type ThreadData = {
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
 // "First reply due in 3h" or "First reply 2h overdue".
-function dueText(iso: string): string {
-  const ms = new Date(iso).getTime() - Date.now();
-  const h = Math.abs(ms) / 3_600_000;
-  const span = h >= 48 ? `${Math.round(h / 24)}d` : h >= 1 ? `${Math.round(h)}h` : `${Math.max(1, Math.round(h * 60))}m`;
-  return ms > 0 ? `First reply due in ${span}` : `First reply ${span} overdue`;
-}
-
 function relAge(iso: string): string {
   const d = Date.now() - new Date(iso).getTime();
   const units: Array<[string, number]> = [
@@ -323,12 +321,13 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
   const { item, notifyPlan, mergedReach, account, submitter, assignee, messages, events, notices, chats, teammates, initiative, initiativeOptions, canManageInitiatives, area, fields, suggestion, workspaceIntegrations, fix, aiTicketAvailable, aiReplyAvailable, replay, usageBreadcrumb, merge } = data;
   const teammateNames = useMemo(() => teammates.map(t => t.name), [teammates]);
   const first = firstName(submitter.name);
-  // Who an outcome email reaches: the submitter (by their plan) and the merged requesters.
   // With email off, the team's last reply is saved but nobody was emailed. The
   // ledger (customer_notifications) says whether an email did go out for it.
+  const due = data.queue?.dueAt != null ? dueText(data.queue.dueAt, Date.now()) : null;
   const lastReply = [...messages].reverse().find(m => m.kind === "vendor" && !m.internal);
   const unsentId = lastReply && !notifyPlan.replies.willEmail && notifyPlan.replies.reason === "not_configured"
     && !notices.some(n => n.kind === "reply" && new Date(n.at).getTime() >= new Date(lastReply.createdAt).getTime() - 5_000) ? lastReply.id : null;
+  // Who an outcome email reaches: the submitter (by their plan) and the merged requesters.
   const emailees = statusEmailees(first, notifyPlan.status.willEmail, mergedReach);
 
   const customerMsgs = messages.filter(m => !m.internal);
@@ -347,6 +346,16 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
 
   const [tab, setTab] = useState<"customer" | "internal" | "trail">("customer");
   const [pending, startTransition] = useTransition();
+  const promiseRow = (
+    <div className="prop">
+      <span className="text-sm muted">Remind me</span>
+      {canWrite ? (
+        <PromisePicker wide value={data.promise} disabled={pending} onChange={on => startTransition(async () => {
+          if (await runAction(toast, () => changePromise(item.shortId, on))) router.refresh();
+        })} />
+      ) : <span className="text-sm">{promiseLabel(data.promise ?? "ship")}</span>}
+    </div>
+  );
   // The status waiting for its reason, and which control asked for it (the
   // Status card, or the compact bar on narrow screens), so the form opens there.
   const [reasonFor, setReasonFor] = useState<{ status: VendorStatus; at: "bar" | "card" } | null>(null);
@@ -844,12 +853,16 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
                   ) : (
                     <span className="text-sm">{data.queue.options.find(o => o.value === data.queue?.id)?.label ?? "No team"}</span>
                   )}
-                  {data.queue.replyDueAt && !messages.some(m => m.kind === "vendor" && !m.internal) && (
-                    <span className="text-xs muted">{dueText(data.queue.replyDueAt)}</span>
-                  )}
                   </div>
                 </div>
               )}
+              {due && (
+                <div className="prop">
+                  <span className="text-sm muted">Answer</span>
+                  <span suppressHydrationWarning className={`text-sm ${due.late ? "inbox-late" : ""}`}>{due.text}</span>
+                </div>
+              )}
+              {data.promise && promiseRow}
               <div className="prop">
                 <span className="text-sm muted">Owner</span>
                 {canWrite ? assigneePicker : <span className="text-sm">{assignee?.name ?? "Nobody yet"}</span>}
@@ -865,6 +878,7 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
               </button>
               {all && (
                 <div className="col gap-3">
+              {!data.promise && canWrite && promiseRow}
               <span className="eyebrow">Type</span>
               {canWrite ? (
                 <Dropdown

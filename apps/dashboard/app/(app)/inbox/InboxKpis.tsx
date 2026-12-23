@@ -30,7 +30,7 @@ export function InboxKpis({ rows, meId, nowMs, unknown, unknownOpen, onUnknown, 
         <span className="kpi-label">Nobody&apos;s yet</span>
         <span className="kpi-num"><Roll value={unowned} /></span>
       </button>
-      <div className="kpi-tile tint-butter kpi-open">
+      <div className="kpi-tile tint-butter kpi-late">
         <span className="kpi-label">Late</span>
         <span className="kpi-num"><Roll value={late} /></span>
         <span className="kpi-info"><Info label="What late means">Past the time in Automation, Reply times, counted from the customer&apos;s last message.</Info></span>

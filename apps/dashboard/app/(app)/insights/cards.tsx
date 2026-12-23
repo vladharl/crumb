@@ -4,7 +4,7 @@ import { Card, CardHead, Pill, StatusPill, STATUS_LABELS, type Status } from "@c
 import { formatArr } from "@/lib/priority";
 import { formatDate } from "@/lib/timefmt";
 import { riskReasons } from "@/lib/insights/risk-words";
-import { accountRiskSignals, atRiskAccounts, atRiskArrCents } from "@/lib/insights/churn";
+import { accountRiskSignals, atRiskAccounts, atRiskArrCents, highRiskArrCents } from "@/lib/insights/churn";
 import {
   compareScope, requestsHref, insightsHref, rangeLabel, sourceLabel, TIERS, TYPES, type Scope,
 } from "@/lib/insights/scope";
@@ -164,7 +164,7 @@ export async function KpiGrid({ ctx, targetHours, aiEntitled }: CardProps & { ta
       {cmp && <div className={s.kpiLabel}>This view</div>}
       <div className={s.kpis}>
         {tiles(k, true).map(t => <Kpi key={t.label} {...t} />)}
-        {aiEntitled && !cmp && <Kpi label="ARR at risk" value={ctx.hideArr ? HIDDEN_ARR : formatArr(riskArr, "", "$0")} info="ARR of accounts trending negative on sentiment, or with open severe issues. Cloud AI." sub="accounts trending negative" href={insightsHref(ctx.s, { section: "revenue" })} delta={null} spark={[]} down={false} />}
+        {aiEntitled && !cmp && <Kpi label="ARR at risk" value={ctx.hideArr ? HIDDEN_ARR : formatArr(riskArr, "", "$0")} info="ARR of accounts trending negative on sentiment, or with open severe issues. Cloud AI." sub={ctx.hideArr || !risk ? "accounts trending negative" : `${formatArr(highRiskArrCents(risk), "", "$0")} at high risk`} href={insightsHref(ctx.s, { section: "revenue" })} delta={null} spark={[]} down={false} />}
       </div>
       {cmp && c && (
         <>

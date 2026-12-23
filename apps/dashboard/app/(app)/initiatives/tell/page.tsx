@@ -46,7 +46,7 @@ export default async function TellCustomers() {
               <div key={t.shortId} className="tell-row">
                 <span className="col" style={{ minWidth: 0 }}>
                   <Link href={`/thread/${t.shortId}`} className="text-sm fw-med">{t.title}</Link>
-                  <span className="text-xs muted">{t.n} {t.n === 1 ? "person" : "people"}</span>
+                  <span className="text-xs muted">{t.who ?? `${t.n} people`}</span>
                 </span>
                 <span className="text-xs muted">{formatDate(t.at)}</span>
               </div>

@@ -21,7 +21,7 @@ export function offNotices(ws: Workspace, admin: boolean): OffNotice[] {
     out.push({
       key: "email",
       text: `Customer email is off. Replies are saved, but nobody is emailed.${admin ? "" : isCloud() ? " Contact support." : " Ask an admin to turn it on."}`,
-      ...(admin ? { href: "/settings", action: "Fix it" } : {}),
+      ...(admin ? { href: "/settings", action: isCloud() ? "Email settings" : "Fix it" } : {}),
     });
   }
   const tools = (Object.keys(PROVIDER_NAMES) as Tool[]).filter((p) => disconnectNotice(ws, p));

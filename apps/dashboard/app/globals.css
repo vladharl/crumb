@@ -1834,8 +1834,8 @@ details > summary::-webkit-details-marker { display: none; }
 .inbox-turn { flex: 0 0 auto; }
 .inbox-turn .dd-trigger { width: auto; min-width: 150px; font-weight: 500; }
 .inbox-search {
-  flex: 1 1 240px;
-  min-width: 200px;
+  flex: 1 1 200px;
+  min-width: 160px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1849,7 +1849,7 @@ details > summary::-webkit-details-marker { display: none; }
 /* A row's second line: a few plain facts with a dot between them. */
 .inbox-meta { min-width: 0; display: block; }
 .inbox-meta > span + span::before { content: "·"; margin: 0 5px; color: var(--mute); font-weight: 400; }
-.inbox-owner { flex: 0 0 auto; }
+.inbox-owner { flex: 0 0 auto; max-width: 240px; }
 .inbox-owner .dd-trigger { width: auto; min-width: 120px; }
 .inbox-part { padding: 14px 16px 6px; font-size: var(--fs-sm); font-weight: 600; color: var(--text); border-top: var(--border); }
 .inbox-assign { border: 0; background: none; padding: 4px 0; font: inherit; font-size: var(--fs-xs); color: var(--mute); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
@@ -2325,6 +2325,10 @@ details > summary::-webkit-details-marker { display: none; }
 @media (max-width: 640px) {
   .inbox-toolbar-main { gap: 8px; flex-wrap: nowrap; }
   .inbox-search { flex: 1 1 0 !important; min-width: 0 !important; }
+  /* The view and the owner share the first line, search and sort the second. */
+  .inbox-toolbar-main:has(.inbox-owner) { flex-wrap: wrap; }
+  .inbox-toolbar-main:has(.inbox-owner) .inbox-turn, .inbox-owner { flex: 1 1 calc(50% - 4px); max-width: calc(50% - 4px); }
+  .inbox-toolbar-main:has(.inbox-owner) .inbox-turn .dd-trigger, .inbox-owner .dd-trigger { width: 100%; min-width: 0; }
   .inbox-turn .dd-trigger { min-width: 0; }
   .inbox-bulkbar { gap: 10px 12px; }
 }
@@ -2951,6 +2955,7 @@ button.kpi-tile:focus-visible { outline: 2px solid var(--focus-ring); outline-of
 .kpi-num { font-family: var(--font-display); font-weight: 800; font-size: 32px; line-height: 1.05; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
 .kpi-num small { font-size: 16px; font-weight: 700; margin-left: 2px; }
 .kpi-sub { font-size: 12px; color: var(--mute); }
+.kpi-late { position: relative; }
 .kpi-open { position: relative; padding: 0; }
 .kpi-hit { all: unset; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; flex: 1; padding: 16px 18px; border-radius: inherit; cursor: pointer; }
 .kpi-hit:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }

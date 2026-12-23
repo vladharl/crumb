@@ -38,6 +38,16 @@ describe("arrangeNeeds", () => {
     expect(out.map(n => n.href.slice(8))).toEqual(["FB-3", "FB-2", "FB-1"]);
   });
 
+  it("puts a late answer before one that isn't, whoever renews", () => {
+    const now = Date.UTC(2026, 11, 20);
+    const out = arrangeNeeds([
+      row("reply", "FB-1", "2026-12-19", { soon: true, due: now + 1000 }),
+      row("reply", "FB-2", "2026-12-10", { due: now - 5000 }),
+      row("line", "FB-3", "2026-12-11", { due: now - 9000 }),
+    ], now);
+    expect(out.map(n => n.href.slice(8))).toEqual(["FB-3", "FB-2", "FB-1"]);
+  });
+
   it("keeps a suggestion about a request that also waits for a reply", () => {
     const out = arrangeNeeds([row("reply", "FB-1", "2026-12-01"), row("agent", "FB-1", "2026-12-01", { key: "agent:1", proposal: { id: "1" } })]);
     expect(out).toHaveLength(2);
