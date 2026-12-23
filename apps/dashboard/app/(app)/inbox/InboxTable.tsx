@@ -6,11 +6,11 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { navigateWithTrailMorph } from "@/lib/view-transition";
 import {
-  Avatar, BrandMark, Btn, Card, Dropdown, Ic, Pill, StatusPill, TypeChip, trailProgress, statusLabel,
+  Avatar, BrandMark, Btn, Card, Dropdown, Ic, Pill, StatusPill, statusLabel,
   STATUS_LABELS, VENDOR_STATUS_OPTIONS,
 } from "@crumb/ui";
 import { needsReason } from "@/lib/workflow";
-import type { Status, TypeKind } from "@crumb/ui";
+import type { Status } from "@crumb/ui";
 import { engDoneUntold, loopTurn, waitingDays, waitingSince, type LoopTurn, type ReplySide } from "@/lib/loop";
 import { priority, byPriorityDesc, formatArr, type Priority } from "@/lib/priority";
 import { gmailTime } from "@/lib/timefmt";
@@ -154,6 +154,7 @@ const TYPE_FILTER_OPTIONS = [
   { value: "idea", label: "Idea" },
   { value: "question", label: "Question" },
 ];
+const typeLabel = (t: string) => TYPE_FILTER_OPTIONS.find(o => o.value === t)?.label ?? t;
 
 // bulkUpdateStatus's cap: each status runs the item's whole pipeline.
 const STATUS_BATCH_MAX = 50;
@@ -252,12 +253,18 @@ function InboxEmpty({
 // subtrees are built into the DOM, with more revealed on scroll.
 const RENDER_WINDOW = 60;
 
-/** "Reply in 3h" or "Overdue 2h" while a queued request waits for its first public reply. */
+/** A renewal worth seeing in the list: within 90 days. The request page shows the rest. */
+function renewsSoon(r: InboxRow, now: number): boolean {
+  const ms = r.pipeline.nextRenewalMs;
+  return ms !== null && ms - now <= 90 * 86_400_000;
+}
+
+/** "Reply in 3h" or "Late by 2h" while a queued request waits for its first public reply. */
 function dueLabel(r: InboxRow, now: number): { text: string; over: boolean } | null {
   if (!r.replyDueAtIso || r.vendorReplied || loopTurn(r) === "closed") return null;
   const ms = new Date(r.replyDueAtIso).getTime() - now;
   const span = (x: number) => (x >= 86_400_000 ? `${Math.round(x / 86_400_000)}d` : x >= 3_600_000 ? `${Math.round(x / 3_600_000)}h` : `${Math.max(1, Math.round(x / 60_000))}m`);
-  return ms <= 0 ? { text: `Overdue ${span(-ms)}`, over: true } : { text: `Reply in ${span(ms)}`, over: false };
+  return ms <= 0 ? { text: `Late by ${span(-ms)}`, over: true } : { text: `Reply in ${span(ms)}`, over: false };
 }
 
 export function InboxTable({
@@ -517,14 +524,6 @@ export function InboxTable({
     }
     return m;
   }, [rowsView, nowMs, scoring]);
-
-  // Meter scale: every magnitude bar is sized against the single largest
-  // ARR-at-stake in the workspace, so the same item reads the same width in
-  // every tab (the reference never shifts as you filter). `|| 1` avoids /0.
-  const maxArrAtStake = useMemo(
-    () => rowsView.reduce((n, r) => Math.max(n, r.arrAtStakeCents), 0) || 1,
-    [rowsView],
-  );
 
   // The filters + search narrow the whole table BEFORE the tabs bucket it, so
   // the tab counts answer "of what I'm looking at, whose turn is it?" instead
@@ -1509,14 +1508,12 @@ export function InboxTable({
                   />
                 </label>
               </span>
-              <span role="columnheader" className="inbox-col-id">ID</span>
-              <span role="columnheader" className="inbox-col-type">Type</span>
-              <span role="columnheader">Title</span>
-              <span role="columnheader" className="inbox-col-account">Account · by</span>
+              <span role="columnheader">Request</span>
+              <span role="columnheader" className="inbox-col-account">Customer</span>
               <span role="columnheader" className="inbox-col-initiative">Roadmap item</span>
               <span role="columnheader">Status</span>
               <span role="columnheader" className="inbox-col-asg">Owner</span>
-              <span role="columnheader">Activity</span>
+              <span role="columnheader">{tab === "yours" ? "Waiting" : "Last message"}</span>
               <span role="columnheader" aria-label="Actions"></span>
             </div>
 
@@ -1534,6 +1531,7 @@ export function InboxTable({
             {renderedRows.map(it => {
               const isSel = selected.has(it.id);
               const turn = loopTurn(it);
+              const due = dueLabel(it, nowMs);
               const prio = priorityById.get(it.id)!;
               const replyOpen = openReplyId === it.id;
               const replyRendered = replyOpen || closingReply.has(it.id);
@@ -1557,8 +1555,6 @@ export function InboxTable({
                       />
                     </label>
                   </span>
-                  <span role="cell" className="inbox-col-id text-2xs mono muted">{it.shortId}</span>
-                  <span role="cell" className="inbox-col-type"><TypeChip type={it.type as TypeKind} /></span>
                   {/* Title cell: a single navigational link (one tab stop, the
                       title as its accessible name) whose stretched overlay makes
                       the whole row clickable for the mouse. The meta line sits in
@@ -1567,6 +1563,7 @@ export function InboxTable({
                     <Link
                       href={`/thread/${it.shortId}`}
                       data-vt-title
+                      title={it.preview || undefined}
                       className="row-link fw-med truncate"
                       style={{ textDecoration: "none", color: "inherit", display: "block", minWidth: 0 }}
                       onPointerEnter={() => warmThread(it.shortId)}
@@ -1583,44 +1580,18 @@ export function InboxTable({
                     >
                       {it.title}
                     </Link>
-                    <span className="text-xs muted row gap-2 center" style={{ minWidth: 0 }}>
-                      {it.preview && (
-                        <span className="truncate" style={{ minWidth: 0, flex: "1 1 auto" }}>{it.preview}</span>
+                    <span className="inbox-meta text-xs muted truncate">
+                      <span className="mono">{it.shortId}</span>
+                      <span>{typeLabel(it.type)}</span>
+                      {aiEntitled && (it.aiSeverity === "high" || it.aiSeverity === "critical") && (
+                        <span className="inbox-sev" title={it.aiTriageReason ?? undefined}>{it.aiSeverity === "high" ? "High severity" : "Critical"}</span>
                       )}
-                      {/* Signals cluster — right-aligned, fixed; the preview keeps
-                          its room and the signals are what drop on a narrow table. */}
-                      <span className="row gap-2 center" style={{ flex: "0 0 auto", marginLeft: it.preview ? "auto" : 0 }}>
-                        <span data-vt-trail style={{ display: "inline-flex", lineHeight: 0 }}>
-                          <LoopBadge closed={trailProgress(it).closed} />
-                        </span>
-                        {aiEntitled && it.aiSeverity && (
-                          <SeverityBadge severity={it.aiSeverity} reason={it.aiTriageReason} />
-                        )}
-                        {aiEntitled && it.aiSentiment !== null && <SentimentGlyph score={it.aiSentiment} />}
-                        {it.replyCount > 0 && (
-                          <span className="row gap-1 center">
-                            <Ic.chat style={{ width: 10, height: 10 }} />
-                            {it.replyCount}
-                          </span>
-                        )}
-                        {it.mergedCount > 0 && (
-                          <span className="row gap-1 center" title={`${plural(it.mergedCount, "duplicate")} merged in`}>
-                            <Ic.copy style={{ width: 10, height: 10 }} />
-                            {it.mergedCount}
-                          </span>
-                        )}
-                        {it.tags.length > 0 && <TagChips tags={it.tags} />}
-                        {it.source && CONNECTOR_SOURCES.has(it.source) && (
-                          <SourceBadge source={it.source} url={it.sourceUrl} />
-                        )}
-                      </span>
+                      {it.tags.slice(0, 2).map(t => <span key={t}>{t}</span>)}
                     </span>
                   </span>
-                  {/* Account cell carries the revenue signal: account + ARR at
-                      stake on line 1, submitter + reach on line 2, a tonal
-                      magnitude bar underneath. The dollars are the unit; the
-                      "why this rank" composite is exposed two ways — the value's
-                      aria-label (screen readers) and its title (mouse). */}
+                  {/* Who asked and what they are worth. A renewal shows when it
+                      is near; the score or pipeline shows when the list is
+                      sorted by it. */}
                   <span role="cell" className="inbox-col-account col" style={{ gap: 3, minWidth: 0 }}>
                     <span className="row between center gap-2" style={{ minWidth: 0 }}>
                       <span className="fw-med text-sm truncate" style={{ minWidth: 0 }}>{it.accountName}</span>
@@ -1657,44 +1628,20 @@ export function InboxTable({
                         <span className="text-2xs muted" style={{ flexShrink: 0 }}>ARR not set</span>
                       )}
                     </span>
-                    <span className="row between center gap-2" style={{ minWidth: 0 }}>
-                      <span className="text-xs muted truncate" style={{ minWidth: 0 }}>{it.submitterName}</span>
-                      {it.reachAccounts > 1 && (
-                        <span
-                          className="text-2xs muted"
-                          style={{ flexShrink: 0 }}
-                          title={`${it.reachAccounts} accounts asking for this`}
-                        >
-                          · {it.reachAccounts} accts
-                        </span>
-                      )}
+                    <span className="inbox-meta text-xs muted truncate">
+                      <span>{it.submitterName}</span>
+                      {it.reachAccounts > 1 && <span>{it.reachAccounts} accounts ask</span>}
+                      {renewsSoon(it, nowMs) && <span className="inbox-soon">{renewalLabel(it.pipeline.nextRenewalMs, nowMs)}</span>}
                     </span>
-                    {(sort === "score" || it.pipeline.pipelineOpenArrCents > 0 || renewalLabel(it.pipeline.nextRenewalMs, nowMs)) && (
-                      <span className="row gap-2 center text-2xs" style={{ minWidth: 0, flexWrap: "wrap" }}>
-                        {sort === "score" && scoring && (
-                          <span className="inbox-score" title={`${scoring.name}: ${scoring.formula}`}>
-                            {scoring.name} <span className="mono">{formatScore(scoreById.get(it.id) ?? NaN)}</span>
-                          </span>
-                        )}
-                        {it.pipeline.pipelineOpenArrCents > 0 && (
-                          <span className="inbox-pipe" title="Open pipeline on linked deals">
-                            <span className="mono">{formatArr(it.pipeline.pipelineOpenArrCents)}</span> pipeline
-                          </span>
-                        )}
-                        {renewalLabel(it.pipeline.nextRenewalMs, nowMs) && (
-                          <span className="inbox-renew" title="An account asking renews soon">
-                            {renewalLabel(it.pipeline.nextRenewalMs, nowMs)}
-                          </span>
-                        )}
+                    {sort === "score" && scoring && (
+                      <span className="text-xs muted truncate" title={`${scoring.name}: ${scoring.formula}`}>
+                        {scoring.name} <span className="mono">{formatScore(scoreById.get(it.id) ?? NaN)}</span>
                       </span>
                     )}
-                    {dueLabel(it, nowMs) && (
-                      <span className={`inbox-due${dueLabel(it, nowMs)!.over ? " over" : ""}`} title="First reply target for its team">
-                        {dueLabel(it, nowMs)!.text}
+                    {sort === "pipeline" && it.pipeline.pipelineOpenArrCents > 0 && (
+                      <span className="text-xs muted truncate">
+                        <span className="mono">{formatArr(it.pipeline.pipelineOpenArrCents)}</span> open pipeline
                       </span>
-                    )}
-                    {it.arrAtStakeCents > 0 && !arrHidden && (
-                      <ArrMeter cents={it.arrAtStakeCents} max={maxArrAtStake} reach={it.reachAccounts} />
                     )}
                   </span>
                   <div role="cell" className="inbox-col-initiative" style={{ minWidth: 0 }}>
@@ -1744,7 +1691,10 @@ export function InboxTable({
                       <span className="text-xs muted-2" title="Unassigned">—</span>
                     )}
                   </span>
-                  <span role="cell" className="inbox-col-activity"><LoopAge row={it} turn={turn} nowMs={nowMs} /></span>
+                  <span role="cell" className="inbox-col-activity col" style={{ gap: 3 }}>
+                    <LoopAge row={it} turn={turn} nowMs={nowMs} asWait={tab === "yours"} />
+                    {due && <span className={`text-xs ${due.over ? "inbox-late" : "muted"}`} title="First reply target for its team">{due.text}</span>}
+                  </span>
                   <span role="cell" className="inbox-col-actions row-interactive">
                     <div className="row gap-1 center" style={{ justifyContent: "flex-end" }}>
                       {/* Reply-in-place: prominent (ink outline) on "your turn"
@@ -1878,41 +1828,6 @@ function ReplyDrawerMount({ open, children }: { open: boolean; children: ReactNo
   );
 }
 
-// Brown-tonal magnitude bar for ARR at stake, sized against the workspace's
-// largest. Deliberately NOT ember: on inbox rows ember is kept to the
-// selected-row marker and the focus ring, and a second ember here would be the
-// "two embers competing" the One-Trail Rule forbids. Revenue magnitude is structural
-// (a tonal bar), not the trail. Decorative for SR — the dollar value carries
-// the meaning — so the bar is aria-hidden and the cell text speaks.
-function ArrMeter({ cents, max, reach }: { cents: number; max: number; reach: number }) {
-  // Floor at 3% so a small-but-real ARR still shows a sliver (matches the
-  // accounts table). Scale-X, not width — see globals.css .arr-meter-fill.
-  const frac = Math.max(0.03, Math.min(1, cents / max));
-  return (
-    <span className="arr-meter" aria-hidden title={`${formatArr(cents, " ARR at stake")}${reach > 1 ? ` across ${reach} accounts` : ""}`}>
-      <span className="arr-meter-fill" style={{ transform: `scaleX(${frac})` }} />
-    </span>
-  );
-}
-
-// Loop state, distilled to the one binary that drives action: open (the trail
-// is still live, a ring) or closed (the customer heard the outcome, a filled
-// dot). Brown, not ember, as it sits on every row; the shape and the label
-// carry the state. The full four-stage trail lives in the thread header now.
-function LoopBadge({ closed }: { closed: boolean }) {
-  // .loop-badge crossfades the ring→fill flip (see globals.css) so a loop that
-  // closes settles into its dot instead of snapping.
-  return (
-    <span
-      className="loop-badge"
-      data-closed={closed}
-      role="img"
-      aria-label={closed ? "Loop closed" : "Loop open"}
-      title={closed ? "Loop closed" : "Loop open"}
-    />
-  );
-}
-
 // Activity cell with loop semantics: a Gmail-style timestamp of the last
 // external activity (latest non-internal reply, else creation). On "your turn"
 // rows the timestamp warms toward rust as the customer's wait grows — there
@@ -1920,7 +1835,7 @@ function LoopBadge({ closed }: { closed: boolean }) {
 // the urgency basis agree. A clock joins the colour from 3 days, so the
 // warning never rides on colour alone. Plain text (not a link): the row's
 // single title link already navigates the whole row.
-function LoopAge({ row, turn, nowMs }: { row: InboxRow; turn: LoopTurn; nowMs: number }) {
+function LoopAge({ row, turn, nowMs, asWait }: { row: InboxRow; turn: LoopTurn; nowMs: number; asWait: boolean }) {
   // gmailTime formats in the runtime's local zone, so the server (UTC) and the
   // client produce different strings — suppressHydrationWarning lets React keep
   // the server text through hydration instead of erroring, and the post-mount
@@ -1941,7 +1856,7 @@ function LoopAge({ row, turn, nowMs }: { row: InboxRow; turn: LoopTurn; nowMs: n
       title={`Last reply ${stamp} · waiting ${ageFrom(since, nowMs)}`}
     >
       {color && <WaitIc label={`Customer waiting ${plural(Math.floor(days), "day")}`} />}
-      {stamp}
+      {asWait ? (days >= 1 ? `${Math.floor(days)}d` : ageFrom(since, nowMs)) : stamp}
     </span>
   );
 }
@@ -2034,106 +1949,6 @@ const iconBtn: React.CSSProperties = {
   flexShrink: 0,
 };
 
-const SEVERITY_COLOR: Record<string, string> = {
-  critical: "var(--rust-deep)",
-  high: "var(--rust)",
-  medium: "var(--amber)",
-  low: "var(--mute)",
-};
-
-// Small severity dot + label shown in the inbox row meta line (feature 3).
-function SeverityBadge({ severity, reason }: { severity: string; reason: string | null }) {
-  const color = SEVERITY_COLOR[severity] ?? "var(--mute)";
-  return (
-    <span className="row gap-1 center" title={reason ? `AI severity: ${severity} · ${reason}` : `AI severity: ${severity}`}>
-      <span aria-hidden style={{ width: 7, height: 7, borderRadius: "50%", background: color, flexShrink: 0 }} />
-      {severity}
-    </span>
-  );
-}
-
-// Sentiment arrow: down (negative), up (positive), neutral as a flat arrow.
-// Carries both shape (arrow direction) and a text aria-label, so meaning never
-// rides on color alone.
-function SentimentGlyph({ score }: { score: number }) {
-  let color = "var(--mute)";
-  let label = "neutral";
-  let arrow = "→";
-  if (score <= -0.2) { color = "var(--rust-deep)"; label = "negative"; arrow = "↓"; }
-  else if (score >= 0.2) { color = "var(--green-deep)"; label = "positive"; arrow = "↑"; }
-  return (
-    <span
-      className="row gap-1 center"
-      role="img"
-      aria-label={`Sentiment: ${label}`}
-      style={{ color }}
-      title={`AI sentiment: ${label} (${score.toFixed(2)})`}
-    >
-      <span aria-hidden style={{ fontWeight: 600 }}>{arrow}</span>
-    </span>
-  );
-}
-
-// Inbound feedback connectors (Autopilot). Only these stamp items.source, so the
-// badge stays off native widget/manual/API items (source null).
-const SOURCE_LABEL: Record<string, string> = {
-  gong: "Gong",
-  zendesk: "Zendesk",
-  intercom: "Intercom",
-  freshdesk: "Freshdesk",
-  freshchat: "Freshchat",
-  pendo: "Pendo",
-  qualtrics: "Qualtrics",
-  portal: "Portal",
-  github: "GitHub",
-  discord: "Discord",
-  servicenow: "ServiceNow",
-};
-const CONNECTOR_SOURCES = new Set(Object.keys(SOURCE_LABEL));
-
-// Provenance badge: where a pulled item came from. Quiet by design — it's a
-// signal, not a headline. Links back to the source call/ticket when we have a
-// permalink; the click is isolated from the row's title navigation. Only an
-// http(s) one: the URL comes from the provider, and React still renders a
-// javascript: href (the thread checks it the same way).
-function SourceBadge({ source, url }: { source: string; url: string | null }) {
-  const label = SOURCE_LABEL[source] ?? source;
-  if (url && /^https?:\/\//i.test(url)) {
-    return (
-      <a
-        href={url}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="text-2xs muted row-interactive"
-        title={`Open in ${label}`}
-        style={{ flexShrink: 0, textDecoration: "none" }}
-        onClick={e => e.stopPropagation()}
-      >
-        {label}
-      </a>
-    );
-  }
-  return (
-    <span className="text-2xs muted" title={`Captured from ${label}`} style={{ flexShrink: 0 }}>
-      {label}
-    </span>
-  );
-}
-
-// Auto-categorize tags as compact chips. Capped at 2 with a "+N" overflow so the
-// dense inbox row stays scannable; the title lists them all.
-function TagChips({ tags }: { tags: string[] }) {
-  const shown = tags.slice(0, 2);
-  const extra = tags.length - shown.length;
-  return (
-    <span className="row gap-1 center" title={tags.join(", ")} style={{ minWidth: 0 }}>
-      {shown.map(t => (
-        <span key={t} className="text-2xs muted" style={{ flexShrink: 0 }}>#{t}</span>
-      ))}
-      {extra > 0 && <span className="text-2xs muted" style={{ flexShrink: 0 }}>+{extra}</span>}
-    </span>
-  );
-}
 
 const ghostAvatar: React.CSSProperties = {
   display: "inline-flex",
