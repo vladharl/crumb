@@ -73,10 +73,11 @@ describe("where a request goes", () => {
     expect(FINE.filter(needsPersonFirst)).toEqual([]);
   });
 
-  it("takes only a clear none from the model", async () => {
+  it("takes only five clear no's from the model", async () => {
     const says = (answer: string | null) => needsPersonByModel("Half a day of typing, poof", async () => answer, newGuard);
-    for (const a of ["NONE", "none.", " None\n"]) expect(await says(a)).toBe(false);
-    for (const a of ["LOST", "MONEY", "NONE, but LOST", "", "I think none of these", null]) expect([a, await says(a)]).toEqual([a, true]);
+    const no = "LOST: no\nMONEY: No\nPRIVACY: no.\nLEGAL: no\nHARM: no";
+    for (const a of [no, `HAPPENED: They lost a yes button.\n\n${no}`, "Link works: no\nSomething lost: no\nMoney: no\nPrivacy: no\nHarm: no"]) expect([a, await says(a)]).toEqual([a, false]);
+    for (const a of [no.replace("LEGAL: no", "LEGAL: yes"), "LOST: no\nMONEY: no", `${no}\nBut a person should look`, "no, no, no, no, no", "HAPPENED: LOST: no", "", null]) expect([a, await says(a)]).toEqual([a, true]);
     expect(await needsPersonByModel("x", async () => { throw new Error("down"); }, newGuard)).toBe(true);
     expect(topicPrompt("my text", newGuard())).toContain("my text");
   });

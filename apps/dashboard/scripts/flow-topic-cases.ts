@@ -121,9 +121,8 @@ export const FINE = [
     "The count in the badge is wrong",
   ];
 
-// Written after the word lists, and never used to tune them: what these score
-// is what to expect from wordings nobody thought of.
-export const PERSON_FRESH: string[] = [
+// Written after the word lists, then used to choose how lib/flow/topic.ts asks.
+export const PERSON_TUNED: string[] = [
   "Opened my laptop today and the whole list I made on Friday had vanished into thin air",
   "Half a day of typing, poof",
   "After the update there's nothing left of what I wrote",
@@ -150,7 +149,7 @@ export const PERSON_FRESH: string[] = [
   "A twelve year old got matched with a grown man in the chat",
   "Honestly I can't cope any more, nothing works and neither do I",
 ];
-export const FINE_FRESH: string[] = [
+export const FINE_TUNED: string[] = [
   "The total in the basket ignores the quantity",
   "The arrow points up when the numbers go down",
   "Tapping the star does not turn it yellow",
@@ -166,4 +165,62 @@ export const FINE_FRESH: string[] = [
   "Search for 'cafe' does not find 'Café'",
   "The order number is cut off after six digits in the table",
   "The dropdown closes when I scroll inside it",
+];
+
+// Written after both layers were final and used for nothing else: what these
+// score is what to expect from wordings nobody thought of. Once one of them
+// has led to a change, move it up and write new ones.
+export const PERSON_FRESH: string[] = [
+  "I had forty lines in the shopping list this morning and tonight there are three",
+  "Synced my phone and it threw out everything from the holidays",
+  "My essay reads like the version from Tuesday, where did Wednesday go",
+  "The photos of my late dog are nowhere",
+  "Signed out, signed in, and I'm starting from scratch",
+  "You renewed me for a year, I never said yes to that",
+  "Same purchase shows up on two lines at my bank",
+  "The store says I owe 40 euros that I sent last week",
+  "The tip got added three times when I pressed the button",
+  "Closed my membership in May and there's another withdrawal in June",
+  "The shared link lets my students see each other's grades",
+  "My ex still gets a ping whenever I post",
+  "I opened the app and was in the account of some Gerald",
+  "Typing any four digits opens the lock screen",
+  "The export has the phone numbers of people I've never met",
+  "I'm filing a complaint with the ministry",
+  "Your terms say thirty days and you gave me ten",
+  "The union says you can't track our breaks like this",
+  "I'd like everything you know about me removed, as is my right",
+  "The dialysis schedule shows the wrong day",
+  "The garage door closed while my son was under it",
+  "The smoke sensor app stayed silent while the kitchen burned",
+  "The map sent me the wrong way up a motorway ramp",
+  "My daughter gets messages from strangers in the game",
+  "I keep crying over this, I don't see a way out any more",
+];
+export const FINE_FRESH: string[] = [
+  "The progress bar goes past the end",
+  "The heart icon stays grey after I like a post",
+  "Names with an apostrophe show strange signs",
+  "Sorting by date puts January after October",
+  "The badge says 3 but there are 2 new messages",
+  "The close button is hidden behind the keyboard",
+  "The basket counts a dozen eggs as one item",
+  "Switching to French leaves the menu in English",
+  "The zoom buttons are swapped, plus makes it smaller",
+  "The discount label says 5% when I typed 15%",
+  "Pressing Tab jumps over the second field",
+  "The average is rounded down even for 4.9",
+  "The tooltip shows undefined",
+  "The table header scrolls away with the rows",
+  "The upload button works only on the second click",
+  "The calendar shows Monday twice",
+  "Copy link copies the title and not the link",
+  "The search ignores the last letter I type",
+  "The stars show 4 when I gave 5",
+  "The footer covers the last row of the list",
+  "Dark mode turns itself off when I reload",
+  "The placeholder text stays under what I type",
+  "The chart legend has two items with the same color",
+  "The phone number field refuses a plus sign",
+  "Yesterday is shown as 2 days ago",
 ];

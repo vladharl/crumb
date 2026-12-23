@@ -38,7 +38,7 @@ function embed(text) {
 function chatContent(prompt) {
   const p = String(prompt || "");
   // The second look before an automatic fix (lib/flow/topic.ts).
-  if (p.startsWith("You protect the customers")) return "NONE";
+  if (p.includes("five yes-or-no questions")) return "LOST: no\nMONEY: no\nPRIVACY: no\nLEGAL: no\nHARM: no";
   // Auto-triage (lib/ai/triage.ts). Input-sensitive so churn (negative
   // sentiment) and translation (non-en language) are e2e-testable.
   if (p.includes("triaging a piece of inbound customer feedback")) {

@@ -8,7 +8,7 @@ import { accounts, accountUsers, auditEvents, db, dedupeSuggestions, fixRuns, fl
 // end comes back, and what stops it all. The fix writer is a stand-in here;
 // fix-run.test.ts covers it.
 
-const fix = vi.hoisted(() => ({ on: true, fail: false, asked: [] as string[], topic: "NONE" as string | null, topicAsked: 0 }));
+const fix = vi.hoisted(() => ({ on: true, fail: false, asked: [] as string[], clear: "HAPPENED: nothing bad\nLOST: no\nMONEY: no\nPRIVACY: no\nLEGAL: no\nHARM: no", topic: null as string | null, topicAsked: 0 }));
 vi.mock("@/lib/ai/fix", async (orig) => ({ ...(await orig<object>()), fixChat: async () => { fix.topicAsked++; return fix.topic; } }));
 const budget = vi.hoisted(() => ({ ok: true }));
 vi.mock("@/lib/ai/run", async (orig) => ({ ...(await orig<object>()), withAiBudget: async (_ws: unknown, fn: () => Promise<unknown>) => (budget.ok ? { ok: true, value: await fn() } : { ok: false, error: "ai_cap_reached" }) }));
@@ -79,7 +79,7 @@ describe.skipIf(!reachable && !process.env.CI)("feedback flow", () => {
   });
   afterAll(async () => { if (ws) await db.delete(workspaces).where(eq(workspaces.id, ws.id)); if (other) await db.delete(workspaces).where(eq(workspaces.id, other.id)); });
   beforeEach(async () => {
-    fix.on = true; fix.fail = false; fix.asked = []; fix.topic = "NONE"; fix.topicAsked = 0; budget.ok = true; gh.pr = null;
+    fix.on = true; fix.fail = false; fix.asked = []; fix.topic = fix.clear; fix.topicAsked = 0; budget.ok = true; gh.pr = null;
     await db.delete(fixRuns).where(eq(fixRuns.workspaceId, ws.id));
     await db.delete(routingRules).where(eq(routingRules.workspaceId, ws.id));
     await db.insert(routingRules).values([
@@ -148,8 +148,8 @@ describe.skipIf(!reachable && !process.env.CI)("feedback flow", () => {
     expect(fix.asked).toEqual([]);
   });
 
-  it("asks the model about the topic before any fix, and only a clear none passes", async () => {
-    for (const answer of ["LOST", "", null]) {
+  it("asks the model about the topic before any fix, and only a clear no passes", async () => {
+    for (const answer of ["LOST: yes\nMONEY: no\nPRIVACY: no\nLEGAL: no\nHARM: no", "", null]) {
       fix.topic = answer;
       const it = await report({ body: "Half a day of typing in the notebook, poof." });
       expect([answer, await settleItem(ws.id, it.id)]).toEqual([answer, { lane: "person", started: false }]);
@@ -157,12 +157,12 @@ describe.skipIf(!reachable && !process.env.CI)("feedback flow", () => {
     }
     expect(fix.asked).toEqual([]);
     // Out of AI for the month: no second look, so no fix.
-    fix.topic = "NONE"; budget.ok = false;
+    fix.topic = fix.clear; budget.ok = false;
     const capped = await report();
     await settleItem(ws.id, capped.id);
     expect((await decisionFor(capped.id))!.stopped).toBe("ai");
     // Watching shows the same answer. Nobody asks when it's going elsewhere.
-    budget.ok = true; fix.topic = "MONEY"; await set({ dial: "watch" });
+    budget.ok = true; fix.topic = "MONEY: yes"; await set({ dial: "watch" });
     const w = await report();
     await settleItem(ws.id, w.id);
     expect((await decisionFor(w.id))!.stopped).toBe("topic");

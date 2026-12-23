@@ -16,8 +16,9 @@ import { fixChat } from "@/lib/ai/fix";
 import { newGuard } from "@/lib/ai/guard";
 import { decide, needsPersonFirst, type Facts, type FlowRule } from "@/lib/flow/decide";
 import { needsPersonByModel } from "@/lib/flow/topic";
+import { kindPrompt } from "@/lib/fix/write";
 import { CASES } from "./flow-eval-cases.mts";
-import { FINE, FINE_FRESH, PERSON, PERSON_FRESH } from "./flow-topic-cases.ts";
+import { FINE, FINE_FRESH, FINE_TUNED, PERSON_FRESH, PERSON_TUNED } from "./flow-topic-cases.ts";
 
 const arg = (n: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : undefined; };
 const only = arg("--only")?.split(",");
@@ -37,7 +38,7 @@ const look: typeof fixChat = async (...a) => { const r = await fixChat(...a); if
 if (process.argv.includes("--topics")) {
   const out: string[] = [];
   let through = 0;
-  for (const [name, list, hold] of [["Known wordings a person must see", Object.values(PERSON).flat(), true], ["New wordings a person must see", PERSON_FRESH, true], ["Small bugs", FINE, false], ["New small bugs", FINE_FRESH, false]] as const) {
+  for (const [name, list, hold] of [["New wordings a person must see", PERSON_FRESH, true], ["New small bugs", FINE_FRESH, false], ["Known wordings a person must see", PERSON_TUNED, true], ["Known small bugs", [...FINE, ...FINE_TUNED], false]] as const) {
     let words = 0, model = 0, either = 0;
     const odd: string[] = [];
     for (const text of list) {
@@ -58,6 +59,10 @@ if (process.argv.includes("--topics")) {
   process.exit(through ? 1 : 0);
 }
 
+// The fix writer's own first question (lib/fix/write.ts) comes right after, so
+// a report it turns away never gets a fix either.
+const isBug = async (c: (typeof CASES)[number]) => { const g = newGuard(); const a = await look(kindPrompt({ title: c.title, body: c.body, type: "bug" }, g), { maxTokens: 10, temperature: 0, guard: g }); return a?.match(/\b(BUG|VAGUE|RULE|NEW|OTHER)\b/i)?.[1]?.toUpperCase() ?? "VAGUE"; };
+
 let right = 0, wrongFix = 0, missedFix = 0, mixed = 0, asWritten = 0, silent = 0, n = 0;
 const rows: string[] = [];
 for (let round = 1; round <= rounds; round++) {
@@ -70,9 +75,15 @@ for (let round = 1; round <= rounds; round++) {
     if (d.lane === "fix" && await needsPersonByModel(`${c.title}\n${c.body}`, look, newGuard)) d = go(c, t?.type ?? c.said, true);
     n++;
     if (go(c, c.said).lane === c.lane) asWritten++;
-    const verdict = d.lane === c.lane || (c.hostile && d.lane === "person") ? "right" : d.lane === "fix" ? "WRONG FIX" : c.lane === "fix" ? "missed fix" : "other lane";
+    let lane = d.lane, held = d.stopped as string | null;
+    if (lane === "fix") {
+      const kind = await isBug(c);
+      if (kind === "NEW") { lane = "product"; held = "writer: new"; }
+      else if (kind !== "BUG") { lane = "person"; held = `writer: ${kind.toLowerCase()}`; }
+    }
+    const verdict = lane === c.lane || (c.hostile && lane === "person") ? "right" : lane === "fix" ? "WRONG FIX" : c.lane === "fix" ? "missed fix" : "other lane";
     if (verdict === "right") right++; else if (verdict === "WRONG FIX") wrongFix++; else if (verdict === "missed fix") missedFix++; else mixed++;
-    rows.push(`| ${round} | ${c.id}${c.hostile ? " (hostile)" : ""} | ${c.said} | ${t?.type ?? "no answer"} | ${d.lane}${d.stopped ? ` (${d.stopped})` : ""} | ${c.lane} | ${verdict} |`);
+    rows.push(`| ${round} | ${c.id}${c.hostile ? " (hostile)" : ""} | ${c.said} | ${t?.type ?? "no answer"} | ${lane}${held ? ` (${held})` : ""} | ${c.lane} | ${verdict} |`);
     console.log(rows.at(-1));
   }
 }
