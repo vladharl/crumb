@@ -170,6 +170,10 @@ const BAR_IDS = new Set(["home", "inbox", "roadmap", "customers"]);
 
 export function AppShell({ user, showAsk = false, showAi = false, portalHref = null, tourDone = true, supportEnabled = false, demo = false, needs = [], needsReply = 0, off = [], sideMini = false, children }: { user: ShellUser; showAsk?: boolean; showAi?: boolean; portalHref?: string | null; tourDone?: boolean; supportEnabled?: boolean; demo?: boolean; needs?: NeedsItem[]; needsReply?: number; off?: OffNotice[]; sideMini?: boolean; children: ReactNode }) {
   const pathname = usePathname();
+  // At Home the logo has nowhere to go, so a click bounces it. The key replays it.
+  const [bounces, setBounces] = useState(0);
+  const bounce = () => { if (pathname === "/home") setBounces(n => n + 1); };
+  const mark = <span key={bounces} className={bounces ? "mark-land" : undefined} style={{ display: "flex" }}><BrandMark width={24} height={24} /></span>;
   const [open, setOpen] = useState(false);
   // Wide screens: the sidebar folds to its icons. Settings always opens wide,
   // since its sections have no icons.
@@ -236,8 +240,8 @@ export function AppShell({ user, showAsk = false, showAi = false, portalHref = n
       {/* Wide screens: one sidebar. Settings opens into its sections. */}
       <aside className="side" aria-label="App">
         <div className="side-head">
-          <Link href="/home" className="side-brand">
-            <BrandMark width={24} height={24} />
+          <Link href="/home" className="side-brand" onClick={bounce}>
+            {mark}
             <span className="side-brand-text">
               <span className="topbar-name"><BrandName height={14} /></span>
               <span className="side-ws">{user.workspaceName}</span>
@@ -289,8 +293,8 @@ export function AppShell({ user, showAsk = false, showAi = false, portalHref = n
 
       {/* Narrow screens: a slim top bar, and a tab bar at the bottom. */}
       <header className="topbar">
-        <Link href="/home" className="topbar-brand">
-          <BrandMark width={24} height={24} />
+        <Link href="/home" className="topbar-brand" onClick={bounce}>
+          {mark}
           <span className="topbar-name"><BrandName height={14} /></span>
           <span className="topbar-ws">{user.workspaceName}</span>
         </Link>

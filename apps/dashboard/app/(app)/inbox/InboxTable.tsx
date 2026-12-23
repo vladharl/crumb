@@ -232,7 +232,7 @@ function InboxEmpty({
   if (tab === "yours") {
     return (
       <div className="inbox-empty" role="cell">
-        <span className="inbox-empty-mark land"><BrandMark width={42} height={42} /></span>
+        <span className="inbox-empty-mark mark-land"><BrandMark width={42} height={42} /></span>
         <p className="inbox-empty-head">You’re all caught up</p>
       </div>
     );

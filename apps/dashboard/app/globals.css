@@ -1773,7 +1773,7 @@ details > summary::-webkit-details-marker { display: none; }
 .inbox-empty-link svg { transition: transform var(--dur-base) var(--ease-out-quart); }
 
 /* The bubble scales up from a seed, then the crumb drops into its place.
-   One-shot on mount: a milestone, not a loop. */
+   One-shot on mount: the cleared inbox, and a click on the logo at Home. */
 @keyframes crumb-land {
   from { transform: scale(0.2); }
   60%  { transform: scale(1.08); }
@@ -1784,13 +1784,13 @@ details > summary::-webkit-details-marker { display: none; }
   65%  { transform: translate(-2px, 3px) scale(1.1); opacity: 1; }
   to   { transform: none; }
 }
-.inbox-empty-mark.land svg { overflow: visible; }
-.inbox-empty-mark.land svg path,
-.inbox-empty-mark.land svg circle { transform-box: fill-box; transform-origin: center; }
-.inbox-empty-mark.land svg path { animation: crumb-land 420ms var(--ease-out-quint) 40ms backwards; }
-.inbox-empty-mark.land svg circle { animation: crumb-drop 460ms var(--ease-out-quint) 300ms backwards; }
+.mark-land svg { overflow: visible; }
+.mark-land svg path,
+.mark-land svg circle { transform-box: fill-box; transform-origin: center; }
+.mark-land svg path { animation: crumb-land 420ms var(--ease-out-quint) 40ms backwards; }
+.mark-land svg circle { animation: crumb-drop 460ms var(--ease-out-quint) 300ms backwards; }
 @media (prefers-reduced-motion: reduce) {
-  .inbox-empty-mark.land svg path, .inbox-empty-mark.land svg circle { animation: none; }
+  .mark-land svg path, .mark-land svg circle { animation: none; }
 }
 
 /* ═══════════════════════════════════════════════════════════
