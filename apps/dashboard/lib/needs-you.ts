@@ -4,6 +4,7 @@ import { and, desc, eq, gt, isNotNull, isNull, notInArray, or, sql } from "drizz
 import { CLOSED_STATUSES } from "@crumb/ui";
 import { lastTurnSideSql, loopOpenSql, notMergedSql } from "./loop-sql";
 import { engDoneUntold } from "./loop";
+import { emailConfigured } from "./email";
 import { disconnectNotice } from "./integrations/revoke";
 import type { Provider } from "./integrations/state";
 import { permsFor } from "./permissions-db";
@@ -227,7 +228,8 @@ export async function loadNeedsYou(ws: Workspace, user: WorkspaceUser): Promise<
       title: `${d.ticket ?? "The ticket"} is done. Tell the customer?`,
       sub: d.title,
       href: `/thread/${d.shortId}`,
-      action: "Tell them",
+      // With email off Crumb can't tell anyone, so it doesn't offer to.
+      action: emailConfigured() ? "Tell them" : "Open",
       at: iso(d.syncedAt),
     });
   }

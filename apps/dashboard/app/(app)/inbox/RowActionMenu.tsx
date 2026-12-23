@@ -57,7 +57,7 @@ export function mayEmail(status: string, reach: EmailReach): boolean {
 // move carries a typed reason, which only each request's own submitter gets.
 // Nobody is emailed until a real email provider is set up (emailConfigured).
 export function emailNote(count: number, emailConfigured: boolean, reach: EmailReach, withReason = false): string {
-  if (!emailConfigured) return "Email delivery isn't set up yet, so nobody gets emailed.";
+  if (!emailConfigured) return "Customer email is off, so nobody gets emailed.";
   const notes: string[] = [];
   if (reach.submitter) {
     notes.push(count === 1

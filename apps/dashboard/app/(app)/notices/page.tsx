@@ -3,7 +3,6 @@ import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { Card, PageHead } from "@crumb/ui";
 import { db, items } from "@crumb/db";
 import { getActiveSession } from "@/lib/server";
-import { emailConfigured } from "@/lib/email";
 import { listNotices } from "@/lib/notices/db";
 import { channelsReady, perMinute } from "@/lib/notices/core";
 import { NewNotice } from "./NewNotice";
@@ -48,9 +47,6 @@ export default async function Notices({ searchParams }: { searchParams?: Record<
           {user.role === "admin" && <Link href="/notices/settings" className={s.setup}>Set up</Link>}
           <span className="text-xs muted">Up to {perMinute(workspace.notices).toLocaleString("en-US")} a minute</span>
         </div>
-      )}
-      {canManage && !emailConfigured() && (
-        <p className="text-sm muted note">Crumb can&apos;t send email right now. Notices by email won&apos;t go out.</p>
       )}
       <Card>
         {list.length === 0 ? (

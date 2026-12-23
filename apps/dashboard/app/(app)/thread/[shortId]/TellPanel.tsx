@@ -13,7 +13,7 @@ const WHY: Record<string, string> = {
   no_email: "No email on file",
   unsubscribed: "Turned off status emails",
   muted: "Muted status emails",
-  not_configured: "Email isn't set up yet",
+  not_configured: "Not emailed, email is off",
 };
 
 /**

@@ -77,7 +77,7 @@ describe("inbox status writes", () => {
   });
 
   it("promises no email when no email provider is set up", () => {
-    expect(emailNote(1, false, widget)).toBe("Email delivery isn't set up yet, so nobody gets emailed.");
+    expect(emailNote(1, false, widget)).toBe("Customer email is off, so nobody gets emailed.");
     expect(emailNote(4, false, mergedIntoGong, true)).toBe(emailNote(1, false, widget));
   });
 });

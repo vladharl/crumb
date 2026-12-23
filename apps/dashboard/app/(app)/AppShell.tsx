@@ -18,6 +18,7 @@ import { RoomNav, type RoomPage } from "@/components/RoomNav";
 import type { NeedsItem } from "@/lib/needs-you";
 import { SettingsSideList, settingsGroups } from "./settings/SettingsNav";
 import { DemoContext } from "@/components/demo-context";
+import type { OffNotice } from "@/lib/off-notice";
 import { useTheme, THEME_LABELS, type ThemePref } from "@/components/theme";
 
 type NavLink = {
@@ -164,9 +165,10 @@ function greetTheConsole() {
 }
 
 // Tabs the phone bar shows; the rest wait under More.
+const ANSWER_PAGES = ["/home", "/inbox", "/thread", "/initiatives/tell", "/notices"];
 const BAR_IDS = new Set(["home", "inbox", "roadmap", "customers"]);
 
-export function AppShell({ user, showAsk = false, showAi = false, portalHref = null, tourDone = true, supportEnabled = false, demo = false, needs = [], needsReply = 0, sideMini = false, children }: { user: ShellUser; showAsk?: boolean; showAi?: boolean; portalHref?: string | null; tourDone?: boolean; supportEnabled?: boolean; demo?: boolean; needs?: NeedsItem[]; needsReply?: number; sideMini?: boolean; children: ReactNode }) {
+export function AppShell({ user, showAsk = false, showAi = false, portalHref = null, tourDone = true, supportEnabled = false, demo = false, needs = [], needsReply = 0, off = [], sideMini = false, children }: { user: ShellUser; showAsk?: boolean; showAi?: boolean; portalHref?: string | null; tourDone?: boolean; supportEnabled?: boolean; demo?: boolean; needs?: NeedsItem[]; needsReply?: number; off?: OffNotice[]; sideMini?: boolean; children: ReactNode }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   // Wide screens: the sidebar folds to its icons. Settings always opens wide,
@@ -334,6 +336,13 @@ export function AppShell({ user, showAsk = false, showAi = false, portalHref = n
             <a href="/signup" className="btn sm">Start free</a>
           </div>
         )}
+        {/* Where people answer customers, say what won't reach them. */}
+        {ANSWER_PAGES.some(p => pathname === p || pathname.startsWith(`${p}/`)) && off.map(o => (
+          <div key={o.key} className="off-bar" role="status">
+            <span>{o.text}</span>
+            {o.href && <Link href={o.href} className="btn sm">{o.action}</Link>}
+          </div>
+        ))}
         {active && rooms[active.id] && (
           <Suspense fallback={null}><RoomNav room={active.id} pages={rooms[active.id]} questions={REPORT_QUESTIONS} /></Suspense>
         )}

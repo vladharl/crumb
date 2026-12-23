@@ -324,6 +324,11 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
   const teammateNames = useMemo(() => teammates.map(t => t.name), [teammates]);
   const first = firstName(submitter.name);
   // Who an outcome email reaches: the submitter (by their plan) and the merged requesters.
+  // With email off, the team's last reply is saved but nobody was emailed. The
+  // ledger (customer_notifications) says whether an email did go out for it.
+  const lastReply = [...messages].reverse().find(m => m.kind === "vendor" && !m.internal);
+  const unsentId = lastReply && !notifyPlan.replies.willEmail && notifyPlan.replies.reason === "not_configured"
+    && !notices.some(n => n.kind === "reply" && new Date(n.at).getTime() >= new Date(lastReply.createdAt).getTime() - 5_000) ? lastReply.id : null;
   const emailees = statusEmailees(first, notifyPlan.status.willEmail, mergedReach);
 
   const customerMsgs = messages.filter(m => !m.internal);
@@ -716,6 +721,7 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
                               ? <Pill>{account.name}</Pill>
                               : <Pill>System</Pill>}
                           {m.internal && <Pill solid><Ic.lock style={{ width: 10, height: 10 }} />Internal · private to your workspace</Pill>}
+                          {m.id === unsentId && <Pill>Not emailed</Pill>}
                           <span className="text-xs muted mono" style={{ marginLeft: "auto" }}>{relAge(m.createdAt)}</span>
                         </div>
                         {m.internal ? (
