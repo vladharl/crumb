@@ -9,13 +9,13 @@ const row = (kind: NeedsItem["kind"], id: string, at: string, more: Partial<Need
 });
 
 describe("arrangeNeeds", () => {
-  it("shows a request once, with the thing to do first", () => {
+  it("keeps the reply when a request also needs a check, and drops a mention of it", () => {
     const out = arrangeNeeds([
       row("reply", "FB-1", "2026-12-02"), row("portal", "FB-1", "2026-12-01"),
       row("reply", "FB-2", "2026-12-03"), row("fix", "FB-2", "2026-12-03"),
       row("mention", "FB-3", "2026-12-03"), row("reply", "FB-3", "2026-12-04"),
     ]);
-    expect(out.map(n => n.key).sort()).toEqual(["fix:FB-2", "portal:FB-1", "reply:FB-3"]);
+    expect(out.map(n => n.key).sort()).toEqual(["fix:FB-2", "portal:FB-1", "reply:FB-1", "reply:FB-2", "reply:FB-3"]);
   });
 
   it("puts safety first, then the longest wait, then the rest, and suggestions last", () => {

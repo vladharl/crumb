@@ -343,26 +343,29 @@ export async function loadNeedsYou(ws: Workspace, user: WorkspaceUser): Promise<
   return arrangeNeeds(out);
 }
 
+const isCheck = (n: NeedsItem) => n.kind === "portal" || n.kind === "fix" || n.kind === "shipped";
+
 /**
- * One row per request, and people who wait come first: safety alerts, then the
- * longest-waiting reply, then the rest, newest first. A request that asks for
- * two things (a reply and an approval, say) shows the one to do first. The
- * reviewer's yes/no suggestions are a list of their own and come last.
+ * People who wait come first: safety alerts, then the longest-waiting reply,
+ * then the rest, newest first. Each group shows a request once. A request that
+ * needs a reply and a check (an approval, a finished ticket, a fix) is in both,
+ * so the count of replies agrees with the inbox. The reviewer's yes/no
+ * suggestions are a list of their own and come last.
  */
 export function arrangeNeeds(list: NeedsItem[]): NeedsItem[] {
   const rank = (n: NeedsItem) =>
-    n.proposal ? 9 : n.kind === "line" && n.action === "Open now" ? 0 : n.kind === "phi" ? 1 : ["portal", "fix", "shipped"].includes(n.kind) ? 2 : n.kind === "line" || n.kind === "reply" ? 3 : 4;
+    n.proposal ? 9 : n.kind === "line" && n.action === "Open now" ? 0 : n.kind === "phi" ? 1 : n.kind === "line" || n.kind === "reply" ? 2 : isCheck(n) ? 3 : 4;
+  const waits = new Set(list.filter((n) => n.kind === "line" || n.kind === "reply").map((n) => n.href));
   const best = new Map<string, NeedsItem>();
   for (const n of list) {
-    const id = n.proposal || !n.href.startsWith("/thread/") ? n.key : n.href;
+    const id = n.proposal || !n.href.startsWith("/thread/") ? n.key : isCheck(n) && waits.has(n.href) ? `check:${n.href}` : n.href;
     const had = best.get(id);
     if (!had || rank(n) < rank(had)) best.set(id, n);
   }
-  // An approval, a fix or a finished ticket replaces its own request's reply
-  // row, and is listed after the people who wait for words.
-  const place = (n: NeedsItem) => (rank(n) === 2 ? 4 : rank(n));
+  // Checks and mentions are one list, newest first.
+  const place = (n: NeedsItem) => Math.min(rank(n), 3) + (n.proposal ? 1 : 0);
   return [...best.values()].sort((a, b) =>
-    place(a) - place(b) || (place(a) === 3 ? a.at.localeCompare(b.at) : b.at.localeCompare(a.at)));
+    place(a) - place(b) || (place(a) === 2 ? a.at.localeCompare(b.at) : b.at.localeCompare(a.at)));
 }
 
 /**

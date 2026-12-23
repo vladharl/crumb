@@ -51,21 +51,17 @@ export function InboxTableSkeleton() {
           <div className="list">
             <div className="list-row head inbox-grid">
               <span className="inbox-col-check" />
-              <span className="inbox-col-id">ID</span>
-              <span className="inbox-col-type">Type</span>
-              <span>Title</span>
-              <span className="inbox-col-account">Account · by</span>
+              <span>Request</span>
+              <span className="inbox-col-account">Customer</span>
               <span className="inbox-col-initiative">Roadmap item</span>
               <span>Status</span>
               <span className="inbox-col-asg">Owner</span>
-              <span>Activity</span>
+              <span>Waiting</span>
               <span />
             </div>
             {Array.from({ length: 12 }).map((_, i) => (
               <div key={i} className="list-row inbox-grid inbox-row" style={{ opacity: 1 - i * 0.05 }}>
                 <span className="inbox-col-check" />
-                <span className="inbox-col-id"><SkeletonLine width={40} height={10} /></span>
-                <span className="inbox-col-type"><SkeletonPill width={56} /></span>
                 <span className="inbox-col-title col gap-1" style={{ minWidth: 0 }}>
                   <SkeletonLine width={i % 3 ? "78%" : "62%"} />
                   <SkeletonLine width="44%" height={10} />

@@ -8,13 +8,14 @@ import { uniqueTag } from "../e2e/helpers/unique";
 
 test("auto-triage badges + accept the suggested assignee", async ({ page, request }) => {
   const tag = uniqueTag();
-  // Neutral wording → the stub returns severity "medium" (no negative keywords).
+  // "broken" makes the stub return severity "high". The row names only high and
+  // critical, so a medium one would show nothing.
   const title = `Add a CSV export option ${tag}`;
-  await submitWidgetItem(request, { email: `casey+${tag}@acme.co`, accountName: "Acme Co", name: "Casey", type: "idea", title, body: "It would help to export to CSV." });
+  await submitWidgetItem(request, { email: `casey+${tag}@acme.co`, accountName: "Acme Co", name: "Casey", type: "idea", title, body: "The current export is broken for us." });
 
   await expect(async () => {
     await page.goto("/inbox");
-    await expect(page.locator(".list-row", { hasText: title }).getByText("medium")).toBeVisible({ timeout: 3000 });
+    await expect(page.locator(".list-row", { hasText: title }).getByText("High severity")).toBeVisible({ timeout: 3000 });
   }).toPass({ timeout: 45_000 });
 
   // The AI-suggested assignee chip is present; accepting it assigns the item

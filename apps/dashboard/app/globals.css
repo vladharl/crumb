@@ -1846,15 +1846,11 @@ details > summary::-webkit-details-marker { display: none; }
 /* The whole field lights as one input on focus: the box wears the focus ring
    and the inner input hands its own over (see :focus-visible up top). */
 .inbox-sort-note { margin: 0; font-size: var(--fs-xs); color: var(--mute); }
-/* The account cell's deal line: open pipeline on linked deals, and a renewal
-   coming up for an account asking. Small tinted tags, so they read as facts
-   about the request, not as more ARR. */
-.inbox-pipe, .inbox-renew { padding: 1px 6px; border-radius: 999px; white-space: nowrap; }
-.inbox-pipe { background: var(--tint-blue); color: var(--ember-deep, #1D5540); }
-.inbox-renew { background: var(--amber-soft); color: var(--amber-deep); }
-.inbox-due { padding: 1px 6px; border-radius: 999px; white-space: nowrap; font-size: var(--fs-2xs, 10px); background: var(--surface-2); color: var(--mute); align-self: flex-start; }
-.inbox-due.over { background: var(--rust-soft); color: var(--rust-deep); }
-.inbox-score { padding: 1px 6px; border-radius: 999px; white-space: nowrap; background: var(--tint-lilac); color: var(--ink); }
+/* A row's second line: a few plain facts with a dot between them. */
+.inbox-meta { min-width: 0; display: block; }
+.inbox-meta > span + span::before { content: "·"; margin: 0 5px; color: var(--mute); font-weight: 400; }
+.inbox-sev, .inbox-late { color: var(--rust-deep); font-weight: 500; }
+.inbox-soon { color: var(--amber-deep); }
 
 /* Horizontal scroll is the floor: columns drop first (below); only the
    narrowest viewports fall back to scrolling the remaining columns. */
@@ -1863,7 +1859,7 @@ details > summary::-webkit-details-marker { display: none; }
 /* The activity track fits the widest date, "31 Dec 2025" in mono, plus the
    wait clock (lib/timefmt). */
 .inbox-grid {
-  grid-template-columns: 28px 64px 86px minmax(160px, 1.4fr) 150px 140px 110px 56px 88px 92px;
+  grid-template-columns: 28px minmax(220px, 1.8fr) minmax(150px, 1fr) 140px 110px 56px 100px 92px;
 }
 
 /* The row's one navigational link stretches an invisible overlay across the
@@ -1896,12 +1892,12 @@ details > summary::-webkit-details-marker { display: none; }
 }
 .inbox-row .row-interactive { position: relative; z-index: 2; }
 
-/* Column drop priority: initiative first, then id / type / assignee. Each tier
+/* Column drop priority: initiative first, then owner. Each tier
    re-declares the track list so the remaining cells stay aligned, and the
    narrowest tier keeps a min-width so the row scrolls rather than crushing. */
 @media (max-width: 1024px) {
   .inbox-grid {
-    grid-template-columns: 28px 64px 86px minmax(150px, 1.4fr) 150px 110px 56px 88px 56px;
+    grid-template-columns: 28px minmax(220px, 1.8fr) minmax(150px, 1fr) 110px 56px 100px 62px;
   }
   .inbox-col-initiative { display: none; }
   /* Tighten the action column: the Reply control goes icon-only here. */
@@ -1909,21 +1905,13 @@ details > summary::-webkit-details-marker { display: none; }
 }
 @media (max-width: 860px) {
   .inbox-grid {
-    grid-template-columns: 28px minmax(150px, 1.4fr) 150px 110px 88px 56px;
+    grid-template-columns: 28px minmax(180px, 1.8fr) 150px 110px 100px 62px;
     min-width: 620px;
   }
-  .inbox-col-id,
-  .inbox-col-type,
   .inbox-col-asg { display: none; }
 }
 
-/* ── Revenue signal (ARR at stake) ──────────────────────────
-   The dollar figure is the unit; the meter is a scannable tonal
-   magnitude bar. Deliberately toasted-brown, NOT ember: on inbox rows
-   ember is kept to the selected-row marker and the focus ring, so the
-   One-Trail Rule holds. Track is a faint hairline, fill a mid-tone
-   brown — pure two-tone, no status hue. "Set ARR" is ink with an
-   underline for the same reason. */
+/* ARR in a row. "Set ARR" is ink with an underline. */
 .arr-value { color: var(--text); font-variant-numeric: tabular-nums; }
 .arr-set {
   color: var(--text);
@@ -1933,6 +1921,7 @@ details > summary::-webkit-details-marker { display: none; }
   font-weight: 500;
 }
 @media (hover: hover) { .arr-set:hover { text-decoration-color: currentColor; } }
+
 .arr-meter {
   display: block;
   width: 100%;
@@ -2298,7 +2287,7 @@ details > summary::-webkit-details-marker { display: none; }
   .list-row.inbox-grid.inbox-row {
     grid-template-columns: 22px auto 1fr auto;
     grid-template-areas:
-      "check type   title    actions"
+      "check title  title    actions"
       "check acct   acct     acct"
       "check status status   activity";
     align-items: start;
@@ -2308,7 +2297,6 @@ details > summary::-webkit-details-marker { display: none; }
   }
 
   .inbox-col-check    { grid-area: check; padding-top: 1px; }
-  .inbox-col-type     { grid-area: type; }
   .inbox-col-title    { grid-area: title; }
   .inbox-col-account  { grid-area: acct; }
   .inbox-col-status   { grid-area: status; align-self: center; }
@@ -2316,7 +2304,6 @@ details > summary::-webkit-details-marker { display: none; }
   .inbox-col-actions  { grid-area: actions; justify-self: end; }
 
   /* Dropped on the phone — recoverable one tap into the thread. */
-  .inbox-col-id,
   .inbox-col-initiative,
   .inbox-col-asg { display: none; }
 
@@ -2576,25 +2563,6 @@ details > summary::-webkit-details-marker { display: none; }
 .modal-scrim { animation: scrim-in var(--dur-base) var(--ease-out-quart); }
 .cmdk,
 .modal-card { animation: modal-pop var(--dur-slow) var(--ease-out-expo); }
-
-/* ── Inbox loop badge — open (ring) ⇄ closed (filled) ──────────
-   Replaces the inline-styled dot in InboxTable so the state flip
-   crossfades rather than snaps. Brown, not ember: it sits on every
-   row, and shape (ring or dot) plus its label carry the state. */
-.loop-badge {
-  width: 7px; height: 7px;
-  border-radius: 999px;
-  flex-shrink: 0;
-  box-sizing: border-box;
-  background: transparent;
-  border: 1.5px solid var(--mute);
-  transition: background var(--dur-base) var(--ease-out-quart),
-              border-color var(--dur-base) var(--ease-out-quart);
-}
-.loop-badge[data-closed="true"] {
-  background: var(--mute);
-  border-color: transparent;
-}
 
 /* ── Reply drawer — conversation stagger ──────────────────────
    Messages ease in on mount with a short per-item delay (capped
@@ -3736,13 +3704,13 @@ a.needs-text:focus-visible { outline: 2px solid var(--focus-ring); outline-offse
 @media (min-width: 1025px) {
   .inbox-scroll { container: inbox / inline-size; }
   @container inbox (max-width: 1110px) {
-    .inbox-grid { grid-template-columns: 28px 64px 86px minmax(150px, 1.4fr) 150px 110px 56px 88px 56px; }
+    .inbox-grid { grid-template-columns: 28px minmax(220px, 1.8fr) minmax(150px, 1fr) 110px 56px 100px 62px; }
     .inbox-col-initiative { display: none; }
     .reply-btn-label { display: none; }
   }
   @container inbox (max-width: 860px) {
-    .inbox-grid { grid-template-columns: 28px minmax(150px, 1.4fr) 150px 110px 88px 56px; min-width: 620px; }
-    .inbox-col-id, .inbox-col-type, .inbox-col-asg { display: none; }
+    .inbox-grid { grid-template-columns: 28px minmax(180px, 1.8fr) 150px 110px 100px 62px; min-width: 620px; }
+    .inbox-col-asg { display: none; }
   }
 }
 .int-show { display: flex; justify-content: flex-end; margin: -8px 0 12px; }

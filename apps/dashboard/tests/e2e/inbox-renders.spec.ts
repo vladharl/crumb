@@ -8,8 +8,8 @@ test("inbox renders the seeded items with the expected columns", async ({ page }
 
   // Column headers — these are static in the table chrome, so they appear
   // even while the Suspense skeleton is still resolving.
-  await expect(page.getByRole("row").first()).toContainText("Title");
-  await expect(page.getByRole("row").first()).toContainText("Account");
+  await expect(page.getByRole("row").first()).toContainText("Request");
+  await expect(page.getByRole("row").first()).toContainText("Customer");
   await expect(page.getByRole("row").first()).toContainText("Status");
 
   // At least one seeded FB-N row resolves after the tile streams in.

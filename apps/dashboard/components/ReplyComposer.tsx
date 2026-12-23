@@ -680,7 +680,7 @@ export function ReplyComposer({
   const offerClose = !isNote && canWrite && !CLOSED_STATUSES.has(status);
   const sendLabel = isNote ? "Add note" : notifyPlan.replies.willEmail ? `Send to ${first}`
     // Nobody gets this one: it came from another tool, and the answer belongs there.
-    : notifyPlan.replies.reason === "source" ? "Save reply here" : "Send reply";
+    : notifyPlan.replies.reason === "source" ? "Save without sending" : "Send reply";
   // The verb for the two closing buttons follows the same rule.
   const closeVerb = !notifyPlan.replies.willEmail && notifyPlan.replies.reason === "source" ? "Save" : "Send";
   // Shown locked, not hidden, where the plan leaves AI out.
