@@ -678,8 +678,9 @@ export function ReplyComposer({
   const empty = !draft.trim() && pendingAttachments.length === 0;
   const sendDisabled = busy || empty || (!canWrite && !isNote);
   const offerClose = !isNote && canWrite && !CLOSED_STATUSES.has(status);
-  // Nobody is emailed: it came from another tool, or email is off.
-  const saveOnly = !notifyPlan.replies.willEmail && (notifyPlan.replies.reason === "source" || notifyPlan.replies.reason === "not_configured");
+  // It came from another tool, so the reply stays in Crumb. With email off it
+  // still shows in the widget, so that one is a send.
+  const saveOnly = !notifyPlan.replies.willEmail && notifyPlan.replies.reason === "source";
   const sendLabel = isNote ? "Add note" : notifyPlan.replies.willEmail ? `Send to ${first}`
     : saveOnly ? "Save, don't send" : "Send reply";
   // The verb for the two closing buttons follows the same rule.
