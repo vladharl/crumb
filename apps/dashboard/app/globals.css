@@ -3789,6 +3789,12 @@ a.needs-text:focus-visible { outline: 2px solid var(--focus-ring); outline-offse
 .prop > .col { min-width: 0; }
 .linkish { appearance: none; align-self: flex-start; padding: 4px 0; border: 0; background: none; color: var(--accent-deep); cursor: pointer; }
 .linkish:hover { text-decoration: underline; }
+.page-logs { display: grid; gap: 7px; max-height: 340px; margin: 0; padding: 0; overflow: auto; list-style: none; font-size: 11px; line-height: 1.5; overscroll-behavior: contain; }
+.page-logs li { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 8px; }
+.page-logs time, .page-logs small { color: var(--mute); font-size: inherit; }
+.page-logs span { white-space: pre-wrap; overflow-wrap: anywhere; }
+.page-logs li[data-tone="error"] span { color: var(--rust-deep); }
+.page-logs li[data-tone="warn"] span { color: var(--amber-deep); }
 
 /* ─── Roadmap > Tell customers ─────────────────────────────── */
 .tell-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px var(--pad-card); border-top: var(--border); }
