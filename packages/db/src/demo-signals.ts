@@ -383,7 +383,7 @@ export async function seedSignals(c: SignalsCtx): Promise<number> {
   // fire on the demo again and mail a made-up address.
   const [rule] = await db.insert(signalAlertRules).values({
     workspaceId: c.wsId, name: "Bad reviews on iPhone", enabled: false, byWorkspaceUserId: c.tm.PR, lastCheckedAt: ago(0.01), createdAt: ago(60), updatedAt: ago(60),
-    config: { query: "platform=ios", metric: "negative", windowHours: 24, sensitivity: "normal", perTopic: true, recipients: [c.tm.PR!, c.tm.HS!], slack: null, webhook: false },
+    config: { query: "platform=ios", metric: "negative", windowHours: 24, sensitivity: "normal", perTopic: true, recipients: [c.tm.PR!, c.tm.HS!], slack: { id: "C0GOOGOL", name: "mobile-alerts" }, webhook: false },
   }).returning({ id: signalAlertRules.id });
   const sample = (key: string) => saved.filter((s) => s.topicId === topicId[key] && s.kind === "appstore").sort((a, b) => b.occurredAt.getTime() - a.occurredAt.getTime()).slice(0, 5).map((s) => s.id);
   await db.insert(signalAlerts).values([

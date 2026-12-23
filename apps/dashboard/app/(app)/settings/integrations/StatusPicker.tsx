@@ -19,9 +19,9 @@ export function StatusPicker({ show, counts }: { show: IntegrationShow; counts: 
       className="dd-inline"
       options={[
         { value: "all", label: label("all", "All") },
-        { value: "on", label: label("on", "Connected") },
-        { value: "fix", label: label("fix", "Needs attention") },
-        { value: "off", label: label("off", "Not connected") },
+        { value: "on", label: label("on", "On") },
+        { value: "fix", label: label("fix", "To reconnect") },
+        { value: "off", label: label("off", "Not added") },
       ]}
     />
   );

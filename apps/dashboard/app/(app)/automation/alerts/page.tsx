@@ -3,6 +3,7 @@ import { desc, eq } from "drizzle-orm";
 import { Card, CardHead, PageHead } from "@crumb/ui";
 import { db, signalAlertRules, signalAlerts, workspaceUsers, type SignalAlertConfig } from "@crumb/db";
 import { getActiveSession } from "@/lib/server";
+import { isDemo } from "@/lib/demo";
 import { slackChannelsFor } from "@/lib/dashboards-db";
 import { signalOptions } from "@/lib/signals/query";
 import { parseSignalScope, PLATFORM_LABEL, signalQuery } from "@/lib/signals/scope";
@@ -41,6 +42,7 @@ export default async function Alerts() {
     db.select({ id: workspaceUsers.id, name: workspaceUsers.name, email: workspaceUsers.email }).from(workspaceUsers).where(eq(workspaceUsers.workspaceId, workspace.id)),
     canEdit ? slackChannelsFor(workspace) : Promise.resolve(null),
   ]);
+  const slackOn = !!workspace.slackBotToken || (isDemo(workspace) && !!workspace.slackInstalledAt);
   const topicName = (id: string) => options.topics.find(t => t.id === id)?.name ?? "a removed topic";
   const who = new Map(members.map(m => [m.id, m.name || m.email]));
   const last = new Map<string, Date>();
@@ -49,7 +51,7 @@ export default async function Alerts() {
     id: r.id, name: r.name, config: r.config, enabled: r.enabled, describe: describe(r.config, topicName),
     sendTo: [
       r.config.recipients.length ? `Email ${r.config.recipients.map(id => who.get(id)).filter(Boolean).slice(0, 3).join(", ")}${r.config.recipients.length > 3 ? ` and ${r.config.recipients.length - 3} more` : ""}` : null,
-      r.config.slack ? `#${r.config.slack.name}` : null,
+      r.config.slack ? `#${r.config.slack.name}${slackOn ? "" : " (Slack isn't connected)"}` : null,
       r.config.webhook ? "webhooks" : null,
     ].filter(Boolean).join(", "),
     lastFired: last.has(r.id) ? gmailTime(last.get(r.id)!) : null,
