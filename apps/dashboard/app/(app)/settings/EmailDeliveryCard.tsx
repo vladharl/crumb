@@ -23,24 +23,24 @@ export function EmailDeliveryCard({ isAdmin }: { isAdmin: boolean }) {
     <Card>
       <CardHead title="Email delivery" after={
         configured
-          ? <Pill ring ringFill>{email.name}</Pill>
-          : <Pill>Not set up</Pill>
+          ? <Pill ring ringFill>On</Pill>
+          : <Pill>Off</Pill>
       } />
       <div className="card-body col gap-3">
         {!isAdmin ? (
           <p className="text-sm muted" style={{ margin: 0 }}>
-            Only workspace admins can see email configuration.
+            {configured ? "Crumb can email your customers." : "Crumb can't email your customers right now."}
           </p>
         ) : configured ? (
           <div className="row gap-3 center" style={{ flexWrap: "wrap" }}>
             <Ic.check style={{ width: 14, height: 14, color: "var(--accent-deep)" }} />
             <span className="text-sm">
-              Sending via <strong style={{ fontWeight: 500 }}>{email.name}</strong> as <span className="mono">{email.from}</span>.
+              Customers get email from <span className="mono">{email.from}</span>{cloud ? "" : `, sent through ${email.name}`}.
             </span>
           </div>
         ) : cloud ? (
           <p className="text-sm muted note">
-            Email isn't set up on Crumb Cloud right now. Contact support.
+            Crumb can't email your customers right now. Contact support.
           </p>
         ) : (
           <>

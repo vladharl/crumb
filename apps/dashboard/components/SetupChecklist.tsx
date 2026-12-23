@@ -3,6 +3,8 @@ import { and, eq, sql } from "drizzle-orm";
 import { Btn, Card, CardHead, Ic, Pill } from "@crumb/ui";
 import { db, initiatives, workspaceUsers, type Workspace } from "@crumb/db";
 import { activeEmailProvider, emailConfigured } from "@/lib/email";
+import { readDiscord } from "@/lib/integrations/discord-config";
+import { trackersConnected } from "@/lib/tracker-sync";
 import { isCloud } from "@/lib/tier";
 import { hasSampleData } from "@/lib/samples";
 import { onPublicRoadmapSql } from "@/lib/roadmap";
@@ -31,7 +33,7 @@ export type SetupFacts = {
 export type SetupStep = { title: string; detail: string; href: string; done: boolean };
 
 export function setupSteps(f: SetupFacts): SetupStep[] {
-  return [
+  const steps: SetupStep[] = [
     {
       title: "Install the widget",
       href: "/settings/install",
@@ -63,7 +65,7 @@ export function setupSteps(f: SetupFacts): SetupStep[] {
       href: "/settings#email-delivery",
       done: f.emailProvider !== null,
       detail: f.emailProvider
-        ? f.cloud ? "Handled by Crumb Cloud." : `Via ${f.emailProvider.name} (${f.emailProvider.from}).`
+        ? `Via ${f.emailProvider.name} (${f.emailProvider.from}).`
         : "Customers can't get email replies yet.",
     },
     {
@@ -72,7 +74,7 @@ export function setupSteps(f: SetupFacts): SetupStep[] {
       done: f.toolConnected,
       detail: f.toolConnected
         ? "Connected."
-        : "Linear, Jira, GitHub, Slack or Teams.",
+        : "Slack, Zendesk, Jira and more.",
     },
     {
       title: "Publish your roadmap",
@@ -83,6 +85,8 @@ export function setupSteps(f: SetupFacts): SetupStep[] {
         : "Make a roadmap item public.",
     },
   ];
+  // Crumb runs email on Cloud, so it is never a step for the customer.
+  return f.cloud ? steps.filter(s => s.href !== "/settings#email-delivery") : steps;
 }
 
 // "Clear sample data". clearSampleData owns the admin check and, on success,
@@ -113,7 +117,7 @@ export async function SetupChecklist({ workspace, isAdmin, hasSamples, hideWhenD
   hasSamples?: boolean;
 }) {
   const ws = workspace.id;
-  const [[team], [roadmap], samples] = await Promise.all([
+  const [[team], [roadmap], samples, otherTools] = await Promise.all([
     db.select({ n: sql<number>`count(*)::int` }).from(workspaceUsers).where(eq(workspaceUsers.workspaceId, ws)),
     // Only a public initiative customers can see (scheduled or shipped) counts.
     db.select({ n: sql<number>`count(*)::int` }).from(initiatives).where(and(
@@ -121,6 +125,11 @@ export async function SetupChecklist({ workspace, isAdmin, hasSamples, hideWhenD
       onPublicRoadmapSql(),
     )),
     hasSamples ?? hasSampleData(ws),
+    // Tools kept in their own tables; the rest are columns on the workspace.
+    db.execute<{ on: boolean }>(sql`SELECT
+      EXISTS (SELECT 1 FROM integration_connections WHERE workspace_id = ${ws})
+      OR EXISTS (SELECT 1 FROM analytics_connections WHERE workspace_id = ${ws})
+      OR EXISTS (SELECT 1 FROM signal_sources WHERE workspace_id = ${ws}) AS on`),
   ]);
 
   const steps = setupSteps({
@@ -133,7 +142,8 @@ export async function SetupChecklist({ workspace, isAdmin, hasSamples, hideWhenD
     toolConnected: Boolean(
       workspace.linearInstalledAt || workspace.jiraInstalledAt || workspace.githubInstalledAt ||
       workspace.slackInstalledAt || workspace.hubspotInstalledAt || workspace.salesforceInstalledAt ||
-      workspace.teamsWebhookUrl,
+      workspace.teamsWebhookUrl || workspace.billingStripeKey || readDiscord(workspace.discord).guildId ||
+      trackersConnected(workspace.trackers).length > 0 || workspace.success?.gainsight || otherTools[0]?.on,
     ),
     roadmapPublished: (roadmap?.n ?? 0) > 0,
   });

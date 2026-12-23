@@ -136,6 +136,9 @@ export function ExternalTicketTile({
     githubReady ? "github" : null,
     ...trackers,
   ] as const).filter((p): p is TicketProvider => p !== null);
+  // A ticket outlives its tracker's connection: after a disconnect the link
+  // stays, and no status comes in any more.
+  const cutOff = linkedProvider !== null && !demo && !connectedProviders.includes(linkedProvider);
   const defaultProvider: TicketProvider = connectedProviders[0] ?? "linear";
 
   const modal = modalOpen !== null && (
@@ -259,7 +262,13 @@ export function ExternalTicketTile({
               </li>
             ))}
           </ul>
-          {sync && !sync.setUp ? (
+          {cutOff ? (
+            <span className="text-xs muted" style={{ lineHeight: 1.55 }}>
+              {providerLabel} isn&apos;t connected, so this status can be out of date. {isAdmin
+                ? <Link href="/settings/integrations" style={{ color: "var(--ink)" }}>Connect {providerLabel}</Link>
+                : "An admin can connect it in Settings, Connections."}
+            </span>
+          ) : sync && !sync.setUp ? (
             <span className="text-xs muted" style={{ lineHeight: 1.55 }}>
               Status updates aren&apos;t set up for {providerLabel} yet. {syncFix(linkedProvider!, sync.cloud, isAdmin)}
             </span>

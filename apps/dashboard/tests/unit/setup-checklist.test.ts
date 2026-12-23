@@ -45,11 +45,12 @@ describe("setupSteps", () => {
     expect(step({ ...fresh, teammates: 3 }, "Invite your team").detail).toBe("3 teammates.");
   });
 
-  it("counts email as done only when a provider is set up, on Cloud too, and names a self-host provider", () => {
+  it("leaves the email step out on Cloud, where Crumb runs email", () => {
+    expect(setupSteps({ ...fresh, cloud: true }).map(s => s.title)).not.toContain("Wire email delivery");
+  });
+
+  it("counts email as done only when a provider is set up, and names it", () => {
     // The Email delivery card on the same page reads the same fact.
-    expect(step({ ...fresh, cloud: true }, "Wire email delivery").done).toBe(false);
-    const cloud = step({ ...fresh, cloud: true, emailProvider: { name: "resend", from: "hello@acme.test" } }, "Wire email delivery");
-    expect(cloud).toMatchObject({ done: true, detail: "Handled by Crumb Cloud." });
     const smtp = step({ ...fresh, emailProvider: { name: "smtp", from: "loops@acme.test" } }, "Wire email delivery");
     expect(smtp.done).toBe(true);
     expect(smtp.detail).toContain("smtp (loops@acme.test)");

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Btn, Switch } from "@crumb/ui";
+import { Btn, Pill, Switch } from "@crumb/ui";
 import { useToast } from "@/components/toast";
 import { useConfirm } from "@/components/confirm";
 import { AlertEditor, type EditorAlert } from "./AlertEditor";
@@ -27,7 +27,7 @@ function Row({ r, canEdit, editor }: { r: RuleRow; canEdit: boolean; editor: Edi
   return (
     <div className={s.rule}>
       <div className={s.ruleMain}>
-        <div className={s.ruleName}>{r.name}</div>
+        <div className={s.ruleName}>{r.name}{!on && <> <Pill>Off</Pill></>}</div>
         <div className="text-sm">{r.describe}</div>
         <div className="text-xs muted">{r.sendTo}{r.lastFired ? ` · Last sent ${r.lastFired}` : " · Not sent yet"}</div>
       </div>

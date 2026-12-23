@@ -68,7 +68,7 @@ export default async function Signals({ searchParams }: { searchParams?: Record<
           <div className={s.kpi}>
             <span className="eyebrow">Beta feedback</span>
             <span className="serif">{fmt(summary.beta)}</span>
-            <span className="text-xs muted">{summary.beta ? <Link href={`/signals${signalQuery(scope, { channel: "beta" })}`}>Kept apart. Show it</Link> : "kept apart from released apps"}</span>
+            <span className="text-xs muted">{summary.beta ? <Link href={`/signals${signalQuery(scope, { channel: "beta" })}`} style={{ color: "inherit" }}>Kept apart. Show it</Link> : "kept apart from released apps"}</span>
           </div>
         )}
       </div>

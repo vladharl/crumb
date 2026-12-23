@@ -379,7 +379,7 @@ export async function IntegrationsView({ searchParams, reviews, reviewKinds }: {
 
   // One dropdown filters the tiles by state.
   const show: IntegrationShow = (["on", "fix", "off"] as const).find((v) => v === searchParams.show) ?? "all";
-  const tileApps = tiles.flatMap((t) => t.apps).filter((a) => a.state !== "link");
+  const tileApps = tiles.flatMap((t) => t.apps);
   const counts: Record<IntegrationShow, number> = {
     all: tileApps.length,
     on: tileApps.filter((a) => a.state === "on").length,
