@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Btn, Card, CardHead, Dropdown } from "@crumb/ui";
 import { MultiPick } from "@/components/MultiPick";
@@ -37,11 +38,19 @@ export function LinesPanel({ canEdit, lines, themes, members }: { canEdit: boole
   return (
     <div className="col gap-4">
       <Card>
-        <CardHead title="Product lines" after={canEdit && <Btn sm onClick={() => setEdit("new")} disabled={busy}>Add product line</Btn>} />
+        <CardHead title="Product lines" after={(
+          <div className="row gap-2">
+            {lines.length > 0 && <Link href="/insights/portfolio" className="btn sm" style={{ textDecoration: "none" }}>Open portfolio</Link>}
+            {canEdit && <Btn sm onClick={() => setEdit("new")} disabled={busy}>Add product line</Btn>}
+          </div>
+        )} />
         <div className="card-body col">
+          <p className="text-sm muted" style={{ margin: "0 0 10px" }}>
+            A product line is a product you sell. A theme is one part of a product, and you edit themes in <Link href="/areas">Areas</Link>. A line can hold several themes, but a theme is in one line only. If you sell one product, you don&apos;t need lines.
+          </p>
           {edit === "new" && <LineForm themes={themes} taken={taken} members={members} busy={busy} onCancel={() => setEdit(null)}
             onSave={v => run(() => saveLine(v), "Product line added", () => setEdit(null))} />}
-          {lines.length === 0 && edit !== "new" && <p className="text-sm muted" style={{ margin: 0 }}>No product lines yet. Each one groups product map themes, and the portfolio compares them.</p>}
+          {lines.length === 0 && edit !== "new" && <p className="text-sm muted" style={{ margin: 0 }}>No product lines yet. Add two or more to compare them in the portfolio.</p>}
           {lines.map(l => edit !== "new" && edit?.id === l.id ? (
             <LineForm key={l.id} initial={l} themes={themes} taken={taken} members={members} busy={busy} onCancel={() => setEdit(null)}
               onSave={v => run(() => saveLine({ ...v, id: l.id }), "Product line saved", () => setEdit(null))} />

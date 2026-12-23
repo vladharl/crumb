@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { db, productAreas, productLines, workspaceUsers } from "@crumb/db";
 import { getActiveSession } from "@/lib/server";
@@ -18,14 +17,11 @@ export default async function ProductLinesPage() {
       .where(and(eq(workspaceUsers.workspaceId, workspace.id), isNull(workspaceUsers.deactivatedAt))).orderBy(asc(workspaceUsers.name)),
   ]);
   return (
-    <div className="col gap-3">
-      <LinesPanel
-        canEdit={user.role === "admin" && !isDemo(workspace)}
-        lines={lines.map(l => ({ id: l.id, name: l.name, ownerId: l.ownerWorkspaceUserId, themeIds: themes.filter(t => t.line === l.id).map(t => t.id) }))}
-        themes={themes.map(t => ({ value: t.id, label: t.name }))}
-        members={members.map(m => ({ value: m.id, label: m.name }))}
-      />
-      {lines.length > 0 && <Link href="/insights/portfolio" className="text-sm">Open the portfolio →</Link>}
-    </div>
+    <LinesPanel
+      canEdit={user.role === "admin" && !isDemo(workspace)}
+      lines={lines.map(l => ({ id: l.id, name: l.name, ownerId: l.ownerWorkspaceUserId, themeIds: themes.filter(t => t.line === l.id).map(t => t.id) }))}
+      themes={themes.map(t => ({ value: t.id, label: t.name }))}
+      members={members.map(m => ({ value: m.id, label: m.name }))}
+    />
   );
 }
