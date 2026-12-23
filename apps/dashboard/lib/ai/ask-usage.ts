@@ -172,20 +172,27 @@ function phrase(intent: Intent, res: { value: number; secondary?: number }): str
   }
 }
 
-export async function askUsage(workspace: Workspace, question: string): Promise<AskUsageResult> {
+export async function askUsage(
+  workspace: Workspace,
+  question: string,
+  /** The asker may not see ARR: tiers are ARR bands, so the count covers every account. */
+  opts: { hideArr?: boolean } = {},
+): Promise<AskUsageResult> {
   const q = question.trim().slice(0, 500);
   if (!q) return { ok: false, error: "answer_failed" };
   if (!aistackConfigured()) return { ok: false, error: "not_entitled" };
 
   const budget = await withAiBudget(workspace, async (): Promise<AskUsageResult> => {
     const names = await knownEventNames(workspace.id);
-    const intent = await extractIntent(q, names);
-    if (!intent) return { ok: false, error: "unclear" };
+    const asked = await extractIntent(q, names);
+    if (!asked) return { ok: false, error: "unclear" };
+    const intent: Intent = opts.hideArr ? { ...asked, arrTier: "all" } : asked;
+    const note = intent.arrTier === asked.arrTier ? "" : " This counts every account, because your role can't see ARR.";
 
     const res = await runMetric(workspace.id, intent);
     if (res === null) return { ok: false, error: "unclear" }; // needed an event name we couldn't resolve
 
-    return { ok: true, answer: phrase(intent, res), metric: intent.metric, windowDays: intent.windowDays };
+    return { ok: true, answer: phrase(intent, res) + note, metric: intent.metric, windowDays: intent.windowDays };
   });
 
   if (!budget.ok) return { ok: false, error: budget.error };

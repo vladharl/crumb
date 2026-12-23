@@ -22,6 +22,7 @@ export async function askFeedback(
   _workspace: Workspace,
   _question: string,
   _askedByWorkspaceUserId: string | null,
+  _opts?: { hideArr?: boolean },
 ): Promise<AskResult> {
   return { ok: false, error: "not_entitled" };
 }

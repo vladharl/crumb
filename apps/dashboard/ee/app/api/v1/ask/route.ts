@@ -5,6 +5,8 @@ import { hasFeature, usageAnalyticsAllowed } from "@/lib/entitlements";
 import { askFeedback } from "@/lib/ai/ask";
 import { askUsage } from "@/lib/ai/ask-usage";
 import { askDemo } from "@/lib/ask-demo";
+import { permsFor } from "@/lib/permissions-db";
+import { can } from "@/lib/permissions";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -49,13 +51,15 @@ export async function POST(req: Request) {
     return a ? NextResponse.json(a) : NextResponse.json({ error: "demo_question" }, { status: 403 });
   }
 
+  const hideArr = !can(await permsFor(user), "arr.view");
+
   // Usage analytics needs both the AI stack and the usage_analytics entitlement.
   // Without it, every question goes to the feedback engine.
   const usageEnabled = hasFeature(workspace, "ai") && usageAnalyticsAllowed(workspace);
   const route = usageEnabled ? classifyAsk(question) : "feedback";
 
   if (route === "usage") {
-    const r = await askUsage(workspace, question);
+    const r = await askUsage(workspace, question, { hideArr });
     if (!r.ok) {
       const status = r.error === "ai_cap_reached" ? 429 : r.error === "not_entitled" ? 403 : 400;
       return NextResponse.json({ error: r.error }, { status });
@@ -63,7 +67,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ answer: r.answer, citations: [], metric: r.metric, windowDays: r.windowDays });
   }
 
-  const r = await askFeedback(workspace, question, user.id);
+  const r = await askFeedback(workspace, question, user.id, { hideArr });
   if (!r.ok) {
     const status = r.error === "ai_cap_reached" ? 429 : r.error === "not_entitled" ? 403 : 400;
     return NextResponse.json({ error: r.error }, { status });

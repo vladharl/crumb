@@ -16,6 +16,6 @@ export function askUsageConfigured(): boolean {
   return false;
 }
 
-export async function askUsage(_workspace: Workspace, _question: string): Promise<AskUsageResult> {
+export async function askUsage(_workspace: Workspace, _question: string, _opts?: { hideArr?: boolean }): Promise<AskUsageResult> {
   return { ok: false, error: "not_entitled" };
 }
