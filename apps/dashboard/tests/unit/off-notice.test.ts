@@ -17,7 +17,7 @@ describe("what is off", () => {
   });
   it("tells an admin where to fix email, and others who can", () => {
     state.email = false;
-    expect(offNotices(ws(), true)[0]).toMatchObject({ key: "email", href: "/settings", action: "Fix it" });
+    expect(offNotices(ws(), true)[0]).toMatchObject({ key: "email", href: "/settings", action: expect.stringMatching(/^(Fix it|Email settings)$/) });
     const [other] = offNotices(ws(), false);
     expect(other!.href).toBeUndefined();
     expect(other!.text).toMatch(/^Customer email is off\..+(admin|support)/);

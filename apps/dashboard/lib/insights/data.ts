@@ -317,7 +317,7 @@ export async function loadNeeds(ctx: Ctx): Promise<{ build: NeedRow[]; fix: Need
         case when i.type = 'bug' or i.product_area_id is null then i.id::text else i.product_area_id::text end as grp,
         ${GROUP_REACH} as reach
       from items i
-      where ${F(ctx)} and i.status in ('open','review') and (i.type = 'bug' or i.initiative_id is null)
+      where ${F(ctx)} and i.status in ('open','review') and (i.type = 'bug' or (i.type = 'idea' and i.initiative_id is null))
     ), asking as (
       select b.grp, array_agg(distinct case when ga.level = 'location' and ga.parent_account_id is not null then ga.parent_account_id else ga.id end) as ids
       from base b join items g on g.id = b.id or g.merged_into_id = b.id join accounts ga on ga.id = g.account_id

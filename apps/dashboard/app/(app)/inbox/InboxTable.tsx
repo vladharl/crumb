@@ -566,12 +566,12 @@ export function InboxTable({
     };
     const opt = (value: string, name: string, id: string | null) => ({ value, label: `${name} · ${line(id)}` });
     return [
-      { value: ANY, label: "Everyone" },
+      { value: ANY, label: tab === "yours" ? "You and nobody" : "Everyone" },
       opt(ASSIGNEE_ME, "You", meId),
       opt(ASSIGNEE_NONE, "Nobody yet", null),
       ...assignees.filter(a => a.id !== meId).map(a => opt(a.id, a.name, a.id)),
     ];
-  }, [everyone, assignees, meId, nowMs]);
+  }, [everyone, assignees, meId, nowMs, tab]);
 
   const [unknownOpen, setUnknownOpen] = useState(false);
   useEffect(() => { if (location.hash === "#unknown") setUnknownOpen(true); }, []);

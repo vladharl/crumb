@@ -165,7 +165,7 @@ function greetTheConsole() {
 }
 
 // Tabs the phone bar shows; the rest wait under More.
-const ANSWER_PAGES = ["/home", "/inbox", "/thread", "/initiatives/tell", "/notices"];
+const ANSWER_PAGES = ["/home", "/needs-you", "/inbox", "/thread", "/initiatives/tell", "/notices"];
 const BAR_IDS = new Set(["home", "inbox", "roadmap", "customers"]);
 
 export function AppShell({ user, showAsk = false, showAi = false, portalHref = null, tourDone = true, supportEnabled = false, demo = false, needs = [], needsReply = 0, off = [], sideMini = false, children }: { user: ShellUser; showAsk?: boolean; showAi?: boolean; portalHref?: string | null; tourDone?: boolean; supportEnabled?: boolean; demo?: boolean; needs?: NeedsItem[]; needsReply?: number; off?: OffNotice[]; sideMini?: boolean; children: ReactNode }) {
