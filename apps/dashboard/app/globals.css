@@ -3675,6 +3675,20 @@ html:has(.sheet-scrim, .cmdk-scrim, .mobile-nav.open) { overflow: hidden; }
   background: var(--surface);
 }
 .needs-row.compact { padding: 8px 8px 8px 14px; border: 0; border-radius: var(--r-md); }
+/* One request with several decisions: its main one, then the others under it. */
+.needs-card { border: 1px solid var(--hair); border-radius: var(--r-lg); background: var(--surface); }
+.needs-card > .needs-row { border: 0; background: none; }
+.needs-also {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  margin-left: 16px;
+  padding: 8px 12px 8px 0;
+  border-top: 1px solid var(--hair);
+}
+.needs-also-title { font-size: var(--fs-sm); color: var(--text); }
+.needs-also .needs-sub { white-space: normal; }
 .needs-text { display: flex; flex-direction: column; min-width: 0; }
 a.needs-text { color: inherit; text-decoration: none; }
 /* A reviewer proposal's why is the point of the row: let it wrap. */
