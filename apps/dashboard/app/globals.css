@@ -439,6 +439,8 @@ h1, h2, h3, h4 {
 }
 @media (hover: hover) { .usermenu-item:hover { background: var(--hover); } }
 .usermenu-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 5px; padding-bottom: 5px; cursor: default; }
+/* The sidebar clips on its right, so the menu grows to the left. */
+.usermenu-row .dd-menu { left: auto; right: 0; }
 
 /* mobile nav sheet (off-canvas) */
 .mobile-nav { display: none; }

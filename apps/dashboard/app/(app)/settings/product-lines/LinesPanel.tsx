@@ -46,7 +46,7 @@ export function LinesPanel({ canEdit, lines, themes, members }: { canEdit: boole
         )} />
         <div className="card-body col">
           <p className="text-sm muted" style={{ margin: "0 0 10px" }}>
-            A product line is a product you sell. A theme is one part of a product, and you edit themes in <Link href="/areas">Areas</Link>. A line can hold several themes, but a theme is in one line only. If you sell one product, you don&apos;t need lines.
+            A product line is a product you sell. A theme is one part of a product, and you edit themes in <Link href="/areas" style={{ color: "inherit" }}>Areas</Link>. A line can hold several themes, but a theme is in one line only. If you sell one product, you don&apos;t need lines.
           </p>
           {edit === "new" && <LineForm themes={themes} taken={taken} members={members} busy={busy} onCancel={() => setEdit(null)}
             onSave={v => run(() => saveLine(v), "Product line added", () => setEdit(null))} />}
