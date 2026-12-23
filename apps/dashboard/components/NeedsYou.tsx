@@ -16,7 +16,7 @@ const LATER_MS = 7 * 24 * 60 * 60 * 1000; // Later hides an item for a week
 type Ctx = {
   items: NeedsItem[];
   count: (section?: NeedsSection) => number;
-  // Open requests that need a reply, across the team: the inbox's own number.
+  // Open requests that need your reply: the inbox's own number.
   needsReply: number;
   later: (key: string) => void;
   // Takes an answered item off the list now; the next refresh confirms it.
@@ -104,7 +104,7 @@ export function NeedsCount({ of }: { of: "inbox" | "settings" }) {
   const n = of === "inbox" ? needsReply : count("settings");
   if (n === 0) return null;
   return (
-    <span className={of === "inbox" ? "needs-count strong" : "needs-count"} aria-label={of === "inbox" ? `${n} need a reply` : `${n} to fix`}>
+    <span className={of === "inbox" ? "needs-count strong" : "needs-count"} aria-label={of === "inbox" ? `${n} need your reply` : `${n} to fix`}>
       {n > 99 ? "99+" : n}
     </span>
   );
@@ -203,7 +203,7 @@ export function NeedsList({ limit }: { limit?: number } = {}) {
   // Named groups with their own counts. One total over all three would sit
   // beside the inbox's number and look like the same thing.
   const groups = [
-    { title: "Replies, yours or with no owner", list: replies },
+    { title: "Needs your reply", list: replies },
     { title: "To check", list: tasks },
     { title: "Suggestions from Crumb", list: asks },
   ].filter((g) => g.list.length > 0);

@@ -9,6 +9,6 @@ export const runtime = "nodejs";
 // counts and strips to refresh between page loads. Session-authenticated.
 export async function GET() {
   const { workspace, user } = await getActiveSession();
-  const [items, needsReply] = await Promise.all([loadNeedsYou(workspace, user), countNeedsReply(workspace.id)]);
+  const [items, needsReply] = await Promise.all([loadNeedsYou(workspace, user), countNeedsReply(workspace.id, user.id)]);
   return NextResponse.json({ items, needsReply });
 }

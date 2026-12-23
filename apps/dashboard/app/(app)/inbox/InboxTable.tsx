@@ -32,7 +32,7 @@ import { InboxKpis } from "./InboxKpis";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import { deleteInboxView, saveInboxView, type SavedView } from "./views-actions";
 import {
-  ASSIGNEE_ME, ASSIGNEE_NONE, INITIATIVE_NONE, inTab, matchesFilters, readFilters, viewQuery, withFilters,
+  ASSIGNEE_ME, ASSIGNEE_NONE, INITIATIVE_NONE, inTab, matchesFilters, readFilters, shownTab, viewQuery, withFilters,
   type InboxFilters, type SortMode, type Tab,
 } from "./view-query";
 import { triageAction } from "./triage-keys";
@@ -238,6 +238,7 @@ function InboxEmpty({
   // Waiting / Closed / other tabs at zero — accurate and quiet, no fanfare.
   const sub =
     tab === "waiting" ? "No answered requests are open right now."
+    : tab === "others" ? "No customer waits for a colleague right now."
     : tab === "closed" ? "Nothing closed yet."
     : tab === "eng-done" ? "Nothing here right now. Open requests show up here when their linked Linear, Jira or GitHub ticket is done and the customer hasn’t been told since."
     : "Nothing here yet.";
@@ -350,7 +351,7 @@ export function InboxTable({
   // inbox", a saved view) opens the same rows. The search is local state for
   // instant typing, mirrored into the URL without a new entry per keystroke.
   const filters = useMemo(() => readFilters(searchParams), [searchParams]);
-  const { tab } = filters;
+  const tab = shownTab(filters, meId);
   // A role that can't see ARR can't rank by it either.
   // A role without ARR can't rank by revenue or pipeline.
   // A role without ARR can't rank by revenue or pipeline, and "By score" needs a formula.
@@ -546,10 +547,10 @@ export function InboxTable({
   const [unknownOpen, setUnknownOpen] = useState(false);
   useEffect(() => { if (location.hash === "#unknown") setUnknownOpen(true); }, []);
   const turnCounts = useMemo(() => {
-    const counts = { yours: 0, waiting: 0, closed: 0 };
-    for (const r of scopedRows) counts[loopTurn(r)] += 1;
+    const counts = { yours: 0, others: 0, waiting: 0, closed: 0 };
+    for (const r of scopedRows) counts[inTab(r, "others", meId) ? "others" : loopTurn(r)] += 1;
     return counts;
-  }, [scopedRows]);
+  }, [scopedRows, meId]);
   const mineCount = useMemo(() => scopedRows.filter(r => inTab(r, "mine", meId)).length, [scopedRows, meId]);
   const engDoneCount = useMemo(() => scopedRows.filter(engDoneUntold).length, [scopedRows]);
   const mergedTotal = useMemo(() => rowsView.filter(r => r.mergedIntoId !== null).length, [rowsView]);
@@ -597,7 +598,7 @@ export function InboxTable({
     }
     // Newest sort: "Your turn" is a queue (longest-waiting loop first); other
     // tabs keep the newest-first order from the server.
-    if (tab === "yours") {
+    if (tab === "yours" || tab === "others") {
       return [...filtered].sort((a, b) => waitingSince(a).localeCompare(waitingSince(b)));
     }
     return filtered;
@@ -1169,6 +1170,7 @@ export function InboxTable({
     <div className="inbox-board">
       <InboxKpis
         rows={scopedRows}
+        meId={meId}
         nowMs={nowMs}
         unknown={unknownSenders}
         unknownOpen={unknownOpen}
@@ -1190,7 +1192,8 @@ export function InboxTable({
             value={tab}
             onChange={v => setFilters({ tab: v as Tab })}
             options={[
-              { value: "yours", label: `Needs a reply · ${turnCounts.yours}`, hint: "Open requests with no answer yet, or where the customer wrote last. Everyone's, not only yours" },
+              { value: "yours", label: `Needs your reply · ${turnCounts.yours}`, hint: "The customer waits for an answer, and you own the request or nobody does" },
+              { value: "others", label: `Needs a colleague's reply · ${turnCounts.others}`, hint: "The customer waits for an answer, and a colleague owns the request" },
               { value: "waiting", label: `Answered · ${turnCounts.waiting}`, hint: "Still open, but your team wrote last or set it aside" },
               { value: "closed", label: `Closed · ${turnCounts.closed}`, hint: "Shipped, won't ship, or closed by the customer" },
               { value: "mine", label: `Assigned to me · ${mineCount}`, hint: "Open requests assigned to you" },
@@ -1228,7 +1231,7 @@ export function InboxTable({
               onChange: v => setFilters({ sort: v as SortMode }),
               options: [
                 // Your turn's default order is the queue: longest wait first.
-                { value: "newest", label: tab === "yours" ? "Longest waiting" : "Newest" },
+                { value: "newest", label: tab === "yours" || tab === "others" ? "Longest waiting" : "Newest" },
                 ...(arrHidden ? [] : [{ value: "revenue", label: "By revenue" }]),
                 ...(arrHidden || !pipelineOn ? [] : [{ value: "pipeline", label: "By pipeline" }]),
                 ...(scoring ? [{ value: "score", label: `By ${scoring.name}` }] : []),
@@ -1513,7 +1516,7 @@ export function InboxTable({
               <span role="columnheader" className="inbox-col-initiative">Roadmap item</span>
               <span role="columnheader">Status</span>
               <span role="columnheader" className="inbox-col-asg">Owner</span>
-              <span role="columnheader">{tab === "yours" ? "Waiting" : "Last message"}</span>
+              <span role="columnheader">{tab === "yours" || tab === "others" ? "Waiting" : "Last message"}</span>
               <span role="columnheader" aria-label="Actions"></span>
             </div>
 
@@ -1692,7 +1695,7 @@ export function InboxTable({
                     )}
                   </span>
                   <span role="cell" className="inbox-col-activity col" style={{ gap: 3 }}>
-                    <LoopAge row={it} turn={turn} nowMs={nowMs} asWait={tab === "yours"} />
+                    <LoopAge row={it} turn={turn} nowMs={nowMs} asWait={tab === "yours" || tab === "others"} />
                     {due && <span className={`text-xs ${due.over ? "inbox-late" : "muted"}`} title="First reply target for its team">{due.text}</span>}
                   </span>
                   <span role="cell" className="inbox-col-actions row-interactive">

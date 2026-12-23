@@ -302,12 +302,13 @@ export function RowActionMenu({
     next.focus();
   }
 
-  function run(fn: () => Promise<{ ok: true } | { ok: false; error: string }>) {
+  function run(fn: () => Promise<{ ok: true } | { ok: false; error: string }>, done?: string) {
     startTransition(async () => {
       const r = await fn();
       if (r.ok) {
         close();
         router.refresh();
+        if (done) toast.show({ message: done });
       } else {
         toast.show({ message: errorMessage(r.error), tone: "error" });
       }
@@ -472,7 +473,7 @@ export function RowActionMenu({
               {backRow}
               {opt({ key: "__unassign", label: "Unassign", selected: assigneeId === null, onClick: () => run(() => bulkAssign([itemId], null)) })}
               {assignees.map(a =>
-                opt({ key: a.id, label: a.name, selected: a.id === assigneeId, onClick: () => run(() => bulkAssign([itemId], a.id)) }),
+                opt({ key: a.id, label: a.name, selected: a.id === assigneeId, onClick: () => run(() => bulkAssign([itemId], a.id), `${shortId} assigned to ${a.name}.`) }),
               )}
             </>
           )}

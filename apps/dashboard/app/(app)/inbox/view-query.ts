@@ -10,7 +10,7 @@ import { matchesAccountFilters, readAccountFilters, withAccountFilters, type Acc
 // by the table as you type). Saved views store the canonical string. Pure, so
 // the parsing and the row filters are unit-tested.
 
-export type Tab = "yours" | "waiting" | "closed" | "mine" | "all" | "eng-done";
+export type Tab = "yours" | "others" | "waiting" | "closed" | "mine" | "all" | "eng-done";
 export type SortMode = "newest" | "revenue" | "pipeline" | "score";
 
 export const INITIATIVE_NONE = "__none";
@@ -37,7 +37,7 @@ export type InboxFilters = {
   renews: string | null;
 };
 
-const TABS: ReadonlySet<string> = new Set<Tab>(["yours", "waiting", "closed", "mine", "all", "eng-done"]);
+const TABS: ReadonlySet<string> = new Set<Tab>(["yours", "others", "waiting", "closed", "mine", "all", "eng-done"]);
 const SORTS: ReadonlySet<string> = new Set<SortMode>(["newest", "revenue", "pipeline", "score"]);
 const PIPES: ReadonlySet<string> = new Set(PIPELINE_FILTERS.map(f => f.value));
 const CLOSES: ReadonlySet<string> = new Set(CLOSE_WINDOWS.map(f => f.value));
@@ -95,6 +95,12 @@ export function withFilters(params: URLSearchParams, f: InboxFilters): URLSearch
   return out;
 }
 
+/** The view a link opens. Filtered to a colleague, "Needs your reply" could only be empty, so it shows theirs. */
+export function shownTab(f: InboxFilters, meId: string): Tab {
+  const colleague = f.assignee && f.assignee !== ASSIGNEE_ME && f.assignee !== ASSIGNEE_NONE && f.assignee !== meId;
+  return f.tab === "yours" && colleague ? "others" : f.tab;
+}
+
 /** What a saved view stores and is matched by: the filters and the search, nothing else, in one order. */
 export function viewQuery(search: string | URLSearchParams): string {
   const p = new URLSearchParams(search);
@@ -123,10 +129,17 @@ export function matchesFilters(r: InboxRow, f: InboxFilters, meId: string, known
   return true;
 }
 
-/** Whether a row shows under a tab. Mine is your open loops: closed ones live under Closed. */
+/**
+ * Whether a row shows under a tab. A request that needs a reply is yours when
+ * you own it or nobody does (the number in the menu and on Home), and a
+ * colleague's otherwise. Mine is your open loops: closed ones live under Closed.
+ */
 export function inTab(r: InboxRow, tab: Tab, meId: string): boolean {
   if (tab === "all") return true;
   if (tab === "mine") return r.assigneeId === meId && loopTurn(r) !== "closed";
   if (tab === "eng-done") return engDoneUntold(r);
+  if (tab === "yours" || tab === "others") {
+    return loopTurn(r) === "yours" && (r.assigneeId === null || r.assigneeId === meId) === (tab === "yours");
+  }
   return loopTurn(r) === tab;
 }

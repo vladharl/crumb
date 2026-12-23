@@ -1,20 +1,20 @@
 import { test, expect } from "@playwright/test";
 import { pickView, viewButton, viewCounts } from "./helpers/inbox-view";
 
-test("inbox view dropdown (Needs a reply / Answered / Closed / Assigned to me / All) updates the visible rows", async ({ page }) => {
+test("inbox view dropdown (Needs your reply / Answered / Closed / Assigned to me / All) updates the visible rows", async ({ page }) => {
   await page.goto("/inbox");
 
-  // Wait for the table tile to resolve. "Needs a reply" is the default view.
+  // Wait for the table tile to resolve. "Needs your reply" is the default view.
   await expect(viewButton(page)).toBeVisible({ timeout: 10_000 });
-  await expect(viewButton(page)).toHaveAccessibleName(/^Inbox view: Needs a reply/);
+  await expect(viewButton(page)).toHaveAccessibleName(/^Inbox view: Needs your reply/);
 
   // The three turn buckets partition All: yours + waiting + closed = all.
   const c = await viewCounts(page);
   expect(c["All"], "All should show a count").toBeDefined();
-  expect(c["Needs a reply"]! + c["Answered"]! + c["Closed"]!).toBe(c["All"]);
+  expect(c["Needs your reply"]! + c["Needs a colleague's reply"]! + c["Answered"]! + c["Closed"]!).toBe(c["All"]);
 
   // Each view wires up (the button names the choice).
-  for (const name of ["Answered", "Closed", "Assigned to me", "All", "Needs a reply"]) {
+  for (const name of ["Answered", "Closed", "Assigned to me", "All", "Needs your reply"]) {
     await pickView(page, name);
     await expect(viewButton(page)).toHaveAccessibleName(new RegExp(`^Inbox view: ${name}`));
   }
@@ -37,7 +37,7 @@ test("initiative filter scopes the view counts, not just the rows", async ({ pag
   // the visible rows on the All view (i.e. counts respect the filter).
   await expect.poll(async () => (await viewCounts(page))["All"]).toBeLessThan(unfilteredAll);
   const c = await viewCounts(page);
-  expect(c["Needs a reply"]! + c["Answered"]! + c["Closed"]!).toBe(c["All"]);
+  expect(c["Needs your reply"]! + c["Needs a colleague's reply"]! + c["Answered"]! + c["Closed"]!).toBe(c["All"]);
   await pickView(page, "All");
   await expect(page.locator(".list-row:not(.head)")).toHaveCount(c["All"]!);
 });

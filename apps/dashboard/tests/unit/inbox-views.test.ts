@@ -1,7 +1,7 @@
 import { EMPTY_PIPELINE } from "@/lib/pipeline";
 import { describe, expect, it } from "vitest";
 import {
-  ASSIGNEE_ME, ASSIGNEE_NONE, INITIATIVE_NONE, inTab, matchesFilters, readFilters, viewQuery, withFilters,
+  ASSIGNEE_ME, ASSIGNEE_NONE, INITIATIVE_NONE, inTab, matchesFilters, readFilters, shownTab, viewQuery, withFilters,
   type InboxFilters,
 } from "@/app/(app)/inbox/view-query";
 import type { InboxRow } from "@/app/(app)/inbox/InboxTable";
@@ -124,5 +124,21 @@ describe("account filters in the inbox view", () => {
   it("ignores a filter on a field the workspace no longer has", () => {
     const f = { ...NONE, acct: { arr: null, fields: { [SEG]: "SMB" } } };
     expect(matchesFilters(row({}), f, "me", new Set())).toBe(true);
+  });
+});
+
+describe("whose reply it is", () => {
+  it("counts a waiting request as yours when you own it or nobody does", () => {
+    const [free, mine, theirs] = [row({}), row({ assigneeId: "me-1" }), row({ assigneeId: "them-1" })];
+    expect([free, mine, theirs].map(r => inTab(r, "yours", "me-1"))).toEqual([true, true, false]);
+    expect([free, mine, theirs].map(r => inTab(r, "others", "me-1"))).toEqual([false, false, true]);
+    const answered = row({ lastReplySide: "vendor", assigneeId: "them-1" });
+    expect(inTab(answered, "yours", "me-1") || inTab(answered, "others", "me-1")).toBe(false);
+  });
+
+  it("opens the colleague's view when the list is filtered to a colleague", () => {
+    expect(shownTab({ ...NONE, assignee: "them-1" }, "me-1")).toBe("others");
+    for (const assignee of [null, ASSIGNEE_ME, ASSIGNEE_NONE, "me-1"]) expect(shownTab({ ...NONE, assignee }, "me-1")).toBe("yours");
+    expect(shownTab({ ...NONE, tab: "closed", assignee: "them-1" }, "me-1")).toBe("closed");
   });
 });

@@ -16,7 +16,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   // from it, and the shell keeps it fresh after that.
   const [needs, needsReply] = await Promise.all([
     loadNeedsYou(workspace, user).catch(() => []),
-    countNeedsReply(workspace.id).catch(() => 0),
+    countNeedsReply(workspace.id, user.id).catch(() => 0),
   ]);
   return (
     <>
