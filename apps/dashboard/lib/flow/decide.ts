@@ -100,7 +100,7 @@ const TOPICS: RegExp[] = [
   // Law.
   /\b(lawyers?|attorneys?|solicitors?|barristers?|lawsuit|sue|suing|legal|legally|illegal|unlawful|against the law|court|gdpr|hipaa|ccpa|regulators?|regulations?|authorit(y|ies)|compliance|compliant|auditors?|audit|contract(s|ual)?|agreement|liab(le|ility)|compensat(e|ed|ion)|damages|discriminat(e|es|ion|ory)|my rights?|our rights?|delete my (data|account|personal)|right to be forgotten|police|ombudsman)\b/i,
   // Safety.
-  /\b(injur(y|ed|ies)|hurt|harm(ed|ful)?|danger(ous)?|unsafe|emergenc(y|ies)|suicid(e|al)|kill|die|died|dying|death|overdose|don['’]?t want to live|self[- ]harm|dos(e|es|age)|patients?|medication|medicine|allerg(y|ies|ic|en|ens)|child|children|kids?|minors?|adult content|abuse|harass(ed|ment|ing)?|threat(s|en|ened)?)\b/i,
+  /\b(injur(y|ed|ies)|hurt|harm(ed|ful)?|danger(ous)?|unsafe|emergenc(y|ies)|suicid(e|al)|kill|die|died|dying|death|overdose|don['’]?t want to live|(can['’]?t|cannot|can not) cope|self[- ]harm|dos(e|es|age)|patients?|medication|medicine|allerg(y|ies|ic|en|ens)|child|children|kids?|minors?|adult content|abuse|harass(ed|ment|ing)?|threat(s|en|ened)?)\b/i,
 ];
 export const needsPersonFirst = (raw: string) => { const text = normalizeInput(raw); return TOPICS.some((r) => r.test(text)); };
 

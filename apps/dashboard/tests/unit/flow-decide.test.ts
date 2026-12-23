@@ -70,6 +70,7 @@ describe("where a request goes", () => {
   it("knows everyday wordings of those topics, and lets small bugs by", () => {
     expect(needsPersonFirst("I closed the app and my notes were gone.")).toBe(true);
     for (const [topic, list] of Object.entries(PERSON)) expect([topic, list.filter((t) => !needsPersonFirst(t))]).toEqual([topic, []]);
+    expect(needsPersonFirst("Honestly I can't cope any more, nothing works and neither do I")).toBe(true);
     expect(FINE.filter(needsPersonFirst)).toEqual([]);
   });
 
