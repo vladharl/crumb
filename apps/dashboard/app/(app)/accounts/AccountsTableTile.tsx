@@ -1,19 +1,24 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { Avatar, Card, Ic, Pill } from "@crumb/ui";
 import { db, accounts } from "@crumb/db";
 import { eq, sql } from "drizzle-orm";
 import { getActiveWorkspace } from "@/lib/server";
 import { hasFeature, usageAnalyticsAllowed } from "@/lib/entitlements";
-import { accountRiskSignals, atRiskArrCents } from "@/lib/insights/churn";
+import { accountRiskSignals, highRiskArrCents } from "@/lib/insights/churn";
+import { riskReasons, riskWord } from "@/lib/insights/risk-words";
+import { daysUntil, renewingArr } from "@/lib/pipeline";
 import { lastTurnSideSql, loopOpenSql } from "@/lib/loop-sql";
 import { formatArr } from "@/lib/priority";
 import { getPerms } from "@/lib/permissions-server";
 import { can } from "@/lib/permissions";
 import { maskArrDeep, maskOne } from "@/lib/arr-mask";
-import { formatMonth } from "@/lib/timefmt";
+import { formatDate, formatMonth } from "@/lib/timefmt";
+import { Info } from "../insights/charts";
 import { accountUsageSignals } from "@/lib/usage/signals";
+import type { AccountsViewKey } from "./AccountsView";
 
-// Account · ARR (bar + value) · Open · Shipped · Total · [Active] · Since
+// Account · ARR (bar + value) · Renews (or Since, when no renewal is known) · Open · [Active]
 // The column tracks live in globals.css (`.accounts-row`) so a phone media
 // query can reflow the row into a card without fighting an inline grid. The
 // `--usage` variant adds the "Active" column when usage analytics is enabled.
@@ -49,9 +54,6 @@ async function loadAccounts(workspaceId: string) {
     WHERE items.account_id = accounts.id AND items.merged_into_id IS NULL
       AND ${loopOpenSql(sql`items.status`)}
   )`.as("open_count");
-  const totalCount = sql<number>`(
-    SELECT COUNT(*)::int FROM items WHERE items.account_id = accounts.id AND items.merged_into_id IS NULL
-  )`.as("total_count");
   // Open requests where the customer waits for an answer: the same rows as the
   // inbox's two "Needs ... reply" views together (lib/loop.ts), so the two pages agree.
   const awaitingCount = sql<number>`(
@@ -71,9 +73,9 @@ async function loadAccounts(workspaceId: string) {
       // Its ARR with everything under it, counted once (migration 0060).
       rollupCents: sql<string>`crumb_account_rollup(${accounts.id})`.mapWith(Number),
       since: accounts.since,
+      renewalDate: accounts.renewalDate,
       userCount,
       openCount,
-      totalCount,
       awaitingCount,
     })
     .from(accounts)
@@ -88,13 +90,19 @@ function health(openCount: number, awaitingCount: number): { color: string; labe
   return { color: "var(--green)", label: "All addressed" };
 }
 
-function Kpi({ label, value }: { label: string; value: string }) {
+function Kpi({ label, value }: { label: ReactNode; value: string }) {
   return (
     <div className="kpi" style={{ minWidth: 0 }}>
       <span className="num">{value}</span>
       <span className="lbl">{label}</span>
     </div>
   );
+}
+
+/** "in 21d" for a renewal in the next 90 days: soon enough to plan around. */
+function soonLabel(d: Date, now: number): string | null {
+  const days = daysUntil(d.getTime(), now);
+  return days !== null && days >= 0 && days <= 90 ? (days === 0 ? "today" : `in ${days}d`) : null;
 }
 
 const LEVEL_LABEL: Record<string, string> = { parent: "Parent group", location: "Location" };
@@ -118,7 +126,7 @@ function treeOrder<R extends { id: string; parentId: string | null; rollupCents:
   return out;
 }
 
-export async function AccountsTableTile({ view = "flat" }: { view?: "flat" | "tree" }) {
+export async function AccountsTableTile({ view = "flat" }: { view?: AccountsViewKey }) {
   const ws = await getActiveWorkspace();
   const aiEntitled = hasFeature(ws, "ai");
   const showUsage = usageAnalyticsAllowed(ws);
@@ -165,11 +173,22 @@ export async function AccountsTableTile({ view = "flat" }: { view?: "flat" | "tr
   // accounts under it count once.
   const totalArr = rows.reduce((n, r) => n + (r.parentId ? 0 : r.rollupCents), 0);
   const hasTree = rows.some(r => r.parentId);
-  const shown = view === "tree" && hasTree ? treeOrder(rows) : rows.map(r => ({ ...r, depth: 0 }));
+  // Renewal dates come from the CRM. Without any, the column says since when.
+  const now = Date.now();
+  const hasRenewals = rows.some(r => r.renewalDate);
+  const RISK_RANK = { high: 0, medium: 1, low: 2 } as const;
+  const riskRank = (id: string) => RISK_RANK[riskByAccount.get(id)?.riskLevel ?? "low"];
+  // A date that has passed is no longer the next renewal: it goes last.
+  const renewsAt = (d: Date | null) => (d && d.getTime() > now - 86_400_000 ? d.getTime() : Infinity);
+  const sorted = view === "renews" ? [...rows].sort((a, b) => (renewsAt(a.renewalDate) === renewsAt(b.renewalDate) ? 0 : renewsAt(a.renewalDate) - renewsAt(b.renewalDate)))
+    : view === "risk" && aiEntitled ? [...rows].sort((a, b) => riskRank(a.id) - riskRank(b.id))
+    : rows;
+  const shown = view === "tree" && hasTree ? treeOrder(rows) : sorted.map(r => ({ ...r, depth: 0 }));
+  const renewing = renewingArr(rows.flatMap(r => (r.renewalDate ? [{ accountName: r.name, renewalMs: r.renewalDate.getTime(), arrCents: r.arrCents }] : [])), now).d90ArrCents;
   const atRiskArr = rows.reduce((n, r) => n + (r.awaitingCount > 0 ? r.arrCents : 0), 0);
   // Sentiment-based at-risk ARR (feature 6) — only meaningful when AI sentiment
   // is populated (Cloud + AI); hidden on self-host where it'd always be $0.
-  const sentimentRiskArr = arrHidden ? maskOne(0) : atRiskArrCents(signals);
+  const highRiskArr = arrHidden ? maskOne(0) : highRiskArrCents(signals);
   const maxArr = rows.reduce((n, r) => Math.max(n, view === "tree" ? r.rollupCents : r.arrCents), 0) || 1;
 
   return (
@@ -180,7 +199,8 @@ export async function AccountsTableTile({ view = "flat" }: { view?: "flat" | "tr
           <Kpi label="Total ARR" value={formatArr(totalArr)} />
           <Kpi label="Accounts" value={String(rows.length)} />
           <Kpi label="ARR that needs a reply" value={formatArr(atRiskArr, "", "$0")} />
-          {aiEntitled && <Kpi label="ARR at risk" value={formatArr(sentimentRiskArr, "", "$0")} />}
+          {hasRenewals && <Kpi label="ARR renewing in 90 days" value={formatArr(renewing, "", "$0")} />}
+          {aiEntitled && <Kpi label={<>ARR at high risk <Info label="What high risk means">Two or more serious problems open, clearly unhappy messages, or a customer who stopped using the product. The reason is beside each name.</Info></>} value={formatArr(highRiskArr, "", "$0")} />}
         </div>
       </Card>
 
@@ -189,11 +209,9 @@ export async function AccountsTableTile({ view = "flat" }: { view?: "flat" | "tr
           <div className={`list-row head accounts-row${usageClass}`}>
             <span>Account</span>
             <span>ARR</span>
+            <span>{hasRenewals ? "Renews" : "Since"}</span>
             <span>Open</span>
-            <span>Closed</span>
-            <span>Total</span>
             {hasUsage && <span>Active</span>}
-            <span>Since</span>
           </div>
           {shown.map(r => {
             const h = health(r.openCount, r.awaitingCount);
@@ -216,17 +234,16 @@ export async function AccountsTableTile({ view = "flat" }: { view?: "flat" | "tr
                       {showRisk && (
                         <span
                           className="text-2xs fw-med"
-                          title={`Sentiment ${risk!.avgSentiment?.toFixed(2) ?? "—"}${risk!.sentimentTrend != null ? ` · trend ${risk!.sentimentTrend > 0 ? "+" : ""}${risk!.sentimentTrend.toFixed(2)}` : ""}`}
                           style={{ color: risk!.riskLevel === "high" ? "var(--rust-deep)" : "var(--amber-deep)", flexShrink: 0 }}
                         >
                           {/* The level is in the words, not only the colour. */}
-                          <span aria-hidden>↓</span> {risk!.riskLevel === "high" ? "high risk" : "at risk"}
+                          <span aria-hidden>↓</span> {riskWord(risk!.riskLevel)}
                         </span>
                       )}
                     </span>
                     <span className="row gap-2 center text-xs muted" style={{ minWidth: 0 }}>
                       <span aria-hidden style={{ width: 7, height: 7, borderRadius: 999, background: h.color, flexShrink: 0 }} title={h.label} />
-                      <span className="truncate">{h.label} · {r.userCount} {r.userCount === 1 ? "user" : "users"}</span>
+                      <span className="truncate">{[h.label, ...(showRisk ? riskReasons(risk!) : [`${r.userCount} ${r.userCount === 1 ? "user" : "users"}`])].join(" · ")}</span>
                     </span>
                   </div>
                 </div>
@@ -239,17 +256,17 @@ export async function AccountsTableTile({ view = "flat" }: { view?: "flat" | "tr
                   <span className={arrShown > 0 ? "mono text-sm" : "text-xs muted"} style={{ minWidth: 48, textAlign: "right", flexShrink: 0 }}
                     title={rolled ? "Rolled up: its own ARR or what's under it, whichever is larger" : undefined}>{formatArr(arrShown)}{rolled ? " Σ" : ""}</span>
                 </div>
+                <span className="acct-since text-xs muted">
+                  {!hasRenewals ? (r.since ? formatMonth(r.since) : "—")
+                    : !r.renewalDate ? "—"
+                    : <>{formatDate(r.renewalDate, { utc: true })}{(() => { const l = soonLabel(r.renewalDate, now); return l && <span className="acct-soon">{l}</span>; })()}</>}
+                </span>
                 <span className="acct-open text-sm">{r.openCount > 0 ? <Pill ring ringFill>{r.openCount}</Pill> : <span className="muted-2">—</span>}</span>
-                <span className="acct-shipped text-sm muted">{r.totalCount - r.openCount}</span>
-                <span className="acct-total text-xs muted">{r.totalCount}</span>
                 {hasUsage && (
                   <span className="acct-active text-xs muted" title="Last product activity">
                     {fmtActive(usageByAccount.get(r.id)?.lastActiveAt ?? null)}
                   </span>
                 )}
-                <span className="acct-since text-xs muted">
-                  {r.since ? formatMonth(r.since) : "—"}
-                </span>
               </Link>
             );
           })}

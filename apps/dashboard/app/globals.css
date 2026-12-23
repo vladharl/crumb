@@ -2327,8 +2327,9 @@ details > summary::-webkit-details-marker { display: none; }
 /* ── 7 · Accounts — column tracks (was inline) ────────────────
    Lives in CSS so the phone can reflow the row without an inline
    grid winning the cascade. */
-.accounts-row { grid-template-columns: 1.5fr 220px 64px 70px 56px 76px; }
-.accounts-row.accounts-row--usage { grid-template-columns: 1.5fr 220px 64px 70px 56px 72px 76px; }
+.accounts-row { grid-template-columns: minmax(0, 1fr) 200px 130px 64px; }
+.accounts-row.accounts-row--usage { grid-template-columns: minmax(0, 1fr) 200px 130px 64px 60px; }
+.acct-soon { margin-left: 6px; color: var(--rust-deep); font-weight: 500; white-space: nowrap; }
 
 /* Accounts list → cards. Revenue (name + ARR meter) leads; the
    per-status counts drop (they're a column of bare numbers without
@@ -2349,8 +2350,6 @@ details > summary::-webkit-details-marker { display: none; }
   .acct-arr   { grid-area: arr; }
   .acct-since { grid-area: since; justify-self: end; }
   .acct-open,
-  .acct-shipped,
-  .acct-total,
   .acct-active { display: none; }
 }
 

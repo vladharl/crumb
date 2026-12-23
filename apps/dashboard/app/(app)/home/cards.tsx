@@ -4,10 +4,12 @@ import { sql } from "drizzle-orm";
 import { Card, CardHead, OPEN_STATUSES } from "@crumb/ui";
 import { db } from "@crumb/db";
 import { formatArr } from "@/lib/priority";
-import { formatDate } from "@/lib/timefmt";
 import { HIDDEN_ARR } from "@/lib/arr-mask";
 import { parseSignalScope, PLATFORM_LABEL } from "@/lib/signals/scope";
 import { releaseList } from "@/lib/signals/query";
+import { accountRiskSignals } from "@/lib/insights/churn";
+import { riskReasons } from "@/lib/insights/risk-words";
+import { renewalLabel, withinDays } from "@/lib/pipeline";
 import s from "./home.module.css";
 
 // Home's own two cards. The rest come from Insights (insights/cards.tsx).
@@ -45,23 +47,42 @@ export async function ReleaseCard({ ws, q }: Props) {
 
 const OPEN = [...OPEN_STATUSES];
 
-/** Customers renewing in the next 60 days with open asks, then the biggest accounts with the most waiting. */
-export async function RiskCard({ ws, q, hideArr }: Props) {
-  const rows = [...await db.execute<{ id: string; name: string; arr: number; renewal: string | null; open: number }>(sql`
-    select a.id, a.name, a.arr_cents::float as arr, to_char(a.renewal_date, 'YYYY-MM-DD') as renewal,
-      (select count(*)::int from items i where i.account_id = a.id and i.status in (${sql.join(OPEN.map(x => sql`${x}`), sql`, `)})) as open
-    from accounts a
-    where a.workspace_id = ${ws}::uuid
-    order by (a.renewal_date is not null and a.renewal_date < now() + interval '60 days') desc, a.renewal_date asc nulls last, a.arr_cents desc
-    limit 40`)].filter(r => r.open > 0).slice(0, 5);
-  const soon = (d: string | null) => d != null && new Date(`${d}T00:00:00Z`).getTime() < Date.now() + 60 * 86_400_000;
+/**
+ * Customers at risk, the soonest renewal first, each with the reason. Without
+ * AI reading there is no risk level: then it's who renews within 60 days, and
+ * the biggest accounts, that still have an open request.
+ */
+export async function RiskCard({ ws, q, hideArr, ai }: Props & { ai: boolean }) {
+  const [list, signals] = await Promise.all([
+    db.execute<{ id: string; name: string; arr: number; renewal: string | null; open: number }>(sql`
+      select a.id, a.name, a.arr_cents::float as arr, to_char(a.renewal_date, 'YYYY-MM-DD') as renewal,
+        (select count(*)::int from items i where i.account_id = a.id and i.merged_into_id is null and i.status in (${sql.join(OPEN.map(x => sql`${x}`), sql`, `)})) as open
+      from accounts a
+      where a.workspace_id = ${ws}::uuid
+      order by a.renewal_date asc nulls last, a.arr_cents desc`),
+    ai ? accountRiskSignals(ws) : Promise.resolve([]),
+  ]);
+  const now = Date.now();
+  const risk = new Map(signals.map(x => [x.accountId, x]));
+  const all = [...list].map(r => {
+    const ms = r.renewal ? new Date(`${r.renewal}T00:00:00Z`).getTime() : null;
+    const x = risk.get(r.id);
+    return { ...r, soon: withinDays(ms, 60, now), label: withinDays(ms, 90, now) ? renewalLabel(ms, now) : null, high: x?.riskLevel === "high", why: x ? riskReasons(x) : [] };
+  });
+  const rows = (ai && all.some(r => r.why.length > 0)
+    ? all.filter(r => r.high || (r.soon && r.why.length > 0))
+    : all.filter(r => r.open > 0).sort((a, b) => Number(b.soon) - Number(a.soon))
+  ).slice(0, 5);
   return (
     <Card>
       <CardHead title={q} />
       <div className="card-body col gap-1">
-        {rows.length === 0 ? <p className={`${s.empty} card-empty`}>No customer is waiting on an open request.</p> : rows.map(r => (
+        {rows.length === 0 ? <p className={`${s.empty} card-empty`}>No customer is at risk right now.</p> : rows.map(r => (
           <Link key={r.id} href={`/accounts/${r.id}`} className={s.row}>
-            <span className={s.left}><span className="fw-med truncate">{r.name}</span>{soon(r.renewal) && <span className={s.flag}>renews {formatDate(r.renewal!, { utc: true })}</span>}</span>
+            <span className="col" style={{ minWidth: 0 }}>
+              <span className={s.left}><span className="fw-med truncate">{r.name}</span>{r.label && <span className={s.flag}>{r.label}</span>}</span>
+              {r.why.length > 0 && <span className="text-xs muted truncate">{r.why.join(", ")}</span>}
+            </span>
             <span className={s.right}>{r.open} open · {hideArr ? HIDDEN_ARR : formatArr(r.arr, "", "$0")}</span>
           </Link>
         ))}

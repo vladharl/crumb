@@ -6,12 +6,15 @@ import { and, eq, sql } from "drizzle-orm";
 import { getActiveSession } from "@/lib/server";
 import { notMergedSql } from "@/lib/loop-sql";
 import { statusMix } from "@/lib/insights/status-mix";
-import { formatMonth } from "@/lib/timefmt";
+import { formatDate, formatMonth } from "@/lib/timefmt";
 import { AccountArrEdit } from "./AccountArrEdit";
 import { getPerms } from "@/lib/permissions-server";
 import { can } from "@/lib/permissions";
 import { maskOne } from "@/lib/arr-mask";
 import { arrSourceLabel } from "@/lib/arr-sources";
+import { hasFeature } from "@/lib/entitlements";
+import { accountRiskSignals } from "@/lib/insights/churn";
+import { riskReasons, riskWord } from "@/lib/insights/risk-words";
 
 async function loadHero(workspaceId: string, accountId: string) {
   const [account] = await db
@@ -41,6 +44,7 @@ export async function AccountHeroTile({ accountId }: { accountId: string }) {
   const data = await loadHero(ws.id, accountId);
   if (!data) notFound();
   const { account, stats, requesterCount } = data;
+  const risk = hasFeature(ws, "ai") ? (await accountRiskSignals(ws.id, accountId))[0] ?? null : null;
   const arrHidden = !can(await getPerms(), "arr.view");
   const canEdit = (user.role === "admin" || user.role === "pm") && !arrHidden;
   const sinceLabel = account.since ? formatMonth(account.since) : "—";
@@ -63,9 +67,10 @@ export async function AccountHeroTile({ accountId }: { accountId: string }) {
               <AccountArrEdit accountId={account.id} arrCents={arrHidden ? maskOne(account.arrCents) : account.arrCents} canEdit={canEdit} />
               {arrFrom && <span className="text-xs muted">{arrFrom}</span>}
               {account.since && <Pill>since {sinceLabel}</Pill>}
+              {account.renewalDate && <Pill>renews {formatDate(account.renewalDate, { utc: true })}</Pill>}
             </div>
             <div className="text-sm muted">
-              {requesterCount} {requesterCount === 1 ? "person" : "people"} have submitted feedback so far.
+              {requesterCount} {requesterCount === 1 ? "person" : "people"} have submitted feedback so far.{risk && risk.riskLevel !== "low" && <> <span style={{ color: risk.riskLevel === "high" ? "var(--rust-deep)" : "var(--amber-deep)" }}>{riskWord(risk.riskLevel)}: {riskReasons(risk).join(", ")}</span></>}
             </div>
           </div>
           <div className="row gap-6 hero-stats" style={{ alignItems: "flex-end", flexWrap: "wrap" }}>
