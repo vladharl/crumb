@@ -53,7 +53,7 @@ export async function addRetentionRule(input: { kind: string; source: string; da
   const s = await admin();
   if (!s) return ADMIN_ONLY;
   if (!(RETENTION_KINDS as readonly string[]).includes(input.kind)) return { ok: false, error: "Pick what to delete." };
-  const source = input.kind === "replays" ? "*" : input.source;
+  const source = input.kind === "replays" || input.kind === "logs" ? "*" : input.source;
   if (source !== "*" && !AI_SOURCES.some(x => x.key === source)) return { ok: false, error: "Pick a source." };
   const days = Math.floor(Number(input.days));
   if (!Number.isFinite(days) || days < MIN_RETENTION_DAYS || days > MAX_RETENTION_DAYS) {

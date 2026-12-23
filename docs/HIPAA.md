@@ -14,7 +14,8 @@ When it is on:
 2. **Screenshots are scanned on your server.** PNG and JPEG uploads go through OCR (tesseract.js, English) inside the Crumb process. PHI words are covered with black boxes, and only the covered image is stored. The OCR engine and its language model ship in the image, so no file leaves your server.
 3. **Files that can't be read are held.** PDFs, Office files, WebP and other formats are stored sealed. Only a PHI reviewer can open them, from the vault.
 4. **Session replays are off.** A replay records the screen as the customer saw it, so the replay endpoint refuses recordings while health information protection is on.
-5. **Page URLs lose their query string.** A widget submission keeps the page's origin and path only.
+5. **Page logs are off.** A page's console and network logs can hold anything, so the widget doesn't send them and the server doesn't keep them. Reporting missed PHI on an older request deletes its logs.
+6. **Page URLs lose their query string.** A widget submission keeps the page's origin and path only.
 
 What it does not catch: a name with no label whose first name and surname are both uncommon, handwriting, faces in photos, and text in languages other than English. For those, any teammate can **Report missed PHI** on the request.
 
