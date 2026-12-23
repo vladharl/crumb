@@ -24,6 +24,13 @@ export function InboxTableSkeleton() {
               <Ic.chevD className="dd-chev" />
             </button>
           </span>
+          <span className="dd" style={{ position: "relative", display: "inline-block" }}>
+            <button type="button" className="dd-trigger sm" disabled style={{ width: "auto", gap: 7, paddingInline: 10 }}>
+              <Ic.filter style={{ width: 13, height: 13 }} />
+              <span>Sort & filter</span>
+              <Ic.chevD className="dd-chev" />
+            </button>
+          </span>
           <div className="inbox-search">
             <Ic.search style={{ width: 13, height: 13, color: "var(--mute)" }} />
             <input
@@ -34,15 +41,6 @@ export function InboxTableSkeleton() {
               style={{ border: 0, padding: 0, background: "transparent" }}
             />
           </div>
-        </div>
-        <div className={css.filters}>
-          <span className="dd" style={{ position: "relative", display: "inline-block" }}>
-            <button type="button" className="dd-trigger sm" disabled style={{ width: "auto", gap: 7, paddingInline: 10 }}>
-              <Ic.filter style={{ width: 13, height: 13 }} />
-              <span>Sort & filter</span>
-              <Ic.chevD className="dd-chev" />
-            </button>
-          </span>
         </div>
       </div>
 

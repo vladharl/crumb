@@ -1214,11 +1214,11 @@ export function InboxTable({
         onShow={owner => setFilters({ tab: "yours", assignee: owner === "none" ? ASSIGNEE_NONE : null })}
       />
       {unknownOpen && unknownPanel}
-      {/* Toolbar: the loop-turn view picker (the product's primary scope) leads with
-          search beside them. The line below holds one Sort & filter button,
-          a chip per active filter, and saved views at the right. The
-          sort-basis caption gets its own quiet line. The toolbar stays while
-          rows are selected, so the view you're acting on stays in sight. */}
+      {/* Toolbar, on one line: the loop-turn view picker (the product's primary
+          scope), the owner, Sort & filter, search, and saved views at the
+          right. A chip per active filter and the sort-basis caption get lines
+          of their own below. The toolbar stays while rows are selected, so
+          the view you're acting on stays in sight. */}
       <div className="inbox-toolbar">
         <div className="inbox-toolbar-main">
           <Dropdown
@@ -1248,31 +1248,8 @@ export function InboxTable({
               options={ownerOptions}
             />
           )}
-          <div className="inbox-search">
-            <Ic.search style={{ width: 13, height: 13, color: "var(--mute)" }} />
-            <input
-              className="input search"
-              placeholder="Search"
-              value={query}
-              onChange={e => setQuery(e.target.value)}
-              aria-label="Search feedback, comments, and people"
-            />
-            {query && (
-              <button
-                type="button"
-                onClick={() => setQuery("")}
-                aria-label="Clear search"
-                className="cmdk-esc"
-                // A 24px hit area around the 12px icon; the margin keeps the box's size.
-                style={{ border: 0, background: "transparent", cursor: "pointer", color: "var(--mute)", padding: 6, margin: -4, lineHeight: 0 }}
-              >
-                <Ic.x style={{ width: 12, height: 12 }} />
-              </button>
-            )}
-          </div>
-        </div>
-        <div className={css.filters}>
           <SortFilter
+            inline
             sort={{
               value: sort,
               onChange: v => setFilters({ sort: v as SortMode }),
@@ -1374,6 +1351,28 @@ export function InboxTable({
               setFilters({ sort: "newest", status: null, type: null, assignee: null, account: null, initiative: null, queue: null, lane: null, line: null, acct: EMPTY_ACCOUNT_FILTERS, pipe: null, closes: null, renews: null });
             }}
           />
+          <div className="inbox-search">
+            <Ic.search style={{ width: 13, height: 13, color: "var(--mute)" }} />
+            <input
+              className="input search"
+              placeholder="Search"
+              value={query}
+              onChange={e => setQuery(e.target.value)}
+              aria-label="Search feedback, comments, and people"
+            />
+            {query && (
+              <button
+                type="button"
+                onClick={() => setQuery("")}
+                aria-label="Clear search"
+                className="cmdk-esc"
+                // A 24px hit area around the 12px icon; the margin keeps the box's size.
+                style={{ border: 0, background: "transparent", cursor: "pointer", color: "var(--mute)", padding: 6, margin: -4, lineHeight: 0 }}
+              >
+                <Ic.x style={{ width: 12, height: 12 }} />
+              </button>
+            )}
+          </div>
           <div ref={viewTools} className={css.filtersEnd}>
             {views.length > 0 && (
               <Dropdown
