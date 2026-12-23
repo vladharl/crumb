@@ -26,6 +26,7 @@ export type AccountRisk = {
   // usage events (the surfaces stay quiet, same as the ai_* columns).
   recentActiveDays: number | null;
   activityTrend: number | null;
+  wentQuiet: boolean; // used the product before, hardly at all in the last 30d
   riskLevel: RiskLevel;
   riskScore: number;
 };
@@ -47,7 +48,7 @@ type Row = {
 // Open loop = not closed (Set aside included), the same set as the inbox.
 const OPEN = loopOpenSql(sql`i.status`);
 
-export async function accountRiskSignals(workspaceId: string): Promise<AccountRisk[]> {
+export async function accountRiskSignals(workspaceId: string, accountId?: string): Promise<AccountRisk[]> {
   const rows = (await db.execute(sql`
     SELECT a.id AS id, a.name AS name, a.arr_cents AS arr_cents,
       AVG(i.ai_sentiment) FILTER (WHERE i.created_at > now() - interval '90 days') AS avg_sentiment,
@@ -71,10 +72,10 @@ export async function accountRiskSignals(workspaceId: string): Promise<AccountRi
           WHERE ts <= now() - interval '30 days' AND ts > now() - interval '60 days'
         ) AS prior_active_days
       FROM usage_events
-      WHERE workspace_id = ${workspaceId} AND account_id IS NOT NULL
+      WHERE workspace_id = ${workspaceId} AND ${accountId ? sql`account_id = ${accountId}` : sql`account_id IS NOT NULL`}
       GROUP BY account_id
     ) u ON u.account_id = a.id
-    WHERE a.workspace_id = ${workspaceId}
+    WHERE a.workspace_id = ${workspaceId}${accountId ? sql` AND a.id = ${accountId}` : sql``}
     GROUP BY a.id, a.name, a.arr_cents, u.recent_active_days, u.prior_active_days
   `)) as unknown as Row[];
 
@@ -118,6 +119,7 @@ export async function accountRiskSignals(workspaceId: string): Promise<AccountRi
       maxUrgency,
       recentActiveDays,
       activityTrend,
+      wentQuiet: wentDark,
       riskLevel: level,
       riskScore: score,
     };
@@ -130,6 +132,11 @@ export function atRiskAccounts(signals: AccountRisk[]): AccountRisk[] {
   return signals
     .filter((s) => s.riskLevel !== "low")
     .sort((a, b) => b.arrCents - a.arrCents || b.riskScore - a.riskScore);
+}
+
+/** ARR of the accounts at high risk only: the number to act on. */
+export function highRiskArrCents(signals: AccountRisk[]): number {
+  return signals.filter((s) => s.riskLevel === "high").reduce((n, s) => n + s.arrCents, 0);
 }
 
 export function atRiskArrCents(signals: AccountRisk[]): number {

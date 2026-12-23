@@ -29,6 +29,15 @@ describe("arrangeNeeds", () => {
     expect(out.map(n => n.href.slice(8))).toEqual(["FB-3", "FB-2", "FB-1", "FB-5", "FB-9"]);
   });
 
+  it("puts a customer who renews within 30 days before an older reply", () => {
+    const out = arrangeNeeds([
+      row("reply", "FB-1", "2026-12-01"),
+      row("reply", "FB-2", "2026-12-10", { soon: true }),
+      row("reply", "FB-3", "2026-12-05", { soon: true }),
+    ]);
+    expect(out.map(n => n.href.slice(8))).toEqual(["FB-3", "FB-2", "FB-1"]);
+  });
+
   it("keeps a suggestion about a request that also waits for a reply", () => {
     const out = arrangeNeeds([row("reply", "FB-1", "2026-12-01"), row("agent", "FB-1", "2026-12-01", { key: "agent:1", proposal: { id: "1" } })]);
     expect(out).toHaveLength(2);

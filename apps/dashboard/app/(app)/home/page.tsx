@@ -5,6 +5,7 @@ import { getActiveSession } from "@/lib/server";
 import { getPerms } from "@/lib/permissions-server";
 import { can } from "@/lib/permissions";
 import { isDemo } from "@/lib/demo";
+import { hasFeature } from "@/lib/entitlements";
 import { parseScope } from "@/lib/insights/scope";
 import type { Ctx } from "@/lib/insights/data";
 import { cardsFor, homeCard, HOME_CARDS, wideFor, type HomeCardId } from "@/lib/home-cards";
@@ -55,7 +56,7 @@ export default async function HomePage() {
       case "build": return <C.TopRequestsCard {...p(id)} />;
       case "untold": return <C.UntoldCard {...p(id)} empty="Every customer whose request shipped has heard back." />;
       case "release": return <ReleaseCard ws={workspace.id} q={title(id)} hideArr={hideArr} />;
-      case "risk": return <RiskCard ws={workspace.id} q={title(id)} hideArr={hideArr} />;
+      case "risk": return <RiskCard ws={workspace.id} q={title(id)} hideArr={hideArr} ai={hasFeature(workspace, "ai")} />;
       case "changed": return <C.WhatChanged {...p(id)} empty="Nothing moved much against the period before." />;
       case "loop": return <C.FunnelCard {...p(id)} />;
       case "trend": return <C.TrendCard {...p(id)} />;

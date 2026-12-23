@@ -7,6 +7,9 @@ import { engDoneUntold } from "./loop";
 import { disconnectNotice } from "./integrations/revoke";
 import type { Provider } from "./integrations/state";
 import { permsFor } from "./permissions-db";
+import { can } from "./permissions";
+import { formatArr } from "./priority";
+import { renewalLabel, withinDays } from "./pipeline";
 import { isPhiReviewer } from "./privacy/phi-gate";
 import { loadProposals } from "./agent/proposals";
 import { isDemo } from "./demo";
@@ -34,6 +37,10 @@ export type NeedsItem = {
   href: string;
   action: string;
   at: string; // ISO
+  // Who is waiting: "$380k · renews in 21d". Replies only.
+  worth?: string;
+  // Their renewal is within 30 days: these replies go first.
+  soon?: boolean;
   // A background reviewer proposal (lib/agent): answered with Yes or No in
   // place, through POST /api/v1/agent/proposals/<id>.
   proposal?: { id: string };
@@ -57,7 +64,10 @@ const PROVIDER_LABEL: Record<Provider, string> = {
 };
 
 export async function loadNeedsYou(ws: Workspace, user: WorkspaceUser): Promise<NeedsItem[]> {
-  const { role } = await permsFor(user);
+  const perms = await permsFor(user);
+  const { role } = perms;
+  const showArr = can(perms, "arr.view");
+  const now = Date.now();
   // The demo's visitor is a viewer, but sees the list a PM would: it's the
   // point of the page. Acting on it stays refused (lib/auth, the routes).
   const lead = role === "admin" || role === "pm" || isDemo(ws);
@@ -83,6 +93,8 @@ export async function loadNeedsYou(ws: Workspace, user: WorkspaceUser): Promise<
       shortId: items.shortId,
       title: items.title,
       account: accounts.name,
+      arrCents: accounts.arrCents,
+      renewalDate: accounts.renewalDate,
       wroteAt: customerAt,
       createdAt: items.createdAt,
     })
@@ -160,7 +172,12 @@ export async function loadNeedsYou(ws: Workspace, user: WorkspaceUser): Promise<
   const iso = (d: Date | string | null | undefined) => (d ? new Date(d).toISOString() : new Date(0).toISOString());
 
   for (const r of waiting) {
+    const renewal = r.renewalDate?.getTime() ?? null;
+    const label = withinDays(renewal, 90, now) ? renewalLabel(renewal, now) : null;
+    const worth = [showArr && r.arrCents > 0 ? formatArr(r.arrCents, " ARR") : null, label].filter(Boolean).join(" · ");
     out.push({
+      ...(worth ? { worth } : {}),
+      ...(withinDays(renewal, 30, now) ? { soon: true } : {}),
       key: `reply:${r.shortId}:${iso(r.wroteAt ?? r.createdAt)}`,
       kind: "reply", section: "inbox",
       title: r.wroteAt ? `${r.account} replied` : `${r.account} asked`,
@@ -346,8 +363,9 @@ export async function loadNeedsYou(ws: Workspace, user: WorkspaceUser): Promise<
 const isCheck = (n: NeedsItem) => n.kind === "portal" || n.kind === "fix" || n.kind === "shipped";
 
 /**
- * People who wait come first: safety alerts, then the longest-waiting reply,
- * then the rest, newest first. Each group shows a request once. A request that
+ * People who wait come first: safety alerts, then replies to customers who
+ * renew within 30 days, then the longest-waiting reply, then the rest, newest
+ * first. Each group shows a request once. A request that
  * needs a reply and a check (an approval, a finished ticket, a fix) is in both,
  * so the count of replies agrees with the inbox. The reviewer's yes/no
  * suggestions are a list of their own and come last.
@@ -365,7 +383,7 @@ export function arrangeNeeds(list: NeedsItem[]): NeedsItem[] {
   // Checks and mentions are one list, newest first.
   const place = (n: NeedsItem) => Math.min(rank(n), 3) + (n.proposal ? 1 : 0);
   return [...best.values()].sort((a, b) =>
-    place(a) - place(b) || (place(a) === 2 ? a.at.localeCompare(b.at) : b.at.localeCompare(a.at)));
+    place(a) - place(b) || (place(a) === 2 ? Number(b.soon ?? false) - Number(a.soon ?? false) || a.at.localeCompare(b.at) : b.at.localeCompare(a.at)));
 }
 
 /**

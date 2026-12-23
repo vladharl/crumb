@@ -210,7 +210,7 @@ export type ThreadData = {
   // Customers whose requests were merged into this one that an outcome email
   // also reaches (mergedReach in lib/items/mutations).
   mergedReach: number;
-  account: { id: string; name: string; arrCents: number };
+  account: { id: string; name: string; arrCents: number; renewal: string | null; risk: { word: string; high: boolean; why: string[] } | null };
   submitter: { name: string; initials: string };
   assignee: { id: string; initials: string; name: string } | null;
   messages: ThreadMessage[];
@@ -788,6 +788,11 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
                 <div className="col grow">
                   <span className="fw-med text-md">{account.name}</span>
                   <span className="text-xs muted">{formatArr(account.arrCents, " ARR")}{merge.accountCount > 1 && ` · ${merge.accountCount} accounts ask, ${formatArr(merge.combinedArrCents, " ARR")}`}</span>
+                  {(account.renewal || account.risk) && (
+                    <span className="text-xs" style={{ color: account.risk?.high || account.renewal ? "var(--rust-deep)" : "var(--amber-deep)" }}>
+                      {[account.renewal, account.risk && `${account.risk.word}: ${account.risk.why.join(", ")}`].filter(Boolean).join(" · ")}
+                    </span>
+                  )}
                 </div>
                 <Ic.chevR style={{ width: 12, height: 12, color: "var(--mute-2)" }} />
               </Link>

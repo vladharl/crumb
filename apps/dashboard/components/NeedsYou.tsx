@@ -164,7 +164,7 @@ function Row({ item, compact }: { item: NeedsItem; compact?: boolean }) {
     <div className={compact ? "needs-row compact" : "needs-row"}>
       <div className="needs-text">
         <span className="needs-title">{item.title}{wait && <span className="needs-wait" suppressHydrationWarning>waiting {wait}</span>}</span>
-        <span className="needs-sub">{item.sub}</span>
+        <span className="needs-sub">{item.worth ? `${item.worth} · ${item.sub}` : item.sub}</span>
       </div>
       <div className="needs-acts">
         <button type="button" className="btn ghost sm" onClick={() => later(item.key)}>Later</button>

@@ -12,6 +12,9 @@ import { getPerms } from "@/lib/permissions-server";
 import { can } from "@/lib/permissions";
 import { maskArrDeep } from "@/lib/arr-mask";
 import { loadThreadPipeline } from "@/lib/pipeline-db";
+import { renewalLabel, withinDays } from "@/lib/pipeline";
+import { accountRiskSignals } from "@/lib/insights/churn";
+import { riskReasons, riskWord } from "@/lib/insights/risk-words";
 import { voteSummary } from "@/lib/portal/server";
 import { loadItemScore } from "@/lib/scoring-db";
 import type { ScoringConfig, WorkflowConfig } from "@crumb/db";
@@ -167,6 +170,7 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
       accountId: items.accountId,
       accountName: accounts.name,
       accountArr: accounts.arrCents,
+      accountRenewal: accounts.renewalDate,
       submitterId: items.submitterId,
       submitterName: accountUsers.name,
       submitterInitials: accountUsers.initials,
@@ -247,6 +251,7 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
     linkedRecords,
     evidence,
     tellData,
+    accountRisk,
   ] = await Promise.all([
     listTickets(head.id),
     head.mergedIntoId
@@ -346,6 +351,7 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
       .from(itemRecords).where(eq(itemRecords.itemId, head.id)).orderBy(sql`${itemRecords.object} <> 'Case'`, itemRecords.createdAt),
     loadEvidence(workspaceId, head.id),
     head.status === "shipped" || head.status === "declined" ? tellList(workspaceId, head.shortId) : Promise.resolve(null),
+    hasFeature(workspace, "ai") ? accountRiskSignals(workspaceId, head.accountId).then(r => r[0] ?? null) : Promise.resolve(null),
   ]);
 
   const { combinedArrCents, accountCount, followerCount } = mergeGroup;
@@ -559,6 +565,9 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
       id: head.accountId,
       name: head.accountName,
       arrCents: head.accountArr,
+      renewal: withinDays(head.accountRenewal?.getTime() ?? null, 90, Date.now()) ? renewalLabel(head.accountRenewal!.getTime(), Date.now()) : null,
+      risk: accountRisk && accountRisk.riskLevel !== "low"
+        ? { word: riskWord(accountRisk.riskLevel), high: accountRisk.riskLevel === "high", why: riskReasons(accountRisk) } : null,
     },
     submitter: {
       name: head.submitterName,
