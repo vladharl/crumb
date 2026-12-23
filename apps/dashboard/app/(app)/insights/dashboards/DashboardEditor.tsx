@@ -119,7 +119,7 @@ export function DashboardEditor({ initial, startQuery, filters, members, channel
         )}
         {freq !== "off" && !canManage && <><label className="text-xs muted">To</label><span className="text-sm">You</span></>}
         {freq !== "off" && canManage && !channels && (
-          <><label className="text-xs muted">Slack</label><Link href="/settings/sources#slack" className="text-sm">Connect Slack to post to a channel</Link></>
+          <><label className="text-xs muted">Slack</label><Link href="/settings/integrations#slack" className="text-sm">Connect Slack to post to a channel</Link></>
         )}
         {freq !== "off" && canManage && channels && (
           <><label className="text-xs muted">Slack</label>

@@ -21,7 +21,7 @@ test.describe("OAuth init wiring", () => {
 
   for (const p of PROVIDERS) {
     test(`${p.title}: connect redirect is correct, or not-configured`, async ({ page }, testInfo) => {
-      await page.goto("/settings/integrations");
+      await page.goto(`/settings/integrations#${p.key}`);
 
       const connect = page.getByRole("button", { name: p.connectBtn, exact: true });
       if ((await connect.count()) === 0) {

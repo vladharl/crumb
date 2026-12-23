@@ -1,8 +1,8 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
-import Link from "next/link";
 import { Btn, Card, CardHead, Dropdown, Pill } from "@crumb/ui";
+import { Info } from "../../insights/charts";
 import { useToast } from "@/components/toast";
 import { useConfirm } from "@/components/confirm";
 import { gmailTime } from "@/lib/timefmt";
@@ -124,15 +124,10 @@ function Upload() {
   });
   return (
     <div className={s.form}>
-      <p className="text-sm" style={{ margin: 0 }}>
-        CSV, JSON or NDJSON, up to 10,000 rows. Each row needs a text column. Crumb also reads id, date, rating, channel (beta), language,
-        app version, device, OS version, country and account when they are there. Uploading the same file twice adds nothing.
-      </p>
       <div className={s.actions}>
         <input ref={input} type="file" accept=".csv,.json,.ndjson,.txt,text/csv,application/json" onChange={e => setFile(e.target.files?.[0] ?? null)} />
         <Btn sm variant="primary" onClick={send} disabled={!file || busy}>{busy ? "Uploading…" : "Upload"}</Btn>
       </div>
-      <p className="text-xs muted" style={{ margin: 0 }}>For a nightly job, send the same formats to <span className="mono">POST /api/v1/signals</span> with an <Link href="/settings/api-keys">API key</Link>.</p>
     </div>
   );
 }
@@ -142,21 +137,21 @@ export function SourcesPanel({ sources, canEdit, allowed }: { sources: Source[];
   return (
     <div className="col gap-3">
       <Card>
-        <CardHead title="App stores and public posts" after={canEdit && allowed && !adding ? <Btn sm onClick={() => setAdding(true)}>Add source</Btn> : null} />
-        <div className="card-body col gap-2">
-          <p className="text-sm muted" style={{ margin: 0 }}>
-            Reviews, tester notes and public posts. They show up in <Link href="/signals">All feedback</Link>. Crumb pulls each source every 30 minutes.
-            TestFlight feedback counts as beta, so it stays out of released-app numbers unless you ask for it.
-          </p>
+        <CardHead title={<>App stores and public posts <Info label="How app stores and posts work">
+          Reviews, tester notes and public posts show up in All feedback. Crumb pulls each source every 30 minutes. TestFlight feedback counts as beta, so it stays out of released-app numbers unless you ask for it.
+        </Info></>} after={canEdit && allowed && !adding ? <Btn sm onClick={() => setAdding(true)}>Add source</Btn> : null} />
+        {(!allowed || adding || sources.length === 0) && <div className="card-body col gap-2">
           {!allowed && <p className="text-sm" style={{ margin: 0 }}>These sources need a plan with integrations. Uploads still work.</p>}
           {adding && <SourceForm onDone={() => setAdding(false)} />}
           {sources.length === 0 && !adding && <p className="text-sm muted" style={{ margin: 0 }}>No sources yet.</p>}
-        </div>
+        </div>}
         {sources.length > 0 && <div className={s.list}>{sources.map(src => <SourceRow key={src.id} src={src} canEdit={canEdit} />)}</div>}
       </Card>
       {canEdit && (
         <Card>
-          <CardHead title="Upload a file" />
+          <CardHead title={<>Upload a file <Info label="What the file needs">
+            CSV, JSON or NDJSON, up to 10,000 rows. Each row needs a text column. Crumb also reads id, date, rating, channel (beta), language, app version, device, OS version, country and account. The same file twice adds nothing. For a nightly job, send the same formats to POST /api/v1/signals with an API key.
+          </Info></>} />
           <div className="card-body"><Upload /></div>
         </Card>
       )}

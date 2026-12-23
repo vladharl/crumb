@@ -1,13 +1,8 @@
-import { SkeletonCard, SkeletonPill } from "@crumb/ui";
-
-// The page's first cards as themselves (page.tsx order): title, state pill,
-// the description and the Connect row.
+// The three tiles (page.tsx).
 export default function Loading() {
   return (
-    <>
-      {["Linear", "Jira", "GitHub"].map(title => (
-        <SkeletonCard key={title} title={title} after={<SkeletonPill width={92} />} lines={3} />
-      ))}
-    </>
+    <div className="int-tiles" aria-hidden="true">
+      {["mint", "peach", "butter"].map((t) => <div key={t} className={`int-tile tint-${t}`} style={{ minHeight: 280 }} />)}
+    </div>
   );
 }

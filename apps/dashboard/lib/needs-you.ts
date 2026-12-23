@@ -1,5 +1,4 @@
 import "server-only";
-import { settingsPathFor } from "@/lib/integrations/where";
 import { db, items, accounts, accountUsers, replies, replyMentions, workspaceUsers, billingCustomers, phiIncidents, fixRuns, conversations, type Workspace, type WorkspaceUser } from "@crumb/db";
 import { and, desc, eq, gt, isNotNull, isNull, notInArray, or, sql } from "drizzle-orm";
 import { CLOSED_STATUSES } from "@crumb/ui";
@@ -218,7 +217,7 @@ export async function loadNeedsYou(ws: Workspace, user: WorkspaceUser): Promise<
         kind: "integration", section: "settings",
         title: `${PROVIDER_LABEL[provider]} stopped working`,
         sub: "It no longer accepts Crumb's access",
-        href: `${settingsPathFor(provider)}#${provider}`,
+        href: `/settings/integrations#${provider}`,
         action: "Reconnect",
         at: iso(n.at),
       });
@@ -294,7 +293,7 @@ export async function loadNeedsYou(ws: Workspace, user: WorkspaceUser): Promise<
       key: `line:${c.id}:${iso(c.at)}`,
       kind: "line", section: "inbox",
       title: c.safety ? `Safety: ${who} may need help now` : `${who} ${LINE_REASON[c.reason ?? "asked"] ?? "needs a person"}`,
-      sub: `${c.shortId} · from Crumb Line`,
+      sub: `${c.shortId} · from the chat assistant`,
       href: `/thread/${c.shortId}`,
       action: c.safety ? "Open now" : "Reply",
       at: iso(c.at),

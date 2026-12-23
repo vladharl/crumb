@@ -19,7 +19,7 @@ export type SettingsLink = {
 export type SettingsGroup = { title: string; items: SettingsLink[] };
 
 // Grouped by job, in the order a workspace meets them. Pages that do one job
-// share an entry (Widget, Integrations, Logs), with a dropdown on the page to
+// share an entry (Widget, Logs), with a dropdown on the page to
 // switch between them, so the list stays short. On a wide screen these take
 // the app sidebar over while Settings is open (AppShell); on a narrow one, a
 // dropdown above the page. Billing is Cloud-only (Stripe).
@@ -33,18 +33,13 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
     { href: "/settings/install", label: "Widget", keywords: "install snippet embed branding colors theme logo look",
       parts: [{ href: "/settings/install", label: "Install" }, { href: "/settings/branding", label: "Look and feel" }] },
     { href: "/settings/portal",  label: "Ideas portal", keywords: "public voting board roadmap" },
-    { href: "/settings/line",    label: "Crumb Line", cloudOnly: true, keywords: "assistant ai bot agent chat talk conversation qr text sms whatsapp phone low tech" },
+    { href: "/settings/line",    label: "Chat assistant", cloudOnly: true, keywords: "crumb line assistant ai bot agent chat talk conversation qr text sms whatsapp phone low tech" },
   ] },
-  { title: "Connections", items: [
-    { href: "/settings/sources", label: "Sources",
-      keywords: "feedback inbound capture slack discord intercom zendesk freshdesk gong pendo qualtrics outlook browser extension session record app store google play testflight reviews ratings reddit x twitter discourse upload csv signal sources widget sdk" },
-    { href: "/settings/integrations", label: "Integrations",
-      keywords: "github jira linear azure devops servicenow salesforce hubspot stripe gainsight posthog amplitude cohorts teams alerts webhooks api keys mcp oauth",
-      parts: [
-        { href: "/settings/integrations", label: "Apps" },
-        { href: "/settings/webhooks", label: "Webhooks" },
-        { href: "/settings/api-keys", label: "API keys" },
-      ] },
+  { title: "Your tools", items: [
+    { href: "/settings/integrations", label: "Connections",
+      keywords: "integrations sources feedback inbound capture slack discord intercom zendesk freshdesk gong pendo qualtrics outlook browser extension session record app store google play testflight reviews ratings reddit x twitter discourse upload csv signal github jira linear azure devops servicenow salesforce hubspot stripe gainsight posthog amplitude cohorts teams" },
+    { href: "/settings/webhooks", label: "Webhooks", keywords: "events endpoint integrations" },
+    { href: "/settings/api-keys", label: "API keys", keywords: "token mcp oauth integrations" },
   ] },
   { title: "Requests", items: [
     { href: "/settings/fields",        label: "Fields", keywords: "custom fields properties ask for a reason decision log" },

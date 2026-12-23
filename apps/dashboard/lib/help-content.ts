@@ -71,7 +71,7 @@ export const HELP_GROUPS: HelpGroup[] = [
         q: "Can Slack size a request for me?",
         a: "On Crumb Cloud's Team and Growth plans, yes. @mention Crumb on a message in a Slack channel it's been added to, and it answers you privately with the request restated, the account's ARR, similar open requests and the revenue behind them, and a rough T-shirt size read from your connected repo. It only reads (nothing gets filed), answers only your teammates, and says so when it can't size a request.",
         keywords: "slack mention sizing scope arr revenue estimate t-shirt bot app_mention",
-        link: { href: "/settings/sources#slack", label: "Connect Slack" },
+        link: { href: "/settings/integrations#slack", label: "Connect Slack" },
       },
       {
         q: "What's the difference between the Inbox and Roadmap items?",
@@ -90,7 +90,7 @@ export const HELP_GROUPS: HelpGroup[] = [
       },
       {
         q: "How does revenue get attached to feedback?",
-        a: "Connect HubSpot or Salesforce in Settings → Integrations and choose the field that holds what each customer pays you. Crumb syncs your companies into Accounts with their ARR, and the Inbox can rank loops by the revenue waiting on an answer. You can also set ARR by hand on any account.",
+        a: "Connect HubSpot or Salesforce in Settings → Connections and choose the field that holds what each customer pays you. Crumb syncs your companies into Accounts with their ARR, and the Inbox can rank loops by the revenue waiting on an answer. You can also set ARR by hand on any account.",
         keywords: "crm salesforce hubspot mrr arr revenue sync",
         link: { href: "/settings/integrations", label: "Connect a CRM" },
       },

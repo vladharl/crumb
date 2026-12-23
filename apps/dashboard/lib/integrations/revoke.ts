@@ -1,5 +1,4 @@
 import "server-only";
-import { settingsPathFor } from "./where";
 import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { db, workspaces, workspaceUsers, type Workspace } from "@crumb/db";
 import { sendIntegrationDisconnected } from "@/lib/email";
@@ -12,7 +11,7 @@ import type { Provider } from "./state";
 // credential is dead — a refresh token expired, the Slack app was
 // uninstalled, the GitHub App installation was deleted — we clear the
 // install so the workspace stops hammering a doomed endpoint and the
-// Settings → Integrations page honestly shows "disconnected" (those pages
+// Settings → Connections page honestly shows "disconnected" (those pages
 // gate on `!!ws.<provider>AccessToken` etc.). The vendor just reconnects.
 // It doesn't happen silently: the workspace records why (integration_alerts,
 // read back by disconnectNotice for a Reconnect banner) and its admins get
@@ -112,7 +111,7 @@ export async function clearProviderInstall(workspaceId: string, provider: Provid
       workspaceName: ws.name,
       provider: PROVIDER_NAMES[provider],
       impact: IMPACT[provider],
-      reconnectUrl: origin ? `${origin}${settingsPathFor(provider)}#${provider}` : null,
+      reconnectUrl: origin ? `${origin}/settings/integrations#${provider}` : null,
     })));
   } catch (err) {
     log.error("integration disconnect email failed", { scope: `crumb/${provider}`, workspaceId, err });

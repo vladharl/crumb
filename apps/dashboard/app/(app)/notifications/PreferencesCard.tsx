@@ -80,20 +80,20 @@ export function PreferencesCard({
 
         <Field label="Where to deliver real-time nudges">
           {/* Slack works only once the workspace installs it. Until then the
-              option stays listed and opens Settings → Integrations, so it is
+              option stays listed and opens Settings → Connections, so it is
               a shortcut to connect it instead of a dead choice. */}
           <Dropdown
             ariaLabel="Where to deliver real-time nudges"
             value={prefs.delivery}
             onChange={v => v === "slack" && !slackInstalled
-              ? router.push("/settings/sources#slack")
+              ? router.push("/settings/integrations#slack")
               : update("delivery", v as typeof prefs.delivery)}
             disabled={pending}
             options={[
               { value: "email", label: "Email" },
               slackInstalled
                 ? { value: "slack", label: "Slack" }
-                : { value: "slack", label: "Slack · connect first", hint: "Connect Slack in Settings → Integrations to enable" },
+                : { value: "slack", label: "Slack · connect first", hint: "Connect Slack in Settings → Connections to enable" },
               { value: "none", label: "None" },
             ]}
           />

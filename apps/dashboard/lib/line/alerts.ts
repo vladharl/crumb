@@ -27,17 +27,17 @@ export async function pageSafety(ws: LineWorkspace, conv: Conversation, text: st
     workspaceName: ws.name,
     subject: `[${ws.name}] ${headline}`,
     headline,
-    itemShortId: item?.shortId ?? "Crumb Line",
+    itemShortId: item?.shortId ?? "Chat assistant",
     itemTitle: "The assistant stopped and filed this for your team. The chat is in the request's Trail.",
     body: text.slice(0, 1000),
     dashboardThreadUrl: url,
   })));
   void notifyWorkspaceChannel(ws.id, {
     kind: "new_submission",
-    shortId: item?.shortId ?? "Crumb Line",
+    shortId: item?.shortId ?? "Chat assistant",
     title: `${headline}: ${text.slice(0, 200)}`,
     type: "question",
-    accountName: conv.visitor.business ?? "Crumb Line",
+    accountName: conv.visitor.business ?? "Chat assistant",
     submitterName: conv.visitor.name ?? "Customer",
     url,
   });

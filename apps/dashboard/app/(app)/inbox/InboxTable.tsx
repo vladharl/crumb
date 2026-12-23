@@ -265,7 +265,7 @@ export function InboxTable({
   nowMs: serverNowMs, aiUpgrade, filterFields = { account: [], item: [] }, arrHidden = false, pipelineOn = false, scoring = null,
   decisionLog = false, queues = [], lines = [], cohorts = [],
 }: {
-  // Product analytics cohorts picked in Settings > Integrations, offered as a filter.
+  // Product analytics cohorts picked in Settings > Connections, offered as a filter.
   cohorts?: Array<{ id: string; name: string }>;
   // The workspace's teams, offered as a filter (Automation).
   queues?: Array<{ id: string; name: string }>;

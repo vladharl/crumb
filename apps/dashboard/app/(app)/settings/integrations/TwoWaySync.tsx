@@ -10,7 +10,7 @@ import { PUSHED_STATUSES, type EvidenceField, type ResolvedSyncConfig } from "@/
 import { listProviderTargets } from "@/app/(app)/thread/[shortId]/actions";
 import { loadTrackerStates, saveStatusMapping, saveSyncOptions, type TrackerState } from "./ticket-sync-actions";
 
-// Settings, Integrations: what flows from Crumb to Linear and Jira. Tracker to
+// Settings, Connections: what flows from Crumb to Linear and Jira. Tracker to
 // Crumb (status, project, release) is always on once the webhook is set up;
 // this card is the other direction. Status push starts off, evidence starts on.
 

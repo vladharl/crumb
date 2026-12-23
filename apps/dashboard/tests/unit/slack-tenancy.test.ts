@@ -100,7 +100,7 @@ const slackApi = vi.fn(async (input: unknown, init?: RequestInit) => {
 });
 
 // Finish a Slack install as the signed-in admin of `workspaceId`.
-const settings = `${APP}/settings/sources?slack=`;
+const settings = `${APP}/settings/integrations?slack=`;
 function finishInstall(workspaceId: string) {
   getSession.mockResolvedValue({ workspace: { id: workspaceId }, user: { id: "user-1", role: "admin" } });
   const state = signState("slack", workspaceId);

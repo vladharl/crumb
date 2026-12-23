@@ -3697,10 +3697,10 @@ a.needs-text:focus-visible { outline: 2px solid var(--focus-ring); outline-offse
   .needs-acts { justify-content: flex-end; }
 }
 
-/* ─── Integrations: job tiles + groups ─────────────────────── */
+/* ─── Connections: job tiles, and one tool's card ─────────────────────── */
 .int-tiles {
   display: grid; gap: 12px; margin-bottom: 28px;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
 }
 .int-tile { border-radius: var(--r-lg, 16px); padding: 14px 14px 10px; }
 .int-tile-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
@@ -3718,15 +3718,12 @@ a.needs-text:focus-visible { outline: 2px solid var(--focus-ring); outline-offse
 .int-state.on { color: var(--green-deep, #245C3D); }
 .int-state.fix { background: var(--alert-fill, #9A3418); color: #fff; }
 .int-state.off, .int-state.link { color: var(--accent-deep, #1D5540); }
-.int-group { display: flex; flex-direction: column; gap: 16px; margin-bottom: 32px; scroll-margin-top: 16px; }
-.int-group-title { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--text-2); margin: 0; }
-.int-group .card { scroll-margin-top: 16px; }
+.int-cards { display: flex; flex-direction: column; gap: 16px; }
+.int-cards[hidden] { display: none; }
+.int-back { margin: -8px 0 0 -10px; scroll-margin-top: 72px; }
 @media (max-width: 640px) {
-  .int-tiles { grid-template-columns: 1fr 1fr; gap: 8px; }
-  .int-tile { padding: 12px 12px 8px; }
-  .int-tile-row { font-size: 13px; }
+  .int-tiles { grid-template-columns: 1fr; gap: 8px; }
 }
-@media (max-width: 400px) { .int-tiles { grid-template-columns: 1fr; } }
 
 /* With the sidebar the inbox is narrower than the window, so above 1024px
    its column tiers follow the list's own width, not the viewport. */

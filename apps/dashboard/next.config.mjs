@@ -208,6 +208,7 @@ const nextConfig = {
     return [
       { source: "/notifications", destination: "/needs-you?show=activity", permanent: false },
       { source: "/settings/workflow", destination: "/automation", permanent: false },
+      { source: "/settings/sources", destination: "/settings/integrations", permanent: false },
       { source: "/signals/alerts", destination: "/automation/alerts", permanent: false },
       { source: "/captures", destination: "/inbox", permanent: false },
     ];

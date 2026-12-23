@@ -78,12 +78,12 @@ const isCase = (t: Pick<TicketView, "provider" | "project">) => t.provider === "
 // What to do when `provider` can't push status updates here. On Cloud, Jira
 // registers a webhook per install, which reconnecting retries; the rest need
 // the deployment's own webhook secret, which only an admin can act on (and
-// only admins see the setup steps in Settings, Integrations).
+// only admins see the setup steps in Settings, Connections).
 function syncFix(provider: TicketProvider, cloud: boolean, isAdmin: boolean): ReactNode {
-  const settings = <Link href="/settings/integrations" style={{ color: "var(--ink)" }}>Settings, Integrations</Link>;
+  const settings = <Link href="/settings/integrations" style={{ color: "var(--ink)" }}>Settings, Connections</Link>;
   if (provider === "jira" && cloud) return <>An admin can reconnect Jira in {settings} to set them up.</>;
   if (cloud) return <>This deployment hasn&apos;t configured its {PROVIDER_LABEL[provider]} webhook.</>;
-  if (!isAdmin) return <>An admin can set this up in Settings, Integrations.</>;
+  if (!isAdmin) return <>An admin can set this up in Settings, Connections.</>;
   if (provider === "github") {
     return <>Set <span className="mono">GITHUB_WEBHOOK_SECRET</span> to your GitHub App&apos;s webhook secret, then restart Crumb.</>;
   }
@@ -325,7 +325,7 @@ export function ExternalTicketTile({
             Connect Linear, Jira, GitHub, Azure DevOps or ServiceNow.
           </p>
           <Link href="/settings/integrations" className="link-back" style={{ alignSelf: "flex-start" }}>
-            Settings → Integrations →
+            Settings → Connections →
           </Link>
         </div>
       </Card>

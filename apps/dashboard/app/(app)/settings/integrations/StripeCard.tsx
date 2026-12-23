@@ -10,7 +10,7 @@ import {
   connectStripe, disconnectStripe, getStripeStatus, ignoreStripeCustomer, linkStripeCustomer, syncStripeNow,
 } from "./stripe-actions";
 
-// Settings > Integrations > Stripe: paste a read-only key, and ARR fills in
+// Settings > Connections > Stripe: paste a read-only key, and ARR fills in
 // from active subscriptions. Customers Crumb couldn't place show as a short
 // list with one dropdown each.
 

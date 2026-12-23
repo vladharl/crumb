@@ -282,7 +282,7 @@ function relAge(iso: string): string {
 }
 
 function chatSpeaker(role: string, customer: string): string {
-  return role === "customer" ? customer : role === "agent" ? "Crumb Line" : "Team";
+  return role === "customer" ? customer : role === "agent" ? "Chat assistant" : "Team";
 }
 
 // Why the assistant stopped and left the request to the team.
@@ -597,7 +597,7 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
                       <div className="trail-node-body col grow gap-1">
                         <span className="text-sm">
                           <span className="fw-med">{submitter.name}</span>
-                          <span className="muted"> talked with Crumb Line</span>
+                          <span className="muted"> talked with the chat assistant</span>
                           {entry.chat.handedOff && (
                             <strong style={{ fontWeight: 500, color: entry.chat.handoffReason === "safety" ? "var(--danger, var(--ember))" : undefined }}>
                               {" · "}{chatHandoffLabel(entry.chat.handoffReason)}

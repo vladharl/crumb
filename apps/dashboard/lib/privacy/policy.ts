@@ -15,7 +15,7 @@ import { redactText, type RedactResult } from "./redact";
 export const AI_SOURCES = [
   { key: "native", label: "Widget, dashboard and API" },
   { key: "email", label: "Forwarded email" },
-  { key: "line", label: "Crumb Line (the assistant customers talk to)" },
+  { key: "line", label: "Chat assistant (the one customers talk to)" },
   { key: "slack", label: "Slack" },
   { key: "mcp", label: "AI assistants (MCP)" },
   { key: "extension", label: "Browser extension" },

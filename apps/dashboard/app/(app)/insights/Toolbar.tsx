@@ -24,7 +24,7 @@ export type FilterOptions = {
   sources: string[];
   /** Pick-one and pick-several custom fields, on accounts or requests. */
   fields: Array<{ id: string; label: string; options: string[] }>;
-  /** Product analytics cohorts picked in Settings > Integrations. */
+  /** Product analytics cohorts picked in Settings > Connections. */
   cohorts?: Array<{ id: string; name: string }>;
 };
 export type SavedView = { id: string; name: string; query: string; shared: boolean; mine: boolean };

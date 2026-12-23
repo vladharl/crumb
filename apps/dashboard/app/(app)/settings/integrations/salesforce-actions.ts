@@ -13,7 +13,7 @@ import { syncCrmAccounts } from "@/lib/integrations/crm/sync";
 import { IntegrationAuthError } from "@/lib/integrations/revoke";
 import { log } from "@/lib/log";
 
-// Settings, Integrations, Salesforce: the two-way options. Admin only.
+// Settings, Connections, Salesforce: the two-way options. Admin only.
 
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 

@@ -10,7 +10,7 @@ import { lineAgentConfigured } from "@/lib/ai/line";
 import { LineSettings } from "./LineSettings";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Crumb Line · Settings" };
+export const metadata = { title: "Chat assistant · Settings" };
 
 export default async function LineSettingsPage() {
   const { workspace: ws, user } = await getActiveSession();

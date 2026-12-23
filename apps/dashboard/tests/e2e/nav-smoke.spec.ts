@@ -29,7 +29,6 @@ const PAGES = [
   "/settings",
   "/settings/team",
   "/settings/integrations",
-  "/settings/sources",
   "/settings/webhooks",
   "/settings/account-mapping",
   "/settings/branding",

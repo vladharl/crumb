@@ -1,5 +1,4 @@
 import "server-only";
-import { settingsPathFor } from "./where";
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { originFromHeaders } from "@/lib/origin";
@@ -24,10 +23,10 @@ function publicUrl(req: Request, path: string): URL {
   return new URL(path, originFromHeaders(req.headers) ?? req.url);
 }
 
-// `/settings/sources?{provider}={slug}` or `/settings/integrations?…`, by provider. Callers encode any
-// provider-supplied part of the slug.
+// `/settings/integrations?{provider}={slug}`. Callers encode any provider-supplied
+// part of the slug.
 export function redirectToSettings(req: Request, provider: Provider, slug: string): Response {
-  const url = publicUrl(req, settingsPathFor(provider));
+  const url = publicUrl(req, "/settings/integrations");
   url.search = `?${provider}=${slug}`;
   return NextResponse.redirect(url);
 }

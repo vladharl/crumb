@@ -8,7 +8,7 @@ import { errorMessage } from "@/lib/action-error";
 import { ANALYTICS_NAMES, MAX_SELECTED, type AnalyticsProvider } from "@/lib/integrations/analytics/types";
 import { connectAnalytics, disconnectAnalytics, setCohortSelected, syncCohortsNow } from "./cohort-actions";
 
-// Settings > Integrations > Product analytics: connect PostHog or Amplitude,
+// Settings > Connections > Product analytics: connect PostHog or Amplitude,
 // then switch on the cohorts to filter requests by (Inbox, Insights, Map).
 
 export type CohortView = { id: string; name: string; size: number | null; matched: number; selected: boolean; error: string | null };

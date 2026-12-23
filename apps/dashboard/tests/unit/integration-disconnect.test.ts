@@ -51,7 +51,7 @@ describe.skipIf(!reachable && !process.env.CI)("automatic integration disconnect
     expect(sendIntegrationDisconnected).toHaveBeenCalledWith(expect.objectContaining({
       workspaceName: "Acme",
       provider: "Slack",
-      reconnectUrl: "https://crumb.example.test/settings/sources#slack",
+      reconnectUrl: "https://crumb.example.test/settings/integrations#slack",
     }));
 
     const users = await db.select({ slackUserId: workspaceUsers.slackUserId }).from(workspaceUsers).where(eq(workspaceUsers.workspaceId, ws.id));

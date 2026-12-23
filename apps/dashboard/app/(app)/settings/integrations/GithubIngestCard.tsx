@@ -13,7 +13,7 @@ const READ = [
   { value: "discussions", label: "Discussions only" },
 ];
 
-// Settings, Integrations: which repositories' issues and discussions come into
+// Settings, Connections: which repositories' issues and discussions come into
 // the inbox, and whether Crumb labels and comments on them as status moves.
 export function GithubIngestCard({ initial, account }: { initial: GithubIngest; account: string | null }) {
   const [repos, setRepos] = useState(initial.repos);

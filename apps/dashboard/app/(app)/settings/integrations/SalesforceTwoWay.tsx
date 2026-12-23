@@ -9,7 +9,7 @@ import { errorMessage } from "@/lib/action-error";
 import type { ResolvedCrmSync } from "@/lib/integrations/crm/config";
 import { listSalesforceAccountFields, saveSalesforceSync, type SfField } from "./salesforce-actions";
 
-// Settings, Integrations, Salesforce: what the two-way sync brings in and
+// Settings, Connections, Salesforce: what the two-way sync brings in and
 // sends back. Counts come from the page; the pickers load Salesforce's
 // Account fields on first open.
 

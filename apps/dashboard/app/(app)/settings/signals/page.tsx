@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-// App stores and public posts moved to Settings > Sources.
+// App stores and public posts moved to Settings > Connections.
 export default function SignalSourcesPage() {
-  redirect("/settings/sources#reviews");
+  redirect("/settings/integrations#reviews");
 }

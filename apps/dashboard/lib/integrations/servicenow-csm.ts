@@ -6,7 +6,7 @@ import { ingestRecord, type IngestOutcome } from "@/lib/feedback/ingest";
 import { integrationsAllowed } from "@/lib/entitlements";
 
 // Two-way ServiceNow CSM, on the ServiceNow connection a workspace already has
-// for tickets (Settings > Integrations > ServiceNow > Customer cases):
+// for tickets (Settings > Connections > ServiceNow > Customer cases):
 //
 //   in:  every 15 minutes (the tracker sweep), cases changed since the last
 //        read that match the admin's encoded query go through the same
