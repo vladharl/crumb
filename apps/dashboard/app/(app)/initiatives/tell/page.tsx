@@ -3,7 +3,7 @@ import { Card, CardHead, PageHead } from "@crumb/ui";
 import { getActiveSession } from "@/lib/server";
 import { isDemo } from "@/lib/demo";
 import { formatDate } from "@/lib/timefmt";
-import { toldRequests, untoldRequests } from "@/lib/items/untold";
+import { ticketDoneUntold, toldRequests, untoldRequests } from "@/lib/items/untold";
 import { Info } from "../../insights/charts";
 import { TellRow } from "./TellRow";
 
@@ -14,7 +14,7 @@ export const metadata = { title: "Tell customers" };
 export default async function TellCustomers() {
   const { workspace, user } = await getActiveSession();
   const canTell = (user.role === "admin" || user.role === "pm") && !isDemo(workspace);
-  const [untold, told] = await Promise.all([untoldRequests(workspace.id), toldRequests(workspace.id)]);
+  const [untold, done, told] = await Promise.all([untoldRequests(workspace.id), ticketDoneUntold(workspace.id), toldRequests(workspace.id)]);
   return (
     <>
       <PageHead
@@ -22,10 +22,21 @@ export default async function TellCustomers() {
         actions={<Link href="/notices" className="btn">Message many customers</Link>}
       />
       <Card>
-        <CardHead title={untold.rows.length ? `Shipped, not told yet · ${untold.rows.length}${untold.more ? "+" : ""}` : "Shipped, not told yet"} />
-        {untold.rows.length === 0
+        <CardHead title={untold.rows.length + done.length ? `Not told yet · ${untold.rows.length + done.length}${untold.more ? "+" : ""}` : "Not told yet"} />
+        {untold.rows.length + done.length === 0
           ? <div className="card-body"><p className="text-sm muted" style={{ margin: 0 }}>Everyone has heard back.</p></div>
-          : <div>{untold.rows.map((r) => <TellRow key={r.shortId} {...r} canTell={canTell} />)}</div>}
+          : <div>
+              {untold.rows.map((r) => <TellRow key={r.shortId} {...r} canTell={canTell} />)}
+              {done.map((r) => (
+                <div key={r.shortId} className="tell-row">
+                  <span className="col" style={{ minWidth: 0 }}>
+                    <Link href={`/thread/${r.shortId}`} className="text-sm fw-med">{r.title}</Link>
+                    <span className="text-xs muted">{r.who} · {r.ticket ?? "Ticket"} is done, not marked Shipped yet</span>
+                  </span>
+                  <Link href={`/thread/${r.shortId}`} className="btn sm">Open request</Link>
+                </div>
+              ))}
+            </div>}
       </Card>
       {told.length > 0 && (
         <Card>

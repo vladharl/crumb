@@ -7,7 +7,7 @@ import { NotificationsFeedSkeleton as FeedSkeleton } from "../notifications/Noti
 import { ShowPicker } from "./ShowPicker";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Needs you" };
+export const metadata = { title: "Waiting on you" };
 
 // Everything that waits on you, each with the one button that does it. The
 // shell already holds the list (components/NeedsYou.tsx), so this page only
@@ -17,7 +17,7 @@ export default function NeedsYouPage({ searchParams }: { searchParams: { show?: 
   const filter: FeedFilter = searchParams.filter === "unread" || searchParams.filter === "mentions" ? searchParams.filter : "all";
   return (
     <>
-      <PageHead title="Needs you" actions={<ShowPicker show={show} />} />
+      <PageHead title="Waiting on you" actions={<ShowPicker show={show} />} />
       {show === "needs" ? (
         <NeedsList />
       ) : (

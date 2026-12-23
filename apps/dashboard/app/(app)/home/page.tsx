@@ -49,7 +49,7 @@ export default async function HomePage() {
       case "needs": return (
         <Card>
           <CardHead title={title(id)} />
-          <div className="card-body"><NeedsList limit={4} /></div>
+          <div className="card-body"><NeedsList limit={2} /></div>
         </Card>
       );
       case "build": return <C.TopRequestsCard {...p(id)} />;

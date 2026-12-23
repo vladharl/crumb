@@ -13,14 +13,14 @@ export function InboxTableSkeleton() {
     <div className="inbox-board" aria-hidden>
       <div className="inbox-kpis">
         {["tint-peach", "tint-blue", "tint-butter", "tint-mint"].map(t => (
-          <div key={t} className={`kpi-tile ${t}`} style={{ height: 108 }} />
+          <div key={t} className={`kpi-tile ${t}`} style={{ height: 84 }} />
         ))}
       </div>
       <div className="inbox-toolbar">
         <div className="inbox-toolbar-main">
           <span className="dd inbox-turn" style={{ position: "relative", display: "inline-block" }}>
             <button type="button" className="dd-trigger sm" disabled>
-              <span className="dd-value">Your turn</span>
+              <span className="dd-value">Needs a reply</span>
               <Ic.chevD className="dd-chev" />
             </button>
           </span>
@@ -57,7 +57,7 @@ export function InboxTableSkeleton() {
               <span className="inbox-col-account">Account · by</span>
               <span className="inbox-col-initiative">Roadmap item</span>
               <span>Status</span>
-              <span className="inbox-col-asg">Asg.</span>
+              <span className="inbox-col-asg">Owner</span>
               <span>Activity</span>
               <span />
             </div>

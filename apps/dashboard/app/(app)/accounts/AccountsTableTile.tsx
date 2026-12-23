@@ -5,7 +5,7 @@ import { eq, sql } from "drizzle-orm";
 import { getActiveWorkspace } from "@/lib/server";
 import { hasFeature, usageAnalyticsAllowed } from "@/lib/entitlements";
 import { accountRiskSignals, atRiskArrCents } from "@/lib/insights/churn";
-import { loopOpenSql } from "@/lib/loop-sql";
+import { lastTurnSideSql, loopOpenSql } from "@/lib/loop-sql";
 import { formatArr } from "@/lib/priority";
 import { getPerms } from "@/lib/permissions-server";
 import { can } from "@/lib/permissions";
@@ -49,24 +49,16 @@ async function loadAccounts(workspaceId: string) {
     WHERE items.account_id = accounts.id AND items.merged_into_id IS NULL
       AND ${loopOpenSql(sql`items.status`)}
   )`.as("open_count");
-  const shippedCount = sql<number>`(
-    SELECT COUNT(*)::int FROM items
-    WHERE items.account_id = accounts.id AND items.merged_into_id IS NULL AND items.status = 'shipped'
-  )`.as("shipped_count");
   const totalCount = sql<number>`(
     SELECT COUNT(*)::int FROM items WHERE items.account_id = accounts.id AND items.merged_into_id IS NULL
   )`.as("total_count");
-  // Open loops with no vendor reply yet (internal notes don't count) =
-  // awaiting first response. Drives the "at-risk" signal (high-ARR accounts
-  // waiting on us).
+  // Open requests where the customer waits for an answer: the same rows as the
+  // inbox's "Needs a reply" (lib/loop.ts), so the two pages agree.
   const awaitingCount = sql<number>`(
     SELECT COUNT(*)::int FROM items i
     WHERE i.account_id = accounts.id AND i.merged_into_id IS NULL
       AND ${loopOpenSql(sql`i.status`)}
-      AND NOT EXISTS (
-        SELECT 1 FROM replies r
-        WHERE r.item_id = i.id AND r.internal = false AND r.workspace_user_id IS NOT NULL
-      )
+      AND ${lastTurnSideSql(sql`i.id`)} IS DISTINCT FROM 'vendor'
   )`.as("awaiting_count");
 
   return db
@@ -81,7 +73,6 @@ async function loadAccounts(workspaceId: string) {
       since: accounts.since,
       userCount,
       openCount,
-      shippedCount,
       totalCount,
       awaitingCount,
     })
@@ -92,7 +83,7 @@ async function loadAccounts(workspaceId: string) {
 
 // Feedback health → a colored dot. Red when high-value work is waiting on us.
 function health(openCount: number, awaitingCount: number): { color: string; label: string } {
-  if (awaitingCount > 0) return { color: "var(--err-text)", label: `${awaitingCount} awaiting reply` };
+  if (awaitingCount > 0) return { color: "var(--err-text)", label: `${awaitingCount} ${awaitingCount === 1 ? "needs" : "need"} a reply` };
   if (openCount > 0) return { color: "var(--amber)", label: `${openCount} open` };
   return { color: "var(--green)", label: "All addressed" };
 }
@@ -175,7 +166,6 @@ export async function AccountsTableTile({ view = "flat" }: { view?: "flat" | "tr
   const totalArr = rows.reduce((n, r) => n + (r.parentId ? 0 : r.rollupCents), 0);
   const hasTree = rows.some(r => r.parentId);
   const shown = view === "tree" && hasTree ? treeOrder(rows) : rows.map(r => ({ ...r, depth: 0 }));
-  const openArr = rows.reduce((n, r) => n + (r.openCount > 0 ? r.arrCents : 0), 0);
   const atRiskArr = rows.reduce((n, r) => n + (r.awaitingCount > 0 ? r.arrCents : 0), 0);
   // Sentiment-based at-risk ARR (feature 6) — only meaningful when AI sentiment
   // is populated (Cloud + AI); hidden on self-host where it'd always be $0.
@@ -189,9 +179,8 @@ export async function AccountsTableTile({ view = "flat" }: { view?: "flat" | "tr
         <div className="card-body row gap-6" style={{ flexWrap: "wrap", alignItems: "flex-end" }}>
           <Kpi label="Total ARR" value={formatArr(totalArr)} />
           <Kpi label="Accounts" value={String(rows.length)} />
-          <Kpi label="ARR at stake" value={formatArr(openArr, "", "$0")} />
-          <Kpi label="Awaiting-reply ARR" value={formatArr(atRiskArr, "", "$0")} />
-          {aiEntitled && <Kpi label="Sentiment-risk ARR" value={formatArr(sentimentRiskArr, "", "$0")} />}
+          <Kpi label="ARR that needs a reply" value={formatArr(atRiskArr, "", "$0")} />
+          {aiEntitled && <Kpi label="ARR at risk" value={formatArr(sentimentRiskArr, "", "$0")} />}
         </div>
       </Card>
 
@@ -201,7 +190,7 @@ export async function AccountsTableTile({ view = "flat" }: { view?: "flat" | "tr
             <span>Account</span>
             <span>ARR</span>
             <span>Open</span>
-            <span>Shipped</span>
+            <span>Closed</span>
             <span>Total</span>
             {hasUsage && <span>Active</span>}
             <span>Since</span>
@@ -251,7 +240,7 @@ export async function AccountsTableTile({ view = "flat" }: { view?: "flat" | "tr
                     title={rolled ? "Rolled up: its own ARR or what's under it, whichever is larger" : undefined}>{formatArr(arrShown)}{rolled ? " Σ" : ""}</span>
                 </div>
                 <span className="acct-open text-sm">{r.openCount > 0 ? <Pill ring ringFill>{r.openCount}</Pill> : <span className="muted-2">—</span>}</span>
-                <span className="acct-shipped text-sm muted">{r.shippedCount}</span>
+                <span className="acct-shipped text-sm muted">{r.totalCount - r.openCount}</span>
                 <span className="acct-total text-xs muted">{r.totalCount}</span>
                 {hasUsage && (
                   <span className="acct-active text-xs muted" title="Last product activity">

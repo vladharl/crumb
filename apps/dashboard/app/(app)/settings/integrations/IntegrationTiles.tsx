@@ -26,12 +26,11 @@ export function IntegrationTiles({ tiles }: { tiles: Tile[] }) {
     <nav className="int-tiles" aria-label="Tools">
       {tiles.map((t) => {
         const on = t.apps.filter((a) => a.state === "on").length;
-        const total = t.apps.filter((a) => a.state !== "link").length;
         return (
           <section key={t.id} className={`int-tile tint-${t.tint}`} aria-labelledby={`tile-${t.id}`}>
             <header className="int-tile-head">
               <h2 id={`tile-${t.id}`}>{t.title}</h2>
-              {total > 0 && <span className="int-tile-count">{on}/{total}</span>}
+              {on > 0 && <span className="int-tile-count">{on} on</span>}
             </header>
             <ul>
               {t.apps.map((a) => (

@@ -1,9 +1,15 @@
 import Link from "next/link";
+import { and, desc, eq } from "drizzle-orm";
+import { db, items } from "@crumb/db";
 import { Card, PageHead } from "@crumb/ui";
 import { getActiveSession } from "@/lib/server";
 import { parseSignalScope, signalQuery } from "@/lib/signals/scope";
 import { listSignals, signalOptions, signalSummary } from "@/lib/signals/query";
 import { sourceLabel } from "@/lib/signals/types";
+import { loadUnsorted } from "@/lib/signals/evidence";
+import { loopOpenSql, notMergedSql } from "@/lib/loop-sql";
+import { NotSorted } from "../inbox/NotSorted";
+import { SortStrip } from "../inbox/SortStrip";
 import { SignalsToolbar } from "./SignalsToolbar";
 import { SignalList } from "./SignalList";
 import s from "./signals.module.css";
@@ -23,10 +29,14 @@ export default async function Signals({ searchParams }: { searchParams?: Record<
   const { workspace, user } = await getActiveSession();
   const scope = parseSignalScope(searchParams ?? {});
   const shown = Math.min(Math.max(Number(searchParams?.n) || PAGE, PAGE), 500);
-  const [summary, options, rows] = await Promise.all([
+  const [summary, options, rows, unsorted, requests] = await Promise.all([
     signalSummary(workspace.id, scope),
     signalOptions(workspace.id, scope),
     listSignals(workspace.id, scope, shown + 1),
+    loadUnsorted(workspace.id),
+    db.select({ shortId: items.shortId, title: items.title }).from(items)
+      .where(and(eq(items.workspaceId, workspace.id), loopOpenSql(items.status), notMergedSql(items.mergedIntoId)))
+      .orderBy(desc(items.createdAt)),
   ]);
   const query = signalQuery(scope).slice(1);
   const max = Math.max(1, ...summary.byDay.map(d => d.n));
@@ -37,7 +47,7 @@ export default async function Signals({ searchParams }: { searchParams?: Record<
       <SignalsToolbar path="/signals" query={query} options={options} resultCount={summary.total} />
       <div className={s.kpis}>
         <div className={s.kpi}>
-          <span className="eyebrow">Signals</span>
+          <span className="eyebrow">Feedback</span>
           <span className="serif">{fmt(summary.total)}</span>
           <span className="text-xs muted">{change(summary.total, summary.prev)}</span>
           {summary.byDay.length > 1 && (
@@ -62,11 +72,14 @@ export default async function Signals({ searchParams }: { searchParams?: Record<
           </div>
         )}
       </div>
+      <SortStrip count={unsorted.total}>
+        <NotSorted total={unsorted.total} groups={unsorted.groups} requests={requests} canWrite={user.role === "admin" || user.role === "pm"} />
+      </SortStrip>
       <Card>
         {rows.length === 0 ? (
           <div className={s.empty}>
             {summary.total === 0 && !scope.kind && !scope.q
-              ? <>No signals in this range. {user.role === "admin" ? <Link href="/settings/integrations#reviews">Connect App Store, Google Play or upload a file</Link> : "An admin can connect app stores or upload a file."}</>
+              ? <>No feedback in this range. {user.role === "admin" ? <Link href="/settings/integrations#reviews">Connect App Store, Google Play or upload a file</Link> : "An admin can connect app stores or upload a file."}</>
               : "Nothing matches these filters."}
           </div>
         ) : (

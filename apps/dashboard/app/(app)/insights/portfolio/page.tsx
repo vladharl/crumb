@@ -46,7 +46,7 @@ export default async function Portfolio({ searchParams }: { searchParams?: Recor
               <thead>
                 <tr>
                   <th scope="col">Product line</th><th scope="col">New</th><th scope="col">Open</th><th scope="col">Awaiting reply</th>
-                  <th scope="col">First reply</th><th scope="col">Shipped</th>{!hideArr && <th scope="col">ARR at stake</th>}<th scope="col">Accounts</th><th scope="col">Top open request</th>
+                  <th scope="col">First reply</th><th scope="col">Shipped</th>{!hideArr && <th scope="col">ARR with open requests</th>}<th scope="col">Accounts</th><th scope="col">Top open request</th>
                 </tr>
               </thead>
               <tbody>

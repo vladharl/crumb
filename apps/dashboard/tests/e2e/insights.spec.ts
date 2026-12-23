@@ -6,9 +6,9 @@ test("insights renders KPIs and the trend from seeded data", async ({ page }) =>
   await expect(page.getByRole("heading", { name: "Overview", exact: true })).toBeVisible();
 
   // KPI labels are static chrome; values come from SQL over the seed.
-  await expect(page.getByText("Median loop time")).toBeVisible();
-  await expect(page.getByText("Open loops", { exact: true })).toBeVisible();
-  await expect(page.getByText("ARR at stake", { exact: true })).toBeVisible();
+  await expect(page.getByText("Median time to outcome")).toBeVisible();
+  await expect(page.getByText("Open requests", { exact: true })).toBeVisible();
+  await expect(page.getByText("ARR with open requests", { exact: true })).toBeVisible();
   await expect(page.getByText("Median first reply")).toBeVisible();
   await expect(page.getByText("Requests over time").first()).toBeVisible({ timeout: 10_000 });
 

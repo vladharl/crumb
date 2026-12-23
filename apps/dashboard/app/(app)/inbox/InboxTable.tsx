@@ -236,9 +236,9 @@ function InboxEmpty({
 
   // Waiting / Closed / other tabs at zero — accurate and quiet, no fanfare.
   const sub =
-    tab === "waiting" ? "Nothing’s waiting on a customer right now."
-    : tab === "closed" ? "No closed loops yet. They collect here once a request reaches an outcome."
-    : tab === "eng-done" ? "Nothing here right now. Open loops show up here when their linked Linear, Jira or GitHub ticket is done and the customer hasn’t been told since."
+    tab === "waiting" ? "No answered requests are open right now."
+    : tab === "closed" ? "Nothing closed yet."
+    : tab === "eng-done" ? "Nothing here right now. Open requests show up here when their linked Linear, Jira or GitHub ticket is done and the customer hasn’t been told since."
     : "Nothing here yet.";
   return (
     <div className="inbox-empty quiet" role="cell">
@@ -263,8 +263,11 @@ function dueLabel(r: InboxRow, now: number): { text: string; over: boolean } | n
 export function InboxTable({
   rows, assignees, meId, canWrite, isAdmin, views, aiEntitled, initiatives, canManageInitiatives, clusterEnabled, emailConfigured,
   nowMs: serverNowMs, aiUpgrade, filterFields = { account: [], item: [] }, arrHidden = false, pipelineOn = false, scoring = null,
-  decisionLog = false, queues = [], lines = [], cohorts = [],
+  decisionLog = false, queues = [], lines = [], cohorts = [], unknownSenders = 0, unknownPanel = null,
 }: {
+  // Messages from someone Crumb can't match to a customer, and the list that files them.
+  unknownSenders?: number;
+  unknownPanel?: ReactNode;
   // Product analytics cohorts picked in Settings > Connections, offered as a filter.
   cohorts?: Array<{ id: string; name: string }>;
   // The workspace's teams, offered as a filter (Automation).
@@ -541,6 +544,8 @@ export function InboxTable({
       matchesFilters(r, f, meId, knownFields) && (terms.length === 0 || matchesTerms(terms, r.searchText)));
   }, [baseRows, query, filters, meId, knownFields, arrHidden]);
 
+  const [unknownOpen, setUnknownOpen] = useState(false);
+  useEffect(() => { if (location.hash === "#unknown") setUnknownOpen(true); }, []);
   const turnCounts = useMemo(() => {
     const counts = { yours: 0, waiting: 0, closed: 0 };
     for (const r of scopedRows) counts[loopTurn(r)] += 1;
@@ -555,9 +560,9 @@ export function InboxTable({
     for (const r of rows) byId.set(r.accountId, r.accountName);
     return [...byId].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label));
   }, [rows]);
-  // The Eng done view only means something once a ticket is linked somewhere
-  // (or someone lands on it from a saved URL).
-  const showEngDone = useMemo(() => tab === "eng-done" || rows.some(r => r.externalProvider !== null), [rows, tab]);
+  // Roadmap > Tell customers lists these now. The view shows only when a saved
+  // view or an old link asks for it.
+  const showEngDone = useMemo(() => tab === "eng-done", [tab]);
 
   // Tab bucketing on top of the scoped set. Client-side so the UI is instant;
   // bulk ops below operate on the filtered visible set.
@@ -1163,7 +1168,15 @@ export function InboxTable({
 
   return (
     <div className="inbox-board">
-      <InboxKpis rows={scopedRows} nowMs={nowMs} onTab={t => setFilters({ tab: t })} />
+      <InboxKpis
+        rows={scopedRows}
+        nowMs={nowMs}
+        unknown={unknownSenders}
+        unknownOpen={unknownOpen}
+        onUnknown={() => setUnknownOpen(!unknownOpen)}
+        onShow={owner => setFilters({ tab: "yours", assignee: owner === "none" ? ASSIGNEE_NONE : null })}
+      />
+      {unknownOpen && unknownPanel}
       {/* Toolbar: the loop-turn view picker (the product's primary scope) leads with
           search beside them. The line below holds one Sort & filter button,
           a chip per active filter, and saved views at the right. The
@@ -1178,12 +1191,12 @@ export function InboxTable({
             value={tab}
             onChange={v => setFilters({ tab: v as Tab })}
             options={[
-              { value: "yours", label: `Your turn · ${turnCounts.yours}`, hint: "Open loops waiting on you: no answer yet, or the customer wrote after your last reply or update" },
-              { value: "waiting", label: `Waiting · ${turnCounts.waiting}`, hint: "You moved last: a reply, a status email the customer got, or Set aside. Waiting on the customer or the fix to ship" },
-              { value: "closed", label: `Closed · ${turnCounts.closed}`, hint: "Loops with an outcome: shipped, won't ship, duplicate, or closed by the customer" },
-              { value: "mine", label: `Mine · ${mineCount}`, hint: "Open loops assigned to you. Closed ones are under Closed" },
+              { value: "yours", label: `Needs a reply · ${turnCounts.yours}`, hint: "Open requests with no answer yet, or where the customer wrote last. Everyone's, not only yours" },
+              { value: "waiting", label: `Answered · ${turnCounts.waiting}`, hint: "Still open, but your team wrote last or set it aside" },
+              { value: "closed", label: `Closed · ${turnCounts.closed}`, hint: "Shipped, won't ship, or closed by the customer" },
+              { value: "mine", label: `Assigned to me · ${mineCount}`, hint: "Open requests assigned to you" },
               { value: "all", label: `All · ${scopedRows.length}` },
-              ...(showEngDone ? [{ value: "eng-done", label: `Eng done, not told · ${engDoneCount}`, hint: "Open loops whose linked Linear, Jira or GitHub ticket is done, and the customer hasn't been told since" }] : []),
+              ...(showEngDone ? [{ value: "eng-done", label: `Ticket done, not told · ${engDoneCount}`, hint: "Open requests whose linked Linear, Jira or GitHub ticket is done, and the customer hasn't been told since" }] : []),
             ]}
           />
           <div className="inbox-search">
@@ -1234,7 +1247,7 @@ export function InboxTable({
                 options: [{ value: ANY, label: "Any type" }, ...TYPE_FILTER_OPTIONS],
               },
               {
-                key: "assignee", label: "Assignee", any: ANY, value: filters.assignee ?? ANY,
+                key: "assignee", label: "Owner", any: ANY, value: filters.assignee ?? ANY,
                 onChange: v => setFilters({ assignee: v === ANY ? null : v }),
                 searchable: assignees.length > 8,
                 options: [
@@ -1376,8 +1389,8 @@ export function InboxTable({
         {sort === "revenue" && (
           <p className="inbox-sort-note">
             {aiEntitled
-              ? "Ranked by ARR at stake, weighted by reach, severity & wait"
-              : "Ranked by ARR at stake, weighted by reach & wait"}
+              ? "Ranked by the ARR behind each request, weighted by reach, severity & wait"
+              : "Ranked by the ARR behind each request, weighted by reach & wait"}
           </p>
         )}
       </div>
@@ -1502,7 +1515,7 @@ export function InboxTable({
               <span role="columnheader" className="inbox-col-account">Account · by</span>
               <span role="columnheader" className="inbox-col-initiative">Roadmap item</span>
               <span role="columnheader">Status</span>
-              <span role="columnheader" className="inbox-col-asg">Asg.</span>
+              <span role="columnheader" className="inbox-col-asg">Owner</span>
               <span role="columnheader">Activity</span>
               <span role="columnheader" aria-label="Actions"></span>
             </div>

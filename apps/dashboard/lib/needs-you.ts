@@ -2,7 +2,7 @@ import "server-only";
 import { db, items, accounts, accountUsers, replies, replyMentions, workspaceUsers, billingCustomers, phiIncidents, fixRuns, conversations, type Workspace, type WorkspaceUser } from "@crumb/db";
 import { and, desc, eq, gt, isNotNull, isNull, notInArray, or, sql } from "drizzle-orm";
 import { CLOSED_STATUSES } from "@crumb/ui";
-import { lastTurnSideSql } from "./loop-sql";
+import { lastTurnSideSql, loopOpenSql, notMergedSql } from "./loop-sql";
 import { engDoneUntold } from "./loop";
 import { disconnectNotice } from "./integrations/revoke";
 import type { Provider } from "./integrations/state";
@@ -13,7 +13,7 @@ import { isDemo } from "./demo";
 import { whyText } from "./fix/words";
 import { readFixAuto } from "./fix/auto";
 
-// "Needs you": the things that wait on this teammate to act, in place of the
+// "Waiting on you" (/needs-you): the things that wait on this teammate to act, in place of the
 // old notification bell. Each one says what to do and links to where it's
 // done; it leaves the list by itself once it's done (the customer got a reply,
 // the idea was approved, the integration was reconnected). "Later" hides one
@@ -47,6 +47,8 @@ const LINE_REASON: Record<string, string> = {
   unclear: "needs a person to read their message", limit: "is still talking after 8 messages", safety: "may need help now",
 };
 const MAX_PER_KIND = 12;
+// Replies are counted beside the list, so they are not cut at a dozen.
+const MAX_REPLIES = 100;
 const MENTION_DAYS = 14;
 
 const PROVIDERS: Provider[] = ["slack", "linear", "jira", "github", "hubspot", "salesforce", "discord"];
@@ -76,20 +78,21 @@ export async function loadNeedsYou(ws: Workspace, user: WorkspaceUser): Promise<
   const customerAt = sql<Date>`(SELECT MAX(r.created_at) FROM replies r WHERE r.item_id = ${items.id} AND r.internal = false AND r.workspace_user_id IS NULL)`;
 
   const [waiting, mentions, done, portal, unmatched] = await Promise.all([
-    // A customer wrote last: your turn to answer.
+    // Your part of the inbox's "Needs a reply": no answer yet, or the customer wrote last.
     db.select({
       shortId: items.shortId,
       title: items.title,
       account: accounts.name,
-      at: customerAt,
+      wroteAt: customerAt,
+      createdAt: items.createdAt,
     })
       .from(items)
       .innerJoin(accounts, eq(accounts.id, items.accountId))
       // A Crumb Line conversation waiting on a person shows once, as itself.
-      .where(and(openMine, sql`${lastTurnSideSql(items.id)} = 'customer'`,
+      .where(and(openMine, sql`${lastTurnSideSql(items.id)} IS DISTINCT FROM 'vendor'`,
         sql`NOT EXISTS (SELECT 1 FROM conversations c WHERE c.item_id = ${items.id} AND c.status = 'human')`))
-      .orderBy(desc(customerAt))
-      .limit(MAX_PER_KIND),
+      .orderBy(sql`coalesce(${customerAt}, ${items.createdAt})`)
+      .limit(MAX_REPLIES),
 
     // Internal notes that tag you, with no reply of yours on that request since.
     db.select({
@@ -158,13 +161,13 @@ export async function loadNeedsYou(ws: Workspace, user: WorkspaceUser): Promise<
 
   for (const r of waiting) {
     out.push({
-      key: `reply:${r.shortId}:${iso(r.at)}`,
+      key: `reply:${r.shortId}:${iso(r.wroteAt ?? r.createdAt)}`,
       kind: "reply", section: "inbox",
-      title: `${r.account} replied`,
+      title: r.wroteAt ? `${r.account} replied` : `${r.account} asked`,
       sub: r.title,
       href: `/thread/${r.shortId}`,
       action: "Reply",
-      at: iso(r.at),
+      at: iso(r.wroteAt ?? r.createdAt),
     });
   }
   for (const m of mentions) {
@@ -337,8 +340,42 @@ export async function loadNeedsYou(ws: Workspace, user: WorkspaceUser): Promise<
   // What the background reviewer proposes: a yes or a no each.
   if (lead) out.push(...(await loadProposals(ws.id, MAX_PER_KIND * 2)));
 
-  // Newest first, with Crumb Line safety alerts always on top.
-  const urgent = (n: NeedsItem) => (n.kind === "line" && n.action === "Open now" ? 1 : 0);
-  out.sort((a, b) => urgent(b) - urgent(a) || b.at.localeCompare(a.at));
-  return out;
+  return arrangeNeeds(out);
+}
+
+/**
+ * One row per request, and people who wait come first: safety alerts, then the
+ * longest-waiting reply, then the rest, newest first. A request that asks for
+ * two things (a reply and an approval, say) shows the one to do first. The
+ * reviewer's yes/no suggestions are a list of their own and come last.
+ */
+export function arrangeNeeds(list: NeedsItem[]): NeedsItem[] {
+  const rank = (n: NeedsItem) =>
+    n.proposal ? 9 : n.kind === "line" && n.action === "Open now" ? 0 : n.kind === "phi" ? 1 : ["portal", "fix", "shipped"].includes(n.kind) ? 2 : n.kind === "line" || n.kind === "reply" ? 3 : 4;
+  const best = new Map<string, NeedsItem>();
+  for (const n of list) {
+    const id = n.proposal || !n.href.startsWith("/thread/") ? n.key : n.href;
+    const had = best.get(id);
+    if (!had || rank(n) < rank(had)) best.set(id, n);
+  }
+  // An approval, a fix or a finished ticket replaces its own request's reply
+  // row, and is listed after the people who wait for words.
+  const place = (n: NeedsItem) => (rank(n) === 2 ? 4 : rank(n));
+  return [...best.values()].sort((a, b) =>
+    place(a) - place(b) || (place(a) === 3 ? a.at.localeCompare(b.at) : b.at.localeCompare(a.at)));
+}
+
+/**
+ * Open requests where the customer waits for an answer, across the team: the
+ * same rows as the inbox's "Needs a reply" view (loopTurn() in lib/loop.ts),
+ * so the menu and the page show one number.
+ */
+export async function countNeedsReply(workspaceId: string): Promise<number> {
+  const [r] = await db.select({ n: sql<number>`count(*)::int` }).from(items).where(and(
+    eq(items.workspaceId, workspaceId),
+    loopOpenSql(items.status),
+    notMergedSql(items.mergedIntoId),
+    sql`${lastTurnSideSql(items.id)} IS DISTINCT FROM 'vendor'`,
+  ));
+  return r?.n ?? 0;
 }

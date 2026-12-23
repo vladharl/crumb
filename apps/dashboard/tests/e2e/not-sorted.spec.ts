@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { psql } from "./helpers/mint";
 
-// Reviews and posts wait in the Inbox until someone adds them to a request
+// Reviews and posts wait in All feedback until someone adds them to a request
 // (they then show on it as evidence) or dismisses them.
 
 const WS = `(SELECT id FROM workspaces WHERE slug = 'southbeam')`;
@@ -19,12 +19,12 @@ test.afterAll(() => {
 
 test("a version's reviews go onto a request and show there; a post is dismissed and undone", async ({ page }) => {
   const target = psql(`SELECT short_id FROM items WHERE workspace_id = ${WS} AND status NOT IN ('shipped','declined','duplicate','resolved') ORDER BY created_at DESC LIMIT 1`);
-  await page.goto("/inbox");
+  await page.goto("/signals");
   const card = page.locator("#not-sorted");
   const sort = page.locator("#sort");
-  await expect(sort).toContainText(/new messages to sort/);
+  await expect(sort).toContainText(/3 reviews and posts aren't on a request yet/);
   await expect(card).toHaveCount(0);
-  await sort.getByRole("button", { name: "Sort them" }).click();
+  await sort.getByRole("button", { name: "Go through them" }).click();
   await expect(card.getByText(/Reviews and posts · 3/)).toBeVisible();
   const ios = card.getByRole("region", { name: "iOS 4.2.0" });
   await expect(ios.getByText("Crashes when I open a photo")).toBeVisible();
@@ -40,7 +40,7 @@ test("a version's reviews go onto a request and show there; a post is dismissed 
   await expect(page.getByText("Photos take forever to load")).toBeVisible();
 
   // Dismiss the Reddit post, then undo.
-  await page.goto("/inbox#sort");
+  await page.goto("/signals#sort");
   const reddit = card.getByRole("region", { name: "Reddit" });
   await reddit.getByRole("button", { name: "Dismiss" }).first().click();
   await expect(card).toHaveCount(0);

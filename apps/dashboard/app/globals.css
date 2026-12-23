@@ -2966,7 +2966,7 @@ td, th, .needs-count { font-variant-numeric: tabular-nums; }
 .btn.primary:not(:disabled):active { transform: translateY(1px) scale(0.97); box-shadow: none; }
 
 /* Bento summary tiles (inbox). One tint per tile, ink text on all of them. */
-.inbox-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.inbox-kpis { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 12px; margin-bottom: 16px; }
 .kpi-tile {
   display: flex; flex-direction: column; gap: 4px; text-align: left;
   padding: 16px 18px; border-radius: var(--r-xl); border: 0; color: var(--text);
@@ -2979,12 +2979,18 @@ button.kpi-tile:focus-visible { outline: 2px solid var(--focus-ring); outline-of
 .kpi-num { font-family: var(--font-display); font-weight: 800; font-size: 32px; line-height: 1.05; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
 .kpi-num small { font-size: 16px; font-weight: 700; margin-left: 2px; }
 .kpi-sub { font-size: 12px; color: var(--mute); }
+.kpi-open { position: relative; padding: 0; }
+.kpi-hit { all: unset; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; flex: 1; padding: 16px 18px; border-radius: inherit; cursor: pointer; }
+.kpi-hit:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.kpi-info { position: absolute; top: 8px; right: 10px; }
+.needs-wait { margin-left: 8px; font-weight: 400; font-size: var(--fs-xs); color: var(--mute); }
+.needs-split { margin: 8px 0 0; font-size: 11px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--mute); }
 .tint-peach { background: var(--tint-peach); }
 .tint-blue { background: var(--tint-blue); }
 .tint-butter { background: var(--tint-butter); }
 .tint-mint { background: var(--tint-mint); }
 .tint-lilac { background: var(--tint-lilac); }
-@media (max-width: 900px) { .inbox-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 900px) { .inbox-kpis { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (prefers-reduced-motion: reduce) { button.kpi-tile { transition: none; } button.kpi-tile:hover { transform: none; } }
 
 /* Public demo: one line above every page. */

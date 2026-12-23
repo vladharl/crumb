@@ -43,7 +43,7 @@ export function CaptureTriage({ captures, accounts, canWrite }: { captures: Capt
   return (
     <Card>
       <CardHead
-        title={`Messages · ${captures.length}`}
+        title={`Not a request yet · ${captures.length}`}
       />
       <div>
         {captures.map(c => (

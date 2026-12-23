@@ -26,8 +26,8 @@ export const HELP_GROUPS: HelpGroup[] = [
     group: "Getting started",
     items: [
       {
-        q: "What is an open loop?",
-        a: "Every request, bug or question in Crumb is a loop that stays open until the customer hears the outcome. It closes when you mark it Shipped, Won't ship or Duplicate, or when the customer closes it from the widget. The Inbox sorts open loops by whose turn it is.",
+        q: "What do the inbox numbers mean?",
+        a: "Needs a reply is every open request where the customer wrote last or has no answer yet. It is the number beside Inbox in the menu. Answered requests are still open, but your team wrote last. A request closes when you mark it Shipped, Won't ship or Duplicate, or when the customer closes it from the widget.",
         keywords: "loop concept thesis follow-through close closed",
       },
       {
@@ -50,7 +50,7 @@ export const HELP_GROUPS: HelpGroup[] = [
     ],
   },
   {
-    group: "Inbox & loops",
+    group: "Inbox",
     items: [
       {
         q: "How do statuses work?",
@@ -75,7 +75,7 @@ export const HELP_GROUPS: HelpGroup[] = [
       },
       {
         q: "What's the difference between the Inbox and Roadmap items?",
-        a: "The Inbox is the raw stream of incoming loops. Roadmap items group related loops into something you're deciding on or building, so the roadmap reflects real demand.",
+        a: "The Inbox is every request as it comes in. Roadmap items group related requests into something you're deciding on or building, so the roadmap reflects real demand.",
         keywords: "roadmap items initiatives group cluster theme",
       },
     ],
@@ -85,12 +85,12 @@ export const HELP_GROUPS: HelpGroup[] = [
     items: [
       {
         q: "What are Accounts?",
-        a: "Accounts roll feedback up by company, so you can weigh loops by who's asking and by what they pay you. ARR comes from your CRM, or you can set it by hand on any account.",
+        a: "Accounts roll feedback up by company, so you can weigh requests by who's asking and by what they pay you. ARR comes from your CRM, or you can set it by hand on any account.",
         keywords: "accounts company customer revenue weight prioritize",
       },
       {
         q: "How does revenue get attached to feedback?",
-        a: "Connect HubSpot or Salesforce in Settings → Connections and choose the field that holds what each customer pays you. Crumb syncs your companies into Accounts with their ARR, and the Inbox can rank loops by the revenue waiting on an answer. You can also set ARR by hand on any account.",
+        a: "Connect HubSpot or Salesforce in Settings → Connections and choose the field that holds what each customer pays you. Crumb syncs your companies into Accounts with their ARR, and the Inbox can rank requests by the revenue behind them. You can also set ARR by hand on any account.",
         keywords: "crm salesforce hubspot mrr arr revenue sync",
         link: { href: "/settings/integrations", label: "Connect a CRM" },
       },

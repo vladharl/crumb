@@ -15,9 +15,9 @@ test("thread Details card edits assignee and type in place", async ({ page }) =>
   await expect(details).toBeVisible({ timeout: 10_000 });
 
   // Assign to a teammate via the Details dropdown.
-  await details.getByRole("button", { name: "Person" }).click();
+  await details.getByRole("button", { name: "Owner" }).click();
   await page.getByRole("option", { name: "Sarah Klein" }).click();
-  await expect(details.getByRole("button", { name: "Person" })).toContainText("Sarah Klein", { timeout: 10_000 });
+  await expect(details.getByRole("button", { name: "Owner" })).toContainText("Sarah Klein", { timeout: 10_000 });
 
   // The type sits under All details, which stays open on the next visit.
   await details.getByRole("button", { name: "All details" }).click();
@@ -28,7 +28,7 @@ test("thread Details card edits assignee and type in place", async ({ page }) =>
 
   await page.reload();
   const detailsAfter = page.locator("#details");
-  await expect(detailsAfter.getByRole("button", { name: "Person" })).toContainText("Sarah Klein", { timeout: 10_000 });
+  await expect(detailsAfter.getByRole("button", { name: "Owner" })).toContainText("Sarah Klein", { timeout: 10_000 });
   await expect(detailsAfter.getByRole("button", { name: "Type" })).toContainText("Bug");
 });
 

@@ -18,8 +18,8 @@ export const metadata = { title: "Requests" };
 
 const LIMIT = 200;
 const TITLES: Record<Metric, string> = {
-  new: "New requests", open: "Open loops", awaiting: "Waiting on a first reply", untold: "Shipped, customer not told",
-  shipped: "Shipped", decided: "Decided", status: "By status", aged: "Open loops by age", told: "Loops closed",
+  new: "New requests", open: "Open requests", awaiting: "Waiting on a first reply", untold: "Shipped, customer not told",
+  shipped: "Shipped", decided: "Decided", status: "By status", aged: "Open requests by age", told: "Requests closed",
 };
 
 /** The requests behind an Insights number: the same scope, as a list. */

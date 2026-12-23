@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getActiveSession } from "@/lib/server";
-import { loadNeedsYou } from "@/lib/needs-you";
+import { countNeedsReply, loadNeedsYou } from "@/lib/needs-you";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -9,5 +9,6 @@ export const runtime = "nodejs";
 // counts and strips to refresh between page loads. Session-authenticated.
 export async function GET() {
   const { workspace, user } = await getActiveSession();
-  return NextResponse.json({ items: await loadNeedsYou(workspace, user) });
+  const [items, needsReply] = await Promise.all([loadNeedsYou(workspace, user), countNeedsReply(workspace.id)]);
+  return NextResponse.json({ items, needsReply });
 }

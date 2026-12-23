@@ -30,11 +30,11 @@ test("forwarded email creates a pending capture you can confirm", async ({ page,
   expect(resp.ok()).toBeTruthy();
   expect((await resp.json()).ok).toBe(true);
 
-  // Captures now surface in the Inbox's "Sort them" list (the standalone
+  // Captures now surface in the Inbox behind the "Not a request yet" tile (the standalone
   // /captures page was retired), with the quoted tail stripped.
   await page.goto("/inbox");
-  await page.locator("#sort").getByRole("button", { name: /^Sort/ }).click();
-  const card = page.locator(".card", { hasText: "Messages ·" });
+  await page.getByRole("button", { name: /^Not a request yet/ }).click();
+  const card = page.locator(".card", { hasText: "Not a request yet ·" });
   await expect(card.getByText(body).first()).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText(`quoted history ${tag}`)).toHaveCount(0);
 

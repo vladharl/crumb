@@ -15,7 +15,7 @@ import { HelpProvider, HelpButton, useHelp } from "@/components/HelpPanel";
 import { NeedsYouProvider, NeedsCount } from "@/components/NeedsYou";
 import { NavGlide } from "@/components/NavGlide";
 import { RoomNav, type RoomPage } from "@/components/RoomNav";
-import type { NeedsItem, NeedsSection } from "@/lib/needs-you";
+import type { NeedsItem } from "@/lib/needs-you";
 import { SettingsSideList, settingsGroups } from "./settings/SettingsNav";
 import { DemoContext } from "@/components/demo-context";
 import { useTheme, THEME_LABELS, type ThemePref } from "@/components/theme";
@@ -26,8 +26,8 @@ type NavLink = {
   label: string;
   icon: (typeof Ic)[keyof typeof Ic];
   match?: (path: string) => boolean;
-  /** Which "Needs you" items this link counts. */
-  needs?: NeedsSection;
+  /** The count beside this link. It is always the number its page opens with. */
+  needs?: "inbox";
   /** Opens a public page in a new tab. */
   external?: boolean;
 };
@@ -134,7 +134,7 @@ const PAGE_KEYWORDS: Record<string, string> = {
   "/signals/releases": "release compare",
   "/signals/impact": "impact",
 };
-const NEEDS_ITEM: CommandItem = { label: "Needs you", href: "/needs-you", keywords: "notifications bell activity mentions replies todo" };
+const NEEDS_ITEM: CommandItem = { label: "Waiting on you", href: "/needs-you", keywords: "needs you notifications bell activity mentions replies todo" };
 
 export type ShellUser = {
   name: string;
@@ -162,7 +162,7 @@ function greetTheConsole() {
 // Tabs the phone bar shows; the rest wait under More.
 const BAR_IDS = new Set(["home", "inbox", "roadmap", "customers"]);
 
-export function AppShell({ user, showAsk = false, showAi = false, portalHref = null, tourDone = true, supportEnabled = false, demo = false, needs = [], sideMini = false, children }: { user: ShellUser; showAsk?: boolean; showAi?: boolean; portalHref?: string | null; tourDone?: boolean; supportEnabled?: boolean; demo?: boolean; needs?: NeedsItem[]; sideMini?: boolean; children: ReactNode }) {
+export function AppShell({ user, showAsk = false, showAi = false, portalHref = null, tourDone = true, supportEnabled = false, demo = false, needs = [], needsReply = 0, sideMini = false, children }: { user: ShellUser; showAsk?: boolean; showAi?: boolean; portalHref?: string | null; tourDone?: boolean; supportEnabled?: boolean; demo?: boolean; needs?: NeedsItem[]; needsReply?: number; sideMini?: boolean; children: ReactNode }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   // Wide screens: the sidebar folds to its icons. Settings always opens wide,
@@ -223,7 +223,7 @@ export function AppShell({ user, showAsk = false, showAi = false, portalHref = n
     <TourProvider autoStart={!tourDone}>
     <CommandProvider groups={paletteGroups}>
     <HelpProvider supportEnabled={supportEnabled} userEmail={user.email}>
-    <NeedsYouProvider initial={needs}>
+    <NeedsYouProvider initial={needs} initialReply={needsReply}>
     <div className="app" data-side={mini && !onSettings ? "mini" : undefined}>
       <SkipLink />
 
@@ -271,7 +271,7 @@ export function AppShell({ user, showAsk = false, showAi = false, portalHref = n
             <Link href="/settings" className="side-item" data-tour="settings" title={mini ? "Settings" : undefined}>
               <Ic.settings className="ic" />
               <span>Settings</span>
-              <NeedsCount section="settings" />
+              <NeedsCount of="settings" />
             </Link>
           </nav>
         )}
@@ -311,7 +311,7 @@ export function AppShell({ user, showAsk = false, showAi = false, portalHref = n
         <Link href="/settings" className="nav-item" {...current(onSettings)} onClick={() => setOpen(false)}>
           <Ic.settings className="ic" />
           <span>Settings</span>
-          <NeedsCount section="settings" />
+          <NeedsCount of="settings" />
         </Link>
         {/* Focus goes to the More tab first: Help returns focus to what had it
             when it opened, and this item is about to go inert. */}
@@ -342,7 +342,7 @@ export function AppShell({ user, showAsk = false, showAi = false, portalHref = n
           const Icon = n.icon;
           return (
             <Link key={n.id} href={n.href} className="tab" data-tour={n.id === "home" ? "notifs" : n.id} {...current(n === active && !open)}>
-              <span className="tab-pill"><Icon className="ic" />{n.id === "home" ? <NeedsCount strong /> : n.needs && <NeedsCount section={n.needs} />}</span>
+              <span className="tab-pill"><Icon className="ic" />{n.needs && <NeedsCount of={n.needs} />}</span>
               <span>{n.label}</span>
             </Link>
           );
@@ -357,7 +357,7 @@ export function AppShell({ user, showAsk = false, showAi = false, portalHref = n
           aria-controls="mobile-nav"
           aria-current={moreActive && !open ? "page" : undefined}
         >
-          <span className="tab-pill"><Ic.more className="ic" /><NeedsCount section="settings" /></span>
+          <span className="tab-pill"><Ic.more className="ic" /><NeedsCount of="settings" /></span>
           <span>More</span>
         </button>
       </nav>
@@ -380,7 +380,7 @@ function NavItem({ n, className, on, onClick, tour = true, tip = false }: { n: N
     <>
       <Icon className="ic" />
       <span>{n.label}</span>
-      {n.id === "home" ? <NeedsCount strong /> : n.needs && <NeedsCount section={n.needs} />}
+      {n.needs && <NeedsCount of={n.needs} />}
       {n.external && <span className="nav-ext" aria-hidden="true">↗</span>}
     </>
   );

@@ -358,13 +358,13 @@ export function InitiativesBoard({ initial, canManage }: { initial: BoardItem[];
             <div
               className="col gap-1"
               title={it.arrAtStakeCents > 0
-                ? `${formatArr(it.arrAtStakeCents, " ARR at stake")} across ${it.accountCount} ${it.accountCount === 1 ? "customer" : "customers"}, each counted once`
+                ? `${formatArr(it.arrAtStakeCents, " ARR")} across ${it.accountCount} ${it.accountCount === 1 ? "customer" : "customers"}, each counted once`
                 : `${it.accountCount} ${it.accountCount === 1 ? "customer" : "customers"} asked or voted, ARR not set`}
             >
               <div className="row between center gap-2">
                 <span className="text-xs" style={{ color: "var(--text)" }}>
                   {it.arrAtStakeCents > 0 ? (
-                    <><span className="mono" style={{ fontWeight: 500 }}>{formatArr(it.arrAtStakeCents)}</span> ARR at stake</>
+                    <><span className="mono" style={{ fontWeight: 500 }}>{formatArr(it.arrAtStakeCents)}</span> ARR asking</>
                   ) : (
                     <span className="muted">ARR not set</span>
                   )}
@@ -386,7 +386,7 @@ export function InitiativesBoard({ initial, canManage }: { initial: BoardItem[];
           <div className="row between center" style={{ flexWrap: "wrap", gap: 6 }}>
             <span className="text-xs muted truncate">{it.ownerName ?? "Unassigned"}</span>
             <span className="text-2xs muted mono">
-              {it.shippedAt ? `Shipped ${formatDate(it.shippedAt)}` : formatDate(it.createdAt)}
+              {it.shippedAt ? `Shipped ${formatDate(it.shippedAt)}` : `Added ${formatDate(it.createdAt)}`}
             </span>
           </div>
         </Link>

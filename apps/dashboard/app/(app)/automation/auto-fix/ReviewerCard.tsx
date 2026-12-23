@@ -22,7 +22,7 @@ export function ReviewerCard({ canEdit, on, checks, lastRunAt }: { canEdit: bool
   return (
     <Card>
       <CardHead
-        title={<>Suggestions <Info label="How suggestions work">Crumb looks over new requests every 10 minutes and asks you in Needs you. Nothing changes until you say yes.</Info></>}
+        title={<>Suggestions <Info label="How suggestions work">Crumb looks over new requests every 10 minutes and asks you under Waiting on you, on Home. Nothing changes until you say yes.</Info></>}
         after={<Switch on={on} label="Suggestions" disabled={!canEdit || busy} onClick={() => save({ on: !on, checks })} />}
       />
       {on && (

@@ -18,7 +18,7 @@ export function EvidencePanel({ rows, canWrite }: { rows: EvidenceRow[]; canWrit
     const r = await unsortEvidence([id]);
     if (!r.ok) { toast.show({ message: "Couldn't take it off. Try again.", tone: "error" }); return; }
     router.refresh();
-    toast.show({ message: "Taken off. It's back in Not sorted yet." });
+    toast.show({ message: "Taken off. It's back in Reports, All feedback." });
   });
   return (
     <Card>

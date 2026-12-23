@@ -613,9 +613,9 @@ export function ReplyComposer({
     if (closeAs === "shipped" || mergedReach > 0) {
       const label = statusLabel(closeAs);
       const ok = await confirm({
-        title: `Send and mark ${label}?`,
+        title: `${closeVerb} and mark ${label}?`,
         body: closeConfirmBody(closeAs, first, notifyPlan, source, mergedReach),
-        confirmLabel: `Send and mark ${label}`,
+        confirmLabel: `${closeVerb} and mark ${label}`,
       });
       if (!ok) return;
     }
@@ -678,7 +678,11 @@ export function ReplyComposer({
   const empty = !draft.trim() && pendingAttachments.length === 0;
   const sendDisabled = busy || empty || (!canWrite && !isNote);
   const offerClose = !isNote && canWrite && !CLOSED_STATUSES.has(status);
-  const sendLabel = isNote ? "Add note" : notifyPlan.replies.willEmail ? `Send to ${first}` : "Send reply";
+  const sendLabel = isNote ? "Add note" : notifyPlan.replies.willEmail ? `Send to ${first}`
+    // Nobody gets this one: it came from another tool, and the answer belongs there.
+    : notifyPlan.replies.reason === "source" ? "Save reply here" : "Send reply";
+  // The verb for the two closing buttons follows the same rule.
+  const closeVerb = !notifyPlan.replies.willEmail && notifyPlan.replies.reason === "source" ? "Save" : "Send";
   // Shown locked, not hidden, where the plan leaves AI out.
   const aiLocked = !aiReplyAvailable && !!aiUpgrade && !isNote && canWrite;
 
@@ -814,7 +818,7 @@ export function ReplyComposer({
             disabled={sendDisabled || (s === "declined" && !draft.trim())}
             title={s === "declined" ? "Your reply is the reason" : undefined}
           >
-            Send and mark {statusLabel(s)}
+            {closeVerb} and mark {statusLabel(s)}
           </Btn>
         ))}
         <Haptic>
