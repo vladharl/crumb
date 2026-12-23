@@ -358,9 +358,17 @@ Ask a plain-English question across your feedback and get an answer grounded in 
 
 **Reports** (`/insights`) shows median loop time (submission → outcome), open loops and the ARR behind them, first-response time, volume by status, a 12-week trend, and volume by account ARR tier. Stream product usage in via `POST /api/v1/usage-events` (`crumb.track()` from the widget) and accounts that go quiet or trend negative surface as **at-risk** churn signals. Export a per-account, QBR-style CSV with the page's **Export** button (`/insights/export`, signed-in session). The non-AI metrics run on self-host; the AI-enriched churn/sentiment signals need a Cloud Team plan.
 
-### Recent errors on bug reports
+### Page logs
 
-A bug report from the widget carries the page's last 10 errors before the customer wrote in: uncaught errors and rejected promises, `console.error` calls, and `fetch` requests that failed or returned 400 or higher (method, URL without its query string, status). The widget's own requests are left out. Messages are cut to 300 characters, with email addresses, numbers of 8 or more digits, bearer tokens and secret-looking `key=value` pairs replaced. They show under **Submitted from** on the request. Nothing is kept for ideas or questions. Turn it off per embed with `data-capture-errors="false"` on the widget `<script>` tag.
+Every request from the widget carries what the page logged before the customer wrote in, whatever its type. The request shows it under **Logs**, with a filter for errors, console and network. The form tells the customer that the logs go with their feedback.
+
+- **Console:** `log`, `info`, `warn`, `error` and `debug` calls.
+- **Network:** method, URL, status and timing of each `fetch` and XHR request, and of the scripts, styles, images and fonts the page loaded. Requests from before the widget loaded show as `FETCH` without their method. Request and response bodies, headers, cookies and the widget's own requests are never included.
+- **Errors:** uncaught errors and rejected promises, with the first lines of the stack.
+
+The logs stay in the tab's memory until the customer sends. One request carries at most the last 250 console lines and 250 requests, up to 100 KB, and a line is cut at 1,000 characters. Email addresses, card numbers, numbers of 8 or more digits, bearer tokens, JWTs, common API keys, and values with a secret-looking name (`password`, `token`, `session` and similar) are replaced in the browser and again on the server. Other personal data that your own code logs is not recognized, so check what your site writes to the console.
+
+Turn it off per embed with `data-capture-logs="false"` on the widget `<script>` tag (`data-capture-errors="false"` still works). Workspaces with health information protection never receive or keep page logs. Logs are deleted with their request, or sooner with a **Page logs** rule in **Settings → Privacy and AI → Retention**. No AI feature reads them. In your browser's own console, the widget shows as the source of console lines, because it passes them on.
 
 ### Moving from Canny, Featurebase or UserVoice
 

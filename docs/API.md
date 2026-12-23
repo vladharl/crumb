@@ -219,6 +219,7 @@ Response `200`:
     "launcher_visibility": "auto",
     "launcher_offset_y": 0,
     "session_record_enabled": false,
+    "logs_off": false,
     "usage_tracking_enabled": true
   },
   "account": { "id": "8a21…", "name": "Acme Co", "member_count": 3 },
@@ -303,10 +304,11 @@ Request:
 | `body` | no | Up to 20,000 characters. Becomes the thread's first message. |
 | `attachment_ids` | no | Up to 50 ids from [`POST /api/v1/uploads`](#post-apiv1uploads). Only files the same person uploaded and hasn't attached yet are linked; other ids are ignored. |
 | `context` | no | Where the customer was. Best effort: over-long text is cut, malformed fields are dropped, only `http(s)` URLs are kept, and secret-looking query values (`token`, `password`, `code`, `…key` and similar) are replaced with `[redacted]`. Shown to your team on the item. |
+| `logs` | no | What the page logged before the customer wrote in, oldest first: up to 500 lines of `{ "t": ISO time, "kind": "console", "network" or "error", "msg": text }`, with `level` for console lines, `status` (0 = no answer) and `ms` for requests, and `n` for repeats. Best effort: bad lines are dropped, `msg` is cut at 1,000 characters, and secret-looking values are redacted. Never kept with health information protection on. |
 | `session_token` | no | Cloud: the 32-hex replay session to link. The widget sends it. |
 | `client_ref` | no | Your own id for this submission, 8 to 64 of `A-Z a-z 0-9 _ -`. A second POST from the same customer with the same ref returns the first item with `200` and `"duplicate": true`. The mobile SDKs send one so a queued retry never makes a duplicate. |
 
-`context` can also carry `os` ("iOS 26.1", "macOS 15.6"; the widget sends it when the browser gives the real version, which Safari and Firefox don't) and `written_at` (ISO time the customer wrote it). Crumb shows "Written offline, sent 3 hours later" when `written_at` is more than 5 minutes before the item was created. On bug reports the widget adds `errors`, the page's last 10 errors (`t`, `kind`: `error`, `console` or `network`, `msg`); an empty list shows as "No errors on the page".
+`context` can also carry `os` ("iOS 26.1", "macOS 15.6"; the widget sends it when the browser gives the real version, which Safari and Firefox don't) and `written_at` (ISO time the customer wrote it). Crumb shows "Written offline, sent 3 hours later" when `written_at` is more than 5 minutes before the item was created.
 
 `voice: true` files a voice note: put the audio's upload id in `attachment_ids` (audio files up to 10 MB: m4a, aac, mp3, ogg, webm, wav) and a placeholder `title` such as "Voice note". On Crumb Cloud with AI on, Crumb transcribes the audio into the first message and replaces the placeholder title. Workspaces with health information redaction on never send audio to a model. Error: `400 missing_audio`.
 

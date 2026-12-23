@@ -532,6 +532,7 @@ textarea.field.details { flex: 0 1 200px; min-height: 120px; }
 }
 .record details[open] summary::after { margin-top: 3px; transform: rotate(225deg); }
 .record p { margin: 4px 0 0; }
+.logs-sent { margin: 0; color: var(--c-ink-2); font-size: 11.5px; line-height: 1.5; }
 
 .attachments { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .attachment {

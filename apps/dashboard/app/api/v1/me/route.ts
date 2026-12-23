@@ -132,6 +132,8 @@ export async function GET(req: Request) {
       // protection is off (lib/replay/ingest). Otherwise the recorder
       // bundle would load and every chunk POST would 403.
       session_record_enabled: (workspace.sessionRecordEnabled ?? false) && hasFeature(workspace, "session_record") && !phiOn(workspace),
+      // Health information protection: the page's logs stay on the page.
+      logs_off: phiOn(workspace),
       // Tells the widget whether to ship crumb.track() events. Capability-gated:
       // on (self-host) or requires the usage_analytics plan feature (Cloud).
       usage_tracking_enabled: usageAnalyticsAllowed(workspace),

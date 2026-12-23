@@ -1,5 +1,7 @@
 import { z } from "zod";
 import type { ItemContext } from "@crumb/db";
+import { pageLogsSchema } from "./page-logs";
+import { redactPairs } from "./secret-names";
 
 // Shared request-validation schemas for the public API (/api/v1/*). Zod
 // gives us length caps + shape checks in one place, so a hostile or buggy
@@ -37,28 +39,13 @@ const optEmail = z.string().trim().max(LIMITS.email).regex(/.+@.+/, "invalid_ema
 // query/fragment values.
 export const CONTEXT_LIMITS = { url: 2_048, title: 300, userAgent: 512, locale: 35, appVersion: 64 } as const;
 
-// The names the widget and its recorder redact before sending
-// (apps/widget/src/redact.ts; a unit test holds the two together). Matched
-// lowercased with separators stripped, so access_token, accessToken and
-// X-Api-Key all hit.
-// ponytail: errs toward redacting (author, zipcode); an innocently named secret still lands.
-const SECRET_PARAM = /pass|pwd|secret|token|auth|key$|code$|credential|signature|session|cookie|jwt|csrf|xsrf|otp|verifier|cvv|cvc|ssn|cardnumber|^(sig|sid|pin)$/;
-
-function isSecretParam(k: string): boolean {
-  let name = k;
-  try { name = decodeURIComponent(k.replace(/\+/g, " ")); } catch { /* malformed escape: match it raw */ }
-  return SECRET_PARAM.test(name.toLowerCase().replace(/[^a-z0-9]/g, ""));
-}
-
 // http(s) only, capped, without user:pass@ and with secret-looking key=value
 // pairs (query, fragment, ;matrix) redacted. Truncating first is safe: any
 // value that survives the cut still has its whole key in front of it.
 export function redactContextUrl(raw: string): string | undefined {
   const s = raw.trim().slice(0, CONTEXT_LIMITS.url);
   if (!/^https?:\/\/\S/i.test(s)) return undefined;
-  return s
-    .replace(/^(https?:\/\/)[^/?#@]*@/i, "$1")
-    .replace(/(^|[?#&;])([^=&#;?]*)=([^&#;?]*)/g, (m, sep: string, k: string) => (isSecretParam(k) ? `${sep}${k}=[redacted]` : m));
+  return redactPairs(s.replace(/^(https?:\/\/)[^/?#@]*@/i, "$1"));
 }
 
 const ctxText = (max: number) =>
@@ -89,11 +76,8 @@ export const submissionContextSchema = z
       kind: z.enum(["error", "console", "network"]).catch("error"),
       msg: ctxText(300),
     }).strip().catch({ t: undefined, kind: "error", msg: undefined }))
-      // An empty list says the page had none; a list of only junk says nothing.
-      .transform(a => {
-        const kept = a.filter(e => e.msg).slice(-10) as Array<{ t: string; kind: "error" | "console" | "network"; msg: string }>;
-        return kept.length || !a.length ? kept : undefined;
-      })
+      .transform(a => a.filter(e => e.msg).slice(-10) as Array<{ t: string; kind: "error" | "console" | "network"; msg: string }>)
+      .transform(a => (a.length ? a : undefined))
       .optional().catch(undefined),
   })
   .strip()
@@ -116,6 +100,8 @@ export const createItemSchema = z
     body: z.string().max(LIMITS.body, "body_too_long").optional(),
     session_token: z.string().regex(/^[0-9a-f]{32}$/, "invalid_session_token").optional(),
     context: submissionContextSchema,
+    // The page's console, network and errors (lib/page-logs).
+    logs: pageLogsSchema,
     // Files from the compose form, linked to the first message. Upload ids are
     // uuids; checked here so a bad one fails before the item exists, not after.
     attachment_ids: z.array(z.string().uuid("invalid_attachment_id")).max(50).optional(),

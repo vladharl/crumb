@@ -866,9 +866,19 @@ export type ItemContext = {
   // A voice note from a mobile SDK: "recorded" until a transcript replaces
   // the "Voice note" placeholder ("transcribed").
   voice?: "recorded" | "transcribed";
-  // Bug reports only: the page's last few errors, scrubbed by the widget.
-  // Empty = it watched and saw none; missing = it didn't watch.
+  // Bug reports from before item_logs: the page's last few errors.
   errors?: Array<{ t: string; kind: "error" | "console" | "network"; msg: string }>;
+};
+
+// One line of what the page logged before the customer wrote in (lib/page-logs).
+export type PageLog = {
+  t: string;
+  kind: "error" | "console" | "network";
+  msg: string;
+  level?: "log" | "info" | "warn" | "error" | "debug";
+  status?: number;
+  ms?: number;
+  n?: number;
 };
 
 export const items = pgTable("items", {
@@ -1029,6 +1039,16 @@ export const replyMentions = pgTable("reply_mentions", {
   byUser: index("reply_mentions_user_idx").on(t.workspaceUserId),
 }));
 export type ReplyMention = typeof replyMentions.$inferSelect;
+
+// ─── page logs (console, network and errors sent with a request) ───
+// Their own table: up to 120 KB a request, and only the request page reads it.
+export const itemLogs = pgTable("item_logs", {
+  itemId: uuid("item_id").primaryKey().references(() => items.id, { onDelete: "cascade" }),
+  lines: jsonb("lines").$type<PageLog[]>().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  byAge: index("item_logs_created_idx").on(t.createdAt),
+}));
 
 // ─── status events (audit trail for status transitions) ─────
 export const statusEvents = pgTable("status_events", {

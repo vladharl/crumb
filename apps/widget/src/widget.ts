@@ -8,7 +8,7 @@
 //           defer></script>
 
 import { css } from "./styles"; // minified at build time (build.mjs)
-import { captureErrors, recentErrors } from "./errors";
+import { captureLogs, clearLogs, recentLogs } from "./logs";
 import { en, pickLocale, timeFormat, type Strings } from "./strings";
 import { currentOs, readOs } from "./os";
 import { redactUrl } from "./redact"; // the recorder's too: page URLs never carry secrets out
@@ -54,9 +54,9 @@ type Config = {
   /** data-record="off": never load the session recorder on this page (the
    *  dashboard's sandboxed preview, where rrweb can't run). */
   recordOff: boolean;
-  /** `data-capture-errors="false"`: don't keep the page's recent errors for
-   *  bug reports (errors.ts). On unless the host turns it off. */
-  captureErrors: boolean;
+  /** `data-capture-logs="false"` (or the older data-capture-errors): don't
+   *  keep the page's recent logs (logs.ts). On unless the host turns it off. */
+  captureLogs: boolean;
   /** `data-app-version`: the host app's build, sent with each new request. */
   appVersion?: string;
   /** `data-locale`: the widget's language (BCP 47), ahead of the page's
@@ -241,7 +241,7 @@ export function newsMetaHtml(e: Pick<NewsEntry, "version" | "links">): string {
 type NotifPrefs = { replies: boolean; status: boolean; roadmap: boolean; unsubscribed_all: boolean };
 type Me = {
   user: { id: string; name: string; email: string; initials: string; role: string };
-  workspace: { slug: string; name: string; powered_by?: string | null; accent?: string; launcher_bg?: string; launcher_edge?: string; session_record_enabled?: boolean; usage_tracking_enabled?: boolean; launcher_visibility?: LauncherVisibility; launcher_offset_y?: number };
+  workspace: { slug: string; name: string; powered_by?: string | null; accent?: string; launcher_bg?: string; launcher_edge?: string; session_record_enabled?: boolean; logs_off?: boolean; usage_tracking_enabled?: boolean; launcher_visibility?: LauncherVisibility; launcher_offset_y?: number };
   account: { id: string; name: string; member_count: number };
   is_account_admin: boolean;
   has_roadmap?: boolean;
@@ -313,7 +313,7 @@ function readConfig(): Config | null {
     offsetY,
     recordNetworkBodies: d("recordNetworkBodies") === "true",
     recordOff: d("record") === "off",
-    captureErrors: d("captureErrors") !== "false",
+    captureLogs: d("captureLogs") !== "false" && d("captureErrors") !== "false",
     appVersion: d("appVersion") || undefined,
     locale: d("locale") || undefined,
   };
@@ -1616,7 +1616,7 @@ function init(config: Config) {
       if (replayToken()) await Promise.race([window.__crumbRecord__?.flush?.(), new Promise(r => setTimeout(r, 3000))]);
       if (gen !== epoch) return; // the customer changed while it sent: forgetUser reset the form
       const token = replayToken();
-      const data = await call("items", "POST", authBody({ type: v.type, title: v.title.trim(), body: v.body.trim(), session_token: token, context: { ...submissionContext(), ...(v.type === "bug" && config.captureErrors ? { errors: recentErrors() } : {}) }, attachment_ids: pendingAttachments.map(a => a.id) }));
+      const data = await call("items", "POST", authBody({ type: v.type, title: v.title.trim(), body: v.body.trim(), session_token: token, context: submissionContext(), logs: config.captureLogs && !me?.workspace.logs_off ? recentLogs() : undefined, attachment_ids: pendingAttachments.map(a => a.id) }));
       const sid: string = data.short_id;
       pendingAttachments = [];
       attachmentError = null;
@@ -2463,6 +2463,7 @@ function init(config: Config) {
         <textarea class="field details" data-act="body" maxlength="${MAX_LEN.body}" aria-label="${t.details}" placeholder="${t.details}"></textarea>
         ${pendingHtml()}
         ${recordHtml}
+        ${config.captureLogs && me && !me.workspace.logs_off ? `<p class="logs-sent">${t.logsSent}</p>` : ""}
         ${err ? `<div class="err" data-live>${escapeHtml(err)}</div>` : ""}`;
     root.innerHTML = `
       ${landing() ? header(sideTitle(t.shareFeedback)) : header(t.shareFeedback, true)}
@@ -3002,6 +3003,7 @@ function init(config: Config) {
     // in next: the recorder drops what it holds and the token goes.
     try { window.__crumbRecord__?.stop(); } catch { /* ignore */ }
     clearRecordChoice();
+    clearLogs();
     epoch++;
     me = null; items = null; thread = null; roadmap = null; news = null;
     meState = listState = threadState = roadmapState = newsState = submitState = closeState = { kind: "idle" };
@@ -3101,7 +3103,7 @@ installApiStub();
 const cfg = readConfig();
 if (cfg) {
   void readOs();
-  if (cfg.captureErrors) captureErrors(cfg.apiBase);
+  if (cfg.captureLogs) captureLogs(cfg.apiBase);
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", () => init(cfg), { once: true });
   } else {
