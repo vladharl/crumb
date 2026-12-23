@@ -1,3 +1,4 @@
+import { targetText } from "@/lib/roadmap-timeline";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Card, PageHead, Pill, STATUS_LABELS } from "@crumb/ui";
@@ -30,6 +31,7 @@ async function loadHeader(workspaceId: string, id: string) {
       roadmapColumn: initiatives.roadmapColumn,
       isPublic: initiatives.isPublic,
       targetQuarter: initiatives.targetQuarter,
+      targetDate: initiatives.targetDate,
       confidence: initiatives.confidence,
       // Everyone a public move emails, as on the board.
       followers: followerCountSql(),
@@ -97,6 +99,7 @@ export async function InitiativeHeaderTile({ id }: { id: string }) {
               roadmapColumn: (initiative.roadmapColumn as BoardCol | null) ?? null,
               isPublic: initiative.isPublic,
               targetQuarter: initiative.targetQuarter,
+              targetDate: initiative.targetDate?.toISOString().slice(0, 10) ?? null,
               confidence: initiative.confidence,
               followers: initiative.followers,
             }}
@@ -123,6 +126,7 @@ export async function InitiativeHeaderTile({ id }: { id: string }) {
             <div className="row gap-3 center" style={{ flexWrap: "wrap" }}>
               <span className="mono text-xs muted">{initiative.shortId}</span>
               <InitiativeStatusPill status={initiative.status} />
+              {initiative.status !== "shipped" && (initiative.targetDate || initiative.targetQuarter) && <Pill>{targetText(initiative.targetDate?.toISOString().slice(0, 10) ?? null, initiative.targetQuarter).text}</Pill>}
               {initiative.ownerName && <Pill>Owner · {initiative.ownerName}</Pill>}
             </div>
             <div className="text-sm muted">

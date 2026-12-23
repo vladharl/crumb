@@ -11,6 +11,8 @@ import { permsFor } from "./permissions-db";
 import { can } from "./permissions";
 import { formatArr } from "./priority";
 import { renewalLabel, withinDays } from "./pipeline";
+import { formatDate } from "./timefmt";
+import { promiseDueSql } from "./promise-sql";
 import { answerDueMs } from "./reply-due";
 import { isPhiReviewer } from "./privacy/phi-gate";
 import { loadProposals } from "./agent/proposals";
@@ -32,7 +34,7 @@ export type NeedsSection = "inbox" | "settings";
 
 export type NeedsItem = {
   key: string;
-  kind: "reply" | "mention" | "shipped" | "portal" | "integration" | "billing" | "phi" | "line" | "agent" | "fix";
+  kind: "reply" | "mention" | "shipped" | "portal" | "integration" | "billing" | "phi" | "line" | "agent" | "fix" | "promise";
   section: NeedsSection;
   title: string;
   sub: string;
@@ -92,7 +94,7 @@ export async function loadNeedsYou(ws: Workspace, user: WorkspaceUser): Promise<
   // When the customer last wrote (non-internal reply from their side).
   const customerAt = sql<Date>`(SELECT MAX(r.created_at) FROM replies r WHERE r.item_id = ${items.id} AND r.internal = false AND r.workspace_user_id IS NULL)`;
 
-  const [waiting, mentions, done, portal, unmatched] = await Promise.all([
+  const [waiting, promised, mentions, done, portal, unmatched] = await Promise.all([
     // The inbox's "To answer": no answer yet, or the customer wrote last.
     db.select({
       shortId: items.shortId,
@@ -115,6 +117,20 @@ export async function loadNeedsYou(ws: Workspace, user: WorkspaceUser): Promise<
         sql`NOT EXISTS (SELECT 1 FROM conversations c WHERE c.item_id = ${items.id} AND c.status = 'human')`))
       .orderBy(sql`coalesce(${customerAt}, ${items.createdAt})`)
       .limit(MAX_REPLIES),
+
+    // What you told a customer you'd do, now that its day is here or it's done.
+    db.select({
+      shortId: items.shortId, title: items.title, who: accountUsers.name, dueAt: items.promiseDueAt, updatedAt: items.updatedAt,
+    })
+      .from(items)
+      .innerJoin(accountUsers, eq(accountUsers.id, items.submitterId))
+      .where(and(
+        eq(items.workspaceId, ws.id), isNull(items.mergedIntoId), eq(items.promiseById, user.id), promiseDueSql(),
+        // The shipped email already told them.
+        sql`NOT (${items.promiseOnShip} AND EXISTS (SELECT 1 FROM customer_notifications c WHERE c.item_id = ${items.id} AND c.kind = 'status' AND c.to_status IN ('shipped', 'declined')))`,
+      ))
+      .orderBy(items.promiseDueAt)
+      .limit(MAX_PER_KIND),
 
     // Internal notes that tag you, with no reply of yours on that request since.
     db.select({
@@ -200,6 +216,17 @@ export async function loadNeedsYou(ws: Workspace, user: WorkspaceUser): Promise<
       href: `/thread/${r.shortId}`,
       action: "Reply",
       at: iso(r.wroteAt ?? r.createdAt),
+    });
+  }
+  for (const p of promised) {
+    out.push({
+      key: `promise:${p.shortId}:${iso(p.dueAt ?? p.updatedAt)}`,
+      kind: "promise", section: "inbox",
+      title: p.title,
+      sub: p.dueAt ? `You said you'd write to ${p.who} by ${formatDate(p.dueAt, { utc: true })}` : `It's done. You said you'd write to ${p.who}`,
+      href: `/thread/${p.shortId}`,
+      action: "Write back",
+      at: iso(p.dueAt ?? p.updatedAt),
     });
   }
   for (const m of mentions) {
@@ -380,7 +407,8 @@ const isCheck = (n: NeedsItem) => n.kind === "portal" || n.kind === "fix" || n.k
 
 /**
  * People who wait come first: safety alerts, then replies to customers who
- * renew within 30 days, then the answer that is due first, then the rest,
+ * renew within 30 days, then the answer that is due first, then what this
+ * person promised, then the rest,
  * newest first. Each group shows a request once. A request that
  * needs a reply and a check (an approval, a finished ticket, a fix) is in both,
  * so the count of replies agrees with the inbox. The reviewer's yes/no
@@ -388,7 +416,7 @@ const isCheck = (n: NeedsItem) => n.kind === "portal" || n.kind === "fix" || n.k
  */
 export function arrangeNeeds(list: NeedsItem[]): NeedsItem[] {
   const rank = (n: NeedsItem) =>
-    n.proposal ? 9 : n.kind === "line" && n.action === "Open now" ? 0 : n.kind === "phi" ? 1 : n.kind === "line" || n.kind === "reply" ? 2 : isCheck(n) ? 3 : 4;
+    n.proposal ? 9 : n.kind === "line" && n.action === "Open now" ? 0 : n.kind === "phi" ? 1 : n.kind === "line" || n.kind === "reply" ? 2 : n.kind === "promise" ? 2.5 : isCheck(n) ? 3 : 4;
   const waits = new Set(list.filter((n) => n.kind === "line" || n.kind === "reply").map((n) => n.href));
   const best = new Map<string, NeedsItem>();
   for (const n of list) {

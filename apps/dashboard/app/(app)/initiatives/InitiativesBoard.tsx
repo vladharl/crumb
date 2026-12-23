@@ -16,6 +16,7 @@ import { isMaskedArr } from "@/lib/arr-mask";
 import { formatDate } from "@/lib/timefmt";
 import { sendAfterDelay, STATUS_EMAIL_DELAY_MS } from "@/components/ReplyComposer";
 import { useToast } from "@/components/toast";
+import { NO_TARGET, targetText } from "@/lib/roadmap-timeline";
 import { useFlip } from "@/lib/flip";
 import { useCardDrag } from "@/lib/useCardDrag";
 import { EmailMoveConfirm, skipEmailConfirm } from "./EmailMoveConfirm";
@@ -42,6 +43,9 @@ export type BoardItem = {
   accountCount: number;
   ownerName: string | null;
   createdAt: string; // ISO
+  // The day it's aimed at (YYYY-MM-DD), else only its quarter.
+  targetDate: string | null;
+  targetQuarter: string | null;
   shippedAt: string | null; // ISO, while shipped (lib/roadmap shippedAtSql)
 };
 
@@ -103,6 +107,13 @@ const unheld = (list: BoardItem[], h: Held) => list.map(i => (i.id === h.id ? { 
 
 // Read by screen readers, not shown.
 const SR_ONLY: CSSProperties = { position: "absolute", width: 1, height: 1, overflow: "hidden", clipPath: "inset(50%)", whiteSpace: "nowrap" };
+
+// When it's aimed for, or when it shipped.
+function Target({ it }: { it: BoardItem }) {
+  if (it.shippedAt) return <span className="text-xs muted">Shipped {formatDate(it.shippedAt)}</span>;
+  const t = targetText(it.targetDate, it.targetQuarter);
+  return <span suppressHydrationWarning className={`text-xs ${t.late ? "inbox-late" : t.text === NO_TARGET ? "muted" : ""}`}>{t.text}</span>;
+}
 
 export function InitiativesBoard({ initial, canManage }: { initial: BoardItem[]; canManage: boolean }) {
   const router = useRouter();
@@ -344,7 +355,7 @@ export function InitiativesBoard({ initial, canManage }: { initial: BoardItem[];
         >
           <div className="row gap-2 center" style={{ minWidth: 0 }}>
             <span aria-hidden style={{ width: 9, height: 9, borderRadius: "50%", background: it.color ?? "var(--text)", flexShrink: 0 }} />
-            <span className="text-sm truncate" style={{ fontWeight: 500, lineHeight: 1.35, flex: 1 }}>{it.name}</span>
+            <span className="text-sm" style={{ fontWeight: 500, lineHeight: 1.35, flex: 1, overflowWrap: "anywhere" }}>{it.name}</span>
           </div>
           <div className="row gap-2 center" style={{ flexWrap: "wrap" }}>
             <span className="text-2xs mono muted">{it.shortId}</span>
@@ -385,9 +396,7 @@ export function InitiativesBoard({ initial, canManage }: { initial: BoardItem[];
           )}
           <div className="row between center" style={{ flexWrap: "wrap", gap: 6 }}>
             <span className="text-xs muted truncate">{it.ownerName ?? "Unassigned"}</span>
-            <span className="text-2xs muted mono">
-              {it.shippedAt ? `Shipped ${formatDate(it.shippedAt)}` : `Added ${formatDate(it.createdAt)}`}
-            </span>
+            <Target it={it} />
           </div>
         </Link>
         {canManage && (

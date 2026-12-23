@@ -9,6 +9,8 @@ import { errorMessage } from "@/lib/action-error";
 import { statusEmailsCustomer, type NotifyPlan } from "@/lib/notify/customer-plan";
 import { useConfirm } from "@/components/confirm";
 import { useToast } from "@/components/toast";
+import { PromisePicker } from "@/components/PromisePicker";
+import { guessPromise, promiseLabel, type PromiseOn } from "@/lib/promise";
 import { Haptic } from "@/lib/haptics";
 import { useDone } from "@/lib/useDone";
 
@@ -435,6 +437,11 @@ export function ReplyComposer({
   const drafted = useDone(drafting, draftFailed);
   const [upgradeOpen, setUpgradeOpen] = useState(false);
 
+  // When to write to them again. The words of the reply fill it in ("I'll write
+  // here when it's live"), and a pick from the menu wins over them.
+  const [picked, setPicked] = useState<PromiseOn | null | undefined>(undefined);
+  const promise = picked !== undefined ? picked : guessPromise(draft);
+
   // Single setter so every draft mutation also notifies the parent (for the
   // inbox's per-row draft persistence). Thread callers omit onDraftChange.
   const setDraft = (value: string) => {
@@ -584,6 +591,7 @@ export function ReplyComposer({
     dropAiUndo();
     setDraft("");
     setPendingAttachments([]);
+    setPicked(undefined);
   }
 
   const onSend = async () => {
@@ -595,11 +603,13 @@ export function ReplyComposer({
       body,
       internal: isNote,
       attachmentIds: pendingAttachments.map(a => a.id),
+      ...(isNote ? {} : { promise }),
     }));
     setSending(false);
     if (!res) return;
+    const again = !isNote && promise ? ` You'll be reminded ${promise === "ship" ? "when it ships" : `on ${promiseLabel(promise)}`}.` : "";
     landed();
-    toast.show({ message: isNote ? "Note added. Only your team can see it." : replySentMessage(res.emailed, first) });
+    toast.show({ message: isNote ? "Note added. Only your team can see it." : replySentMessage(res.emailed, first) + again });
     onSent?.();
   };
 
@@ -807,6 +817,7 @@ export function ReplyComposer({
         )}
         {uploading && <span className="text-xs muted">Uploading…</span>}
         <div style={{ flex: 1 }} />
+        {!isNote && canWrite && <PromisePicker value={promise} onChange={setPicked} disabled={busy} words="Remind me" />}
         <Btn sm onClick={landed} disabled={busy || (!draft && pendingAttachments.length === 0)}>Clear</Btn>
         {/* Reply-and-close sits beside Send like "Close with comment"; Shipped
             (which asks first) is the one next to it. */}

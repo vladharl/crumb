@@ -201,11 +201,13 @@ export function NeedsList({ limit }: { limit?: number } = {}) {
   }
   const replies = items.filter((i) => i.kind === "reply" || i.kind === "line");
   const asks = items.filter((i) => i.proposal);
-  const tasks = items.filter((i) => !replies.includes(i) && !asks.includes(i));
+  const promised = items.filter((i) => i.kind === "promise");
+  const tasks = items.filter((i) => i.kind !== "promise" && !replies.includes(i) && !asks.includes(i));
   // Named groups with their own counts. One total over all three would sit
   // beside the inbox's number and look like the same thing.
   const groups = [
     { title: "To answer", list: replies },
+    { title: "You promised", list: promised },
     { title: "To check", list: tasks },
     { title: "Suggestions from Crumb", list: asks },
   ].filter((g) => g.list.length > 0);

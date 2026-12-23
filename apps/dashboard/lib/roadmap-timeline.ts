@@ -1,6 +1,8 @@
 // Roadmap timeline: the quarter an initiative is aimed at and how sure the
 // team is. Pure and client-safe.
 
+import { formatDate } from "./timefmt";
+
 export const QUARTER_RE = /^(\d{4})-Q([1-4])$/;
 export const CONFIDENCE = ["high", "medium", "low"] as const;
 export type Confidence = (typeof CONFIDENCE)[number];
@@ -24,6 +26,18 @@ export function addQuarters(q: string, n: number): string {
   const m = q.match(QUARTER_RE)!;
   const i = Number(m[1]) * 4 + Number(m[2]) - 1 + n;
   return `${Math.floor(i / 4)}-Q${(i % 4) + 1}`;
+}
+
+export const NO_TARGET = "No date yet";
+
+/** A roadmap card's date for the team: "By 14 Feb", "Late, was 3 Dec", "Q1 2027". */
+export function targetText(day: string | null, quarter: string | null, now = new Date()): { text: string; late: boolean } {
+  if (day) {
+    const said = formatDate(day, { now, utc: true });
+    return day < now.toISOString().slice(0, 10) ? { text: `Late, was ${said}`, late: true } : { text: `By ${said}`, late: false };
+  }
+  if (!quarter) return { text: NO_TARGET, late: false };
+  return quarter < quarterOf(now) ? { text: `Late, was ${quarterLabel(quarter)}`, late: true } : { text: quarterLabel(quarter), late: false };
 }
 
 // The quarters the editor offers: last quarter (to keep an old date visible)

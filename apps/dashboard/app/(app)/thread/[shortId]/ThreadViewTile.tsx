@@ -27,6 +27,8 @@ import { getReplayForItem } from "@/lib/replay/read";
 import { parseUserAgent } from "@/lib/replay/ua";
 import { hasFeature, integrationsAllowed, usageAnalyticsAllowed } from "@/lib/entitlements";
 import { eventsBefore } from "@/lib/usage/signals";
+import { answerDueMs } from "@/lib/reply-due";
+import { LOOP_CLOSED_STATUSES } from "@/lib/loop";
 import { emailConfigured } from "@/lib/email";
 import { customerNotifyPlan } from "@/lib/notify/customer-plan";
 import { mergedReach } from "@/lib/items/mutations";
@@ -129,6 +131,7 @@ type WorkspaceForThread = {
   jiraInstalledAt: Date | null;
   githubInstalledAt: Date | null;
   githubAppInstallId: string | null;
+  firstReplyTargetHours: number | null;
   fix: FixConfig | null;
   githubDefaultRepo: string | null;
   trackers: TrackerConfig | null;
@@ -187,6 +190,9 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
       queueId: items.queueId,
       lane: items.lane,
       replyDueAt: items.replyDueAt,
+      teamHours: sql<number | null>`(SELECT q.reply_target_hours FROM queues q WHERE q.id = ${items.queueId})`,
+      promiseDueAt: items.promiseDueAt,
+      promiseOnShip: items.promiseOnShip,
       assigneeInitials: workspaceUsers.initials,
       assigneeName: workspaceUsers.name,
       externalProvider: items.externalProvider,
@@ -515,6 +521,15 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
 
   const fixOn = fixAvailable(workspace);
   const lane = readLane(head.lane);
+  // When the answer is due, by the inbox's own rule.
+  const said = messages.filter(m => !m.internal && m.kind !== "system");
+  const lastSaid = said.at(-1);
+  const dueAt = LOOP_CLOSED_STATUSES.has(head.status) || head.mergedIntoId || lastSaid?.kind === "vendor" ? null : answerDueMs({
+    sinceMs: new Date(lastSaid?.createdAt ?? head.createdAt).getTime(),
+    targetHours: head.teamHours ?? workspace.firstReplyTargetHours ?? 24,
+    firstDueMs: head.replyDueAt?.getTime() ?? null,
+    answeredBefore: said.some(m => m.kind === "vendor"),
+  });
   const [fixRun, decision] = await Promise.all([fixOn || lane ? latestFix(head.id) : null, lane ? decisionFor(head.id) : null]);
 
   return {
@@ -581,11 +596,12 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
     notices,
     chats,
     teammates: wsAuthor, // for @-mention autocomplete + highlight (internal notes)
+    promise: head.promiseOnShip ? "ship" : head.promiseDueAt?.toISOString().slice(0, 10) ?? null,
     decisionLog: decisionLogOn(workspace.workflow),
     impact,
     queue: {
       id: head.queueId,
-      replyDueAt: head.replyDueAt?.toISOString() ?? null,
+      dueAt,
       options: await db.select({ value: queues.id, label: queues.name }).from(queues)
         .where(eq(queues.workspaceId, workspace.id)).orderBy(asc(queues.name)),
     },

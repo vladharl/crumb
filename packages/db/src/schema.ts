@@ -884,6 +884,11 @@ export const items = pgTable("items", {
   lane: varchar("lane", { length: 8 }),
   replyDueAt: timestamp("reply_due_at", { withTimezone: true }),
   replyReminded: integer("reply_reminded").notNull().default(0),
+  // What a teammate told the customer they'd do (lib/promise): write again on
+  // a day, or when it ships. Comes back under Waiting on you, then clears.
+  promiseDueAt: timestamp("promise_due_at", { withTimezone: true }),
+  promiseOnShip: boolean("promise_on_ship").notNull().default(false),
+  promiseById: uuid("promise_by_id").references(() => workspaceUsers.id, { onDelete: "set null" }),
   initiativeId: uuid("initiative_id").references(() => initiatives.id, { onDelete: "set null" }),
   // Where in the product map this request belongs (a theme or an area).
   productAreaId: uuid("product_area_id").references((): AnyPgColumn => productAreas.id, { onDelete: "set null" }),
@@ -1146,6 +1151,8 @@ export const initiatives = pgTable("initiatives", {
   // Timeline placement: the quarter it's aimed at ("2027-Q1") and how sure
   // the team is (high | medium | low). Both optional and customer-facing.
   targetQuarter: varchar("target_quarter", { length: 7 }),
+  // The day the team aims for. Team only: customers see its quarter.
+  targetDate: timestamp("target_date", { withTimezone: true }),
   confidence: varchar("confidence", { length: 8 }),
   // Usage-event names whose adoption this initiative drives. When set and the
   // initiative ships, the detail page measures pre/post adoption of these
