@@ -61,7 +61,7 @@ const CONNECTED_BY = {
   discord: "discord",
 } as const satisfies Record<Provider, keyof Workspace>;
 
-const PROVIDER_NAMES: Record<Provider, string> = {
+export const PROVIDER_NAMES: Record<Provider, string> = {
   slack: "Slack", linear: "Linear", jira: "Jira", github: "GitHub", hubspot: "HubSpot", salesforce: "Salesforce", discord: "Discord",
 };
 

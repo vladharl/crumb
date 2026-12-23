@@ -2966,6 +2966,14 @@ button.kpi-tile:focus-visible { outline: 2px solid var(--focus-ring); outline-of
 @media (prefers-reduced-motion: reduce) { button.kpi-tile { transition: none; } button.kpi-tile:hover { transform: none; } }
 
 /* Public demo: one line above every page. */
+.off-bar {
+  display: flex; align-items: center; gap: 10px;
+  margin-bottom: 16px; padding: 10px 12px 10px 14px;
+  background: var(--tint-peach); color: var(--text);
+  border-radius: 12px; font-size: 14px; font-weight: 500;
+}
+.off-bar .btn { margin-left: auto; flex: 0 0 auto; }
+
 .demo-banner {
   display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
   margin-bottom: 20px; padding: 10px 12px 10px 16px;

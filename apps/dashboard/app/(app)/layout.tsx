@@ -6,6 +6,7 @@ import { supportContactEnabled } from "@/lib/email";
 import { isDemo } from "@/lib/demo";
 import { hasFeature } from "@/lib/entitlements";
 import { countNeedsReply, loadNeedsYou } from "@/lib/needs-you";
+import { offNotices } from "@/lib/off-notice";
 import { readPortal } from "@/lib/portal/config";
 import { AppShell } from "./AppShell";
 import { THEME_BOOT } from "@/components/theme";
@@ -38,6 +39,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       supportEnabled={supportContactEnabled()}
       needs={needs}
       needsReply={needsReply}
+      off={offNotices(workspace, user.role === "admin")}
       // The wide sidebar remembers being collapsed (a cookie, so the first
       // paint is already right).
       sideMini={cookies().get("crumb_side")?.value === "mini"}

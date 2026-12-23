@@ -65,7 +65,7 @@ export function noEmailNote(plan: NotifyPlan, kind: "reply" | "status", first: s
       : `There's no email address for ${first}, so nothing gets emailed.`;
     case "unsubscribed":   return `${first} unsubscribed from email, so nothing gets emailed.`;
     case "muted":          return `${first} turned off ${kind} emails, so nothing gets emailed.`;
-    case "not_configured": return `Email delivery isn't set up yet, so ${first} won't be emailed.`;
+    case "not_configured": return `Customer email is off, so ${first} won't be emailed.`;
   }
 }
 
@@ -678,11 +678,13 @@ export function ReplyComposer({
   const empty = !draft.trim() && pendingAttachments.length === 0;
   const sendDisabled = busy || empty || (!canWrite && !isNote);
   const offerClose = !isNote && canWrite && !CLOSED_STATUSES.has(status);
+  // It came from another tool, so the reply stays in Crumb. With email off it
+  // still shows in the widget, so that one is a send.
+  const saveOnly = !notifyPlan.replies.willEmail && notifyPlan.replies.reason === "source";
   const sendLabel = isNote ? "Add note" : notifyPlan.replies.willEmail ? `Send to ${first}`
-    // Nobody gets this one: it came from another tool, and the answer belongs there.
-    : notifyPlan.replies.reason === "source" ? "Save without sending" : "Send reply";
+    : saveOnly ? "Save, don't send" : "Send reply";
   // The verb for the two closing buttons follows the same rule.
-  const closeVerb = !notifyPlan.replies.willEmail && notifyPlan.replies.reason === "source" ? "Save" : "Send";
+  const closeVerb = saveOnly ? "Save" : "Send";
   // Shown locked, not hidden, where the plan leaves AI out.
   const aiLocked = !aiReplyAvailable && !!aiUpgrade && !isNote && canWrite;
 
@@ -825,7 +827,7 @@ export function ReplyComposer({
           <Btn
             sm
             variant="primary"
-            icon={isNote ? <Ic.lock style={{ width: 12, height: 12 }} /> : <Ic.send style={{ width: 12, height: 12 }} />}
+            icon={isNote ? <Ic.lock style={{ width: 12, height: 12 }} /> : saveOnly ? undefined : <Ic.send style={{ width: 12, height: 12 }} />}
             onClick={onSend}
             disabled={sendDisabled}
             title={`${sendLabel} (⌘Enter or Ctrl-Enter)`}

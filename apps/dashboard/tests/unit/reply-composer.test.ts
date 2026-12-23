@@ -52,7 +52,7 @@ describe("composer copy: what the customer actually gets", () => {
     expect(noEmailNote(skip("source"), "reply", "Maya", "zendesk"))
       .toBe("This came in through Zendesk, so Maya won't be emailed. Follow up there too.");
     expect(noEmailNote(skip("not_configured"), "reply", "Maya", null))
-      .toBe("Email delivery isn't set up yet, so Maya won't be emailed.");
+      .toBe("Customer email is off, so Maya won't be emailed.");
     expect(noEmailNote(skip("muted"), "reply", "Maya", null)).toContain("turned off reply emails");
     expect(noEmailNote(skip("muted"), "status", "Maya", null)).toContain("turned off status emails");
     // An AI assistant logged it: named in words, with nowhere to follow up.
