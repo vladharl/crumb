@@ -63,9 +63,10 @@
   .say input { width: 100%; }
   /* The name and its button on one line, the two picks below. */
   .team { grid-template-columns: 1fr 1fr; }
-  .team > :first-child { grid-column: 1 / -1; margin-right: 92px; }
+  .team > :first-child { grid-column: 1 / -1; grid-row: 1; }
+  .team > input:first-child { width: calc(100% - 92px); }
   .team > :last-child { grid-column: 2; grid-row: 1; }
-  .team > :empty { display: none; }
+  .team > span:empty { display: none; }
   .teamHead { display: none; }
   .log { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; }
   .log > :first-child { grid-column: 1 / -1; }
