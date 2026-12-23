@@ -62,6 +62,8 @@ test("rules send reports to a fix, to product or to a person, and say why", asyn
 
   const card = page.locator(".card").filter({ hasText: "Goes to" }).filter({ hasText: "Rule" });
   await page.goto(`/thread/${bug}`);
+  // Stays open on the next requests.
+  await page.getByRole("button", { name: "All details" }).click();
   await expect(card).toContainText("Small bugs");
   await expect(card).toContainText(/would have been fixed/i);
   await page.goto(`/thread/${secret}`);

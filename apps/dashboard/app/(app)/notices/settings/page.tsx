@@ -16,7 +16,7 @@ export default async function NoticeSetup() {
   const c = workspace.notices ?? {};
   return (
     <div className={s.page}>
-      <PageHead crumb={<Link href="/notices">Notices</Link>} title="Set up" />
+      <PageHead crumb={<Link href="/notices">Message many customers</Link>} title="Set up" />
       <NoticeSettings
         perMinute={perMinute(c)}
         braze={c.braze ? { restUrl: c.braze.restUrl, eventName: c.braze.eventName } : null}

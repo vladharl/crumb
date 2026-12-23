@@ -38,14 +38,17 @@ type NavGroup = { title: string; links: NavLink[] };
 // (RoomNav), not listed in the sidebar.
 const on = (href: string) => (p: string) => p === href || p.startsWith(`${href}/`);
 
+// Notices message many customers at once: part of telling them.
+const tellPage = (p: string) => on("/initiatives/tell")(p) || on("/notices")(p);
+
 function roomPages(showAsk: boolean, portalHref: string | null, showAi: boolean): Record<string, RoomPage[]> {
   const v = (want: string | null) => (p: string, q: URLSearchParams) => p === "/insights" && (q.get("v") ?? null) === want;
   return {
     roadmap: [
-      { href: "/initiatives", label: "Board", match: p => on("/initiatives")(p) || p === "/roadmap" },
+      { href: "/initiatives", label: "Board", match: p => (on("/initiatives")(p) && !tellPage(p)) || p === "/roadmap" },
       { href: "/areas", label: "Areas", match: on("/areas") },
+      { href: "/initiatives/tell", label: "Tell customers", match: tellPage },
       { href: "/changelog", label: "Changelog", match: on("/changelog") },
-      { href: "/notices", label: "Notices", match: on("/notices") },
       portalHref
         ? { href: portalHref, label: "Ideas portal", external: true }
         : { href: "/settings/portal", label: "Ideas portal" },
@@ -125,6 +128,7 @@ const PAGE_KEYWORDS: Record<string, string> = {
   "/automation/alerts": "spike warning notify",
   "/automation/log": "history activity ai agent",
   "/areas": "product map",
+  "/initiatives/tell": "notices notify shipped heard back untold mass message announce",
   "/insights/decisions": "decision log",
   "/signals": "signals reviews posts",
   "/signals/releases": "release compare",

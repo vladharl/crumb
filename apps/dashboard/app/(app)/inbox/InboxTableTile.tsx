@@ -25,6 +25,7 @@ import { AiUsageNotice, UpgradeNotice } from "@/components/UpgradeNotice";
 import { filterCohorts } from "@/lib/integrations/analytics/cohorts";
 import { InboxTable, type InboxRow, type Assignee, type InitiativeOption } from "./InboxTable";
 import { CaptureTriage, type CaptureRow, type AccountOption } from "./CaptureTriage";
+import { SortStrip } from "./SortStrip";
 import { NotSorted } from "./NotSorted";
 import { loadUnsorted } from "@/lib/signals/evidence";
 import type { SavedView } from "./views-actions";
@@ -380,13 +381,15 @@ export async function InboxTableTile() {
       {/* Auto-triage, clustering and reply drafts share this month's AI budget;
           say so from 80% instead of letting them stop silently at the cap. */}
       {aiUsage && <AiUsageNotice percent={aiUsage.percent} resetsAt={aiUsage.resetsAt} isAdmin={isAdmin} plan={workspacePlan(workspace)} />}
-      <CaptureTriage captures={captureData.captures} accounts={captureData.accountOptions} canWrite={canWrite} />
-      <NotSorted
-        total={unsorted.total}
-        groups={unsorted.groups}
-        canWrite={canWrite}
-        requests={rawRows.filter(r => !CLOSED_STATUSES.has(r.status)).map(r => ({ shortId: r.shortId, title: r.title }))}
-      />
+      <SortStrip count={captureData.captures.length + unsorted.total}>
+        <CaptureTriage captures={captureData.captures} accounts={captureData.accountOptions} canWrite={canWrite} />
+        <NotSorted
+          total={unsorted.total}
+          groups={unsorted.groups}
+          canWrite={canWrite}
+          requests={rawRows.filter(r => !CLOSED_STATUSES.has(r.status)).map(r => ({ shortId: r.shortId, title: r.title }))}
+        />
+      </SortStrip>
       <InboxTable
         rows={rows}
         assignees={assignees}

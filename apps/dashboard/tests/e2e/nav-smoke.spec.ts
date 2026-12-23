@@ -14,6 +14,7 @@ const PAGES = [
   "/insights/decisions",
   "/insights/portfolio",
   "/areas",
+  "/initiatives/tell",
   "/automation",
   "/automation/rules/new",
   "/automation/reply-times",

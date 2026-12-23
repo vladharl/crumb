@@ -15,6 +15,7 @@ export async function tell(input: { shortId: string; email: string[]; byHand: st
   );
   if (r.ok) {
     revalidatePath("/thread/[shortId]", "page");
+    revalidatePath("/initiatives/tell");
     revalidatePath("/home");
     revalidatePath("/insights");
   }

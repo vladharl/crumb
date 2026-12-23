@@ -6,7 +6,7 @@
 export const HOME_CARDS = [
   { id: "needs",   question: "Waiting on you",                    href: "/needs-you" },
   { id: "build",   question: "What should we build?",             href: "/insights?v=revenue" },
-  { id: "untold",  question: "Who hasn't heard back?",            href: "/insights?v=loop" },
+  { id: "untold",  question: "Who hasn't heard back?",            href: "/initiatives/tell" },
   { id: "release", question: "Did a release hurt reviews?",       href: "/signals/releases" },
   { id: "risk",    question: "Which customers are at risk?",      href: "/accounts" },
   { id: "changed", question: "What changed?",                     href: "/insights" },

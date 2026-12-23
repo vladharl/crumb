@@ -32,7 +32,8 @@ test("near-duplicate items merge and combine ARR", async ({ page, request }) => 
   await expect(dialog).toContainText(/Bo at Lumen Health will get one email|won't be emailed/);
   await dialog.getByRole("button", { name: "Merge", exact: true }).click();
 
-  // The canonical (A) now shows the merged rollup.
+  // The canonical (A) now shows the merged rollup, under All details.
+  await page.addInitScript(() => localStorage.setItem("crumb-all-details", "1"));
   await expect(async () => {
     await page.goto(`/thread/${a}`);
     await expect(page.getByText(/^\d+ merged$/)).toBeVisible({ timeout: 3000 });

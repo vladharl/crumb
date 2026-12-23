@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState, useTransition, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -36,6 +36,7 @@ import { PipelinePanel } from "./PipelinePanel";
 import { RecordsPanel, type LinkedRecordView } from "./RecordsPanel";
 import { EvidencePanel } from "./EvidencePanel";
 import { TellPanel } from "./TellPanel";
+import { Info } from "../../insights/charts";
 import type { TellPerson } from "@/lib/items/mutations";
 import type { EvidenceRow } from "@/lib/signals/evidence";
 import { PortalPanel, type PortalPanelData } from "./PortalPanel";
@@ -299,6 +300,8 @@ function chatHandoffLabel(reason: string | null): string {
   }
 }
 
+const ALL_KEY = "crumb-all-details";
+
 type TrailEntry =
   | { kind: "message"; at: string; msg: ThreadMessage }
   | { kind: "event";   at: string; event: ThreadStatusEvent }
@@ -396,7 +399,7 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
   const removeItems = useDeleteItems({ onHidden: () => leave("/inbox") });
   const remove = (mode: "delete" | "spam") => removeItems([{ shortId: item.shortId, title: item.title, mergedCount: merge.mergedCount }], mode);
 
-  // Details-card property edits (assignee / type) — single-item, in place.
+  // Details-card property edits (person / type) — single-item, in place.
   function onAssign(value: string) {
     startTransition(async () => {
       if (await runAction(toast, () => assignItem(item.shortId, value === "__unassign" ? null : value))) router.refresh();
@@ -413,14 +416,14 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
   const assigneePicker = (
     <Dropdown
       size="sm"
-      ariaLabel="Assignee"
-      placeholder="Unassigned"
+      ariaLabel="Person"
+      placeholder="Nobody yet"
       value={assignee?.id ?? null}
       disabled={pending}
       searchable={teammates.length > 8}
       onChange={onAssign}
       options={[
-        { value: "__unassign", label: "Unassigned" },
+        { value: "__unassign", label: "Nobody yet" },
         ...teammates.map(t => ({ value: t.id, label: t.name })),
       ]}
     />
@@ -474,6 +477,14 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
       </div>
     );
   }
+
+  // "All details" stays as this person left it, on every request.
+  const [all, setAll] = useState(false);
+  useEffect(() => { try { setAll(localStorage.getItem(ALL_KEY) === "1"); } catch { /* no storage: closed */ } }, []);
+  const toggleAll = () => {
+    setAll(!all);
+    try { localStorage.setItem(ALL_KEY, all ? "0" : "1"); } catch { /* not remembered */ }
+  };
 
   const visible = tab === "customer" ? customerMsgs : internalMsgs;
 
@@ -767,10 +778,9 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
         {/* minWidth 0: a 1fr grid track otherwise grows to its longest nowrap
             line (a page or replay URL) instead of truncating it. */}
         <div className="col gap-4" style={{ minWidth: 0 }}>
-          {/* Details first: who this loop belongs to, what they're worth, and
-              the item's editable properties (owner, type). */}
-          <Card>
-            <CardHead title="Details" />
+          {/* Who this request belongs to, what they're worth, and the five things
+              people change on it. The rest waits under All details. */}
+          <Card id="details">
             <div className="card-body col gap-3">
               <Link href={`/accounts/${account.id}`} className="row gap-3 center"
                 style={{ textDecoration: "none", color: "inherit" }}>
@@ -781,18 +791,86 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
                 </div>
                 <Ic.chevR style={{ width: 12, height: 12, color: "var(--mute-2)" }} />
               </Link>
-              {data.impact && (
-                <>
-                  <span className="eyebrow">Revenue impact</span>
-                  <span className="text-sm">
-                    {formatArr(data.impact.arrCents, " ARR")}
-                    <span className="muted"> · {[
-                      data.impact.locations > 0 && plural(data.impact.locations, "location"),
-                      data.impact.accounts > 0 && plural(data.impact.accounts, "account"),
-                      data.impact.parents > 0 && plural(data.impact.parents, "parent group"),
-                    ].filter(Boolean).join(" · ")}</span>
-                  </span>
-                </>
+              <div className="prop">
+                <span className="text-sm muted">Status {canWrite && !notifyPlan.status.willEmail && (
+                  <Info label="Who hears about a status change">{noEmailNote(notifyPlan.status, "status", first, item.source)}</Info>
+                )}</span>
+                {canWrite ? (
+                  <Dropdown
+                    size="sm"
+                    ariaLabel="Status"
+                    placeholder={statusLabel(shown)}
+                    value={shown}
+                    disabled={statusMove.saving}
+                    onChange={s => pickStatus(s as VendorStatus, "card")}
+                    options={VENDOR_STATUS_OPTIONS.map(({ value: s, label }) => ({
+                      value: s, label,
+                      hint: s === shown ? undefined : [
+                        needsReason(s, decisionLog) && s !== item.status && "say why",
+                        statusWillEmail(s, item.status, notifyPlan.status, mergedReach) && `emails ${emailees}`,
+                      ].filter(Boolean).join(" · ") || undefined,
+                    }))}
+                  />
+                ) : <span className="text-sm">{statusLabel(shown)}</span>}
+              </div>
+              {shown === "resolved" && <span className="text-xs" style={{ color: "var(--green-deep)" }}>The customer closed this request.</span>}
+              {reasonFor?.at === "card" && reasonForm(reasonFor.status, "card")}
+              {data.queue && data.queue.options.length > 0 && (
+                <div className="prop">
+                  <span className="text-sm muted">Team</span>
+                  <div className="col gap-1">
+                  {canWrite ? (
+                    <Dropdown
+                      size="sm"
+                      ariaLabel="Team"
+                      value={data.queue.id ?? "__none"}
+                      disabled={pending}
+                      onChange={v => startTransition(async () => {
+                        if (await runAction(toast, () => setQueue(item.shortId, v === "__none" ? null : v))) router.refresh();
+                      })}
+                      options={[{ value: "__none", label: "No team" }, ...data.queue.options]}
+                    />
+                  ) : (
+                    <span className="text-sm">{data.queue.options.find(o => o.value === data.queue?.id)?.label ?? "No team"}</span>
+                  )}
+                  {data.queue.replyDueAt && !messages.some(m => m.kind === "vendor" && !m.internal) && (
+                    <span className="text-xs muted">{dueText(data.queue.replyDueAt)}</span>
+                  )}
+                  </div>
+                </div>
+              )}
+              <div className="prop">
+                <span className="text-sm muted">Person</span>
+                {canWrite ? assigneePicker : <span className="text-sm">{assignee?.name ?? "Nobody yet"}</span>}
+              </div>
+              <InitiativePanel
+                itemShortId={item.shortId}
+                current={initiative}
+                options={initiativeOptions}
+                canManage={canManageInitiatives}
+              />
+              <button type="button" className="linkish text-sm" aria-expanded={all} aria-controls="all-details" onClick={toggleAll}>
+                {all ? "Fewer details" : "All details"}
+              </button>
+              {all && (
+                <div className="col gap-3">
+              <span className="eyebrow">Type</span>
+              {canWrite ? (
+                <Dropdown
+                  size="sm"
+                  ariaLabel="Type"
+                  placeholder={item.type}
+                  value={item.type}
+                  disabled={pending}
+                  onChange={onType}
+                  options={[
+                    { value: "bug", label: "Bug" },
+                    { value: "idea", label: "Idea" },
+                    { value: "question", label: "Question" },
+                  ]}
+                />
+              ) : (
+                <span className="text-sm" style={{ textTransform: "capitalize" }}>{item.type}</span>
               )}
               <span className="eyebrow">Submitter</span>
               <div className="row gap-2 center" style={{ flexWrap: "wrap" }}>
@@ -845,154 +923,38 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
                   </div>
                 </>
               )}
-              <span className="eyebrow">Assignee</span>
-              {canWrite ? assigneePicker : assignee ? (
-                <div className="row gap-2 center">
-                  <Avatar size="sm" kind="ink">{assignee.initials}</Avatar>
-                  <span className="text-sm">{assignee.name}</span>
-                </div>
-              ) : (
-                <span className="text-sm muted">Unassigned</span>
-              )}
-              {data.queue && data.queue.options.length > 0 && (
+              {data.impact && (
                 <>
-                  <span className="eyebrow">Team</span>
-                  {canWrite ? (
-                    <Dropdown
-                      size="sm"
-                      ariaLabel="Team"
-                      value={data.queue.id ?? "__none"}
-                      disabled={pending}
-                      onChange={v => startTransition(async () => {
-                        if (await runAction(toast, () => setQueue(item.shortId, v === "__none" ? null : v))) router.refresh();
-                      })}
-                      options={[{ value: "__none", label: "No team" }, ...data.queue.options]}
-                    />
-                  ) : (
-                    <span className="text-sm">{data.queue.options.find(o => o.value === data.queue?.id)?.label ?? "No team"}</span>
-                  )}
-                  {data.queue.replyDueAt && !messages.some(m => m.kind === "vendor" && !m.internal) && (
-                    <span className="text-xs muted">{dueText(data.queue.replyDueAt)}</span>
-                  )}
+                  <span className="eyebrow">Revenue impact</span>
+                  <span className="text-sm">
+                    {formatArr(data.impact.arrCents, " ARR")}
+                    <span className="muted"> · {[
+                      data.impact.locations > 0 && plural(data.impact.locations, "location"),
+                      data.impact.accounts > 0 && plural(data.impact.accounts, "account"),
+                      data.impact.parents > 0 && plural(data.impact.parents, "parent group"),
+                    ].filter(Boolean).join(" · ")}</span>
+                  </span>
                 </>
               )}
-              <span className="eyebrow">Type</span>
-              {canWrite ? (
-                <Dropdown
-                  size="sm"
-                  ariaLabel="Type"
-                  placeholder={item.type}
-                  value={item.type}
-                  disabled={pending}
-                  onChange={onType}
-                  options={[
-                    { value: "bug", label: "Bug" },
-                    { value: "idea", label: "Idea" },
-                    { value: "question", label: "Question" },
-                  ]}
-                />
-              ) : (
-                <span className="text-sm" style={{ textTransform: "capitalize" }}>{item.type}</span>
+                </div>
               )}
             </div>
           </Card>
 
-          <Card>
-            <CardHead title="Status" />
-            <div className="card-body col gap-1">
-              {shown === "resolved" && (
-                // "resolved" is customer-only — it isn't one of the settable
-                // rows below, so surface the current state explicitly. The vendor
-                // can still pick another status to reopen the loop.
-                <span className="row gap-2 center text-xs" style={{ marginBottom: 6, color: "var(--green-deep)" }}>
-                  <StatusDot status="resolved" />
-                  The customer closed this request.
-                </span>
-              )}
-              {!canWrite && <span className="text-xs muted" style={{ marginBottom: 4 }}>Viewers can't change status.</span>}
-              {canWrite && !notifyPlan.status.willEmail && (
-                <p className="note text-xs muted" style={{ marginBottom: 6 }}>
-                  {noEmailNote(notifyPlan.status, "status", first, item.source)}
-                </p>
-              )}
-              {/* All 8 vendor statuses in one column. The reason-required ones
-                  open an inline reason form below their row; the ones that
-                  will email the customer say so. */}
-              {VENDOR_STATUS_OPTIONS.map(({ value: s, label: l }) => {
-                const isCurrent = shown === s;
-                // Going back to the saved status is an undo, so no reason.
-                const askReason = needsReason(s, decisionLog) && s !== item.status;
-                const emails = statusWillEmail(s, item.status, notifyPlan.status, mergedReach);
-                const hint = isCurrent ? "" : [
-                  askReason && "say why",
-                  emails && `emails ${emailees}`,
-                ].filter(Boolean).join(" · ");
-                return (
-                  <div key={s}>
-                    <button
-                      onClick={() => pickStatus(s, "card")}
-                      disabled={statusMove.saving || isCurrent || !canWrite}
-                      className="nav-item"
-                      aria-current={isCurrent || undefined}
-                      style={{ justifyContent: "flex-start", gap: 12, width: "100%" }}
-                    >
-                      <StatusDot status={s} />
-                      <span className={isCurrent ? "fw-med" : ""}>{l}</span>
-                      {hint && <span className="text-2xs muted" style={{ marginLeft: "auto" }}>{hint}</span>}
-                    </button>
-
-                    {reasonFor?.status === s && reasonFor.at === "card" && reasonForm(s, "card")}
-                  </div>
-                );
-              })}
-            </div>
-          </Card>
-
-          {data.portal && <PortalPanel itemShortId={item.shortId} data={data.portal} canModerate={canWrite && !demo} />}
-
-          {data.score && <ScoreCard score={data.score} />}
-
+          {/* These ask for something, or show what the customer saw. */}
           {!!data.tell?.people.length && <TellPanel shortId={item.shortId} status={data.tell.status} people={data.tell.people} canWrite={canWrite && !demo} />}
 
-          {!!data.linkedRecords?.length && <RecordsPanel records={data.linkedRecords} />}
-
-          {!!data.evidence?.length && <EvidencePanel rows={data.evidence} canWrite={canWrite && !demo} />}
-
-          {data.pipeline && (
-            <PipelinePanel itemShortId={item.shortId} data={data.pipeline} canManage={canManageInitiatives && !demo} nowMs={data.pipeline.nowMs} />
-          )}
-
-          <InitiativePanel
-            itemShortId={item.shortId}
-            current={initiative}
-            options={initiativeOptions}
-            canManage={canManageInitiatives}
-          />
-
-          <AreaPanel itemShortId={item.shortId} data={area} canManage={canManageInitiatives} />
-
-          <CustomFieldsCard
-            entity="item"
-            target={item.shortId}
-            fields={fields.defs}
-            values={fields.values}
-            canEdit={canManageInitiatives && !demo}
-            isAdmin={isAdmin && !demo}
-          />
+          {data.phi && <PhiPanel shortId={item.shortId} data={data.phi} demo={demo} />}
 
           {!initiative && suggestion && canManageInitiatives && (
             <ThreadSuggestionCard suggestion={suggestion} itemShortId={item.shortId} />
           )}
 
-          {data.phi && <PhiPanel shortId={item.shortId} data={data.phi} demo={demo} />}
-
-          {canManageInitiatives && (
+          {canManageInitiatives && (all || merge.pendingSuggestion || merge.mergedInto) && (
             <MergePanel itemShortId={item.shortId} canManage={canWrite} merge={merge} />
           )}
 
-          {data.route && <RoutePanel itemShortId={item.shortId} route={data.route} canMove={canManageInitiatives && !demo} canFix={!!fix} />}
-
-          {fix && canManageInitiatives && !demo && <FixPanel itemShortId={item.shortId} fix={fix.latest} merged={fix.merged} turnedDown={fix.turnedDown} />}
+          {fix && (all || fix.latest) && canManageInitiatives && !demo && <FixPanel itemShortId={item.shortId} fix={fix.latest} merged={fix.merged} turnedDown={fix.turnedDown} />}
 
           {/* Keyed by whether a ticket is linked, so linking or unlinking
               starts the tile afresh: an unlink doesn't bring back the closed
@@ -1018,10 +980,38 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
             }}
           />
 
+          {!!data.evidence?.length && <EvidencePanel rows={data.evidence} canWrite={canWrite && !demo} />}
+
           {replay && <ReplaySessionCard replay={replay} />}
 
-          {usageBreadcrumb && usageBreadcrumb.length > 0 && <UsageBreadcrumbCard entries={usageBreadcrumb} />}
+          {all && (
+            <div id="all-details" className="col gap-4">
+              {data.portal && <PortalPanel itemShortId={item.shortId} data={data.portal} canModerate={canWrite && !demo} />}
 
+              {data.score && <ScoreCard score={data.score} />}
+
+              {!!data.linkedRecords?.length && <RecordsPanel records={data.linkedRecords} />}
+
+              {data.pipeline && (
+                <PipelinePanel itemShortId={item.shortId} data={data.pipeline} canManage={canManageInitiatives && !demo} nowMs={data.pipeline.nowMs} />
+              )}
+
+              <AreaPanel itemShortId={item.shortId} data={area} canManage={canManageInitiatives} />
+
+              <CustomFieldsCard
+                entity="item"
+                target={item.shortId}
+                fields={fields.defs}
+                values={fields.values}
+                canEdit={canManageInitiatives && !demo}
+                isAdmin={isAdmin && !demo}
+              />
+
+              {data.route && <RoutePanel itemShortId={item.shortId} route={data.route} canMove={canManageInitiatives && !demo} canFix={!!fix} />}
+
+              {usageBreadcrumb && usageBreadcrumb.length > 0 && <UsageBreadcrumbCard entries={usageBreadcrumb} />}
+            </div>
+          )}
         </div>
       </div>
     </>
