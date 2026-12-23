@@ -30,15 +30,15 @@ async function pick(page: Page, label: string, option: string) {
 }
 
 async function addRule(page: Page, name: string, type: string, lane: string) {
-  await page.getByRole("button", { name: "Add rule" }).click();
-  const form = page.locator(".wf-form").filter({ has: page.getByPlaceholder("Defects to Support") });
-  await form.getByPlaceholder("Defects to Support").fill(name);
+  await page.goto("/automation");
+  await page.getByRole("link", { name: "Add rule" }).click();
   await pick(page, "Type", type);
   await page.keyboard.press("Escape");
-  await pick(page, "Goes to", lane);
-  await form.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(form).toHaveCount(0);
-  await expect(page.getByText(name).first()).toBeVisible();
+  await pick(page, "Then", lane);
+  await page.getByLabel("and call this rule").fill(name);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page).toHaveURL(/\/automation$/);
+  await expect(page.getByRole("link", { name: `${type}s`, exact: true })).toBeVisible();
 }
 
 test("rules send reports to a fix, to product or to a person, and say why", async ({ page, request }) => {
@@ -46,9 +46,9 @@ test("rules send reports to a fix, to product or to a person, and say why", asyn
   const tag = uniqueTag();
   const from = { email: `cara+${tag}@acme.co`, accountName: "Acme Co", name: "Cara" };
 
-  await page.goto("/settings/workflow");
-  await addRule(page, "Small bugs", "Bug", "Auto-fix");
-  await addRule(page, "Ideas", "Idea", "Product");
+  await addRule(page, "Small bugs", "Bug", "let Crumb write a fix");
+  await addRule(page, "Ideas", "Idea", "mark it for product");
+  await page.goto("/automation/auto-fix");
   await pick(page, "Auto-fix", "Watch only");
   await expect(page.locator("#auto-fix").getByText("Watch only").first()).toBeVisible();
   await expect(drop(page, "Most changed lines")).toBeVisible();
@@ -75,9 +75,12 @@ test("rules send reports to a fix, to product or to a person, and say why", asyn
   await expect(card).toContainText(/from product/);
   await expect.poll(() => lane(idea)).toBe("person");
 
-  await page.goto("/settings/workflow");
+  await page.goto("/automation");
   await page.getByRole("button", { name: "Try on past requests" }).click();
   await expect(page.getByText(`Dark theme ${tag}`)).toBeVisible();
+  await page.goto("/automation/log");
+  await expect(page.getByText(new RegExp(`to product: Dark theme ${tag}`))).toBeVisible();
+  await page.goto("/automation/auto-fix");
   await expect(page.locator("#auto-fix")).toContainText("never moved by a teammate");
 });
 

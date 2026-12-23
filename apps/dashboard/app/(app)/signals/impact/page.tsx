@@ -9,11 +9,11 @@ import { signalsAiReady } from "@/lib/signals/process";
 import { impactReport, isSignificant, MIN_COHORT, type ImpactRow, type Outcome } from "@/lib/signals/impact";
 import { ImpactPick } from "./ImpactPick";
 import { OutcomeUpload } from "./OutcomeUpload";
-import s from "../alerts/alerts.module.css";
+import s from "../../automation/alerts/alerts.module.css";
 import sig from "../signals.module.css";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Impact · Signals" };
+export const metadata = { title: "Churn and wins" };
 
 const pct = (r: number) => `${(r * 100).toFixed(r > 0 && r < 0.1 ? 1 : 0)}%`;
 
@@ -37,7 +37,7 @@ export default async function Impact({ searchParams }: { searchParams?: Record<s
   const sources = report.outcomes.uploaded + report.outcomes.crm;
   return (
     <div className={sig.page}>
-      <PageHead crumb={<Link href="/signals">Signals</Link>} title="Impact"
+      <PageHead crumb="Reports" title="Churn and wins"
         lede={`Of the customers who raised each topic, how many ${noun} within ${days} days, against customers who wrote in but never raised it.`}
         actions={<ImpactPick outcome={outcome} days={days} />} />
       {!ai && (

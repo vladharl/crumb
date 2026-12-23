@@ -39,48 +39,14 @@ type TourStep = {
 };
 
 const STEPS: TourStep[] = [
-  {
-    target: "inbox",
-    icon: "inbox",
-    title: "Every request is an open loop",
-    body: "Feedback lands here from your widget, email and connected tools, with the customer's account attached. Each request is a loop that stays open until the customer hears the outcome.",
-  },
-  {
-    target: "accounts",
-    icon: "building",
-    title: "Weigh loops by revenue",
-    body: "Everyone who's sent feedback, sorted by ARR, so you answer the loops that matter most first. The view to open before every QBR.",
-  },
-  {
-    target: "initiatives",
-    icon: "road",
-    title: "Decide in the open",
-    body: "Group loops into themes on a Now / Next / Later board, and mark it public so customers can watch their feedback move toward shipped.",
-  },
-  {
-    target: "insights",
-    icon: "chart",
-    title: "Watch the loop shrink",
-    body: "One number to beat: how long customers wait to hear back. Loop time, open loops, and the ARR sitting on an answer all live here.",
-  },
-  {
-    target: "cmdk",
-    icon: "search",
-    title: "Jump anywhere",
-    body: "Press ⌘K (Ctrl-K) to jump to any page or setting without leaving the keyboard.",
-  },
-  {
-    target: "notifs",
-    icon: "check",
-    title: "When the ball comes back",
-    body: "Replies to answer, @mentions and fixes that wait on you collect under Needs you, each with the one button that does it. Choose what also reaches you by email or Slack in Settings → Notifications.",
-  },
-  {
-    target: "settings",
-    icon: "settings",
-    title: "Close your first loop",
-    body: "Install the widget, connect Slack or your CRM, and invite teammates from here. When something ships, mark it Shipped: Crumb tells the customer, and that closes the loop.",
-  },
+  { target: "inbox", icon: "inbox", title: "Inbox", body: "Every request lands here with its customer attached. Answer it, and it stays open until the customer hears the outcome." },
+  { target: "roadmap", icon: "road", title: "Roadmap", body: "Group requests into roadmap items on a Now, Next, Later board. Make it public if customers may watch." },
+  { target: "customers", icon: "building", title: "Customers", body: "Everyone who sent feedback, with what they pay and what they still wait for." },
+  { target: "reports", icon: "chart", title: "Reports", body: "What customers want, how fast you answer, and why you said no." },
+  { target: "automation", icon: "bolt", title: "Automation", body: "Say who gets which requests and how soon they should answer. You also see what Crumb did." },
+  { target: "cmdk", icon: "search", title: "Search", body: "Press ⌘K (Ctrl-K) to open any page or setting." },
+  { target: "notifs", icon: "check", title: "Needs you", body: "Replies, mentions and fixes that wait for you, each with the one button that does it." },
+  { target: "settings", icon: "settings", title: "Settings", body: "Install the widget, connect your tools and invite your team." },
 ];
 
 const MOBILE_QUERY = "(max-width: 767px)";

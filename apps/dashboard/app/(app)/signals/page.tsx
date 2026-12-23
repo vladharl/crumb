@@ -9,7 +9,7 @@ import { SignalList } from "./SignalList";
 import s from "./signals.module.css";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Signals" };
+export const metadata = { title: "All feedback" };
 
 const PAGE = 50;
 
@@ -33,7 +33,7 @@ export default async function Signals({ searchParams }: { searchParams?: Record<
   const fmt = (n: number) => n.toLocaleString("en-US");
   return (
     <div className={s.page}>
-      <PageHead title="Signals" />
+      <PageHead title="All feedback" crumb="Reports" />
       <SignalsToolbar path="/signals" query={query} options={options} resultCount={summary.total} />
       <div className={s.kpis}>
         <div className={s.kpi}>

@@ -26,7 +26,7 @@ import { can } from "@/lib/permissions";
 import { maskArrDeep } from "@/lib/arr-mask";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Product map" };
+export const metadata = { title: "Areas" };
 
 export default async function AreasPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
@@ -78,7 +78,7 @@ export default async function AreasPage({ searchParams }: { searchParams: Promis
   if (!all.length || importing) {
     return (
       <>
-        <PageHead crumb="Product map" title={all.length ? "Import a map" : "Map your product"}
+        <PageHead crumb="Areas" title={all.length ? "Import a map" : "Map your product"}
           actions={all.length ? <Link href="/areas" className="btn sm" style={{ textDecoration: "none" }}>Cancel</Link> : null} />
         {canEdit
           ? <MapSetup productName={workspace.name} hasMap={all.length > 0} canScan={ai} start={importing ?? undefined} />
@@ -91,8 +91,8 @@ export default async function AreasPage({ searchParams }: { searchParams: Promis
   return (
     <>
       <PageHead
-        crumb="Product map"
-        title="Product map"
+        crumb="Roadmap"
+        title="Areas"
         actions={canEdit ? (
           <>
             <Link href="/areas/edit" className="btn sm" style={{ textDecoration: "none" }}>Edit</Link>

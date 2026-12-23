@@ -4,6 +4,7 @@ import { requireSession } from "@/lib/auth";
 import { isCloud } from "@/lib/tier";
 import { supportContactEnabled } from "@/lib/email";
 import { isDemo } from "@/lib/demo";
+import { hasFeature } from "@/lib/entitlements";
 import { loadNeedsYou } from "@/lib/needs-you";
 import { readPortal } from "@/lib/portal/config";
 import { AppShell } from "./AppShell";
@@ -25,6 +26,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         initials: user.initials,
         workspaceName: workspace.name,
       }}
+      showAi={hasFeature(workspace, "ai")}
       showAsk={isCloud() && !isDemo(workspace)}
       // The sidebar's "Ideas portal" opens the live page once it's published.
       portalHref={readPortal(workspace.portal).enabled ? `/${workspace.slug}/ideas` : null}

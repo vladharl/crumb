@@ -25,7 +25,7 @@ export type InboxFilters = {
   assignee: string | null;   // ASSIGNEE_ME, ASSIGNEE_NONE or a member id
   account: string | null;
   initiative: string | null; // an initiative id or INITIATIVE_NONE
-  queue: string | null;      // a queue id (Settings > Workflow)
+  queue: string | null;      // a team id (Automation > Reply times)
   lane: string | null;       // fix | product | person (lib/flow)
   line: string | null;       // a product line id or INITIATIVE_NONE (no line)
   // ARR band and custom-field filters (lib/account-filters).

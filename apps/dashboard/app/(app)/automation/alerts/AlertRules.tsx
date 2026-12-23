@@ -29,7 +29,7 @@ function Row({ r, canEdit, editor }: { r: RuleRow; canEdit: boolean; editor: Edi
       <div className={s.ruleMain}>
         <div className={s.ruleName}>{r.name}</div>
         <div className="text-sm">{r.describe}</div>
-        <div className="text-xs muted">{r.sendTo}{r.lastFired ? ` · Last fired ${r.lastFired}` : " · Has not fired yet"}</div>
+        <div className="text-xs muted">{r.sendTo}{r.lastFired ? ` · Last sent ${r.lastFired}` : " · Not sent yet"}</div>
       </div>
       {canEdit && (
         <div className={s.ruleActions}>

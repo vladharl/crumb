@@ -17,7 +17,7 @@ const MODES: Array<{ value: Settings["mode"]; label: string }> = [
 
 // GitHub card, admins: what the test customer's bug reports start, and the page
 // where a teammate plays them. Real customers' reports follow the rules in
-// Settings > Routing.
+// Automation.
 export function FixAuto({ repo, mode, testUrl }: { repo: string; mode: Settings["mode"]; testUrl: string | null }) {
   const router = useRouter();
   const [url, setUrl] = useState(testUrl ?? "");
@@ -66,7 +66,7 @@ export function FixAuto({ repo, mode, testUrl }: { repo: string; mode: Settings[
             : testUrl && <Btn sm variant="primary" type="button" icon={<Ic.user style={{ width: 11, height: 11 }} />} disabled={pending} onClick={play}>Play the customer</Btn>}
         </form>
       )}
-      <Link href="/settings/workflow#auto-fix" className="text-xs" style={{ color: "var(--ink)" }}>Set what real customers' reports start</Link>
+      <Link href="/automation/auto-fix" className="text-xs" style={{ color: "var(--ink)" }}>Set what real customers' reports start</Link>
       {error && <p role="alert" className="text-xs" style={{ margin: 0, color: "var(--err-text)" }}>{errorMessage(error)}</p>}
     </div>
   );

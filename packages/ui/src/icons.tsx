@@ -19,6 +19,11 @@ export const Ic = {
       <path d="M4 14V8M8 14V3M12 14v-5" />
     </svg>
   ),
+  bolt: (p: IconProps) => (
+    <svg {...p} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M9 1.8 3.2 9h4L6.6 14.2 12.8 7h-4z" />
+    </svg>
+  ),
   pulse: (p: IconProps) => (
     <svg {...p} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">
       <path d="M1.5 8h3l1.5-4 2.5 8 2-6 1 2h3" />

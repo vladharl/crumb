@@ -230,7 +230,7 @@ export async function loadNeedsYou(ws: Workspace, user: WorkspaceUser): Promise<
         kind: "fix", section: "settings",
         title: "Auto-fix stopped itself",
         sub: `${paused.bad} of the last ${paused.of} fixes failed or were turned down`,
-        href: "/settings/workflow#auto-fix",
+        href: "/automation/auto-fix",
         action: "Look",
         at: iso(paused.at),
       });

@@ -13,7 +13,7 @@ type Opt = { value: string; label: string };
 export type EditorAlert = { id: string; name: string; config: SignalAlertConfig };
 
 const EACH = "each", ALL = "all";
-const METRICS: Opt[] = [{ value: "volume", label: "More signals than usual" }, { value: "negative", label: "More negative signals than usual" }];
+const METRICS: Opt[] = [{ value: "volume", label: "More feedback than usual" }, { value: "negative", label: "More complaints than usual" }];
 const WINDOWS: Opt[] = [{ value: "1", label: "In the last hour" }, { value: "6", label: "In the last 6 hours" }, { value: "24", label: "In the last 24 hours" }];
 const SENS: Opt[] = [{ value: "high", label: "High: more alerts" }, { value: "normal", label: "Normal" }, { value: "low", label: "Low: only big spikes" }];
 const CHANNELS: Opt[] = [{ value: "production", label: "Released apps" }, { value: "beta", label: "Beta only" }, { value: "all", label: "Released and beta" }];
@@ -47,7 +47,7 @@ export function AlertEditor({ initial, topics, kinds, platforms, members, channe
   const slackOpts: Opt[] = channels ? [{ value: "", label: "No channel" }, ...channels, ...(c?.slack && !channels.some(o => o.value === c.slack!.id) ? [{ value: c.slack.id, label: `#${c.slack.name}` }] : [])] : [];
   const watchOpts: Opt[] = [
     ...(hasTopics ? [{ value: EACH, label: "Each topic on its own" }] : []),
-    { value: ALL, label: "All signals together" },
+    { value: ALL, label: "All feedback together" },
     ...topics,
   ];
 
@@ -78,8 +78,8 @@ export function AlertEditor({ initial, topics, kinds, platforms, members, channe
         <label className="text-xs muted" htmlFor="al-name">Name</label>
         <input id="al-name" className="input" value={name} maxLength={80} onChange={e => setName(e.target.value)} placeholder="Login problems" />
         <span className="eyebrow wf-span">Watch</span>
-        <label className="text-xs muted">Signals</label>
-        <Dropdown ariaLabel="Signals" value={watch} options={watchOpts} onChange={setWatch} searchable={watchOpts.length > 8} />
+        <label className="text-xs muted">Feedback</label>
+        <Dropdown ariaLabel="Feedback" value={watch} options={watchOpts} onChange={setWatch} searchable={watchOpts.length > 8} />
         <label className="text-xs muted">Source</label>
         <Dropdown ariaLabel="Source" value={kind} options={[{ value: "", label: "Any source" }, ...kinds]} onChange={setKind} />
         {platforms.length > 0 && <><label className="text-xs muted">Platform</label>

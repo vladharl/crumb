@@ -18,7 +18,7 @@ export default async function ImportAttributesPage() {
   return (
     <>
       <PageHead
-        crumb="Accounts"
+        crumb="Customers"
         title="Import account data"
         actions={<Link href="/accounts" className="btn sm" style={{ textDecoration: "none" }}>Done</Link>}
       />

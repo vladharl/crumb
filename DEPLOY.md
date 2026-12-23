@@ -163,7 +163,7 @@ reads the secret from it (adjust the path if you cloned somewhere other than
 */20 * * * * curl -fsS -X POST -H "X-Crumb-Sweep-Secret: $(sed -n 's/^CRUMB_INTERNAL_SWEEP_SECRET=//p' $HOME/crumb/.env)" http://127.0.0.1:3000/api/v1/internal/feedback-sync
 # Daily at 9:00 (server time): email each teammate's daily or weekly digest (each gets at most one per period), then embed items AI-entitled workspaces still lack (Cloud)
 0 9 * * * curl -fsS -X POST -H "X-Crumb-Sweep-Secret: $(sed -n 's/^CRUMB_INTERNAL_SWEEP_SECRET=//p' $HOME/crumb/.env)" http://127.0.0.1:3000/api/v1/internal/digest
-# Every 15 minutes: first-reply reminders for requests in a queue (Settings > Workflow); no-op until a queue has a target
+# Every 15 minutes: first-reply reminders for requests with a team (Automation > Reply times); no-op until a team exists
 */15 * * * * curl -fsS -X POST -H "X-Crumb-Sweep-Secret: $(sed -n 's/^CRUMB_INTERNAL_SWEEP_SECRET=//p' $HOME/crumb/.env)" http://127.0.0.1:3000/api/v1/internal/reply-timers
 # Hourly, at :05: email the dashboards whose schedule has come up (Insights > Dashboards); each goes out at most once a day or week
 5 * * * * curl -fsS -X POST -H "X-Crumb-Sweep-Secret: $(sed -n 's/^CRUMB_INTERNAL_SWEEP_SECRET=//p' $HOME/crumb/.env)" http://127.0.0.1:3000/api/v1/internal/dashboards

@@ -1,14 +1,14 @@
 import { test, expect } from "@playwright/test";
 
-// The five rooms: Home, Inbox, Roadmap, Customers, Reports, the same for
+// The six rooms: Home, Inbox, Roadmap, Customers, Reports, Automation, the same for
 // everyone. A room's own pages are tabs (Roadmap) or one dropdown (Reports)
 // above the page, not sidebar entries. Settings takes the sidebar over with a
 // way back, and the avatar menu does not repeat Settings.
 
-test("the sidebar holds the five rooms and Settings", async ({ page }) => {
+test("the sidebar holds the six rooms and Settings", async ({ page }) => {
   await page.goto("/home");
   const side = page.locator("aside.side");
-  for (const room of ["Home", "Inbox", "Roadmap", "Customers", "Reports", "Settings"]) {
+  for (const room of ["Home", "Inbox", "Roadmap", "Customers", "Reports", "Automation", "Settings"]) {
     await expect(side.getByRole("link", { name: new RegExp(`^${room}`) })).toBeVisible();
   }
   for (const gone of ["Signals", "Initiatives", "Map", "Insights", "Needs you"]) {

@@ -57,13 +57,13 @@ export async function saveAlert(input: AlertInput): Promise<Result> {
     const [row] = await db.update(signalAlertRules).set({ name, config, updatedAt: new Date() })
       .where(and(eq(signalAlertRules.id, input.id), eq(signalAlertRules.workspaceId, s.workspace.id))).returning({ id: signalAlertRules.id });
     if (!row) return { ok: false, error: "That alert no longer exists." };
-    revalidatePath("/signals/alerts");
+    revalidatePath("/automation/alerts");
     return { ok: true, id: row.id };
   }
   const [{ n }] = await db.execute<{ n: number }>(sql`SELECT count(*)::int AS n FROM signal_alert_rules WHERE workspace_id = ${s.workspace.id}`) as unknown as [{ n: number }];
   if (n >= LIMIT) return { ok: false, error: `A workspace can have ${LIMIT} alerts.` };
   const [row] = await db.insert(signalAlertRules).values({ workspaceId: s.workspace.id, name, config, byWorkspaceUserId: s.user.id }).returning({ id: signalAlertRules.id });
-  revalidatePath("/signals/alerts");
+  revalidatePath("/automation/alerts");
   return { ok: true, id: row!.id };
 }
 
@@ -71,7 +71,7 @@ export async function setAlertEnabled(id: string, enabled: boolean): Promise<Res
   let s; try { s = await editor(); } catch { return { ok: false, error: "Only admins and PMs can change alerts." }; }
   if (!UUID.test(id)) return { ok: false, error: "That alert no longer exists." };
   await db.update(signalAlertRules).set({ enabled, updatedAt: new Date() }).where(and(eq(signalAlertRules.id, id), eq(signalAlertRules.workspaceId, s.workspace.id)));
-  revalidatePath("/signals/alerts");
+  revalidatePath("/automation/alerts");
   return { ok: true, id };
 }
 
@@ -79,6 +79,6 @@ export async function deleteAlert(id: string): Promise<Result> {
   let s; try { s = await editor(); } catch { return { ok: false, error: "Only admins and PMs can change alerts." }; }
   if (!UUID.test(id)) return { ok: false, error: "That alert no longer exists." };
   await db.delete(signalAlertRules).where(and(eq(signalAlertRules.id, id), eq(signalAlertRules.workspaceId, s.workspace.id)));
-  revalidatePath("/signals/alerts");
+  revalidatePath("/automation/alerts");
   return { ok: true, id };
 }

@@ -25,7 +25,7 @@ export default async function Portfolio({ searchParams }: { searchParams?: Recor
   const q = searchParams?.t && searchParams.t !== "3m" ? `&t=${encodeURIComponent(searchParams.t)}` : "";
   return (
     <div className={s.page}>
-      <PageHead crumb={<Link href="/insights">Insights</Link>} title="Portfolio" />
+      <PageHead crumb="Reports" title="Portfolio" />
       <div className={s.reqHead}>
         <RangePick value={scope.range.key === "custom" ? "3m" : scope.range.key} />
         <span className="text-sm muted">New and shipped: {rangeLabel(scope.range).toLowerCase()}. Open and ARR: now.</span>

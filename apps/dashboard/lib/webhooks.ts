@@ -507,7 +507,7 @@ export const EVENT_DOCS: { [K in EventType]: { when: string; sample: Extract<Cru
       alert: {
         id: "3f8a1c2e-6b4d-4e90-a7c5-2d1e9b8f6a40", rule: "Login problems", metric: "volume", topic: "Login crashes",
         window_start: "2026-12-01T09:00:00.000Z", window_end: AT, observed: 42, expected: 3.1,
-        url: "https://crumb-app.localhostlabs.net/signals/alerts",
+        url: "https://crumb-app.localhostlabs.net/automation/alerts",
       },
     },
   },

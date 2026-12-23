@@ -47,9 +47,8 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
       ] },
   ] },
   { title: "Requests", items: [
-    { href: "/settings/fields",        label: "Fields", keywords: "custom fields properties" },
+    { href: "/settings/fields",        label: "Fields", keywords: "custom fields properties ask for a reason decision log" },
     { href: "/settings/scoring",       label: "Scoring", keywords: "rice priority score formula" },
-    { href: "/settings/workflow",      label: "Routing", keywords: "workflow queues rules sla reply target decision log" },
     { href: "/settings/product-lines", label: "Product lines", keywords: "portfolio products" },
   ] },
   { title: "Accounts", items: [

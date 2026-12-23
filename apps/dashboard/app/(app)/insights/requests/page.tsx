@@ -14,7 +14,7 @@ import { AGE_BUCKETS } from "@/lib/insights/data";
 import s from "../insights.module.css";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Insights requests" };
+export const metadata = { title: "Requests" };
 
 const LIMIT = 200;
 const TITLES: Record<Metric, string> = {
