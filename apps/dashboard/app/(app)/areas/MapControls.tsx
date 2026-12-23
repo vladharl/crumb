@@ -48,7 +48,6 @@ export function MapControls({ state, statusCounts, areaCount, fields = [], arrHi
   const [from, setFrom] = useState(state.from ?? "");
   const [to, setTo] = useState(state.to ?? "");
   const [custom, setCustom] = useState(state.t === "custom");
-  const rootRef = useRef<HTMLDivElement>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const id = useId();
@@ -105,7 +104,7 @@ export function MapControls({ state, statusCounts, areaCount, fields = [], arrHi
     if (!open) return;
     const onDown = (e: PointerEvent) => {
       const t = e.target as Node;
-      if (rootRef.current?.contains(t) || panelRef.current?.contains(t)) return;
+      if (btnRef.current?.contains(t) || panelRef.current?.contains(t)) return;
       close(false);
     };
     document.addEventListener("pointerdown", onDown);
@@ -253,7 +252,7 @@ export function MapControls({ state, statusCounts, areaCount, fields = [], arrHi
         onChange={(v) => switchView(() => go({ v: v as MapView }), v)} />
       {!arrHidden && <Dropdown size="sm" ariaLabel="Size" value={state.by} options={SIZE_OPTIONS}
         onChange={(v) => go({ by: v as SizeBy })} />}
-      <div ref={rootRef} className={css.root} onKeyDown={onKey} id={id}>
+      <div className={css.root} onKeyDown={onKey} id={id}>
         <button ref={btnRef} type="button" className={`dd-trigger sm ${css.trigger} ${open ? css.triggerOpen : ""}`}
           aria-haspopup="dialog" aria-expanded={open}
           aria-label={`Filter${count ? `, ${count} on` : ""}`}

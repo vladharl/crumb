@@ -11,6 +11,7 @@ import {
 } from "@/lib/insights/scope";
 import * as Raw from "@/lib/insights/data";
 import { HIDDEN_ARR, maskArrDeep } from "@/lib/arr-mask";
+import { SplitPick } from "./SplitPick";
 import { ChartOrTable, Info, LineChart, Spark, TrendBars, type TrendPoint } from "./charts";
 import { MakeInitiative, NotifyAllButton, NotifyButton, TargetPicker } from "./Actions";
 import { SegmentPick } from "./SegmentPick";
@@ -259,7 +260,7 @@ export async function UntoldCard({ ctx, canManage, q, empty }: CardProps) {
   );
 }
 
-const SPLIT_LABEL: Record<string, string> = { none: "Total", type: "By type", status: "By status" };
+const SPLIT_LABEL: Record<string, string> = { none: "No split", type: "By type", status: "By status" };
 
 /** Requests over the range, split by type or status. */
 export async function TrendCard({ ctx, q }: CardProps) {
@@ -280,9 +281,7 @@ export async function TrendCard({ ctx, q }: CardProps) {
   return (
     <Card>
       <CardHead title={q ?? "Requests over time"} after={
-        <span className={s.splitLinks} role="group" aria-label="Split the chart">
-          <SplitMenu scope={ctx.s} />
-        </span>
+        <SplitPick value={ctx.s.split} options={(["none", "type", "status"] as const).map(k => ({ value: k, label: SPLIT_LABEL[k], href: insightsHref(ctx.s, { split: k }) }))} />
       } />
       <div className="card-body">
         {total === 0 ? <Empty>No requests in this range yet.</Empty> : (
@@ -295,20 +294,6 @@ export async function TrendCard({ ctx, q }: CardProps) {
         )}
       </div>
     </Card>
-  );
-}
-
-/** The split choice as a dropdown of links (works without script). */
-function SplitMenu({ scope }: { scope: Scope }) {
-  return (
-    <details className={s.mini}>
-      <summary className="dd-trigger sm">Split: {SPLIT_LABEL[scope.split]}<span aria-hidden className={s.chev}>▾</span></summary>
-      <div className={s.miniMenu}>
-        {(["none", "type", "status"] as const).map(k => (
-          <Link key={k} href={insightsHref(scope, { split: k })} scroll={false} aria-current={scope.split === k ? "true" : undefined}>{SPLIT_LABEL[k]}</Link>
-        ))}
-      </div>
-    </details>
   );
 }
 
