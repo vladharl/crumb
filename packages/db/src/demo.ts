@@ -111,7 +111,7 @@ export async function seedDemo(slug: string): Promise<string> {
   const iniRows = await db.insert(initiatives).values(iniSeeds.map((s, i) => ({
     workspaceId: ws.id, seq: i + 1, shortId: `IN-${i + 1}`, name: s.name, description: s.description, status: s.status,
     color: s.color, roadmapColumn: s.col, roadmapOrder: i, isPublic: s.isPublic, ownerWorkspaceUserId: tm[s.owner]!.id,
-    createdAt: ago(90 - i * 5), updatedAt: s.key === "xlookup" ? ago(15) : s.key === "photos" ? ago(9) : ago(2 + i),
+    createdAt: ago(90 - i * 5), updatedAt: s.key === "xlookup" ? ago(15) : s.key === "photos" ? ago(20) : ago(2 + i),
   }))).returning();
   const ini = Object.fromEntries(iniSeeds.map((s, i) => [s.key, iniRows[i]!]));
   await db.update(workspaces).set({ nextInitiativeSeq: iniSeeds.length + 1 }).where(eq(workspaces.id, ws.id));
@@ -305,7 +305,7 @@ export async function seedDemo(slug: string): Promise<string> {
   await db.insert(changelogEntries).values([
     { workspaceId: ws.id, initiativeId: ini.xlookup!.id, title: "XLOOKUP across Sheets files", isPublic: true, publishedAt: ago(15), createdAt: ago(15), createdByWorkspaceUserId: tm.HS!.id,
       body: "XLOOKUP in Googol Sheets can now read from another file you have access to. Lookups keep working when someone adds or moves a column." },
-    { workspaceId: ws.id, initiativeId: ini.photos!.id, title: "Export a Photos album to Drive", isPublic: true, publishedAt: ago(9), createdAt: ago(9), createdByWorkspaceUserId: tm.TO!.id,
+    { workspaceId: ws.id, initiativeId: ini.photos!.id, title: "Export a Photos album to Drive", isPublic: true, publishedAt: ago(20), createdAt: ago(20), createdByWorkspaceUserId: tm.TO!.id,
       body: "Send a whole Googol Photos album to a Drive folder in one step. Original quality and capture dates are kept." },
   ]);
 

@@ -714,6 +714,7 @@ export function ReplyComposer({
             { value: "note", label: "Internal note" },
           ]}
         />
+        {!isNote && canWrite && <PromisePicker value={promise} onChange={setPicked} disabled={busy} words="Remind me" />}
         <span id={noteId} className="text-xs muted" style={{ flex: "1 1 220px", lineHeight: 1.45 }}>
           {isNote
             ? "Only your team can see notes."
@@ -817,7 +818,6 @@ export function ReplyComposer({
         )}
         {uploading && <span className="text-xs muted">Uploading…</span>}
         <div style={{ flex: 1 }} />
-        {!isNote && canWrite && <PromisePicker value={promise} onChange={setPicked} disabled={busy} words="Remind me" />}
         <Btn sm onClick={landed} disabled={busy || (!draft && pendingAttachments.length === 0)}>Clear</Btn>
         {/* Reply-and-close sits beside Send like "Close with comment"; Shipped
             (which asks first) is the one next to it. */}

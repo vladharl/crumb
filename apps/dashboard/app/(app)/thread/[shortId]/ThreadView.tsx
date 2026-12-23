@@ -348,9 +348,9 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
   const [pending, startTransition] = useTransition();
   const promiseRow = (
     <div className="prop">
-      <span className="text-sm muted">Write again</span>
+      <span className="text-sm muted">Remind me</span>
       {canWrite ? (
-        <PromisePicker value={data.promise} disabled={pending} onChange={on => startTransition(async () => {
+        <PromisePicker wide value={data.promise} disabled={pending} onChange={on => startTransition(async () => {
           if (await runAction(toast, () => changePromise(item.shortId, on))) router.refresh();
         })} />
       ) : <span className="text-sm">{promiseLabel(data.promise ?? "ship")}</span>}

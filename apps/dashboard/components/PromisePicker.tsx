@@ -9,12 +9,14 @@ const NONE = "__none";
 const PICK = "__pick";
 
 /** When to remind the team to write to the customer again. */
-export function PromisePicker({ value, onChange, disabled, words = "" }: {
+export function PromisePicker({ value, onChange, disabled, words = "", wide = false }: {
   value: PromiseOn | null;
   onChange: (v: PromiseOn | null) => void;
   disabled?: boolean;
   /** Said before each choice where nothing beside the menu names it. */
   words?: string;
+  /** Fills its row, like the menus around it. */
+  wide?: boolean;
 }) {
   const [picking, setPicking] = useState(false);
   const now = Date.now();
@@ -38,8 +40,8 @@ export function PromisePicker({ value, onChange, disabled, words = "" }: {
     <Dropdown
       size="sm"
       ariaLabel="Remind me to write back"
-      className="dd-inline"
-      buttonStyle={{ width: "auto" }}
+      className={wide ? undefined : "dd-inline"}
+      buttonStyle={wide ? undefined : { width: "auto" }}
       value={value ?? NONE}
       disabled={disabled}
       onChange={(v) => (v === PICK ? setPicking(true) : onChange(v === NONE ? null : v))}

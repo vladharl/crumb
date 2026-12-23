@@ -562,12 +562,9 @@ export function InboxTable({
       const theirs = everyone.filter(r => r.assigneeId === id && loopTurn(r) !== "closed");
       const answer = theirs.filter(r => loopTurn(r) === "yours");
       const late = answer.filter(r => (rowDueMs(r) ?? Infinity) <= nowMs).length;
-      return { answer: answer.length, hint: `${theirs.length} open${late ? `, ${late} late` : ""}` };
+      return [`${theirs.length} open`, answer.length ? `${answer.length} to answer` : "", late ? `${late} late` : ""].filter(Boolean).join(", ");
     };
-    const opt = (value: string, name: string, id: string | null) => {
-      const l = line(id);
-      return { value, label: l.answer ? `${name} · ${l.answer} to answer` : name, hint: l.hint };
-    };
+    const opt = (value: string, name: string, id: string | null) => ({ value, label: `${name} · ${line(id)}` });
     return [
       { value: ANY, label: "Everyone" },
       opt(ASSIGNEE_ME, "You", meId),
@@ -1280,7 +1277,7 @@ export function InboxTable({
               value: sort,
               onChange: v => setFilters({ sort: v as SortMode }),
               options: [
-                // Your turn's default order is the queue: longest wait first.
+                // The queue's default order: what is due first.
                 { value: "newest", label: tab === "yours" || tab === "others" ? "Due first" : "Newest" },
                 ...(arrHidden ? [] : [{ value: "revenue", label: "By revenue" }]),
                 ...(arrHidden || !pipelineOn ? [] : [{ value: "pipeline", label: "By pipeline" }]),
