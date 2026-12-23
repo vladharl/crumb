@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { GATE, gateProblems, modelTested, type Gate } from "@/lib/flow/gate";
+import { GATE, modelTested } from "@/lib/flow/gate";
+import { gateProblems, type Gate } from "@/lib/flow/gate-rules";
 import { gatePrint } from "@/scripts/ai-gate-files";
 
 describe("the AI tests as a gate", () => {

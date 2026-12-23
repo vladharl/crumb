@@ -11,7 +11,7 @@
     "dev:turbo": "CRUMB_EDITION=cloud next dev --turbo",
     "build": "pnpm build:community",
     "build:community": "node scripts/apply-ee.mjs strip && CRUMB_EDITION=community next build",
-    "build:cloud": "node scripts/apply-ee.mjs apply && CRUMB_EDITION=cloud next build",
+    "build:cloud": "node --experimental-strip-types --no-warnings scripts/ai-gate-check.mts && node scripts/apply-ee.mjs apply && CRUMB_EDITION=cloud next build",
     "start": "next start",
     "lint": "next lint",
     "test": "vitest run",

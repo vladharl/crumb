@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Runs the AI tests that decide if a change may go live, on the model that
 // production uses, and writes ai-gate.json. Commit that file with the change:
-// without it tests/unit/ai-gate.test.ts fails and nothing merges.
+// without it the cloud build and tests/unit/ai-gate.test.ts fail.
 //
 //   CRUMB_TIER=cloud AISTACK_BASE_URL=http://127.0.0.1:11434/v1 AISTACK_API_KEY=x AISTACK_MODEL=qwen3.5:9b AISTACK_REASONING_EFFORT=none \
 //     node --experimental-strip-types --no-warnings --import ./apps/dashboard/scripts/ts-resolve.mjs \
@@ -13,6 +13,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { gateProblems } from "../lib/flow/gate-rules.ts";
 import { gatePrint } from "./ai-gate-files.ts";
 
 const arg = (n: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : undefined; };
@@ -38,7 +39,6 @@ if (gatePrint(root) !== print) { console.error("The code changed while the tests
 
 const gate = { model, digest, at: new Date().toISOString(), print, flow, topics, fixes };
 writeFileSync(join(root, "ai-gate.json"), `${JSON.stringify(gate, null, 2)}\n`);
-const { gateProblems } = await import("../lib/flow/gate.ts");
 const bad = gateProblems(gate);
 console.log(bad.length ? `\nMay not go live:\n${bad.map((b) => `- ${b}`).join("\n")}` : "\nMay go live.");
 process.exit(bad.length ? 1 : 0);

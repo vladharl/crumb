@@ -7,6 +7,7 @@ import { buildPatch, parseEdits, type Edit } from "@/lib/fix/patch";
 import { blockedPath, removesCheck, riskyAddition, sensitivePath, sourcePath, unknownNames } from "@/lib/fix/rules";
 import { issueBody, issueTitle, prFromComments } from "@/lib/fix/issue";
 import { writeFix } from "@/lib/fix/write";
+import { parseTest, pickTestFile, placeTest } from "@/lib/fix/test";
 import { newGuard } from "@/lib/ai/guard";
 
 // "Fix with AI" (lib/fix): what the model's answer can turn into, and that
@@ -110,17 +111,20 @@ describe("rules", () => {
 describe("writeFix", () => {
   const req = { title: "Sizes are one too high", body: "sizes list shows 5 when it should be 4", type: "bug" };
   const good = `VERDICT: FIX\nCAUSE: It adds one.\nFILE: ${FILE}\n<<<<<<< FIND\n    out.push(n + 1);\n=======\n    out.push(n);\n>>>>>>> REPLACE`;
+  const TESTS = { path: "tests/list.test.ts", text: 'import { sizes } from "../src/list";\n\ntest("none", () => expect(sizes([])).toEqual([]));\n' };
+  const NEW = '<<<<<<< TEST\ntest("keeps a size", () => expect(sizes([4])).toEqual([4]));\n>>>>>>> END';
+  const SURE = ["VERSION A: BROKEN\nVERSION B: GOOD", "VERSION A: GOOD\nVERSION B: BROKEN"];
   const run = (...answers: Array<string | null>) => {
     const prompts: string[] = [];
-    return writeFix(req, [{ path: FILE, text: TEXT }], async (p) => { prompts.push(p); return answers[prompts.length - 1] ?? null; }, newGuard).then((r) => ({ r, prompts }));
+    return writeFix(req, [{ path: FILE, text: TEXT }, TESTS], async (p) => { prompts.push(p); return answers[prompts.length - 1] ?? null; }, newGuard).then((r) => ({ r, prompts }));
   };
   it("picks, edits and checks", async () => {
-    const { r, prompts } = await run("BUG", "1", good, good, "A gives 5.\nVERSION A: BROKEN\nVERSION B: GOOD", "VERSION A: GOOD\nVERSION B: BROKEN");
-    expect(r).toMatchObject({ kind: "fix", summary: "It adds one.", patch: { changed: 2 } });
-    expect(prompts).toHaveLength(6);
+    const { r, prompts } = await run("BUG", "1", good, good, "A gives 5.\nVERSION A: BROKEN\nVERSION B: GOOD", SURE[1]!, NEW);
+    expect(r).toMatchObject({ kind: "fix", summary: "It adds one.", patch: { changed: 2 }, test: { path: TESTS.path, lines: 2 } });
+    expect(prompts).toHaveLength(7);
   });
   it("tries once more after an unusable edit, then gives up", async () => {
-    expect((await run("BUG", "1", good.replace("n + 1", "n + 9"), good, good, "VERSION A: BROKEN\nVERSION B: GOOD", "VERSION A: GOOD\nVERSION B: BROKEN")).r.kind).toBe("fix");
+    expect((await run("BUG", "1", good.replace("n + 1", "n + 9"), good, good, ...SURE, NEW)).r.kind).toBe("fix");
     expect((await run("BUG", "1", "VERDICT: FIX", "VERDICT: FIX", "VERDICT: FIX", "VERDICT: FIX")).r).toMatchObject({ kind: "people", why: "failed" });
   });
   it("goes to people when the model or the second check says so", async () => {
@@ -129,13 +133,23 @@ describe("writeFix", () => {
     expect((await run("BUG", "1", good, good, "VERSION A: BROKEN\nVERSION B: GOOD", "VERSION A: BROKEN\nVERSION B: GOOD")).r).toMatchObject({ why: "unsure" });
     expect((await run("BUG", "1", good, good, null)).r).toMatchObject({ why: "unsure" });
   });
+  it("hands over a fix it can't prove, with the change", async () => {
+    expect((await run("BUG", "1", good, good, ...SURE, "NONE")).r).toMatchObject({ kind: "people", why: "no_test", summary: "It adds one.", patch: { changed: 2 } });
+    const empty = NEW.replace(/expect.*\)\);/, "sizes([4]));");
+    expect((await run("BUG", "1", good, good, ...SURE, empty, empty)).r).toMatchObject({ why: "no_test" });
+    // The second go counts, and is told what was wrong.
+    const again = await run("BUG", "1", good, good, ...SURE, empty, NEW);
+    expect(again.r.kind).toBe("fix");
+    expect(again.prompts.at(-1)).toContain("The test checks nothing.");
+  });
 });
 
 describe("a small model never decides alone", () => {
   const req = (title: string) => ({ title, body: "", type: "bug" });
   const src = ["func check(o: Post) -> String? {", "  if o.branded && o.isPrivate {", "    return \"Can't be private.\"", "  }", "  let n = o.count + 1", "  return nil", "}", ""].join("\n");
   const put = (find: string, replace: string) => `VERDICT: FIX\nCAUSE: x.\nFILE: a.swift\n<<<<<<< FIND\n${find}\n=======\n${replace}\n>>>>>>> REPLACE`;
-  const run = (title: string, ...a: string[]) => { let i = 0; return writeFix(req(title), [{ path: "a.swift", text: src }], async () => a[i++] ?? null, newGuard); };
+  const tests = { path: "Tests/ATests.swift", text: "final class ATests: XCTestCase {\n  func testNone() { XCTAssertNil(check(o: post)) }\n}\n" };
+  const run = (title: string, ...a: string[]) => { let i = 0; return writeFix(req(title), [{ path: "a.swift", text: src }, tests], async () => a[i++] ?? null, newGuard); };
 
   it("only starts on a clear bug", async () => {
     for (const k of ["VAGUE", "RULE", "NEW", "OTHER", "hm"]) expect(await run("check private count", k)).toMatchObject({ kind: "people", why: "unsure" });
@@ -153,7 +167,7 @@ describe("a small model never decides alone", () => {
     const b = put("func check(o: Post) -> String? {", "func check(o: Post) -> String {");
     const c = put("  let n = o.count + 1", "  let n = o.count - 1");
     expect(await run("check private count", "BUG", "1", a, b, c)).toMatchObject({ kind: "people", detail: "Three tries didn't come to the same change." });
-    expect(await run("check private count", "BUG", "1", a, c, a, "VERSION A: BROKEN\nVERSION B: GOOD", "VERSION A: GOOD\nVERSION B: BROKEN")).toMatchObject({ kind: "fix" });
+    expect(await run("check private count", "BUG", "1", a, c, a, "VERSION A: BROKEN\nVERSION B: GOOD", "VERSION A: GOOD\nVERSION B: BROKEN", "<<<<<<< TEST\nfunc testCount() { XCTAssertEqual(check(o: post), nil) }\n>>>>>>> END")).toMatchObject({ kind: "fix", test: { path: "Tests/ATests.swift" } });
   });
   it("finds a passage that the model indented too much or too little", () => {
     for (const pad of ["", "      "]) {
@@ -167,10 +181,57 @@ describe("a small model never decides alone", () => {
   });
 });
 
+describe("the test that comes with a fix", () => {
+  const file = { path: "test/a.test.js", text: 'import { a } from "../src/a.js";\ntest("x", () => expect(a(1)).toBe(1));\n' };
+  const put = (code: string, f = file) => placeTest(f, code, "export function a() {}");
+  const why = (code: string) => { const r = put(code); return "problem" in r ? r.problem : "placed"; };
+  const applied = (f: { path: string; text: string }, diff: string) => {
+    const { dir } = repo({ [f.path]: f.text });
+    execFileSync("git", ["-C", dir, "apply", "-"], { input: diff });
+    return readFileSync(join(dir, f.path), "utf8");
+  };
+
+  it("goes at the end of the file, or inside its class", () => {
+    const js = put('test("y", () => expect(a(2)).toBe(2));');
+    expect("diff" in js && applied(file, js.diff)).toBe(`${file.text}\ntest("y", () => expect(a(2)).toBe(2));\n`);
+    const swift = { path: "Tests/ATests.swift", text: "class ATests {\n  func testX() {}\n}\n" };
+    const s = put("  func testY() { XCTAssertEqual(a, 1) }", swift);
+    expect("diff" in s && applied(swift, s.diff)).toBe("class ATests {\n  func testX() {}\n\n  func testY() { XCTAssertEqual(a, 1) }\n}\n");
+  });
+  it("doesn't import a name twice", () => {
+    const r = put('import { a } from "../src/a.js";\nimport { b } from "../src/b.js";\ntest("y", () => expect(a(b)).toBe(2));');
+    expect("diff" in r && r.diff).toContain('+import { b } from "../src/b.js";');
+    expect("diff" in r && r.diff).not.toContain('+import { a }');
+  });
+  it.each([
+    ["nothing checked", 'test("y", () => a(2));', /checks nothing/],
+    ["the other tests skipped", 'test.only("y", () => expect(a(2)).toBe(2));', /skip/],
+    ["the network", 'test("y", async () => expect(await fetch("/x")).toBe(2));', /reaches/],
+    ["the file system", 'import fs from "node:fs";\ntest("y", () => expect(fs).toBe(2));', /reaches/],
+    ["a shell", 'test("y", () => expect(execSync("ls")).toBe(2));', /reaches/],
+    ["the environment", 'test("y", () => expect(process.env.TOKEN).toBe(2));', /reaches/],
+    ["a made-up name", 'test("y", () => expect(a(2).totallyMadeUp()).toBe(2));', /don't exist/],
+    ["far too much", `${"// x\n".repeat(50)}expect(1)`, /longer/],
+    ["the end of its own block", '~~~~~~~\nexpect(1)', /marks/],
+  ])("refuses %s", (_n, code, reason) => expect(why(code)).toMatch(reason));
+  it("takes the file that tests the changed code", () => {
+    const r = buildPatch([edit("    out.push(n + 1);", "    out.push(n);")], files());
+    const t = (path: string, text = "x\n") => ({ path, text });
+    expect(r.ok && pickTestFile([t("tests/a.test.ts", "sizes list out push\n"), t("tests/b.test.ts", 'from "../src/list"\n'), t("tests/list.test.py")], r.patch)!.path).toBe("tests/b.test.ts");
+    expect(r.ok && pickTestFile([t("e2e/list.spec.ts"), t("src/list.ts")], r.patch)).toBeNull();
+  });
+  it("reads the answer, also inside a code block", () => {
+    expect(parseTest("VALUES: 1\n<<<<<<< TEST\n```js\nx\n```\n>>>>>>> END")).toBe("x");
+    expect(parseTest("NONE")).toBe("NONE");
+    expect(parseTest("I can't")).toBeNull();
+  });
+});
+
 describe("the GitHub issue", () => {
   it("never carries the customer's words", () => {
-    const b = issueBody({ diff: "diff --git a/x b/x\n", files: ["x"], changed: 2, threadUrl: "https://crumb.test/thread/FB-1" });
+    const b = issueBody({ diff: "diff --git a/x b/x\n", test: "diff --git a/t b/t\n", files: ["x"], changed: 2, threadUrl: "https://crumb.test/thread/FB-1" });
     expect(b).toContain("~~~~~~~diff\ndiff --git a/x b/x\n~~~~~~~");
+    expect(b).toContain("~~~~~~~test\ndiff --git a/t b/t\n~~~~~~~");
     expect(issueTitle("The `sort` is reversed.\n@team")).toBe("Fix: The sort is reversed. team");
     expect(issueTitle("a ".repeat(100)).length).toBeLessThan(100);
   });
@@ -184,14 +245,17 @@ describe("the GitHub issue", () => {
 describe("the workflow's own rules", () => {
   // The "Check the change" step, run as GitHub would.
   const yml = readFileSync(join(__dirname, "../../public/crumb-fix.yml"), "utf8");
-  const step = yml.slice(yml.indexOf("- name: Check the change"), yml.indexOf("\n  test:"));
+  const step = yml.slice(yml.indexOf("- name: Check the change"), yml.indexOf("\n  scan:"));
   const script = step.slice(step.indexOf("run: |") + 7).replace(/^ {10}/gm, "");
+  // With a good test each time: what is refused is the change (fix-workflow.test.ts has the rest).
+  const t = { path: "test/x.test.ts", text: "test()\n" };
   const check = (contents: Record<string, string>, diff: string) => {
-    const { dir } = repo(contents);
+    const { dir } = repo({ ...contents, [t.path]: t.text });
+    const test = placeTest(t, "expect(1)", "");
     const tmp = mkdtempSync(join(tmpdir(), "runner-"));
     const env: NodeJS.ProcessEnv = {
       NODE_ENV: "test",
-      PATH: process.env.PATH!, ISSUE_BODY: issueBody({ diff, files: ["x"], changed: 1, threadUrl: null }), MAX_LINES: "20", MAX_FILES: "2",
+      PATH: process.env.PATH!, ISSUE_BODY: issueBody({ diff, test: "diff" in test ? test.diff : "", files: ["x"], changed: 1, threadUrl: null }), MAX_LINES: "20", MAX_FILES: "2", MAX_TEST_LINES: "40",
       RUNNER_TEMP: tmp, GITHUB_OUTPUT: join(tmp, "out"),
     };
     try { execFileSync("bash", ["-c", script], { cwd: dir, env, stdio: "pipe" }); return readFileSync(join(tmp, "out"), "utf8"); }

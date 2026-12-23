@@ -55,6 +55,10 @@ Crumb ships from one repo as two builds. The default **community** build is open
 
 CI runs type-checks, unit tests, and a both-edition build on every PR, plus a secrets scan — please make sure those pass.
 
+If you change how feedback is routed or how fixes are written (the files in
+`apps/dashboard/scripts/ai-gate-files.ts`), run `apps/dashboard/scripts/ai-gate.mts`
+on the production model and commit `ai-gate.json`. The cloud build fails without it.
+
 ## Licensing of contributions
 
 By contributing, you agree that your contributions to the open-source parts of the project are licensed under **AGPL-3.0**, and contributions to files under `apps/dashboard/ee/` are licensed under the **BSL 1.1** that governs that directory.

@@ -10,6 +10,8 @@ import { accounts, accountUsers, auditEvents, db, dedupeSuggestions, fixRuns, fl
 
 const fix = vi.hoisted(() => ({ on: true, fail: false, asked: [] as string[], clear: "HAPPENED: nothing bad\nLOST: no\nMONEY: no\nPRIVACY: no\nLEGAL: no\nHARM: no", topic: null as string | null, topicAsked: 0 }));
 vi.mock("@/lib/ai/fix", async (orig) => ({ ...(await orig<object>()), fixChat: async () => { fix.topicAsked++; return fix.topic; } }));
+const model = vi.hoisted(() => ({ tested: true }));
+vi.mock("@/lib/flow/gate", () => ({ modelTested: () => model.tested }));
 const budget = vi.hoisted(() => ({ ok: true }));
 vi.mock("@/lib/ai/run", async (orig) => ({ ...(await orig<object>()), withAiBudget: async (_ws: unknown, fn: () => Promise<unknown>) => (budget.ok ? { ok: true, value: await fn() } : { ok: false, error: "ai_cap_reached" }) }));
 vi.mock("@/lib/fix/run", async (orig) => ({
@@ -31,7 +33,7 @@ vi.mock("@/lib/integrations/github", async (orig) => ({
   githubApi: async () => (gh.pr ? Response.json(gh.pr) : new Response("{}", { status: 404 })),
 }));
 
-import { checkBrake, decisionFor, fixClosed, flowTally, previewFlow, setLane, settleItem, syncVerdicts } from "@/lib/flow/run";
+import { checkBrake, decisionFor, fixClosed, flowTally, previewFlow, setLane, settleItem, syncVerdicts, turnDownFix } from "@/lib/flow/run";
 import { routeItem } from "@/lib/routing-db";
 import { loadNeedsYou } from "@/lib/needs-you";
 import { readFixAuto } from "@/lib/fix/auto";
@@ -79,7 +81,7 @@ describe.skipIf(!reachable && !process.env.CI)("feedback flow", () => {
   });
   afterAll(async () => { if (ws) await db.delete(workspaces).where(eq(workspaces.id, ws.id)); if (other) await db.delete(workspaces).where(eq(workspaces.id, other.id)); });
   beforeEach(async () => {
-    fix.on = true; fix.fail = false; fix.asked = []; fix.topic = fix.clear; fix.topicAsked = 0; budget.ok = true; gh.pr = null;
+    fix.on = true; fix.fail = false; fix.asked = []; fix.topic = fix.clear; fix.topicAsked = 0; budget.ok = true; gh.pr = null; model.tested = true;
     await db.delete(fixRuns).where(eq(fixRuns.workspaceId, ws.id));
     await db.delete(routingRules).where(eq(routingRules.workspaceId, ws.id));
     await db.insert(routingRules).values([
@@ -108,6 +110,23 @@ describe.skipIf(!reachable && !process.env.CI)("feedback flow", () => {
     expect(d).toMatchObject({ ruleName: "Small bugs", wanted: "fix", lane: "fix", stopped: null });
     expect(d.checks.length).toBeGreaterThan(8);
     expect(d.checks.every((c) => c.ok)).toBe(true);
+  });
+
+  it("starts nothing on a model that didn't pass the AI tests", async () => {
+    model.tested = false;
+    const it = await report();
+    expect(await settleItem(ws.id, it.id)).toEqual({ lane: "person", started: false });
+    expect((await decisionFor(it.id))!.stopped).toBe("ai");
+  });
+
+  it("lets a teammate turn down a fix that waits here, and counts it for the brake", async () => {
+    const { it, run } = await ready({ status: "held", prUrl: null, issueKey: null });
+    expect(await turnDownFix(ws, viewer, it.shortId)).toMatchObject({ error: "forbidden" });
+    expect(await turnDownFix(other, admin, it.shortId)).toMatchObject({ error: "not_found" });
+    expect(await turnDownFix(ws, admin, it.shortId)).toEqual({ ok: true });
+    expect(await runOf(run.id)).toMatchObject({ status: "people", why: "turned_down", verdict: "rejected", decidedBy: "Ada" });
+    expect((await lane(it.id)).lane).toBe("person");
+    expect(await turnDownFix(ws, admin, it.shortId)).toMatchObject({ error: "not_found" });
   });
 
   it("goes by what Crumb AI read, and moves the queue with it", async () => {

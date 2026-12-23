@@ -97,3 +97,24 @@ test("a request's customer sees none of it", async ({ request }) => {
   expect(text).not.toMatch(/"lane"|"decision"|"rule/);
   expect((JSON.parse(text) as { item: { fix_step?: string | null } }).item.fix_step ?? null).toBeNull();
 });
+
+test("a fix for a public repository waits until someone has read it", async ({ page, request }) => {
+  const tag = uniqueTag();
+  const id = await submitWidgetItem(request, { email: `lea+${tag}@acme.co`, accountName: "Acme Co", name: "Lea", type: "bug", title: `Total leaves out a loaf ${tag}`, body: "Two loaves cost the same as one in my cart." });
+  const diff = (path: string, line: string) => `'diff --git a/${path} b/${path}'||chr(10)||'--- a/${path}'||chr(10)||'+++ b/${path}'||chr(10)||'@@ -1,1 +1,2 @@'||chr(10)||' // start'||chr(10)||'+${line}'||chr(10)`;
+  psql(`INSERT INTO fix_runs (workspace_id,item_id,repo,status,summary,changed_lines,diff,test_diff) SELECT workspace_id,id,'acme/app','held','The total ignores how many of each product are in the cart.',2,${diff("src/cart.js", "return total + line.price * line.quantity;")},${diff("test/cart.test.js", "test(1, () => assert.equal(cartTotal(two), 1200));")} FROM items WHERE short_id='${id}' AND workspace_id=(SELECT id FROM workspaces WHERE slug='southbeam')`);
+
+  await page.goto(`/thread/${id}`);
+  const details = page.getByRole("button", { name: "All details" });
+  if (await details.isVisible()) await details.click();
+  const card = page.locator(".card").filter({ hasText: "Fix with AI" });
+  await expect(card).toContainText("Ready to read");
+  await expect(card.getByText("return total + line.price * line.quantity;")).toBeVisible(); // open without a click
+  await card.getByText("See its test").click();
+  await expect(card.getByText(/assert\.equal\(cartTotal/)).toBeVisible();
+  await expect(card.getByRole("button", { name: "Open pull request" })).toBeVisible();
+  if (process.env.SHOTS) await card.screenshot({ path: `${process.env.SHOTS}/held-fix.png` });
+  await card.getByRole("button", { name: "Turn down" }).click();
+  await expect(card).toContainText("A teammate turned it down");
+  expect(psql(`SELECT f.status||' '||f.verdict FROM fix_runs f JOIN items i ON i.id=f.item_id WHERE i.short_id='${id}'`)).toContain("people rejected");
+});
