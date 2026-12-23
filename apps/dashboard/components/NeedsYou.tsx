@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { NeedsItem, NeedsSection } from "@/lib/needs-you";
+import { dueText } from "@/lib/reply-due";
 
 // Client half of "Needs you" (lib/needs-you.ts). The shell holds the list,
 // refreshes it every minute while the tab is visible, and drops what this
@@ -16,7 +17,7 @@ const LATER_MS = 7 * 24 * 60 * 60 * 1000; // Later hides an item for a week
 type Ctx = {
   items: NeedsItem[];
   count: (section?: NeedsSection) => number;
-  // Open requests that need your reply: the inbox's own number.
+  // Open requests to answer: the inbox's own number.
   needsReply: number;
   later: (key: string) => void;
   // Takes an answered item off the list now; the next refresh confirms it.
@@ -104,7 +105,7 @@ export function NeedsCount({ of }: { of: "inbox" | "settings" }) {
   const n = of === "inbox" ? needsReply : count("settings");
   if (n === 0) return null;
   return (
-    <span className={of === "inbox" ? "needs-count strong" : "needs-count"} aria-label={of === "inbox" ? `${n} need your reply` : `${n} to fix`}>
+    <span className={of === "inbox" ? "needs-count strong" : "needs-count"} aria-label={of === "inbox" ? `${n} to answer` : `${n} to fix`}>
       {n > 99 ? "99+" : n}
     </span>
   );
@@ -160,11 +161,12 @@ function Row({ item, compact }: { item: NeedsItem; compact?: boolean }) {
   const { later } = useNeedsYou();
   if (item.proposal) return <ProposalRow item={item} compact={compact} />;
   const wait = item.kind === "reply" || item.kind === "line" ? waited(item.at) : null;
+  const due = item.due != null ? dueText(item.due, Date.now()) : null;
   return (
     <div className={compact ? "needs-row compact" : "needs-row"}>
       <div className="needs-text">
-        <span className="needs-title">{item.title}{wait && <span className="needs-wait" suppressHydrationWarning>waiting {wait}</span>}</span>
-        <span className="needs-sub">{item.worth ? `${item.worth} · ${item.sub}` : item.sub}</span>
+        <span className="needs-title">{item.title}{(due || wait) && <span className="needs-wait" suppressHydrationWarning>{due ? <span className={due.late ? "inbox-late" : undefined}>{due.text}</span> : `waiting ${wait}`}</span>}</span>
+        <span className="needs-sub">{[item.worth, item.nobody && "nobody's yet", item.sub].filter(Boolean).join(" · ")}</span>
       </div>
       <div className="needs-acts">
         <button type="button" className="btn ghost sm" onClick={() => later(item.key)}>Later</button>
@@ -203,7 +205,7 @@ export function NeedsList({ limit }: { limit?: number } = {}) {
   // Named groups with their own counts. One total over all three would sit
   // beside the inbox's number and look like the same thing.
   const groups = [
-    { title: "Needs your reply", list: replies },
+    { title: "To answer", list: replies },
     { title: "To check", list: tasks },
     { title: "Suggestions from Crumb", list: asks },
   ].filter((g) => g.list.length > 0);

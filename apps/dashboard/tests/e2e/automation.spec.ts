@@ -24,10 +24,10 @@ test("a team, its reply time and a rule that sends requests to it", async ({ pag
   await page.getByPlaceholder("New team").fill(team);
   await page.getByRole("button", { name: "Add team" }).click();
   const row = page.getByRole("group", { name: team, exact: true });
-  await pick(page, row, "First reply within", "4 hours");
-  await expect(row.getByRole("button", { name: "First reply within: 4 hours" })).toBeVisible();
+  await pick(page, row, "Answer within", "4 hours");
+  await expect(row.getByRole("button", { name: "Answer within: 4 hours" })).toBeVisible();
   await page.reload();
-  await expect(row.getByRole("button", { name: "First reply within: 4 hours" })).toBeVisible();
+  await expect(row.getByRole("button", { name: "Answer within: 4 hours" })).toBeVisible();
 
   await page.getByRole("navigation", { name: "Automation" }).getByRole("link", { name: "Who gets what" }).click();
   await page.getByRole("link", { name: "Add rule" }).click();

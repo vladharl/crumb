@@ -11,6 +11,7 @@ import {
 } from "@crumb/ui";
 import { needsReason } from "@/lib/workflow";
 import type { Status } from "@crumb/ui";
+import { answerDueMs, dueText } from "@/lib/reply-due";
 import { engDoneUntold, loopTurn, waitingDays, waitingSince, type LoopTurn, type ReplySide } from "@/lib/loop";
 import { priority, byPriorityDesc, formatArr, type Priority } from "@/lib/priority";
 import { gmailTime } from "@/lib/timefmt";
@@ -32,7 +33,7 @@ import { InboxKpis } from "./InboxKpis";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import { deleteInboxView, saveInboxView, type SavedView } from "./views-actions";
 import {
-  ASSIGNEE_ME, ASSIGNEE_NONE, INITIATIVE_NONE, inTab, matchesFilters, readFilters, shownTab, viewQuery, withFilters,
+  ASSIGNEE_ME, ASSIGNEE_NONE, INITIATIVE_NONE, NO_FILTERS, inTab, matchesFilters, readFilters, shownTab, viewQuery, withFilters,
   type InboxFilters, type SortMode, type Tab,
 } from "./view-query";
 import { triageAction } from "./triage-keys";
@@ -85,6 +86,8 @@ export type InboxRow = {
   // Its product line (through its product area), for the line filter.
   lineId?: string | null;
   replyDueAtIso?: string | null;
+  // Hours its team has to answer (Automation > Reply times), else the workspace's.
+  targetHours?: number | null;
   createdAtIso: string;
   accountId: string;
   accountName: string;
@@ -183,7 +186,7 @@ function ageFrom(iso: string, now: number): string {
 //
 // Sort order is orthogonal to the loop-turn tabs: the tab picks *which* loops,
 // the sort picks *what order*. "newest" keeps the per-tab default (your-turn is
-// a longest-waiting-first queue, so it reads "Longest waiting" there);
+// a queue in due order, so it reads "Due first" there);
 // "revenue" overrides every tab to rank by the ARR-at-stake composite
 // (lib/priority) — Crumb's "revenue is the unit" made the queue order, not
 // just a badge.
@@ -260,12 +263,18 @@ function renewsSoon(r: InboxRow, now: number): boolean {
   return ms !== null && ms - now <= 90 * 86_400_000;
 }
 
-/** "Reply in 3h" or "Late by 2h" while a queued request waits for its first public reply. */
-function dueLabel(r: InboxRow, now: number): { text: string; over: boolean } | null {
-  if (!r.replyDueAtIso || r.vendorReplied || loopTurn(r) === "closed") return null;
-  const ms = new Date(r.replyDueAtIso).getTime() - now;
-  const span = (x: number) => (x >= 86_400_000 ? `${Math.round(x / 86_400_000)}d` : x >= 3_600_000 ? `${Math.round(x / 3_600_000)}h` : `${Math.max(1, Math.round(x / 60_000))}m`);
-  return ms <= 0 ? { text: `Late by ${span(-ms)}`, over: true } : { text: `Reply in ${span(ms)}`, over: false };
+/** When this row's answer is due, or null when nobody waits or no target is set. */
+export function rowDueMs(r: InboxRow): number | null {
+  if (loopTurn(r) !== "yours") return null;
+  return answerDueMs({
+    sinceMs: new Date(waitingSince(r)).getTime(), targetHours: r.targetHours ?? null,
+    firstDueMs: r.replyDueAtIso ? new Date(r.replyDueAtIso).getTime() : null, answeredBefore: r.vendorReplied,
+  });
+}
+
+/** The queue's order: the answer that is due first, then the longest wait. */
+function byDue(a: InboxRow, b: InboxRow): number {
+  return (rowDueMs(a) ?? Infinity) - (rowDueMs(b) ?? Infinity) || waitingSince(a).localeCompare(waitingSince(b));
 }
 
 export function InboxTable({
@@ -533,16 +542,39 @@ export function InboxTable({
     () => new Set([...filterFields.account, ...filterFields.item].map(f => f.id).concat(cohorts.map(c => c.id))),
     [filterFields, cohorts],
   );
-  const scopedRows = useMemo(() => {
+  const everyone = useMemo(() => {
     // Fuzzy, multi-term search across the whole item — title, body, account,
     // people, initiative, status, and every comment — with typo tolerance
     // (lib/fuzzy). Terms split once here, not per row.
     const terms = splitTerms(query);
     // Stand-in amounts can't be banded: the ARR filter is off for this role.
-    const f = arrHidden ? { ...filters, acct: { ...filters.acct, arr: null } } : filters;
+    const f = { ...(arrHidden ? { ...filters, acct: { ...filters.acct, arr: null } } : filters), assignee: null };
     return baseRows.filter(r =>
       matchesFilters(r, f, meId, knownFields) && (terms.length === 0 || matchesTerms(terms, r.searchText)));
   }, [baseRows, query, filters, meId, knownFields, arrHidden]);
+  const scopedRows = useMemo(
+    () => (filters.assignee ? everyone.filter(r => matchesFilters(r, { ...NO_FILTERS, assignee: filters.assignee }, meId)) : everyone),
+    [everyone, filters.assignee, meId],
+  );
+  // Who has what: one line per person in the owner menu, over the same rows.
+  const ownerOptions = useMemo(() => {
+    const line = (id: string | null) => {
+      const theirs = everyone.filter(r => r.assigneeId === id && loopTurn(r) !== "closed");
+      const answer = theirs.filter(r => loopTurn(r) === "yours");
+      const late = answer.filter(r => (rowDueMs(r) ?? Infinity) <= nowMs).length;
+      return { answer: answer.length, hint: `${theirs.length} open${late ? `, ${late} late` : ""}` };
+    };
+    const opt = (value: string, name: string, id: string | null) => {
+      const l = line(id);
+      return { value, label: l.answer ? `${name} · ${l.answer} to answer` : name, hint: l.hint };
+    };
+    return [
+      { value: ANY, label: "Everyone" },
+      opt(ASSIGNEE_ME, "You", meId),
+      opt(ASSIGNEE_NONE, "Nobody yet", null),
+      ...assignees.filter(a => a.id !== meId).map(a => opt(a.id, a.name, a.id)),
+    ];
+  }, [everyone, assignees, meId, nowMs]);
 
   const [unknownOpen, setUnknownOpen] = useState(false);
   useEffect(() => { if (location.hash === "#unknown") setUnknownOpen(true); }, []);
@@ -596,10 +628,11 @@ export function InboxTable({
         ),
       );
     }
-    // Newest sort: "Your turn" is a queue (longest-waiting loop first); other
+    // Newest sort: "To answer" is a queue (what is due first); other
     // tabs keep the newest-first order from the server.
     if (tab === "yours" || tab === "others") {
-      return [...filtered].sort((a, b) => waitingSince(a).localeCompare(waitingSince(b)));
+      // Yours come before the ones nobody has taken.
+      return [...filtered].sort((a, b) => Number(!a.assigneeId) - Number(!b.assigneeId) || byDue(a, b));
     }
     return filtered;
   }, [scopedRows, tab, meId, sort, priorityById, scoreById]);
@@ -634,6 +667,12 @@ export function InboxTable({
       return next.size === prev.size ? prev : next;
     });
   }
+  const asQueue = tab === "yours" || tab === "others";
+  const split = useMemo(() => {
+    if (tab !== "yours" || sort !== "newest") return null;
+    const nobody = visibleRows.filter(r => !r.assigneeId).length;
+    return nobody > 0 && nobody < visibleRows.length ? { nobody, yours: visibleRows.length - nobody } : null;
+  }, [tab, sort, visibleRows]);
   const renderedRows = renderCount >= visibleRows.length ? visibleRows : visibleRows.slice(0, renderCount);
   const hasMoreRows = visibleRows.length > renderedRows.length;
   const moreSentinel = useRef<HTMLDivElement | null>(null);
@@ -1192,8 +1231,8 @@ export function InboxTable({
             value={tab}
             onChange={v => setFilters({ tab: v as Tab })}
             options={[
-              { value: "yours", label: `Needs your reply · ${turnCounts.yours}`, hint: "The customer waits for an answer, and you own the request or nobody does" },
-              { value: "others", label: `Needs a colleague's reply · ${turnCounts.others}`, hint: "The customer waits for an answer, and a colleague owns the request" },
+              { value: "yours", label: `To answer · ${turnCounts.yours}`, hint: "The customer waits for an answer, and you own the request or nobody does" },
+              { value: "others", label: `A colleague's to answer · ${turnCounts.others}`, hint: "The customer waits for an answer, and a colleague owns the request" },
               { value: "waiting", label: `Answered · ${turnCounts.waiting}`, hint: "Still open, but your team wrote last or set it aside" },
               { value: "closed", label: `Closed · ${turnCounts.closed}`, hint: "Shipped, won't ship, or closed by the customer" },
               { value: "mine", label: `Assigned to me · ${mineCount}`, hint: "Open requests assigned to you" },
@@ -1201,6 +1240,17 @@ export function InboxTable({
               ...(showEngDone ? [{ value: "eng-done", label: `Ticket done, not told · ${engDoneCount}`, hint: "Open requests whose linked Linear, Jira or GitHub ticket is done, and the customer hasn't been told since" }] : []),
             ]}
           />
+          {assignees.length > 1 && (
+            <Dropdown
+              size="sm"
+              className="inbox-owner"
+              ariaLabel="Owner"
+              value={filters.assignee === meId ? ASSIGNEE_ME : filters.assignee ?? ANY}
+              onChange={v => setFilters({ assignee: v === ANY ? null : v, ...(v !== ANY && tab === "others" ? { tab: "yours" } : {}) })}
+              searchable={assignees.length > 8}
+              options={ownerOptions}
+            />
+          )}
           <div className="inbox-search">
             <Ic.search style={{ width: 13, height: 13, color: "var(--mute)" }} />
             <input
@@ -1231,7 +1281,7 @@ export function InboxTable({
               onChange: v => setFilters({ sort: v as SortMode }),
               options: [
                 // Your turn's default order is the queue: longest wait first.
-                { value: "newest", label: tab === "yours" || tab === "others" ? "Longest waiting" : "Newest" },
+                { value: "newest", label: tab === "yours" || tab === "others" ? "Due first" : "Newest" },
                 ...(arrHidden ? [] : [{ value: "revenue", label: "By revenue" }]),
                 ...(arrHidden || !pipelineOn ? [] : [{ value: "pipeline", label: "By pipeline" }]),
                 ...(scoring ? [{ value: "score", label: `By ${scoring.name}` }] : []),
@@ -1247,17 +1297,6 @@ export function InboxTable({
                 key: "type", label: "Type", any: ANY, value: filters.type ?? ANY,
                 onChange: v => setFilters({ type: v === ANY ? null : v }),
                 options: [{ value: ANY, label: "Any type" }, ...TYPE_FILTER_OPTIONS],
-              },
-              {
-                key: "assignee", label: "Owner", any: ANY, value: filters.assignee ?? ANY,
-                onChange: v => setFilters({ assignee: v === ANY ? null : v }),
-                searchable: assignees.length > 8,
-                options: [
-                  { value: ANY, label: "Anyone" },
-                  { value: ASSIGNEE_ME, label: "Assigned to me" },
-                  { value: ASSIGNEE_NONE, label: "Unassigned" },
-                  ...assignees.map(a => ({ value: a.id, label: a.name })),
-                ],
               },
               {
                 key: "account", label: "Account", any: ANY, value: filters.account ?? ANY,
@@ -1516,7 +1555,7 @@ export function InboxTable({
               <span role="columnheader" className="inbox-col-initiative">Roadmap item</span>
               <span role="columnheader">Status</span>
               <span role="columnheader" className="inbox-col-asg">Owner</span>
-              <span role="columnheader">{tab === "yours" || tab === "others" ? "Waiting" : "Last message"}</span>
+              <span role="columnheader">{tab === "yours" || tab === "others" ? "Due" : "Last message"}</span>
               <span role="columnheader" aria-label="Actions"></span>
             </div>
 
@@ -1531,15 +1570,20 @@ export function InboxTable({
               </div>
             )}
 
-            {renderedRows.map(it => {
+            {renderedRows.map((it, at) => {
+              // The queue in two parts, when both have something in them.
+              const before = renderedRows[at - 1];
+              const part = split && (at === 0 || !before!.assigneeId !== !it.assigneeId) ? (it.assigneeId ? `Yours · ${split.yours}` : `Nobody's yet · ${split.nobody}`) : null;
               const isSel = selected.has(it.id);
               const turn = loopTurn(it);
-              const due = dueLabel(it, nowMs);
+              const dueMs = rowDueMs(it);
+              const due = dueMs === null ? null : dueText(dueMs, nowMs);
               const prio = priorityById.get(it.id)!;
               const replyOpen = openReplyId === it.id;
               const replyRendered = replyOpen || closingReply.has(it.id);
               return (
                 <Fragment key={it.id}>
+                {part && <div role="row" className="inbox-part"><span role="cell">{part}</span></div>}
                 <div
                   ref={setRowEl(it.id)}
                   className={`list-row inbox-grid inbox-row ${css.row} ${isSel ? "selected" : ""} ${replyOpen ? "expanded" : ""}`}
@@ -1690,13 +1734,19 @@ export function InboxTable({
                           disabled={pending}
                         />
                       </span>
+                    ) : canWrite ? (
+                      <button type="button" className="row-interactive inbox-assign" aria-label={`Assign ${it.shortId}`}
+                        onClick={e => openRowMenu((e.currentTarget as HTMLElement).closest(".inbox-row") as HTMLElement, { pane: "assign" })}>Assign</button>
                     ) : (
                       <span className="text-xs muted-2" title="Unassigned">—</span>
                     )}
                   </span>
                   <span role="cell" className="inbox-col-activity col" style={{ gap: 3 }}>
-                    <LoopAge row={it} turn={turn} nowMs={nowMs} asWait={tab === "yours" || tab === "others"} />
-                    {due && <span className={`text-xs ${due.over ? "inbox-late" : "muted"}`} title="First reply target for its team">{due.text}</span>}
+                    {due && <span suppressHydrationWarning className={`text-xs ${due.late ? "inbox-late" : ""}`}
+                      title={it.targetHours ? `Target: answer within ${it.targetHours} hours` : undefined}>{due.text}</span>}
+                    {due && asQueue
+                      ? <span suppressHydrationWarning className="text-xs muted">waiting {ageFrom(waitingSince(it), nowMs)}</span>
+                      : <LoopAge row={it} turn={turn} nowMs={nowMs} asWait={asQueue} />}
                   </span>
                   <span role="cell" className="inbox-col-actions row-interactive">
                     <div className="row gap-1 center" style={{ justifyContent: "flex-end" }}>

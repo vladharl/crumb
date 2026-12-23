@@ -20,7 +20,7 @@ export function InboxTableSkeleton() {
         <div className="inbox-toolbar-main">
           <span className="dd inbox-turn" style={{ position: "relative", display: "inline-block" }}>
             <button type="button" className="dd-trigger sm" disabled>
-              <span className="dd-value">Needs your reply</span>
+              <span className="dd-value">To answer</span>
               <Ic.chevD className="dd-chev" />
             </button>
           </span>

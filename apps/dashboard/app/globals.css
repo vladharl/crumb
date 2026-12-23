@@ -1849,6 +1849,11 @@ details > summary::-webkit-details-marker { display: none; }
 /* A row's second line: a few plain facts with a dot between them. */
 .inbox-meta { min-width: 0; display: block; }
 .inbox-meta > span + span::before { content: "·"; margin: 0 5px; color: var(--mute); font-weight: 400; }
+.inbox-owner { flex: 0 0 auto; }
+.inbox-owner .dd-trigger { width: auto; min-width: 120px; }
+.inbox-part { padding: 14px 16px 6px; font-size: var(--fs-sm); font-weight: 600; color: var(--text); border-top: var(--border); }
+.inbox-assign { border: 0; background: none; padding: 4px 0; font: inherit; font-size: var(--fs-xs); color: var(--mute); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+@media (hover: hover) { .inbox-assign:hover { color: var(--text); } }
 .inbox-sev, .inbox-late { color: var(--rust-deep); font-weight: 500; }
 .inbox-soon { color: var(--amber-deep); }
 

@@ -1,5 +1,5 @@
 import "server-only";
-import { db, items, accounts, accountUsers, replies, replyMentions, workspaceUsers, billingCustomers, phiIncidents, fixRuns, conversations, type Workspace, type WorkspaceUser } from "@crumb/db";
+import { db, items, accounts, accountUsers, replies, replyMentions, workspaceUsers, billingCustomers, phiIncidents, fixRuns, conversations, queues, type Workspace, type WorkspaceUser } from "@crumb/db";
 import { and, desc, eq, gt, isNotNull, isNull, notInArray, or, sql } from "drizzle-orm";
 import { CLOSED_STATUSES } from "@crumb/ui";
 import { lastTurnSideSql, loopOpenSql, notMergedSql } from "./loop-sql";
@@ -10,6 +10,7 @@ import { permsFor } from "./permissions-db";
 import { can } from "./permissions";
 import { formatArr } from "./priority";
 import { renewalLabel, withinDays } from "./pipeline";
+import { answerDueMs } from "./reply-due";
 import { isPhiReviewer } from "./privacy/phi-gate";
 import { loadProposals } from "./agent/proposals";
 import { isDemo } from "./demo";
@@ -41,6 +42,9 @@ export type NeedsItem = {
   worth?: string;
   // Their renewal is within 30 days: these replies go first.
   soon?: boolean;
+  // When the answer is due (epoch ms), and whether nobody has taken it.
+  due?: number;
+  nobody?: boolean;
   // A background reviewer proposal (lib/agent): answered with Yes or No in
   // place, through POST /api/v1/agent/proposals/<id>.
   proposal?: { id: string };
@@ -88,18 +92,23 @@ export async function loadNeedsYou(ws: Workspace, user: WorkspaceUser): Promise<
   const customerAt = sql<Date>`(SELECT MAX(r.created_at) FROM replies r WHERE r.item_id = ${items.id} AND r.internal = false AND r.workspace_user_id IS NULL)`;
 
   const [waiting, mentions, done, portal, unmatched] = await Promise.all([
-    // The inbox's "Needs your reply": no answer yet, or the customer wrote last.
+    // The inbox's "To answer": no answer yet, or the customer wrote last.
     db.select({
       shortId: items.shortId,
       title: items.title,
       account: accounts.name,
       arrCents: accounts.arrCents,
       renewalDate: accounts.renewalDate,
+      firstDueAt: items.replyDueAt,
+      teamHours: queues.replyTargetHours,
+      answered: sql<boolean>`EXISTS (SELECT 1 FROM replies r WHERE r.item_id = ${items.id} AND r.internal = false AND r.workspace_user_id IS NOT NULL)`,
+      owned: sql<boolean>`${items.assigneeId} IS NOT NULL`,
       wroteAt: customerAt,
       createdAt: items.createdAt,
     })
       .from(items)
       .innerJoin(accounts, eq(accounts.id, items.accountId))
+      .leftJoin(queues, eq(queues.id, items.queueId))
       // A Crumb Line conversation waiting on a person shows once, as itself.
       .where(and(openMine, sql`${lastTurnSideSql(items.id)} IS DISTINCT FROM 'vendor'`,
         sql`NOT EXISTS (SELECT 1 FROM conversations c WHERE c.item_id = ${items.id} AND c.status = 'human')`))
@@ -177,6 +186,11 @@ export async function loadNeedsYou(ws: Workspace, user: WorkspaceUser): Promise<
     const worth = [showArr && r.arrCents > 0 ? formatArr(r.arrCents, " ARR") : null, label].filter(Boolean).join(" · ");
     out.push({
       ...(worth ? { worth } : {}),
+      ...(r.owned ? {} : { nobody: true }),
+      due: answerDueMs({
+        sinceMs: new Date(r.wroteAt ?? r.createdAt).getTime(), targetHours: r.teamHours ?? ws.firstReplyTargetHours ?? 24,
+        firstDueMs: r.firstDueAt?.getTime() ?? null, answeredBefore: r.answered,
+      }) ?? undefined,
       ...(withinDays(renewal, 30, now) ? { soon: true } : {}),
       key: `reply:${r.shortId}:${iso(r.wroteAt ?? r.createdAt)}`,
       kind: "reply", section: "inbox",
@@ -364,8 +378,8 @@ const isCheck = (n: NeedsItem) => n.kind === "portal" || n.kind === "fix" || n.k
 
 /**
  * People who wait come first: safety alerts, then replies to customers who
- * renew within 30 days, then the longest-waiting reply, then the rest, newest
- * first. Each group shows a request once. A request that
+ * renew within 30 days, then the answer that is due first, then the rest,
+ * newest first. Each group shows a request once. A request that
  * needs a reply and a check (an approval, a finished ticket, a fix) is in both,
  * so the count of replies agrees with the inbox. The reviewer's yes/no
  * suggestions are a list of their own and come last.
@@ -383,12 +397,12 @@ export function arrangeNeeds(list: NeedsItem[]): NeedsItem[] {
   // Checks and mentions are one list, newest first.
   const place = (n: NeedsItem) => Math.min(rank(n), 3) + (n.proposal ? 1 : 0);
   return [...best.values()].sort((a, b) =>
-    place(a) - place(b) || (place(a) === 2 ? Number(b.soon ?? false) - Number(a.soon ?? false) || a.at.localeCompare(b.at) : b.at.localeCompare(a.at)));
+    place(a) - place(b) || (place(a) === 2 ? Number(b.soon ?? false) - Number(a.soon ?? false) || (a.due ?? Infinity) - (b.due ?? Infinity) || a.at.localeCompare(b.at) : b.at.localeCompare(a.at)));
 }
 
 /**
  * Open requests where the customer waits for an answer, and this person owns
- * the request or nobody does: the same rows as the inbox's "Needs your reply"
+ * the request or nobody does: the same rows as the inbox's "To answer"
  * view (inTab() in inbox/view-query.ts), so the menu and the page show one number.
  */
 export async function countNeedsReply(workspaceId: string, userId: string): Promise<number> {
