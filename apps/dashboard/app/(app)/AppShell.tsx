@@ -226,7 +226,7 @@ export function AppShell({ user, showAsk = false, showAi = false, portalHref = n
 
   return (
     <ConfirmProvider>
-    <ToastProvider>
+    <ToastProvider demo={demo}>
     <FreshPages>
     <DeleteItemsProvider>
     <TourProvider autoStart={!tourDone}>

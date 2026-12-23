@@ -55,7 +55,7 @@ const PER_TAB = 5;
 export async function getReplyContext(
   itemShortId: string,
 ): Promise<{ ok: true; context: ReplyContext } | { ok: false; error: string }> {
-  const { workspace, user } = await getActiveSession();
+  const { workspace, user } = await getActiveSession({ demoReads: true });
 
   const [head] = await db
     .select({

@@ -101,6 +101,11 @@ function BrandingPreview({
         setSiteState("error");
         setSiteError(res.error);
       }
+    }, () => {
+      // The call itself failed, as in the read-only demo: back to the plain pane.
+      if (loadedFor.current !== v) return;
+      loadedFor.current = null;
+      setSiteState("idle");
     });
   }
 

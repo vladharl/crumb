@@ -72,7 +72,7 @@ export async function syncStripeNow(): Promise<StripeResult> {
 }
 
 export async function getStripeStatus(): Promise<{ running: boolean; lastError: BillingSyncError | null }> {
-  const { workspace } = await getActiveSession();
+  const { workspace } = await getActiveSession({ demoReads: true });
   return billingSyncState(workspace.id);
 }
 
