@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Btn, Dropdown, Field, Ic } from "@crumb/ui";
+import { Btn, Dropdown, Field, Ic, SuggestInput } from "@crumb/ui";
 import { Dialog } from "@/components/Dialog";
 import { errorMessage } from "@/lib/action-error";
 import { composeOnBehalf } from "./compose-actions";
@@ -144,10 +144,11 @@ function ComposeModal({
 
       <div className="col gap-3">
         <Field label="Customer account">
-          <input
+          <SuggestInput
             ref={accountRef}
             className="input"
-            list="known-accounts"
+            suggestions={knownAccounts.map(n => ({ value: n }))}
+            onPick={pickAccount}
             placeholder="Acme Co"
             value={fields.accountName}
             onChange={e => fields.setAccountName(e.target.value)}
@@ -156,9 +157,6 @@ function ComposeModal({
             aria-label="Customer account"
             aria-describedby={typed && !existing ? "compose-new-account" : undefined}
           />
-          <datalist id="known-accounts">
-            {knownAccounts.map(n => <option key={n} value={n} />)}
-          </datalist>
           {typed && !existing && (
             <div className="row gap-2 center" style={{ flexWrap: "wrap", marginTop: 6 }}>
               <span id="compose-new-account" className="text-xs fw-med">

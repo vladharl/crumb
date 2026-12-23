@@ -117,7 +117,7 @@ export default async function Releases({ searchParams }: { searchParams?: Record
           </Card>
           {rows.length > 0 && (
             <Card>
-              <CardHead title={`Latest on ${cur?.version}`} after={<Link className="text-sm" href={`/signals${signalQuery({ ...scope, platform, version: cur!.version })}`}>See all</Link>} />
+              <CardHead title={`Latest on ${cur?.version}`} after={<Link className="text-sm link-quiet" href={`/signals${signalQuery({ ...scope, platform, version: cur!.version })}`}>See all</Link>} />
               <SignalList rows={rows} />
             </Card>
           )}

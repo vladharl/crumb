@@ -3,6 +3,8 @@ export { BrandMark, BrandName } from "./brand";
 export { Card, CardHead, Btn, Pill, Avatar, Switch, Field, PageHead, Phone } from "./atoms";
 export { Dropdown, keepInView } from "./dropdown";
 export type { DropdownOption, DropdownProps } from "./dropdown";
+export { DatePicker } from "./date-picker";
+export { SuggestInput } from "./suggest-input";
 export {
   StatusDot, StatusPill, TypeChip,
   STATUS_LABELS, statusLabel, VENDOR_STATUSES, VENDOR_STATUS_OPTIONS,

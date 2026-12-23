@@ -86,7 +86,7 @@ export default async function Signals({ searchParams }: { searchParams?: Record<
           <>
             <SignalList rows={rows.slice(0, shown)} />
             {rows.length > shown && (
-              <div className={s.more}><Link href={`/signals${signalQuery(scope)}${query ? "&" : "?"}n=${shown + PAGE}`} scroll={false}>Show more</Link></div>
+              <div className={s.more}><Link href={`/signals${signalQuery(scope)}${query ? "&" : "?"}n=${shown + PAGE}`} scroll={false} className="btn sm" style={{ textDecoration: "none" }}>Show more</Link></div>
             )}
           </>
         )}
