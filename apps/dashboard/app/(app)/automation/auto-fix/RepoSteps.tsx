@@ -3,13 +3,14 @@
 import { useState, type ReactNode } from "react";
 import { Btn, Ic } from "@crumb/ui";
 import { errorMessage } from "@/lib/action-error";
+import type { Dial } from "@/lib/fix/auto";
 import type { RepoSetup } from "@/lib/fix/repo";
 import s from "./auto-fix.module.css";
 
 // What the repository needs before a fix can start there, with a tick on what
 // Crumb sees is done. Crumb can't change code or settings on GitHub, so a
 // person does each step once. `setup` null: GitHub didn't answer.
-export function RepoSteps({ repo, setup, ship }: { repo: string; setup: RepoSetup | null; ship: boolean }) {
+export function RepoSteps({ repo, setup, dial }: { repo: string; setup: RepoSetup | null; dial: Dial }) {
   const [copied, setCopied] = useState<"" | "ok" | "no">("");
   const copy = async () => {
     try {
@@ -20,7 +21,11 @@ export function RepoSteps({ repo, setup, ship }: { repo: string; setup: RepoSetu
   };
   if (!setup) return <p className="text-sm muted" role="alert" style={{ margin: 0 }}>Crumb couldn&apos;t check the setup. {errorMessage("fix_github")}</p>;
   const { approvals } = setup;
-  const safe = setup.checked && approvals !== null && (ship || approvals > 0);
+  const ship = dial === "ship";
+  // Only where a teammate approves each fix must the branch ask for it.
+  const approve = dial === "draft";
+  const safe = setup.checked && approvals !== null && (!approve || approvals > 0);
+  const hasRules = setup.checked || approvals !== null;
   // Chosen before the branch asked for one: fixes wait for it again.
   const waits = ship && !!approvals && <p className="text-xs muted" style={{ margin: 0 }}>{errorMessage("needs_approval")}</p>;
   if (setup.workflow === "ok" && safe && setup.actions && (!ship || waits || setup.shipped)) {
@@ -42,10 +47,9 @@ export function RepoSteps({ repo, setup, ship }: { repo: string; setup: RepoSetu
           <Out href={`${on}/settings/actions`}>Open on GitHub</Out>
         </Step>
         <Step n={3} done={safe} title="Protect the default branch"
-          note={ship ? "Add a ruleset that requires a pull request and a status check."
-            : setup.checked && approvals === 0 ? "Its ruleset asks for no approval. That only works with “Fix and ship, no approval”."
-            : "Add a ruleset that requires a pull request with one approval, and a status check."}>
-          <Out href={`${on}/settings/rules/new?target=branch`}>Add on GitHub</Out>
+          note={approve && setup.checked && approvals === 0 ? "Its ruleset asks for no approval. Set it to one, so a teammate approves each fix."
+            : `Its ruleset must require a pull request${approve ? " with one approval," : ""} and a status check.`}>
+          <Out href={`${on}/settings/rules${hasRules ? "" : "/new?target=branch"}`}>{hasRules ? "Open on GitHub" : "Add on GitHub"}</Out>
         </Step>
         {ship && !waits && (
           <Step n={4} done={setup.shipped} title="Let fixes ship"

@@ -14,6 +14,8 @@ import { resolve } from "node:path";
 //      context. Replaced with an empty module so unit tests can import
 //      `lib/*` files directly.
 export default defineConfig({
+  // As Next compiles it: no React in scope needed for the icons in packages/ui.
+  esbuild: { jsx: "automatic" },
   resolve: {
     alias: [
       { find: /^server-only$/, replacement: resolve(__dirname, "tests/unit/shims/server-only.ts") },
