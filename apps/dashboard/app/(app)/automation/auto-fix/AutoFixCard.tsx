@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useState, useTransition, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Btn, Card, CardHead, Dropdown, Pill } from "@crumb/ui";
@@ -9,6 +9,7 @@ import { useToast } from "@/components/toast";
 import type { Dial, FixLimits } from "@/lib/fix/auto";
 import type { Tally } from "@/lib/flow/run";
 import { resumeFlow, saveFlow, type Result } from "../actions";
+import { FilePick } from "./FilePick";
 import s from "./auto-fix.module.css";
 
 export type AutoFixView = {
@@ -42,8 +43,27 @@ export function AutoFixCard({ view, canEdit, canStop, steps }: {
   const confirm = useConfirm();
   const [error, setError] = useState<string | null>(null);
   const [busy, start] = useTransition();
-  const [never, setNever] = useState(view.limits.never.join(", "));
-  const { repo, dial, rules, limits, paused, tally } = view;
+  const { repo, dial, rules, paused, tally } = view;
+  // Ticks show at once and save one after the other, each with the whole list.
+  const [never, setNever] = useState(view.limits.never);
+  const saved = useRef(view.limits.never);
+  const saves = useRef({ last: 0, open: 0 });
+  useEffect(() => {
+    saved.current = view.limits.never;
+    if (saves.current.open === 0) setNever(view.limits.never);
+  }, [view.limits.never]);
+  const limits = { ...view.limits, never };
+  const pickFiles = async (next: string[]) => {
+    const n = ++saves.current.last;
+    saves.current.open++;
+    setNever(next);
+    const r = await saveFlow({ dial, ...limits, never: next }).catch(() => ({ ok: false as const, error: "That didn't save. Try again." }));
+    saves.current.open--;
+    if (r.ok) saved.current = next;
+    else toast.show({ message: r.error, tone: "error" });
+    if (n !== saves.current.last) return;
+    if (r.ok) router.refresh(); else setNever(saved.current);
+  };
 
   const run = (fn: () => Promise<Result>, ok: string) => start(async () => {
     const r = await fn().catch(() => ({ ok: false as const, error: "That didn't save. Try again." }));
@@ -65,8 +85,6 @@ export function AutoFixCard({ view, canEdit, canStop, steps }: {
     });
   };
   const writes = dial === "draft" || dial === "ship";
-  const split = (s: string) => s.split(/[,\n]/).map((p) => p.trim()).filter(Boolean);
-  const dirty = split(never).join() !== limits.never.join();
 
   return (
     <Card id="auto-fix">
@@ -118,11 +136,8 @@ export function AutoFixCard({ view, canEdit, canStop, steps }: {
                   <span className="text-xs muted">New fixes a day</span>
                   <Dropdown ariaLabel="Most fixes a day" value={String(limits.perDay)} disabled={!canEdit || busy}
                     options={upTo([1, 3, 5, 10, 20, limits.perDay], "fix", "fixes")} onChange={(v) => save({ perDay: Number(v) })} />
-                  <label className="text-xs muted" htmlFor="af-never">Files it never changes</label>
-                  <form className="row gap-2" onSubmit={(e) => { e.preventDefault(); save({ never: split(never) }); }}>
-                    <input id="af-never" className="input mono" style={{ flex: 1, minWidth: 0 }} value={never} disabled={!canEdit} placeholder="src/pricing, app/tax.ts" onChange={(e) => setNever(e.target.value)} />
-                    {canEdit && dirty && <Btn sm type="submit" disabled={busy}>Save</Btn>}
-                  </form>
+                  <span className="text-xs muted">Files it never changes</span>
+                  <FilePick ariaLabel="Files it never changes" value={never} disabled={!canEdit} onChange={pickFiles} />
                 </>
               )}
             </div>
