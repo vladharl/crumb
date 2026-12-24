@@ -15,7 +15,7 @@ const SITE = "https://crumb.localhostlabs.net/";
 
 export type BadgeSurface = "widget" | "roadmap" | "changelog" | "email";
 
-export function showPoweredBy(ws: Pick<Workspace, "planId" | "subscriptionStatus">): boolean {
+export function showPoweredBy(ws: Pick<Workspace, "planId" | "subscriptionStatus" | "trialEndsAt">): boolean {
   return isCloud() && workspacePlan(ws) === "free";
 }
 

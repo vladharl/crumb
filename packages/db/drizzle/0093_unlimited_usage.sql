@@ -1,0 +1,1 @@
+ALTER TABLE "workspaces" ADD COLUMN "unlimited_usage" boolean DEFAULT false NOT NULL;

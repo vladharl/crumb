@@ -135,3 +135,22 @@ test("a Team subscriber's notice says Change plan, and billing offers Growth abo
   await expect(planCard(page, "Team")).toHaveCount(0);
   expect(await picked(planCard(page, "Growth"))).toBe(true);
 });
+
+test("an Enterprise workspace with unlimited usage reads as that, with no subscription to manage", async ({ page }) => {
+  psql(`UPDATE workspaces SET plan_id = 'growth', subscription_status = 'active', enterprise = true, unlimited_usage = true WHERE ${WS}`);
+  psql(`INSERT INTO usage_counters (workspace_id, metric, period, count) SELECT id, 'agent_ai', to_char(now() at time zone 'UTC', 'YYYY-MM'), 2 FROM workspaces WHERE ${WS} ON CONFLICT (workspace_id, metric, period) DO UPDATE SET count = 2`);
+  try {
+    await page.goto("/settings/billing");
+    const main = page.getByRole("main");
+    await expect(main.getByText("Enterprise", { exact: true })).toBeVisible();
+    await expect(main.getByText("Growth", { exact: true })).toHaveCount(0);
+    await expect(main.getByText("Single sign-on and SCIM")).toBeVisible();
+    await expect(main.getByText("Health information protection")).toBeVisible();
+    await expect(main.getByText("Background reviewer")).toBeVisible();
+    await expect(main.getByText("2 / Unlimited")).toBeVisible();
+    await expect(main.getByText("10,000")).toHaveCount(0);
+    await expect(main.getByRole("button", { name: "Manage subscription" })).toHaveCount(0);
+  } finally {
+    psql(`UPDATE workspaces SET enterprise = false, unlimited_usage = false WHERE ${WS}`);
+  }
+});

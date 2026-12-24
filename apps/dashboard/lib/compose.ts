@@ -36,7 +36,7 @@ export async function composeItem(input: {
   source?: string;
   sourceUrl?: string | null;
   // The plan AI enrichment is gated on. createItem reads it when omitted.
-  workspace?: Pick<Workspace, "id" | "planId" | "subscriptionStatus">;
+  workspace?: Pick<Workspace, "id" | "planId" | "subscriptionStatus" | "trialEndsAt">;
   // false: Autopilot folds the item into an existing one as a duplicate right
   // away, so nothing announces it as new and it isn't clustered.
   announce?: boolean;

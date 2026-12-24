@@ -33,7 +33,7 @@ import { takePass } from "@/lib/fix/pass";
 // new-submission post, the vendor new-submission alert, AI clustering, and AI
 // triage + embedding (so every source shows up in dedup and Similar items).
 
-type WsForAi = Pick<Workspace, "id" | "planId" | "subscriptionStatus">;
+type WsForAi = Pick<Workspace, "id" | "planId" | "subscriptionStatus" | "trialEndsAt">;
 
 export type CreateItemInput = {
   workspaceId: string;
@@ -122,7 +122,7 @@ export async function createItem(input: CreateItemInput): Promise<Item> {
       next: workspaces.nextItemSeq,
       slug: workspaces.slug,
       planId: workspaces.planId,
-      subscriptionStatus: workspaces.subscriptionStatus,
+      subscriptionStatus: workspaces.subscriptionStatus, trialEndsAt: workspaces.trialEndsAt,
     });
   const seq = (bumped?.next ?? 1) - 1;
   const shortId = `FB-${seq}`;
@@ -211,7 +211,7 @@ export async function createItem(input: CreateItemInput): Promise<Item> {
 
   // AI enrichment: Cloud deployment capability AND the workspace's plan.
   const ws: WsForAi = input.workspace
-    ?? { id: input.workspaceId, planId: bumped.planId, subscriptionStatus: bumped.subscriptionStatus };
+    ?? { id: input.workspaceId, planId: bumped.planId, subscriptionStatus: bumped.subscriptionStatus, trialEndsAt: bumped.trialEndsAt };
   // Where it goes: auto-fix, product or a person (lib/flow). Once Crumb AI has
   // read what it is, or right away when it won't, and for the test customer,
   // who waits to see it. A duplicate goes where its original went.

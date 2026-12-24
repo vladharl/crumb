@@ -38,7 +38,7 @@ export function publicMetadata(ws: Pick<PublicWs, "slug" | "name">, page: PageKe
 const HEX = /^#[0-9a-f]{6}$/i;
 
 export function PublicShell({ ws, locale, page, title, lede, width, children, actions, privateLink }: {
-  ws: Pick<PublicWs, "slug" | "name" | "accent" | "planId" | "subscriptionStatus" | "portal">;
+  ws: Pick<PublicWs, "slug" | "name" | "accent" | "planId" | "subscriptionStatus" | "trialEndsAt" | "portal">;
   // The visitor's language (lib/i18n/server requestLocale).
   locale: Locale;
   page: PageKey;
