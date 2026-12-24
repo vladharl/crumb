@@ -15,12 +15,12 @@ test("an invited teammate signs in from the emailed link and lands in the worksp
   ).split("|") as [string, string];
 
   await page.goto("/settings/team");
-  await page.getByRole("button", { name: "Invite" }).click();
-  await page.getByPlaceholder("teammate@yourcompany.com").fill(email);
+  await page.getByRole("button", { name: "Invite", exact: true }).click();
+  await page.getByPlaceholder("name@company.com").fill(email);
   await page.getByPlaceholder("First Last").fill("Iris Invitee");
   await page.getByRole("button", { name: "Send invite" }).click();
-  await expect(page.getByText(`Invite link for ${email}`)).toBeVisible();
-  const link = (await page.locator(".invite-panel .mono").innerText()).trim();
+  await expect(page.getByRole("dialog").getByText(email)).toBeVisible();
+  const link = (await page.getByRole("dialog").locator(".mono").innerText()).trim();
 
   if (stdoutEmails() === null) {
     test.info().annotations.push({
@@ -58,5 +58,5 @@ test("an invited teammate signs in from the emailed link and lands in the worksp
 
   // And the admin's list now has them signed in.
   await page.goto("/settings/team");
-  await expect(page.locator(".list-row", { hasText: email })).toContainText("Active");
+  await expect(page.getByRole("button", { name: email })).toContainText("Signed in today");
 });

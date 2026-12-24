@@ -1,5 +1,6 @@
 "use server";
 
+import { may } from "@/lib/permissions";
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
@@ -14,9 +15,7 @@ import { originFromHeaders } from "@/lib/origin";
 import { publishChangelogEntry, shippedSinceLastEntry, type PublishResult } from "@/lib/changelog";
 import type { VendorRole } from "@/lib/items/mutations";
 
-function canManage(role: string): boolean {
-  return role === "admin" || role === "pm";
-}
+const canManage = (user: Parameters<typeof may>[0]) => may(user, "roadmap.edit");
 
 export type ChangelogActionResult = { ok: true } | { ok: false; error: string };
 
@@ -31,7 +30,7 @@ export async function createChangelogEntry(input: {
   links?: ChangelogLink[];
 }): Promise<ChangelogActionResult> {
   const { workspace, user } = await getActiveSession();
-  if (!canManage(user.role)) return { ok: false, error: "forbidden" };
+  if (!canManage(user)) return { ok: false, error: "forbidden" };
   const title = input.title.trim().slice(0, TITLE_MAX);
   if (!title) return { ok: false, error: "title_required" };
 
@@ -53,7 +52,7 @@ export async function updateChangelogEntry(
   patch: { title?: string; body?: string; isPublic?: boolean; version?: string | null; links?: ChangelogLink[] },
 ): Promise<ChangelogActionResult> {
   const { workspace, user } = await getActiveSession();
-  if (!canManage(user.role)) return { ok: false, error: "forbidden" };
+  if (!canManage(user)) return { ok: false, error: "forbidden" };
 
   const updates: Record<string, unknown> = { updatedAt: new Date() };
   if (patch.title !== undefined) {
@@ -81,11 +80,11 @@ export async function updateChangelogEntry(
 // says who was actually reached (lib/changelog). Publishes once.
 export async function publishEntry(id: string, opts: { markShipped?: boolean } = {}): Promise<PublishResult> {
   const { workspace, user } = await getActiveSession();
-  if (!canManage(user.role)) return { ok: false, error: "forbidden" };
+  if (!canManage(user)) return { ok: false, error: "forbidden" };
   const r = await publishChangelogEntry(workspace, id, {
     origin: originFromHeaders(headers()),
     markShipped: opts.markShipped
-      ? { workspaceId: workspace.id, actorWorkspaceUserId: user.id, role: user.role as VendorRole }
+      ? { workspaceId: workspace.id, actorWorkspaceUserId: user.id, role: user.role, perms: user.perms }
       : undefined,
   });
   if (!r.ok) return r;
@@ -99,7 +98,7 @@ export async function publishEntry(id: string, opts: { markShipped?: boolean } =
 
 export async function deleteChangelogEntry(id: string): Promise<ChangelogActionResult> {
   const { workspace, user } = await getActiveSession();
-  if (!canManage(user.role)) return { ok: false, error: "forbidden" };
+  if (!canManage(user)) return { ok: false, error: "forbidden" };
   await db
     .delete(changelogEntries)
     .where(and(eq(changelogEntries.workspaceId, workspace.id), eq(changelogEntries.id, id)));
@@ -111,7 +110,7 @@ export async function deleteChangelogEntry(id: string): Promise<ChangelogActionR
 // of the requests linked to it. Returned for the editor; nothing is saved.
 export async function draftChangelogBody(id: string): Promise<{ ok: true; body: string } | { ok: false; error: string }> {
   const { workspace, user } = await getActiveSession();
-  if (!canManage(user.role)) return { ok: false, error: "forbidden" };
+  if (!canManage(user)) return { ok: false, error: "forbidden" };
   if (!replyConfigured()) return { ok: false, error: "not_configured" };
   const [row] = await db
     .select({ initiativeId: changelogEntries.initiativeId, title: changelogEntries.title, description: initiatives.description })
@@ -136,7 +135,7 @@ export async function draftChangelogBody(id: string): Promise<{ ok: true; body: 
 // a plain list of the requests to edit. Saved as a draft, never published.
 export async function draftFromShipped(): Promise<{ ok: true; count: number } | { ok: false; error: string }> {
   const { workspace, user } = await getActiveSession();
-  if (!canManage(user.role)) return { ok: false, error: "forbidden" };
+  if (!canManage(user)) return { ok: false, error: "forbidden" };
   const { since, titles } = await shippedSinceLastEntry(workspace.id);
   if (titles.length === 0) return { ok: false, error: "nothing_shipped" };
 

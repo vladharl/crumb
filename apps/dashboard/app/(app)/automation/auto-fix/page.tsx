@@ -1,3 +1,4 @@
+import { may } from "@/lib/permissions";
 import { Suspense } from "react";
 import { and, asc, desc, eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
@@ -34,14 +35,14 @@ export default async function AutoFix() {
   ]);
   const fix = readFixAuto(workspace.fix, workspace.githubDefaultRepo);
   const agent = readAgent(workspace.agent);
-  const canEdit = user.role === "admin" && !isDemo(workspace);
+  const canEdit = may(user, "rules.manage") && !isDemo(workspace);
   const repo = workspace.githubAppInstallId ? workspace.githubDefaultRepo : null;
   const setUp = canEdit && repo && fixAvailable(workspace) ? repo : null;
   return (
     <>
       <PageHead title={<>Auto-fix <Info label="How auto-fix works">Crumb writes small code fixes on GitHub. A teammate approves each one, unless you let fixes ship without approval.</Info></>} />
       {fixConfigured() && (
-        <AutoFixCard key={`${repo} ${fix.limits.never.join()}`} canEdit={canEdit} canStop={user.role === "pm" && !isDemo(workspace)} view={{
+        <AutoFixCard key={`${repo} ${fix.limits.never.join()}`} canEdit={canEdit} canStop={!canEdit && may(user, "requests.edit") && !isDemo(workspace)} view={{
           repo, rules, dial: fix.dial, limits: fix.limits, paused: fix.paused, tally,
         }}
           steps={setUp && <Suspense fallback={<SkeletonLine width={140} />}><Steps ws={workspace} repo={setUp} ship={fix.dial === "ship"} /></Suspense>} />

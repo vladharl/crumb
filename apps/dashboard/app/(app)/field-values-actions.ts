@@ -1,5 +1,6 @@
 "use server";
 
+import { may } from "@/lib/permissions";
 import { revalidatePath } from "next/cache";
 import { and, eq } from "drizzle-orm";
 import { db, customFields, items, accounts, type CustomValues } from "@crumb/db";
@@ -8,7 +9,7 @@ import { coerceValue, withValue } from "@/lib/custom-fields";
 
 export type SetValueResult = { ok: true } | { ok: false; error: string };
 
-const canEdit = (role: string) => role === "admin" || role === "pm";
+const canEdit = (user: Parameters<typeof may>[0]) => may(user, "requests.edit");
 
 /**
  * Set or clear one custom field on a request (target = its short id) or an
@@ -21,7 +22,7 @@ export async function setCustomValue(
   value: unknown,
 ): Promise<SetValueResult> {
   const { workspace, user } = await getActiveSession();
-  if (!canEdit(user.role)) return { ok: false, error: "forbidden" };
+  if (!canEdit(user)) return { ok: false, error: "forbidden" };
   const [field] = await db.select().from(customFields)
     .where(and(eq(customFields.workspaceId, workspace.id), eq(customFields.id, fieldId), eq(customFields.entity, entity))).limit(1);
   if (!field) return { ok: false, error: "not_found" };

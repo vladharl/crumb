@@ -4,7 +4,7 @@ import { getActiveSession } from "@/lib/server";
 import { PeopleCard } from "./PeopleCard";
 import { AccountHierarchyCard, type HierarchyData } from "./AccountHierarchyCard";
 import { getPerms } from "@/lib/permissions-server";
-import { can } from "@/lib/permissions";
+import { can, may } from "@/lib/permissions";
 import { maskArrDeep } from "@/lib/arr-mask";
 
 async function loadHierarchy(workspaceId: string, accountId: string, hideArr: boolean): Promise<HierarchyData | null> {
@@ -66,8 +66,8 @@ export async function AccountSidebarTile({ accountId }: { accountId: string }) {
 
   return (
     <div className="col gap-4">
-      {hierarchy && <AccountHierarchyCard accountId={accountId} data={hierarchy} canEdit={user.role === "admin" || user.role === "pm"} />}
-      <PeopleCard people={requesters} canUnblock={user.role === "admin"} canEdit={user.role === "admin" || user.role === "pm"} />
+      {hierarchy && <AccountHierarchyCard accountId={accountId} data={hierarchy} canEdit={may(user, "customers.edit")} />}
+      <PeopleCard people={requesters} canUnblock={may(user, "settings.manage")} canEdit={may(user, "customers.edit")} />
     </div>
   );
 }

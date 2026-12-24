@@ -1,3 +1,4 @@
+import { may } from "@/lib/permissions";
 import { targetText } from "@/lib/roadmap-timeline";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -59,7 +60,7 @@ export async function InitiativeHeaderTile({ id }: { id: string }) {
   const { workspace, user } = await getActiveSession();
   const data = await loadHeader(workspace.id, id);
   if (!data) notFound();
-  const canManage = user.role === "admin" || user.role === "pm";
+  const canManage = may(user, "roadmap.edit");
   const { initiative, stats, total } = data;
 
   // Teammates who can own this initiative — populates the owner picker.

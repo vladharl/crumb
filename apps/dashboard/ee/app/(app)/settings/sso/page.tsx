@@ -1,3 +1,4 @@
+import { may } from "@/lib/permissions";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { Card, CardHead } from "@crumb/ui";
 import { customRoles, db, scimGroups, scimTokens, ssoConnections, ssoDomains } from "@crumb/db";
@@ -45,7 +46,7 @@ export default async function SsoSettings() {
       </Card>
     );
   }
-  const isAdmin = user.role === "admin";
+  const isAdmin = may(user, "security.manage");
   const [[conn], domains, tokens, groups, roles] = await Promise.all([
     db.select().from(ssoConnections).where(eq(ssoConnections.workspaceId, workspace.id)),
     db.select().from(ssoDomains).where(eq(ssoDomains.workspaceId, workspace.id)).orderBy(ssoDomains.createdAt),
@@ -55,7 +56,7 @@ export default async function SsoSettings() {
     db.select({ id: scimGroups.id, name: scimGroups.displayName, members: scimGroups.memberIds, roleKey: scimGroups.roleKey })
       .from(scimGroups).where(eq(scimGroups.workspaceId, workspace.id)).orderBy(scimGroups.displayName),
     db.select({ id: customRoles.id, name: customRoles.name }).from(customRoles)
-      .where(eq(customRoles.workspaceId, workspace.id)).orderBy(customRoles.name),
+      .where(and(eq(customRoles.workspaceId, workspace.id), isNull(customRoles.builtIn))).orderBy(customRoles.name),
   ]);
   const urls = spUrls(workspace.slug);
   return (
@@ -69,7 +70,7 @@ export default async function SsoSettings() {
           protocol: conn.protocol === "oidc" ? "oidc" : "saml",
           samlEntityId: conn.samlEntityId ?? "", samlSsoUrl: conn.samlSsoUrl ?? "", hasCert: !!conn.samlCert,
           oidcIssuer: conn.oidcIssuer ?? "", oidcClientId: conn.oidcClientId ?? "", hasSecret: !!conn.oidcClientSecret,
-          jitRole: conn.jitRole === "pm" ? "pm" : "viewer", enforced: conn.enforced,
+          jitRole: conn.jitRole ?? "viewer", enforced: conn.enforced,
         } : null}
       />}
       {sso && <DomainsCard

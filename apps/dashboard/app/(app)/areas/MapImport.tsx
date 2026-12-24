@@ -13,7 +13,7 @@ import s from "./editor.module.css";
 export type ImportSource = "agent" | "scan";
 
 const ERRORS: Record<string, string> = {
-  forbidden: "Only admins and PMs can change the map.",
+  forbidden: "Your role can't change the map.",
   ai_off: "Crumb AI is not on for this workspace.",
   no_github: "Connect GitHub first.",
   bad_repo: "That repository isn't in the GitHub connection.",

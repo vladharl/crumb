@@ -1,3 +1,4 @@
+import { may } from "@/lib/permissions";
 import { NextResponse } from "next/server";
 import { bearerFromRequest, resolveApiKey } from "@/lib/api-keys";
 import { checkRateLimitAsync, tooManyRequests } from "@/lib/rate-limit";
@@ -27,7 +28,7 @@ const MAX_BYTES = 20 * 1024 * 1024;
 export async function POST(req: Request) {
   const key = await resolveApiKey(bearerFromRequest(req));
   if (!key) return NextResponse.json({ error: "unauthorized" }, { status: 401, headers: { "WWW-Authenticate": "Bearer" } });
-  if (key.role === "viewer" || !hasScope(key, "write")) return NextResponse.json({ error: "forbidden" }, { status: 403 });
+  if (!may(key, "requests.edit") || !hasScope(key, "write")) return NextResponse.json({ error: "forbidden" }, { status: 403 });
   if (isDemo({ slug: key.workspaceSlug })) return NextResponse.json({ error: "demo_read_only" }, { status: 403 });
 
   const rl = await checkRateLimitAsync(`signals:${key.apiKeyId}`, { capacity: 20, refillPerSec: 1 });

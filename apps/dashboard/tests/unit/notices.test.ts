@@ -1,3 +1,4 @@
+import { rolePerms } from "@/lib/permissions";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
@@ -184,7 +185,7 @@ describe.skipIf(!reachable && !process.env.CI)("mass notices", () => {
       const [u] = await db.insert(accountUsers).values({ workspaceId: ws!.id, accountId: acct!.id, name: "F", initials: "F", email: `${randomUUID()}@x.test` }).returning();
       await db.insert(items).values({ workspaceId: ws!.id, accountId: acct!.id, submitterId: u!.id, seq: base + i, shortId: `FB-${base + i}`, title: "dup", type: "idea", status: "duplicate", mergedIntoId: head!.id });
     }
-    const r = await updateItemStatus({ workspaceId: ws!.id, actorWorkspaceUserId: me!.id, role: "admin" }, { itemShortId: head!.shortId, status: "shipped", origin: null });
+    const r = await updateItemStatus({ workspaceId: ws!.id, actorWorkspaceUserId: me!.id, role: "admin", perms: rolePerms("admin") }, { itemShortId: head!.shortId, status: "shipped", origin: null });
     expect(r).toMatchObject({ ok: true, mergedEmailed: 0, mergedQueued: 30 });
     const [n] = await db.select().from(notices).where(eq(notices.itemId, head!.id));
     // The head's own submitter wasn't emailed here (no provider), so they're in it as skipped "already told".

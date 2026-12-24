@@ -6,11 +6,7 @@ import { DECISION_STATUSES } from "@/lib/workflow";
 export const LIMIT = 300;
 const STATUSES = ["planned", "deferred", "declined"] as const;
 
-/** A spreadsheet cell. Customers write titles, so a leading = + - @ gets a '. */
-export function csvCell(raw: string): string {
-  const v = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
-  return /[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
-}
+export { csvCell } from "@/lib/csv";
 
 export type DecisionRow = {
   short_id: string; title: string; to_status: string; reason: string | null;

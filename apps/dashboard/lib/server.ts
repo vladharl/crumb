@@ -1,13 +1,13 @@
 import "server-only";
-import { requireSession } from "./auth";
-import type { Workspace, WorkspaceUser } from "@crumb/db";
+import { requireSession, type Session } from "./auth";
+import type { Workspace } from "@crumb/db";
 
 export async function getActiveWorkspace(): Promise<Workspace> {
   const s = await requireSession();
   return s.workspace;
 }
 
-export async function getActiveSession(opts: { demoReads?: true } = {}): Promise<{ workspace: Workspace; user: WorkspaceUser }> {
+export async function getActiveSession(opts: { demoReads?: true } = {}): Promise<Session> {
   return requireSession(opts);
 }
 

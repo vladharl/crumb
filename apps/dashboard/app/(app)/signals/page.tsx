@@ -1,3 +1,4 @@
+import { may } from "@/lib/permissions";
 import Link from "next/link";
 import { and, desc, eq } from "drizzle-orm";
 import { db, items } from "@crumb/db";
@@ -73,13 +74,13 @@ export default async function Signals({ searchParams }: { searchParams?: Record<
         )}
       </div>
       <SortStrip count={unsorted.total}>
-        <NotSorted total={unsorted.total} groups={unsorted.groups} requests={requests} canWrite={user.role === "admin" || user.role === "pm"} />
+        <NotSorted total={unsorted.total} groups={unsorted.groups} requests={requests} canWrite={may(user, "requests.edit")} />
       </SortStrip>
       <Card>
         {rows.length === 0 ? (
           <div className={s.empty}>
             {summary.total === 0 && !scope.kind && !scope.q
-              ? <>No feedback in this range. {user.role === "admin" ? <Link href="/settings/integrations#reviews">Connect App Store, Google Play or upload a file</Link> : "An admin can connect app stores or upload a file."}</>
+              ? <>No feedback in this range. {may(user, "connections.manage") ? <Link href="/settings/integrations#reviews">Connect App Store, Google Play or upload a file</Link> : "An admin can connect app stores or upload a file."}</>
               : "Nothing matches these filters."}
           </div>
         ) : (

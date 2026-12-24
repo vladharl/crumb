@@ -1,6 +1,9 @@
+import type { SessionUser } from "@/lib/auth";
+import { may } from "@/lib/permissions";
+import { hasAccess, permsFor } from "@/lib/permissions-db";
 import "server-only";
-import { and, desc, eq, inArray, isNotNull, isNull, lt } from "drizzle-orm";
-import { db, fixRuns, items, workspaceUsers, type FixRun, type Workspace, type WorkspaceUser } from "@crumb/db";
+import { and, desc, eq, inArray, isNotNull, isNull, lt, ne } from "drizzle-orm";
+import { db, fixRuns, items, workspaceUsers, type FixRun, type Workspace } from "@crumb/db";
 import { createIssue, githubApi, issueTicketRef } from "@/lib/integrations/github";
 import { githubAccess } from "@/lib/integrations/github-scope";
 import { fixChat, fixConfigured, FIX_MODEL } from "@/lib/ai/fix";
@@ -46,8 +49,8 @@ export async function latestFix(itemId: string): Promise<FixRun | null> {
   return run ?? null;
 }
 
-export async function startFix(ws: Workspace, user: WorkspaceUser, itemShortId: string, origin: string | null, auto = false): Promise<StartFix> {
-  if (user.role !== "admin" && user.role !== "pm") return { ok: false, error: "forbidden" };
+export async function startFix(ws: Workspace, user: SessionUser, itemShortId: string, origin: string | null, auto = false): Promise<StartFix> {
+  if (!may(user, "requests.edit")) return { ok: false, error: "forbidden" };
   if (!fixAvailable(ws)) return { ok: false, error: "not_entitled" };
   const repo = ws.githubDefaultRepo;
   if (!repo) return { ok: false, error: "no_fix_repo" };
@@ -155,14 +158,24 @@ async function sendToGithub(run: Written, ws: Workspace, itemId: string, repo: s
   await linkTicket(ws.id, itemId, { provider: "github", key, uid: issue.nodeId, url: issue.url, status: issue.state });
 }
 
+// Nobody approves a fix they started, or one their automation started. A team
+// with no second person who may approve would be stuck, so there it's allowed.
+async function isOnlyApprover(workspaceId: string, userId: string): Promise<boolean> {
+  const others = await db.select({ id: workspaceUsers.id }).from(workspaceUsers)
+    .where(and(eq(workspaceUsers.workspaceId, workspaceId), ne(workspaceUsers.id, userId), hasAccess()));
+  for (const o of others) if (!(await permsFor(o)).deny.has("fixes.approve")) return false;
+  return true;
+}
+
 /** A teammate read a held fix: it may go to the public repository. */
-export async function publishFix(ws: Workspace, user: WorkspaceUser, itemShortId: string, origin: string | null): Promise<StartFix> {
-  if (user.role !== "admin" && user.role !== "pm") return { ok: false, error: "forbidden" };
+export async function publishFix(ws: Workspace, user: SessionUser, itemShortId: string, origin: string | null): Promise<StartFix> {
+  if (!may(user, "fixes.approve")) return { ok: false, error: "forbidden" };
   if (!fixAvailable(ws)) return { ok: false, error: "not_entitled" };
   const [row] = await db.select({ run: fixRuns, itemId: items.id }).from(fixRuns).innerJoin(items, eq(items.id, fixRuns.itemId))
     .where(and(eq(items.workspaceId, ws.id), eq(items.shortId, itemShortId), eq(fixRuns.status, "held"))).limit(1);
   if (!row?.run.diff || !row.run.testDiff) return { ok: false, error: "not_found" };
   const { run } = row;
+  if (run.requestedById === user.id && !(await isOnlyApprover(ws.id, user.id))) return { ok: false, error: "fix_own" };
   // Days can pass before someone reads it.
   const ready = await repoReady(ws, run.repo, false);
   if (!ready.ok) return ready;
@@ -195,7 +208,7 @@ async function moveItem(runId: string, status: "progress" | "shipped", back = fa
     .where(eq(fixRuns.id, runId)).limit(1);
   if (!r || !([...(back ? ["shipped"] : []), "open", "review", "planned", "progress"].includes(r.at))) return;
   const moved = await updateItemStatus(
-    { workspaceId: r.workspaceId, actorWorkspaceUserId: r.userId, role: r.role as "admin" | "pm" | "viewer" },
+    { workspaceId: r.workspaceId, actorWorkspaceUserId: r.userId, role: r.role, perms: await permsFor({ id: r.userId }) },
     { itemShortId: r.shortId, status },
   );
   if (!moved.ok) log.warn("fix status move refused", { scope: "crumb/fix", runId, error: moved.error });

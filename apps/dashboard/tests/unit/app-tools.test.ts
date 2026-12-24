@@ -1,3 +1,5 @@
+import { rolePerms } from "@/lib/permissions";
+import { permsOf } from "@/lib/permissions-db";
 import { afterAll, describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray, sql } from "drizzle-orm";
@@ -44,7 +46,7 @@ describe.skipIf(!reachable && !process.env.CI)("zendesk tools", () => {
     const [acme] = await db.insert(accounts).values({ workspaceId: ws!.id, name: "Acme", arrCents: 5_000_000 }).returning();
     const [pat] = await db.insert(accountUsers).values({ workspaceId: ws!.id, accountId: acme!.id, email: "pat@acme.test", name: "Pat", initials: "P" }).returning();
     await db.insert(items).values({ workspaceId: ws!.id, accountId: acme!.id, submitterId: pat!.id, seq: 9999, shortId: "FB-9999", title: "Bulk export", type: "idea", status: "planned" });
-    const ctx = { workspaceId: ws!.id, actorWorkspaceUserId: me!.id, role: "pm", origin: "https://app.test" } as never;
+    const ctx = { workspaceId: ws!.id, actorWorkspaceUserId: me!.id, role: "pm", perms: rolePerms("pm"), origin: "https://app.test" } as never;
     return { ws: ws!, ctx };
   }
 
@@ -55,7 +57,7 @@ describe.skipIf(!reachable && !process.env.CI)("zendesk tools", () => {
     expect(r.requests).toEqual([expect.objectContaining({ short_id: "FB-9999", status_label: "Planned", arr_at_stake_usd: 50000, from_this_ticket: false })]);
     const wsId = (ctx as { workspaceId: string }).workspaceId;
     const [noArr] = await db.insert(customRoles).values({ workspaceId: wsId, name: "Support, no ARR", baseRole: "pm", deny: ["arr.view"] }).returning();
-    const hidden = (await tool("zendesk_ticket_requests").handler({ requester_email: "dana@acme.test" }, { ...(ctx as object), customRoleId: noArr!.id } as never)) as { requests: Array<{ arr_at_stake_usd: number | null }> };
+    const hidden = (await tool("zendesk_ticket_requests").handler({ requester_email: "dana@acme.test" }, { ...(ctx as object), perms: permsOf({ role: "pm", isOwner: false, customRoleId: noArr!.id }, noArr!) } as never)) as { requests: Array<{ arr_at_stake_usd: number | null }> };
     expect(hidden.requests[0]!.arr_at_stake_usd).toBeNull();
     const none = await tool("zendesk_ticket_requests").handler({ requester_email: "x@gmail.com", organization: "Nobody Inc" }, ctx);
     expect(none).toEqual({ account: { name: "Nobody Inc", matched: false }, requests: [] });
@@ -87,7 +89,7 @@ describe.skipIf(!reachable && !process.env.CI)("zendesk tools", () => {
   it("refuses a viewer, a bad link and an unknown request", async () => {
     const { ctx } = await setup();
     const args = { ticket_url: "https://acme.zendesk.com/agent/tickets/1", requester_email: "x@acme.test", type: "idea", title: "t" };
-    await expect(tool("zendesk_log_feedback").handler(args, { ...(ctx as object), role: "viewer" } as never)).rejects.toThrow("forbidden");
+    await expect(tool("zendesk_log_feedback").handler(args, { ...(ctx as object), role: "viewer", perms: rolePerms("viewer") } as never)).rejects.toThrow("forbidden");
     await expect(tool("zendesk_log_feedback").handler({ ...args, ticket_url: "https://evil.test/x" }, ctx)).rejects.toThrow("bad_ticket_url");
     await expect(tool("zendesk_log_feedback").handler({ ...args, add_to: "FB-404" }, ctx)).rejects.toThrow("not_found");
   });
@@ -128,7 +130,7 @@ describe.skipIf(!reachable && !process.env.CI)("outlook tools", () => {
     const [me] = await db.insert(workspaceUsers).values({ workspaceId: ws!.id, email: "pm@vendor.test", name: "Pam", initials: "P", role: "pm" }).returning();
     const [acme] = await db.insert(accounts).values({ workspaceId: ws!.id, name: "Acme", arrCents: 2_000_000 }).returning();
     await db.insert(accountUsers).values({ workspaceId: ws!.id, accountId: acme!.id, email: "pat@acme.test", name: "Pat", initials: "P" });
-    const ctx = { workspaceId: ws!.id, actorWorkspaceUserId: me!.id, role: "pm", origin: "https://app.test" } as never;
+    const ctx = { workspaceId: ws!.id, actorWorkspaceUserId: me!.id, role: "pm", perms: rolePerms("pm"), origin: "https://app.test" } as never;
     const link = "https://outlook.office.com/mail/deeplink/read/AAMkAGI2TG93AAA%3D";
 
     const logged = (await tool("outlook_log_feedback").handler({

@@ -1,3 +1,4 @@
+import { may } from "@/lib/permissions";
 import { alias } from "drizzle-orm/pg-core";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { db, retentionRules, deletionLog, workspaceUsers, phiIncidents, phiVault, items, attachments } from "@crumb/db";
@@ -15,9 +16,9 @@ export const metadata = { title: "Privacy and AI · Settings" };
 
 export default async function PrivacySettings() {
   const { workspace, user } = await getActiveSession();
-  const isAdmin = user.role === "admin";
+  const isAdmin = may(user, "security.manage");
   const entitled = phiEntitled(workspace);
-  const reviewer = phiOn(workspace) && isPhiReviewer(workspace, user);
+  const reviewer = phiOn(workspace) && isPhiReviewer(user);
   const [rules, log, members, reports, vault] = await Promise.all([
     db.select().from(retentionRules).where(eq(retentionRules.workspaceId, workspace.id)).orderBy(retentionRules.kind, retentionRules.source),
     db.select({ id: deletionLog.id, reason: deletionLog.reason, counts: deletionLog.counts, at: deletionLog.at, by: workspaceUsers.name, byApiKeyId: deletionLog.byApiKeyId })
@@ -26,9 +27,8 @@ export default async function PrivacySettings() {
       .where(eq(deletionLog.workspaceId, workspace.id))
       .orderBy(desc(deletionLog.at))
       .limit(20),
-    entitled
-      ? db.select({ id: workspaceUsers.id, name: workspaceUsers.name, role: workspaceUsers.role }).from(workspaceUsers)
-          .where(and(eq(workspaceUsers.workspaceId, workspace.id), isNull(workspaceUsers.deactivatedAt))).orderBy(workspaceUsers.name)
+    reviewer
+      ? db.select({ id: workspaceUsers.id, name: workspaceUsers.name }).from(workspaceUsers).where(eq(workspaceUsers.workspaceId, workspace.id))
       : Promise.resolve([]),
     reviewer
       ? db.select({
@@ -64,10 +64,9 @@ export default async function PrivacySettings() {
         isAdmin={isAdmin}
         entitled={entitled}
         vaultReady={vaultReady()}
-        members={members.map(m => ({ value: m.id, label: m.role === "admin" ? `${m.name} (admin)` : m.name }))}
         initial={{
           on: workspace.redactKinds.includes("phi"), scanFiles: workspace.phiScanFiles, vault: workspace.phiVault,
-          vaultDays: workspace.phiVaultDays, reviewerIds: workspace.phiReviewerIds ?? [],
+          vaultDays: workspace.phiVaultDays,
         }}
       />
       {reviewer && (

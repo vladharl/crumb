@@ -35,7 +35,7 @@ export function AddItemsButton({ initiativeId }: { initiativeId: string }) {
     listUnassignedItems().then(r => {
       setLoading(false);
       if (r.ok) setCandidates(r.items);
-      else setError(r.error === "forbidden" ? "Only admins and PMs can group requests." : "Couldn't load requests.");
+      else setError(r.error === "forbidden" ? "Your role can't group requests." : "Couldn't load requests.");
     });
   }
 
@@ -63,7 +63,7 @@ export function AddItemsButton({ initiativeId }: { initiativeId: string }) {
         setOpen(false);
         router.refresh();
       } else {
-        setError(r.error === "forbidden" ? "Only admins and PMs can group requests." : "Couldn't add requests.");
+        setError(r.error === "forbidden" ? "Your role can't group requests." : "Couldn't add requests.");
       }
     });
   }

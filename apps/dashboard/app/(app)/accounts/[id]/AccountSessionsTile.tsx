@@ -1,3 +1,4 @@
+import { may } from "@/lib/permissions";
 import Link from "next/link";
 import { Card, CardHead, Pill } from "@crumb/ui";
 import { db, replaySessions, items, accountUsers } from "@crumb/db";
@@ -45,7 +46,8 @@ function shortenUrl(raw: string | null): string {
 }
 
 export async function AccountSessionsTile({ accountId }: { accountId: string }) {
-  const { workspace } = await getActiveSession();
+  const { workspace, user } = await getActiveSession();
+  if (!may(user, "recordings.view")) return null;
 
   const rows = await db
     .select({

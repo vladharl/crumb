@@ -1,5 +1,6 @@
 "use server";
 
+import { may } from "@/lib/permissions";
 import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db, workspaces, type CrmSyncConfig } from "@crumb/db";
@@ -19,7 +20,7 @@ type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
 async function admin() {
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin") return { error: "admin_only" as const };
+  if (!may(user, "connections.manage")) return { error: "admin_only" as const };
   if (!integrationsAllowed(workspace)) return { error: "plan_required" as const };
   if (!workspace.salesforceAccessToken) return { error: "salesforce_not_connected" as const };
   return { workspace };

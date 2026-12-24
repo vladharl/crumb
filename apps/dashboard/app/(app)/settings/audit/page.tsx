@@ -1,3 +1,4 @@
+import { may } from "@/lib/permissions";
 import Link from "next/link";
 import { Card, CardHead, Ic, Pill, statusLabel } from "@crumb/ui";
 import {
@@ -92,7 +93,7 @@ async function loadFeed(workspaceId: string): Promise<FeedEntry[]> {
 
 export default async function AuditPage() {
   const { workspace, user } = await getActiveSession();
-  const isAdmin = user.role === "admin";
+  const isAdmin = may(user, "security.manage");
 
   const feed = isAdmin ? await loadFeed(workspace.id) : [];
 
@@ -103,7 +104,7 @@ export default async function AuditPage() {
         <div className="card-body col gap-3" style={{ padding: 0 }}>
           {!isAdmin ? (
             <div style={{ padding: "16px 18px" }}>
-              <p className="text-sm muted" style={{ margin: 0 }}>Only admins can read the activity log.</p>
+              <p className="text-sm muted" style={{ margin: 0 }}>Your role can't read the activity log.</p>
             </div>
           ) : feed.length === 0 ? (
             <div style={{ padding: "16px 18px" }}>

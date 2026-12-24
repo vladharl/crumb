@@ -1,3 +1,4 @@
+import { may } from "@/lib/permissions";
 import { and, eq } from "drizzle-orm";
 import { Card, CardHead } from "@crumb/ui";
 import { db, accounts } from "@crumb/db";
@@ -25,7 +26,7 @@ export async function AccountChannelsTile({ accountId }: { accountId: string }) 
     .limit(1);
   if (!a) return null;
 
-  const canWrite = user.role === "admin" || user.role === "pm";
+  const canWrite = may(user, "customers.edit");
   return (
     <Card>
       <CardHead title="Customer notifications" />

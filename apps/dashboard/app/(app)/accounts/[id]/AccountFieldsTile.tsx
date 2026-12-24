@@ -1,3 +1,4 @@
+import { may } from "@/lib/permissions";
 import { and, eq } from "drizzle-orm";
 import { db, accounts, type CustomValues } from "@crumb/db";
 import { getActiveSession } from "@/lib/server";
@@ -22,8 +23,8 @@ export async function AccountFieldsTile({ accountId }: { accountId: string }) {
       target={accountId}
       fields={fields}
       values={pruneValues(fields, row.customValues as CustomValues)}
-      canEdit={(user.role === "admin" || user.role === "pm") && !demo}
-      isAdmin={user.role === "admin" && !demo}
+      canEdit={may(user, "customers.edit") && !demo}
+      isAdmin={may(user, "settings.manage") && !demo}
     />
   );
 }

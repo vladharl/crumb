@@ -1,5 +1,6 @@
 "use server";
 
+import { may } from "@/lib/permissions";
 import { revalidatePath } from "next/cache";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { db, customFields, items, accounts, type CustomFieldEntity } from "@crumb/db";
@@ -14,7 +15,7 @@ export type Result = { ok: true } | { ok: false; error: string };
 
 async function admin() {
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin") throw Object.assign(new Error("forbidden"), { code: "forbidden" });
+  if (!may(user, "settings.manage")) throw Object.assign(new Error("forbidden"), { code: "forbidden" });
   return Object.assign(workspace, { me: user });
 }
 
@@ -34,7 +35,7 @@ async function loadField(workspaceId: string, id: string) {
 
 export async function createField(input: { entity: string; label: string; type: string; options: string[] }): Promise<Result> {
   let workspace;
-  try { workspace = await admin(); } catch { return { ok: false, error: "Only admins can change fields." }; }
+  try { workspace = await admin(); } catch { return { ok: false, error: "Your role can't change fields." }; }
   if (!isEntity(input.entity) || !isFieldType(input.type)) return { ok: false, error: "Pick where the field goes and its type." };
   const label = cleanLabel(input.label);
   if (!label) return { ok: false, error: "Give the field a name." };
@@ -53,7 +54,7 @@ export async function createField(input: { entity: string; label: string; type: 
 
 export async function updateField(id: string, input: { label: string; options: string[] }): Promise<Result> {
   let workspace;
-  try { workspace = await admin(); } catch { return { ok: false, error: "Only admins can change fields." }; }
+  try { workspace = await admin(); } catch { return { ok: false, error: "Your role can't change fields." }; }
   const f = await loadField(workspace.id, id);
   if (!f) return { ok: false, error: "That field is gone." };
   const label = cleanLabel(input.label);
@@ -73,7 +74,7 @@ export async function updateField(id: string, input: { label: string; options: s
 
 export async function deleteField(id: string): Promise<Result> {
   let workspace;
-  try { workspace = await admin(); } catch { return { ok: false, error: "Only admins can change fields." }; }
+  try { workspace = await admin(); } catch { return { ok: false, error: "Your role can't change fields." }; }
   const f = await loadField(workspace.id, id);
   if (!f) return { ok: true };
   const table = f.entity === "item" ? items : accounts;
@@ -90,7 +91,7 @@ export async function deleteField(id: string): Promise<Result> {
 /** Move a field one place up or down among its entity's fields. */
 export async function moveField(id: string, dir: -1 | 1): Promise<Result> {
   let workspace;
-  try { workspace = await admin(); } catch { return { ok: false, error: "Only admins can change fields." }; }
+  try { workspace = await admin(); } catch { return { ok: false, error: "Your role can't change fields." }; }
   const f = await loadField(workspace.id, id);
   if (!f) return { ok: false, error: "That field is gone." };
   const list = await db.select({ id: customFields.id }).from(customFields)

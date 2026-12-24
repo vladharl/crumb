@@ -1,3 +1,4 @@
+import { may } from "@/lib/permissions";
 import { Card, PageHead, Pill } from "@crumb/ui";
 import { getActiveSession } from "@/lib/server";
 import { isCloud } from "@/lib/tier";
@@ -15,7 +16,7 @@ export const metadata = { title: "Ask" };
 export default async function AskPage({ searchParams }: { searchParams?: { q?: string | string[] } }) {
   const q = (Array.isArray(searchParams?.q) ? searchParams?.q[0] : searchParams?.q)?.slice(0, 300);
   const { workspace, user } = await getActiveSession();
-  const isAdmin = user.role === "admin";
+  const isAdmin = may(user, "settings.manage");
   const aiEnabled = hasFeature(workspace, "ai");
   // Usage mode needs both the AI stack and the usage_analytics entitlement.
   const usageEnabled = aiEnabled && usageAnalyticsAllowed(workspace);

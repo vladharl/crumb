@@ -1,3 +1,4 @@
+import { may } from "@/lib/permissions";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { PageHead } from "@crumb/ui";
@@ -10,7 +11,7 @@ export const metadata = { title: "Edit product map" };
 
 export default async function EditMapPage() {
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin" && user.role !== "pm") redirect("/areas");
+  if (!may(user, "roadmap.edit")) redirect("/areas");
   const { themes } = await loadAreaTree(workspace.id);
   // Each row counts the requests placed on that node itself, not those under it.
   const own = (a: { open: number }, kids: Array<{ open: number }>) => a.open - kids.reduce((n, k) => n + k.open, 0);

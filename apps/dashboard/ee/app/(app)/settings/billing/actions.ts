@@ -1,5 +1,6 @@
 "use server";
 
+import { may } from "@/lib/permissions";
 import { headers } from "next/headers";
 import { eq } from "drizzle-orm";
 import { db, workspaces } from "@crumb/db";
@@ -36,7 +37,7 @@ export async function createCheckoutSession(
     return { ok: false, error: "Pick a valid plan and billing interval." };
   }
   const { workspace, user } = await requireSession();
-  if (user.role !== "admin") return { ok: false, error: "Only admins can manage billing." };
+  if (!may(user, "billing.manage")) return { ok: false, error: "Your role can't manage billing." };
 
   const stripe = stripeClient();
   if (!stripe) return { ok: false, error: "Stripe isn't configured on this deployment." };
@@ -119,7 +120,7 @@ export async function createCheckoutSession(
 export async function createPortalSession(changePlan?: boolean): Promise<CheckoutResult> {
   if (!isCloud()) return { ok: false, error: "Billing is a Cloud-only feature." };
   const { workspace, user } = await requireSession();
-  if (user.role !== "admin") return { ok: false, error: "Only admins can manage billing." };
+  if (!may(user, "billing.manage")) return { ok: false, error: "Your role can't manage billing." };
 
   const stripe = stripeClient();
   if (!stripe) return { ok: false, error: "Stripe isn't configured on this deployment." };
@@ -163,7 +164,7 @@ export async function applyForProgram(formData: FormData): Promise<void> {
   const back = (code: Code) => redirect(`/settings/billing?program=${code}`);
   if (!isCloud()) return back("cloud");
   const { workspace, user } = await requireSession();
-  if (user.role !== "admin") return back("admin");
+  if (!may(user, "billing.manage")) return back("admin");
   if (isActiveStatus(workspace.subscriptionStatus)) return back("paid");
   if (workspace.programGrant) return back("joined");
 

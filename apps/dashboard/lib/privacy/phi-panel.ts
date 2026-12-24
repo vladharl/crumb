@@ -1,3 +1,4 @@
+import type { SessionUser } from "@/lib/auth";
 import "server-only";
 import { and, desc, eq, or, inArray } from "drizzle-orm";
 import { db, items, replies, attachments, phiVault, phiIncidents, workspaceUsers, type Workspace } from "@crumb/db";
@@ -14,12 +15,12 @@ export type PhiPanelData = {
   originals: PhiOriginalRow[];
 };
 
-export async function loadPhiPanel(ws: Workspace, user: { id: string; role: string }, shortId: string): Promise<PhiPanelData | null> {
+export async function loadPhiPanel(ws: Workspace, user: Pick<SessionUser, "id" | "role" | "perms">, shortId: string): Promise<PhiPanelData | null> {
   if (!phiOn(ws)) return null;
   const [item] = await db.select({ id: items.id, quarantinedAt: items.quarantinedAt }).from(items)
     .where(and(eq(items.workspaceId, ws.id), eq(items.shortId, shortId))).limit(1);
   if (!item) return null;
-  const reviewer = isPhiReviewer(ws, user);
+  const reviewer = isPhiReviewer(user);
 
   const [inc] = item.quarantinedAt
     ? await db.select({ id: phiIncidents.id, note: phiIncidents.note, at: phiIncidents.createdAt, by: workspaceUsers.name })

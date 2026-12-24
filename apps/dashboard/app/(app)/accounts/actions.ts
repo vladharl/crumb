@@ -1,16 +1,14 @@
 "use server";
 
 import { permsFor } from "@/lib/permissions-server";
-import { can } from "@/lib/permissions";
+import { can, may } from "@/lib/permissions";
 import { revalidatePath } from "next/cache";
 import { and, eq } from "drizzle-orm";
 import { db, accounts } from "@crumb/db";
 import { getActiveSession } from "@/lib/server";
 import { MAX_ARR_CENTS } from "@/lib/integrations/crm/types";
 
-function canManage(role: string): boolean {
-  return role === "admin" || role === "pm";
-}
+const canManage = (user: Parameters<typeof may>[0]) => may(user, "customers.edit");
 
 // Set an account's ARR (in cents). Admin/PM only; workspace-scoped.
 // `accounts.arrCents` is bigint; the cap only keeps the value exact in JS.
@@ -23,7 +21,7 @@ export async function setAccountArr(
   const cents = Math.min(Math.round(arrCents), MAX_ARR_CENTS);
 
   const { workspace, user } = await getActiveSession();
-  if (!canManage(user.role)) return { ok: false, error: "forbidden" };
+  if (!canManage(user)) return { ok: false, error: "forbidden" };
   if (!can(await permsFor(user), "arr.view")) return { ok: false, error: "forbidden" };
 
   // Mark the ARR as manually curated so a later CRM sync (feature 1) won't

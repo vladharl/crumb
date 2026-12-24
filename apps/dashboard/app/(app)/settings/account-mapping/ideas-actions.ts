@@ -8,7 +8,7 @@ import { previewPlan, writeImportPlan } from "@/lib/import/write-plan";
 import { sfClient } from "@/lib/integrations/crm/salesforce";
 import { IntegrationAuthError } from "@/lib/integrations/revoke";
 import { log } from "@/lib/log";
-import { can } from "@/lib/permissions";
+import { can, may } from "@/lib/permissions";
 import { permsFor } from "@/lib/permissions-db";
 import type { ImportResult, PreviewResult } from "./productboard-actions";
 
@@ -23,7 +23,7 @@ const SOURCE: Record<IdeaTool, string> = { aha: "aha", canny: "canny", experienc
 
 async function gate() {
   const { workspace, user } = await requireSession();
-  if (user.role !== "admin" && user.role !== "pm") return null;
+  if (!may(user, "customers.edit")) return null;
   if (!can(await permsFor(user), "accounts.import")) return null;
   return workspace;
 }

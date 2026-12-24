@@ -1,3 +1,4 @@
+import { may } from "@/lib/permissions";
 import { Card, CardHead, Pill } from "@crumb/ui";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { headers } from "next/headers";
@@ -58,7 +59,7 @@ export default async function ApiKeysPage() {
           <p className="text-sm muted note">
             A key acts as the teammate who created it. Treat it like a password.
           </p>
-          <ApiKeysPanel initial={initial} isAdmin={user.role === "admin"} />
+          <ApiKeysPanel initial={initial} isAdmin={may(user, "keys.create")} />
         </div>
       </Card>
 
@@ -71,7 +72,7 @@ export default async function ApiKeysPage() {
               ...shared.map(([id, name]) => ({ id, name, clientId: "", redirectUris: [], shared: true })),
             ]}
             grants={grants.map(g => ({ clientId: g.clientId, app: g.app, userId: g.userId, user: g.user, scopes: g.scopes }))}
-            isAdmin={user.role === "admin"}
+            isAdmin={may(user, "keys.create")}
             meId={user.id}
           />
           <p className="text-xs muted" style={{ margin: 0 }}>

@@ -146,7 +146,7 @@ function humanError(code: string): string {
     case "name_too_long":      return "Name is too long.";
     case "description_too_long": return "Description is too long.";
     case "bad_color":          return "Pick a valid color.";
-    case "forbidden":          return "Only admins and PMs can create roadmap items.";
+    case "forbidden":          return "Your role can't create roadmap items.";
     default:                   return "Something went wrong. Please try again.";
   }
 }

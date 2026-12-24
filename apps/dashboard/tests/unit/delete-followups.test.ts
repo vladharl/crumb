@@ -1,3 +1,4 @@
+import { rolePerms } from "@/lib/permissions";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { randomInt, randomUUID } from "node:crypto";
 import { eq, inArray, sql } from "drizzle-orm";
@@ -42,7 +43,7 @@ async function workspace(nextItemSeq?: number) {
   const person = async (name: string, blockedAt: Date | null = null) => (await db.insert(accountUsers)
     .values({ workspaceId: ws!.id, accountId: acct!.id, email: `${name.toLowerCase()}@initech.test`, name, initials: name[0]!, blockedAt })
     .returning({ id: accountUsers.id }))[0]!.id;
-  const actor = { workspaceId: ws!.id, actorWorkspaceUserId: admin!.id, role: "admin" as const };
+  const actor = { workspaceId: ws!.id, actorWorkspaceUserId: admin!.id, role: "admin" as const, perms: rolePerms("admin") };
   return { id: ws!.id, secret: ws!.secret, accountId: acct!.id, adminId: admin!.id, actor, person };
 }
 

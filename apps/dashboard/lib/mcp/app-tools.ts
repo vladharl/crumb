@@ -5,7 +5,7 @@ import { db, accounts, accountUsers, items, replies } from "@crumb/db";
 import { statusLabel } from "@crumb/ui";
 import { buildMatchIndex, emailDomain, FREE_MAIL, matchAccount } from "@/lib/account-match";
 import { composeItem, COMPOSE_ALLOWED_TYPES } from "@/lib/compose";
-import { can } from "@/lib/permissions";
+import { can, may } from "@/lib/permissions";
 import { keyPerms } from "@/lib/permissions-db";
 import { originFromHeaders } from "@/lib/origin";
 import type { ToolDef } from "./tools";
@@ -189,7 +189,7 @@ function appTools(a: AppSpec): ToolDef[] {
       additionalProperties: false,
     },
     async handler(args, ctx) {
-      if (ctx.role !== "admin" && ctx.role !== "pm") throw new Error("forbidden");
+      if (!may(ctx, "requests.edit")) throw new Error("forbidden");
       const link = a.link(args[a.linkArg]) ?? (() => { throw new Error(`bad_${a.linkArg}`); })();
       const email = str(args[a.emailArg])?.toLowerCase() ?? "";
       const org = a.hasOrg ? str(args.organization) : null;

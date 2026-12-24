@@ -82,6 +82,7 @@ export async function createWorkspaceWithAdmin(
       email: input.adminEmail,
       name: input.adminName,
       role: "admin",
+      isOwner: true,
       initials: initialsFrom(input.adminName).slice(0, 4),
     }).returning();
     if (!user) tx.rollback();

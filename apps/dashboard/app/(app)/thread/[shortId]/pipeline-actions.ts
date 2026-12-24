@@ -1,5 +1,6 @@
 "use server";
 
+import { may } from "@/lib/permissions";
 import { and, eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db, crmOpportunities, itemOpportunities, items } from "@crumb/db";
@@ -13,7 +14,7 @@ type Result = { ok: true } | { ok: false; error: string };
 
 async function target(itemShortId: string, opportunityId: string) {
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin" && user.role !== "pm") return { error: "forbidden" as const };
+  if (!may(user, "requests.edit")) return { error: "forbidden" as const };
   const [item] = await db
     .select({ id: items.id })
     .from(items)

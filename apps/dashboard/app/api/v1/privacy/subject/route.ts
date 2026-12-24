@@ -1,3 +1,4 @@
+import { may } from "@/lib/permissions";
 import { NextResponse } from "next/server";
 import { resolveApiKey } from "@/lib/api-keys";
 import { callerIpFromRequest, checkRateLimitAsync, tooManyRequests } from "@/lib/rate-limit";
@@ -18,7 +19,7 @@ async function auth(req: Request) {
   const raw = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? null;
   const key = await resolveApiKey(raw);
   if (!key) return { res: NextResponse.json({ error: "unauthorized" }, { status: 401 }) };
-  if (key.role !== "admin") return { res: NextResponse.json({ error: "admin_only" }, { status: 403 }) };
+  if (!may(key, "security.manage")) return { res: NextResponse.json({ error: "admin_only" }, { status: 403 }) };
   const rl = await checkRateLimitAsync(`privacy:${key.workspaceId}:${callerIpFromRequest(req)}`, { capacity: 30, refillPerSec: 0.5 });
   if (!rl.ok) return { res: tooManyRequests(rl.retryAfterSeconds) };
   const email = normalizeSubject(new URL(req.url).searchParams.get("email") ?? "");

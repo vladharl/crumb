@@ -1,3 +1,4 @@
+import { may, type Perms } from "@/lib/permissions";
 import "server-only";
 import { pushTicketStatus } from "@/lib/ticket-sync";
 import { pushGainsightStatus } from "@/lib/success-sync";
@@ -44,7 +45,7 @@ export type { Status };
 // excluded — only the item's submitter can resolve it, through the widget.
 export const ALLOWED_STATUSES: Status[] = [...VENDOR_STATUSES];
 
-export type VendorRole = "admin" | "pm" | "viewer";
+export type VendorRole = string;
 
 // The actor a write is performed on behalf of. For a dashboard session this is
 // the logged-in user; for an API key it's the key's creator (with their live
@@ -54,11 +55,11 @@ export type VendorActor = {
   workspaceId: string;
   actorWorkspaceUserId: string;
   role: VendorRole;
+  /** What the person may do now. */
+  perms: Perms;
 };
 
-function canManage(role: VendorRole): boolean {
-  return role === "admin" || role === "pm";
-}
+const canManage = (user: Parameters<typeof may>[0]) => may(user, "requests.edit");
 
 function inboundReplyAddressFor(itemShortId: string, signingSecret: string): string | null {
   const domain = process.env.CRUMB_INBOUND_DOMAIN?.trim();
@@ -246,7 +247,7 @@ export async function updateItemStatus(
   const typedReason = input.reason?.trim() || null;
   if (REASON_REQUIRED.has(input.status) && !typedReason) return { ok: false, error: "reason_required" };
   // Status changes are a manage action — viewers can't.
-  if (!canManage(actor.role)) return { ok: false, error: "forbidden" };
+  if (!canManage(actor)) return { ok: false, error: "forbidden" };
 
   const { workspace, user } = await loadActor(actor);
   if (!workspace || !user) return { ok: false, error: "not_found" };
@@ -407,7 +408,7 @@ export async function createItemReply(
 
   // Viewers are read-only EXCEPT internal notes: a customer-facing reply
   // requires admin/pm. (Internal notes + @mentions stay open to all roles.)
-  if (!input.internal && !canManage(actor.role)) return { ok: false, error: "forbidden" };
+  if (!input.internal && !canManage(actor)) return { ok: false, error: "forbidden" };
 
   const { workspace, user } = await loadActor(actor);
   if (!workspace || !user) return { ok: false, error: "not_found" };
@@ -560,7 +561,7 @@ export async function replyAndSetItemStatus(
   const body = input.body.trim();
   if (input.status === "declined" && !body) return { ok: false, error: "reason_required" };
   // A manage action, like both cores below.
-  if (!canManage(actor.role)) return { ok: false, error: "forbidden" };
+  if (!canManage(actor)) return { ok: false, error: "forbidden" };
 
   const row = await loadItem(actor.workspaceId, input.itemShortId);
   if (!row) return { ok: false, error: "not_found" };
@@ -598,7 +599,7 @@ export async function assignItemTo(
   input: { itemShortId: string; assigneeId: string | null },
   opts: { notify?: boolean } = {},
 ): Promise<{ ok: true } | { ok: false; error: string }> {
-  if (!canManage(actor.role)) return { ok: false, error: "forbidden" };
+  if (!canManage(actor)) return { ok: false, error: "forbidden" };
 
   const { workspace } = await loadActor(actor);
   if (!workspace) return { ok: false, error: "not_found" };
@@ -669,7 +670,7 @@ export async function notifyMergedItem(
   actor: VendorActor,
   input: { itemShortId: string; origin?: string | null },
 ): Promise<boolean> {
-  if (!canManage(actor.role)) return false;
+  if (!canManage(actor)) return false;
   const { workspace, user } = await loadActor(actor);
   if (!workspace || !user) return false;
   const row = await loadItem(workspace.id, input.itemShortId);
@@ -763,7 +764,7 @@ export async function tellPeople(
   actor: VendorActor,
   input: { itemShortId: string; email: string[]; byHand: string[]; origin?: string | null },
 ): Promise<{ ok: true; emailed: number; marked: number; failed: number } | { ok: false; error: string }> {
-  if (!canManage(actor.role)) return { ok: false, error: "forbidden" };
+  if (!canManage(actor)) return { ok: false, error: "forbidden" };
   const { workspace, user } = await loadActor(actor);
   if (!workspace || !user) return { ok: false, error: "not_found" };
   const head = await loadItem(workspace.id, input.itemShortId);

@@ -1,5 +1,6 @@
 "use server";
 
+import { may } from "@/lib/permissions";
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db, accounts } from "@crumb/db";
@@ -8,9 +9,7 @@ import { seal, open } from "@/lib/crypto-at-rest";
 import { assertSafeWebhookUrl } from "@/lib/notify/url-guard";
 import { postSlackWebhook, postTeamsWebhook, slackBlocksFor, teamsCardFor } from "@/lib/notify/chat";
 
-function canManage(role: string): boolean {
-  return role === "admin" || role === "pm";
-}
+const canManage = (user: Parameters<typeof may>[0]) => may(user, "customers.edit");
 
 export type ChannelsResult = { ok: true } | { ok: false; error: string };
 
@@ -28,7 +27,7 @@ export async function setAccountChannels(
   },
 ): Promise<ChannelsResult> {
   const { workspace, user } = await getActiveSession();
-  if (!canManage(user.role)) return { ok: false, error: "forbidden" };
+  if (!canManage(user)) return { ok: false, error: "forbidden" };
 
   const set: Partial<typeof accounts.$inferInsert> = {};
   for (const key of ["slackWebhookUrl", "teamsWebhookUrl"] as const) {
@@ -51,7 +50,7 @@ export async function setAccountChannels(
 
 export async function testAccountChannel(accountId: string, provider: "slack" | "teams"): Promise<ChannelsResult> {
   const { workspace, user } = await getActiveSession();
-  if (!canManage(user.role)) return { ok: false, error: "forbidden" };
+  if (!canManage(user)) return { ok: false, error: "forbidden" };
 
   const [a] = await db
     .select({ slackWebhookUrl: accounts.slackWebhookUrl, teamsWebhookUrl: accounts.teamsWebhookUrl })
@@ -90,7 +89,7 @@ export async function setAccountHierarchy(
   input: { level?: string; parentId?: string | null },
 ): Promise<ChannelsResult> {
   const { workspace, user } = await getActiveSession();
-  if (!canManage(user.role)) return { ok: false, error: "forbidden" };
+  if (!canManage(user)) return { ok: false, error: "forbidden" };
   const all = await db.select({ id: accounts.id, parentId: accounts.parentAccountId })
     .from(accounts).where(eq(accounts.workspaceId, workspace.id));
   const parentOf = new Map(all.map(a => [a.id, a.parentId]));

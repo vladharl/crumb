@@ -1,4 +1,5 @@
 import "server-only";
+import { hasAccess } from "./permissions-db";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { and, eq, gt, isNull, or, sql } from "drizzle-orm";
 import { db, apiKeys, oauthClients, oauthCodes, oauthRefreshTokens, workspaceUsers, type WorkspaceUser } from "@crumb/db";
@@ -89,7 +90,7 @@ function secretOk(client: OAuthClient, secret: string | null): boolean {
 async function mint(client: OAuthClient, userId: string, scopes: Scope[]): Promise<TokenResult> {
   // The teammate must still be in the workspace. The token belongs to theirs.
   const [u] = await db.select({ id: workspaceUsers.id, workspaceId: workspaceUsers.workspaceId }).from(workspaceUsers)
-    .where(and(eq(workspaceUsers.id, userId), isNull(workspaceUsers.deactivatedAt), client.workspaceId ? eq(workspaceUsers.workspaceId, client.workspaceId) : undefined)).limit(1);
+    .where(and(eq(workspaceUsers.id, userId), hasAccess(), client.workspaceId ? eq(workspaceUsers.workspaceId, client.workspaceId) : undefined)).limit(1);
   if (!u) return { ok: false, error: "invalid_grant", description: "The user is no longer in the workspace." };
   const k = newApiKey();
   await db.insert(apiKeys).values({

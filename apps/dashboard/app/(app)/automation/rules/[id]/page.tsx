@@ -1,3 +1,4 @@
+import { may } from "@/lib/permissions";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { and, asc, eq } from "drizzle-orm";
@@ -15,7 +16,7 @@ const UUID = /^[0-9a-f-]{36}$/i;
 
 export default async function RulePage({ params }: { params: { id: string } }) {
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin" || isDemo(workspace)) redirect("/automation");
+  if (!may(user, "rules.manage") || isDemo(workspace)) redirect("/automation");
   const isNew = params.id === "new";
   if (!isNew && !UUID.test(params.id)) notFound();
   const [[rule], teams, people, areas] = await Promise.all([

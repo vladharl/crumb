@@ -2,8 +2,9 @@ import "server-only";
 import { normalizeScopes, type Scope } from "./api-scopes";
 import { createHash, randomBytes } from "node:crypto";
 import { and, eq, gt, isNull, or, sql } from "drizzle-orm";
-import { db, apiKeys, workspaces, workspaceUsers } from "@crumb/db";
-import type { VendorRole } from "@/lib/items/mutations";
+import { db, apiKeys, customRoles, workspaces, workspaceUsers } from "@crumb/db";
+import { demoAllow, extraOf, hasAccess, permsOf, theirRole } from "./permissions-db";
+import type { Perms } from "./permissions";
 
 // Workspace-scoped bearer tokens for the MCP server (and any future API
 // surface). A vendor mints a key from settings; we show the raw value once and
@@ -38,9 +39,9 @@ export type ResolvedApiKey = {
   workspaceSlug: string;
   name: string;
   actorWorkspaceUserId: string;
-  role: VendorRole;
-  /** The creator's custom role, which narrows what the key may do (lib/permissions). */
-  customRoleId: string | null;
+  role: string;
+  /** What the key's creator may do now (lib/permissions). The key can do no more. */
+  perms: Perms;
   /** What the key may do (lib/api-scopes). */
   scopes: Scope[];
 };
@@ -60,17 +61,19 @@ export async function resolveApiKey(raw: string | null | undefined): Promise<Res
       workspaceSlug: workspaces.slug,
       name: apiKeys.name,
       actorWorkspaceUserId: workspaceUsers.id,
-      role: workspaceUsers.role,
-      customRoleId: workspaceUsers.customRoleId,
+      user: workspaceUsers,
+      custom: customRoles,
+      extra: extraOf,
       scopes: apiKeys.scopes,
     })
     .from(apiKeys)
     .innerJoin(workspaces, eq(workspaces.id, apiKeys.workspaceId))
     .innerJoin(workspaceUsers, eq(workspaceUsers.id, apiKeys.createdByWorkspaceUserId))
+    .leftJoin(customRoles, theirRole())
     .where(and(
       eq(apiKeys.tokenHash, hashKey(token)),
       isNull(apiKeys.revokedAt),
-      isNull(workspaceUsers.deactivatedAt),
+      hasAccess(),
       // OAuth access tokens expire; keys made on the API keys page don't.
       or(isNull(apiKeys.expiresAt), gt(apiKeys.expiresAt, sql`now()`)),
     ))
@@ -84,15 +87,14 @@ export async function resolveApiKey(raw: string | null | undefined): Promise<Res
     .where(eq(apiKeys.id, row.apiKeyId))
     .catch(() => {});
 
-  const role: VendorRole = row.role === "admin" || row.role === "viewer" ? row.role : "pm";
   return {
     apiKeyId: row.apiKeyId,
     workspaceId: row.workspaceId,
     workspaceSlug: row.workspaceSlug,
     name: row.name,
     actorWorkspaceUserId: row.actorWorkspaceUserId,
-    role,
-    customRoleId: row.customRoleId,
+    role: row.user.role,
+    perms: permsOf(row.user, row.custom, [...row.extra, ...demoAllow({ slug: row.workspaceSlug })]),
     scopes: normalizeScopes(row.scopes),
   };
 }
