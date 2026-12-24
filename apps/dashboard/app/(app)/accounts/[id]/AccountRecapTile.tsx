@@ -38,7 +38,6 @@ export async function AccountRecapTile({ accountId }: { accountId: string }) {
     <Card>
       <CardHead title="Loop recap" after={<CopySnippetButton snippet={text} label="Copy recap" />} />
       <div className="card-body">
-        <p className="text-xs muted" style={{ margin: "0 0 8px" }}>For a renewal or QBR email. Crumb doesn&apos;t send it.</p>
         <pre className="text-sm" style={{ margin: 0, whiteSpace: "pre-wrap", fontFamily: "inherit" }}>{text}</pre>
       </div>
     </Card>

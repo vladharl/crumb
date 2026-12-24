@@ -1,18 +1,32 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { getActiveSession } from "@/lib/server";
 import { isDemo } from "@/lib/demo";
-import { refreshSummary, type SummaryKind } from "@/lib/summaries";
+import { getSummary, startSummary, summaryDue, summaryRequests, summaryState, type SummaryKind, type SummaryState } from "@/lib/summaries";
 
 const KINDS: SummaryKind[] = ["account", "initiative", "area"];
+const no = (error: string): SummaryState => ({ running: false, error });
 
-export async function summarize(kind: string, id: string, path: string): Promise<{ ok: true } | { ok: false; error: string }> {
+/**
+ * Starts a summary and returns at once; checkSummary follows it. `auto` is the
+ * page asking by itself: it runs only when the summary is out of date.
+ */
+export async function runSummary(kind: string, id: string, auto: boolean): Promise<SummaryState> {
   const { workspace, user } = await getActiveSession();
-  if (!KINDS.includes(kind as SummaryKind)) return { ok: false, error: "Not found." };
-  if (isDemo(workspace) || user.role === "viewer") return { ok: false, error: "Viewers can read summaries but not make them." };
-  const r = await refreshSummary(workspace, user.id, kind as SummaryKind, id);
-  if (!r.ok) return r;
-  if (typeof path === "string" && path.startsWith("/")) revalidatePath(path);
-  return { ok: true };
+  const k = kind as SummaryKind;
+  if (!KINDS.includes(k)) return no("Not found.");
+  if (isDemo(workspace) || (!auto && user.role === "viewer")) return no("Viewers can read summaries but not make them.");
+  if (auto) {
+    const state = summaryState(workspace.id, k, id);
+    if (state.running || state.error) return state;
+    const row = await getSummary(workspace.id, k, id);
+    if (!summaryDue(row, await summaryRequests(workspace, k, id))) return { running: false, error: null };
+  }
+  startSummary(workspace, user.id, k, id);
+  return summaryState(workspace.id, k, id);
+}
+
+export async function checkSummary(kind: string, id: string): Promise<SummaryState> {
+  const { workspace } = await getActiveSession();
+  return summaryState(workspace.id, kind as SummaryKind, id);
 }

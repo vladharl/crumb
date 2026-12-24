@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { db, accounts, accountUsers, items, productAreas, workspaces } from "@crumb/db";
 import { cleanSummary } from "@/lib/ai/summarize";
-import { summaryRequests } from "@/lib/summaries";
+import { inputsHash, summaryDue, summaryRequests } from "@/lib/summaries";
 
 describe("AI summary cleanup", () => {
   const ids = new Set(["FB-1", "FB-2", "FB-3"]);
@@ -20,6 +20,28 @@ describe("AI summary cleanup", () => {
     expect(out).toEqual({ summary: "Teams want SSO.", points: [{ text: "SSO with Okta", cites: ["FB-1", "FB-2"] }] });
     expect(cleanSummary({ points: [] }, ids)).toBeNull();
     expect(cleanSummary(null, ids)).toBeNull();
+  });
+});
+
+describe("AI summary, when a new one is due", () => {
+  const req = (shortId: string, title = "CSV export", status = "new") => ({ shortId, title, body: "", status });
+  const now = Date.now();
+  const row = (from: ReturnType<typeof req>[], minutesAgo: number) =>
+    ({ body: { summary: "s", points: [], inputs: inputsHash(from) }, createdAt: new Date(now - minutesAgo * 60_000) });
+
+  it("is due with no summary yet, and never without requests", () => {
+    expect(summaryDue(null, [req("FB-1")], now)).toBe(true);
+    expect(summaryDue(null, [], now)).toBe(false);
+  });
+  it("is due when requests were added or edited, not on a status change", () => {
+    const old = row([req("FB-1")], 120);
+    expect(summaryDue(old, [req("FB-1")], now)).toBe(false);
+    expect(summaryDue(old, [req("FB-1", "CSV export", "shipped")], now)).toBe(false);
+    expect(summaryDue(old, [req("FB-2"), req("FB-1")], now)).toBe(true);
+    expect(summaryDue(old, [req("FB-1", "PDF export")], now)).toBe(true);
+  });
+  it("waits an hour between two on its own", () => {
+    expect(summaryDue(row([req("FB-1")], 10), [req("FB-2"), req("FB-1")], now)).toBe(false);
   });
 });
 

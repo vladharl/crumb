@@ -1769,6 +1769,8 @@ export type RoadmapView = typeof roadmapViews.$inferSelect;
 export type AiSummaryBody = {
   summary: string;
   points: Array<{ text: string; cites: string[] }>;
+  // Hash of the requests it was written from (lib/summaries), to tell when it is out of date.
+  inputs?: string;
 };
 export const aiSummaries = pgTable("ai_summaries", {
   id: uuid("id").primaryKey().defaultRandom(),
