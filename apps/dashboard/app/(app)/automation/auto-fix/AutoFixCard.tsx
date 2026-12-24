@@ -49,7 +49,7 @@ export function AutoFixCard({ view, canEdit, canStop }: { view: AutoFixView; can
       <CardHead title="Fixes" after={repo && paused ? <Pill>Paused</Pill> : null} />
       <div className="card-body col gap-3">
         {!repo ? (
-          <p className="text-sm muted" style={{ margin: 0 }}><Link href="/settings/integrations#github" style={{ color: "var(--ink)" }}>Connect GitHub</Link> and pick a default repository.</p>
+          <p className="text-sm muted" style={{ margin: 0 }}><Link href="/settings/integrations#github" style={{ color: "var(--ink)" }}>Connect GitHub</Link> and choose where new issues go.</p>
         ) : (
           <>
             {paused && (

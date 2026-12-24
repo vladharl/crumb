@@ -7,20 +7,19 @@ import { errorMessage } from "@/lib/action-error";
 import { listProviderTargets, updateProviderDefault } from "@/app/(app)/thread/[shortId]/actions";
 import { PROVIDER_NAMES, type TicketProvider } from "@/lib/ticket-providers";
 
-type Provider = TicketProvider;
+// GitHub's is in GithubRepoPicker, next to the repositories it picks from.
+type Provider = Exclude<TicketProvider, "github">;
 
 const NAME = PROVIDER_NAMES;
 const WHAT: Record<Provider, { one: string; many: string }> = {
   linear: { one: "team", many: "teams" },
   jira: { one: "project", many: "projects" },
-  github: { one: "repository", many: "repositories" },
   azure_devops: { one: "project", many: "projects" },
   servicenow: { one: "table", many: "tables" },
 };
 
-// Admin-only, on a connected tracker's card: the team, project or repository
-// new tickets start in (the create dialog can pick another). The GitHub one
-// also gives AI drafts and Slack sizing a README and file layout to read.
+// Admin-only, on a connected tracker's card: the team or project new
+// tickets start in (the create dialog can pick another).
 // Loads every page of the list on open; a long one gets a search box.
 export function TrackerDefaultPicker({ provider, current }: { provider: Provider; current: string | null }) {
   const router = useRouter();

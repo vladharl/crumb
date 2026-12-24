@@ -49,6 +49,10 @@ export type DropdownProps = {
   ariaLabel?: string;
   /** Show a filter box inside the menu. Implied by allowCreate. */
   searchable?: boolean;
+  /** Called when the menu opens, for a list that loads on demand. */
+  onOpen?: () => void;
+  /** The list is still loading: says so under the rows shown so far. */
+  loading?: boolean;
   /** Offer a "Create '<typed>'" row when the query matches nothing. */
   allowCreate?: boolean;
   onCreate?: (text: string) => void;
@@ -96,6 +100,8 @@ export function Dropdown({
   disabled = false,
   ariaLabel,
   searchable = false,
+  onOpen,
+  loading = false,
   allowCreate = false,
   onCreate,
   size,
@@ -135,6 +141,7 @@ export function Dropdown({
     // Start on the current value; -1 (nothing picked) starts on the first row.
     setActive(options.findIndex(o => o.value === value && !o.disabled));
     setOpen(true);
+    onOpen?.();
   }
 
   function close() {
@@ -201,7 +208,7 @@ export function Dropdown({
     if (r) setFlip(window.innerHeight - r.bottom < 280 && r.top > 280);
   }, [open]);
 
-  useLayoutEffect(() => { if (open) keepInView(menuRef.current); }, [open, flip]);
+  useLayoutEffect(() => { if (open) keepInView(menuRef.current); }, [open, flip, options.length]);
 
   // Opening moves focus into the menu and brings the current value into view.
   useEffect(() => {
@@ -349,7 +356,7 @@ export function Dropdown({
               </button>
             )}
           </div>
-          {filtered.length === 0 && !canCreate && (
+          {loading ? <div className="dd-empty" role="status">Loading…</div> : filtered.length === 0 && !canCreate && (
             <div className="dd-empty">No matches</div>
           )}
         </div>

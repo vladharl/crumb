@@ -8,7 +8,7 @@ import { Ic, keepInView } from "@crumb/ui";
 // many are picked, or `none` when the set is empty. Rows are checkbox menu
 // items: Space or Enter toggles, arrows move, Escape closes.
 export function MultiPick({
-  options, value, onChange, ariaLabel, none, disabled, size, align = "end",
+  options, value, onChange, ariaLabel, none, disabled, size, align = "end", onOpen, loading = false,
 }: {
   options: ReadonlyArray<{ value: string; label: string }>;
   value: readonly string[];
@@ -19,6 +19,10 @@ export function MultiPick({
   size?: "sm";
   /** The edge of the trigger the menu lines up with. */
   align?: "start" | "end";
+  /** Called when the menu opens, for a list that loads on demand. */
+  onOpen?: () => void;
+  /** The list is still loading: says so under the rows shown so far. */
+  loading?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -30,7 +34,7 @@ export function MultiPick({
 
   useLayoutEffect(() => {
     if (open) keepInView(root.current?.querySelector<HTMLElement>(".dd-menu") ?? null);
-  }, [open]);
+  }, [open, options.length]);
 
   useEffect(() => {
     if (!open) return;
@@ -62,7 +66,7 @@ export function MultiPick({
         aria-controls={`${id}-menu`}
         aria-label={`${ariaLabel}: ${summary}`}
         disabled={disabled}
-        onClick={() => setOpen(o => !o)}
+        onClick={() => { if (!open) onOpen?.(); setOpen(!open); }}
       >
         <span className={`dd-value${picked.length === 0 ? " dd-ph" : ""}`}>{summary}</span>
         <Ic.chevD className="dd-chev" />
@@ -85,6 +89,7 @@ export function MultiPick({
               </button>
             );
           })}
+          {loading && <div className="dd-empty" role="status">Loading…</div>}
         </div>
       )}
     </div>
