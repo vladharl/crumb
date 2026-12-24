@@ -3,7 +3,7 @@ import { and, isNull, lt, eq } from "drizzle-orm";
 import { db, attachments } from "@crumb/db";
 import { deleteBytes } from "@/lib/storage";
 
-// Sweep orphan attachments — rows with no `reply_id`, older than the grace
+// Sweep orphan attachments — rows on no reply and no capture, older than the grace
 // window. The upload flow is two-phase: the client POSTs the file first
 // (row with reply_id = NULL), then submits the reply which links it. An
 // abandoned compose (customer uploads, never sends) leaves the row + its
@@ -42,6 +42,7 @@ export async function sweepOrphanAttachments(opts: AttachmentSweepOptions = {}):
     .from(attachments)
     .where(and(
       isNull(attachments.replyId),
+      isNull(attachments.captureId),
       lt(attachments.createdAt, cutoff),
     ))
     .limit(limit);

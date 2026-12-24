@@ -51,6 +51,8 @@ export type CreateItemInput = {
   logs?: PageLog[];
   // The submitter's own uploads not yet on a message, linked to the seed one.
   attachmentIds?: string[];
+  // The emailed capture this came from: its files move to the seed message.
+  captureId?: string | null;
   // The teammate who logged it for the customer: the opening status event's
   // actor, which also keeps their own new-submission alert away. Unset when the
   // customer wrote it themselves.
@@ -101,6 +103,9 @@ export async function createItem(input: CreateItemInput): Promise<Item> {
   const phi = privacy.redactKinds.includes("phi");
   const sourceUrl = phi ? stripUrlQuery(input.sourceUrl ?? null) : input.sourceUrl ?? null;
   const attachmentIds = input.attachmentIds ?? [];
+  const captured = input.captureId
+    ? await db.select({ id: attachments.id }).from(attachments).where(eq(attachments.captureId, input.captureId))
+    : [];
 
   // Before anything is written, so a refusal uses no FB number.
   const [submitter] = await db
@@ -156,7 +161,7 @@ export async function createItem(input: CreateItemInput): Promise<Item> {
 
   // Seed the thread with the customer's own words and the files they attached,
   // linked the way the reply route links them.
-  if (body || attachmentIds.length) {
+  if (body || attachmentIds.length || captured.length) {
     const [first] = await db
       .insert(replies)
       .values({ itemId: created.id, accountUserId: input.submitterId, body, internal: false })
@@ -170,6 +175,12 @@ export async function createItem(input: CreateItemInput): Promise<Item> {
           isNull(attachments.replyId),
           eq(attachments.uploadedByAccountUserId, input.submitterId),
         ));
+    }
+    if (captured.length) {
+      await db
+        .update(attachments)
+        .set({ replyId: first.id, captureId: null, uploadedByAccountUserId: input.submitterId })
+        .where(inArray(attachments.id, captured.map(a => a.id)));
     }
   }
 

@@ -367,6 +367,8 @@ export function escapeHtml(s: string): string {
 // Field caps: LIMITS in apps/dashboard/lib/validation.ts (a unit test pins
 // them together), so the box stops taking text before the API would refuse it.
 export const MAX_LEN = { title: 300, body: 20_000, reply: 20_000 } as const;
+// One message takes 50 files (attachment_ids), a voice note included.
+const MAX_FILES = 49;
 
 // Customer copy for an API error code, or the HTTP status when the body had
 // none. The code itself never reaches the screen.
@@ -1815,6 +1817,21 @@ function init(config: Config) {
         ${err}`;
   }
 
+  // Files picked, pasted or dropped, one after the other: they stay with the
+  // composer they were added to, even if the customer moves on meanwhile.
+  async function uploadFiles(files: File[]) {
+    const box = attachFor;
+    attachmentError = null;
+    for (const file of files.slice(0, Math.max(0, MAX_FILES - pendingAttachments.length))) {
+      if (attachFor !== box) return;
+      await uploadFile(file);
+    }
+  }
+
+  // Whether the view on screen takes files right now.
+  const takesFiles = () => !uploadingAttachment && submitState.kind !== "loading"
+    && !!panel.querySelector('[data-act="pick-attachment"]');
+
   // One upload path (and the server's limits) for every composer's files.
   async function uploadFile(file: File) {
     const box = attachFor;
@@ -1842,11 +1859,11 @@ function init(config: Config) {
 
   function pickAndUploadAttachment() {
     if (uploadingAttachment) return;
-    attachmentError = null;
     const input = document.createElement("input");
     input.type = "file";
+    input.multiple = true;
     input.style.display = "none";
-    input.onchange = () => { const file = input.files?.[0]; if (file) void uploadFile(file); };
+    input.onchange = () => { void uploadFiles(Array.from(input.files ?? [])); };
     input.click();
   }
 
@@ -3005,6 +3022,38 @@ function init(config: Config) {
     const act = (e.target as HTMLElement).dataset?.act;
     if (view.kind === "thread" && act === "reply") { e.preventDefault(); submitReply(view); }
     else if (view.kind === "compose" && (act === "title" || act === "body")) { e.preventDefault(); submitNew(view); }
+  });
+
+  // A screenshot pasted, or files dropped, anywhere on the panel attach to the
+  // open composer. Copied text that also carries a picture of itself (Excel,
+  // Word) pastes as text.
+  panel.addEventListener("paste", (e) => {
+    const files = Array.from(e.clipboardData?.files ?? []);
+    if (!files.length || e.clipboardData!.getData("text/plain") || !panel.querySelector('[data-act="pick-attachment"]')) return;
+    e.preventDefault();
+    e.stopPropagation(); // the page may take pasted files too
+    if (takesFiles()) void uploadFiles(files);
+  });
+  const dropping = (on: boolean) => { panel.classList.toggle("dropping", on); };
+  // Always ours, composer or not: the browser would leave the page to open the file.
+  const dragged = (e: DragEvent) => {
+    if (!e.dataTransfer || !Array.from(e.dataTransfer.types).includes("Files")) return false;
+    e.preventDefault();
+    e.stopPropagation();
+    return true;
+  };
+  panel.addEventListener("dragover", (e) => {
+    if (!dragged(e)) return;
+    const ok = takesFiles();
+    e.dataTransfer!.dropEffect = ok ? "copy" : "none";
+    dropping(ok);
+  });
+  panel.addEventListener("dragleave", (e) => {
+    if (!panel.contains(e.relatedTarget as Node | null)) dropping(false);
+  });
+  panel.addEventListener("drop", (e) => {
+    dropping(false);
+    if (dragged(e) && takesFiles()) void uploadFiles(Array.from(e.dataTransfer!.files));
   });
 
   scrim.addEventListener("click", () => {

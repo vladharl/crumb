@@ -17,6 +17,7 @@ export type CaptureRow = {
   fromName: string | null;
   subject: string | null;
   body: string;
+  files: { id: string; filename: string }[];
   suggestedAccountId: string | null;
   suggestedAccountName: string | null;
   suggestedConfidence: number | null;
@@ -149,6 +150,17 @@ function CaptureRowInline({ capture, accounts, canWrite }: { capture: CaptureRow
         <p className="text-sm muted" style={{ margin: 0, whiteSpace: "pre-wrap", maxHeight: 64, overflow: "hidden" }}>
           {capture.body.slice(0, 300)}
         </p>
+      )}
+
+      {capture.files.length > 0 && (
+        <div className="row gap-2" style={{ flexWrap: "wrap" }}>
+          {capture.files.map(f => (
+            <a key={f.id} className="btn sm" href={`/api/v1/uploads/${f.id}`} target="_blank" rel="noreferrer" style={{ maxWidth: "100%" }}>
+              <Ic.attach style={{ width: 12, height: 12, flex: "none" }} />
+              <span className="truncate">{f.filename}</span>
+            </a>
+          ))}
+        </div>
       )}
 
       {canWrite ? (

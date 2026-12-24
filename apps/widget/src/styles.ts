@@ -204,6 +204,8 @@ export const css =
 }
 :host([data-edge="left"]) .panel { left: 20px; right: auto; transform-origin: bottom left; }
 .panel.fit { height: auto; }
+/* Files held over the panel: let go and they attach. */
+.panel.dropping { outline: 2px dashed var(--c-accent); outline-offset: -8px; }
 .panel.wide { flex-direction: row-reverse; }
 :host([data-edge="left"]) .panel.wide { flex-direction: row; }
 .panel.two { width: min(840px, calc(100vw - 40px)); }
