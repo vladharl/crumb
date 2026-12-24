@@ -299,6 +299,8 @@ final class ScreensModel: ObservableObject {
             guard route == .request(id) else { return }
             thread = t
             problem = nil
+            // The list shows its old rows while it reloads. This one is read now.
+            if let i = requests?.firstIndex(where: { $0.shortId == id }) { requests?[i].unread = false }
         } catch { if route == .request(id) { problem = words.error(error) } }
     }
 
@@ -532,7 +534,8 @@ private struct FormScreen: View {
     private func choice(_ label: String, picture: UIImage? = nil, on: Bool = false, _ pick: @escaping () -> Void) -> some View {
         Button { menu = nil; pick() } label: {
             HStack(spacing: 12) {
-                if let picture { Image(uiImage: picture).resizable().scaledToFill().frame(width: 24, height: 40).clipShape(RoundedRectangle(cornerRadius: 5)) }
+                if let picture { Image(uiImage: picture).resizable().scaledToFill().frame(width: 24, height: 40).clipShape(RoundedRectangle(cornerRadius: 5))
+                    .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Color(rgb: look.line))) }
                 Text(label).fontWeight(on ? .semibold : .regular)
                 Spacer()
                 if on { Image(systemName: "checkmark").font(.subheadline.weight(.semibold)) }
@@ -567,6 +570,7 @@ private struct Attachments: View {
                     }
                     ForEach(Array(pictures.enumerated()), id: \.element.id) { i, p in
                         Image(uiImage: p.image).resizable().scaledToFill().frame(width: 72, height: 72).clipShape(RoundedRectangle(cornerRadius: 12))
+                            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color(rgb: look.line)))
                             .accessibilityLabel("\(model.words["photoLibrary"]) \(i + 1)")
                             .overlay(alignment: .topTrailing) { if open { cross("\(model.words["photoLibrary"]) \(i + 1)") { model.remove(p) } } }
                     }
