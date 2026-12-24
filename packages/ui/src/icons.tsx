@@ -34,7 +34,7 @@ export const Ic = {
   settings: room("M2 7.5H13.5M17.5 7.5H22M2 16.5H6.5M10.5 16.5H22", "M15.5 2.5V12.5M8.5 11.5V21.5"),
 
   pulse: small(<path d="M1.5 8h3L6 4l2.5 8 2-6 1 2h3" />),
-  chat: small(<path d="M2 2.5h12v10H7L4 15v-2.5H2z" />),
+  chat: small(<path d="M2 2h12v10H7l-3 2.4V12H2z" />),
   send: small(<path d="M1.8 7.7 14 2l-3.7 12-2.7-5.2zM7.6 8.8 14 2" />),
   bell: small(<path d="M3 12h10l-1.5-2V7a3.5 3.5 0 1 0-7 0v3zM6 14.3h4" />),
   pencil: small(<path d="M10.7 2.2l3.1 3.1-8.3 8.2h-3v-3zM8.6 4.3l3.1 3.1" />),
@@ -48,7 +48,7 @@ export const Ic = {
   x: small(<path d="M3 3l10 10M13 3 3 13" />),
   copy: small(<path d="M5.5 5.5h9v9h-9zM3.5 10.5h-2v-9h9v2" />),
   link: small(<path d="M7 9a2 2 0 0 1 0-3l2-2a2 2 0 1 1 3 3l-1 1M9 7a2 2 0 0 1 0 3l-2 2a2 2 0 1 1-3-3l1-1" />),
-  attach: small(<path d="M11 5l-5.5 5.5a2 2 0 0 0 3 3l6-6a3 3 0 0 0-4-4L4 9.5a4 4 0 1 0 5.5 5.5l5-5" />),
+  attach: small(<path d="M13.3 7.4 7.8 12.9a3 3 0 0 1-4.24-4.24L9.3 2.9a2 2 0 0 1 2.83 2.83L6.3 11.2" />),
   chevR: small(<path d="M5.8 3.5 10.3 8l-4.5 4.5" />),
   chevD: small(<path d="M3.5 5.8 8 10.3l4.5-4.5" />),
   more: small(
