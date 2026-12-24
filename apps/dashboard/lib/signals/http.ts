@@ -1,4 +1,5 @@
 import "server-only";
+import type { publicFetch } from "@/lib/public-fetch";
 import { FeedbackSyncError, vendorFetch } from "@/lib/integrations/feedback/types";
 
 // Outside production, CRUMB_SIGNALS_TEST_ORIGIN sends every store and social
@@ -27,8 +28,8 @@ export function sameHost(next: string, base: URL): URL | null {
   } catch { return null; }
 }
 
-export async function getJson<T>(url: URL, headers: Record<string, string>): Promise<T> {
-  const r = await vendorFetch(url, { headers: { accept: "application/json", ...headers } });
+export async function getJson<T>(url: URL, headers: Record<string, string>, call?: typeof publicFetch): Promise<T> {
+  const r = await vendorFetch(url, { headers: { accept: "application/json", ...headers } }, call);
   try { return (await r.json()) as T; } catch { throw new FeedbackSyncError("transient", "bad JSON"); }
 }
 

@@ -1,6 +1,7 @@
 import "server-only";
 import type { SignalAdapter, SignalPage, SignalRecord, SourceCreds } from "./types";
 import { FeedbackSyncError, apiUrl, getJson, sameHost } from "./http";
+import { publicFetch } from "@/lib/public-fetch";
 import { vendorFetch } from "@/lib/integrations/feedback/types";
 
 // Public conversation: Reddit, X and Discourse. Each one searches for the
@@ -217,7 +218,7 @@ export const discourse: SignalAdapter = {
     let top = since;
     let url: URL | null = first;
     for (let i = 0; url && i < MAX_PAGES; i++) {
-      const page: { latest_posts?: DiscoursePost[] } = await getJson<{ latest_posts?: DiscoursePost[] }>(url, headers);
+      const page: { latest_posts?: DiscoursePost[] } = await getJson<{ latest_posts?: DiscoursePost[] }>(url, headers, publicFetch);
       const posts = page.latest_posts ?? [];
       let older = false, low = Infinity;
       for (const p of posts) {

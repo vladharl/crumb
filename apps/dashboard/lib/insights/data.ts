@@ -4,7 +4,7 @@ import { db, initiatives } from "@crumb/db";
 import { shippedAtSql } from "@/lib/roadmap";
 import { loopOpenSql } from "@/lib/loop-sql";
 import { adoptionAround } from "@/lib/usage/signals";
-import { askersSql, itemReachSql, untoldSql } from "@/lib/asker-sql";
+import { askersSql, itemArrSql, itemReachSql, untoldSql } from "@/lib/asker-sql";
 import { bucketUnit, priorWindow, type Scope, type ScopePatch } from "./scope";
 import {
   filtersSql, inRange, isOpenSql, FIRST_REPLY, FIRST_OUTCOME, FIRST_TOLD, GROUP_ARR, GROUP_REACH, GROUP_LOCATIONS, DECIDED_SQL, areaTreeSql, HAS_OUTCOME,
@@ -816,7 +816,7 @@ export async function loadPortfolio(ctx: Ctx): Promise<LineRow[]> {
     top as (
       select distinct on (b.line) b.line, i.short_id, i.title from base b join items i on i.id = b.id
       where ${loopOpenSql(sql`b.status`)}
-      order by b.line, ${ctx.hideArr ? sql`${itemReachSql(sql`b`)}` : sql`(select arr from crumb_item_impact(b.id))`} desc nulls last, i.created_at desc
+      order by b.line, ${ctx.hideArr ? itemReachSql(sql`b`) : itemArrSql(sql`b`)} desc nulls last, i.created_at desc
     )
     select l.id, l.name, u.name as owner, l.position,
       coalesce(g.n, 0) as n, coalesce(g.open, 0) as open, coalesce(g.awaiting, 0) as awaiting, coalesce(g.resp, 0) as resp,

@@ -13,6 +13,8 @@ const IS_CLOUD = EDITION === "cloud";
 const nextConfig = {
   reactStrictMode: true,
   output: "standalone",
+  // The app has no next/image, so its resizing address (/_next/image) stays shut.
+  images: { unoptimized: true },
   // Trace workspace packages from the monorepo root so the standalone bundle
   // includes @crumb/ui, @crumb/db, drizzle-orm, postgres, etc.
   experimental: {

@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { db, workspaces, workspaceUsers } from "@crumb/db";
 import { createSession, SESSION_COOKIE } from "@/lib/auth";
 import { demoSlug } from "@/lib/demo";
+import { callerIpFromRequest, checkRateLimitAsync, tooManyRequests } from "@/lib/rate-limit";
 import { originFromHeaders } from "@/lib/origin";
 
 export const dynamic = "force-dynamic";
@@ -11,6 +12,9 @@ export const dynamic = "force-dynamic";
 // session this browser had.
 // ponytail: a session row per visit, pruned at expiry like any other.
 export async function GET(req: Request) {
+  // Each visit adds a session row.
+  const rl = await checkRateLimitAsync(`demo:${callerIpFromRequest(req)}`, { capacity: 60, refillPerSec: 0.2 });
+  if (!rl.ok) return tooManyRequests(rl.retryAfterSeconds);
   const slug = demoSlug();
   if (!slug) return new NextResponse("Not found", { status: 404 });
   const [row] = await db

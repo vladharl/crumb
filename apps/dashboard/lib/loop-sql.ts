@@ -34,6 +34,8 @@ export function lastTurnSideSql(itemId: SQLWrapper): SQL<"vendor" | "customer" |
   // from a column sitting directly in a single-table select field, and a bare
   // "id" in here would bind to replies.id.
   const id = sql`${itemId}`;
+  // One pass over the replies. The aggregate also keeps Postgres from copying
+  // the lookups into each branch of the CASE, which ran every one of them twice.
   return sql<"vendor" | "customer" | null>`(
     SELECT CASE
       WHEN t.vendor_at IS NULL AND t.customer_at IS NULL THEN NULL
@@ -42,13 +44,12 @@ export function lastTurnSideSql(itemId: SQLWrapper): SQL<"vendor" | "customer" |
     END
     FROM (SELECT
       GREATEST(
-        (SELECT MAX(r.created_at) FROM replies r
-          WHERE r.item_id = ${id} AND r.internal = false AND r.workspace_user_id IS NOT NULL),
+        MAX(r.created_at) FILTER (WHERE r.workspace_user_id IS NOT NULL),
         (SELECT MAX(cn.sent_at) FROM customer_notifications cn WHERE cn.item_id = ${id}),
         (SELECT MAX(se.at) FROM status_events se WHERE se.item_id = ${id} AND se.to_status = 'deferred')
       ) AS vendor_at,
-      (SELECT MAX(r.created_at) FROM replies r
-        WHERE r.item_id = ${id} AND r.internal = false AND r.workspace_user_id IS NULL) AS customer_at
+      MAX(r.created_at) FILTER (WHERE r.workspace_user_id IS NULL) AS customer_at
+      FROM replies r WHERE r.item_id = ${id} AND r.internal = false
     ) t
   )`;
 }
