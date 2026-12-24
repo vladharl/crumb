@@ -3325,6 +3325,9 @@ html:has(.sheet-scrim, .cmdk-scrim, .mobile-nav.open) { overflow: hidden; }
     z-index: 31;
   }
   .side:has(.usermenu-pop) { z-index: 32; }
+  /* Room under the page's (and Help's) last line for the Feedback button in that corner. */
+  .app[data-feedback] .content { padding-bottom: 84px; }
+  .app[data-feedback] ~ div .help-body { padding-bottom: 84px; }
 }
 /* Folding sidebar: the column narrows to the icons with a small overshoot;
    labels, group titles and Insights' pages fold away inside it. */
