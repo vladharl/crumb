@@ -52,7 +52,7 @@ function ownPart(a: Area): Area {
   const ini = new Set(a.subs.flatMap((x) => x.initiatives.map((i) => i.id)));
   const asks = new Set(a.subs.flatMap((x) => x.unplanned.map((r) => r.shortId)));
   const unplanned = a.unplanned.filter((r) => !asks.has(r.shortId));
-  return { ...a, initiatives: a.initiatives.filter((i) => !ini.has(i.id)), unplanned, unplannedArrCents: unplanned.reduce((n, r) => n + r.arrCents, 0) };
+  return { ...a, initiatives: a.initiatives.filter((i) => !ini.has(i.id)), unplanned, unplannedArrCents: a.ownUnplannedArrCents };
 }
 
 function Leaves({ a, href }: { a: Area; href: TreeProps["href"] }) {

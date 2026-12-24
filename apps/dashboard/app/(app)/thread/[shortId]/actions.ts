@@ -524,10 +524,9 @@ async function recentTickets(
 // distinct people asking. Same sums as the thread header.
 async function mergeGroupReach(itemId: string): Promise<{ accounts: number; arrCents: number; requesters: number }> {
   const [r] = (await db.execute(sql`
-    SELECT COUNT(*)::int AS accts, COALESCE(SUM(a.arr_cents), 0)::bigint AS arr,
+    SELECT crumb_accounts_count(grp.ids) AS accts, crumb_accounts_arr(grp.ids) AS arr,
       (SELECT COUNT(DISTINCT p.submitter_id) FROM items p WHERE p.id = ${itemId} OR p.merged_into_id = ${itemId})::int AS people
-    FROM (SELECT DISTINCT g.account_id FROM items g WHERE g.id = ${itemId} OR g.merged_into_id = ${itemId}) grp
-    JOIN accounts a ON a.id = grp.account_id
+    FROM (SELECT ARRAY(SELECT g.account_id FROM items g WHERE g.id = ${itemId} OR g.merged_into_id = ${itemId}) AS ids) grp
   `)) as unknown as Array<{ accts: number | string; arr: number | string; people: number | string }>;
   return { accounts: Number(r?.accts ?? 0), arrCents: Number(r?.arr ?? 0), requesters: Number(r?.people ?? 0) };
 }

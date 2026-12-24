@@ -53,7 +53,7 @@ import { trackersConnected } from "@/lib/tracker-sync";
 // account don't double-count ARR. Computed at read time so it stays correct as
 // ARR changes (feature 4).
 async function loadMergeGroup(itemId: string): Promise<{ combinedArrCents: number; accountCount: number; followerCount: number; locations: number; parents: number; billing: number }> {
-  // accountCount = the distinct accounts in the group (the inbox's "reach"),
+  // accountCount = the customers in the group (the inbox's "reach"),
   // computed off the same distinct-account set as the ARR sum so the two always
   // agree. That's the revenue-priority unit; followerCount (people) is kept for
   // the legacy display but is secondary.
@@ -62,7 +62,7 @@ async function loadMergeGroup(itemId: string): Promise<{ combinedArrCents: numbe
     // group count once (crumb_item_impact, migration 0060).
     db.execute(sql`
       SELECT x.arr, x.locations, x.parents, x.accounts AS billing,
-        (SELECT COUNT(DISTINCT i.account_id)::int FROM items i WHERE i.id = ${itemId} OR i.merged_into_id = ${itemId}) AS accts
+        crumb_accounts_count(ARRAY(SELECT i.account_id FROM items i WHERE i.id = ${itemId} OR i.merged_into_id = ${itemId})) AS accts
       FROM crumb_item_impact(${itemId}) x
     `) as unknown as Promise<Array<{ arr: string | number; accts: string | number; locations: number; parents: number; billing: number }>>,
     db.execute(sql`

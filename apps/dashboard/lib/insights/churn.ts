@@ -1,4 +1,5 @@
 import "server-only";
+import { arrSums } from "@/lib/arr-sum";
 import { sql } from "drizzle-orm";
 import { db } from "@crumb/db";
 import { loopOpenSql } from "@/lib/loop-sql";
@@ -15,6 +16,8 @@ export type AccountRisk = {
   accountId: string;
   name: string;
   arrCents: number;
+  level: string;
+  parentId: string | null;
   avgSentiment: number | null; // mean ai_sentiment over the last 90d (-1..1)
   sentimentTrend: number | null; // last-30d mean − prior-30d mean (<0 = worsening)
   openCount: number;
@@ -35,6 +38,8 @@ type Row = {
   id: string;
   name: string;
   arr_cents: number | string;
+  level: string;
+  parent_id: string | null;
   avg_sentiment: number | string | null;
   recent_sentiment: number | string | null;
   prior_sentiment: number | string | null;
@@ -46,25 +51,27 @@ type Row = {
 };
 
 // Open loop = not closed (Set aside included), the same set as the inbox.
-const OPEN = loopOpenSql(sql`i.status`);
+const OPEN = loopOpenSql(sql`h.status`);
 
 export async function accountRiskSignals(workspaceId: string, accountId?: string): Promise<AccountRisk[]> {
   const rows = (await db.execute(sql`
-    SELECT a.id AS id, a.name AS name, a.arr_cents AS arr_cents,
+    SELECT a.id AS id, a.name AS name, a.arr_cents AS arr_cents, a.level AS level, a.parent_account_id AS parent_id,
       AVG(i.ai_sentiment) FILTER (WHERE i.created_at > now() - interval '90 days') AS avg_sentiment,
       AVG(i.ai_sentiment) FILTER (WHERE i.created_at > now() - interval '30 days') AS recent_sentiment,
       AVG(i.ai_sentiment) FILTER (
         WHERE i.created_at <= now() - interval '30 days' AND i.created_at > now() - interval '60 days'
       ) AS prior_sentiment,
       MAX(i.ai_urgency) FILTER (WHERE i.created_at > now() - interval '90 days') AS max_urgency,
-      COUNT(*) FILTER (WHERE ${OPEN}) AS open_count,
-      COUNT(*) FILTER (
+      COUNT(DISTINCT h.id) FILTER (WHERE ${OPEN}) AS open_count,
+      COUNT(DISTINCT h.id) FILTER (
         WHERE i.ai_severity IN ('high','critical') AND ${OPEN}
       ) AS open_severe,
       u.recent_active_days AS recent_active_days,
       u.prior_active_days AS prior_active_days
     FROM accounts a
-    LEFT JOIN items i ON i.account_id = a.id AND i.merged_into_id IS NULL
+    LEFT JOIN items i ON i.account_id = a.id
+    -- What they wrote counts even when it was merged into someone else's request, and it is open while that one is.
+    LEFT JOIN items h ON h.id = COALESCE(i.merged_into_id, i.id)
     LEFT JOIN (
       SELECT account_id,
         COUNT(DISTINCT date_trunc('day', ts)) FILTER (WHERE ts > now() - interval '30 days') AS recent_active_days,
@@ -112,6 +119,8 @@ export async function accountRiskSignals(workspaceId: string, accountId?: string
       accountId: r.id,
       name: r.name,
       arrCents: Number(r.arr_cents),
+      level: r.level,
+      parentId: r.parent_id,
       avgSentiment: avg,
       sentimentTrend: trend,
       openCount,
@@ -134,11 +143,15 @@ export function atRiskAccounts(signals: AccountRisk[]): AccountRisk[] {
     .sort((a, b) => b.arrCents - a.arrCents || b.riskScore - a.riskScore);
 }
 
+// `signals` has to hold every account, so a parent and the accounts under it count once.
+const arrWhere = (signals: AccountRisk[], pick: (s: AccountRisk) => boolean) =>
+  arrSums(signals.map((s) => ({ ...s, id: s.accountId }))).arr(signals.filter(pick).map((s) => s.accountId));
+
 /** ARR of the accounts at high risk only: the number to act on. */
 export function highRiskArrCents(signals: AccountRisk[]): number {
-  return signals.filter((s) => s.riskLevel === "high").reduce((n, s) => n + s.arrCents, 0);
+  return arrWhere(signals, (s) => s.riskLevel === "high");
 }
 
 export function atRiskArrCents(signals: AccountRisk[]): number {
-  return atRiskAccounts(signals).reduce((n, s) => n + s.arrCents, 0);
+  return arrWhere(signals, (s) => s.riskLevel !== "low");
 }

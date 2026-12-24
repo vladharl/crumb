@@ -90,6 +90,8 @@ export type InboxRow = {
   targetHours?: number | null;
   createdAtIso: string;
   accountId: string;
+  /** The accounts of requests merged into this one; the account filter finds it for them too. */
+  mergedAccounts?: Array<{ id: string; name: string }>;
   accountName: string;
   // Who is asking, for the ARR band and custom-field filters.
   accountArrCents: number;
@@ -586,7 +588,10 @@ export function InboxTable({
   // Every account with feedback, for the account filter.
   const accountOptions = useMemo(() => {
     const byId = new Map<string, string>();
-    for (const r of rows) byId.set(r.accountId, r.accountName);
+    for (const r of rows) {
+      byId.set(r.accountId, r.accountName);
+      for (const a of r.mergedAccounts ?? []) byId.set(a.id, a.name);
+    }
     return [...byId].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label));
   }, [rows]);
   // Customers > Tell customers lists these now. The view shows only when a saved

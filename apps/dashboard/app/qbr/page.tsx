@@ -52,7 +52,7 @@ export default async function QbrPage({ searchParams }: { searchParams?: Record<
 
   const [portfolio, act, closeRows, themeRows, topRows, signals] = await Promise.all([
     db.execute(sql`
-      select coalesce(sum(arr_cents),0)::bigint as total_arr, count(*)::int as accounts
+      select crumb_accounts_arr(array_agg(id)) as total_arr, count(*)::int as accounts
       from accounts where workspace_id = ${ws}::uuid
     `),
     qbrActivity(ws),
@@ -61,20 +61,21 @@ export default async function QbrPage({ searchParams }: { searchParams?: Record<
       from items i join (
         select item_id, min(at) as at from status_events where to_status in ('shipped','declined') group by item_id
       ) se on se.item_id = i.id
-      where i.workspace_id = ${ws}::uuid and i.merged_into_id is null
+      where i.workspace_id = ${ws}::uuid and i.merged_into_id is null and i.status in ('shipped','declined')
     `),
     db.execute(sql`
-      select ini.name as name, count(*)::int as n
+      select ini.id as id, ini.name as name, count(*)::int as n
       from items i join initiatives ini on ini.id = i.initiative_id
       where i.workspace_id = ${ws}::uuid and i.merged_into_id is null
-      group by ini.name order by n desc limit 10
+      group by ini.id, ini.name order by n desc limit 10
     `),
     db.execute(sql`
       select a.id as id, a.name as name, a.arr_cents as arr_cents,
         count(i.id) as total,
         count(i.id) filter (where ${loopOpenSql(sql`i.status`)}) as open,
         count(i.id) filter (where i.status = 'shipped') as shipped
-      from accounts a left join items i on i.account_id = a.id and i.merged_into_id is null
+      from accounts a left join (select distinct g.account_id, coalesce(g.merged_into_id, g.id) as id from items g where g.workspace_id = ${ws}::uuid) mine on mine.account_id = a.id
+      left join items i on i.id = mine.id
       where a.workspace_id = ${ws}::uuid
       group by a.id, a.name, a.arr_cents
       order by a.arr_cents desc limit 15
@@ -84,7 +85,7 @@ export default async function QbrPage({ searchParams }: { searchParams?: Record<
 
   const pf = (portfolio as unknown as Array<{ total_arr: number | string; accounts: number }>)[0] ?? { total_arr: 0, accounts: 0 };
   const close = (closeRows as unknown as Array<{ avg_seconds: number; closed: number }>)[0] ?? { avg_seconds: 0, closed: 0 };
-  const themes = themeRows as unknown as Array<{ name: string; n: number }>;
+  const themes = themeRows as unknown as Array<{ id: string; name: string; n: number }>;
   const top = topRows as unknown as Array<{ id: string; name: string; arr_cents: number | string; total: number | string; open: number | string; shipped: number | string }>;
   const atRisk = atRiskAccounts(signals);
   // A printed report outlives the year it was made in, so the year always shows.
@@ -174,7 +175,7 @@ export default async function QbrPage({ searchParams }: { searchParams?: Record<
             <thead><tr><th style={th}>Roadmap item</th><th style={th}>Requests</th></tr></thead>
             <tbody>
               {themes.map(t => (
-                <tr key={t.name}><td style={td}>{t.name}</td><td style={td}>{t.n}</td></tr>
+                <tr key={t.id}><td style={td}>{t.name}</td><td style={td}>{t.n}</td></tr>
               ))}
             </tbody>
           </table>

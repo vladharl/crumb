@@ -79,8 +79,8 @@ async function windowTotals(workspaceId: string, days: number) {
       WHERE workspace_id = ${workspaceId} AND created_at > now() - (${days} || ' days')::interval
     )
     SELECT (SELECT COUNT(*) FROM w)::int AS n,
-           (SELECT COUNT(DISTINCT account_id) FROM w)::int AS accts,
-           (SELECT COALESCE(SUM(a.arr_cents), 0) FROM accounts a WHERE a.id IN (SELECT account_id FROM w))::bigint AS arr
+           crumb_accounts_count(ARRAY(SELECT account_id FROM w)) AS accts,
+           crumb_accounts_arr(ARRAY(SELECT account_id FROM w)) AS arr
   `)) as unknown as Array<{ n: number | string; accts: number | string; arr: number | string }>;
   return { n: Number(r?.n ?? 0), accts: Number(r?.accts ?? 0), arr: Number(r?.arr ?? 0) };
 }
@@ -143,9 +143,8 @@ export async function askFeedback(
         SELECT c.*, g.arr AS group_arr, g.accts AS group_accts
         FROM (${pick}) c
         CROSS JOIN LATERAL (
-          SELECT COALESCE(SUM(ga.arr_cents), 0)::bigint AS arr, COUNT(*)::int AS accts
-          FROM (SELECT DISTINCT gi.account_id FROM items gi WHERE gi.workspace_id = ${workspace.id} AND (gi.id = c.id OR gi.merged_into_id = c.id)) d
-          JOIN accounts ga ON ga.id = d.account_id
+          SELECT crumb_accounts_arr(d.ids) AS arr, crumb_accounts_count(d.ids) AS accts
+          FROM (SELECT ARRAY(SELECT gi.account_id FROM items gi WHERE gi.workspace_id = ${workspace.id} AND (gi.id = c.id OR gi.merged_into_id = c.id)) AS ids) d
         ) g
         ORDER BY ${intent.byArr ? sql`c.arr DESC,` : sql``} c.dist ASC
       `)) as unknown as Cand[];

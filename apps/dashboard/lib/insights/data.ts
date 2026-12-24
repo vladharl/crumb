@@ -4,9 +4,10 @@ import { db, initiatives } from "@crumb/db";
 import { shippedAtSql } from "@/lib/roadmap";
 import { loopOpenSql } from "@/lib/loop-sql";
 import { adoptionAround } from "@/lib/usage/signals";
+import { askersSql, itemReachSql, untoldSql } from "@/lib/asker-sql";
 import { bucketUnit, priorWindow, type Scope, type ScopePatch } from "./scope";
 import {
-  filtersSql, inRange, isOpenSql, FIRST_REPLY, FIRST_OUTCOME, FIRST_TOLD, GROUP_ARR, GROUP_REACH, GROUP_LOCATIONS,
+  filtersSql, inRange, isOpenSql, FIRST_REPLY, FIRST_OUTCOME, FIRST_TOLD, GROUP_ARR, GROUP_REACH, GROUP_LOCATIONS, DECIDED_SQL, areaTreeSql, HAS_OUTCOME,
 } from "./scope-sql";
 
 // Every Insights query. Each takes a Ctx (the workspace, the scope and the
@@ -52,7 +53,8 @@ export type Kpis = {
   open: number;
   openArr: number;
   awaiting: number;
-  decided: { n: number; of: number; shipped: number; planned: number; declined: number };
+  decided: { n: number; of: number; shipped: number; planned: number; declined: number; aside: number; resolved: number };
+  /** `of`: answered requests, and open ones still unanswered past the target. */
   target: { hours: number; within: number; of: number };
   spark: { vol: number[]; loop: number[]; resp: number[] };
 };
@@ -69,39 +71,43 @@ export async function loadKpis(ctx: Ctx, targetHours: number): Promise<Kpis> {
         count(*) filter (where ${w.cur})::int as cur_n,
         count(*) filter (where ${w.prev})::int as prev_n
       from items i join ${FIRST_OUTCOME} se on se.item_id = i.id left join ${FIRST_TOLD} cn on cn.item_id = i.id
-      where ${f}`),
+      where ${f} and ${HAS_OUTCOME}`),
     rows<Record<string, unknown>>(sql`
       select
         coalesce(percentile_cont(0.5) within group (order by extract(epoch from (fr.at - i.created_at))) filter (where ${w.cur}), 0)::float as cur,
         coalesce(percentile_cont(0.5) within group (order by extract(epoch from (fr.at - i.created_at))) filter (where ${w.prev}), 0)::float as prev,
         count(*) filter (where ${w.cur})::int as cur_n,
         count(*) filter (where ${w.prev})::int as prev_n,
-        count(*) filter (where ${w.cur} and fr.at - i.created_at <= make_interval(hours => ${targetHours}))::int as within
+        count(*) filter (where ${w.cur} and fr.at - i.created_at <= make_interval(hours => ${targetHours}))::int as within,
+        (select count(*)::int from items i where ${f} and ${w.cur} and ${isOpenSql} and i.created_at < now() - make_interval(hours => ${targetHours})
+          and not exists (select 1 from replies x where x.item_id = i.id and x.workspace_user_id is not null and x.internal = false)) as late
       from items i join ${FIRST_REPLY} fr on fr.item_id = i.id
       where ${f}`),
     rows<Record<string, unknown>>(sql`
       select count(*) filter (where ${w.cur})::int as cur, count(*) filter (where ${w.prev})::int as prev
       from items i where ${f}`),
     rows<Record<string, unknown>>(sql`
-      with o as (select i.id, i.account_id from items i where ${f} and ${isOpenSql})
+      with o as (select i.id from items i where ${f} and ${isOpenSql})
       select (select count(*)::int from o) as n,
-        (select coalesce(sum(a.arr_cents), 0)::bigint from accounts a where a.id in (select account_id from o)) as arr,
+        crumb_accounts_arr(array(select distinct g.account_id from o join items g on g.id = o.id or g.merged_into_id = o.id)) as arr,
         (select count(*)::int from o where not exists (
           select 1 from replies r where r.item_id = o.id and r.workspace_user_id is not null and r.internal = false)) as awaiting`),
     rows<Record<string, unknown>>(sql`
       select count(*)::int as of,
-        count(*) filter (where i.status in ('planned','progress','shipped','declined','deferred','resolved'))::int as n,
+        count(*) filter (where ${DECIDED_SQL})::int as n,
         count(*) filter (where i.status = 'shipped')::int as shipped,
         count(*) filter (where i.status in ('planned','progress'))::int as planned,
-        count(*) filter (where i.status = 'declined')::int as declined
+        count(*) filter (where i.status = 'declined')::int as declined,
+        count(*) filter (where i.status = 'deferred')::int as aside,
+        count(*) filter (where i.status = 'resolved')::int as resolved
       from items i where ${f} and ${w.cur}`),
     // 8-week sparklines, whatever the range: volume, median loop, median reply.
     rows<Record<string, unknown>>(sql`
       select wk,
         (select count(*) from items i where ${f} and i.created_at >= wk and i.created_at < wk + interval '1 week')::int as vol,
-        (select coalesce(percentile_cont(0.5) within group (order by extract(epoch from (se.at - i.created_at))), 0)
-           from items i join ${FIRST_OUTCOME} se on se.item_id = i.id
-           where ${f} and se.at >= wk and se.at < wk + interval '1 week')::float as loop,
+        (select coalesce(percentile_cont(0.5) within group (order by extract(epoch from (coalesce(cn.at, se.at) - i.created_at))), 0)
+           from items i join ${FIRST_OUTCOME} se on se.item_id = i.id left join ${FIRST_TOLD} cn on cn.item_id = i.id
+           where ${f} and ${HAS_OUTCOME} and se.at >= wk and se.at < wk + interval '1 week')::float as loop,
         (select coalesce(percentile_cont(0.5) within group (order by extract(epoch from (fr.at - i.created_at))), 0)
            from items i join ${FIRST_REPLY} fr on fr.item_id = i.id
            where ${f} and fr.at >= wk and fr.at < wk + interval '1 week')::float as resp
@@ -117,8 +123,8 @@ export async function loadKpis(ctx: Ctx, targetHours: number): Promise<Kpis> {
     open: num(o.n),
     openArr: num(o.arr),
     awaiting: num(o.awaiting),
-    decided: { n: num(d.n), of: num(d.of), shipped: num(d.shipped), planned: num(d.planned), declined: num(d.declined) },
-    target: { hours: targetHours, within: num(r.within), of: num(r.cur_n) },
+    decided: { n: num(d.n), of: num(d.of), shipped: num(d.shipped), planned: num(d.planned), declined: num(d.declined), aside: num(d.aside), resolved: num(d.resolved) },
+    target: { hours: targetHours, within: num(r.within), of: num(r.cur_n) + num(r.late) },
     spark: { vol: spark.map(x => num(x.vol)), loop: spark.map(x => num(x.loop)), resp: spark.map(x => num(x.resp)) },
   };
 }
@@ -181,22 +187,21 @@ export async function loadFunnel(ctx: Ctx): Promise<Funnel> {
   const [r] = await rows<Record<string, unknown>>(sql`
     select count(*)::int as received,
       count(*) filter (where exists (select 1 from replies x where x.item_id = i.id and x.workspace_user_id is not null and x.internal = false))::int as replied,
-      count(*) filter (where exists (select 1 from status_events e where e.item_id = i.id and e.to_status in ('planned','progress','shipped','declined')))::int as decided,
-      count(*) filter (where exists (select 1 from status_events e where e.item_id = i.id and e.to_status = 'shipped'))::int as shipped,
-      count(*) filter (where exists (select 1 from customer_notifications c where c.item_id = i.id and c.kind = 'status' and c.to_status = 'shipped')
-        and exists (select 1 from status_events e where e.item_id = i.id and e.to_status = 'shipped'))::int as told
+      count(*) filter (where ${DECIDED_SQL})::int as decided,
+      count(*) filter (where i.status = 'shipped')::int as shipped,
+      count(*) filter (where i.status = 'shipped' and not ${untoldSql(sql`i`)})::int as told
     from items i where ${F(ctx)} and ${w.cur}`);
   return { received: num(r?.received), replied: num(r?.replied), decided: num(r?.decided), shipped: num(r?.shipped), told: num(r?.told) };
 }
 
 export type ItemLine = { shortId: string; title: string; account: string; arr: number; at: string };
 
-/** Shipped requests whose customer never got the shipped email, shipped during the range. */
+/** Shipped during the range, and someone who asked hasn't heard. */
 export async function loadUntold(ctx: Ctx, limit = 5): Promise<{ n: number; rows: ItemLine[] }> {
   const se = sql`(select item_id, min(at) as at from status_events where to_status = 'shipped' group by item_id)`;
   const where = sql`${F(ctx)} and i.status = 'shipped'
     and ${inRange(sql`s.at`, ctx.s.range.since, ctx.s.range.until)}
-    and not exists (select 1 from customer_notifications c where c.item_id = i.id and c.kind = 'status' and c.to_status = 'shipped')`;
+    and ${untoldSql(sql`i`)}`;
   const [cnt, list] = await Promise.all([
     rows<{ n: number }>(sql`select count(*)::int as n from items i join ${se} s on s.item_id = i.id where ${where}`),
     rows<Record<string, unknown>>(sql`
@@ -222,12 +227,12 @@ export const AGE_BUCKETS = [
 export async function loadAging(ctx: Ctx): Promise<Array<{ key: string; label: string; n: number; arr: number; from: number; to: number }>> {
   const data = await rows<Record<string, unknown>>(sql`
     with o as (
-      select i.account_id, extract(epoch from (now() - i.created_at)) / 86400 as d from items i where ${F(ctx)} and ${isOpenSql}
+      select i.id, extract(epoch from (now() - i.created_at)) / 86400 as d from items i where ${F(ctx)} and ${isOpenSql}
     ), b as (
-      select case when d < 7 then 'a' when d < 30 then 'b' when d < 90 then 'c' else 'd' end as k, account_id from o
+      select case when d < 7 then 'a' when d < 30 then 'b' when d < 90 then 'c' else 'd' end as k, id from o
     )
     select k, count(*)::int as n,
-      (select coalesce(sum(a.arr_cents), 0)::bigint from accounts a where a.id in (select account_id from b b2 where b2.k = b.k)) as arr
+      crumb_accounts_arr(array(select distinct g.account_id from b b2 join items g on g.id = b2.id or g.merged_into_id = b2.id where b2.k = b.k)) as arr
     from b group by k`);
   const by = new Map(data.map(r => [String(r.k), r]));
   return AGE_BUCKETS.map(b => ({ ...b, n: num(by.get(b.key)?.n), arr: num(by.get(b.key)?.arr) }));
@@ -254,7 +259,7 @@ export async function loadSpread(ctx: Ctx): Promise<number[]> {
   const data = await rows<{ d: number }>(sql`
     select extract(epoch from (coalesce(cn.at, se.at) - i.created_at)) / 86400 as d
     from items i join ${FIRST_OUTCOME} se on se.item_id = i.id left join ${FIRST_TOLD} cn on cn.item_id = i.id
-    where ${F(ctx)} and ${windows(ctx).cur}`);
+    where ${F(ctx)} and ${HAS_OUTCOME} and ${windows(ctx).cur}`);
   const bins = SPREAD_BINS.map(() => 0);
   for (const r of data) {
     const d = num(r.d);
@@ -272,7 +277,7 @@ export async function loadStatusArr(ctx: Ctx, joinOpen = false): Promise<Array<{
       join items g on (g.id = i.id or g.merged_into_id = i.id)
       where ${F(ctx)} and ${windows(ctx).cur})
     select s.status, (select count(*)::int from items i where ${F(ctx)} and ${windows(ctx).cur} and ${status} = s.status) as n,
-      (select coalesce(sum(a.arr_cents), 0)::bigint from accounts a where a.id in (select account_id from x where x.status = s.status)) as arr
+      crumb_accounts_arr(array(select distinct account_id from x where x.status = s.status)) as arr
     from (select distinct status from x) s`);
   return data.map(r => ({ status: String(r.status), n: num(r.n), arr: num(r.arr) }));
 }
@@ -332,8 +337,7 @@ export async function loadNeeds(ctx: Ctx): Promise<{ build: NeedRow[]; fix: Need
       (array_agg(b.title order by b.reach desc, b.created_at desc))[1:2] as asks,
       min(b.area::text) as area_id, (select pa.name from product_areas pa where pa.id = min(b.area::text)::uuid) as area,
       cardinality(k.ids) as reach,
-      case when count(*) = 1 then (select arr from crumb_item_impact(min(b.id::text)::uuid))
-        else (select coalesce(sum(a.arr_cents), 0) from accounts a where a.id = any(k.ids) and (a.parent_account_id is null or a.parent_account_id <> all(k.ids))) end as arr,
+      crumb_accounts_arr(k.ids) as arr,
       (select count(*)::int from accounts l where l.workspace_id = ${ctx.ws}::uuid and l.level = 'location' and (l.id = any(k.ids) or l.parent_account_id = any(k.ids))) as locations
     from base b join asking k on k.grp = b.grp
     group by b.grp, k.ids
@@ -357,7 +361,8 @@ export type AccountRow = { id: string; name: string; arr: number; fresh: number;
 export async function loadTopAccounts(ctx: Ctx, limit = 8): Promise<AccountRow[]> {
   const f = F(ctx);
   const data = await rows<Record<string, unknown>>(sql`
-    with x as (select i.* from items i where ${f})
+    with x as (select distinct i.id, i.status, i.created_at, g.account_id from items i
+      join items g on g.id = i.id or g.merged_into_id = i.id where ${f}${ctx.s.account ? sql` and g.account_id = ${ctx.s.account}::uuid` : sql``})
     select a.id, a.name, a.arr_cents as arr,
       count(*) filter (where ${inRange(sql`x.created_at`, ctx.s.range.since, ctx.s.range.until)})::int as fresh,
       count(*) filter (where x.status not in ('shipped','declined','duplicate','resolved'))::int as open,
@@ -384,7 +389,7 @@ export async function loadShippedByMonth(ctx: Ctx): Promise<Array<{ month: strin
       where ${F(ctx)} and i.status = 'shipped' and ${inRange(sql`s.at`, since, ctx.s.range.until)})
     select to_char(mm, 'YYYY-MM') as month,
       (select count(distinct id)::int from x where x.m = mm) as n,
-      (select coalesce(sum(a.arr_cents), 0)::bigint from accounts a where a.id in (select account_id from x where x.m = mm)) as arr
+      crumb_accounts_arr(array(select distinct account_id from x where x.m = mm)) as arr
     from generate_series(date_trunc('month', ${since.toISOString()}::timestamptz), date_trunc('month', ${(ctx.s.range.until ?? ctx.now).toISOString()}::timestamptz - interval '1 second'), interval '1 month') mm
     order by mm`);
   return data.map(r => ({ month: String(r.month), arr: num(r.arr), n: num(r.n) }));
@@ -392,21 +397,19 @@ export async function loadShippedByMonth(ctx: Ctx): Promise<Array<{ month: strin
 
 /** Shipped in the range (by first ship date), each with every account behind it. */
 export async function loadShipped(ctx: Ctx): Promise<{ list: Array<{ shortId: string; title: string; accounts: number; arr: number }>; accounts: number; arr: number }> {
-  const data = await rows<{ short_id: string; title: string; accounts: Array<{ id: string; arr: number | string | null }> }>(sql`
-    select i.short_id, i.title,
-      coalesce(json_agg(distinct jsonb_build_object('id', a.id, 'arr', a.arr_cents)) filter (where a.id is not null), '[]') as accounts
-    from items i
-    join (select item_id, min(at) as at from status_events where to_status = 'shipped' group by item_id) se on se.item_id = i.id
-    left join items x on (x.id = i.id or x.merged_into_id = i.id) and x.account_id is not null
-    left join accounts a on a.id = x.account_id
-    where ${F(ctx)} and i.status = 'shipped' and ${inRange(sql`se.at`, ctx.s.range.since, ctx.s.range.until)}
-    group by i.id, i.short_id, i.title`);
-  const byAccount = new Map<string, number>();
-  for (const r of data) for (const a of r.accounts) byAccount.set(a.id, num(a.arr));
+  const data = await rows<Record<string, unknown>>(sql`
+    with x as (
+      select i.id, i.short_id, i.title, ${askersSql(sql`i`)} as ids from items i
+      join (select item_id, min(at) as at from status_events where to_status = 'shipped' group by item_id) se on se.item_id = i.id
+      where ${F(ctx)} and i.status = 'shipped' and ${inRange(sql`se.at`, ctx.s.range.since, ctx.s.range.until)}
+    ), every as (select array(select distinct unnest(x.ids) from x) as ids)
+    select x.short_id, x.title, crumb_accounts_count(x.ids) as accounts, crumb_accounts_arr(x.ids) as arr,
+      crumb_accounts_count(e.ids) as all_accounts, crumb_accounts_arr(e.ids) as all_arr
+    from x cross join every e`);
   const list = data
-    .map(r => ({ shortId: r.short_id, title: r.title, accounts: r.accounts.length, arr: r.accounts.reduce((t, a) => t + num(a.arr), 0) }))
+    .map(r => ({ shortId: String(r.short_id), title: String(r.title), accounts: num(r.accounts), arr: num(r.arr) }))
     .sort((x, y) => (ctx.hideArr ? 0 : y.arr - x.arr) || y.accounts - x.accounts);
-  return { list, accounts: byAccount.size, arr: [...byAccount.values()].reduce((t, n) => t + n, 0) };
+  return { list, accounts: num(data[0]?.all_accounts), arr: num(data[0]?.all_arr) };
 }
 
 /** High-ARR accounts with no feedback in 60 days: silence can be a churn signal. */
@@ -446,6 +449,10 @@ export type AccountHead = {
   shipped: number; people: number; last: string | null; requests: number;
 };
 
+/** People on account `a` who sent a request or answered on one; an imported contact who never wrote is not one. */
+const WROTE_IN = sql`(select count(*)::int from account_users au where au.account_id = a.id
+  and (exists (select 1 from items w where w.submitter_id = au.id) or exists (select 1 from replies w where w.account_user_id = au.id)))`;
+
 export async function loadAccountHead(ctx: Ctx): Promise<AccountHead | null> {
   if (!ctx.s.account) return null;
   const w = windows(ctx);
@@ -454,12 +461,12 @@ export async function loadAccountHead(ctx: Ctx): Promise<AccountHead | null> {
     select a.id, a.name, a.arr_cents as arr,
       (select count(*)::int from items i where ${F(ctx)} and ${isOpenSql}) as open,
       (select count(*)::int from items i where ${F(ctx)} and ${w.cur}) as requests,
-      (select count(*)::int from account_users au where au.account_id = a.id) as people,
+      ${WROTE_IN} as people,
       (select coalesce(percentile_cont(0.5) within group (order by extract(epoch from (coalesce(cn.at, se.at) - i.created_at))), 0)::float
-        from items i join ${FIRST_OUTCOME} se on se.item_id = i.id left join ${FIRST_TOLD} cn on cn.item_id = i.id where ${F(ctx)} and ${w.cur}) as loop,
-      (select count(*)::int from items i join ${FIRST_OUTCOME} se on se.item_id = i.id where ${F(ctx)} and ${w.cur}) as loop_n,
+        from items i join ${FIRST_OUTCOME} se on se.item_id = i.id left join ${FIRST_TOLD} cn on cn.item_id = i.id where ${F(ctx)} and ${HAS_OUTCOME} and ${w.cur}) as loop,
+      (select count(*)::int from items i join ${FIRST_OUTCOME} se on se.item_id = i.id where ${F(ctx)} and ${HAS_OUTCOME} and ${w.cur}) as loop_n,
       (select coalesce(percentile_cont(0.5) within group (order by extract(epoch from (coalesce(cn.at, se.at) - i.created_at))), 0)::float
-        from items i join ${FIRST_OUTCOME} se on se.item_id = i.id left join ${FIRST_TOLD} cn on cn.item_id = i.id where ${F(ws)} and ${w.cur}) as ws_loop,
+        from items i join ${FIRST_OUTCOME} se on se.item_id = i.id left join ${FIRST_TOLD} cn on cn.item_id = i.id where ${F(ws)} and ${HAS_OUTCOME} and ${w.cur}) as ws_loop,
       (select count(*)::int from items i join (select item_id, min(at) as at from status_events where to_status = 'shipped' group by item_id) s on s.item_id = i.id
         where ${F(ctx)} and i.status = 'shipped' and ${inRange(sql`s.at`, ctx.s.range.since, ctx.s.range.until)}) as shipped,
       to_char(greatest(
@@ -479,20 +486,24 @@ export type TimelineEvent = { at: string; kind: "asked" | "replied" | "status" |
 /** One account's story in the range: what they asked, our replies, status moves and when they were told. */
 export async function loadTimeline(ctx: Ctx, limit = 30): Promise<TimelineEvent[]> {
   if (!ctx.s.account) return [];
+  // Their own requests, a merged one too: what others wrote on the request it
+  // was merged into is not this customer's story, but its status moves are.
   const f = F(withScope(ctx, { tier: null }));
+  const own = sql`with own as (select o.id, i.id as main, o.short_id, o.title, o.created_at, o.account_id from items i
+    join items o on (o.id = i.id or o.merged_into_id = i.id) and o.account_id = ${ctx.s.account}::uuid where ${f})`;
   const r = (col: SQL) => inRange(col, ctx.s.range.since, ctx.s.range.until);
   const data = await rows<Record<string, unknown>>(sql`
-    select * from (
-      select i.created_at as at, 'asked' as kind, null as status, i.short_id, i.title from items i where ${f} and ${r(sql`i.created_at`)}
+    ${own} select * from (
+      select o.created_at as at, 'asked' as kind, null as status, o.short_id, o.title from own o where ${r(sql`o.created_at`)}
       union all
-      select x.created_at, 'replied', null, i.short_id, i.title from replies x join items i on i.id = x.item_id
-        where ${f} and x.workspace_user_id is not null and x.internal = false and ${r(sql`x.created_at`)}
+      select x.created_at, 'replied', null, o.short_id, o.title from replies x join own o on o.id = x.item_id
+        where x.workspace_user_id is not null and x.internal = false and ${r(sql`x.created_at`)}
       union all
-      select e.at, 'status', e.to_status, i.short_id, i.title from status_events e join items i on i.id = e.item_id
-        where ${f} and e.to_status in ('planned','progress','shipped','declined') and ${r(sql`e.at`)}
+      select * from (select distinct on (e.id) e.at, 'status', e.to_status, o.short_id, o.title from status_events e join own o on o.main = e.item_id
+        where e.to_status in ('planned','progress','shipped','declined') and ${r(sql`e.at`)} order by e.id, o.created_at) st
       union all
-      select c.sent_at, 'told', c.to_status, i.short_id, i.title from customer_notifications c join items i on i.id = c.item_id
-        where ${f} and c.kind = 'status' and ${r(sql`c.sent_at`)}
+      select c.sent_at, 'told', c.to_status, o.short_id, o.title from customer_notifications c join own o on o.id = c.item_id
+        where c.kind = 'status' and ${r(sql`c.sent_at`)}
     ) t order by at desc limit ${limit}`);
   return data.map(x => ({
     at: new Date(String(x.at)).toISOString(), kind: String(x.kind) as TimelineEvent["kind"],
@@ -510,8 +521,8 @@ export async function loadThemes(ctx: Ctx): Promise<{ from: "map" | "initiatives
   const f = F(ctx);
   const map = await rows<Record<string, unknown>>(sql`
     select t.id, t.name,
-      (select count(*)::int from items i where ${f} and ${w.cur} and i.product_area_id in (select p.id from product_areas p where p.id = t.id or p.parent_id = t.id)) as cur,
-      (select count(*)::int from items i where ${f} and ${w.prev} and i.product_area_id in (select p.id from product_areas p where p.id = t.id or p.parent_id = t.id)) as prev
+      (select count(*)::int from items i where ${f} and ${w.cur} and i.product_area_id in ${areaTreeSql(sql`t.id`)}) as cur,
+      (select count(*)::int from items i where ${f} and ${w.prev} and i.product_area_id in ${areaTreeSql(sql`t.id`)}) as prev
     from product_areas t where t.workspace_id = ${ctx.ws}::uuid and t.parent_id is null`);
   if (map.length) {
     return { from: "map", rows: map.map(themeRow).filter(r => r.cur || r.prev).sort((a, b) => b.cur - a.cur).slice(0, 8) };
@@ -750,8 +761,7 @@ export async function loadLoopBySegment(ctx: Ctx, split: SegmentSplit): Promise<
       coalesce(percentile_cont(0.5) within group (order by extract(epoch from (d.at - b.created_at))) filter (where d.at is not null), 0)::float as decide,
       count(d.at)::int as decide_n,
       count(*) filter (where b.status in ('shipped','declined'))::int as closed,
-      count(*) filter (where b.status in ('shipped','declined') and exists (
-        select 1 from customer_notifications c where c.item_id = b.id and c.kind = 'status' and c.to_status = b.status))::int as told
+      count(*) filter (where b.status in ('shipped','declined') and not ${untoldSql(sql`b`)})::int as told
     from base b
     left join ${FIRST_REPLY} fr on fr.item_id = b.id
     left join decided d on d.item_id = b.id
@@ -795,19 +805,18 @@ export async function loadPortfolio(ctx: Ctx): Promise<LineRow[]> {
         count(*) filter (where ${loopOpenSql(sql`b.status`)} and fr.at is null)::int as awaiting,
         coalesce(percentile_cont(0.5) within group (order by extract(epoch from (fr.at - b.created_at))) filter (where ${cur} and fr.at is not null), 0)::float as resp,
         count(fr.at) filter (where ${cur})::int as resp_n,
-        count(*) filter (where b.status = 'shipped' and exists (
-          select 1 from status_events e where e.item_id = b.id and e.to_status = 'shipped' and ${inRange(sql`e.at`, ctx.s.range.since, ctx.s.range.until)}))::int as shipped
+        count(*) filter (where b.status = 'shipped' and ${inRange(sql`(select min(e.at) from status_events e where e.item_id = b.id and e.to_status = 'shipped')`, ctx.s.range.since, ctx.s.range.until)})::int as shipped
       from base b left join ${FIRST_REPLY} fr on fr.item_id = b.id
       group by b.line
     ),
     arr as (
-      select o.line, coalesce(sum(a.arr_cents), 0)::bigint as arr, count(*)::int as accounts
-      from open_accts o join accounts a on a.id = o.account_id group by o.line
+      select o.line, crumb_accounts_arr(array_agg(o.account_id)) as arr, crumb_accounts_count(array_agg(o.account_id)) as accounts
+      from open_accts o group by o.line
     ),
     top as (
       select distinct on (b.line) b.line, i.short_id, i.title from base b join items i on i.id = b.id
       where ${loopOpenSql(sql`b.status`)}
-      order by b.line, ${ctx.hideArr ? sql`(select count(distinct g.account_id) from items g where g.id = b.id or g.merged_into_id = b.id)` : sql`(select arr from crumb_item_impact(b.id))`} desc nulls last, i.created_at desc
+      order by b.line, ${ctx.hideArr ? sql`${itemReachSql(sql`b`)}` : sql`(select arr from crumb_item_impact(b.id))`} desc nulls last, i.created_at desc
     )
     select l.id, l.name, u.name as owner, l.position,
       coalesce(g.n, 0) as n, coalesce(g.open, 0) as open, coalesce(g.awaiting, 0) as awaiting, coalesce(g.resp, 0) as resp,

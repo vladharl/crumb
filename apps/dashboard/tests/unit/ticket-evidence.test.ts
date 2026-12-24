@@ -4,6 +4,8 @@ import { resolveSyncConfig, suggestMapping } from "@/lib/ticket-sync-config";
 
 const E = {
   requests: 3,
+  customers: 2,
+  arrCents: 43_200_000,
   accounts: [
     { name: "Northwind", arrCents: 42_000_000 },
     { name: "Quill", arrCents: 1_200_000 },

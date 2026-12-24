@@ -6,6 +6,9 @@ import type { EvidenceField } from "./ticket-sync-config";
 
 export type Evidence = {
   requests: number;
+  /** Customers asking and their ARR, each company once (crumb_accounts_arr). */
+  customers: number;
+  arrCents: number;
   accounts: Array<{ name: string; arrCents: number }>;
   quotes: Array<{ text: string; account: string }>;
   links: Array<{ shortId: string; url: string | null }>;
@@ -29,11 +32,10 @@ export const EVIDENCE_HEADING = "Customer evidence from Crumb";
 export function evidenceText(e: Evidence, fields: EvidenceField[]): string {
   const on = new Set(fields);
   const lines = [`**${EVIDENCE_HEADING}** (Crumb updates this comment)`, ""];
-  const arr = e.accounts.reduce((n, a) => n + a.arrCents, 0);
   if (on.has("count")) {
-    lines.push(`- ${e.requests} ${e.requests === 1 ? "request" : "requests"} from ${e.accounts.length} ${e.accounts.length === 1 ? "account" : "accounts"}`);
+    lines.push(`- ${e.requests} ${e.requests === 1 ? "request" : "requests"} from ${e.customers} ${e.customers === 1 ? "account" : "accounts"}`);
   }
-  if (on.has("arr")) lines.push(`- ${money(arr)} ARR behind it`);
+  if (on.has("arr")) lines.push(`- ${money(e.arrCents)} ARR behind it`);
   if (on.has("accounts") && e.accounts.length) {
     const top = [...e.accounts].sort((a, b) => b.arrCents - a.arrCents).slice(0, 5);
     const more = e.accounts.length - top.length;

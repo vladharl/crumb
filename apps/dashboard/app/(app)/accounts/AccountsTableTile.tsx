@@ -7,7 +7,8 @@ import { getActiveWorkspace } from "@/lib/server";
 import { hasFeature, usageAnalyticsAllowed } from "@/lib/entitlements";
 import { accountRiskSignals, highRiskArrCents } from "@/lib/insights/churn";
 import { riskReasons, riskWord } from "@/lib/insights/risk-words";
-import { daysUntil, renewingArr } from "@/lib/pipeline";
+import { daysUntil, withinDays } from "@/lib/pipeline";
+import { arrSums } from "@/lib/arr-sum";
 import { lastTurnSideSql, loopOpenSql } from "@/lib/loop-sql";
 import { formatArr } from "@/lib/priority";
 import { getPerms } from "@/lib/permissions-server";
@@ -47,12 +48,11 @@ async function loadAccounts(workspaceId: string) {
     SELECT COUNT(*)::int FROM account_users
     WHERE account_users.account_id = accounts.id
   )`.as("user_count");
-  // Item counts skip merged duplicates (each loop counts once). Open = not
+  // A request merged into another one counts as that one, once per customer. Open = not
   // closed, Set aside included: the same set as the inbox (lib/loop-sql).
   const openCount = sql<number>`(
-    SELECT COUNT(*)::int FROM items
-    WHERE items.account_id = accounts.id AND items.merged_into_id IS NULL
-      AND ${loopOpenSql(sql`items.status`)}
+    SELECT COUNT(DISTINCT h.id)::int FROM items g JOIN items h ON h.id = COALESCE(g.merged_into_id, g.id)
+    WHERE g.account_id = accounts.id AND ${loopOpenSql(sql`h.status`)}
   )`.as("open_count");
   // Open requests where the customer waits for an answer: the same rows as the
   // inbox's two "Needs ... reply" views together (lib/loop.ts), so the two pages agree.
@@ -171,7 +171,7 @@ export async function AccountsTableTile({ view = "flat" }: { view?: AccountsView
 
   // Roots' rolled-up ARR: a parent that carries its chain's total and the
   // accounts under it count once.
-  const totalArr = rows.reduce((n, r) => n + (r.parentId ? 0 : r.rollupCents), 0);
+  const totalArr = arrHidden ? maskOne(0) : rows.reduce((n, r) => n + (r.parentId ? 0 : r.rollupCents), 0);
   const hasTree = rows.some(r => r.parentId);
   // Renewal dates come from the CRM. Without any, the column says since when.
   const now = Date.now();
@@ -184,8 +184,11 @@ export async function AccountsTableTile({ view = "flat" }: { view?: AccountsView
     : view === "risk" && aiEntitled ? [...rows].sort((a, b) => riskRank(a.id) - riskRank(b.id))
     : rows;
   const shown = view === "tree" && hasTree ? treeOrder(rows) : sorted.map(r => ({ ...r, depth: 0 }));
-  const renewing = renewingArr(rows.flatMap(r => (r.renewalDate ? [{ accountName: r.name, renewalMs: r.renewalDate.getTime(), arrCents: r.arrCents }] : [])), now).d90ArrCents;
-  const atRiskArr = rows.reduce((n, r) => n + (r.awaitingCount > 0 ? r.arrCents : 0), 0);
+  // A parent and the accounts under it count once (lib/arr-sum).
+  const sums = arrSums(rows);
+  const arrOf = (pick: (r: (typeof rows)[number]) => boolean) => (arrHidden ? maskOne(0) : sums.arr(rows.filter(pick).map(r => r.id)));
+  const renewing = arrOf(r => withinDays(r.renewalDate?.getTime() ?? null, 90, now));
+  const atRiskArr = arrOf(r => r.awaitingCount > 0);
   // Sentiment-based at-risk ARR (feature 6) — only meaningful when AI sentiment
   // is populated (Cloud + AI); hidden on self-host where it'd always be $0.
   const highRiskArr = arrHidden ? maskOne(0) : highRiskArrCents(signals);

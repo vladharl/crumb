@@ -1,3 +1,4 @@
+import { itemArrSql, itemReachSql } from "@/lib/asker-sql";
 import { and, eq, sql } from "drizzle-orm";
 import { db, items, accounts, type ScoringConfig } from "@crumb/db";
 import { listFields } from "./custom-fields-db";
@@ -40,14 +41,8 @@ export async function loadItemScore(
         SELECT (EXTRACT(EPOCH FROM MAX(r.created_at)) * 1000)::double precision
         FROM replies r WHERE r.item_id = items.id AND r.internal = false
       )`,
-      arrAtStake: sql<string>`(
-        SELECT COALESCE(SUM(a.arr_cents), 0)::bigint
-        FROM (SELECT DISTINCT g.account_id FROM items g WHERE g.id = items.id OR g.merged_into_id = items.id) grp
-        JOIN accounts a ON a.id = grp.account_id
-      )`,
-      reachAccounts: sql<number>`(
-        SELECT COUNT(DISTINCT g.account_id)::int FROM items g WHERE g.id = items.id OR g.merged_into_id = items.id
-      )`,
+      arrAtStake: sql<string>`${itemArrSql(sql`items`)}`,
+      reachAccounts: sql<number>`${itemReachSql(sql`items`)}`,
       pipeline: pipelineJsonSql,
     })
     .from(items)

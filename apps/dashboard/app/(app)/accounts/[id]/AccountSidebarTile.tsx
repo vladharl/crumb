@@ -2,7 +2,6 @@ import { Avatar, Card, CardHead, Pill } from "@crumb/ui";
 import { db, accountUsers, accounts, items } from "@crumb/db";
 import { and, eq, sql } from "drizzle-orm";
 import { getActiveSession } from "@/lib/server";
-import { notMergedSql } from "@/lib/loop-sql";
 import { UnblockButton } from "./UnblockButton";
 import { LangPick } from "./LangPick";
 import { LANG_NAMES, type CustomerLang } from "@/lib/email/customer-i18n";
@@ -37,7 +36,7 @@ async function loadHierarchy(workspaceId: string, accountId: string, hideArr: bo
   };
 }
 
-// Counts unmerged items only, like the account hero. People blocked
+// A request merged into another one counts as that one, like the account hero. People blocked
 // by Mark as spam come first: their spam was deleted, so they'd otherwise sink
 // off the list, and their Unblock with them.
 // ponytail: past 5 blocked people on one account, the rest only unblock in SQL.
@@ -50,13 +49,13 @@ async function loadRequesters(workspaceId: string, accountId: string) {
       role: accountUsers.role,
       blockedAt: accountUsers.blockedAt,
       locale: accountUsers.locale,
-      count: sql<number>`COUNT(${items.id})::int`,
+      count: sql<number>`COUNT(DISTINCT COALESCE(${items.mergedIntoId}, ${items.id}))::int`,
     })
     .from(accountUsers)
-    .leftJoin(items, and(eq(items.submitterId, accountUsers.id), notMergedSql(items.mergedIntoId)))
+    .leftJoin(items, eq(items.submitterId, accountUsers.id))
     .where(and(eq(accountUsers.workspaceId, workspaceId), eq(accountUsers.accountId, accountId)))
     .groupBy(accountUsers.id)
-    .orderBy(sql`${accountUsers.blockedAt} IS NULL`, sql`COUNT(${items.id}) DESC`)
+    .orderBy(sql`${accountUsers.blockedAt} IS NULL`, sql`COUNT(DISTINCT COALESCE(${items.mergedIntoId}, ${items.id})) DESC`)
     .limit(5);
 }
 
