@@ -40,10 +40,10 @@ type TourStep = {
 
 const STEPS: TourStep[] = [
   { target: "inbox", icon: "inbox", title: "Inbox", body: "Every request lands here with its customer attached. Answer it, and it stays open until the customer hears the outcome." },
-  { target: "roadmap", icon: "road", title: "Roadmap", body: "Group requests into roadmap items on a Now, Next, Later board. Make it public if customers may watch." },
-  { target: "customers", icon: "building", title: "Customers", body: "Everyone who sent feedback, with what they pay and what they still wait for." },
+  { target: "roadmap", icon: "map", title: "Roadmap", body: "Group requests into roadmap items on a Now, Next, Later board. Make it public if customers may watch." },
+  { target: "customers", icon: "users", title: "Customers", body: "Everyone who sent feedback, with what they pay and what they still wait for." },
   { target: "reports", icon: "chart", title: "Reports", body: "What customers want, how fast you answer, and why you said no." },
-  { target: "automation", icon: "bolt", title: "Automation", body: "Say who gets which requests and how soon they should answer. You also see what Crumb did." },
+  { target: "automation", icon: "flow", title: "Automation", body: "Say who gets which requests and how soon they should answer. You also see what Crumb did." },
   { target: "cmdk", icon: "search", title: "Search", body: "Press ⌘K (Ctrl-K) to open any page or setting." },
   { target: "notifs", icon: "check", title: "Waiting on you", body: "Replies, mentions and fixes that wait for you, each with the one button that does it." },
   { target: "settings", icon: "settings", title: "Settings", body: "Install the widget, connect your tools and invite your team." },

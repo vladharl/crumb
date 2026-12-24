@@ -16,6 +16,7 @@ import { NeedsYouProvider, NeedsCount } from "@/components/NeedsYou";
 import { ProductFeedback, openProductFeedback } from "@/components/ProductFeedback";
 import { NavGlide } from "@/components/NavGlide";
 import { RoomNav, type RoomPage } from "@/components/RoomNav";
+import { SideFly } from "@/components/SideFly";
 import type { NeedsItem } from "@/lib/needs-you";
 import { SettingsSideList, settingsGroups } from "./settings/SettingsNav";
 import { DemoContext } from "@/components/demo-context";
@@ -94,13 +95,13 @@ function navGroups(): NavGroup[] {
         match: p => p === "/home" || p === "/needs-you" },
       { id: "inbox", href: "/inbox", label: "Inbox", icon: Ic.inbox,
         match: p => p === "/inbox" || p.startsWith("/thread"), needs: "inbox" },
-      { id: "roadmap", href: "/initiatives", label: "Roadmap", icon: Ic.road,
+      { id: "roadmap", href: "/initiatives", label: "Roadmap", icon: Ic.map,
         match: p => (["/initiatives", "/areas", "/changelog"].some(h => on(h)(p)) && !tellPage(p)) || p === "/roadmap" },
-      { id: "customers", href: "/accounts", label: "Customers", icon: Ic.building,
+      { id: "customers", href: "/accounts", label: "Customers", icon: Ic.users,
         match: p => on("/accounts")(p) || tellPage(p) },
       { id: "reports", href: "/insights", label: "Reports", icon: Ic.chart,
         match: p => on("/insights")(p) || on("/signals")(p) || p === "/ask" },
-      { id: "automation", href: "/automation", label: "Automation", icon: Ic.bolt, match: on("/automation") },
+      { id: "automation", href: "/automation", label: "Automation", icon: Ic.flow, match: on("/automation") },
     ] },
   ];
 }
@@ -271,18 +272,20 @@ export function AppShell({ user, showAsk = false, showAi = false, portalHref = n
               <div key={gi} className="side-group" role="group" aria-label={g.title || "Sections"}>
                 {g.title && <span className="side-group-title" aria-hidden="true">{g.title}</span>}
                 {g.links.map(n => (
-                  <div key={n.id} className="side-group-links" data-glide-parent="">
-                    <NavItem n={n} className="side-item" on={n === active} tip={mini} />
-                  </div>
+                  <SideFly key={n.id} on={mini} label={n.label} pages={rooms[n.id]} questions={REPORT_QUESTIONS}>
+                    <NavItem n={n} className="side-item" on={n === active} />
+                  </SideFly>
                 ))}
               </div>
             ))}
             <div className="side-rule" />
-            <Link href="/settings" className="side-item" data-tour="settings" title={mini ? "Settings" : undefined}>
-              <Ic.settings className="ic" />
-              <span>Settings</span>
-              <NeedsCount of="settings" />
-            </Link>
+            <SideFly on={mini} label="Settings">
+              <Link href="/settings" className="side-item" data-tour="settings">
+                <Ic.settings className="ic" />
+                <span>Settings</span>
+                <NeedsCount of="settings" />
+              </Link>
+            </SideFly>
           </nav>
         )}
         <div className="side-foot">
@@ -398,7 +401,7 @@ export function AppShell({ user, showAsk = false, showAi = false, portalHref = n
 }
 
 // One destination: a link in the app, or a public page in a new tab.
-function NavItem({ n, className, on, onClick, tour = true, tip = false }: { n: NavLink; className: string; on: boolean; onClick?: () => void; tour?: boolean; tip?: boolean }) {
+function NavItem({ n, className, on, onClick, tour = true }: { n: NavLink; className: string; on: boolean; onClick?: () => void; tour?: boolean }) {
   const Icon = n.icon;
   const inner = (
     <>
@@ -410,13 +413,13 @@ function NavItem({ n, className, on, onClick, tour = true, tip = false }: { n: N
   );
   if (n.external) {
     return (
-      <a href={n.href} target="_blank" rel="noopener noreferrer" className={className} onClick={onClick} aria-label={`${n.label} (opens in a new tab)`} title={tip ? n.label : undefined}>
+      <a href={n.href} target="_blank" rel="noopener noreferrer" className={className} onClick={onClick} aria-label={`${n.label} (opens in a new tab)`}>
         {inner}
       </a>
     );
   }
   return (
-    <Link href={n.href} className={className} data-tour={tour ? (n.id === "home" ? "notifs" : n.id) : undefined} aria-current={on ? "page" : undefined} onClick={onClick} title={tip ? n.label : undefined}>
+    <Link href={n.href} className={className} data-tour={tour ? (n.id === "home" ? "notifs" : n.id) : undefined} aria-current={on ? "page" : undefined} onClick={onClick}>
       {inner}
     </Link>
   );

@@ -3324,7 +3324,7 @@ html:has(.sheet-scrim, .cmdk-scrim, .mobile-nav.open) { overflow: hidden; }
        the sidebar comes back on top while its own avatar menu is open. */
     z-index: 31;
   }
-  .side:has(.usermenu-pop) { z-index: 32; }
+  .side:has(.usermenu-pop), .side:has(.side-fly) { z-index: 32; }
   /* Room under the page's (and Help's) last line for the Feedback button in that corner. */
   .app[data-feedback] .content { padding-bottom: 84px; }
   .app[data-feedback] ~ div .help-body { padding-bottom: 84px; }
@@ -3352,7 +3352,8 @@ html:has(.sheet-scrim, .cmdk-scrim, .mobile-nav.open) { overflow: hidden; }
   .app[data-side="mini"] .side-group-links > .side-sub { max-height: 0; opacity: 0; margin-top: 0; margin-bottom: 0; }
   /* Folded, every icon sits on the bar's center line: the hidden labels
      take no width and each row centers what is left. */
-  .app[data-side="mini"] .side-item { padding: 0; gap: 0; justify-content: center; }
+  /* relative: the count sits on its own icon, not on the first one in the list. */
+  .app[data-side="mini"] .side-item { position: relative; padding: 0; gap: 0; justify-content: center; }
   .app[data-side="mini"] .side-item > span:not(.needs-count),
   .app[data-side="mini"] .side-brand-text,
   .app[data-side="mini"] .side-user { width: 0; overflow: hidden; }
@@ -3361,7 +3362,7 @@ html:has(.sheet-scrim, .cmdk-scrim, .mobile-nav.open) { overflow: hidden; }
   .app[data-side="mini"] .side .cmdk-btn-label,
   .app[data-side="mini"] .side .cmdk-btn-kbd { width: 0; overflow: hidden; margin: 0; }
   .app[data-side="mini"] .side-item .needs-count {
-    position: absolute; top: 3px; left: 26px;
+    position: absolute; top: 1px; left: 26px;
     min-width: 16px; padding: 0 4px; border-radius: 999px;
     font-size: 10px; line-height: 15px; text-align: center;
     background: var(--alert-fill); color: #fff;
@@ -3430,10 +3431,13 @@ html:has(.sheet-scrim, .cmdk-scrim, .mobile-nav.open) { overflow: hidden; }
   text-decoration: none;
   transition: background var(--dur-base) var(--ease-out-quart), color var(--dur-base) var(--ease-out-quart);
 }
-.side-item .ic { width: 16px; height: 16px; flex-shrink: 0; opacity: 0.7; }
+.side-item .ic { width: 24px; height: 24px; flex-shrink: 0; opacity: 0.85; }
+.side-back .ic { width: 16px; height: 16px; }
 @media (hover: hover) { .side-item:hover { background: var(--hover); color: var(--text); } }
 .side-item[aria-current="page"] { background: var(--accent-soft); color: var(--text); font-weight: 600; }
 .side-item[aria-current="page"] .ic { opacity: 1; color: var(--accent-deep); }
+/* On the open page, one stroke of the icon turns tomato (packages/ui icons.tsx). */
+.side-item[aria-current="page"], .nav-item[aria-current="page"], .tab[aria-current="page"] { --ic-accent: var(--ember); }
 .side-item.needs { margin-bottom: 6px; border: 1px solid rgba(201, 51, 69, 0.28); font-weight: 600; color: var(--text); }
 .side-item.needs[aria-current="page"] { background: var(--tint-peach); border-color: transparent; }
 .side-item.needs[aria-current="page"] .ic { color: var(--rust-deep); }
@@ -3502,6 +3506,7 @@ html:has(.sheet-scrim, .cmdk-scrim, .mobile-nav.open) { overflow: hidden; }
   .nav-glide { transition: opacity 120ms ease; }
 }
 .mobile-nav .nav-item { text-decoration: none; }
+.mobile-nav .nav-item .ic { width: 22px; height: 22px; opacity: 0.85; }
 .mobile-nav .nav-group-title { padding: 10px 6px 2px; }
 .side-sub-title {
   padding: 2px 8px;
@@ -3523,6 +3528,42 @@ html:has(.sheet-scrim, .cmdk-scrim, .mobile-nav.open) { overflow: hidden; }
   text-decoration: none;
 }
 .side-sub-item.muted { color: var(--mute); }
+/* Beside a folded sidebar icon (components/SideFly): the room's pages, or its
+   name. The clear padding bridges the gap, so the mouse can cross it. */
+.side-fly {
+  position: fixed;
+  z-index: 60;
+  padding-left: 16px;
+  white-space: nowrap;
+  animation: side-fly-in var(--dur-base) var(--ease-out-quint);
+}
+@keyframes side-fly-in { from { opacity: 0; transform: translateX(-4px); } }
+.side-fly-box {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 190px;
+  max-height: calc(100dvh - 16px);
+  box-sizing: border-box;
+  overflow-y: auto;
+  padding: 6px;
+  background: var(--surface);
+  border: 1px solid var(--hair);
+  border-radius: var(--r-lg);
+  box-shadow: var(--sh-soft);
+}
+.side-fly-title { padding: 6px 8px 4px; font-size: var(--fs-xs); font-weight: 600; color: var(--mute); }
+.side-fly-more { appearance: none; border: 0; background: none; font-family: inherit; text-align: left; cursor: pointer; color: var(--accent-deep); }
+.side-tip {
+  display: block;
+  padding: 6px 11px;
+  border-radius: var(--r-md);
+  background: var(--text);
+  color: var(--surface);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+@media (prefers-reduced-motion: reduce) { .side-fly { animation: none; } }
 @media (hover: hover) { .side-sub-item:hover { background: var(--hover); color: var(--text); } }
 .side-sub-item[aria-current="page"] { background: var(--accent-soft); color: var(--text); font-weight: 600; }
 .side-foot {
@@ -3633,7 +3674,7 @@ html:has(.sheet-scrim, .cmdk-scrim, .mobile-nav.open) { overflow: hidden; }
   border-radius: 999px;
   transition: background var(--dur-base) var(--ease-out-quart);
 }
-.tab-pill .ic { width: 18px; height: 18px; }
+.tab-pill .ic { width: 22px; height: 22px; }
 .tab-pill .needs-count {
   position: absolute;
   top: -5px;
