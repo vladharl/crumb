@@ -16,7 +16,12 @@ const bakedCss = {
   },
 };
 
+// The bundles run on customers' pages, so each one names its license (MIT). The
+// recorder also carries rrweb's notice, which rrweb's MIT license asks for.
+const notice = "/*! Crumb widget. MIT License. Copyright (c) 2026 Localhost Labs LLC. https://github.com/vladharl/crumb/blob/main/apps/widget/LICENSE */";
+const rrweb = `/*! Includes rrweb. ${(await readFile("licenses/rrweb.txt", "utf8")).trim()} */`;
+
 const common = { bundle: true, minify: true, format: "iife", target: "es2018", logLevel: "info" };
-await build({ ...common, entryPoints: ["src/widget.ts"], outfile: "../dashboard/public/widget.js", plugins: [bakedCss] });
-await build({ ...common, entryPoints: ["src/widget-record.ts"], outfile: "../dashboard/public/widget-record.js" });
-await build({ ...common, entryPoints: ["src/talk.ts"], outfile: "../dashboard/public/talk.js" });
+await build({ ...common, entryPoints: ["src/widget.ts"], outfile: "../dashboard/public/widget.js", banner: { js: notice }, plugins: [bakedCss] });
+await build({ ...common, entryPoints: ["src/widget-record.ts"], outfile: "../dashboard/public/widget-record.js", banner: { js: `${notice}\n${rrweb}` } });
+await build({ ...common, entryPoints: ["src/talk.ts"], outfile: "../dashboard/public/talk.js", banner: { js: notice } });

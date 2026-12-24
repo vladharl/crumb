@@ -2,6 +2,7 @@
   "name": "@crumb/widget",
   "version": "0.0.1",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
