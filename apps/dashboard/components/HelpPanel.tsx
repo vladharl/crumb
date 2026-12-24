@@ -19,8 +19,9 @@ import { HELP_GROUPS, DOCS_URL } from "@/lib/help-content";
 import { submitSupportRequest } from "@/app/(app)/help-actions";
 
 type View = "faq" | "contact";
+type Draft = { subject: string; message: string };
 
-const Ctx = createContext<{ open: () => void } | null>(null);
+const Ctx = createContext<{ open: () => void; contact: (draft: Draft) => void } | null>(null);
 
 export function useHelp() {
   const c = useContext(Ctx);
@@ -45,12 +46,19 @@ export function HelpProvider({
 }) {
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<View>("faq");
+  const [draft, setDraft] = useState<Draft>();
   const [q, setQ] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLElement>(null);
 
-  const openPanel = useCallback(() => { setView("faq"); setQ(""); setOpen(true); }, []);
+  const openPanel = useCallback(() => { setView("faq"); setDraft(undefined); setQ(""); setOpen(true); }, []);
+  // Straight to the contact form, filled in. Without a support address there is
+  // no form, so the help articles open instead.
+  const contact = useCallback((d: Draft) => {
+    openPanel();
+    if (supportEnabled) { setDraft(d); setView("contact"); }
+  }, [openPanel, supportEnabled]);
   const close = useCallback(() => setOpen(false), []);
 
   // Open, the panel is modal: the page behind goes inert, focus starts in the
@@ -73,7 +81,7 @@ export function HelpProvider({
   }, [q]);
 
   return (
-    <Ctx.Provider value={{ open: openPanel }}>
+    <Ctx.Provider value={{ open: openPanel, contact }}>
       {children}
       <div ref={rootRef}>
         <div className={`help-scrim ${open ? "show" : ""}`} onClick={close} aria-hidden={!open} />
@@ -155,8 +163,9 @@ export function HelpProvider({
           ) : (
             <ContactForm
               userEmail={userEmail}
-              onDone={() => { setView("faq"); }}
-              onBack={() => setView("faq")}
+              draft={draft}
+              onDone={() => { setDraft(undefined); setView("faq"); }}
+              onBack={() => { setDraft(undefined); setView("faq"); }}
             />
           )}
         </aside>
@@ -180,16 +189,18 @@ function Answer({ item, onNavigate }: { item: (typeof HELP_GROUPS)[number]["item
 
 function ContactForm({
   userEmail,
+  draft,
   onDone,
   onBack,
 }: {
   userEmail: string;
+  draft?: Draft;
   onDone: () => void;
   onBack: () => void;
 }) {
   const { show } = useToast();
-  const [subject, setSubject] = useState("");
-  const [message, setMessage] = useState("");
+  const [subject, setSubject] = useState(draft?.subject ?? "");
+  const [message, setMessage] = useState(draft?.message ?? "");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const subjectRef = useRef<HTMLInputElement>(null);

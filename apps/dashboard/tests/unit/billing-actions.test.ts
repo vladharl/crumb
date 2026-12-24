@@ -3,8 +3,7 @@ import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
 // Billing server actions against a fake Stripe: a Stripe failure comes back as
 // a result the page shows (never a throw that leaves the button spinning), and
-// a subscriber's Upgrade opens the portal's plan change for their own
-// subscription, or the portal itself when Stripe won't run that flow.
+// the portal never carries a plan change (support makes those).
 
 const h = vi.hoisted(() => ({
   stripe: {
@@ -47,27 +46,15 @@ describe("createCheckoutSession", () => {
 describe("createPortalSession", () => {
   const portalCall = (n: number) => h.stripe.billingPortal.sessions.create.mock.calls[n]![0];
 
-  it("Upgrade opens the portal's plan change for the current subscription", async () => {
-    h.stripe.billingPortal.sessions.create.mockResolvedValue({ url: "https://billing.stripe.test/flow" });
-    expect(await createPortalSession(true)).toEqual({ ok: true, url: "https://billing.stripe.test/flow" });
-    expect(portalCall(0)).toMatchObject({
-      customer: "cus_1",
-      flow_data: { type: "subscription_update", subscription_update: { subscription: "sub_1" } },
-    });
+  it("opens the plain portal for a subscriber, with no plan change in it", async () => {
+    h.stripe.billingPortal.sessions.create.mockResolvedValue({ url: "https://billing.stripe.test/portal" });
+    expect(await createPortalSession()).toEqual({ ok: true, url: "https://billing.stripe.test/portal" });
+    expect(portalCall(0)).toMatchObject({ customer: "cus_1" });
+    expect(portalCall(0)).not.toHaveProperty("flow_data");
   });
 
-  it("falls back to the portal itself when Stripe refuses the plan-change flow", async () => {
-    h.stripe.billingPortal.sessions.create
-      .mockRejectedValueOnce(new Error("subscription updates are disabled"))
-      .mockResolvedValueOnce({ url: "https://billing.stripe.test/portal" });
-    expect(await createPortalSession(true)).toEqual({ ok: true, url: "https://billing.stripe.test/portal" });
-    expect(portalCall(1)).not.toHaveProperty("flow_data");
-  });
-
-  it("Manage opens the plain portal, and a Stripe failure is a result, not a throw", async () => {
+  it("a Stripe failure is a result, not a throw", async () => {
     h.stripe.billingPortal.sessions.create.mockRejectedValue(new Error("stripe down"));
     expect(await createPortalSession()).toEqual({ ok: false, error: "Couldn't reach Stripe just now. Try again in a moment." });
-    expect(h.stripe.billingPortal.sessions.create).toHaveBeenCalledTimes(1);
-    expect(portalCall(0)).not.toHaveProperty("flow_data");
   });
 });

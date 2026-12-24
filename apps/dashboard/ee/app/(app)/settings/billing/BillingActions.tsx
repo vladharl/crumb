@@ -4,6 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 import { Btn, Dropdown, Ic } from "@crumb/ui";
 import type { BillingInterval, PaidPlan, PlanPrice } from "@/lib/stripe";
 import { useAutoRefresh } from "@/components/fresh";
+import { useHelp } from "@/components/HelpPanel";
 import { createCheckoutSession, createPortalSession } from "./actions";
 
 export type FeatureLine = { label: string; limit?: string };
@@ -48,20 +49,21 @@ export function FeatureList({ items }: { items: FeatureLine[] }) {
   );
 }
 
-// Plan + interval picker. Without an active subscription it checks out; with
-// one (`upgrade`) it lists the plans above the current one and each opens the
-// Stripe portal's plan change for the existing subscription, so a subscriber
-// never starts a second one. The interval toggle drives which Stripe price
+// Plan + interval picker. Without an active subscription it checks out. A
+// subscriber (`upgradeFrom`, their plan's name) sees the plans above theirs,
+// and each opens the support form with the request filled in: support makes the
+// change, so a subscriber never starts a second subscription. The interval toggle drives which Stripe price
 // each card shows and checks out; `initialPlan` / `initialInterval` carry the
 // visitor's pick from the URL (signup, a canceled checkout, an upgrade notice)
 // so it isn't lost.
-export function PlanPicker({ plans, initialPlan, initialInterval, canBuy, upgrade = false }: {
+export function PlanPicker({ plans, initialPlan, initialInterval, canBuy, upgradeFrom }: {
   plans: PlanCard[];
   initialPlan: PaidPlan | null;
   initialInterval: BillingInterval;
   canBuy: boolean;
-  upgrade?: boolean;
+  upgradeFrom?: string;
 }) {
+  const { contact } = useHelp();
   const [interval, pickInterval] = useState<BillingInterval>(initialInterval);
   const [busyPlan, setBusyPlan] = useState<PaidPlan | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -72,11 +74,18 @@ export function PlanPicker({ plans, initialPlan, initialInterval, canBuy, upgrad
   // Quote the smallest saving across plans so the toggle never overstates it.
   const savePct = Math.min(...plans.map(p => Math.floor((annualSaving(p.prices) / (p.prices.month.amount * 12)) * 100)));
 
-  function choose(plan: PaidPlan) {
+  function choose({ id: plan, name }: PlanCard) {
+    if (upgradeFrom) {
+      contact({
+        subject: `Upgrade to ${name}`,
+        message: `Please move this workspace from ${upgradeFrom} to ${name}, billed ${interval === "year" ? "annually" : "monthly"}.`,
+      });
+      return;
+    }
     setError(null);
     setBusyPlan(plan);
     startTransition(async () => {
-      const r = upgrade ? await createPortalSession(true) : await createCheckoutSession(plan, interval);
+      const r = await createCheckoutSession(plan, interval);
       if (r.ok) { window.location.href = r.url; return; }
       setError(r.error);
       setPaid("paid" in r && r.paid === true);
@@ -135,12 +144,10 @@ export function PlanPicker({ plans, initialPlan, initialInterval, canBuy, upgrad
                   variant={picked || !initialPlan ? "primary" : undefined}
                   full
                   disabled={pending}
-                  onClick={() => choose(p.id)}
+                  onClick={() => choose(p)}
                   style={{ marginTop: "auto" }}
                 >
-                  {busyPlan === p.id
-                    ? (upgrade ? "Opening portal…" : "Opening checkout…")
-                    : `${upgrade ? "Upgrade to" : "Choose"} ${p.name}`}
+                  {upgradeFrom ? "Contact support to upgrade" : busyPlan === p.id ? "Opening checkout…" : `Choose ${p.name}`}
                 </Btn>
               )}
             </div>

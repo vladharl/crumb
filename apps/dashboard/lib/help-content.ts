@@ -130,7 +130,7 @@ export const HELP_GROUPS: HelpGroup[] = [
       CLOUD
         ? {
             q: "Where do I manage billing?",
-            a: "Settings → Billing shows your plan, what it includes and this month's usage. Admins can change the plan or update payment details there.",
+            a: "Settings → Billing shows your plan, what it includes and this month's usage. Admins can pick a plan and update payment details there. To move from one paid plan to another, contact support.",
             keywords: "billing plan subscription invoice stripe payment upgrade",
             link: { href: "/settings/billing", label: "Go to billing" },
           }

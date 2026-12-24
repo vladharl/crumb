@@ -130,11 +130,11 @@ test("a Team subscriber's notice says Change plan, and billing offers Growth abo
     .getByRole("link", { name: "Change plan" }).click();
 
   await expect(page).toHaveURL(/\/settings\/billing\?plan=growth$/);
-  // Only the plan above Team, preselected. (Its Upgrade button opens the Stripe
-  // portal, so it shows only where Stripe is configured; not in e2e.)
+  // Only the plan above Team, preselected. Support makes the change.
   await expect(planCard(page, "Growth")).toBeVisible();
   await expect(planCard(page, "Team")).toHaveCount(0);
   expect(await picked(planCard(page, "Growth"))).toBe(true);
+  await expect(planCard(page, "Growth").getByRole("button", { name: "Contact support to upgrade" })).toBeVisible();
 });
 
 test("an Enterprise workspace with unlimited usage reads as that, with no subscription to manage", async ({ page }) => {

@@ -112,12 +112,10 @@ export async function createCheckoutSession(
   }
 }
 
-// Active subscribers open the Stripe Customer Portal: "Manage" for invoices,
-// payment method and cancellation, and "Upgrade" (changePlan) straight into
-// its plan-change flow for the current subscription, so a subscriber moves
-// plans instead of buying a second one. Return URL brings them back to
-// /settings/billing.
-export async function createPortalSession(changePlan?: boolean): Promise<CheckoutResult> {
+// Active subscribers open the Stripe Customer Portal for invoices, payment
+// method and cancellation. Plan changes go through support, not the portal.
+// Return URL brings them back to /settings/billing.
+export async function createPortalSession(): Promise<CheckoutResult> {
   if (!isCloud()) return { ok: false, error: "Billing is a Cloud-only feature." };
   const { workspace, user } = await requireSession();
   if (!may(user, "billing.manage")) return { ok: false, error: "Your role can't manage billing." };
@@ -131,23 +129,11 @@ export async function createPortalSession(changePlan?: boolean): Promise<Checkou
   const origin = originFromHeaders(headers());
   if (!origin) return { ok: false, error: "Could not determine host." };
 
-  const portal = { customer: workspace.stripeCustomerId, return_url: STRIPE_PORTAL_RETURN_URL(`${origin}/settings/billing`) };
-  if (changePlan === true && workspace.stripeSubscriptionId) {
-    // Stripe refuses the flow when the portal's settings don't allow plan
-    // changes; the portal itself opens instead.
-    try {
-      const flow = await stripe.billingPortal.sessions.create({
-        ...portal,
-        flow_data: { type: "subscription_update", subscription_update: { subscription: workspace.stripeSubscriptionId } },
-      });
-      return { ok: true, url: flow.url };
-    } catch (err) {
-      log.warn("stripe plan-change flow unavailable, opening the portal", { scope: "crumb/stripe", workspaceId: workspace.id, err });
-    }
-  }
-
   try {
-    const session = await stripe.billingPortal.sessions.create(portal);
+    const session = await stripe.billingPortal.sessions.create({
+      customer: workspace.stripeCustomerId,
+      return_url: STRIPE_PORTAL_RETURN_URL(`${origin}/settings/billing`),
+    });
     return { ok: true, url: session.url };
   } catch (err) {
     log.error("stripe portal session failed", { scope: "crumb/stripe", workspaceId: workspace.id, err });

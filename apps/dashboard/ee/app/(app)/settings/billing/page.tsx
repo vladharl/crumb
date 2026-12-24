@@ -158,8 +158,8 @@ export default async function BillingPage({ searchParams }: {
   const pickedPlan: PaidPlan | null = searchParams.plan === "team" || searchParams.plan === "growth" ? searchParams.plan : null;
   const pickedInterval: BillingInterval = searchParams.interval === "month" ? "month" : "year";
 
-  // A subscriber is offered the plans above theirs and moves up in the Stripe
-  // portal (Upgrade), never by checking out a second subscription.
+  // A subscriber is offered the plans above theirs and moves up through
+  // support, never by checking out a second subscription.
   const offered = showPicker ? UPGRADES : active && !enterprise ? UPGRADES.slice(UPGRADES.findIndex(u => u.id === plan) + 1) : [];
   let planCards: PlanCard[] = [];
   if (offered.length > 0) {
@@ -314,8 +314,8 @@ export default async function BillingPage({ searchParams }: {
               plans={planCards}
               initialPlan={pickedPlan}
               initialInterval={pickedInterval}
-              canBuy={isAdmin && configured}
-              upgrade
+              canBuy={isAdmin}
+              upgradeFrom={planName}
             />
           </>
         )}
