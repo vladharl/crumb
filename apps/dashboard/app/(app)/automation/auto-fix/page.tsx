@@ -42,7 +42,7 @@ export default async function AutoFix() {
     <>
       <PageHead title={<>Auto-fix <Info label="How auto-fix works">Crumb writes small code fixes on GitHub. A teammate approves each one, unless you let fixes ship without approval.</Info></>} />
       {fixConfigured() && (
-        <AutoFixCard key={`${repo} ${fix.limits.never.join()}`} canEdit={canEdit} canStop={!canEdit && may(user, "requests.edit") && !isDemo(workspace)} view={{
+        <AutoFixCard key={repo} canEdit={canEdit} canStop={!canEdit && may(user, "requests.edit") && !isDemo(workspace)} view={{
           repo, rules, dial: fix.dial, limits: fix.limits, paused: fix.paused, tally,
         }}
           steps={setUp && <Suspense fallback={<SkeletonLine width={140} />}><Steps ws={workspace} repo={setUp} ship={fix.dial === "ship"} /></Suspense>} />

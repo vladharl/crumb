@@ -33,7 +33,7 @@ export type FixLimits = { lines: number; files: number; perDay: number; never: s
 // Runs a day that no one clicked for, and how many one customer can start.
 export const MAX_AUTO_RUNS = 20;
 export const MAX_PER_CUSTOMER = 3;
-export const NEVER_LIMIT = 30;
+export const NEVER_LIMIT = 100;
 // Where shipping starts: an admin can raise it once they trust it.
 export const SHIP_PER_DAY = 3;
 export const DEFAULT_LIMITS: FixLimits = { lines: MAX_CHANGED_LINES, files: MAX_FILES, perDay: MAX_AUTO_RUNS, never: [] };
