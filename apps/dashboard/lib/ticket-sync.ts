@@ -84,7 +84,7 @@ export async function pushTicketStatus(workspaceId: string, itemId: string, stat
 // status label and comment, when the workspace turned write-back on.
 async function writeBackGithub(workspaceId: string, itemId: string, status: string): Promise<void> {
   const [ws] = await db.select({
-    id: workspaces.id, name: workspaces.name, githubAppInstallId: workspaces.githubAppInstallId, githubIngest: workspaces.githubIngest,
+    id: workspaces.id, name: workspaces.name, githubAppInstallId: workspaces.githubAppInstallId, githubRepos: workspaces.githubRepos, githubIngest: workspaces.githubIngest,
   }).from(workspaces).where(eq(workspaces.id, workspaceId)).limit(1);
   if (!ws?.githubAppInstallId || !ws.githubIngest?.writeBack) return;
   const tickets = await db.select().from(itemTickets).where(and(eq(itemTickets.itemId, itemId), eq(itemTickets.provider, "github")));

@@ -49,6 +49,8 @@ describe.skipIf(!reachable && !process.env.CI)("feedback flow", () => {
   let bugs: string, support: string;
   let seq = 0;
   const install = `8${Date.now()}`;
+  // The workspaces the webhook finds on an installation.
+  const holding = (id: string) => db.select().from(workspaces).where(eq(workspaces.githubAppInstallId, id));
   const text = { title: "Export button does nothing", body: "I click Export on the payroll page and no file arrives." };
 
   const set = async (fx: Record<string, unknown>) => {
@@ -242,9 +244,9 @@ describe.skipIf(!reachable && !process.env.CI)("feedback flow", () => {
     const pr = (merged: boolean, by = "octo") => ({ state: "closed", closed_at: "2026-12-22T10:00:00Z", closed_by: { login: by }, pull_request: { merged_at: merged ? "2026-12-22T10:00:00Z" : null } });
     const a = await ready();
     gh.pr = pr(true);
-    await fixClosed(`${install}9`, a.run.issueKey!, "completed", "mallory"); // another installation
+    await fixClosed(await holding(`${install}9`), a.run.issueKey!, "completed", "mallory"); // another installation
     expect((await runOf(a.run.id)).verdict).toBeNull();
-    await fixClosed(install, a.run.issueKey!, "completed", "octo");
+    await fixClosed(await holding(install), a.run.issueKey!, "completed", "octo");
     expect(await runOf(a.run.id)).toMatchObject({ verdict: "merged", decidedBy: "octo" });
 
     // Turned down: only the cron sees it, and a person has the request again.
@@ -259,10 +261,10 @@ describe.skipIf(!reachable && !process.env.CI)("feedback flow", () => {
     // GitHub won't show the pull request (a private repository): the issue's own end counts.
     gh.pr = null;
     const c = await ready();
-    await fixClosed(install, c.run.issueKey!, "not_planned", "octo");
+    await fixClosed(await holding(install), c.run.issueKey!, "not_planned", "octo");
     expect((await runOf(c.run.id)).verdict).toBe("rejected");
     const d = await ready();
-    await fixClosed(install, d.run.issueKey!, "completed", "octo");
+    await fixClosed(await holding(install), d.run.issueKey!, "completed", "octo");
     expect((await runOf(d.run.id)).verdict).toBe("merged");
   });
 

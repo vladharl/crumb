@@ -3,6 +3,7 @@ import { createSign, createHmac, timingSafeEqual } from "node:crypto";
 import { signState } from "./state";
 import { log } from "@/lib/log";
 import { isCloud } from "@/lib/tier";
+import type { GithubAccess, ScopedRepo } from "./github-scope";
 
 // GitHub App (not OAuth App). Docs:
 //   https://docs.github.com/en/apps/creating-github-apps
@@ -92,30 +93,48 @@ function mintAppJWT(): string {
   return `${signingInput}.${base64url(sig)}`;
 }
 
-// Module-level cache of installation tokens. Keyed by installation_id.
+// Module-level cache of installation tokens. Keyed by installation_id and the
+// repositories the token reaches, so workspaces that share an installation
+// never share a token unless they picked the same repositories.
 type CachedToken = { token: string; expiresAt: number };
 const tokenCache = new Map<string, CachedToken>();
 const TOKEN_TTL_MS = 50 * 60 * 1000; // 50 min — installations are 60 min.
 
-export async function mintInstallationToken(installationId: string): Promise<string> {
-  const cached = tokenCache.get(installationId);
-  if (cached && cached.expiresAt > Date.now()) return cached.token;
-
-  const appJwt = mintAppJWT();
-  const resp = await fetch(`https://api.github.com/app/installations/${installationId}/access_tokens`, {
+function requestToken(installId: string, repoIds: number[] | null): Promise<Response> {
+  return fetch(`https://api.github.com/app/installations/${installId}/access_tokens`, {
     method: "POST",
     headers: {
-      authorization: `Bearer ${appJwt}`,
+      authorization: `Bearer ${mintAppJWT()}`,
       accept: "application/vnd.github+json",
       "x-github-api-version": "2022-11-28",
+      ...(repoIds ? { "content-type": "application/json" } : {}),
     },
+    ...(repoIds ? { body: JSON.stringify({ repository_ids: repoIds }) } : {}),
   });
+}
+
+export async function mintInstallationToken({ installId, repoIds }: GithubAccess): Promise<string> {
+  // No picks means no access, never a token without a limit.
+  if (repoIds?.length === 0) throw new Error("github_no_repos_picked");
+  const cacheKey = repoIds ? `${installId}:${[...repoIds].sort((a, b) => a - b).join(",")}` : installId;
+  const cached = tokenCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) return cached.token;
+
+  let resp = await requestToken(installId, repoIds);
+  // One pick that was deleted or taken out of the installation refuses the
+  // whole list, so ask again for the ones that are left.
+  if (resp.status === 422 && repoIds) {
+    const live = new Set((await listInstallationRepos({ installId, repoIds: null })).map(r => r.id));
+    const left = repoIds.filter(id => live.has(id));
+    if (left.length === 0) throw new Error("github_picked_repos_gone");
+    if (left.length < repoIds.length) resp = await requestToken(installId, left);
+  }
   if (!resp.ok) {
     const text = await resp.text();
     throw new Error(`github_installation_token_failed: ${resp.status} ${text.slice(0, 200)}`);
   }
   const data = (await resp.json()) as { token: string; expires_at: string };
-  tokenCache.set(installationId, {
+  tokenCache.set(cacheKey, {
     token: data.token,
     expiresAt: Date.now() + TOKEN_TTL_MS,
   });
@@ -161,6 +180,30 @@ export async function fetchInstallationMeta(installationId: string): Promise<Ins
 // tenant could claim a fresh install there. Self-host passes only an install or
 // update GitHub recorded in the last 10 minutes, which narrows a replay to that
 // window but cannot rule it out.
+//
+// That listing includes anyone who can read a single repository. Enough for
+// the first workspace on an installation, not to join one that another
+// workspace holds: a joiner may use only repositories where their GitHub user
+// is an administrator (withRepos), and nothing is proven without OAuth.
+async function adminRepos(userToken: string, installationId: string): Promise<ScopedRepo[]> {
+  const out: ScopedRepo[] = [];
+  // ponytail: stops after 10 pages (1,000 repositories), like listInstallationRepos.
+  for (let page = 1; page <= 10; page++) {
+    const resp = await fetch(`https://api.github.com/user/installations/${installationId}/repositories?per_page=100&page=${page}`, {
+      headers: {
+        authorization: `Bearer ${userToken}`,
+        accept: "application/vnd.github+json",
+        "x-github-api-version": "2022-11-28",
+      },
+    });
+    if (!resp.ok) throw new Error(`github_user_repos_failed: ${resp.status}`);
+    const { repositories } = (await resp.json()) as { repositories: Array<{ id: number; full_name: string; permissions?: { admin?: boolean } }> };
+    out.push(...repositories.filter(r => r.permissions?.admin === true).map(r => ({ id: r.id, name: r.full_name })));
+    if (repositories.length < 100) break;
+  }
+  return out;
+}
+
 const INSTALL_FRESH_MS = 10 * 60 * 1000;
 let warnedWeakOwnership = false;
 
@@ -168,14 +211,15 @@ export async function verifyInstallOwnership(
   installationId: string,
   meta: InstallationMeta,
   callback: { code: string | null; setupAction: string | null },
-): Promise<boolean> {
+  withRepos = false,
+): Promise<{ adminRepos: ScopedRepo[] | null } | null> {
   const clientId = process.env.GITHUB_APP_CLIENT_ID?.trim();
   const clientSecret = process.env.GITHUB_APP_CLIENT_SECRET?.trim();
   if (clientId && clientSecret) {
     // No fallback once configured: dropping `code` must not downgrade the check.
     if (!callback.code) {
       log.warn("github install callback carried no OAuth code (user authorization declined or skipped)", { scope: "crumb/github" });
-      return false;
+      return null;
     }
     try {
       const tokenResp = await fetch("https://github.com/login/oauth/access_token", {
@@ -186,7 +230,7 @@ export async function verifyInstallOwnership(
       const token = (await tokenResp.json()) as { access_token?: string; error?: string };
       if (!token.access_token) {
         log.warn("github user token exchange failed", { scope: "crumb/github", error: token.error ?? tokenResp.status });
-        return false;
+        return null;
       }
       // ponytail: first page only; a user who can reach over 100 installations
       // of this App fails closed. Follow the Link header if that ever bites.
@@ -197,33 +241,34 @@ export async function verifyInstallOwnership(
           "x-github-api-version": "2022-11-28",
         },
       });
-      if (!resp.ok) return false;
+      if (!resp.ok) return null;
       const data = (await resp.json()) as { installations: Array<{ id: number }> };
-      return data.installations.some(i => String(i.id) === installationId);
+      if (!data.installations.some(i => String(i.id) === installationId)) return null;
+      return { adminRepos: withRepos ? await adminRepos(token.access_token, installationId) : null };
     } catch (err) {
       log.warn("github install ownership check failed", { scope: "crumb/github", err });
-      return false;
+      return null;
     }
   }
 
   if (isCloud()) {
     log.error("GITHUB_APP_CLIENT_ID and GITHUB_APP_CLIENT_SECRET are required on Cloud: GitHub installs can't be bound without them. Set them and enable \"Request user authorization (OAuth) during installation\" on the App.", { scope: "crumb/github" });
-    return false;
+    return null;
   }
   if (!warnedWeakOwnership) {
     warnedWeakOwnership = true;
     log.warn("GITHUB_APP_CLIENT_ID/GITHUB_APP_CLIENT_SECRET not set: GitHub install ownership is only checked by install recency (10 min). Set them and enable \"Request user authorization (OAuth) during installation\" on the App.", { scope: "crumb/github" });
   }
-  if (callback.setupAction !== "install" && callback.setupAction !== "update") return false;
+  if (callback.setupAction !== "install" && callback.setupAction !== "update") return null;
   const now = Date.now();
   // A missing stamp parses to NaN and fails the comparison.
-  return [meta.created_at, meta.updated_at].some(t => Math.abs(now - Date.parse(t)) <= INSTALL_FRESH_MS);
+  return [meta.created_at, meta.updated_at].some(t => Math.abs(now - Date.parse(t)) <= INSTALL_FRESH_MS) ? { adminRepos: null } : null;
 }
 
 // ─── REST API ────────────────────────────────────────────────
 
-async function ghFetch(installationId: string, path: string, init?: RequestInit): Promise<Response> {
-  const token = await mintInstallationToken(installationId);
+async function ghFetch(access: GithubAccess, path: string, init?: RequestInit): Promise<Response> {
+  const token = await mintInstallationToken(access);
   return fetch(`https://api.github.com${path}`, {
     ...init,
     headers: {
@@ -238,8 +283,8 @@ async function ghFetch(installationId: string, path: string, init?: RequestInit)
 // For callers outside this module (community ingest, status write-back).
 export const githubApi = ghFetch;
 
-export async function githubGraphql<T>(installationId: string, query: string, variables: Record<string, unknown>): Promise<T> {
-  const resp = await ghFetch(installationId, "/graphql", {
+export async function githubGraphql<T>(access: GithubAccess, query: string, variables: Record<string, unknown>): Promise<T> {
+  const resp = await ghFetch(access, "/graphql", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ query, variables }),
@@ -250,17 +295,18 @@ export async function githubGraphql<T>(installationId: string, query: string, va
   return data.data;
 }
 
-export type GithubRepo = { fullName: string };
+export type GithubRepo = { id: number; fullName: string };
 
-// Every repository the installation can reach, 100 (GitHub's maximum) a page.
+// Every repository this access reaches, 100 (GitHub's maximum) a page.
 // ponytail: stops after 10 pages (1,000 repositories).
-export async function listInstallationRepos(installationId: string): Promise<GithubRepo[]> {
+export async function listInstallationRepos(access: GithubAccess): Promise<GithubRepo[]> {
+  if (access.repoIds?.length === 0) return [];
   const repos: GithubRepo[] = [];
   for (let page = 1; page <= 10; page++) {
-    const resp = await ghFetch(installationId, `/installation/repositories?per_page=100&page=${page}`);
+    const resp = await ghFetch(access, `/installation/repositories?per_page=100&page=${page}`);
     if (!resp.ok) throw new Error(`github_list_repos_failed: ${resp.status}`);
-    const data = (await resp.json()) as { total_count?: number; repositories: Array<{ full_name: string }> };
-    repos.push(...data.repositories.map(r => ({ fullName: r.full_name })));
+    const data = (await resp.json()) as { total_count?: number; repositories: Array<{ id: number; full_name: string }> };
+    repos.push(...data.repositories.map(r => ({ id: r.id, fullName: r.full_name })));
     if (data.repositories.length < 100 || repos.length >= (data.total_count ?? Infinity)) break;
   }
   return repos;
@@ -282,11 +328,11 @@ export function issueTicketRef(ownerRepo: string, issueNumber: number): string {
 }
 
 export async function createIssue(
-  installationId: string,
+  access: GithubAccess,
   ownerRepo: string,
   input: { title: string; body?: string; labels?: string[] },
 ): Promise<GithubIssueRef> {
-  const resp = await ghFetch(installationId, `/repos/${ownerRepo}/issues`, {
+  const resp = await ghFetch(access, `/repos/${ownerRepo}/issues`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
@@ -311,8 +357,8 @@ export async function createIssue(
 
 // One issue, for linking an existing one by URL. Null when the installation
 // can't see it (another repo, or no such issue).
-export async function fetchIssue(installationId: string, ownerRepo: string, issueNumber: number): Promise<GithubIssueRef | null> {
-  const resp = await ghFetch(installationId, `/repos/${ownerRepo}/issues/${issueNumber}`);
+export async function fetchIssue(access: GithubAccess, ownerRepo: string, issueNumber: number): Promise<GithubIssueRef | null> {
+  const resp = await ghFetch(access, `/repos/${ownerRepo}/issues/${issueNumber}`);
   if (resp.status === 404 || resp.status === 410) return null;
   if (!resp.ok) throw new Error(`github_issue_fetch_failed: ${resp.status}`);
   const data = (await resp.json()) as { number: number; node_id: string; html_url: string; title: string; state: string };
@@ -320,11 +366,11 @@ export async function fetchIssue(installationId: string, ownerRepo: string, issu
 }
 
 export async function listRecentIssues(
-  installationId: string,
+  access: GithubAccess,
   ownerRepo: string,
   n: number = 10,
 ): Promise<Array<{ identifier: string; title: string; stateName: string }>> {
-  const resp = await ghFetch(installationId, `/repos/${ownerRepo}/issues?state=all&per_page=${n}&sort=updated`);
+  const resp = await ghFetch(access, `/repos/${ownerRepo}/issues?state=all&per_page=${n}&sort=updated`);
   if (!resp.ok) return [];
   const data = (await resp.json()) as Array<{ number: number; title: string; state: string }>;
   return data.map(i => ({
@@ -339,13 +385,13 @@ export async function listRecentIssues(
 // in GitHub, tickets may live elsewhere.
 export type RepoContext = { repo: string; readme: string | null; topLevelTree: string | null };
 
-export async function getRepoContext(installationId: string, ownerRepo: string): Promise<RepoContext> {
+export async function getRepoContext(access: GithubAccess, ownerRepo: string): Promise<RepoContext> {
   let readme: string | null = null;
   let topLevelTree: string | null = null;
 
   // README — capped to 4000 chars in lib/ai/ticket.ts; we just fetch raw.
   try {
-    const r = await ghFetch(installationId, `/repos/${ownerRepo}/readme`, {
+    const r = await ghFetch(access, `/repos/${ownerRepo}/readme`, {
       headers: { accept: "application/vnd.github.raw+json" },
     });
     if (r.ok) {
@@ -356,7 +402,7 @@ export async function getRepoContext(installationId: string, ownerRepo: string):
 
   // Top-level tree — `GET /repos/.../contents/` returns the root listing.
   try {
-    const r = await ghFetch(installationId, `/repos/${ownerRepo}/contents/`);
+    const r = await ghFetch(access, `/repos/${ownerRepo}/contents/`);
     if (r.ok) {
       const data = (await r.json()) as Array<{ name: string; type: string }>;
       topLevelTree = data
@@ -371,11 +417,11 @@ export async function getRepoContext(installationId: string, ownerRepo: string):
 
 // Every file path on the default branch, for the product map scan. One call to
 // the git trees API; GitHub truncates very large trees, and `truncated` says so.
-export async function getRepoFileList(installationId: string, ownerRepo: string): Promise<{ paths: string[]; truncated: boolean; branch: string } | null> {
-  const meta = await ghFetch(installationId, `/repos/${ownerRepo}`);
+export async function getRepoFileList(access: GithubAccess, ownerRepo: string): Promise<{ paths: string[]; truncated: boolean; branch: string } | null> {
+  const meta = await ghFetch(access, `/repos/${ownerRepo}`);
   if (!meta.ok) return null;
   const branch = ((await meta.json()) as { default_branch?: string }).default_branch || "main";
-  const r = await ghFetch(installationId, `/repos/${ownerRepo}/git/trees/${encodeURIComponent(branch)}?recursive=1`);
+  const r = await ghFetch(access, `/repos/${ownerRepo}/git/trees/${encodeURIComponent(branch)}?recursive=1`);
   if (!r.ok) return null;
   const data = (await r.json()) as { tree?: Array<{ path: string; type: string }>; truncated?: boolean };
   return { paths: (data.tree ?? []).filter((t) => t.type === "blob").map((t) => t.path), truncated: !!data.truncated, branch };

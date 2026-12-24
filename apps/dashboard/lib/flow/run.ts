@@ -7,6 +7,7 @@ import { aiAllowedFor } from "@/lib/privacy/policy";
 import { firstMatch, ITEM_TYPES } from "@/lib/routing";
 import { applyRule, areaPath } from "@/lib/routing-db";
 import { githubApi } from "@/lib/integrations/github";
+import { githubAccess, type GithubAccess } from "@/lib/integrations/github-scope";
 import { isTestCustomer, MAX_PER_CUSTOMER, readFixAuto } from "@/lib/fix/auto";
 import { fixChat, FIX_MODEL } from "@/lib/ai/fix";
 import { newGuard } from "@/lib/ai/guard";
@@ -181,10 +182,10 @@ export async function turnDownFix(ws: Workspace, user: WorkspaceUser, itemShortI
 
 // What GitHub says of a pull request. Null: open, or this app can't see it
 // (it holds no permission for pull requests, only for issues).
-async function pullState(installationId: string, prUrl: string): Promise<{ merged: boolean; by: string | null; at: Date } | "open" | null> {
+async function pullState(access: GithubAccess, prUrl: string): Promise<{ merged: boolean; by: string | null; at: Date } | "open" | null> {
   const m = prUrl.match(/^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/(\d+)$/);
   if (!m) return null;
-  const r = await githubApi(installationId, `/repos/${m[1]}/issues/${m[2]}`);
+  const r = await githubApi(access, `/repos/${m[1]}/issues/${m[2]}`);
   if (!r.ok) return null;
   const pr = (await r.json()) as { state?: string; closed_at?: string | null; closed_by?: { login?: string } | null; pull_request?: { merged_at?: string | null } };
   if (!pr.pull_request) return null;
@@ -193,13 +194,14 @@ async function pullState(installationId: string, prUrl: string): Promise<{ merge
   return { merged: !!pr.pull_request.merged_at, by: pr.closed_by?.login ?? null, at: at ? new Date(at) : new Date() };
 }
 
-/** GitHub closed a fix's issue: merging its pull request does that. */
-export async function fixClosed(installationId: string, issueKey: string, reason: string | null, by: string | null): Promise<void> {
+/** GitHub closed a fix's issue: merging its pull request does that. `holders` may use its repository. */
+export async function fixClosed(holders: Workspace[], issueKey: string, reason: string | null, by: string | null): Promise<void> {
+  if (holders.length === 0) return;
   const runs = await db.select({ id: fixRuns.id, workspaceId: fixRuns.workspaceId, itemId: fixRuns.itemId, prUrl: fixRuns.prUrl }).from(fixRuns)
     .where(and(eq(fixRuns.issueKey, issueKey), eq(fixRuns.status, "ready"), isNull(fixRuns.verdict),
-      inArray(fixRuns.workspaceId, db.select({ id: workspaces.id }).from(workspaces).where(eq(workspaces.githubAppInstallId, installationId)))));
+      inArray(fixRuns.workspaceId, holders.map((h) => h.id))));
   for (const run of runs) {
-    const pr = run.prUrl ? await pullState(installationId, run.prUrl) : null;
+    const pr = run.prUrl ? await pullState(githubAccess(holders.find((h) => h.id === run.workspaceId)!)!, run.prUrl) : null;
     if (pr === "open") continue; // someone closed only the issue: syncVerdicts sees the rest
     if (pr) await setVerdict(run, pr.merged ? "merged" : "rejected", pr.by ?? by, pr.at);
     else await setVerdict(run, !reason || reason === "completed" ? "merged" : "rejected", by, new Date());
@@ -208,14 +210,14 @@ export async function fixClosed(installationId: string, issueKey: string, reason
 
 /** Pull requests closed without a merge send no event here, so the cron asks. */
 export async function syncVerdicts(limit = 40): Promise<number> {
-  const open = await db.select({ id: fixRuns.id, workspaceId: fixRuns.workspaceId, itemId: fixRuns.itemId, prUrl: fixRuns.prUrl, install: workspaces.githubAppInstallId })
+  const open = await db.select({ id: fixRuns.id, workspaceId: fixRuns.workspaceId, itemId: fixRuns.itemId, prUrl: fixRuns.prUrl, githubAppInstallId: workspaces.githubAppInstallId, githubRepos: workspaces.githubRepos })
     .from(fixRuns).innerJoin(workspaces, eq(workspaces.id, fixRuns.workspaceId))
     .where(and(eq(fixRuns.status, "ready"), isNull(fixRuns.verdict), isNotNull(fixRuns.prUrl), isNotNull(workspaces.githubAppInstallId), gt(fixRuns.createdAt, new Date(Date.now() - 60 * DAY))))
     .orderBy(desc(fixRuns.createdAt)).limit(limit);
   let n = 0;
   for (const run of open) {
     try {
-      const pr = await pullState(run.install!, run.prUrl!);
+      const pr = await pullState(githubAccess(run)!, run.prUrl!);
       if (!pr || pr === "open") continue;
       await setVerdict(run, pr.merged ? "merged" : "rejected", pr.by, pr.at);
       n++;

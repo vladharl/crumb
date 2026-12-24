@@ -77,7 +77,7 @@ describe("github ingest (db)", () => {
 
   it("labels and comments on a linked issue when write-back is on", async () => {
     calls.length = 0;
-    const ws = { id: randomUUID(), name: "Acme", githubAppInstallId: "99", githubIngest: { repos: ["acme/app"], writeBack: true } };
+    const ws = { id: randomUUID(), name: "Acme", githubAppInstallId: "99", githubRepos: null, githubIngest: { repos: ["acme/app"], writeBack: true } };
     await writeBackStatus(ws, { ticketKey: "acme/app#7", ticketUid: "I_kw7" }, "planned");
     const posts = calls.filter(c => c.method === "POST" && c.url.startsWith("https://api.github.com/repos"));
     expect(posts.map(c => c.url)).toEqual([

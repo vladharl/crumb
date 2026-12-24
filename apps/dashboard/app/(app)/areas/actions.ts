@@ -9,6 +9,7 @@ import { CLOSED_STATUSES } from "@crumb/ui";
 import { getActiveSession } from "@/lib/server";
 import { withAiBudget } from "@/lib/ai/run";
 import { placeRequests, productMapAiConfigured, scanRepoMap } from "@/lib/ai/product-map";
+import { githubAccess } from "@/lib/integrations/github-scope";
 import { getRepoContext, getRepoFileList, listInstallationRepos } from "@/lib/integrations/github";
 import { condenseTree } from "@/lib/product-map-repo";
 import { cleanName, type DraftTheme } from "@/lib/product-map-parse";
@@ -126,7 +127,7 @@ export async function scanRepoForMap(repo: string): Promise<Result<{ themes: Dra
   let workspace;
   try { workspace = await editor(); } catch { return { ok: false, error: "forbidden" }; }
   if (!productMapAiConfigured()) return { ok: false, error: "ai_off" };
-  const install = workspace.githubAppInstallId;
+  const install = githubAccess(workspace);
   if (!install) return { ok: false, error: "no_github" };
   const repos = await listInstallationRepos(install).catch(() => []);
   if (!repos.some((r) => r.fullName === repo)) return { ok: false, error: "bad_repo" };
@@ -150,8 +151,9 @@ export async function listScanRepos(): Promise<Result<{ repos: string[]; default
   let workspace;
   try { workspace = await editor(); } catch { return { ok: false, error: "forbidden" }; }
   const ai = productMapAiConfigured();
-  if (!workspace.githubAppInstallId) return { ok: true, repos: [], defaultRepo: null, ai };
-  const repos = await listInstallationRepos(workspace.githubAppInstallId).catch(() => []);
+  const install = githubAccess(workspace);
+  if (!install) return { ok: true, repos: [], defaultRepo: null, ai };
+  const repos = await listInstallationRepos(install).catch(() => []);
   return { ok: true, repos: repos.map((r) => r.fullName), defaultRepo: workspace.githubDefaultRepo, ai };
 }
 
