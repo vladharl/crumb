@@ -12,15 +12,13 @@ import {
 import { needsReason } from "@/lib/workflow";
 import type { Status } from "@crumb/ui";
 import { dueText } from "@/lib/reply-due";
-import { engDoneUntold, loopTurn, waitingDays, waitingSince, type LoopTurn, type ReplySide } from "@/lib/loop";
-import { priority, byPriorityDesc, formatArr, type Priority } from "@/lib/priority";
+import { loopTurn, waitingDays, waitingSince, type LoopTurn, type ReplySide } from "@/lib/loop";
+import { priority, formatArr } from "@/lib/priority";
 import { gmailTime } from "@/lib/timefmt";
-import { splitTerms, matchesTerms } from "@/lib/fuzzy";
 import { errorMessage } from "@/lib/action-error";
 import { statusEmailsCustomer } from "@/lib/notify/customer-plan";
 import { useToast } from "@/components/toast";
 import type { CustomValues } from "@crumb/db";
-import type { FieldDef } from "@/lib/custom-fields";
 import { useConfirm } from "@/components/confirm";
 import { cancelWaitingMove } from "@/components/ReplyComposer";
 import { bulkAssign, bulkUpdateStatus, acceptTriageAssignee, dismissTriage } from "./actions";
@@ -31,9 +29,11 @@ import { RowReplyDrawer } from "./RowReplyDrawer";
 import { InboxKpis } from "./InboxKpis";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import {
-  ASSIGNEE_ME, ASSIGNEE_NONE, GROUP_OPTIONS, TYPE_OPTIONS, inTab, inboxFields, matchesFilter, ownedBy, readFilters, rowDueMs, shownTab, viewQuery, withFilters,
+  ASSIGNEE_ME, ASSIGNEE_NONE, GROUP_OPTIONS, readFilters, rowDueMs, shownTab, viewQuery, withFilters,
   type GroupMode, type InboxFilters, type SortMode, type Tab,
 } from "./view-query";
+import { loadPicked, usePage } from "./usePage";
+import { PAGE, askKey, groupOf, moved, readAsk, scorer, shownSort, typeLabel, viewOf, type Ask, type InboxPage, type PickedRow, type Setup } from "./view";
 import { active, describe, EMPTY } from "@/lib/views/query";
 import type { SavedView } from "@/lib/views/url";
 import { DisplayMenu } from "@/components/views/DisplayMenu";
@@ -43,8 +43,7 @@ import { ViewActions, type Teammate } from "@/components/views/ViewActions";
 import { ViewMenu } from "@/components/views/ViewMenu";
 import { ViewNotes } from "@/components/views/ViewNotes";
 import { triageAction } from "./triage-keys";
-import { byScoreDesc, compileFormula, evaluate, formatScore, scoreInputs } from "@/lib/scoring";
-import type { ClientScoring } from "@/lib/scoring-config";
+import { formatScore } from "@/lib/scoring";
 import { renewalLabel, type RequestPipeline } from "@/lib/pipeline";
 import { useDeletedItems, useDeleteItems } from "@/components/useDeleteItems";
 import { useRowSwipe } from "@/lib/useRowSwipe";
@@ -157,8 +156,6 @@ export type InitiativeOption = {
 // The "any" option of each filter dropdown (no filter, so nothing in the URL).
 const ANY = "__any";
 
-const typeLabel = (t: string) => TYPE_OPTIONS.find(o => o.value === t)?.label ?? t;
-
 // bulkUpdateStatus's cap: each status runs the item's whole pipeline.
 const STATUS_BATCH_MAX = 50;
 
@@ -252,59 +249,25 @@ function InboxEmpty({
   );
 }
 
-// How many rows of the active tab to mount at once. The full filtered set stays
-// in memory (so tab counts + client-side search are exact); only this many row
-// subtrees are built into the DOM, with more revealed on scroll.
-const RENDER_WINDOW = 60;
-
 /** A renewal worth seeing in the list: within 90 days. The request page shows the rest. */
 function renewsSoon(r: InboxRow, now: number): boolean {
   const ms = r.pipeline.nextRenewalMs;
   return ms !== null && ms - now <= 90 * 86_400_000;
 }
 
-/** Which group a row is in, and the group's name. */
-function groupOf(r: InboxRow, by: Exclude<GroupMode, "none">, people: Assignee[]): [key: string, label: string] {
-  switch (by) {
-    case "owner": return [r.assigneeId ?? "", people.find(p => p.id === r.assigneeId)?.name ?? "Nobody yet"];
-    case "customer": return [r.accountId, r.accountName];
-    case "status": return [r.status, statusLabel(r.status)];
-    case "type": return [r.type, typeLabel(r.type)];
-  }
-}
-
-/** The queue's order: the answer that is due first, then the longest wait. */
-function byDue(a: InboxRow, b: InboxRow): number {
-  return (rowDueMs(a) ?? Infinity) - (rowDueMs(b) ?? Infinity) || waitingSince(a).localeCompare(waitingSince(b));
-}
-
 export function InboxTable({
-  rows, assignees, meId, canWrite, isAdmin, views: savedViews, team, canShare, aiEntitled, initiatives, canManageInitiatives, clusterEnabled, emailConfigured,
-  nowMs: serverNowMs, aiUpgrade, filterFields = { account: [], item: [] }, arrHidden = false, pipelineOn = false, scoring = null,
-  decisionLog = false, queues = [], lines = [], cohorts = [], unknownSenders = 0, unknownPanel = null,
+  page: firstPage, setup, assignees, canWrite, isAdmin, views: savedViews, team, canShare, aiEntitled, initiatives, canManageInitiatives, clusterEnabled, emailConfigured,
+  nowMs: serverNowMs, aiUpgrade, decisionLog = false, unknownSenders = 0, unknownPanel = null,
 }: {
   // Messages from someone Crumb can't match to a customer, and the list that files them.
   unknownSenders?: number;
   unknownPanel?: ReactNode;
-  // Product analytics cohorts picked in Settings > Connections, offered as a filter.
-  cohorts?: Array<{ id: string; name: string }>;
-  // The workspace's teams, offered as a filter (Automation).
-  queues?: Array<{ id: string; name: string }>;
-  // The workspace's product lines, offered as a filter (Settings > Product lines).
-  lines?: Array<{ id: string; name: string }>;
   // Planned, Set aside and Won't ship ask for a reason (decision log).
   decisionLog?: boolean;
-  // The workspace's own score (Settings > Scoring), or null for revenue only.
-  scoring?: ClientScoring | null;
-  // The role can't see ARR: amounts are stand-ins and the ARR filter is off.
-  arrHidden?: boolean;
-  // The workspace has CRM deals or renewal dates: offer the pipeline sort and filters.
-  pipelineOn?: boolean;
-  rows: InboxRow[];
-  // The workspace's pick-one and pick-several fields, offered as filters.
-  filterFields?: { account: FieldDef[]; item: FieldDef[] };
+  // All the rows of a small workspace, or the first page of this view (load.ts).
+  page: InboxPage;
+  setup: Setup;
   assignees: Assignee[];
-  meId: string;
   canWrite: boolean;
   // Delete and Mark as spam are admin-only.
   isAdmin: boolean;
@@ -325,6 +288,7 @@ export function InboxTable({
   aiUpgrade?: ReactNode;
 }) {
   const router = useRouter();
+  const { meId, arrHidden, pipelineOn, scoring, fields: allFields } = setup;
   // A single "now" reference, seeded from the server so the first client render
   // (hydration) computes identical timestamps/wait math to the server HTML —
   // anything reading the live clock during render would mismatch and tip React
@@ -347,10 +311,6 @@ export function InboxTable({
   const confirm = useConfirm();
 
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  // The selected rows a status write moves: merged duplicates follow the
-  // request they were merged into (bulkUpdateStatus skips them), so the bulk
-  // status confirm counts and asks about these only.
-  const movingRows = useMemo(() => rows.filter(r => selected.has(r.id) && r.mergedIntoId === null), [rows, selected]);
   // The reason-required status the bulk bar is asking a reason for. It goes
   // with the selection: emptying the selection drops it.
   const [bulkReason, setBulkReason] = useState<string | null>(null);
@@ -364,19 +324,47 @@ export function InboxTable({
   // without a new entry per keystroke.
   const views = useViews("inbox", savedViews, viewQuery, p => setQuery(p.get("q") ?? ""));
   const filters = useMemo(() => readFilters(views.params), [views.params]);
-  const tab = shownTab(filters, meId);
-  // A role that can't see ARR can't rank by it either.
-  // A role without ARR can't rank by revenue or pipeline.
-  // A role without ARR can't rank by revenue or pipeline, and "By score" needs a formula.
-  const sort =
-    filters.sort === "score" ? (scoring ? "score" : "newest")
-    : arrHidden || (filters.sort === "pipeline" && !pipelineOn) ? "newest" : filters.sort;
   const [query, setQuery] = useState(() => views.params.get("q") ?? "");
 
   const setFilters = (patch: Partial<InboxFilters>, replace = false) => views.update(p => withFilters(p, { ...readFilters(p), ...patch }), replace);
   // Merged duplicates (feature 4) are hidden from the default view — they live
   // under their canonical item. Toggle to audit them.
   const [showMerged, setShowMerged] = useState(false);
+
+  // ── The rows, and how many of them ───────────────────────────────────────
+  // Only this many row subtrees are in the DOM, with more revealed on scroll.
+  // The counts come from the whole view, not from what is on the page. In a big
+  // workspace it is also how many rows the server is asked for (usePage).
+  const [renderCount, setRenderCount] = useState(PAGE);
+  const toastError = useCallback(() => toast.show({ message: "Couldn't load the requests. Try again.", tone: "error" }), [toast]);
+  const key = askKey(views.params, showMerged, views.view !== null);
+  const { page, loading } = usePage(firstPage, key, renderCount, toastError);
+  const rows = page.rows;
+  // What the list shows. While another page is on its way that is still the last one.
+  const ask = useMemo((): Ask => (page.all ? { filters, query, merged: showMerged, saved: views.view !== null } : readAsk(page.key)),
+    [page, filters, query, showMerged, views.view]);
+  const chosenTab = shownTab(filters, meId);
+  const chosenSort = shownSort(filters.sort, setup);
+  const tab = shownTab(ask.filters, meId);
+  const sort = shownSort(ask.filters.sort, setup);
+  // Rows a "Select all" took from beyond the page.
+  const [picked, setPicked] = useState<ReadonlyMap<string, PickedRow>>(new Map());
+  const rowById = useMemo(() => new Map(rows.map(r => [r.id, r])), [rows]);
+  const selectedRows = useMemo(() => [...selected].flatMap((id): PickedRow[] => { const r = rowById.get(id) ?? picked.get(id); return r ? [r] : []; }), [selected, rowById, picked]);
+  // Another page landed: rows picked from the last one while it loaded stay
+  // selected only if they show here, so a bulk action never reaches unseen ones.
+  const pageKey = page.all ? "" : page.key;
+  const pageKeyNow = useRef(pageKey);
+  pageKeyNow.current = pageKey;
+  const [prevPageKey, setPrevPageKey] = useState(pageKey);
+  if (prevPageKey !== pageKey) {
+    setPrevPageKey(pageKey);
+    setSelected(prev => (prev.size === 0 ? prev : new Set([...prev].filter(id => rowById.has(id)))));
+  }
+  // The selected rows a status write moves: merged duplicates follow the
+  // request they were merged into (bulkUpdateStatus skips them), so the bulk
+  // status confirm counts and asks about these only.
+  const movingRows = useMemo(() => selectedRows.filter(r => r.mergedIntoId === null), [selectedRows]);
 
   // ── Optimistic status overlay ───────────────────────────────────────────
   // A status write used to wait on the server round-trip + a full router.refresh
@@ -494,176 +482,39 @@ export function InboxTable({
     }, true);
   }, [query, update]);
 
-  // Tab counts respect the merged toggle so numbers match what each tab shows
-  // (otherwise every merged duplicate would inflate "Closed").
-  const baseRows = useMemo(
-    () => (showMerged ? rowsView : rowsView.filter(r => r.mergedIntoId === null)),
-    [rowsView, showMerged],
-  );
+  // The view over the rows here (view.ts), with what was just changed painted in.
+  // A page has the server's counts, so it takes only the difference those
+  // changes make.
+  const { visibleRows, stats } = useMemo(() => {
+    const now = viewOf(rowsView, setup, ask, nowMs, page.all ? undefined : () => true);
+    if (page.all) return { visibleRows: now.rows, stats: now.stats };
+    return { visibleRows: now.rows, stats: rowsView === rows ? page.stats : moved(page.stats, viewOf(rows, setup, ask, nowMs, () => true).stats, now.stats) };
+  }, [rowsView, rows, page, setup, ask, nowMs]);
+  const n = (k: string) => stats[k] ?? 0;
+  const shown = n("shown");
 
-  // Revenue priority, computed once per row. `now` is captured once so a row's
-  // wait term is stable across this render. InboxRow structurally satisfies
-  // PriorityInput, so the row passes straight through.
-  const priorityById = useMemo(() => {
-    const m = new Map<string, Priority>();
-    for (const r of rowsView) m.set(r.id, priority(r, nowMs));
-    return m;
-  }, [rowsView, nowMs]);
-
-  // The workspace's own score per row (lib/scoring), when one is set.
-  const scoreById = useMemo(() => {
-    const m = new Map<string, number>();
-    if (!scoring) return m;
-    const compiled = compileFormula(scoring.formula);
-    if (!compiled.ok) return m;
-    for (const r of rowsView) {
-      const wait = loopTurn(r) === "yours" ? waitingDays(waitingSince(r), nowMs) : 0;
-      m.set(r.id, evaluate(compiled.tree, scoreInputs(r, wait, scoring.fields, nowMs)));
-    }
-    return m;
-  }, [rowsView, nowMs, scoring]);
-
-  // Every account with feedback, for the account filter.
-  const accountOptions = useMemo(() => {
-    const byId = new Map<string, string>();
-    for (const r of rows) {
-      byId.set(r.accountId, r.accountName);
-      for (const a of r.mergedAccounts ?? []) byId.set(a.id, a.name);
-    }
-    return [...byId].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label));
-  }, [rows]);
-  // The filters + search narrow the whole table BEFORE the tabs bucket it, so
-  // the tab counts answer "of what I'm looking at, whose turn is it?" instead
-  // of quietly reporting the unfiltered workspace.
-  const allFields = useMemo(() => inboxFields({
-    people: assignees.filter(a => a.id !== meId).map(a => ({ value: a.id, label: a.name })),
-    customers: accountOptions,
-    initiatives: initiatives.map(i => ({ value: i.id, label: i.name })),
-    lines: lines.map(l => ({ value: l.id, label: l.name })),
-    queues: queues.map(q => ({ value: q.id, label: q.name })),
-    cohorts: cohorts.map(c => ({ value: c.id, label: c.name })),
-    tags: [...new Set(rows.flatMap(r => r.tags))].sort((a, b) => a.localeCompare(b)),
-    fields: [...filterFields.account, ...filterFields.item],
-    lanes: rows.some(r => r.lane),
-    pipeline: pipelineOn,
-    severity: rows.some(r => r.aiSeverity),
-  }), [assignees, meId, accountOptions, initiatives, lines, queues, cohorts, rows, filterFields, pipelineOn]);
   // Stand-in amounts can't be compared: ARR is no filter for this role.
   const fields = useMemo(() => (arrHidden ? allFields.filter(f => !f.arr) : allFields), [allFields, arrHidden]);
   const filter = useMemo(() => active(filters.q, allFields, arrHidden), [filters.q, allFields, arrHidden]);
   const [filterOpen, setFilterOpen] = useState(false);
   const [naming, setNaming] = useState(false);
-  const everyone = useMemo(() => {
-    // Fuzzy, multi-term search across the whole item — title, body, account,
-    // people, initiative, status, and every comment — with typo tolerance
-    // (lib/fuzzy). Terms split once here, not per row.
-    const terms = splitTerms(query);
-    return baseRows.filter(r =>
-      matchesFilter(r, filter.q, allFields, meId, nowMs) && (terms.length === 0 || matchesTerms(terms, r.searchText)));
-  }, [baseRows, query, filter.q, allFields, meId, nowMs]);
-  const scopedRows = useMemo(
-    () => everyone.filter(r => ownedBy(r, filters.assignee, meId)),
-    [everyone, filters.assignee, meId],
-  );
   // Who has what: one line per person in the owner menu, over the same rows.
   const ownerOptions = useMemo(() => {
-    const line = (id: string | null) => {
-      const theirs = everyone.filter(r => r.assigneeId === id && loopTurn(r) !== "closed");
-      const answer = theirs.filter(r => loopTurn(r) === "yours");
-      const late = answer.filter(r => (rowDueMs(r) ?? Infinity) <= nowMs).length;
-      return [`${theirs.length} open`, answer.length ? `${answer.length} to answer` : "", late ? `${late} late` : ""].filter(Boolean).join(", ");
+    const line = (id: string) => {
+      const [open, answer, late] = ["open", "answer", "late"].map(k => stats[`own.${id}.${k}`] ?? 0);
+      return [`${open} open`, answer ? `${answer} to answer` : "", late ? `${late} late` : ""].filter(Boolean).join(", ");
     };
-    const opt = (value: string, name: string, id: string | null) => ({ value, label: `${name} · ${line(id)}` });
+    const opt = (value: string, name: string, id: string) => ({ value, label: `${name} · ${line(id)}` });
     return [
-      { value: ANY, label: tab === "yours" ? "You and nobody" : "Everyone" },
+      { value: ANY, label: chosenTab === "yours" ? "You and nobody" : "Everyone" },
       opt(ASSIGNEE_ME, "You", meId),
-      opt(ASSIGNEE_NONE, "Nobody yet", null),
+      opt(ASSIGNEE_NONE, "Nobody yet", ""),
       ...assignees.filter(a => a.id !== meId).map(a => opt(a.id, a.name, a.id)),
     ];
-  }, [everyone, assignees, meId, nowMs, tab]);
+  }, [stats, assignees, meId, chosenTab]);
 
   const [unknownOpen, setUnknownOpen] = useState(false);
   useEffect(() => { if (location.hash === "#unknown") setUnknownOpen(true); }, []);
-  // Picking one of these from a saved view leaves the view, so they count what is there then.
-  const countRows = views.view ? baseRows : scopedRows;
-  const turnCounts = useMemo(() => {
-    const counts = { yours: 0, others: 0, waiting: 0, closed: 0 };
-    for (const r of countRows) counts[inTab(r, "others", meId) ? "others" : loopTurn(r)] += 1;
-    return counts;
-  }, [countRows, meId]);
-  const mineCount = useMemo(() => countRows.filter(r => inTab(r, "mine", meId)).length, [countRows, meId]);
-  const engDoneCount = useMemo(() => countRows.filter(engDoneUntold).length, [countRows]);
-  const mergedTotal = useMemo(() => rowsView.filter(r => r.mergedIntoId !== null).length, [rowsView]);
-  // Customers > Tell customers lists these now. The view shows only when a saved
-  // view or an old link asks for it.
-  const showEngDone = useMemo(() => tab === "eng-done", [tab]);
-
-  // Tab bucketing on top of the scoped set. Client-side so the UI is instant;
-  // bulk ops below operate on the filtered visible set.
-  const sortedRows = useMemo(() => {
-    const filtered = scopedRows.filter(r => inTab(r, tab, meId));
-    // "By revenue" is an explicit choice that overrides every tab's default
-    // order: rank by the ARR-at-stake composite (revenue-dominant, ties broken
-    // by reach/severity/wait, then newest).
-    // "By pipeline": open pipeline first, then won, then the revenue composite.
-    if (sort === "pipeline") {
-      return [...filtered].sort((a, b) =>
-        b.pipeline.pipelineOpenArrCents - a.pipeline.pipelineOpenArrCents ||
-        b.pipeline.pipelineWonArrCents - a.pipeline.pipelineWonArrCents ||
-        byPriorityDesc(
-          { ...priorityById.get(a.id)!, createdAtIso: a.createdAtIso },
-          { ...priorityById.get(b.id)!, createdAtIso: b.createdAtIso },
-        ),
-      );
-    }
-    if (sort === "score") {
-      return [...filtered].sort((a, b) =>
-        byScoreDesc(scoreById.get(a.id) ?? NaN, scoreById.get(b.id) ?? NaN) ||
-        b.createdAtIso.localeCompare(a.createdAtIso),
-      );
-    }
-    if (sort === "revenue") {
-      return [...filtered].sort((a, b) =>
-        byPriorityDesc(
-          { ...priorityById.get(a.id)!, createdAtIso: a.createdAtIso },
-          { ...priorityById.get(b.id)!, createdAtIso: b.createdAtIso },
-        ),
-      );
-    }
-    // Newest sort: "To answer" is a queue (what is due first); other
-    // tabs keep the newest-first order from the server.
-    if (tab === "yours" || tab === "others") {
-      // Yours come before the ones nobody has taken.
-      return [...filtered].sort((a, b) => Number(!a.assigneeId) - Number(!b.assigneeId) || byDue(a, b));
-    }
-    return filtered;
-  }, [scopedRows, tab, meId, sort, priorityById, scoreById]);
-
-  const groups = useMemo(() => {
-    const by = new Map<string, { label: string; rows: InboxRow[] }>();
-    if (filters.group === "none") return null;
-    for (const r of sortedRows) {
-      const [key, label] = groupOf(r, filters.group, assignees);
-      const g = by.get(key);
-      if (g) g.rows.push(r);
-      else by.set(key, { label, rows: [r] });
-    }
-    // Customers stay in the order of the list, so whoever is due first leads.
-    const rank = filters.group === "status" ? Object.keys(STATUS_LABELS) : TYPE_OPTIONS.map(t => t.value);
-    return [...by].sort(([a, x], [b, y]) =>
-      filters.group === "customer" ? 0
-      : filters.group === "owner" ? Number(!a) - Number(!b) || x.label.localeCompare(y.label)
-      : rank.indexOf(a) - rank.indexOf(b));
-  }, [sortedRows, filters.group, assignees]);
-  const visibleRows = useMemo(() => (groups ? groups.flatMap(([, g]) => g.rows) : sortedRows), [groups, sortedRows]);
-
-  // ── Windowed rendering ───────────────────────────────────────────────────
-  // Mount only a slice of the active tab into the DOM and grow it as the user
-  // scrolls. visibleRows (the full filtered set) still drives counts, select-all
-  // and search; this only bounds how many row subtrees React builds — which is
-  // what made a big inbox expensive to first-render (and to recover if hydration
-  // ever bailed to a client re-render).
-  const [renderCount, setRenderCount] = useState(RENDER_WINDOW);
   // Snap back to the top window when the user changes what they're looking at,
   // so a fresh view always starts at row one. Reset during render (React's
   // sanctioned pattern) rather than in an effect, so we never paint a frame of
@@ -676,49 +527,65 @@ export function InboxTable({
   const cursorAt = useRef(0);
   if (prevFilterKey !== filterKey) {
     setPrevFilterKey(filterKey);
-    setRenderCount(RENDER_WINDOW);
+    setRenderCount(PAGE);
     // A new view starts the keyboard at the top, and keeps only the selected
     // rows it still shows, so a bulk action never reaches rows you can't see.
     setCursorId(null);
     setSelected(prev => {
       if (prev.size === 0) return prev;
+      // The rows of the new view aren't here yet.
+      if (!page.all) return new Set();
       const shown = new Set(visibleRows.map(r => r.id));
       const next = new Set([...prev].filter(id => shown.has(id)));
       return next.size === prev.size ? prev : next;
     });
   }
+  const score = useMemo(() => scorer(sort === "score" ? scoring : null, nowMs), [sort, scoring, nowMs]);
   const asQueue = tab === "yours" || tab === "others";
   // A heading over the first row of each group. Ungrouped, the queue is in two
   // parts when both have something in them.
   const headings = useMemo(() => {
     const out = new Map<string, string>();
-    if (groups) { for (const [, g] of groups) out.set(g.rows[0]!.id, `${g.label} · ${g.rows.length}`); return out; }
+    const by = ask.filters.group;
+    if (by !== "none") {
+      let last: string | null = null;
+      for (const r of visibleRows) {
+        const [group, label] = groupOf(r, by, setup.people);
+        if (group !== last) out.set(r.id, `${label} · ${stats[`group.${group}`] ?? 0}`);
+        last = group;
+      }
+      return out;
+    }
     if (tab !== "yours" || sort !== "newest") return out;
-    const nobody = visibleRows.filter(r => !r.assigneeId).length;
-    const yours = visibleRows.length - nobody;
+    const nobody = stats["shown.free"] ?? 0;
+    const yours = (stats.shown ?? 0) - nobody;
     if (!nobody || !yours) return out;
-    out.set(visibleRows[0]!.id, `Yours · ${yours}`);
-    out.set(visibleRows[yours]!.id, `Nobody's yet · ${nobody}`);
+    const free = visibleRows.find(r => !r.assigneeId);
+    if (visibleRows[0]?.assigneeId) out.set(visibleRows[0].id, `Yours · ${yours}`);
+    if (free) out.set(free.id, `Nobody's yet · ${nobody}`);
     return out;
-  }, [groups, tab, sort, visibleRows]);
+  }, [ask, tab, sort, visibleRows, stats, setup.people]);
   const renderedRows = renderCount >= visibleRows.length ? visibleRows : visibleRows.slice(0, renderCount);
-  const hasMoreRows = visibleRows.length > renderedRows.length;
+  const hasMoreRows = shown > renderedRows.length;
+  // A page grows by doubling: each step reads the list from the top again.
+  const paged = !page.all;
+  const showMore = useCallback(() => setRenderCount(c => (paged ? c * 2 : c + PAGE)), [paged]);
   const moreSentinel = useRef<HTMLDivElement | null>(null);
   // Auto-reveal: grow the window when the sentinel comes within reach. Rebuilt on
   // each growth so that if it's still in view after a batch, it fires again and
   // keeps filling until pushed out of range. The "Show more" button inside is a
   // real click target too, so reveal works for keyboard users and without IO.
   useEffect(() => {
-    if (!hasMoreRows) return;
+    if (!hasMoreRows || loading) return;
     const el = moreSentinel.current;
     if (!el || typeof IntersectionObserver === "undefined") return;
     const io = new IntersectionObserver(
-      entries => { if (entries.some(e => e.isIntersecting)) setRenderCount(c => c + RENDER_WINDOW); },
+      entries => { if (entries.some(e => e.isIntersecting)) showMore(); },
       { rootMargin: "800px 0px" },
     );
     io.observe(el);
     return () => io.disconnect();
-  }, [hasMoreRows, renderCount, visibleRows]);
+  }, [hasMoreRows, loading, showMore, renderCount, visibleRows]);
 
   // ── FLIP reorder ─────────────────────────────────────────────────────────
   // When the visible order changes — a sort flip, a tab switch, an optimistic
@@ -730,16 +597,17 @@ export function InboxTable({
   const rowEls = useRef<Map<string, HTMLElement>>(new Map());
   const prevTops = useRef<Map<string, number>>(new Map());
   // Requests that came in with the latest data (not on first load): they
-  // slide in and tint once, so a new one is seen to arrive.
+  // slide in and tint once, so a new one is seen to arrive. A page also gets
+  // older rows as it grows, which are not news.
+  const [openedIso] = useState(() => new Date(serverNowMs).toISOString());
   const knownIds = useRef<Set<string> | null>(null);
   const arrived = useRef<Set<string>>(new Set());
   const rowIdsKey = rows.map(r => r.id).join();
   useMemo(() => {
-    const ids = new Set(rows.map(r => r.id));
     if (knownIds.current) {
-      for (const id of ids) if (!knownIds.current.has(id)) arrived.current.add(id);
+      for (const r of rows) if (!knownIds.current.has(r.id) && (page.all || r.createdAtIso > openedIso)) arrived.current.add(r.id);
     }
-    knownIds.current = ids;
+    knownIds.current = new Set(rows.map(r => r.id));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rowIdsKey]);
   const setRowEl = (id: string) => (el: HTMLElement | null) => {
@@ -812,8 +680,15 @@ export function InboxTable({
     setSelected(prev => (pageSelected ? new Set() : new Set([...prev, ...renderedRows.map(r => r.id)])));
   }
 
-  function selectAllInView() {
-    setSelected(new Set(visibleRows.map(r => r.id)));
+  async function selectAllInView() {
+    if (page.all) { setSelected(new Set(visibleRows.map(r => r.id))); return; }
+    const all = await loadPicked(page.key).catch(() => null);
+    if (!all) { toastError(); return; }
+    // The view changed meanwhile.
+    if (pageKeyNow.current !== page.key) return;
+    const live = all.filter(r => !hidden.has(r.shortId));
+    setPicked(new Map(live.map(r => [r.id, r])));
+    setSelected(new Set(live.map(r => r.id)));
   }
 
   function clearSelection() {
@@ -843,11 +718,10 @@ export function InboxTable({
   });
 
   function removeSelected(mode: "delete" | "spam") {
-    const picked = rows.filter(r => selected.has(r.id));
-    deleteItems(picked.map(r => ({
+    deleteItems(selectedRows.map(r => ({
       shortId: r.shortId,
       title: r.title,
-      mergedCount: r.mergedCount - picked.filter(m => m.mergedIntoId === r.id).length,
+      mergedCount: r.mergedCount - selectedRows.filter(m => m.mergedIntoId === r.id).length,
     })), mode);
   }
 
@@ -864,7 +738,6 @@ export function InboxTable({
   // three open the row's own ⋯ menu, so emails, reasons and Undo work as
   // they do from a tap.
   const demo = useIsDemo();
-  const rowById = useMemo(() => new Map(rows.map(r => [r.id, r])), [rows]);
   useRowSwipe(listRef, {
     enabled: isPhone,
     rowSelector: ".inbox-row",
@@ -896,7 +769,7 @@ export function InboxTable({
     const at = from ? visibleRows.findIndex(r => r.id === from) : -1;
     // From outside the rows, the first key lands back on the remembered row.
     const next = at < 0 ? 0 : focused ? Math.min(visibleRows.length - 1, Math.max(0, at + step)) : at;
-    if (next >= renderedRows.length) setRenderCount(c => c + RENDER_WINDOW);
+    if (next >= renderedRows.length || (next === renderedRows.length - 1 && hasMoreRows && !loading)) showMore();
     const id = visibleRows[next]!.id;
     setCursorId(id);
     focusRow(id);
@@ -996,7 +869,7 @@ export function InboxTable({
   // refreshed server rows decide (see `unsettled`).
   async function writeStatus(ids: string[], status: string, reason?: string) {
     // This write wins over a drawer move still waiting out its undo window.
-    for (const r of rows) if (ids.includes(r.id)) cancelWaitingMove(r.shortId);
+    for (const id of ids) { const r = rowById.get(id) ?? picked.get(id); if (r) cancelWaitingMove(r.shortId); }
     const res = await bulkUpdateStatus(ids, status, reason);
     if (!res.ok) setOptimisticStatus(ids, null);
     else if (res.failed > 0) for (const id of ids) unsettled.current.add(id);
@@ -1009,7 +882,7 @@ export function InboxTable({
     // Merged duplicates stay put: they follow the item they were merged into
     // (bulkUpdateStatus skips them), so only the rest are painted and undone.
     const prev = new Map<string, string>();
-    for (const r of rows) if (selected.has(r.id) && r.mergedIntoId === null) prev.set(r.id, r.status);
+    for (const r of movingRows) prev.set(r.id, r.status);
     setOptimisticStatus([...prev.keys()], status);   // paint the move on this frame
     startTransition(async () => {
       const res = await writeStatus(ids, status, reason);
@@ -1055,7 +928,7 @@ export function InboxTable({
     const assigneeId = value === "__unassign" ? null : value;
     const name = assigneeId ? assignees.find(a => a.id === assigneeId)?.name ?? "someone" : null;
     const prev = new Map<string, string | null>();
-    for (const r of rows) if (selected.has(r.id)) prev.set(r.id, r.assigneeId);
+    for (const r of selectedRows) prev.set(r.id, r.assigneeId);
     startTransition(async () => {
       const res = await bulkAssign(ids, assigneeId);
       if (res.ok) {
@@ -1096,7 +969,7 @@ export function InboxTable({
     const initiativeId = value === "__clear" ? null : value;
     const name = initiativeId ? initiatives.find(i => i.id === initiativeId)?.name ?? "roadmap item" : null;
     const prev = new Map<string, string | null>();
-    for (const r of rows) if (selected.has(r.id)) prev.set(r.id, r.initiativeId);
+    for (const r of selectedRows) prev.set(r.id, r.initiativeId);
     startTransition(async () => {
       const res = await bulkSetInitiative(ids, initiativeId);
       if (res.ok) {
@@ -1183,9 +1056,9 @@ export function InboxTable({
   return (
     <div className="inbox-board">
       <InboxKpis
-        rows={scopedRows}
-        meId={meId}
-        nowMs={nowMs}
+        waiting={n("answer")}
+        unowned={n("answer.free")}
+        late={n("answer.late")}
         unknown={unknownSenders}
         unknownOpen={unknownOpen}
         onUnknown={() => setUnknownOpen(!unknownOpen)}
@@ -1202,15 +1075,15 @@ export function InboxTable({
           <ViewMenu
             className="inbox-turn"
             label="Inbox view"
-            preset={tab}
+            preset={chosenTab}
             presets={[
-              { value: "yours", label: `To answer · ${turnCounts.yours}`, hint: "The customer waits for an answer, and you own the request or nobody does" },
-              { value: "others", label: `A colleague's to answer · ${turnCounts.others}`, hint: "The customer waits for an answer, and a colleague owns the request" },
-              { value: "waiting", label: `Answered · ${turnCounts.waiting}`, hint: "Still open, but your team wrote last or set it aside" },
-              { value: "closed", label: `Closed · ${turnCounts.closed}`, hint: "Shipped, won't ship, or closed by the customer" },
-              { value: "mine", label: `Assigned to me · ${mineCount}`, hint: "Open requests assigned to you" },
-              { value: "all", label: `All · ${countRows.length}` },
-              ...(showEngDone ? [{ value: "eng-done", label: `Ticket done, not told · ${engDoneCount}`, hint: "Open requests whose linked Linear, Jira or GitHub ticket is done, and the customer hasn't been told since" }] : []),
+              { value: "yours", label: `To answer · ${n("tab.yours")}`, hint: "The customer waits for an answer, and you own the request or nobody does" },
+              { value: "others", label: `A colleague's to answer · ${n("tab.others")}`, hint: "The customer waits for an answer, and a colleague owns the request" },
+              { value: "waiting", label: `Answered · ${n("tab.waiting")}`, hint: "Still open, but your team wrote last or set it aside" },
+              { value: "closed", label: `Closed · ${n("tab.closed")}`, hint: "Shipped, won't ship, or closed by the customer" },
+              { value: "mine", label: `Assigned to me · ${n("tab.mine")}`, hint: "Open requests assigned to you" },
+              { value: "all", label: `All · ${n("tab.all")}` },
+              ...(chosenTab === "eng-done" ? [{ value: "eng-done", label: `Ticket done, not told · ${n("tab.eng-done")}`, hint: "Open requests whose linked Linear, Jira or GitHub ticket is done, and the customer hasn't been told since" }] : []),
             ]}
             views={views.all}
             view={views.view}
@@ -1225,19 +1098,19 @@ export function InboxTable({
               className="inbox-owner"
               ariaLabel="Owner"
               value={filters.assignee === meId ? ASSIGNEE_ME : filters.assignee ?? ANY}
-              onChange={v => setFilters({ assignee: v === ANY ? null : v, ...(v !== ANY && tab === "others" ? { tab: "yours" } : {}) })}
+              onChange={v => setFilters({ assignee: v === ANY ? null : v, ...(v !== ANY && chosenTab === "others" ? { tab: "yours" } : {}) })}
               searchable={assignees.length > 8}
               options={ownerOptions}
             />
           )}
-          <FilterButton q={filters.q} fields={fields} count={filter.count} shown={visibleRows.length} total={rowsView.length} open={filterOpen} onOpen={setFilterOpen} onChange={(q, replace) => setFilters({ q }, replace)} />
+          <FilterButton q={filters.q} fields={fields} count={filter.count} shown={shown} total={n("total")} open={filterOpen} onOpen={setFilterOpen} onChange={(q, replace) => setFilters({ q }, replace)} />
           <DisplayMenu
             rows={[
               {
-                label: "Sort by", value: sort, onChange: v => setFilters({ sort: v as SortMode }),
+                label: "Sort by", value: chosenSort, onChange: v => setFilters({ sort: v as SortMode }),
                 options: [
                   // The queue's default order: what is due first.
-                  { value: "newest", label: tab === "yours" || tab === "others" ? "Due first" : "Newest" },
+                  { value: "newest", label: chosenTab === "yours" || chosenTab === "others" ? "Due first" : "Newest" },
                   ...(arrHidden ? [] : [{ value: "revenue", label: "Revenue" }]),
                   ...(arrHidden || !pipelineOn ? [] : [{ value: "pipeline", label: "Pipeline" }]),
                   ...(scoring ? [{ value: "score", label: scoring.name }] : []),
@@ -1245,7 +1118,7 @@ export function InboxTable({
               },
               { label: "Group by", value: filters.group, options: GROUP_OPTIONS, onChange: v => setFilters({ group: v as GroupMode }) },
             ]}
-            toggles={mergedTotal > 0 || showMerged ? [{ label: `Show merged · ${mergedTotal}`, on: showMerged, onChange: setShowMerged }] : []}
+            toggles={n("merged") > 0 || showMerged ? [{ label: `Show merged · ${n("merged")}`, on: showMerged, onChange: setShowMerged }] : []}
           />
           <div className="inbox-search">
             <Ic.search style={{ width: 13, height: 13, color: "var(--mute)" }} />
@@ -1276,13 +1149,13 @@ export function InboxTable({
             black box. The copy degrades on self-host, where AI severity isn't
             part of the composite. Uses --mute (toasted brown 74%, AA on cream),
             not --mute-2 (warm gray ~3.5:1): the caption is load-bearing. */}
-        {sort === "pipeline" && (
+        {chosenSort === "pipeline" && (
           <p className="inbox-sort-note">Ranked by open pipeline on linked deals, then won</p>
         )}
-        {sort === "score" && scoring && (
+        {chosenSort === "score" && scoring && (
           <p className="inbox-sort-note">Ranked by {scoring.name}: <span className="mono">{scoring.formula}</span></p>
         )}
-        {sort === "revenue" && (
+        {chosenSort === "revenue" && (
           <p className="inbox-sort-note">
             {aiEntitled
               ? "Ranked by the ARR behind each request, weighted by reach, severity & wait"
@@ -1300,9 +1173,9 @@ export function InboxTable({
           borderRadius: "var(--r-sm)",
         }}>
           <span className="fw-med">{selected.size} selected</span>
-          {pageSelected && selected.size < visibleRows.length && (
-            <Btn sm variant="ghost" onClick={selectAllInView} disabled={pending}>
-              Select all {visibleRows.length}
+          {pageSelected && selected.size < shown && (
+            <Btn sm variant="ghost" onClick={() => void selectAllInView()} disabled={pending}>
+              Select all {shown}
             </Btn>
           )}
 
@@ -1391,7 +1264,7 @@ export function InboxTable({
         <div className="inbox-scroll">
           {/* Focusable from script only: where focus goes when a delete
               hides the last row it could land on. */}
-          <div ref={listRef} className="list" role="table" aria-label="Feedback inbox" tabIndex={-1}>
+          <div ref={listRef} className="list" role="table" aria-label="Feedback inbox" aria-busy={loading || undefined} tabIndex={-1}>
             <div className="list-row head inbox-grid" role="row">
               <span role="columnheader" className="inbox-col-check">
                 <label style={CHECK_HIT}>
@@ -1419,7 +1292,7 @@ export function InboxTable({
                 <InboxEmpty
                   tab={tab}
                   filtersActive={filtersActive}
-                  totalRows={rows.length}
+                  totalRows={page.all ? rows.length : n("total")}
                   onClearFilters={clearFilters}
                 />
               </div>
@@ -1431,7 +1304,7 @@ export function InboxTable({
               const turn = loopTurn(it);
               const dueMs = rowDueMs(it);
               const due = dueMs === null ? null : dueText(dueMs, nowMs);
-              const prio = priorityById.get(it.id)!;
+              const prio = priority(it, nowMs);
               const replyOpen = openReplyId === it.id;
               const replyRendered = replyOpen || closingReply.has(it.id);
               return (
@@ -1535,7 +1408,7 @@ export function InboxTable({
                     </span>
                     {sort === "score" && scoring && (
                       <span className="text-xs muted truncate" title={`${scoring.name}: ${scoring.formula}`}>
-                        {scoring.name} <span className="mono">{formatScore(scoreById.get(it.id) ?? NaN)}</span>
+                        {scoring.name} <span className="mono">{formatScore(score?.(it) ?? NaN)}</span>
                       </span>
                     )}
                     {sort === "pipeline" && it.pipeline.pipelineOpenArrCents > 0 && (
@@ -1654,8 +1527,8 @@ export function InboxTable({
             })}
             {hasMoreRows && (
               <div ref={moreSentinel} className="inbox-more-row" role="row">
-                <Btn sm onClick={() => setRenderCount(c => c + RENDER_WINDOW)}>
-                  Show more · {renderedRows.length} of {visibleRows.length}
+                <Btn sm onClick={showMore} disabled={loading}>
+                  Show more · {renderedRows.length} of {shown}
                 </Btn>
               </div>
             )}
@@ -1665,7 +1538,7 @@ export function InboxTable({
 
       <div className="row between" style={{ flexWrap: "wrap", gap: 12 }}>
         <span className="row gap-3 center" style={{ flexWrap: "wrap" }}>
-          <span className="text-sm muted">Showing {visibleRows.length} of {scopedRows.length}</span>
+          <span className="text-sm muted">Showing {shown} of {n("scoped")}</span>
           <button type="button" className={css.hint} onClick={() => setShowKeys(true)}>
             Keyboard shortcuts <kbd className={css.kbd}>?</kbd>
           </button>

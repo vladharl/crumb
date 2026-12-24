@@ -10,7 +10,7 @@ import { installSnippets } from "@/app/(app)/settings/install/snippets";
 import { mintTestToken } from "@/app/(app)/settings/install/actions";
 import { TEST_CUSTOMER_ACCOUNT } from "@/app/(app)/settings/install/test-customer";
 import { GET as me } from "@/app/api/v1/me/route";
-import { loadItems } from "@/app/(app)/inbox/InboxTableTile";
+import { loadItems } from "@/app/(app)/inbox/load";
 
 // Settings → Install: snippets carry the canonical origin, "Try it" mints a
 // real (short-lived) widget token, and GET /api/v1/me stamps the workspace's

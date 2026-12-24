@@ -4,7 +4,7 @@ import { LANES } from "@/lib/flow/decide";
 import { LANE_NAME } from "@/lib/flow/place";
 import { answerDueMs } from "@/lib/reply-due";
 import type { FieldDef } from "@/lib/custom-fields";
-import type { InboxRow } from "./InboxTable";
+import type { ViewRow } from "./view";
 import { CLOSE_WINDOWS, PIPELINE_FILTERS, RENEW_WINDOWS } from "@/lib/pipeline";
 import { ARR_BANDS, NOT_SET, readAccountFilters } from "@/lib/account-filters";
 import { EMPTY, ME, NONE, matches, parseFilter, writeFilter, type Cond, type Field, type Query, type Read } from "@/lib/views/query";
@@ -171,7 +171,7 @@ export function inboxFields(l: InboxLists): Field[] {
 }
 
 /** When this row's answer is due, or null when nobody waits or no target is set. */
-export function rowDueMs(r: InboxRow): number | null {
+export function rowDueMs(r: ViewRow): number | null {
   if (loopTurn(r) !== "yours") return null;
   return answerDueMs({
     sinceMs: new Date(waitingSince(r)).getTime(), targetHours: r.targetHours ?? null,
@@ -180,7 +180,7 @@ export function rowDueMs(r: InboxRow): number | null {
 }
 
 const some = (v: string | null | undefined) => (v ? [v] : []);
-const reader = (now: number): Read<InboxRow> => (r, f) => {
+const reader = (now: number): Read<ViewRow> => (r, f) => {
   switch (f) {
     case "status": return [r.status];
     case "type": return [r.type];
@@ -212,10 +212,10 @@ const reader = (now: number): Read<InboxRow> => (r, f) => {
 };
 
 /** Whether a row passes `q` (from active()). The filter narrows the table before the tabs bucket it, so every tab count answers for what's shown. */
-export const matchesFilter = (r: InboxRow, q: Query, fields: readonly Field[], meId: string, now = Date.now()): boolean =>
+export const matchesFilter = (r: ViewRow, q: Query, fields: readonly Field[], meId: string, now = Date.now()): boolean =>
   matches(r, q, fields, reader(now), { meId, now });
 
-export const ownedBy = (r: InboxRow, assignee: string | null, meId: string): boolean =>
+export const ownedBy = (r: ViewRow, assignee: string | null, meId: string): boolean =>
   assignee === null || r.assigneeId === (assignee === ASSIGNEE_ME ? meId : assignee === ASSIGNEE_NONE ? null : assignee);
 
 /**
@@ -223,7 +223,7 @@ export const ownedBy = (r: InboxRow, assignee: string | null, meId: string): boo
  * you own it or nobody does (the number in the menu and on Home), and a
  * colleague's otherwise. Mine is your open loops: closed ones live under Closed.
  */
-export function inTab(r: InboxRow, tab: Tab, meId: string): boolean {
+export function inTab(r: ViewRow, tab: Tab, meId: string): boolean {
   if (tab === "all") return true;
   if (tab === "mine") return r.assigneeId === meId && loopTurn(r) !== "closed";
   if (tab === "eng-done") return engDoneUntold(r);

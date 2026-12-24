@@ -6,7 +6,7 @@ import { can, may } from "@/lib/permissions";
 import { loopTurn, waitingDays, waitingSince } from "@/lib/loop";
 import { scoreInputs } from "@/lib/scoring";
 import { scoreFields } from "@/lib/scoring-config";
-import { loadItems } from "../../inbox/InboxTableTile";
+import { lightRows, loadItems } from "../../inbox/load";
 import { ScoringPanel, type PreviewRow } from "./ScoringPanel";
 
 export const dynamic = "force-dynamic";
@@ -16,20 +16,19 @@ const PREVIEW_MAX = 400;
 
 export default async function ScoringPage() {
   const { workspace, user } = await getActiveSession();
-  const [itemDefs, accountDefs, perms, rows] = await Promise.all([
+  const [itemDefs, accountDefs, perms, light] = await Promise.all([
     listFields(workspace.id, "item"),
     listFields(workspace.id, "account"),
     getPerms(),
-    loadItems(workspace.id),
+    lightRows(workspace.id),
   ]);
   const arrHidden = !can(perms, "arr.view");
   const fields = scoreFields(itemDefs, accountDefs);
   const now = Date.now();
   // Open requests (not merged away) with the inputs a formula reads, for the
   // live preview. Dollar inputs stay out for a role that can't see ARR.
-  const preview: PreviewRow[] = rows
-    .filter(r => r.mergedIntoId === null && loopTurn(r) !== "closed")
-    .slice(0, PREVIEW_MAX)
+  const open = light.filter(r => r.mergedIntoId === null && loopTurn(r) !== "closed").slice(0, PREVIEW_MAX);
+  const preview: PreviewRow[] = (await loadItems(workspace.id, undefined, open.map(r => r.id)))
     .map(r => {
       const wait = loopTurn(r) === "yours" ? waitingDays(waitingSince(r), now) : 0;
       const input = scoreInputs(r, wait, fields, now);

@@ -8,7 +8,8 @@ import { Reveal } from "@/components/Reveal";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Inbox" };
 
-export default function InboxPage() {
+export default async function InboxPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const search = new URLSearchParams(Object.entries(await searchParams).flatMap(([k, v]) => (v === undefined ? [] : [[k, Array.isArray(v) ? v[0]! : v]])));
   return (
     <>
       <PageHead
@@ -20,7 +21,7 @@ export default function InboxPage() {
         }
       />
       <Suspense fallback={<InboxTableSkeleton />}>
-        <Reveal><InboxTableTile /></Reveal>
+        <Reveal><InboxTableTile search={search} /></Reveal>
       </Suspense>
     </>
   );

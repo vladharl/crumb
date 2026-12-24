@@ -2,30 +2,23 @@
 
 import { Roll } from "@/components/Roll";
 import { Info } from "../insights/charts";
-import { inTab } from "./view-query";
-import type { InboxRow } from "./InboxTable";
-import { rowDueMs } from "./view-query";
 
 // What waits, in one row of tiles. "To answer" is also the number beside Inbox
 // in the menu and on Home. "Nobody's yet" and "Late" are parts of it.
-export function InboxKpis({ rows, meId, nowMs, unknown, unknownOpen, onUnknown, onShow }: {
-  rows: InboxRow[];
-  meId: string;
-  nowMs: number;
+export function InboxKpis({ waiting, unowned, late, unknown, unknownOpen, onUnknown, onShow }: {
+  waiting: number;
+  unowned: number;
+  late: number;
   unknown: number;
   unknownOpen: boolean;
   onUnknown: () => void;
   onShow: (owner: "any" | "none") => void;
 }) {
-  const waiting = rows.filter(r => inTab(r, "yours", meId));
-  const unowned = waiting.filter(r => !r.assigneeId).length;
-  const late = waiting.filter(r => (rowDueMs(r) ?? Infinity) <= nowMs).length;
-
   return (
     <div className="inbox-kpis">
       <button type="button" className="kpi-tile tint-peach" onClick={() => onShow("any")}>
         <span className="kpi-label">To answer</span>
-        <span className="kpi-num"><Roll value={waiting.length} /></span>
+        <span className="kpi-num"><Roll value={waiting} /></span>
       </button>
       <button type="button" className="kpi-tile tint-blue" onClick={() => onShow("none")}>
         <span className="kpi-label">Nobody&apos;s yet</span>
