@@ -36,7 +36,7 @@ test("a teammate's feedback about Crumb lands in Crumb's workspace, without page
 
   const row = sql(`SELECT w.slug || '|' || a.name FROM items i JOIN workspaces w ON w.id = i.workspace_id
     JOIN account_users u ON u.id = i.submitter_id JOIN accounts a ON a.id = u.account_id WHERE i.title = '${title}'`);
-  expect(row).toMatch(/^feedback-e2e\|.+ \(southbeam\)$/);
+  expect(row).toMatch(/^feedback-e2e\|Southbeam$/);
 });
 
 test("on a phone it opens from the More sheet, with no button over the tab bar", async ({ page }) => {

@@ -11,6 +11,7 @@ import { syncPendoUsage, type PendoUsageResult } from "@/lib/integrations/feedba
 import { sweepGainsight } from "@/lib/success-sync";
 import { log } from "@/lib/log";
 import { isDemo } from "@/lib/demo";
+import { syncCrumbCustomers } from "@/lib/product-customers";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -100,6 +101,12 @@ export async function POST(req: Request) {
   const pendo: Array<{ workspace: string } & PendoUsageResult> = [];
   for (const ws of pendoWs) if (!isDemo(ws)) pendo.push({ workspace: ws.slug, ...(await syncPendoUsage(ws)) });
 
+  // Crumb's own customers, on the deployment that collects feedback about Crumb.
+  const crumb = await syncCrumbCustomers().catch(err => {
+    log.error("crumb customers sync failed", { scope: "crumb/customers", err });
+    return null;
+  });
+
   const billingFailed = billing.filter((b) => !b.ok && b.error !== "plan_required");
   if (billingFailed.length) {
     log.warn("crm-sync cron: some Stripe syncs didn't complete", {
@@ -118,5 +125,5 @@ export async function POST(req: Request) {
     });
   }
   log.info("crm-sync cron ran", { scope: "crumb/crm", workspaces: rows.length, upserted, failed: failed.length, paused });
-  return NextResponse.json({ workspaces: rows.length, upserted, failed: failed.length, paused, results, billing, intercom, cohorts, gainsight, pendo });
+  return NextResponse.json({ workspaces: rows.length, upserted, failed: failed.length, paused, results, billing, intercom, cohorts, gainsight, pendo, crumb });
 }

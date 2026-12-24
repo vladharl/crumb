@@ -34,7 +34,7 @@ export function replaceableBy(incoming: ArrSource): ArrSource[] {
 // The small label beside the ARR pill. Manual ARR has none.
 export function arrSourceLabel(source: string, crmProvider: string | null): string | null {
   switch (source) {
-    case "crm": return crmProvider === "salesforce" ? "from Salesforce" : crmProvider === "hubspot" ? "from HubSpot" : "from your CRM";
+    case "crm": return crmProvider === "salesforce" ? "from Salesforce" : crmProvider === "hubspot" ? "from HubSpot" : crmProvider === "crumb" ? "from Crumb billing" : "from your CRM";
     case "stripe": return "from Stripe";
     case "token": return "from your app";
     case "intercom": return "from Intercom";
