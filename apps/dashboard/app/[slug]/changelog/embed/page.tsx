@@ -15,12 +15,13 @@ export const metadata: Metadata = { robots: { index: false } };
 
 const short = (s: string) => (s.length > 280 ? `${s.slice(0, 279).trimEnd()}…` : s);
 
-export default async function EmbedChangelogPage({ params }: { params: { slug: string } }) {
+export default async function EmbedChangelogPage(props: { params: Promise<{ slug: string }> }) {
+  const params = await props.params;
   const ws = await loadPublicWorkspace(params.slug);
   if (!ws) notFound();
   const entries = (await listPublicChangelog(ws.id)).slice(0, 10);
-  const full = `${publicBase(ws.slug)}/changelog`;
-  const locale = requestLocale(ws.locale);
+  const full = `${await publicBase(ws.slug)}/changelog`;
+  const locale = await requestLocale(ws.locale);
   const t = publicStrings(locale);
 
   return (

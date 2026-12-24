@@ -72,7 +72,7 @@ export async function createReply(input: {
   const { workspace, user } = await getActiveSession();
   const r = await createItemReply(
     { workspaceId: workspace.id, actorWorkspaceUserId: user.id, role: user.role, perms: user.perms },
-    { ...input, origin: originFromHeaders(headers()) },
+    { ...input, origin: originFromHeaders(await headers()) },
   );
   if (r.ok) {
     revalidatePath(`/thread/${input.itemShortId}`);
@@ -90,7 +90,7 @@ export async function updateStatus(input: {
   const { workspace, user } = await getActiveSession();
   const r = await updateItemStatus(
     { workspaceId: workspace.id, actorWorkspaceUserId: user.id, role: user.role, perms: user.perms },
-    { ...input, origin: originFromHeaders(headers()) },
+    { ...input, origin: originFromHeaders(await headers()) },
   );
   if (r.ok) {
     revalidatePath(`/thread/${input.itemShortId}`);
@@ -113,7 +113,7 @@ export async function replyAndSetStatus(input: {
   const { workspace, user } = await getActiveSession();
   const r = await replyAndSetItemStatus(
     { workspaceId: workspace.id, actorWorkspaceUserId: user.id, role: user.role, perms: user.perms },
-    { ...input, origin: originFromHeaders(headers()) },
+    { ...input, origin: originFromHeaders(await headers()) },
   );
   if (!r.ok) return r;
   revalidatePath(`/thread/${input.itemShortId}`);
@@ -572,7 +572,7 @@ export async function suggestExternalTicket(
     .limit(1);
   if (!item) return { ok: false, error: "not_found" };
   if (!aiAllowedFor(workspace, item.source)) return { ok: false, error: "ai_off_source" };
-  const origin = originFromHeaders(headers());
+  const origin = originFromHeaders(await headers());
   // A teammate who can't see ARR gets a draft without it.
   const showArr = can(await permsFor(user), "arr.view");
 
@@ -864,7 +864,7 @@ export async function mergeItems(
   // it was first merged.
   const emailed = source.mergedIntoId ? false : await notifyMergedItem(
     { workspaceId: workspace.id, actorWorkspaceUserId: user.id, role: user.role, perms: user.perms },
-    { itemShortId: source.shortId, origin: originFromHeaders(headers()) },
+    { itemShortId: source.shortId, origin: originFromHeaders(await headers()) },
   );
 
   revalidatePath(`/thread/${targetShortId}`);

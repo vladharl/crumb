@@ -8,10 +8,10 @@ export const LANG_COOKIE = "crumb_lang";
 // Which language a public page speaks to this visitor: the one they picked in
 // the page's menu, else their browser's first language we have, else the
 // workspace's default for customers.
-export function requestLocale(workspaceDefault: string | null | undefined): Locale {
-  const picked = cleanLocale(cookies().get(LANG_COOKIE)?.value);
+export async function requestLocale(workspaceDefault: string | null | undefined): Promise<Locale> {
+  const picked = cleanLocale((await cookies()).get(LANG_COOKIE)?.value);
   if (picked) return picked;
-  return pickLocale(acceptLanguageTags(headers().get("accept-language")), cleanLocale(workspaceDefault) ?? "en");
+  return pickLocale(acceptLanguageTags((await headers()).get("accept-language")), cleanLocale(workspaceDefault) ?? "en");
 }
 
 // The language the visitor picked in the page's menu, or null. Only this

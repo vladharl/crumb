@@ -17,7 +17,8 @@ export const runtime = "nodejs";
 // Cloud-only: generate (POST) an AI summary for a replay session. Lives under
 // ee/ so it's stripped on self-host. Entitlement + monthly metering happen via
 // withAiBudget. Persists to replay_summaries (1:1 with the session).
-export async function POST(_req: Request, { params }: { params: { id: string } }) {
+export async function POST(_req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const { workspace, user } = await getActiveSession();
   if (!may(user, "recordings.view")) return NextResponse.json({ error: "forbidden" }, { status: 403 });
   if (isDemo(workspace)) return NextResponse.json({ error: "demo_read_only" }, { status: 403 });

@@ -31,7 +31,8 @@ function Shell({ children }: { children: React.ReactNode }) {
 }
 
 /** GET /oauth/authorize: the consent screen (RFC 6749 4.1.1, PKCE S256). */
-export default async function AuthorizePage({ searchParams: sp }: { searchParams: SP }) {
+export default async function AuthorizePage(props: { searchParams: Promise<SP> }) {
+  const sp = await props.searchParams;
   const client = sp.client_id ? await findClient(sp.client_id) : null;
   // A bad client or redirect URI is shown here, never redirected (RFC 6749 4.1.2.1).
   if (!client || !sp.redirect_uri || !redirectAllowed(client.redirectUris, sp.redirect_uri)) {

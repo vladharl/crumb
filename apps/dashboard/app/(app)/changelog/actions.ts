@@ -83,7 +83,7 @@ export async function publishEntry(id: string, opts: { markShipped?: boolean } =
   const { workspace, user } = await getActiveSession();
   if (!canManage(user)) return { ok: false, error: "forbidden" };
   const r = await publishChangelogEntry(workspace, id, {
-    origin: originFromHeaders(headers()),
+    origin: originFromHeaders(await headers()),
     markShipped: opts.markShipped
       ? { workspaceId: workspace.id, actorWorkspaceUserId: user.id, role: user.role, perms: user.perms }
       : undefined,

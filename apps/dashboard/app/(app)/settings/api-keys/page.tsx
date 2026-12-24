@@ -47,7 +47,7 @@ export default async function ApiKeysPage() {
   ]);
   // AI apps that registered themselves show once someone here connects one.
   const shared = [...new Map(grants.filter(g => g.shared).map(g => [g.clientId, g.app])).entries()];
-  const origin = originFromHeaders(headers());
+  const origin = originFromHeaders(await headers());
   const mcpUrl = `${origin ?? "https://your-crumb-host"}/api/mcp`;
   const apiBase = `${origin ?? "https://your-crumb-host"}/api/v2`;
 

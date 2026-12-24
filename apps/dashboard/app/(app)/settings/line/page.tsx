@@ -15,7 +15,7 @@ export const metadata = { title: "Chat assistant · Settings" };
 
 export default async function LineSettingsPage() {
   const { workspace: ws, user } = await getActiveSession();
-  const origin = originFromHeaders(headers()) ?? "";
+  const origin = originFromHeaders(await headers()) ?? "";
   const url = `${origin}/${ws.slug}/talk`;
   // A QR code of the chat link, for receipts, invoices and printed signs.
   // Medium error correction survives a crease or a smudge.

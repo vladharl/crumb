@@ -25,7 +25,7 @@ export async function GET(req: Request) {
   const ws = slug ? await portalWorkspace(slug) : null;
   const origin = originFromHeaders(req.headers) ?? url.origin;
   if (!ws) return new NextResponse("Not found", { status: 404 });
-  const ok = readGithubState(ws, state, cookies().get(GH_NONCE_COOKIE)?.value);
+  const ok = readGithubState(ws, state, (await cookies()).get(GH_NONCE_COOKIE)?.value);
   const back = new URL(ok?.next.startsWith(`/${ws.slug}/ideas`) ? ok.next : `/${ws.slug}/ideas`, origin);
   const fail = () => { back.searchParams.set("signin", "expired"); return NextResponse.redirect(back, 303); };
   const clientId = process.env.GITHUB_APP_CLIENT_ID?.trim();
@@ -47,7 +47,7 @@ export async function GET(req: Request) {
       if (primary) email = primary.email.toLowerCase();
     }
     const id = await upsertPortalUser(ws, email, me.name || me.login, undefined, { locale: pickedLocaleFrom(req) });
-    setSession(ws, id);
+    await setSession(ws, id);
     const res = NextResponse.redirect(back, 303);
     res.cookies.delete(GH_NONCE_COOKIE);
     return res;

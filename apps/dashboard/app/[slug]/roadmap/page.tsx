@@ -13,17 +13,22 @@ export const dynamic = "force-dynamic";
 
 
 
-export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
+export async function generateMetadata(props: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const params = await props.params;
   const ws = await loadPublicWorkspace(params.slug);
-  return ws ? publicMetadata(ws, "roadmap", publicStrings(requestLocale(ws.locale)).roadmapMeta(ws.name)) : {};
+  return ws ? await publicMetadata(ws, "roadmap", publicStrings(await requestLocale(ws.locale)).roadmapMeta(ws.name)) : {};
 }
 
-export default async function PublicRoadmapPage({ params, searchParams }: { params: { slug: string }; searchParams: { view?: string } }) {
+export default async function PublicRoadmapPage(
+  props: { params: Promise<{ slug: string }>; searchParams: Promise<{ view?: string }> }
+) {
+  const searchParams = await props.searchParams;
+  const params = await props.params;
   const ws = await loadPublicWorkspace(params.slug);
   if (!ws) notFound();
   const entries = await listPublicRoadmap(ws.id);
   const view = searchParams.view === "timeline" ? "timeline" : "board";
-  const locale = requestLocale(ws.locale);
+  const locale = await requestLocale(ws.locale);
   const t = publicStrings(locale);
 
   return (

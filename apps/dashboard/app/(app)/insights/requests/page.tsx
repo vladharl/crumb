@@ -25,7 +25,10 @@ const TITLES: Record<Metric, string> = {
 };
 
 /** The requests behind an Insights number: the same scope, as a list. */
-export default async function InsightsRequests({ searchParams }: { searchParams?: Record<string, string | string[] | undefined> }) {
+export default async function InsightsRequests(
+  props: { searchParams?: Promise<Record<string, string | string[] | undefined>> }
+) {
+  const searchParams = await props.searchParams;
   const sp = searchParams ?? {};
   const one = (k: string) => (Array.isArray(sp[k]) ? (sp[k] as string[])[0] : (sp[k] as string | undefined));
   const { workspace, user } = await getActiveSession();

@@ -26,11 +26,11 @@ function callbackPath(provider: string): string {
 }
 
 // Used by the authorize step (server action) — only has next/headers().
-export function callbackUrlFromHeaders(provider: string, override: string | null): string {
+export async function callbackUrlFromHeaders(provider: string, override: string | null): Promise<string> {
   const app = appUrl();
   if (app) return `${app}${callbackPath(provider)}`;
   if (override) return override;
-  const origin = originFromHeaders(headers());
+  const origin = originFromHeaders(await headers());
   if (!origin) throw new Error("cannot_resolve_host");
   return `${origin}${callbackPath(provider)}`;
 }

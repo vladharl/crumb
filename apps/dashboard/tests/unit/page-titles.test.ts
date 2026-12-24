@@ -54,25 +54,25 @@ describe.skipIf(!reachable && !process.env.CI)("detail page titles", () => {
     const beta = await workspace("Beta");
     getSession.mockResolvedValue({ workspace: { id: alpha.id } });
 
-    expect(await threadTitle({ params: { shortId: "FB-7" } })).toEqual({ title: "FB-7 · Alpha export" });
-    expect(await accountTitle({ params: { id: alpha.accountId } })).toEqual({ title: "Alpha Corp" });
-    expect(await initiativeTitle({ params: { id: alpha.initiativeId } })).toEqual({ title: "Alpha roadmap" });
-    expect(await accountTitle({ params: { id: beta.accountId } })).toEqual({ title: "Not found" });
-    expect(await initiativeTitle({ params: { id: beta.initiativeId } })).toEqual({ title: "Not found" });
+    expect(await threadTitle({ params: Promise.resolve({ shortId: "FB-7" }) })).toEqual({ title: "FB-7 · Alpha export" });
+    expect(await accountTitle({ params: Promise.resolve({ id: alpha.accountId }) })).toEqual({ title: "Alpha Corp" });
+    expect(await initiativeTitle({ params: Promise.resolve({ id: alpha.initiativeId }) })).toEqual({ title: "Alpha roadmap" });
+    expect(await accountTitle({ params: Promise.resolve({ id: beta.accountId }) })).toEqual({ title: "Not found" });
+    expect(await initiativeTitle({ params: Promise.resolve({ id: beta.initiativeId }) })).toEqual({ title: "Not found" });
   });
 
   it("falls back to a plain title for unknown or malformed ids instead of throwing", async () => {
     getSession.mockResolvedValue({ workspace: { id: randomUUID() } });
     // "\0" decodes from /thread/%00 and makes Postgres reject the query outright.
     for (const shortId of ["FB-999999", "\0"]) {
-      expect(await threadTitle({ params: { shortId } })).toEqual({ title: "Not found" });
+      expect(await threadTitle({ params: Promise.resolve({ shortId }) })).toEqual({ title: "Not found" });
     }
     for (const id of ["not-a-uuid", randomUUID()]) {
-      expect(await accountTitle({ params: { id } })).toEqual({ title: "Not found" });
-      expect(await initiativeTitle({ params: { id } })).toEqual({ title: "Not found" });
+      expect(await accountTitle({ params: Promise.resolve({ id }) })).toEqual({ title: "Not found" });
+      expect(await initiativeTitle({ params: Promise.resolve({ id }) })).toEqual({ title: "Not found" });
     }
 
     getSession.mockResolvedValue(null);
-    expect(await threadTitle({ params: { shortId: "FB-7" } })).toEqual({});
+    expect(await threadTitle({ params: Promise.resolve({ shortId: "FB-7" }) })).toEqual({});
   });
 });

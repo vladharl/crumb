@@ -12,7 +12,8 @@ import s from "../insights.module.css";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Dashboards" };
 
-export default async function Dashboards({ searchParams }: { searchParams?: Record<string, string | undefined> }) {
+export default async function Dashboards(props: { searchParams?: Promise<Record<string, string | undefined>> }) {
+  const searchParams = await props.searchParams;
   const { workspace, user } = await getActiveSession();
   const hideArr = !can(await getPerms(), "arr.view");
   const canManage = may(user, "requests.edit");

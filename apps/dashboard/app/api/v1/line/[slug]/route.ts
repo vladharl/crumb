@@ -39,7 +39,8 @@ export function OPTIONS() {
   return new NextResponse(null, { status: 204, headers: CORS });
 }
 
-export async function GET(req: Request, { params }: { params: { slug: string } }) {
+export async function GET(req: Request, props: { params: Promise<{ slug: string }> }) {
+  const params = await props.params;
   const rl = await checkRateLimitAsync(`line-get:${callerIpFromRequest(req)}`, { capacity: 120, refillPerSec: 2 });
   if (!rl.ok) return tooManyRequests(rl.retryAfterSeconds);
   const ws = await lineWorkspace(params.slug);
@@ -50,7 +51,8 @@ export async function GET(req: Request, { params }: { params: { slug: string } }
   return json({ status: publicStatus(conv.status), messages: await publicTranscript(conv) });
 }
 
-export async function POST(req: Request, { params }: { params: { slug: string } }) {
+export async function POST(req: Request, props: { params: Promise<{ slug: string }> }) {
+  const params = await props.params;
   const ip = callerIpFromRequest(req);
   const rl = await checkRateLimitAsync(`line:${ip}`, { capacity: 20, refillPerSec: 0.2 });
   if (!rl.ok) return tooManyRequests(rl.retryAfterSeconds);

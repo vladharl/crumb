@@ -8,7 +8,8 @@ export const runtime = "nodejs";
 
 // A teammate's yes or no on a background reviewer proposal, from Needs you.
 // Session-authenticated; body {"decision":"yes"|"no"}.
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const { workspace, user } = await getActiveSession();
   if (isDemo(workspace)) return NextResponse.json({ error: "demo" }, { status: 403 });
   if (!/^[0-9a-f-]{36}$/i.test(params.id)) return NextResponse.json({ error: "bad_id" }, { status: 400 });

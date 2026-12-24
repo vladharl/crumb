@@ -21,7 +21,7 @@ export const metadata = { title: "Widget look and feel · Settings" };
 
 export default async function BrandingPage() {
   const { workspace: ws, user } = await getActiveSession();
-  const origin = originFromHeaders(headers()) ?? "";
+  const origin = originFromHeaders(await headers()) ?? "";
   const pages = ws.customDomain && ws.customDomainStatus === "active" ? `https://${ws.customDomain}` : `${origin}/${ws.slug}`;
   // A domain still waiting for DNS is checked again on each visit (at most
   // once a minute), so the card catches up without a button press.

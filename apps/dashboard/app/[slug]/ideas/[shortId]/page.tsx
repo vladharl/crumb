@@ -14,21 +14,26 @@ import { publicStrings } from "@/lib/i18n/public";
 
 export const dynamic = "force-dynamic";
 
-export async function generateMetadata({ params }: { params: { slug: string; shortId: string } }): Promise<Metadata> {
+export async function generateMetadata(props: { params: Promise<{ slug: string; shortId: string }> }): Promise<Metadata> {
+  const params = await props.params;
   const ws = await portalWorkspace(params.slug);
   const post = ws ? await getPost(ws, params.shortId, null) : null;
-  return ws && post ? { ...publicMetadata(ws, "ideas", post.body.slice(0, 160) || post.title), title: { absolute: publicStrings(requestLocale(ws.locale)).ideaTitleMeta(post.title, ws.name) } } : {};
+  return ws && post ? { ...(await publicMetadata(ws, "ideas", post.body.slice(0, 160) || post.title)), title: { absolute: publicStrings(await requestLocale(ws.locale)).ideaTitleMeta(post.title, ws.name) } } : {};
 }
 
-export default async function IdeaPage({ params, searchParams }: {
-  params: { slug: string; shortId: string };
-  searchParams: { signin?: string };
-}) {
+export default async function IdeaPage(
+  props: {
+    params: Promise<{ slug: string; shortId: string }>;
+    searchParams: Promise<{ signin?: string }>;
+  }
+) {
+  const searchParams = await props.searchParams;
+  const params = await props.params;
   const ws = await portalWorkspace(params.slug);
   if (!ws) notFound();
-  const { base, onDomain } = publicContext(ws.slug);
+  const { base, onDomain } = await publicContext(ws.slug);
   const me = await viewer(ws);
-  const locale = requestLocale(ws.locale);
+  const locale = await requestLocale(ws.locale);
   const t = publicStrings(locale);
   const post = await getPost(ws, params.shortId, me?.id ?? null);
   if (!post) notFound();

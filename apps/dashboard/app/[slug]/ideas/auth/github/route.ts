@@ -10,7 +10,8 @@ const GH_NONCE_COOKIE = "crumb_portal_gh";
 
 // "Sign in with GitHub" on the ideas portal: off to GitHub's authorization
 // for the Crumb GitHub App, back at /api/portal/github/callback.
-export async function GET(req: Request, { params }: { params: { slug: string } }) {
+export async function GET(req: Request, props: { params: Promise<{ slug: string }> }) {
+  const params = await props.params;
   const ws = await portalWorkspace(params.slug);
   const clientId = process.env.GITHUB_APP_CLIENT_ID?.trim();
   const origin = originFromHeaders(req.headers);

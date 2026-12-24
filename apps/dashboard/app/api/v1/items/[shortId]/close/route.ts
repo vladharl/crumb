@@ -25,7 +25,8 @@ export function OPTIONS() {
   return preflight();
 }
 
-export async function POST(req: Request, { params }: { params: { shortId: string } }) {
+export async function POST(req: Request, props: { params: Promise<{ shortId: string }> }) {
+  const params = await props.params;
   const rl = await checkRateLimitAsync(`close:${callerIpFromRequest(req)}`);
   if (!rl.ok) return tooManyRequests(rl.retryAfterSeconds);
 

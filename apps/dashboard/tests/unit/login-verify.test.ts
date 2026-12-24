@@ -9,7 +9,7 @@ import { requireSession, safeNextPath } from "@/lib/auth";
 // and the request scope are faked.
 
 const h = vi.hoisted(() => ({
-  store: undefined as { urlPathname: string } | undefined,
+  store: undefined as { type: "request"; url: { pathname: string; search: string } } | undefined,
   token: null as Record<string, unknown> | null,
   claimed: false,
   reads: 0,
@@ -22,8 +22,8 @@ vi.mock("react", async (importOriginal) => ({
   cache: <T,>(fn: T) => fn,
 }));
 vi.mock("next/headers", () => ({ cookies: () => ({ get: () => undefined }) }));
-vi.mock("next/dist/client/components/static-generation-async-storage.external", () => ({
-  staticGenerationAsyncStorage: { getStore: () => h.store },
+vi.mock("next/dist/server/app-render/work-unit-async-storage.external", () => ({
+  workUnitAsyncStorage: { getStore: () => h.store },
 }));
 vi.mock("@crumb/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@crumb/db")>()),
@@ -103,7 +103,7 @@ describe("magic-link sign-in", () => {
   });
 
   it("the session guard sends a signed-out visitor to /login with the page they asked for", async () => {
-    h.store = { urlPathname: "/thread/FB-12?tab=trail&_rsc=1x2y" };
+    h.store = { type: "request", url: { pathname: "/thread/FB-12", search: "?tab=trail&_rsc=1x2y" } };
     await expect(requireSession()).rejects.toMatchObject({
       digest: expect.stringContaining(";/login?next=%2Fthread%2FFB-12%3Ftab%3Dtrail;"),
     });

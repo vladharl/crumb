@@ -31,7 +31,7 @@ export async function notifyUntoldOne(shortId: string): Promise<Result<{ emailed
   if (!canManage(user)) return { ok: false, error: "forbidden" };
   const r = await tellWaiting(
     { workspaceId: workspace.id, actorWorkspaceUserId: user.id, role: user.role, perms: user.perms },
-    shortId, originFromHeaders(headers()),
+    shortId, originFromHeaders(await headers()),
   );
   if (r.ok) revalidatePath("/insights");
   return r;
@@ -47,7 +47,7 @@ export async function notifyUntoldAll(query: string): Promise<Result<{ emailed: 
   if (hideArr) s.tier = null;
   const { rows } = await loadUntold({ ws: workspace.id, s, me: user.id, now: new Date(), hideArr }, 200);
   const actor = { workspaceId: workspace.id, actorWorkspaceUserId: user.id, role: user.role, perms: user.perms };
-  const origin = originFromHeaders(headers());
+  const origin = originFromHeaders(await headers());
   let emailed = 0, skipped = 0;
   for (const r of rows) {
     const x = await tellWaiting(actor, r.shortId, origin);

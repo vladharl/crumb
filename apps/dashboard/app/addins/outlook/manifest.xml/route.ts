@@ -13,7 +13,7 @@ import { outlookManifest } from "@/lib/outlook-manifest";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const origin = originFromHeaders(headers());
+  const origin = originFromHeaders(await headers());
   if (!origin?.startsWith("https://") && !origin?.startsWith("http://localhost")) return new Response("Not found", { status: 404 });
   return new Response(outlookManifest(origin), {
     headers: { "Content-Type": "application/xml; charset=utf-8", "Cache-Control": "no-store", "Content-Disposition": 'inline; filename="crumb-outlook.xml"' },

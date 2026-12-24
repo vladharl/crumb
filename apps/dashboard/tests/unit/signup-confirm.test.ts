@@ -72,7 +72,7 @@ import SignupPage from "@/ee/app/signup/page";
 // The unit config compiles JSX to React.createElement without importing React.
 const render = async (searchParams: Record<string, string>) => {
   vi.stubGlobal("React", React);
-  return renderToStaticMarkup(await SignupPage({ searchParams }));
+  return renderToStaticMarkup(await SignupPage({ searchParams: Promise.resolve(searchParams) }));
 };
 
 beforeEach(() => {

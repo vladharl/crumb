@@ -27,7 +27,7 @@ export default async function PortalPage() {
       pagesOn={ws.publicPagesEnabled}
       isAdmin={may(user, "settings.manage")}
       canModerate={may(user, "requests.edit")}
-      url={`${originFromHeaders(headers()) ?? ""}/${ws.slug}/ideas`}
+      url={`${originFromHeaders(await headers()) ?? ""}/${ws.slug}/ideas`}
       themes={themes}
       accounts={accountRows}
       queue={queue.map(q => ({ ...q, createdAt: q.createdAt.toISOString() }))}

@@ -14,12 +14,13 @@ export const dynamic = "force-dynamic";
 //               workspace secret the widget uses, so a signed-in customer
 //               lands signed in (sub = email, name, account_name).
 // Either way the person goes on to ?next (a page of this portal) or the list.
-export async function GET(req: Request, { params }: { params: { slug: string } }) {
+export async function GET(req: Request, props: { params: Promise<{ slug: string }> }) {
+  const params = await props.params;
   const url = new URL(req.url);
   const ws = await portalWorkspace(params.slug);
   if (!ws) return new NextResponse("Not found", { status: 404 });
   const next = url.searchParams.get("next") ?? "";
-  const { base, origin } = publicContext(ws.slug);
+  const { base, origin } = await publicContext(ws.slug);
   const back = new URL(next.startsWith(`${base}/ideas`) ? next : `${base}/ideas`, origin ?? url);
 
   // Nobody signs in to the public demo, so no visitor's words end up on it.
@@ -39,6 +40,6 @@ export async function GET(req: Request, { params }: { params: { slug: string } }
   }
   const id = await upsertPortalUser(ws, who.email, who.name, who.account,
     who.locale ? { locale: who.locale, claimed: true } : { locale: pickedLocaleFrom(req) });
-  setSession(ws, id);
+  await setSession(ws, id);
   return NextResponse.redirect(back, 303);
 }

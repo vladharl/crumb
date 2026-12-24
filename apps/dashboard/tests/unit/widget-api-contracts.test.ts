@@ -140,7 +140,7 @@ describe.skipIf(!reachable && !process.env.CI)("widget API contracts", () => {
 
   it("S2: the thread carries the current status's reason and when it changed", async () => {
     const thread = async () => {
-      const res = await getThread(req(`/api/v1/items/${shortId}`, admin), { params: { shortId } });
+      const res = await getThread(req(`/api/v1/items/${shortId}`, admin), { params: Promise.resolve({ shortId }) });
       expect(res.status).toBe(200);
       return (await res.json()).item;
     };

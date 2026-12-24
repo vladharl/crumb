@@ -7,7 +7,8 @@ import { spMetadata } from "@/ee/lib/sso/saml";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-export async function GET(_req: Request, { params }: { params: { slug: string } }) {
+export async function GET(_req: Request, props: { params: Promise<{ slug: string }> }) {
+  const params = await props.params;
   const sso = await loadSso(params.slug);
   if (!sso || sso.connection.protocol !== "saml") return NextResponse.json({ error: "not_configured" }, { status: 404 });
   return new NextResponse(spMetadata(sso), { headers: { "content-type": "application/samlmetadata+xml" } });

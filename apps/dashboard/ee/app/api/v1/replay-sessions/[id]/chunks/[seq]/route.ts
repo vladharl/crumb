@@ -9,10 +9,8 @@ export const runtime = "nodejs";
 // Returns the chunk's raw rrweb events JSON to the player. Workspace
 // scoping happens inside `getChunk` so the (sessionId, seq, workspaceId)
 // triple all has to line up — no `getBytes(storageKey)` shortcut.
-export async function GET(
-  _req: Request,
-  { params }: { params: { id: string; seq: string } },
-) {
+export async function GET(_req: Request, props: { params: Promise<{ id: string; seq: string }> }) {
+  const params = await props.params;
   const session = await getActiveSession();
   if (!may(session.user, "recordings.view")) return NextResponse.json({ error: "forbidden" }, { status: 403 });
   const seq = Number.parseInt(params.seq, 10);

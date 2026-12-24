@@ -13,7 +13,8 @@ export const metadata = { title: "Ask" };
 
 // "Ask your feedback" (feature 5). Semantic Q&A over the corpus with cited
 // answers. AI-gated (Cloud + plan); self-host sees an upsell/disabled state.
-export default async function AskPage({ searchParams }: { searchParams?: { q?: string | string[] } }) {
+export default async function AskPage(props: { searchParams?: Promise<{ q?: string | string[] }> }) {
+  const searchParams = await props.searchParams;
   const q = (Array.isArray(searchParams?.q) ? searchParams?.q[0] : searchParams?.q)?.slice(0, 300);
   const { workspace, user } = await getActiveSession();
   const isAdmin = may(user, "settings.manage");

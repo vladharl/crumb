@@ -50,7 +50,7 @@ export async function createCheckoutSession(
       interval,
     });
   }
-  const origin = originFromHeaders(headers());
+  const origin = originFromHeaders(await headers());
   if (!origin) return { ok: false, error: "Could not determine host." };
 
   // A Stripe error (outage, network, a rejected call) comes back as a result
@@ -126,7 +126,7 @@ export async function createPortalSession(): Promise<CheckoutResult> {
     return { ok: false, error: "This workspace has no subscription yet. Pick a plan to get started." };
   }
 
-  const origin = originFromHeaders(headers());
+  const origin = originFromHeaders(await headers());
   if (!origin) return { ok: false, error: "Could not determine host." };
 
   try {

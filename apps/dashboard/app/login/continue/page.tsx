@@ -10,7 +10,8 @@ export const metadata = { title: "Sign in" };
 // Where an emailed sign-in or invite link lands (GET /login/verify forwards
 // here). Opening it signs no one in, so a mail scanner fetching the link can't
 // burn it; the button POSTs the token back to /login/verify, which does.
-export default function ContinuePage({ searchParams }: { searchParams: { token?: string; next?: string } }) {
+export default async function ContinuePage(props: { searchParams: Promise<{ token?: string; next?: string }> }) {
+  const searchParams = await props.searchParams;
   return (
     <BadgeFrame site={isCloud()} role="On the team">
       <div className={css.head}>

@@ -14,7 +14,8 @@ export const metadata = { title: "Gold-set test" };
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 const f1 = (tp: number, fp: number, fn: number) => (tp ? (2 * tp) / (2 * tp + fp + fn) : 0);
 
-export default async function EvalPage({ params }: { params: { evalId: string } }) {
+export default async function EvalPage(props: { params: Promise<{ evalId: string }> }) {
+  const params = await props.params;
   const { workspace } = await getActiveSession();
   if (!/^[0-9a-f-]{36}$/i.test(params.evalId)) notFound();
   const [e] = await db.select().from(signalEvals).where(and(eq(signalEvals.id, params.evalId), eq(signalEvals.workspaceId, workspace.id))).limit(1);

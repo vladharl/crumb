@@ -47,7 +47,8 @@ function geoFromHeaders(req: Request): { country: string | null; city: string | 
 // `/replay-sessions/[id]/...` already claim it. Semantically the value
 // is the widget's 32-hex session_token, not a UUID — we keep the variable
 // name explicit below to avoid confusion.
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const sessionToken = params.id;
   if (!isCloud()) {
     return fail(410, "session_record_cloud_only");

@@ -14,7 +14,8 @@ export const metadata = { title: "Rule · Automation" };
 
 const UUID = /^[0-9a-f-]{36}$/i;
 
-export default async function RulePage({ params }: { params: { id: string } }) {
+export default async function RulePage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const { workspace, user } = await getActiveSession();
   if (!may(user, "rules.manage") || isDemo(workspace)) redirect("/automation");
   const isNew = params.id === "new";

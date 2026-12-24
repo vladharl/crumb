@@ -16,7 +16,11 @@ import s from "../../insights.module.css";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Dashboard" };
 
-export default async function DashboardPage({ params, searchParams }: { params: { id: string }; searchParams?: Record<string, string | undefined> }) {
+export default async function DashboardPage(
+  props: { params: Promise<{ id: string }>; searchParams?: Promise<Record<string, string | undefined>> }
+) {
+  const searchParams = await props.searchParams;
+  const params = await props.params;
   const { workspace, user } = await getActiveSession();
   const d = await getDashboard(workspace.id, user.id, params.id);
   if (!d) notFound();

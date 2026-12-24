@@ -11,7 +11,8 @@ export const metadata = { title: "What Crumb did · Automation" };
 
 const KINDS: ReadonlySet<string> = new Set<LogKind>(["sent", "fix", "yes", "alert"]);
 
-export default async function WhatCrumbDid({ searchParams }: { searchParams?: { show?: string } }) {
+export default async function WhatCrumbDid(props: { searchParams?: Promise<{ show?: string }> }) {
+  const searchParams = await props.searchParams;
   const { workspace } = await getActiveSession();
   const only = KINDS.has(searchParams?.show ?? "") ? (searchParams!.show as LogKind) : null;
   const rows = await crumbLog(workspace.id, only);

@@ -23,12 +23,13 @@ const LANES = [
 
 const short = (s: string) => (s.length > 140 ? `${s.slice(0, 139).trimEnd()}…` : s);
 
-export default async function EmbedRoadmapPage({ params }: { params: { slug: string } }) {
+export default async function EmbedRoadmapPage(props: { params: Promise<{ slug: string }> }) {
+  const params = await props.params;
   const ws = await loadPublicWorkspace(params.slug);
   if (!ws) notFound();
   const entries = await listPublicRoadmap(ws.id, { shippedLimit: 5 });
-  const full = `${publicBase(ws.slug)}/roadmap`;
-  const locale = requestLocale(ws.locale);
+  const full = `${await publicBase(ws.slug)}/roadmap`;
+  const locale = await requestLocale(ws.locale);
   const t = publicStrings(locale);
 
   return (

@@ -55,7 +55,16 @@ async function handle(req: Request, segs: string[]): Promise<Response> {
   }
 }
 
-type P = { params: { path?: string[] } };
-export const GET = (req: Request, { params }: P) => handle(req, params.path ?? []);
-export const POST = (req: Request, { params }: P) => handle(req, params.path ?? []);
-export const PATCH = (req: Request, { params }: P) => handle(req, params.path ?? []);
+type P = { params: Promise<{ path?: string[] }> };
+export const GET = async (req: Request, props: P) => {
+  const params = await props.params;
+  return handle(req, params.path ?? []);
+};
+export const POST = async (req: Request, props: P) => {
+  const params = await props.params;
+  return handle(req, params.path ?? []);
+};
+export const PATCH = async (req: Request, props: P) => {
+  const params = await props.params;
+  return handle(req, params.path ?? []);
+};

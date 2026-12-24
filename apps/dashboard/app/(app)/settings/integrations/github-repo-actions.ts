@@ -87,7 +87,7 @@ export async function refreshGithubRepos(): Promise<Fail> {
   const { workspace, user } = await getActiveSession();
   if (!may(user, "connections.manage")) return { ok: false, error: "forbidden" };
   if (!workspace.githubAppInstallId) return { ok: false, error: "github_not_connected" };
-  const url = userAuthorizeUrl(workspace.id, workspace.githubAppInstallId, callbackUrlFromHeaders("github", GITHUB_REDIRECT_URL()));
+  const url = userAuthorizeUrl(workspace.id, workspace.githubAppInstallId, await callbackUrlFromHeaders("github", GITHUB_REDIRECT_URL()));
   if (!url) return { ok: false, error: "github_not_configured" };
   redirect(url);
 }

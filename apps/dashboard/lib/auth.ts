@@ -3,10 +3,9 @@ import "server-only";
 import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-// Next 14 has no public API for the request URL in server code. This is the
-// per-request store its own headers()/redirect() read; `urlPathname` is the
-// requested path plus query.
-import { staticGenerationAsyncStorage } from "next/dist/client/components/static-generation-async-storage.external";
+// Next has no public API for the request URL in server code. This is the
+// per-request store its own headers() reads.
+import { workUnitAsyncStorage } from "next/dist/server/app-render/work-unit-async-storage.external";
 import { randomBytes, createHash } from "node:crypto";
 import { and, eq, gt, isNull } from "drizzle-orm";
 import {
@@ -46,7 +45,7 @@ function randomToken(bytes = 32): string {
 // cookie can't change mid-request), saving a DB round trip on every
 // authenticated render — including each thread open.
 const loadSession = cache(async function loadSession(): Promise<Session | null> {
-  const cookie = cookies().get(SESSION_COOKIE)?.value;
+  const cookie = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!cookie) return null;
   const tokenHash = hashCookie(cookie);
 
@@ -84,7 +83,7 @@ const loadSession = cache(async function loadSession(): Promise<Session | null> 
  */
 export async function getSession(opts: { demoReads?: true } = {}): Promise<Session | null> {
   const s = await loadSession();
-  if (s && !opts.demoReads && isDemo(s.workspace) && headers().get("next-action")) throw new Error("demo_read_only");
+  if (s && !opts.demoReads && isDemo(s.workspace) && (await headers()).get("next-action")) throw new Error("demo_read_only");
   return s;
 }
 
@@ -92,9 +91,10 @@ export async function requireSession(opts: { demoReads?: true } = {}): Promise<S
   const s = await getSession(opts);
   if (!s) {
     // Come back to the page that was asked for once signed in.
-    // ponytail: reads a Next 14 internal; if an upgrade drops it, this falls
+    // ponytail: reads a Next internal; if an upgrade drops it, this falls
     // back to plain /login. Switch to a middleware-set request header then.
-    const next = safeNextPath(staticGenerationAsyncStorage.getStore()?.urlPathname);
+    const store = workUnitAsyncStorage.getStore();
+    const next = safeNextPath(store?.type === "request" ? store.url.pathname + store.url.search : null);
     redirect(next ? `/login?next=${encodeURIComponent(next)}` : "/login");
   }
   return s;
@@ -233,7 +233,7 @@ export async function createSession(
 }
 
 export async function destroySession(): Promise<void> {
-  const cookie = cookies().get(SESSION_COOKIE)?.value;
+  const cookie = (await cookies()).get(SESSION_COOKIE)?.value;
   if (cookie) {
     const gone = await db.delete(sessions).where(eq(sessions.tokenHash, hashCookie(cookie)))
       .returning({ workspaceId: sessions.workspaceId, workspaceUserId: sessions.workspaceUserId });

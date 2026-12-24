@@ -151,7 +151,7 @@ describe.skipIf(!reachable && !process.env.CI)("what one thing adds to the month
     expect(await suggestExternalTicket(off.shortId, "linear")).toEqual(refused);
     expect(await startFix(ws, admin, off.shortId, null)).toEqual(refused);
     const [rec] = await db.insert(replaySessions).values({ workspaceId: ws.id, sessionToken: randomUUID(), itemId: off.id }).returning();
-    const res = await summarizeRecording(new Request("http://localhost/x"), { params: { id: rec!.id } });
+    const res = await summarizeRecording(new Request("http://localhost/x"), { params: Promise.resolve({ id: rec!.id }) });
     expect([res.status, await res.json()]).toEqual([403, { error: "ai_off_source" }]);
     expect(await clusterItems([off.id])).toMatchObject({ ok: true, suggested: 0, skipped: 1 });
     expect(h.calls).toEqual([]);

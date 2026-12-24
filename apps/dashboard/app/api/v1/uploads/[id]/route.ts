@@ -25,7 +25,8 @@ export function OPTIONS() {
 // Unlinked attachments (reply_id IS NULL — still in the "uploaded but
 // not yet attached to a reply" window) are only accessible to the
 // uploader, so a malicious actor can't fetch other vendors' draft files.
-export async function GET(req: Request, { params }: { params: { id: string } }) {
+export async function GET(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const id = params.id;
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
     return fail(400, "bad_id");

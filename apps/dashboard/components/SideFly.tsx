@@ -22,7 +22,7 @@ let shutOpenOne: (() => void) | null = null;
 export function SideFly({ on, label, pages = [], questions = 6, children }: { on: boolean; label: string; pages?: RoomPage[]; questions?: number; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const row = useRef<HTMLDivElement>(null);
-  const timer = useRef<ReturnType<typeof setTimeout>>();
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const path = usePathname();
 
   const later = (next: boolean, ms: number) => {
@@ -72,7 +72,7 @@ export function SideFly({ on, label, pages = [], questions = 6, children }: { on
   );
 }
 
-function Panel({ row, label, pages, questions }: { row: React.RefObject<HTMLDivElement>; label: string; pages: RoomPage[]; questions: number }) {
+function Panel({ row, label, pages, questions }: { row: React.RefObject<HTMLDivElement | null>; label: string; pages: RoomPage[]; questions: number }) {
   const ref = useRef<HTMLDivElement>(null);
   const path = usePathname();
   const q = useSearchParams();

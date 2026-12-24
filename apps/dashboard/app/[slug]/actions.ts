@@ -16,11 +16,11 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // gets the same answer, whether it's new, already following or rate limited,
 // and the work runs after the reply so the timing doesn't tell either.
 export async function followPublic(_prev: FollowState, form: FormData): Promise<FollowState> {
-  const locale: Locale = cleanLocale(form.get("locale")) ?? requestLocale(null);
+  const locale: Locale = cleanLocale(form.get("locale")) ?? await requestLocale(null);
   const t = publicStrings(locale);
   const email = String(form.get("email") ?? "").trim().toLowerCase();
   if (email.length > 254 || !EMAIL_RE.test(email)) return { ok: false, message: t.invalidEmail };
-  const h = headers();
+  const h = await headers();
   void requestPublicFollow({
     slug: String(form.get("slug") ?? ""),
     initiativeId: String(form.get("initiative") ?? "") || null,
@@ -36,5 +36,5 @@ export async function followPublic(_prev: FollowState, form: FormData): Promise<
 export async function setPublicLanguage(value: string): Promise<void> {
   const locale = cleanLocale(value);
   if (!locale) return;
-  cookies().set(LANG_COOKIE, locale, { path: "/", maxAge: 365 * 24 * 3600, sameSite: "lax", httpOnly: true, secure: process.env.NODE_ENV === "production" });
+  (await cookies()).set(LANG_COOKIE, locale, { path: "/", maxAge: 365 * 24 * 3600, sameSite: "lax", httpOnly: true, secure: process.env.NODE_ENV === "production" });
 }

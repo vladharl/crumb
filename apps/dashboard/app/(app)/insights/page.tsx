@@ -24,7 +24,10 @@ function Slot({ children, lines = 4, title }: { children: ReactNode; lines?: num
   return <Suspense fallback={<SkeletonCard title={title} lines={lines} />}><Reveal>{children}</Reveal></Suspense>;
 }
 
-export default async function InsightsPage({ searchParams }: { searchParams?: Record<string, string | string[] | undefined> }) {
+export default async function InsightsPage(
+  props: { searchParams?: Promise<Record<string, string | string[] | undefined>> }
+) {
+  const searchParams = await props.searchParams;
   const { workspace, user } = await getActiveSession();
   const perms = await getPerms();
   const hideArr = !can(perms, "arr.view");

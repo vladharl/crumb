@@ -74,7 +74,7 @@ export async function bulkUpdateStatus(itemIds: string[], status: string, reason
   const skipped = rows.length - moving.length;
 
   const actor = actorOf(ws.id, user);
-  const origin = originFromHeaders(headers());
+  const origin = originFromHeaders(await headers());
   let affected = 0;
   let failed = ids.length - rows.length;
   let firstError: string | undefined = failed > 0 ? "not_found" : undefined;

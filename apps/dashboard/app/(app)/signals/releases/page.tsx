@@ -43,7 +43,8 @@ function Column({ r, other }: { r: ReleaseStats; other: ReleaseStats | null }) {
   );
 }
 
-export default async function Releases({ searchParams }: { searchParams?: Record<string, string | undefined> }) {
+export default async function Releases(props: { searchParams?: Promise<Record<string, string | undefined>> }) {
+  const searchParams = await props.searchParams;
   const { workspace } = await getActiveSession();
   const base = parseSignalScope(searchParams ?? {});
   // Release compare reads both channels unless told otherwise: a beta build's

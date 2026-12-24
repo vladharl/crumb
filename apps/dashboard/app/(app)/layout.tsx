@@ -23,32 +23,32 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   ]);
   return (
     <>
-    {/* Sets light or dark before the first paint, so dark never flashes light. */}
-    <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
-    <AppShell
-      user={{
-        name: user.name,
-        email: user.email,
-        initials: user.initials,
-        workspaceName: workspace.name,
-      }}
-      showAi={hasFeature(workspace, "ai_agents")}
-      showAsk={isCloud()}
-      // The sidebar's "Ideas portal" opens the live page once it's published.
-      portalHref={readPortal(workspace.portal).enabled ? `/${workspace.slug}/ideas` : null}
-      demo={isDemo(workspace)}
-      tourDone={user.guideCompletedAt != null || isDemo(workspace)}
-      supportEnabled={supportContactEnabled()}
-      feedback={feedbackOn(workspace)}
-      needs={needs}
-      needsReply={needsReply}
-      off={offNotices(workspace, may(user, "settings.manage"))}
-      // The wide sidebar remembers being collapsed (a cookie, so the first
-      // paint is already right).
-      sideMini={cookies().get("crumb_side")?.value === "mini"}
-    >
-      {children}
-    </AppShell>
+      {/* Sets light or dark before the first paint, so dark never flashes light. */}
+      <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
+      <AppShell
+        user={{
+          name: user.name,
+          email: user.email,
+          initials: user.initials,
+          workspaceName: workspace.name,
+        }}
+        showAi={hasFeature(workspace, "ai_agents")}
+        showAsk={isCloud()}
+        // The sidebar's "Ideas portal" opens the live page once it's published.
+        portalHref={readPortal(workspace.portal).enabled ? `/${workspace.slug}/ideas` : null}
+        demo={isDemo(workspace)}
+        tourDone={user.guideCompletedAt != null || isDemo(workspace)}
+        supportEnabled={supportContactEnabled()}
+        feedback={feedbackOn(workspace)}
+        needs={needs}
+        needsReply={needsReply}
+        off={offNotices(workspace, may(user, "settings.manage"))}
+        // The wide sidebar remembers being collapsed (a cookie, so the first
+        // paint is already right).
+        sideMini={(await cookies()).get("crumb_side")?.value === "mini"}
+      >
+        {children}
+      </AppShell>
     </>
   );
 }

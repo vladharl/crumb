@@ -25,7 +25,8 @@ function Reading({ r, outcome }: { r: ImpactRow; outcome: Outcome }) {
   return <Pill variant={bad ? "rust" : "green"}>{higher ? "Higher" : "Lower"}</Pill>;
 }
 
-export default async function Impact({ searchParams }: { searchParams?: Record<string, string | undefined> }) {
+export default async function Impact(props: { searchParams?: Promise<Record<string, string | undefined>> }) {
+  const searchParams = await props.searchParams;
   const { workspace, user } = await getActiveSession();
   const canEdit = may(user, "requests.edit");
   const outcome: Outcome = searchParams?.outcome === "convert" ? "convert" : "churn";

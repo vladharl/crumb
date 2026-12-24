@@ -1,7 +1,7 @@
 "use client";
 
-import { useId } from "react";
-import { useFormState, useFormStatus } from "react-dom";
+import { useActionState, useId } from "react";
+import { useFormStatus } from "react-dom";
 import { followPublic, type FollowState } from "./actions";
 import type { Locale } from "@/lib/i18n/locales";
 import { publicStrings } from "@/lib/i18n/public";
@@ -20,7 +20,7 @@ export function FollowForm({ slug, initiativeId, label, cta, locale }: {
   label: string;
   cta: string;
 }) {
-  const [state, action] = useFormState<FollowState, FormData>(followPublic, null);
+  const [state, action] = useActionState<FollowState, FormData>(followPublic, null);
   const id = useId();
   return (
     <form action={action} className="col gap-2">

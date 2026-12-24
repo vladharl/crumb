@@ -53,7 +53,7 @@ describe.skipIf(!reachable && !process.env.CI)("widget attachment links", () => 
     const jwt = sign({ iss: ws.slug, sub: "pat@acme.test", account_name: "Acme", exp: Math.floor(Date.now() / 1000) + 300 }, ws.secret);
     const thread = await threadGet(
       new Request("http://localhost/api/v1/items/FB-1", { headers: { authorization: `Bearer ${jwt}` } }),
-      { params: { shortId: "FB-1" } },
+      { params: Promise.resolve({ shortId: "FB-1" }) },
     );
     expect(thread.status).toBe(200);
     const body = await thread.json();
@@ -62,7 +62,7 @@ describe.skipIf(!reachable && !process.env.CI)("widget attachment links", () => 
     expect(url).not.toContain(jwt);
 
     const open = (id: string, query: string) =>
-      uploadGet(new Request(`http://localhost/api/v1/uploads/${id}${query}`), { params: { id } });
+      uploadGet(new Request(`http://localhost/api/v1/uploads/${id}${query}`), { params: Promise.resolve({ id }) });
     const query = new URL(url).search;
 
     const res = await open(a.id, query);

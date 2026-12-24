@@ -21,8 +21,8 @@ type PageKey = "ideas" | "roadmap" | "changelog";
 // One query per request, shared by the page and its metadata.
 export const loadPublicWorkspace = cache(publicWorkspace);
 
-export function publicMetadata(ws: Pick<PublicWs, "slug" | "name">, page: PageKey, description: string): Metadata {
-  const { origin, base } = publicContext(ws.slug);
+export async function publicMetadata(ws: Pick<PublicWs, "slug" | "name">, page: PageKey, description: string): Promise<Metadata> {
+  const { origin, base } = await publicContext(ws.slug);
   const title = `${ws.name} ${page}`;
   const path = `${base}/${page}`;
   return {
@@ -37,7 +37,7 @@ export function publicMetadata(ws: Pick<PublicWs, "slug" | "name">, page: PageKe
 
 const HEX = /^#[0-9a-f]{6}$/i;
 
-export function PublicShell({ ws, locale, page, title, lede, width, children, actions, privateLink }: {
+export async function PublicShell({ ws, locale, page, title, lede, width, children, actions, privateLink }: {
   ws: Pick<PublicWs, "slug" | "name" | "accent" | "planId" | "subscriptionStatus" | "trialEndsAt" | "portal">;
   // The visitor's language (lib/i18n/server requestLocale).
   locale: Locale;
@@ -53,7 +53,7 @@ export function PublicShell({ ws, locale, page, title, lede, width, children, ac
 }) {
   // Ideas shows first when the portal is on: it's where visitors act.
   const pages: PageKey[] = readPortal(ws.portal).enabled ? ["ideas", "roadmap", "changelog"] : ["roadmap", "changelog"];
-  const base = publicContext(ws.slug).base;
+  const base = (await publicContext(ws.slug)).base;
   const accent = HEX.test(ws.accent) ? brandDot(ws.accent) : null;
   const t = publicStrings(locale);
   return (

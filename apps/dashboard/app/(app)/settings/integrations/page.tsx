@@ -12,7 +12,8 @@ export const metadata = { title: "Connections · Settings" };
 
 // Every tool Crumb works with: where feedback comes from, where work goes, and
 // what tells Crumb about customers.
-export default async function ConnectionsPage({ searchParams }: { searchParams: IntegrationsSearch }) {
+export default async function ConnectionsPage(props: { searchParams: Promise<IntegrationsSearch> }) {
+  const searchParams = await props.searchParams;
   const { workspace, user } = await getActiveSession();
   const rows = await db.select().from(signalSources).where(eq(signalSources.workspaceId, workspace.id)).orderBy(desc(signalSources.createdAt));
   const broken = (r: (typeof rows)[number]) => r.status === "error" || r.failures > 0;
