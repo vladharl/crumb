@@ -9,6 +9,7 @@ import { syncIntercomArr, type IntercomArrResult } from "@/lib/integrations/feed
 import { sweepCohorts } from "@/lib/integrations/analytics/sync";
 import { syncPendoUsage, type PendoUsageResult } from "@/lib/integrations/feedback/pendo-usage";
 import { sweepGainsight } from "@/lib/success-sync";
+import { syncCrumbCustomers } from "@/lib/crumb-customers";
 import { log } from "@/lib/log";
 import { isDemo } from "@/lib/demo";
 
@@ -19,7 +20,8 @@ export const runtime = "nodejs";
 // workspace with a connected CRM, and ARR from each connected Stripe and
 // from Intercom's company monthly spend where Intercom is connected, and
 // product analytics cohorts (lib/integrations/analytics), Gainsight health and
-// renewal, and Pendo account usage. Shares the CRUMB_INTERNAL_SWEEP_SECRET auth
+// renewal, and Pendo account usage. Also Crumb's own customers, into the
+// workspace that collects feedback about Crumb (lib/crumb-customers). Shares the CRUMB_INTERNAL_SWEEP_SECRET auth
 // with the replay-sweep cron — no vendor-user context for a cron job.
 //
 //   curl -X POST -H "X-Crumb-Sweep-Secret: $CRUMB_INTERNAL_SWEEP_SECRET" \
@@ -50,6 +52,11 @@ export async function POST(req: Request) {
   if (!secretMatches(req.headers.get("x-crumb-sweep-secret"), secret)) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
+
+  const crumbCustomers = await syncCrumbCustomers().catch(err => {
+    log.error("crumb customers sync failed", { scope: "crumb/customers", err });
+    return null;
+  });
 
   const rows = await db
     .select()
@@ -118,5 +125,5 @@ export async function POST(req: Request) {
     });
   }
   log.info("crm-sync cron ran", { scope: "crumb/crm", workspaces: rows.length, upserted, failed: failed.length, paused });
-  return NextResponse.json({ workspaces: rows.length, upserted, failed: failed.length, paused, results, billing, intercom, cohorts, gainsight, pendo });
+  return NextResponse.json({ workspaces: rows.length, upserted, failed: failed.length, paused, results, billing, intercom, cohorts, gainsight, pendo, crumbCustomers });
 }

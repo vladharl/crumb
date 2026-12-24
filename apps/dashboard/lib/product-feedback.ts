@@ -23,8 +23,8 @@ export function feedbackOn(ws: { slug: string }): boolean {
 
 // The company this teammate writes from. Two workspaces can share a name, and
 // an account's admin sees its people, so the unique slug is always in it.
-// ponytail: a renamed workspace starts a new account for its later teammates;
-// match accounts on the slug if that gets in the way.
+// lib/crumb-customers renames the account within the hour after a workspace is
+// renamed, so later teammates still land in it.
 export function feedbackAccountName(ws: { name: string; slug: string }): string {
   return `${ws.name} (${ws.slug})`;
 }
