@@ -23,3 +23,15 @@ export type Perms = { role: BaseRole; roleName: string; deny: ReadonlySet<Permis
 
 /** Whether `p` allows `perm`. Built-in roles allow every deniable permission. */
 export const can = (p: Perms, perm: Permission) => !p.deny.has(perm);
+
+/**
+ * Whether `p` may hand out a role that denies `next`: nobody gives access they
+ * lack. `had` is what the person's role denies now, so access they already
+ * have is not in the way of a change.
+ */
+export const mayGrant = (p: Pick<Perms, "deny">, next: Iterable<string>, had?: Iterable<string>): boolean => {
+  const denied = new Set(next);
+  const before = had && new Set(had);
+  return [...p.deny].every((d) => denied.has(d) || (before ? !before.has(d) : false));
+};
+export const GRANT_ERROR = "You can only give access that your own role has.";

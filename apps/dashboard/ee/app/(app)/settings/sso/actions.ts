@@ -7,6 +7,7 @@ import { db, customRoles, scimGroups, scimTokens, ssoConnections, ssoDomains } f
 import { auditAs } from "@/lib/audit-server";
 import { applyGroupRoles } from "@/ee/lib/sso/group-roles";
 import { requireSession } from "@/lib/auth";
+import { permsFor } from "@/lib/permissions-db";
 import { scimEntitled, ssoEntitled } from "@/lib/sso-gate";
 import { seal } from "@/lib/crypto-at-rest";
 import { newScimToken } from "@/ee/lib/sso/scim";
@@ -15,12 +16,14 @@ import { cleanCert, normalizeDomain } from "@/ee/lib/sso/settings";
 // Licensed under the Business Source License 1.1 (see ee/LICENSE).
 
 type Result<T = undefined> = { ok: true; value?: T } | { ok: false; error: string };
-const NOPE = { ok: false as const, error: "Only workspace admins on Enterprise can change SSO." };
+const NOPE = { ok: false as const, error: "Only admins with full access on Enterprise can change this." };
 
 async function admin(feature: "sso" | "scim" = "sso") {
   const s = await requireSession();
   if (s.user.role !== "admin") return null;
   if (!(feature === "sso" ? ssoEntitled : scimEntitled)(s.workspace)) return null;
+  // Sign-in settings decide who gets which role, so they take full access.
+  if ((await permsFor(s.user)).deny.size) return null;
   return s;
 }
 const done = () => revalidatePath("/settings/sso");

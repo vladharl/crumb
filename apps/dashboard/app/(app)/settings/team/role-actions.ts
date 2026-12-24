@@ -5,7 +5,8 @@ import { and, eq, sql } from "drizzle-orm";
 import { db, customRoles, workspaceUsers } from "@crumb/db";
 import { requireSession } from "@/lib/auth";
 import { auditAs } from "@/lib/audit-server";
-import { isBaseRole, isPermission } from "@/lib/permissions";
+import { GRANT_ERROR, isBaseRole, isPermission, mayGrant } from "@/lib/permissions";
+import { permsFor } from "@/lib/permissions-db";
 
 export type RoleResult = { ok: true } | { ok: false; error: string };
 type RoleInput = { name: string; baseRole: string; deny: string[] };
@@ -30,6 +31,7 @@ export async function createRole(input: RoleInput): Promise<RoleResult> {
   let s; try { s = await admin(); } catch { return { ok: false, error: "Only admins can manage roles." }; }
   const c = clean(input);
   if (typeof c === "string") return { ok: false, error: c };
+  if (!mayGrant(await permsFor(s.user), c.deny)) return { ok: false, error: GRANT_ERROR };
   const existing = await db.select({ name: customRoles.name }).from(customRoles).where(eq(customRoles.workspaceId, s.workspace.id));
   if (existing.length >= MAX_ROLES) return { ok: false, error: `Up to ${MAX_ROLES} roles.` };
   if (existing.some((e) => e.name.toLowerCase() === c.name.toLowerCase())) return { ok: false, error: "A role with that name exists." };
@@ -43,6 +45,8 @@ export async function updateRole(id: string, input: RoleInput): Promise<RoleResu
   let s; try { s = await admin(); } catch { return { ok: false, error: "Only admins can manage roles." }; }
   const c = clean(input);
   if (typeof c === "string") return { ok: false, error: c };
+  if (s.user.customRoleId === id) return { ok: false, error: "You can't change your own role." };
+  if (!mayGrant(await permsFor(s.user), c.deny)) return { ok: false, error: GRANT_ERROR };
   const [old] = await db.select().from(customRoles).where(and(eq(customRoles.workspaceId, s.workspace.id), eq(customRoles.id, id))).limit(1);
   if (!old) return { ok: false, error: "That role is gone." };
   const clash = await db.select({ id: customRoles.id }).from(customRoles)
@@ -67,6 +71,9 @@ export async function updateRole(id: string, input: RoleInput): Promise<RoleResu
 /** Members on the role keep its base role, with nothing taken away. */
 export async function deleteRole(id: string): Promise<RoleResult> {
   let s; try { s = await admin(); } catch { return { ok: false, error: "Only admins can manage roles." }; }
+  // Its members fall back to the base role, which has no limits.
+  if (s.user.customRoleId === id) return { ok: false, error: "You can't change your own role." };
+  if (!mayGrant(await permsFor(s.user), [])) return { ok: false, error: GRANT_ERROR };
   const gone = await db.delete(customRoles).where(and(eq(customRoles.workspaceId, s.workspace.id), eq(customRoles.id, id))).returning({ name: customRoles.name });
   if (gone[0]) await auditAs(s.workspace.id, s.user, { action: "role.deleted", target: { type: "role", id, label: gone[0].name } });
   revalidatePath("/settings/team");
