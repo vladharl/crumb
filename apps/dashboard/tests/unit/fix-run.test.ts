@@ -22,11 +22,13 @@ vi.mock("@/lib/flow/gate", () => ({ modelTested: () => true }));
 vi.mock("@/lib/entitlements", async (orig) => ({ ...(await orig<object>()), hasFeature: () => true, integrationsAllowed: () => true }));
 vi.mock("@/lib/ai/run", async (orig) => ({ ...(await orig<object>()), withAiBudget: async (_w: unknown, fn: () => Promise<unknown>) => ({ ok: true, value: await fn() }) }));
 
-const gh = vi.hoisted(() => ({ calls: [] as Array<{ path: string; method: string; body: Record<string, unknown> }>, workflow: true, file: null as string | null, isPrivate: true as boolean | undefined, approvals: 1, checks: ["test"], comments: [] as unknown[], n: 40 }));
+const gh = vi.hoisted(() => ({ calls: [] as Array<{ path: string; method: string; body: Record<string, unknown> }>, workflow: true, file: null as string | null, isPrivate: true as boolean | undefined, approvals: 1, checks: ["test"], comments: [] as unknown[], opened: [] as unknown[], down: false, n: 40 }));
 vi.mock("@/lib/integrations/github", async (orig) => {
   const real = await orig<typeof import("@/lib/integrations/github")>();
   const api = async (_id: string, path: string, init?: RequestInit) => {
     gh.calls.push({ path, method: init?.method ?? "GET", body: init?.body ? JSON.parse(String(init.body)) : {} });
+    if (gh.down) return new Response("{}", { status: 502 });
+    if (path.includes("/issues?creator=")) return Response.json(gh.opened);
     if (path.endsWith("crumb-fix.yml")) return gh.workflow ? Response.json({ content: Buffer.from(gh.file ?? YML).toString("base64") }) : new Response("{}", { status: 404 });
     if (/^\/repos\/[^/]+\/[^/]+$/.test(path)) return Response.json({ default_branch: "main", private: gh.isPrivate });
     if (path.includes("/rules/branches/main")) return Response.json([
@@ -47,7 +49,7 @@ vi.mock("@/lib/integrations/github", async (orig) => {
   };
 });
 
-import { fixProblem, latestFix, publishFix, startFix } from "@/lib/fix/run";
+import { fixProblem, fixSetup, latestFix, publishFix, startFix } from "@/lib/fix/run";
 import { makePass, takePass } from "@/lib/fix/pass";
 import { settleItem } from "@/lib/flow/run";
 import { customerStep, MAX_AUTO_RUNS, readFixAuto } from "@/lib/fix/auto";
@@ -386,6 +388,26 @@ describe.skipIf(!reachable && !process.env.CI)("fix with AI", () => {
       gh.checks = [];
       expect(await fixProblem(ws, true)).toBe("unprotected_main");
       gh.approvals = 1; gh.checks = ["test"];
+    });
+
+    it("shows an admin which setup steps are done", async () => {
+      expect(await fixSetup(ws, false)).toMatchObject({ workflow: "ok", protected: true });
+      gh.workflow = false; gh.approvals = 0;
+      expect(await fixSetup(ws, false)).toMatchObject({ workflow: "missing", protected: false });
+      expect(await fixSetup(ws, true)).toMatchObject({ workflow: "missing", protected: true });
+      gh.workflow = true; gh.approvals = 1; gh.file = YML.replace("permissions:", "permissions: # x\n  id: 1");
+      expect(await fixSetup(ws, false)).toMatchObject({ workflow: "changed" });
+      gh.file = null;
+      // No pull request from Actions yet: nobody knows, so no tick.
+      const other = { ...ws, githubDefaultRepo: "acme/new" };
+      gh.opened = [{ number: 3 }];
+      expect((await fixSetup(other, false))!.actions).toBe(false);
+      gh.opened = [{ number: 3 }, { number: 4, pull_request: {} }];
+      expect((await fixSetup(other, false))!.actions).toBe(true);
+      gh.opened = [];
+      gh.down = true;
+      expect(await fixSetup(ws, false)).toBeNull();
+      gh.down = false;
     });
 
     it("stops at the daily limit", async () => {

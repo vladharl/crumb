@@ -72,7 +72,7 @@ export function FixPanel({ itemShortId, fix, merged, turnedDown }: { itemShortId
         {error && (
           <p role="alert" className="text-xs" style={{ margin: 0, color: "var(--err-text)" }}>
             {errorMessage(error)}{" "}
-            {(error === "no_fix_workflow" || error === "no_fix_repo" || error === "unprotected_main" || error.startsWith("fix_workflow_")) && <Link href="/settings/integrations#github" style={{ color: "inherit" }}>Set it up</Link>}
+            {(error === "no_fix_workflow" || error === "no_fix_repo" || error === "unprotected_main" || error.startsWith("fix_workflow_")) && <Link href={error === "no_fix_repo" ? "/settings/integrations#github" : "/automation/auto-fix"} style={{ color: "inherit" }}>Set it up</Link>}
           </p>
         )}
         <div className="row gap-2" style={{ flexWrap: "wrap" }}>

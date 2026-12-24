@@ -30,10 +30,6 @@ import { ConnectLinearButton, DisconnectLinearButton } from "./LinearActions";
 import { TrackerDefaultPicker } from "./TrackerDefaultPicker";
 import { ConnectJiraButton, DisconnectJiraButton, JiraSitePicker } from "./JiraActions";
 import { ConnectGithubButton, DisconnectGithubButton } from "./GithubActions";
-import { FixSetup } from "./FixSetup";
-import { FixAuto } from "./FixAuto";
-import { readFixAuto } from "@/lib/fix/auto";
-import { fixAvailable } from "@/lib/fix/run";
 import {
   ConnectHubspotButton, DisconnectHubspotButton,
   ConnectSalesforceButton, DisconnectSalesforceButton,
@@ -748,12 +744,6 @@ export async function IntegrationsView({ searchParams, reviews, reviewKinds }: {
                 )
                 : isAdmin ? <DisconnectGithubButton account={ws.githubAppInstallAccount} />
                 : <p className="text-xs muted" style={{ margin: 0 }}>Only workspace admins can disconnect.</p>}
-              {isAdmin && ws.githubDefaultRepo && fixAvailable(ws) && (
-                <>
-                  <FixSetup repo={ws.githubDefaultRepo} />
-                  <FixAuto key={ws.githubDefaultRepo} repo={ws.githubDefaultRepo} mode={readFixAuto(ws.fix, ws.githubDefaultRepo).mode} testUrl={readFixAuto(ws.fix, ws.githubDefaultRepo).testUrl} />
-                </>
-              )}
             </>
           ) : (
             <>
