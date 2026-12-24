@@ -2,6 +2,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { db, accounts, accountUsers, items, workspaces } from "@crumb/db";
+import { GROUP_ARR } from "@/lib/insights/scope-sql";
 
 // crumb_item_impact (migration 0060): a request's revenue impact over a
 // location > account > parent hierarchy, counted once. Runs against Postgres.
@@ -38,6 +39,9 @@ describe.skipIf(!reachable && !process.env.CI)("account roll-up", () => {
       for (const r of rest) await mk(r, head);
       const rows = await db.execute(sql`select * from crumb_item_impact(${head})`) as unknown as Array<Record<string, string | number>>;
       const r = rows[0];
+      // The query the pages use over many requests answers the same.
+      const [fast] = await db.execute(sql`select ${GROUP_ARR} as arr from items i where i.id = ${head}`) as unknown as Array<{ arr: string }>;
+      expect(Number(fast!.arr)).toBe(Number(r.arr));
       return { arr: Number(r.arr), locations: Number(r.locations), accounts: Number(r.accounts), parents: Number(r.parents) };
     };
     // Two locations of one account: that account's ARR once.

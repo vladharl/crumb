@@ -2,7 +2,7 @@ import "server-only";
 import { sql, type SQL } from "drizzle-orm";
 import { loopOpenSql } from "@/lib/loop-sql";
 import type { Scope } from "./scope";
-import { askedBySql, itemReachSql } from "@/lib/asker-sql";
+import { askedBySql, itemArrSql, itemReachSql } from "@/lib/asker-sql";
 import { accountFiltersSql } from "@/lib/account-filters-sql";
 
 // SQL fragments for an Insights scope. Every query aliases items as `i`.
@@ -82,9 +82,10 @@ export const FIRST_TOLD = sql`(
 /**
  * Each item's group ARR: its account and those of duplicates merged into it,
  * rolled up through the account hierarchy so a location, its account and its
- * parent group count once (crumb_item_impact, migration 0060).
+ * parent group count once (crumb_accounts_arr, migration 0092: the same sum as
+ * crumb_item_impact, at a tenth of its cost over many requests).
  */
-export const GROUP_ARR = sql`(select arr from crumb_item_impact(i.id))`;
+export const GROUP_ARR = itemArrSql(sql`i`);
 /** Locations behind each item (asking, or under an account or parent that asks). */
 export const GROUP_LOCATIONS = sql`(select locations from crumb_item_impact(i.id))`;
 /** Accounts behind each item; a location counts as its billing account. */
