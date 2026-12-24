@@ -8,6 +8,9 @@ vi.mock("@crumb/db", () => ({
   db: { select: () => ({ from: () => ({ where: () => ({ limit: async () => found }) }) }) },
 }));
 
+// Self-host here: no customer list, so the name always carries the slug.
+vi.mock("@/lib/product-customers", () => ({ customerAccountName: async (_: string, ws: { name: string; slug: string }) => `${ws.name} (${ws.slug})` }));
+
 import { feedbackOn, feedbackToken } from "@/lib/product-feedback";
 import { verify } from "@/lib/jwt";
 import type { Session } from "@/lib/auth";

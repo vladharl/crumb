@@ -4,6 +4,7 @@ import { db, workspaces } from "@crumb/db";
 import type { Session } from "./auth";
 import { isDemo } from "./demo";
 import { sign } from "./jwt";
+import { customerAccountName } from "./product-customers";
 
 // Crumb's own feedback widget, inside Crumb: a signed-in teammate of any
 // workspace writes to the workspace named in CRUMB_FEEDBACK_WORKSPACE (a slug
@@ -21,10 +22,9 @@ export function feedbackOn(ws: { slug: string }): boolean {
   return feedbackSlug() !== null && !isDemo(ws);
 }
 
-// The company this teammate writes from. Two workspaces can share a name, and
-// an account's admin sees its people, so the unique slug is always in it.
-// ponytail: a renamed workspace starts a new account for its later teammates;
-// match accounts on the slug if that gets in the way.
+// A name no two workspaces share: an account's admin sees its people, so two
+// companies must never land in one account. lib/product-customers uses the
+// plain name where it is free.
 export function feedbackAccountName(ws: { name: string; slug: string }): string {
   return `${ws.name} (${ws.slug})`;
 }
@@ -36,7 +36,7 @@ export async function feedbackToken({ workspace, user }: Session): Promise<strin
   const slug = feedbackSlug();
   if (!slug || !feedbackOn(workspace)) return null;
   const [target] = await db
-    .select({ secret: workspaces.signingSecret })
+    .select({ id: workspaces.id, secret: workspaces.signingSecret })
     .from(workspaces)
     .where(eq(workspaces.slug, slug))
     .limit(1);
@@ -46,7 +46,7 @@ export async function feedbackToken({ workspace, user }: Session): Promise<strin
     iss: slug,
     sub: user.email,
     name: user.name,
-    account_name: feedbackAccountName(workspace),
+    account_name: await customerAccountName(target.id, workspace),
     iat: now,
     exp: now + TOKEN_TTL_SEC,
   }, target.secret);
