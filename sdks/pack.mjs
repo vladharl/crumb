@@ -9,9 +9,9 @@ import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const OUT_DIR = join(here, "../apps/dashboard/public/sdk");
-export const SDKS = { ios: "ios", android: "android", "react-native": "react-native" };
+export const SDKS = { ios: "ios", android: "android", "react-native": "react-native", flutter: "flutter" };
 // Build output and machine-local files never ship.
-const SKIP = new Set(["build", ".build", ".gradle", ".swiftpm", "node_modules", "local.properties", ".DS_Store", ".kotlin"]);
+const SKIP = new Set(["build", ".build", ".gradle", ".swiftpm", "node_modules", "local.properties", ".DS_Store", ".kotlin", ".dart_tool", "pubspec.lock", ".flutter-plugins-dependencies"]);
 
 export function files(sdk) {
   const root = join(here, SDKS[sdk]);

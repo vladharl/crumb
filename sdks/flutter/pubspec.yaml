@@ -1,0 +1,19 @@
+name: crumb_flutter
+description: Crumb feedback for Flutter apps. Ready-made screens for reports, screenshots, voice notes and replies, with an offline queue.
+version: 0.2.0
+homepage: https://crumb.localhostlabs.net
+repository: https://github.com/vladharl/crumb/tree/main/sdks/flutter
+
+environment:
+  sdk: ^3.9.0
+  flutter: ">=3.35.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^1.2.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0

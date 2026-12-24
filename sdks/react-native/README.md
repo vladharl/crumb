@@ -1,13 +1,14 @@
 # Crumb for React Native
 
-Copy this folder into your app (or add it as a local package), install
-`@react-native-async-storage/async-storage` and, if you want sends as soon as
-the network is back, `@react-native-community/netinfo`.
+Copy this folder into your app, or add it as a local package. Install
+`@react-native-async-storage/async-storage`, and
+`@react-native-community/netinfo` to send as soon as the network is back.
+React Native 0.72+. No native module of its own.
 
-```ts
+```tsx
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import NetInfo from "@react-native-community/netinfo";
-import { startCrumb } from "./crumb-react-native/src";
+import { CrumbButton, CrumbProvider, startCrumb } from "./crumb-react-native/src";
 
 export const crumb = startCrumb({
   baseUrl: "https://your-crumb-host",
@@ -16,13 +17,67 @@ export const crumb = startCrumb({
   appVersion: "4.2.1",
 });
 crumb.identify({ token: () => api.crumbToken() }); // your server signs it
-await crumb.submit({ type: "idea", title: "Let me reorder my last basket" });
+```
+
+## The screens
+
+```tsx
+<CrumbProvider crumb={crumb}>
+  <App />
+</CrumbProvider>
+
+<CrumbButton />                                          // a dot shows when your team answered
+const { open, openForm, openRequest, unread } = useCrumb(); // or your own button
+```
+
+They use the color you picked in Crumb, and follow dark mode, text size and
+the phone's language. To change that, pass `accent="#5B2EE5"` or
+`language="fr"`.
+
+Photos, a picture of the screen and voice notes need native modules. Pass
+yours, and the buttons appear. With Expo:
+
+```tsx
+import * as ImagePicker from "expo-image-picker";
+import { AudioModule, RecordingPresets, useAudioRecorder } from "expo-audio";
+import { captureScreen } from "react-native-view-shot";
+
+const audio = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
+
+<CrumbProvider
+  crumb={crumb}
+  captureScreen={() => captureScreen({ format: "jpg", quality: 0.85 })}
+  pickImages={async max => {
+    const r = await ImagePicker.launchImageLibraryAsync({ allowsMultipleSelection: true, selectionLimit: max, quality: 0.85 });
+    return (r.assets ?? []).map(a => ({ uri: a.uri, mime: a.mimeType }));
+  }}
+  recorder={{
+    start: async () => {
+      if (!(await AudioModule.requestRecordingPermissionsAsync()).granted) return false;
+      await AudioModule.setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      await audio.prepareToRecordAsync();
+      audio.record();
+    },
+    stop: async () => { await audio.stop(); return { uri: audio.uri! }; },
+  }}
+>
+```
+
+Crumb turns the recording into a filled-in form, and the customer checks it
+and sends. The microphone shows only when your workspace can read recordings.
+
+## Your own screens
+
+```ts
+await crumb.submit({ type: "idea", title: "Let me reorder my last basket", files: [{ uri: photo.uri }] });
+await crumb.myRequests();                      // their requests, unread ones marked
+await crumb.thread("FB-12");                   // the messages; marks them read
+await crumb.reply("FB-12", "Yes, also with half of it.");
 
 // one tap on a screen or feature (lands in Signals)
 await crumb.react("Checkout", "down", "Too many steps");
 
-// a voice note your recorder saved (m4a); keep the file until onSent
+// a recording (m4a): read it into a form, or send it as it is. Keep the file until onSent.
+await crumb.voiceDraft({ fileUri: recording.uri });
 await crumb.submitVoice({ fileUri: recording.uri });
 ```
-
-This is plain TypeScript over `fetch`, with no native module.
