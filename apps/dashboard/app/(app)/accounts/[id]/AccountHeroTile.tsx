@@ -3,8 +3,8 @@ import { notFound } from "next/navigation";
 import { Avatar, Card, PageHead, Pill, STATUS_LABELS } from "@crumb/ui";
 import { db, accounts, accountUsers, items } from "@crumb/db";
 import { and, eq, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { getActiveSession } from "@/lib/server";
-import { notMergedSql } from "@/lib/loop-sql";
 import { statusMix } from "@/lib/insights/status-mix";
 import { formatDate, formatMonth } from "@/lib/timefmt";
 import { AccountArrEdit } from "./AccountArrEdit";
@@ -16,6 +16,8 @@ import { hasFeature } from "@/lib/entitlements";
 import { accountRiskSignals } from "@/lib/insights/churn";
 import { riskReasons, riskWord } from "@/lib/insights/risk-words";
 
+const main = alias(items, "main");
+
 async function loadHero(workspaceId: string, accountId: string) {
   const [account] = await db
     .select()
@@ -26,14 +28,18 @@ async function loadHero(workspaceId: string, accountId: string) {
 
   const [statsRows, [{ count: requesterCount }]] = await Promise.all([
     db
-      .select({ status: items.status, count: sql<number>`COUNT(*)::int` })
+      .select({ status: main.status, count: sql<number>`COUNT(DISTINCT ${main.id})::int` })
       .from(items)
-      .where(and(eq(items.accountId, accountId), notMergedSql(items.mergedIntoId)))
-      .groupBy(items.status),
+      // A request merged into another one counts as that one, once.
+      .innerJoin(main, eq(main.id, sql`COALESCE(${items.mergedIntoId}, ${items.id})`))
+      .where(eq(items.accountId, accountId))
+      .groupBy(main.status),
     db
       .select({ count: sql<number>`COUNT(*)::int` })
       .from(accountUsers)
-      .where(eq(accountUsers.accountId, accountId)),
+      // Someone imported from a CRM who never wrote doesn't count.
+      .where(and(eq(accountUsers.accountId, accountId), sql`(EXISTS (SELECT 1 FROM items w WHERE w.submitter_id = account_users.id)
+        OR EXISTS (SELECT 1 FROM replies w WHERE w.account_user_id = account_users.id))`)),
   ]);
 
   return { account, stats: statusMix(statsRows), requesterCount };
@@ -81,6 +87,8 @@ export async function AccountHeroTile({ accountId }: { accountId: string }) {
               [String(stats.shipped),  STATUS_LABELS.shipped],
               [String(stats.declined), STATUS_LABELS.declined],
               [String(stats.deferred), STATUS_LABELS.deferred],
+              // Closed by the customer: only when there are some, so the numbers add up to Requests below.
+              ...(stats.otherClosed > 0 ? [[String(stats.otherClosed), STATUS_LABELS.resolved] as const] : []),
             ].map(([n, l]) => (
               <div key={l} className="kpi" style={{ alignItems: "center" }}>
                 <span className="num">{n}</span>

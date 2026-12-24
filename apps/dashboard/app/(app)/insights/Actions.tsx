@@ -29,7 +29,7 @@ export function NotifyButton({ shortId, canManage }: { shortId: string; canManag
       onClick={async () => {
         setState("busy");
         const r = await notifyUntoldOne(shortId);
-        if (r.ok && r.emailed) { setState("done"); toast.show({ message: `Told the customer about ${shortId}` }); router.refresh(); }
+        if (r.ok && r.emailed) { setState("done"); toast.show({ message: `Told ${r.emailed} ${r.emailed === 1 ? "person" : "people"} about ${shortId}` }); router.refresh(); }
         else { setState("idle"); toast.show({ message: r.ok ? WHY[r.reason ?? ""] ?? "No email went out." : "Couldn't send it.", tone: "error" }); }
       }}>
       {state === "done" ? "Sent" : "Notify"}
@@ -46,7 +46,7 @@ export function NotifyAllButton({ query, n, canManage }: { query: string; n: num
     <button type="button" className={s.linkBtn} disabled={pending} aria-busy={pending}
       onClick={() => start(async () => {
         const r = await notifyUntoldAll(query);
-        if (r.ok) toast.show({ message: `Emailed ${r.emailed} ${r.emailed === 1 ? "customer" : "customers"}${r.skipped ? `. ${r.skipped} had no one to email.` : "."}` });
+        if (r.ok) toast.show({ message: `Emailed ${r.emailed} ${r.emailed === 1 ? "person" : "people"}${r.skipped ? `. ${r.skipped} ${r.skipped === 1 ? "request" : "requests"} had no one to email.` : "."}` });
         else toast.show({ message: "Couldn't send them.", tone: "error" });
         router.refresh();
       })}>

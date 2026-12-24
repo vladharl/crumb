@@ -112,7 +112,7 @@ describe.skipIf(!reachable && !process.env.CI)("changelog followers and order", 
     const audience = await announcementAudience(ws!.id, ini!.id);
     expect(audience).toEqual({ reach: 2, followers: 2, alreadyHeard: 2, skipped: none, emailOn: true, openItems: 1 });
     expect(audienceLine(audience)).toBe(
-      "Publishing emails 2 customers who asked for this or follow it, and 2 followers of your public pages. 2 already heard when their request shipped.",
+      "Publishing emails 2 people who asked for this or follow it, and 2 followers of your public pages. 2 already heard when their request shipped.",
     );
     // A hand-written entry is news to Ann.
     expect(await announcementAudience(ws!.id, null)).toMatchObject({ reach: 0, followers: 2, alreadyHeard: 0, openItems: 0 });
@@ -120,7 +120,7 @@ describe.skipIf(!reachable && !process.env.CI)("changelog followers and order", 
     const r = await publishChangelogEntry(ws!, entry!.id, { origin: "https://crumb.test" });
     expect(r).toEqual({ ok: true, announced: true, delivered: 2, failed: 0, followers: 2, skipped: none, emailOn: true, marked: 0 });
     if (!r.ok) return;
-    expect(publishedMessage(r)).toBe("Sent to 2 customers and 2 followers.");
+    expect(publishedMessage(r)).toBe("Sent to 2 people and 2 followers.");
     expect(h.sent.map(m => m.to).sort()).toEqual(["bob@initech.test", "dee@initech.test"]);
     expect(h.notified).toEqual([{
       workspaceId: ws!.id, initiativeId: ini!.id, kind: "changelog",

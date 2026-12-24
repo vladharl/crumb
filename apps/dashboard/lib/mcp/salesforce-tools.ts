@@ -1,3 +1,4 @@
+import { itemArrSql, itemReachSql } from "@/lib/asker-sql";
 import "server-only";
 import { and, eq, inArray, or, sql } from "drizzle-orm";
 import { db, accounts, crmOpportunities, itemOpportunities, itemRecords, items, replies, workspaces } from "@crumb/db";
@@ -143,11 +144,8 @@ export const SALESFORCE_TOOLS: ToolDef[] = [
           type: items.type,
           status: items.status,
           updated_at: items.updatedAt,
-          accounts_asking: sql<number>`(SELECT COUNT(DISTINCT g.account_id)::int FROM items g WHERE g.id = items.id OR g.merged_into_id = items.id)`,
-          arr_at_stake: sql<string>`(
-            SELECT COALESCE(SUM(a.arr_cents), 0)::bigint FROM accounts a
-            WHERE a.id IN (SELECT g.account_id FROM items g WHERE g.id = items.id OR g.merged_into_id = items.id)
-          )`,
+          accounts_asking: sql<number>`${itemReachSql(sql`items`)}`,
+          arr_at_stake: sql<string>`${itemArrSql(sql`items`)}`,
         })
         .from(items)
         .where(inArray(items.id, ids));

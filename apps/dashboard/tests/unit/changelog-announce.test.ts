@@ -101,7 +101,7 @@ describe.skipIf(!reachable && !process.env.CI)("announcing a shipped initiative"
     expect(r).toEqual({ ok: true, announced: true, delivered: 3, failed: 0, followers: 0, skipped, emailOn: true, marked: 4 });
     if (!r.ok) return;
     expect(publishedMessage(r)).toBe(
-      "Sent to 3 customers. Marked 4 requests Shipped. 3 can't be emailed: they came in through Zendesk, have no email address, or turned updates off.",
+      "Sent to 3 people. Marked 4 requests Shipped. 3 can't be emailed: they came in through Zendesk, have no email address, or turned updates off.",
     );
 
     // One email each: the announcement, or Mia's usual Shipped email about her

@@ -154,7 +154,7 @@ export function insightsHref(scope: Scope, patch: ScopePatch = {}): string {
 }
 
 /** Drill-down: the requests behind a number, as a list. `m` names the metric. */
-export type Metric = "new" | "open" | "awaiting" | "untold" | "shipped" | "decided" | "status" | "aged" | "told" | "build" | "fix";
+export type Metric = "new" | "open" | "awaiting" | "untold" | "shipped" | "decided" | "status" | "aged" | "told" | "replied" | "heard" | "build" | "fix";
 export function requestsHref(scope: Scope, m: Metric, extra: Record<string, string> = {}, patch: ScopePatch = {}): string {
   const p = new URLSearchParams(scopeQuery(scope, { ...patch, section: "overview", split: "none", cmp: null }));
   p.set("m", m);

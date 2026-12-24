@@ -120,7 +120,7 @@ export function viewQuery(search: string | URLSearchParams): string {
 export function matchesFilters(r: InboxRow, f: InboxFilters, meId: string, known?: ReadonlySet<string>, now = Date.now()): boolean {
   if (f.status && r.status !== f.status) return false;
   if (f.type && r.type !== f.type) return false;
-  if (f.account && r.accountId !== f.account) return false;
+  if (f.account && r.accountId !== f.account && !r.mergedAccounts?.some(a => a.id === f.account)) return false;
   if (f.assignee === ASSIGNEE_ME) { if (r.assigneeId !== meId) return false; }
   else if (f.assignee === ASSIGNEE_NONE) { if (r.assigneeId !== null) return false; }
   else if (f.assignee && r.assigneeId !== f.assignee) return false;

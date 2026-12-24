@@ -12,9 +12,9 @@ import { publishEntry } from "./actions";
 
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-// "12 customers and 4 followers", "4 followers".
-const whom = (customers: number, followers: number) =>
-  [customers > 0 ? count(customers, "customer") : null, followers > 0 ? count(followers, "follower") : null]
+// "12 people and 4 followers", "4 followers".
+const whom = (people: number, followers: number) =>
+  [people > 0 ? count(people, "person", "people") : null, followers > 0 ? count(followers, "follower") : null]
     .filter(Boolean).join(" and ");
 
 // Customers a Shipped email about their own request already told.
@@ -40,7 +40,7 @@ export function skippedLine(s: Skipped): string | null {
 export function audienceLine(a: Audience): string {
   if (!a.emailOn) return "Email isn't set up yet, so publishing won't email anyone.";
   const who = [
-    a.reach > 0 ? `${count(a.reach, "customer")} who asked for this or follow it` : null,
+    a.reach > 0 ? `${count(a.reach, "person", "people")} who asked for this or follow it` : null,
     a.followers > 0 ? `${count(a.followers, "follower")} of your public pages` : null,
   ].filter(Boolean);
   const reach = who.length > 0

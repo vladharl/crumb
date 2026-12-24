@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, ne, or, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { db, accounts, aiSummaries, initiatives, items, productAreas, type AiSummary, type Workspace } from "@crumb/db";
 import { withAiBudget } from "@/lib/ai/run";
 import { summarizeRequests, type SummaryInput } from "@/lib/ai/summarize";
@@ -36,18 +37,27 @@ function onTarget(kind: SummaryKind, id: string) {
     select id from tree)`;
 }
 
-/** The requests a summary reads, newest first, already filtered and redacted. */
+const main = alias(items, "main");
+
+/** The requests a summary reads, newest first, already filtered and redacted.
+ *  A customer's own request that was merged into another customer's is still
+ *  theirs: it goes in once, in their own words (never the other customer's),
+ *  with the status of the one it was merged into. */
 export async function summaryRequests(ws: Workspace, kind: SummaryKind, id: string): Promise<SummaryInput["requests"]> {
   const rows = await db
-    .select({ shortId: items.shortId, title: items.title, body: items.body, status: items.status, source: items.source, account: accounts.name })
+    .select({ shortId: items.shortId, title: items.title, body: items.body, main: main.id, status: main.status, source: items.source, account: accounts.name })
     .from(items)
+    .innerJoin(main, eq(main.id, sql`coalesce(${items.mergedIntoId}, ${items.id})`))
     .leftJoin(accounts, eq(accounts.id, items.accountId))
-    .where(and(eq(items.workspaceId, ws.id), isNull(items.mergedIntoId), onTarget(kind, id)))
+    .where(and(eq(items.workspaceId, ws.id), onTarget(kind, id),
+      kind === "account" ? or(isNull(items.mergedIntoId), ne(main.accountId, id)) : isNull(items.mergedIntoId)))
     .orderBy(desc(items.createdAt))
     .limit(SUMMARY_MAX * 2);
+  const seen = new Set<string>();
   return rows
     // The plan's AI gate is withAiBudget's; here only the per-source off list.
     .filter(r => !(ws.aiOffSources ?? []).includes(sourceKey(r.source)))
+    .filter(r => !seen.has(r.main) && seen.add(r.main))
     .slice(0, SUMMARY_MAX)
     .map(r => ({
       shortId: r.shortId, status: r.status,

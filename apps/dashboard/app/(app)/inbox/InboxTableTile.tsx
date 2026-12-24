@@ -1,3 +1,4 @@
+import { itemReachSql } from "@/lib/asker-sql";
 import { decisionLogOn } from "@/lib/workflow";
 import { listFields } from "@/lib/custom-fields-db";
 import { getPerms } from "@/lib/permissions-server";
@@ -123,11 +124,12 @@ export async function loadItems(workspaceId: string, usualHours = 24): Promise<I
   // Reach: how many distinct accounts are asking (the merge group's account
   // count; a location counts as its billing account, as in Insights). Drives
   // the "N accounts" signal and the reach multiplier.
-  const reachAccounts = sql<number>`(
-    SELECT COUNT(DISTINCT CASE WHEN ga.level = 'location' AND ga.parent_account_id IS NOT NULL THEN ga.parent_account_id ELSE ga.id END)::int
-    FROM items g JOIN accounts ga ON ga.id = g.account_id
-    WHERE g.id = items.id OR g.merged_into_id = items.id
-  )`.as("reach_accounts");
+  const reachAccounts = sql<number>`${itemReachSql(sql`items`)}`.as("reach_accounts");
+
+  const mergedAccounts = sql<Array<{ id: string; name: string }> | null>`(
+    SELECT jsonb_agg(DISTINCT jsonb_build_object('id', ga.id, 'name', ga.name))
+    FROM items g JOIN accounts ga ON ga.id = g.account_id WHERE g.merged_into_id = items.id
+  )`.as("merged_accounts");
 
   const rows = await db
     .select({
@@ -156,6 +158,7 @@ export async function loadItems(workspaceId: string, usualHours = 24): Promise<I
       cohortIds,
       arrAtStake,
       reachAccounts,
+      mergedAccounts,
       pipeline: pipelineJsonSql.as("pipeline"),
       submitterName: accountUsers.name,
       // The Install page's Try-it preview, by the address mintTestToken signs
@@ -228,6 +231,7 @@ export async function loadItems(workspaceId: string, usualHours = 24): Promise<I
     targetHours: r.teamHours ?? usualHours,
     createdAtIso: r.createdAt.toISOString(),
     accountId: r.accountId,
+    mergedAccounts: r.mergedAccounts ?? undefined,
     accountName: r.accountName,
     accountArrCents: Number(r.accountArrCents),
     accountFields: r.accountFields ?? {},

@@ -91,7 +91,7 @@ export async function draftChangelogForInitiative(
 // tools their requests came in through, no real address, or updates turned off.
 export type Skipped = { count: number; sources: string[]; noEmail: boolean; muted: boolean };
 
-// What the ship prompt and the Publish confirm show. `reach` counts customers
+// What the ship prompt and the Publish confirm show. `reach` counts people
 // the announcement would email and `followers` the public followers it would
 // email besides them (emailOn says whether email is set up at all);
 // `alreadyHeard`, the customers left out because a Shipped email about their
@@ -285,7 +285,7 @@ export type PublishResult =
   | {
       ok: true;
       announced: true;
-      delivered: number; // customers a real provider accepted the email for (never stdout)
+      delivered: number; // people a real provider accepted the email for (never stdout)
       failed: number;    // sends that didn't go through, with email set up
       followers: number; // public followers emailed (lib/public-follows)
       skipped: Skipped;

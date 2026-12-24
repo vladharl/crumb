@@ -7,6 +7,7 @@ import { formatArr } from "@/lib/priority";
 import { HIDDEN_ARR } from "@/lib/arr-mask";
 import { parseSignalScope, PLATFORM_LABEL } from "@/lib/signals/scope";
 import { releaseList } from "@/lib/signals/query";
+import { askedBySql } from "@/lib/asker-sql";
 import { accountRiskSignals } from "@/lib/insights/churn";
 import { riskReasons } from "@/lib/insights/risk-words";
 import { renewalLabel, withinDays } from "@/lib/pipeline";
@@ -56,7 +57,7 @@ export async function RiskCard({ ws, q, hideArr, ai }: Props & { ai: boolean }) 
   const [list, signals] = await Promise.all([
     db.execute<{ id: string; name: string; arr: number; renewal: string | null; open: number }>(sql`
       select a.id, a.name, a.arr_cents::float as arr, to_char(a.renewal_date, 'YYYY-MM-DD') as renewal,
-        (select count(*)::int from items i where i.account_id = a.id and i.merged_into_id is null and i.status in (${sql.join(OPEN.map(x => sql`${x}`), sql`, `)})) as open
+        (select count(*)::int from items i where ${askedBySql(sql`i`, sql`a.id`)} and i.merged_into_id is null and i.status in (${sql.join(OPEN.map(x => sql`${x}`), sql`, `)})) as open
       from accounts a
       where a.workspace_id = ${ws}::uuid
       order by a.renewal_date asc nulls last, ${hideArr ? sql`a.name` : sql`a.arr_cents desc`}`),

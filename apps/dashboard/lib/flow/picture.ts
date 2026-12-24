@@ -30,8 +30,8 @@ async function loadPast(workspaceId: string): Promise<Past[]> {
 const loadRules = (workspaceId: string) => db.select().from(routingRules)
   .where(eq(routingRules.workspaceId, workspaceId)).orderBy(asc(routingRules.position));
 
-export type Box = { key: string; label: string; n: number; href?: string };
-export type FlowPicture = { total: number; byRule: Record<string, number>; left: number; from: Box[]; to: Box[] };
+export type Box = { key: string; label: string; n: number };
+export type FlowPicture = { total: number; capped: boolean; byRule: Record<string, number>; left: number; from: Box[]; to: Box[] };
 
 export async function flowPicture(workspaceId: string): Promise<FlowPicture> {
   const [past, rules, teams] = await Promise.all([
@@ -51,7 +51,7 @@ export async function flowPicture(workspaceId: string): Promise<FlowPicture> {
     const team = teams.find(t => t.id === rule.queueId);
     const lane = readLane(rule.outcome);
     const key = team?.id ?? lane ?? "person";
-    const box = to.get(key) ?? { key, label: team?.name ?? LANE_LABEL[lane ?? "person"], n: 0, ...(team ? { href: `/inbox?queue=${team.id}&tab=all` } : {}) };
+    const box = to.get(key) ?? { key, label: team?.name ?? LANE_LABEL[lane ?? "person"], n: 0 };
     box.n++;
     to.set(key, box);
   }
@@ -59,7 +59,7 @@ export async function flowPicture(workspaceId: string): Promise<FlowPicture> {
   const shown = ranked.length > TOP_SOURCES + 1 ? ranked.slice(0, TOP_SOURCES) : ranked;
   const rest = ranked.slice(shown.length).reduce((n, [, c]) => n + c, 0);
   return {
-    total: past.length, byRule, left,
+    total: past.length, capped: past.length === PAST_MAX, byRule, left,
     from: [
       ...shown.map(([s, n]) => ({ key: s, label: labelOf(SOURCE_OPTIONS, s) ?? s, n })),
       ...(rest ? [{ key: "rest", label: "Everything else", n: rest }] : []),

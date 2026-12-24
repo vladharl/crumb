@@ -1,4 +1,5 @@
 import "server-only";
+import { arrSums } from "@/lib/arr-sum";
 import { createHash } from "node:crypto";
 import { and, eq, inArray, isNotNull, or, sql } from "drizzle-orm";
 import { db, accounts, items, itemTickets, workspaces, type Workspace } from "@crumb/db";
@@ -104,7 +105,7 @@ async function evidenceFor(workspaceId: string, provider: string, ticketUid: str
   const linked = await db.select({ itemId: itemTickets.itemId }).from(itemTickets)
     .where(and(eq(itemTickets.workspaceId, workspaceId), eq(itemTickets.provider, provider), sameTicket));
   const heads = linked.map(l => l.itemId);
-  if (heads.length === 0) return { requests: 0, accounts: [], quotes: [], links: [] };
+  if (heads.length === 0) return { requests: 0, customers: 0, arrCents: 0, accounts: [], quotes: [], links: [] };
   const group = await db.select({
     id: items.id, shortId: items.shortId, body: items.body, title: items.title, accountId: items.accountId,
     accountName: accounts.name, arrCents: accounts.arrCents, isHead: sql<boolean>`${inArray(items.id, heads)}`,
@@ -113,6 +114,8 @@ async function evidenceFor(workspaceId: string, provider: string, ticketUid: str
     .where(and(eq(items.workspaceId, workspaceId), or(inArray(items.id, heads), inArray(items.mergedIntoId, heads))));
   const byAccount = new Map<string, { name: string; arrCents: number }>();
   for (const r of group) byAccount.set(r.accountId, { name: r.accountName, arrCents: Number(r.arrCents ?? 0) });
+  const { arr, count } = arrSums(await db.select({ id: accounts.id, arrCents: accounts.arrCents, level: accounts.level, parentId: accounts.parentAccountId })
+    .from(accounts).where(eq(accounts.workspaceId, workspaceId)));
   const origin = originFromHeaders(new Headers());
   // Quotes from the biggest accounts first, one per account.
   const seen = new Set<string>();
@@ -122,6 +125,8 @@ async function evidenceFor(workspaceId: string, provider: string, ticketUid: str
     .map(r => ({ text: r.body || r.title, account: r.accountName }));
   return {
     requests: group.length,
+    customers: count(byAccount.keys()),
+    arrCents: arr(byAccount.keys()),
     accounts: [...byAccount.values()],
     quotes,
     links: group.filter(r => r.isHead).map(r => ({ shortId: r.shortId, url: origin ? `${origin}/thread/${r.shortId}` : null })),

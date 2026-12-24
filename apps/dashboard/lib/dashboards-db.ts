@@ -64,7 +64,7 @@ export async function dashboardSections(workspaceId: string, d: Dashboard, hideA
       { shortId: "", title: `Median first reply: ${dur(k.resp.cur)}` },
       { shortId: "", title: `Open requests: ${k.open} (${k.awaiting} waiting on a first reply)` },
       { shortId: "", title: `New requests: ${k.vol.cur}${k.hasPrev ? ` (${k.vol.prev} before)` : ""}` },
-      ...(hideArr ? [] : [{ shortId: "", title: `ARR waiting on an answer: ${formatArr(k.openArr, "", "$0")}` }]),
+      ...(hideArr ? [] : [{ shortId: "", title: `ARR with open requests: ${formatArr(k.openArr, "", "$0")}` }]),
     ],
   };
   numbers.total = numbers.lines.length;

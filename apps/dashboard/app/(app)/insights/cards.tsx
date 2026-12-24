@@ -155,7 +155,7 @@ export async function KpiGrid({ ctx, targetHours, aiEntitled }: CardProps & { ta
   ]);
   const tiles = (x: D.Kpis, link: boolean) => [
     { label: "Median time to outcome", value: dur(x.loop.cur), info: "From a customer speaking up to hearing the outcome: shipped or won't ship.", delta: durDelta(x.loop, x.hasPrev), spark: x.spark.loop, down: true, sub: x.loop.curN ? `${x.loop.curN} requests closed` : "none closed yet", href: requestsHref(ctx.s, "told") },
-    { label: "Median first reply", value: dur(x.resp.cur), info: "From a request coming in to the team's first reply the customer can see.", delta: durDelta(x.resp, x.hasPrev), spark: x.spark.resp, down: true, sub: x.resp.curN ? `${x.resp.curN} answered` : "none answered yet", href: requestsHref(ctx.s, "new") },
+    { label: "Median first reply", value: dur(x.resp.cur), info: "From a request coming in to the team's first reply the customer can see.", delta: durDelta(x.resp, x.hasPrev), spark: x.spark.resp, down: true, sub: x.resp.curN ? `${x.resp.curN} answered` : "none answered yet", href: requestsHref(ctx.s, "replied") },
     { label: "Open requests", value: String(x.open), info: "Right now, whatever the range.", delta: null, spark: [], down: false, sub: "right now", href: requestsHref(ctx.s, "open") },
     { label: "ARR with open requests", value: formatArr(x.openArr, "", "$0"), info: "Combined ARR of the customers with an open request. Each customer counts once.", delta: null, spark: [], down: false, sub: "each customer once", href: requestsHref(ctx.s, "open") },
     { label: "New requests", value: String(x.vol.cur), info: "Requests that came in during the range. Duplicates merged into another count once.", delta: countDelta(x.vol.cur, x.vol.prev, x.hasPrev), spark: x.spark.vol, down: false, sub: rangeLabel(ctx.s.range).toLowerCase(), href: requestsHref(ctx.s, "new") },
@@ -203,15 +203,15 @@ function Kpi({ label, value, info, delta, spark, down, sub, href }: {
 export async function FunnelCard({ ctx, q }: CardProps) {
   const f = await D.loadFunnel(ctx);
   const steps = [
-    { key: "received", label: "Came in", n: f.received, m: "new" as const },
-    { key: "replied", label: "Got a reply", n: f.replied, m: "new" as const },
-    { key: "decided", label: "Decided", n: f.decided, m: "decided" as const },
-    { key: "shipped", label: "Shipped", n: f.shipped, m: "shipped" as const },
-    { key: "told", label: "Customer told", n: f.told, m: "told" as const },
+    { key: "received", label: "Came in", n: f.received, href: requestsHref(ctx.s, "new") },
+    { key: "replied", label: "Got a reply", n: f.replied, href: requestsHref(ctx.s, "replied") },
+    { key: "decided", label: "Decided", n: f.decided, href: requestsHref(ctx.s, "decided") },
+    { key: "shipped", label: "Shipped", n: f.shipped, href: requestsHref(ctx.s, "status", { status: "shipped" }) },
+    { key: "told", label: "Customer told", n: f.told, href: requestsHref(ctx.s, "heard") },
   ];
   return (
     <Card>
-      <CardHead title={q ?? <>From request to told <Info>For requests that came in during the range: how many got a reply, a decision (planned, shipped or won't ship), shipped, and how many of those customers were told.</Info></>} after={<Pill ring>{rangeLabel(ctx.s.range)}</Pill>} />
+      <CardHead title={q ?? <>From request to told <Info>For requests that came in during the range: how many got a reply, a decision, shipped, and in how many of those everyone who asked was told.</Info></>} after={<Pill ring>{rangeLabel(ctx.s.range)}</Pill>} />
       <div className="card-body">
         {f.received === 0 ? <Empty>No requests came in during this range.</Empty> : (
           <ol className={s.funnel}>
@@ -219,7 +219,7 @@ export async function FunnelCard({ ctx, q }: CardProps) {
               const drop = i > 0 ? steps[i - 1].n - x.n : 0;
               return (
                 <li key={x.key}>
-                  <Link href={requestsHref(ctx.s, x.m)} className={s.funnelRow}>
+                  <Link href={x.href} className={s.funnelRow}>
                     <span className={s.trailDot} data-on={x.n > 0 ? "" : undefined} aria-hidden />
                     <span className={s.funnelLabel}>{x.label}</span>
                     <Bar pct={(x.n / f.received) * 100} color={x.key === "told" ? "var(--green)" : "var(--accent)"} />
@@ -243,7 +243,7 @@ export async function UntoldCard({ ctx, canManage, q, empty }: CardProps) {
   const query = new URLSearchParams(requestsHref(ctx.s, "untold").split("?")[1]).toString();
   return (
     <Card>
-      <CardHead title={q ?? <>Shipped, customer not told <Info>Requests that shipped during the range, where the customer never got the shipped email. Notify sends it now.</Info></>} after={<Pill ring>{u.n}</Pill>} />
+      <CardHead title={q ?? <>Shipped, customer not told <Info>Requests that shipped during the range, where someone who asked hasn't heard. Notify emails them now.</Info></>} after={<Pill ring>{u.n}</Pill>} />
       <div className="card-body col gap-1">
         {u.rows.map(r => (
           <div key={r.shortId} data-gone={`/thread/${r.shortId}`} className={s.row}>
@@ -439,7 +439,7 @@ export async function TargetCard({ ctx, canManage, targetHours }: CardProps & { 
       <CardHead title="Reply target and decisions" />
       <div className={`card-body ${s.twoUp}`}>
         <div className="col gap-2">
-          <span className="eyebrow">Answered within target <Info>Share of requests from the range whose first reply came within the target. Admins and PMs can change the target.</Info></span>
+          <span className="eyebrow">Answered within target <Info>Share of requests from the range whose first reply came within the target. One still waiting past the target counts as missed. Admins and PMs can change the target.</Info></span>
           <span className={s.ringRow}>
             <svg width="64" height="64" viewBox="0 0 36 36" aria-hidden>
               <circle cx="18" cy="18" r="15" fill="none" stroke="var(--hair)" strokeWidth="5" />
@@ -450,7 +450,7 @@ export async function TargetCard({ ctx, canManage, targetHours }: CardProps & { 
               <span className="row gap-2 center text-xs muted">within <TargetPicker hours={targetHours} canManage={canManage} /></span>
             </span>
           </span>
-          <span className="text-xs muted">{k.target.of ? `${k.target.within} of ${k.target.of} answered` : "none answered yet"}</span>
+          <span className="text-xs muted">{k.target.of ? `${k.target.within} of ${k.target.of} in time` : "nothing to answer yet"}</span>
         </div>
         <div className="col gap-2">
           <span className="eyebrow">Decision rate <Info>Share of requests from the range that got a decision: planned, in progress, shipped, won't ship, set aside or resolved.</Info></span>
@@ -461,9 +461,11 @@ export async function TargetCard({ ctx, canManage, targetHours }: CardProps & { 
                 <span style={{ flexGrow: k.decided.shipped, background: "var(--green)" }} />
                 <span style={{ flexGrow: k.decided.planned, background: "var(--accent)" }} />
                 <span style={{ flexGrow: k.decided.declined, background: "var(--rust)" }} />
+                <span style={{ flexGrow: k.decided.aside, background: "var(--amber)" }} />
+                <span style={{ flexGrow: k.decided.resolved, background: STATUS_COLOR.resolved }} />
                 <span style={{ flexGrow: Math.max(0, k.decided.of - k.decided.n), background: "var(--hair-strong)" }} />
               </span>
-              <span className="text-xs muted">Shipped {k.decided.shipped} · Planned or in progress {k.decided.planned} · {STATUS_LABELS.declined} {k.decided.declined} · Open {k.decided.of - k.decided.n}</span>
+              <span className="text-xs muted">Shipped {k.decided.shipped} · Planned or in progress {k.decided.planned} · {STATUS_LABELS.declined} {k.decided.declined}{k.decided.aside > 0 && ` · ${STATUS_LABELS.deferred} ${k.decided.aside}`}{k.decided.resolved > 0 && ` · ${STATUS_LABELS.resolved} ${k.decided.resolved}`} · Open {k.decided.of - k.decided.n}</span>
             </>
           )}
           <Link href="/insights/decisions" className="text-xs link-quiet">Why we said no</Link>
