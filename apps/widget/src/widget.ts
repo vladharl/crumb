@@ -11,6 +11,7 @@ import { ICONS } from "./icons";
 import { css } from "./styles"; // minified at build time (build.mjs)
 import { captureLogs, clearLogs, recentLogs } from "./logs";
 import { canRecord, clock, MAX_SECONDS, startRecording, type Recording, type VoiceNote } from "./voice";
+import { voiceScene } from "./voice-scene";
 import { en, pickLocale, timeFormat, type Strings } from "./strings";
 import { currentOs, readOs } from "./os";
 import { redactUrl } from "./redact"; // the recorder's too: page URLs never carry secrets out
@@ -907,7 +908,7 @@ function init(config: Config) {
   // send; Crumb hears it once to fill in the form and keeps nothing.
   // `id`: its upload, once sent. `typed`: they chose a type themselves.
   type Listening = { kind: "recording"; rec: Recording | null; tick?: ReturnType<typeof setInterval> };
-  type VoiceState = { kind: "idle" } | Listening | { kind: "working" };
+  type VoiceState = { kind: "idle" } | Listening | { kind: "working"; since: number };
   let voice = { kind: "idle" } as VoiceState;
   let voiceNote: (VoiceNote & { id?: string }) | null = null;
   let voiceFilled = false;
@@ -1754,7 +1755,7 @@ function init(config: Config) {
     if (voice.kind !== "recording" || !voice.rec) return;
     const { rec, tick } = voice;
     clearInterval(tick);
-    const mine = voice = { kind: "working" as const };
+    const mine = voice = { kind: "working" as const, since: Date.now() };
     moveFocus = '[data-act="voice-cancel"]';
     render();
     const note = await rec.stop();
@@ -1797,7 +1798,8 @@ function init(config: Config) {
           <button class="primary" data-act="voice-done"${voice.rec ? "" : ` aria-disabled="true"`}>${ICONS.check}<span>${t.voiceDone}</span></button>
         </div>`;
     if (voice.kind === "working") return `
-        <div class="voice">
+        <div class="voice busy">
+          ${voiceScene(Date.now() - voice.since)}
           <span class="voice-wait" data-live>${t.voiceWorking}</span>
           <button class="outline" data-act="voice-cancel">${t.cancel}</button>
         </div>`;
