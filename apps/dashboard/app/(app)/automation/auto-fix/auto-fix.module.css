@@ -13,3 +13,18 @@
 @media (max-width: 640px) {
   .grid { grid-template-columns: minmax(0, 1fr); }
 }
+/* Files it never changes: the repository's tree in a dropdown. */
+.files { width: 100%; max-width: none; max-height: 320px; outline: none; }
+.node { gap: 0; }
+.node:focus-visible { outline: none; background: var(--hover); box-shadow: inset 2px 0 0 var(--focus-ring); }
+.fold { flex: none; display: grid; place-items: center; width: 14px; color: var(--mute); }
+.fold svg { width: 10px; height: 10px; }
+.unfolded svg { transform: rotate(90deg); }
+/* The box is easier to hit than it looks. */
+.box { flex: none; align-self: stretch; display: grid; place-items: center; width: 32px; margin: -6px 0; }
+.box > span { display: grid; place-items: center; width: 16px; height: 16px; border: var(--border-strong); border-radius: 4px; color: var(--cream); }
+.box svg { width: 10px; height: 10px; }
+.box i { width: 8px; height: 2px; background: var(--accent-deep); }
+.boxOn > span { background: var(--accent-deep); border-color: var(--accent-deep); }
+.boxLocked { opacity: .5; }
+.note { flex: none; margin-left: 8px; }

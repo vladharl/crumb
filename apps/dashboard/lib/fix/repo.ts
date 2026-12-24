@@ -89,6 +89,31 @@ async function readRepo(access: GithubAccess, repo: string): Promise<RepoState> 
   };
 }
 
+// More than this and only the folders are listed.
+const MAX_LISTED = 10_000;
+export type RepoTree = { files: string[]; folders: string[]; gone: string[]; partial: boolean };
+
+/**
+ * What a fix could touch, for "Files it never changes": source and test files.
+ * `gone`: paths in `saved` that aren't in the repository now. Throws when
+ * GitHub doesn't answer.
+ */
+export async function listRepo(access: GithubAccess, repo: string, saved: readonly string[]): Promise<RepoTree> {
+  const r = await githubApi(access, `/repos/${repo}/git/trees/HEAD?recursive=1`);
+  if (!r.ok) throw new Error(`github_tree_failed: ${r.status}`);
+  const { tree = [], truncated = false } = (await r.json()) as { tree?: Array<{ path: string; type: string }>; truncated?: boolean };
+  const all = new Set(tree.map((t) => t.path.toLowerCase()));
+  const files = tree.filter((t) => t.type === "blob" && (sourcePath(t.path) || testPath(t.path))).map((t) => t.path);
+  const partial = truncated || files.length > MAX_LISTED;
+  return {
+    files: files.length > MAX_LISTED ? [] : files,
+    folders: files.length > MAX_LISTED ? [...new Set(files.filter((f) => f.includes("/")).map((f) => f.slice(0, f.lastIndexOf("/"))))].slice(0, MAX_LISTED) : [],
+    // A cut list can't tell what is missing.
+    gone: truncated ? [] : saved.filter((p) => !all.has(p.toLowerCase())),
+    partial,
+  };
+}
+
 export async function loadRepo(access: GithubAccess, repo: string): Promise<RepoFile[]> {
   const r = await githubApi(access, `/repos/${repo}/tarball`);
   if (!r.ok || !r.body) throw new Error(`github_tarball_failed: ${r.status}`);
