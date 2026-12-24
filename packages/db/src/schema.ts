@@ -2857,6 +2857,7 @@ export const agentProposals = pgTable("agent_proposals", {
   detail: varchar("detail", { length: 24 }),
   reason: text("reason").notNull(),
   // pending | accepted | rejected | stale (the thing changed before anyone answered)
+  // | none (the reviewer looked and had nothing to propose; people never see it)
   status: varchar("status", { length: 10 }).notNull().default("pending"),
   model: varchar("model", { length: 64 }),
   decidedByWorkspaceUserId: uuid("decided_by_workspace_user_id").references(() => workspaceUsers.id, { onDelete: "set null" }),
