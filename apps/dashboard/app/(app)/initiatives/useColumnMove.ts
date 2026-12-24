@@ -30,6 +30,19 @@ export function placeInLane(shown: string[], id: string, slot: number | null): s
   return [...others.slice(0, i), id, ...others.slice(i)];
 }
 
+/**
+ * With a filter on, a lane shows only some of its cards. The slot in the whole
+ * lane (`full`) for a `slot` in what shows (`shown`): just before the card
+ * that sits there now, or right after the last one that shows.
+ */
+export function fullSlot(full: string[], shown: string[], id: string, slot: number | null): number | null {
+  if (slot === null || full.length === shown.length) return slot;
+  const from = shown.indexOf(id);
+  if (from !== -1 && (slot === from || slot === from + 1)) return full.indexOf(id);
+  if (shown.length === 0) return null;
+  return slot < shown.length ? full.indexOf(shown[slot]!) : full.indexOf(shown[shown.length - 1]!) + 1;
+}
+
 export const movedMessage = (target: BoardCol) =>
   `Moved to ${COLUMN_LABEL[target]}. Emailing its followers in ${STATUS_EMAIL_DELAY_MS / 1000} seconds.`;
 export const MOVE_UNDONE = "Undone. Its followers weren't emailed.";

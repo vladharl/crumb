@@ -32,6 +32,39 @@ export function keepInView(menu: HTMLElement | null) {
   if (dx) menu.style.translate = `${Math.round(dx)}px 0`;
 }
 
+/** Pin an open menu to its button on the screen itself, so a panel that
+ *  scrolls doesn't cut it off. It opens upwards when that side has more room,
+ *  and follows the button as the panel scrolls. Returns the clean-up. */
+export function floatMenu(menu: HTMLElement | null, button: HTMLElement | null): () => void {
+  if (!menu || !button) return () => {};
+  const place = () => {
+    const b = button.getBoundingClientRect();
+    const below = window.innerHeight - b.bottom - 12;
+    const above = b.top - 12;
+    menu.style.maxHeight = "";
+    const want = Math.min(menu.scrollHeight + 2, parseFloat(getComputedStyle(menu).maxHeight) || Infinity);
+    const up = want > below && above > below;
+    const height = Math.min(want, up ? above : below);
+    Object.assign(menu.style, {
+      position: "fixed", right: "auto", bottom: "auto", left: "0px", top: "0px",
+      minWidth: `${b.width}px`, maxHeight: `${height}px`, translate: "",
+    });
+    // Measured, not assumed: a transformed parent moves where (0, 0) is.
+    const at = menu.getBoundingClientRect();
+    menu.style.left = `${b.left - at.left}px`;
+    menu.style.top = `${(up ? b.top - 4 - height : b.bottom + 4) - at.top}px`;
+    keepInView(menu);
+  };
+  const onScroll = (e: Event) => { if (!menu.contains(e.target as Node)) place(); };
+  place();
+  window.addEventListener("scroll", onScroll, true);
+  window.addEventListener("resize", place);
+  return () => {
+    window.removeEventListener("scroll", onScroll, true);
+    window.removeEventListener("resize", place);
+  };
+}
+
 /** Placeholder rows for a menu whose list is loading. */
 export function DropdownSkeleton() {
   return (
@@ -74,6 +107,8 @@ export type DropdownProps = {
   buttonStyle?: CSSProperties;
   /** Menu min-width matches the trigger by default; override if needed. */
   menuStyle?: CSSProperties;
+  /** Lay the menu over whatever clips it: for a dropdown inside a panel that scrolls. */
+  floating?: boolean;
 };
 
 /**
@@ -121,6 +156,7 @@ export function Dropdown({
   className,
   buttonStyle,
   menuStyle,
+  floating = false,
 }: DropdownProps) {
   const [open, setOpen] = useState(false);
   // -1: the first enabled row (a fresh menu, or a new filter).
@@ -221,7 +257,11 @@ export function Dropdown({
     if (r) setFlip(window.innerHeight - r.bottom < 280 && r.top > 280);
   }, [open]);
 
-  useLayoutEffect(() => { if (open) keepInView(menuRef.current); }, [open, flip, options.length]);
+  useLayoutEffect(() => {
+    if (!open) return;
+    if (floating) return floatMenu(menuRef.current, btnRef.current);
+    keepInView(menuRef.current);
+  }, [open, flip, floating, options.length, query]);
 
   // Opening moves focus into the menu and brings the current value into view.
   useEffect(() => {
@@ -305,7 +345,7 @@ export function Dropdown({
       {open && (
         <div
           ref={menuRef}
-          className={`dd-menu ${flip ? "up" : ""}`}
+          className={`dd-menu ${flip && !floating ? "up" : ""}`}
           style={menuStyle}
           onKeyDown={onKey}
         >

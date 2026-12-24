@@ -3,7 +3,8 @@
 import { Roll } from "@/components/Roll";
 import { Info } from "../insights/charts";
 import { inTab } from "./view-query";
-import { rowDueMs, type InboxRow } from "./InboxTable";
+import type { InboxRow } from "./InboxTable";
+import { rowDueMs } from "./view-query";
 
 // What waits, in one row of tiles. "To answer" is also the number beside Inbox
 // in the menu and on Home. "Nobody's yet" and "Late" are parts of it.

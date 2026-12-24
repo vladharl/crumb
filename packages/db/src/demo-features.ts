@@ -13,7 +13,7 @@ import {
   workspaces, accounts, accountUsers, items, replies, replyMentions, initiatives, statusEvents, changelogEntries,
   productAreas, productLines, customFields, customRoles, workspaceUsers, crmOpportunities, itemOpportunities, itemRecords,
   queues, routingRules, tags, itemTags, itemTickets, customerNotifications, notices, noticeRecipients, dashboards,
-  insightViews, inboxViews, aiSummaries, roadmapViews, roadmapFollows, portalVotes, conversations, conversationMessages,
+  insightViews, savedViewPeople, savedViews, aiSummaries, roadmapViews, roadmapFollows, portalVotes, conversations, conversationMessages,
   agentProposals, agentRuns, dedupeSuggestions, initiativeSuggestions, inboundCaptures, integrationConnections, analyticsConnections, cohorts, cohortMembers, usageEvents,
   type CustomValues, type ItemContext, type AccountSuccess,
 } from "./schema";
@@ -628,7 +628,18 @@ export async function seedFeatures(c: DemoCtx): Promise<void> {
     { workspaceId: wsId, workspaceUserId: tm.PR!.id, name: "Bugs this month", query: "t=30d&type=bug", shared: true },
     { workspaceId: wsId, workspaceUserId: tm.TO!.id, name: "Revenue behind Drive", query: `v=revenue&area=${c.areaId["Files / Drive"]}`, shared: true },
   ]);
-  await db.insert(inboxViews).values([{ workspaceUserId: tm.DV!.id, name: "Open bugs", query: "type=bug&status=open" }]);
+  // What the team lines up on: roadmap and inbox views, most of them shared.
+  type C = [string, string, (string[] | number | string)?];
+  const f = (...conds: Array<C | { j: "or"; c: C[] }>) => `f=${encodeURIComponent(JSON.stringify({ j: "and", c: conds }))}`;
+  const quarterEnd = (n: number) => { const d = ago(0); return new Date(Date.UTC(d.getUTCFullYear(), (Math.floor(d.getUTCMonth() / 3) + 1 + n) * 3, 0)).toISOString().slice(0, 10); };
+  const shared = await db.insert(savedViews).values([
+    { workspaceId: wsId, workspaceUserId: tm.PR!.id, page: "roadmap", name: "Next quarter", audience: "everyone", query: f(["date", "before", quarterEnd(1)], ["stage", "not", ["shipped"]]) },
+    { workspaceId: wsId, workspaceUserId: tm.HS!.id, page: "roadmap", name: "Big asks", audience: "everyone", query: `as=list&sort=arr&${f(["stage", "not", ["shipped"]], { j: "or", c: [["arr", "over", 650_000], ["customers", "over", 3]] })}` },
+    { workspaceId: wsId, workspaceUserId: tm.PR!.id, page: "roadmap", name: "Planning with Tomás", audience: "some", query: `group=owner&${f(["stage", "is", ["next", "later"]])}` },
+    { workspaceId: wsId, workspaceUserId: tm.HS!.id, page: "inbox", name: "Bugs nobody owns", audience: "everyone", query: `tab=all&${f(["type", "is", ["bug"]], ["status", "is", ["open"]], ["owner", "is", ["__none"]])}` },
+    { workspaceId: wsId, workspaceUserId: tm.DV!.id, page: "inbox", name: "Open bugs", audience: "me", query: f(["type", "is", ["bug"]], ["status", "is", ["open"]]) },
+  ]).returning({ id: savedViews.id, audience: savedViews.audience });
+  await db.insert(savedViewPeople).values(shared.filter(v => v.audience === "some").map(v => ({ viewId: v.id, workspaceUserId: tm.TO!.id })));
 
   // A role that can work requests and never sees money.
   const [role] = await db.insert(customRoles).values({ workspaceId: wsId, name: "Support agent", baseRole: "pm", deny: ["arr.view", "data.export", "accounts.import"] }).returning({ id: customRoles.id });

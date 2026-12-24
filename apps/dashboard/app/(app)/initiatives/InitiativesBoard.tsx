@@ -1,16 +1,16 @@
 "use client";
 
 import { useIsDemo, noteDemoChange } from "@/components/demo-context";
-import { useEffect, useLayoutEffect, useRef, useState, useTransition, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition, type CSSProperties } from "react";
 import { createPortal, flushSync } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Card, Ic, SkeletonBlock, Switch } from "@crumb/ui";
+import { Btn, Card, Ic, SkeletonBlock, Switch } from "@crumb/ui";
 import type { Announce } from "@/lib/changelog";
 import { AnnouncePrompt } from "@/app/(app)/changelog/Announce";
 import { InitiativeStatusPill } from "./InitiativeChip";
 import { reorderInitiatives, setInitiativePublic, updateInitiative } from "./actions";
-import { MOVE_UNDONE, moveEmailsFollowers, movedMessage, placeInLane } from "./useColumnMove";
+import { MOVE_UNDONE, fullSlot, moveEmailsFollowers, movedMessage, placeInLane } from "./useColumnMove";
 import { formatArr } from "@/lib/priority";
 import { isMaskedArr } from "@/lib/arr-mask";
 import { formatDate } from "@/lib/timefmt";
@@ -19,7 +19,18 @@ import { useToast } from "@/components/toast";
 import { NO_TARGET, targetText } from "@/lib/roadmap-timeline";
 import { useFlip } from "@/lib/flip";
 import { useCardDrag } from "@/lib/useCardDrag";
+import { active, describe, EMPTY } from "@/lib/views/query";
+import { compare, GROUPS, laneOf, lanesBy, passes, readRoadmap, roadmapFields, roadmapQuery, SORTS, writeRoadmap, type As, type GroupBy, type RoadmapLists, type RoadmapView, type Sort } from "@/lib/views/roadmap";
+import type { SavedView } from "@/lib/views/url";
+import { DisplayMenu } from "@/components/views/DisplayMenu";
+import { FilterButton } from "@/components/views/FilterButton";
+import { useViews } from "@/components/views/useViews";
+import { ViewActions, type Teammate } from "@/components/views/ViewActions";
+import { ViewMenu } from "@/components/views/ViewMenu";
+import { ViewNotes } from "@/components/views/ViewNotes";
+import vcss from "@/components/views/views.module.css";
 import { EmailMoveConfirm, skipEmailConfirm } from "./EmailMoveConfirm";
+import { RoadmapList } from "./RoadmapList";
 
 export type BoardCol = "now" | "next" | "later";
 export type BoardKey = BoardCol | "unscheduled" | "shipped";
@@ -41,6 +52,14 @@ export type BoardItem = {
   // count. Lets the Now/Next/Later board be read by revenue, not gut feel.
   arrAtStakeCents: number;
   accountCount: number;
+  // What the filter reads (lib/views/roadmap RoadmapFacts).
+  ownerId: string | null;
+  confidence: string | null;
+  requestCount: number;
+  customerIds: string[];
+  areaIds: string[];
+  nextRenewalMs: number | null;
+  fields: Record<string, string[]>;
   ownerName: string | null;
   createdAt: string; // ISO
   // The day it's aimed at (YYYY-MM-DD), else only its quarter.
@@ -57,12 +76,10 @@ const COLUMNS: Array<{ key: BoardKey; label: string; hint: string }> = [
   { key: "shipped", label: "Shipped", hint: "Recently shipped first" },
 ];
 
-const colOf = (key: Exclude<BoardKey, "shipped">): BoardCol | null => (key === "unscheduled" ? null : key);
+/** The page's own view, above the saved ones. */
+const PRESETS = [{ value: "all", label: "All items" }];
 
-// Shipped is a status, not a column (lib/roadmap): a shipped card sits in
-// Shipped whatever its column, and goes back there if it's un-shipped.
-const laneOf = (i: Pick<BoardItem, "status" | "column">): BoardKey =>
-  i.status === "shipped" ? "shipped" : i.column ?? "unscheduled";
+const colOf = (key: Exclude<BoardKey, "shipped">): BoardCol | null => (key === "unscheduled" ? null : key);
 
 const sortCards = (a: BoardItem, b: BoardItem) => a.order - b.order || a.shortId.localeCompare(b.shortId);
 const newestShipped = (a: BoardItem, b: BoardItem) => (b.shippedAt ?? "").localeCompare(a.shippedAt ?? "") || sortCards(a, b);
@@ -109,20 +126,47 @@ const unheld = (list: BoardItem[], h: Held) => list.map(i => (i.id === h.id ? { 
 const SR_ONLY: CSSProperties = { position: "absolute", width: 1, height: 1, overflow: "hidden", clipPath: "inset(50%)", whiteSpace: "nowrap" };
 
 // When it's aimed for, or when it shipped.
-function Target({ it }: { it: BoardItem }) {
+export function Target({ it }: { it: BoardItem }) {
   if (it.shippedAt) return <span className="text-xs muted">Shipped {formatDate(it.shippedAt)}</span>;
   const t = targetText(it.targetDate, it.targetQuarter);
   return <span suppressHydrationWarning className={`text-xs ${t.late ? "inbox-late" : t.text === NO_TARGET ? "muted" : ""}`}>{t.text}</span>;
 }
 
-export function InitiativesBoard({ initial, canManage }: { initial: BoardItem[]; canManage: boolean }) {
+export function InitiativesBoard({ initial, canManage, lists, views: savedViews, team, canShare, arrHidden, meId, nowMs }: {
+  initial: BoardItem[];
+  canManage: boolean;
+  /** What the filter's menus offer. */
+  lists: RoadmapLists;
+  views: SavedView[];
+  /** The teammates a view can be shared with. */
+  team: Teammate[];
+  canShare: boolean;
+  /** The role can't see ARR: amounts are stand-ins, and nothing filters or sorts by them. */
+  arrHidden: boolean;
+  meId: string;
+  nowMs: number;
+}) {
   const router = useRouter();
   const toast = useToast();
   const [items, setItems] = useState<BoardItem[]>(initial);
   // The demo's viewer may drag cards between the open lanes: the board shows
   // the move and saves nothing. Shipping stays out, since it emails people.
   const demo = useIsDemo();
-  const canDrag = canManage || demo;
+  const canEdit = canManage || demo;
+
+  // The view: what the filter lets through, and how it is laid out. All of it
+  // lives in the URL (lib/views).
+  const views = useViews("roadmap", savedViews, roadmapQuery);
+  const view = useMemo(() => readRoadmap(views.params), [views.params]);
+  const sort: Sort = arrHidden && view.sort === "arr" ? "order" : view.sort;
+  const allFields = useMemo(() => roadmapFields(lists), [lists]);
+  const fields = useMemo(() => (arrHidden ? allFields.filter(f => !f.arr) : allFields), [allFields, arrHidden]);
+  const filter = useMemo(() => active(view.q, allFields, arrHidden), [view.q, allFields, arrHidden]);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [naming, setNaming] = useState(false);
+  const setView = (patch: Partial<RoadmapView>, replace = false) => views.update(p => writeRoadmap({ ...readRoadmap(p), ...patch }), replace);
+  // Cards move only where the lanes are stages in their own order.
+  const canDrag = canEdit && view.as === "board" && view.group === "stage" && sort === "order";
   const [error, setError] = useState<string | null>(null);
   const [, startTransition] = useTransition();
   // The ship-and-announce prompt for a card just dropped on Shipped.
@@ -206,7 +250,10 @@ export function InitiativesBoard({ initial, canManage }: { initial: BoardItem[];
     held.current = { id: card.id, from: { column: card.column, order: card.order }, column, orderedIds, toastId, ...pending };
   }
 
-  const byCol = (key: BoardKey) => items.filter(i => laneOf(i) === key).sort(key === "shipped" ? newestShipped : sortCards);
+  const shown = items.filter(i => passes(i, filter.q, allFields, meId, nowMs));
+  const inOrder = (list: BoardItem[], key: string) =>
+    sort !== "order" ? [...list].sort(compare(sort)) : [...list].sort(key === "shipped" ? newestShipped : sortCards);
+  const byCol = (key: BoardKey, list = shown) => inOrder(list.filter(i => laneOf(i) === key), key);
 
   // Scale every initiative's revenue meter against the board's largest, so the
   // bars are comparable across columns. `|| 1` guards the empty board.
@@ -257,7 +304,8 @@ export function InitiativesBoard({ initial, canManage }: { initial: BoardItem[];
     const inTarget = base.filter(i => laneOf(i) === targetKey).sort(sortCards);
     // The slot counts the lane as shown, a held card where it waits; the other
     // cards keep their order either way.
-    const orderedIds = placeInLane(byCol(targetKey).map(i => i.id), id, slot);
+    const full = byCol(targetKey, items).map(i => i.id);
+    const orderedIds = placeInLane(full, id, fullSlot(full, byCol(targetKey).map(i => i.id), id, slot));
     const noop = dragged.column === target && orderedIds.join() === inTarget.map(i => i.id).join();
     // Private and unscheduled cards (and moves within a column) email no one.
     const emails = target !== null && moveEmailsFollowers(dragged, target);
@@ -312,9 +360,9 @@ export function InitiativesBoard({ initial, canManage }: { initial: BoardItem[];
   // A lane as it shows: while a card is up, the others close ranks around its
   // slot. A pointer drag keeps the card's own node, hidden, where it started
   // (iOS stops sending touch events to a node that leaves the page).
+  type Lane = { key: string; label: string; hint?: string; items: BoardItem[] };
   type Entry = { kind: "card" | "lifted" | "source"; it: BoardItem } | { kind: "slot" };
-  function laneView(key: BoardKey): Entry[] {
-    const list = byCol(key);
+  function laneView(key: string, list: BoardItem[]): Entry[] {
     if (!drag || !dragged) return list.map(it => ({ kind: "card", it }));
     const out: Entry[] = list.filter(i => i.id !== drag.id).map(it => ({ kind: "card", it }));
     if (drag.lane === key) {
@@ -325,7 +373,8 @@ export function InitiativesBoard({ initial, canManage }: { initial: BoardItem[];
   }
 
   // The card's face: the link that opens it, and its Public and Move controls.
-  function cardFace(it: BoardItem, c: (typeof COLUMNS)[number], colItems: BoardItem[], idx: number, movable: boolean, ghost = false) {
+  function cardFace(it: BoardItem, lane: Lane, idx: number, movable: boolean, ghost = false) {
+    const colItems = lane.items;
     // Customers can't see an unscheduled card, so Public is locked
     // there (one already public can still be switched off).
     const hidden = laneOf(it) === "unscheduled";
@@ -343,7 +392,7 @@ export function InitiativesBoard({ initial, canManage }: { initial: BoardItem[];
           draggable={false}
           tabIndex={ghost ? -1 : undefined}
           aria-describedby={movable && !ghost ? "board-kb-hint" : undefined}
-          onKeyDown={movable && !ghost ? (e => onKeyDown(e, it.id, drag?.id === it.id ? drag.lane : c.key, it.name, laneLabel)) : undefined}
+          onKeyDown={movable && !ghost ? (e => onKeyDown(e, it.id, drag?.id === it.id ? drag.lane : laneOf(it), it.name, laneLabel)) : undefined}
           className="col gap-2"
           style={{
             padding: canManage ? "12px 12px 10px" : 12,
@@ -360,6 +409,7 @@ export function InitiativesBoard({ initial, canManage }: { initial: BoardItem[];
           <div className="row gap-2 center" style={{ flexWrap: "wrap" }}>
             <span className="text-2xs mono muted">{it.shortId}</span>
             <InitiativeStatusPill status={it.status} />
+            {view.group !== "stage" && laneOf(it) !== "shipped" && <span className="text-2xs muted">{laneLabel(laneOf(it))}</span>}
           </div>
           {/* Revenue at stake: the same "$ + tonal meter" unit
               as the inbox, rolled up to the initiative. Shown
@@ -435,9 +485,9 @@ export function InitiativesBoard({ initial, canManage }: { initial: BoardItem[];
                         const btn = e.currentTarget;
                         // Reordering can re-insert this card's node, which drops focus: put it back.
                         snapshot();
-                        flushSync(() => moveCard(it.id, c.key, step < 0 ? idx - 1 : idx + 2));
+                        flushSync(() => moveCard(it.id, laneOf(it), step < 0 ? idx - 1 : idx + 2));
                         btn.focus();
-                        setPlacedSay(`${it.name} is ${step < 0 ? idx : idx + 2} of ${colItems.length} in ${c.label}.`);
+                        setPlacedSay(`${it.name} is ${step < 0 ? idx : idx + 2} of ${colItems.length} in ${lane.label}.`);
                       }}
                       style={{ width: 24, height: 24, padding: 0, ...(end ? { opacity: 0.35, pointerEvents: "none" } : null) }}
                     >
@@ -454,11 +504,31 @@ export function InitiativesBoard({ initial, canManage }: { initial: BoardItem[];
     );
   }
 
+  const lanes: Lane[] = view.group === "stage"
+    ? COLUMNS.map(c => ({ ...c, items: byCol(c.key) }))
+    : lanesBy(shown, view.group).map(l => ({ ...l, items: inOrder(l.items, l.key) }));
+
   return (
     <div className="col gap-3">
       <span aria-live="polite" style={SR_ONLY}>{placedSay}</span>
       <span id="board-kb-hint" style={SR_ONLY}>Press Space to pick the card up and move it with the arrow keys.</span>
       {error && <span className="text-xs" style={{ color: "var(--err-text)" }}>{error}</span>}
+      {items.length > 0 && (
+        <>
+          <div className={vcss.bar}>
+            <ViewMenu label="Roadmap view" presets={PRESETS} preset="all" views={views.all} view={views.view}
+              onPreset={() => views.open(null)} onView={views.open} onNew={views.changed ? () => setNaming(true) : undefined} />
+            <FilterButton q={view.q} fields={fields} count={filter.count} shown={shown.length} total={items.length} open={filterOpen} onOpen={setFilterOpen} onChange={(q, replace) => setView({ q }, replace)} />
+            <DisplayMenu rows={[
+              { label: "Show as", value: view.as, options: [{ value: "board", label: "Board" }, { value: "list", label: "List" }], onChange: v => setView({ as: v as As }) },
+              { label: "Group by", value: view.group, options: view.as === "board" ? GROUPS.filter(g => g.value !== "none") : GROUPS, onChange: v => setView({ group: v as GroupBy }) },
+              { label: "Sort by", value: sort, options: SORTS.filter(o => !(arrHidden && o.arr)), onChange: v => setView({ sort: v as Sort }) },
+            ]} />
+            <ViewActions views={views} team={team} canShare={canShare || demo} naming={naming} onNaming={setNaming} />
+          </div>
+          <ViewNotes says={describe(filter.q, allFields)} onFilter={() => setFilterOpen(true)} skippedArr={filter.skippedArr} inView={!!views.view} missing={views.missing} />
+        </>
+      )}
       {/* Empty board: name the next step (the .inbox-empty styles are the app's empty state). */}
       {items.length === 0 && (
         <Card>
@@ -472,7 +542,15 @@ export function InitiativesBoard({ initial, canManage }: { initial: BoardItem[];
           </div>
         </Card>
       )}
-      {canDrag && items.length > 0 && (
+      {items.length > 0 && shown.length === 0 && (
+        <Card>
+          <div className="inbox-empty quiet">
+            <p className="inbox-empty-head">No roadmap items match</p>
+            <Btn sm onClick={() => setView({ q: EMPTY })}>Clear the filter</Btn>
+          </div>
+        </Card>
+      )}
+      {canDrag && shown.length > 0 && (
         <span className="board-hint-touch text-xs muted">Press and hold a card to move it.</span>
       )}
       {asking && (
@@ -484,10 +562,10 @@ export function InitiativesBoard({ initial, canManage }: { initial: BoardItem[];
           onCancel={() => { const a = asking; setAsking(null); setItems(a.base); }}
         />
       )}
-      <div className="board-cols" ref={boardRef}>
-        {COLUMNS.map(c => {
-          const colItems = byCol(c.key);
-          const view = laneView(c.key);
+      {view.as === "list" && shown.length > 0 && <RoadmapList lanes={lanes} group={view.group} arrHidden={arrHidden} />}
+      {view.as === "board" && (shown.length > 0 || items.length === 0) && <div className="board-cols" ref={boardRef}>
+        {lanes.map(c => {
+          const entries = laneView(c.key, c.items);
           const isColTarget = drag?.mode === "pointer" && drag.lane === c.key;
           // Shipped runs full width under the board, its cards on the board's
           // own grid (each padded as a column pads its cards, so they line up).
@@ -498,7 +576,7 @@ export function InitiativesBoard({ initial, canManage }: { initial: BoardItem[];
             <div key={c.key} className="col gap-2" style={shipped ? { gridColumn: "1 / -1" } : undefined}>
               <div className="col gap-0" style={{ padding: "2px 2px 6px" }}>
                 <span className="serif text-md">{c.label}</span>
-                <span className="text-xs muted">{c.hint}</span>
+                {c.hint && <span className="text-xs muted">{c.hint}</span>}
               </div>
               {shipped && announce && (
                 <div style={{ maxWidth: 560 }}>
@@ -515,12 +593,12 @@ export function InitiativesBoard({ initial, canManage }: { initial: BoardItem[];
                   padding: shipped ? 0 : 4,
                 }}
               >
-                {view.every(e => e.kind === "source") && (
+                {entries.every(e => e.kind === "source") && (
                   <div style={{ gridColumn: "1 / -1", margin: shipped ? 4 : 0, border: "1px dashed var(--line, var(--hair))", borderRadius: "var(--r-sm)", padding: 14, textAlign: "center" }}>
-                    <span className="text-xs muted">{canManage ? (shipped ? "Drop a card here to mark it shipped" : "Drop here") : "—"}</span>
+                    <span className="text-xs muted">{canManage && canDrag ? (shipped ? "Drop a card here to mark it shipped" : "Drop here") : "—"}</span>
                   </div>
                 )}
-                {view.map(e => {
+                {entries.map(e => {
                   if (e.kind === "slot") {
                     return (
                       <div key="__slot" data-slot data-flip="__slot" style={shipped ? { padding: 4 } : undefined}>
@@ -529,7 +607,7 @@ export function InitiativesBoard({ initial, canManage }: { initial: BoardItem[];
                     );
                   }
                   const it = e.it;
-                  const idx = colItems.indexOf(it);
+                  const idx = c.items.indexOf(it);
                   const source = e.kind === "source";
                   const lifted = e.kind === "lifted";
                   return (
@@ -539,9 +617,9 @@ export function InitiativesBoard({ initial, canManage }: { initial: BoardItem[];
                       data-flip={source ? undefined : it.id}
                       className={`board-card${movable ? " movable" : ""}${source ? " drag-source" : ""}${lifted ? " lifted" : ""}`}
                       style={shipped ? { padding: 4 } : undefined}
-                      onPointerDown={movable ? (ev => onPointerDown(ev, it.id, c.key)) : undefined}
+                      onPointerDown={movable ? (ev => onPointerDown(ev, it.id, laneOf(it))) : undefined}
                     >
-                      {cardFace(it, c, colItems, idx, movable)}
+                      {cardFace(it, c, idx, movable)}
                     </div>
                   );
                 })}
@@ -549,10 +627,10 @@ export function InitiativesBoard({ initial, canManage }: { initial: BoardItem[];
             </div>
           );
         })}
-      </div>
+      </div>}
       {ghost && dragged && createPortal(
         <div ref={ghostEl} className="drag-ghost" style={{ left: ghost.left, top: ghost.top, width: ghost.width }} aria-hidden="true">
-          {cardFace(dragged, COLUMNS.find(c => c.key === laneOf(dragged))!, byCol(laneOf(dragged)), 0, false, true)}
+          {cardFace(dragged, lanes.find(l => l.key === laneOf(dragged))!, 0, false, true)}
         </div>,
         document.body,
       )}
