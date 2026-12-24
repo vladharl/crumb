@@ -1,5 +1,6 @@
 "use server";
 
+import { may } from "@/lib/permissions";
 import { revalidatePath } from "next/cache";
 import { and, eq } from "drizzle-orm";
 import { db, accountUsers, items } from "@crumb/db";
@@ -13,7 +14,7 @@ export type Result = { ok: true } | { ok: false; error: string };
 // from the portal, the widget and email (account_users.blocked_at).
 export async function moderate(itemId: string, action: Moderation | "ban"): Promise<Result> {
   const { workspace, user } = await getActiveSession();
-  if (user.role === "viewer" || isDemo(workspace)) return { ok: false, error: "You can't moderate the portal." };
+  if (!may(user, "requests.edit") || isDemo(workspace)) return { ok: false, error: "You can't moderate the portal." };
   if (action === "ban") {
     const [it] = await db.select({ submitterId: items.submitterId }).from(items)
       .where(and(eq(items.id, itemId), eq(items.workspaceId, workspace.id))).limit(1);

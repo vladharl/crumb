@@ -1,5 +1,6 @@
 "use server";
 
+import { may } from "@/lib/permissions";
 import { sql } from "drizzle-orm";
 import { eq } from "drizzle-orm";
 import { db, workspaces } from "@crumb/db";
@@ -15,7 +16,7 @@ const TEST_TOKEN_TTL_SEC = 15 * 60;
 // exactly as a vendor's server would (lib/jwt.ts verifies it).
 export async function mintTestToken(): Promise<{ ok: true; token: string } | { ok: false; error: string }> {
   const { workspace, user } = await requireSession();
-  if (user.role !== "admin" && user.role !== "pm") return { ok: false, error: "forbidden" };
+  if (!may(user, "customers.edit")) return { ok: false, error: "forbidden" };
 
   const now = Math.floor(Date.now() / 1000);
   const token = sign({
@@ -40,7 +41,7 @@ export async function widgetFirstPingAt(): Promise<string | null> {
 
 export async function revealSecret(): Promise<{ ok: true; secret: string } | { ok: false; error: string }> {
   const { workspace, user } = await requireSession();
-  if (user.role !== "admin") return { ok: false, error: "admin_only" };
+  if (!may(user, "connections.manage")) return { ok: false, error: "admin_only" };
 
   const [row] = await db
     .select({ secret: workspaces.signingSecret })
@@ -53,7 +54,7 @@ export async function revealSecret(): Promise<{ ok: true; secret: string } | { o
 
 export async function rotateSecret(): Promise<{ ok: true; secret: string } | { ok: false; error: string }> {
   const { workspace, user } = await requireSession();
-  if (user.role !== "admin") return { ok: false, error: "admin_only" };
+  if (!may(user, "connections.manage")) return { ok: false, error: "admin_only" };
 
   const [row] = await db
     .update(workspaces)

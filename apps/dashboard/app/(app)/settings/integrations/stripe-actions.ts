@@ -1,5 +1,6 @@
 "use server";
 
+import { may, type Permission } from "@/lib/permissions";
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db, accounts, billingCustomers, workspaces } from "@crumb/db";
@@ -19,16 +20,16 @@ export type StripeResult = { ok: true } | { ok: false; error: string };
 
 const KEY_RE = /^(rk|sk)_(live|test)_[A-Za-z0-9]{10,}$/;
 
-async function session(roles: string[], needsPlan = true) {
+async function session(perm: Permission, needsPlan = true) {
   const { workspace, user } = await getActiveSession();
-  if (!roles.includes(user.role)) return { ok: false as const, error: "forbidden" };
+  if (!may(user, perm)) return { ok: false as const, error: "forbidden" };
   if (isDemo(workspace)) return { ok: false as const, error: "demo_read_only" };
   if (needsPlan && !integrationsAllowed(workspace)) return { ok: false as const, error: "plan_required" };
   return { ok: true as const, workspace, user };
 }
 
 export async function connectStripe(rawKey: string): Promise<StripeResult> {
-  const s = await session(["admin"]);
+  const s = await session("connections.manage");
   if (!s.ok) return s;
   const key = (rawKey ?? "").trim();
   if (key.startsWith("pk_")) return { ok: false, error: "publishable_key" };
@@ -52,7 +53,7 @@ export async function connectStripe(rawKey: string): Promise<StripeResult> {
 
 // Accounts keep the ARR Stripe gave them; it stops refreshing.
 export async function disconnectStripe(): Promise<StripeResult> {
-  const s = await session(["admin"], false);
+  const s = await session("connections.manage", false);
   if (!s.ok) return s;
   await db.update(workspaces)
     .set({ billingStripeKey: null, billingStripeConnectedAt: null, billingStripeSyncedAt: null })
@@ -64,7 +65,7 @@ export async function disconnectStripe(): Promise<StripeResult> {
 }
 
 export async function syncStripeNow(): Promise<StripeResult> {
-  const s = await session(["admin", "pm"]);
+  const s = await session("customers.edit");
   if (!s.ok) return s;
   if (!s.workspace.billingStripeKey) return { ok: false, error: "not_connected" };
   void syncStripeArr(s.workspace);
@@ -79,7 +80,7 @@ export async function getStripeStatus(): Promise<{ running: boolean; lastError: 
 // "Not matched" row → an existing account, a new account named after the
 // customer, or out of the list. A hand-made link sticks across syncs.
 export async function linkStripeCustomer(customerId: string, accountId: string | "new"): Promise<StripeResult> {
-  const s = await session(["admin", "pm"]);
+  const s = await session("customers.edit");
   if (!s.ok) return s;
   const [c] = await db.select().from(billingCustomers)
     .where(and(eq(billingCustomers.workspaceId, s.workspace.id), eq(billingCustomers.id, customerId))).limit(1);
@@ -103,7 +104,7 @@ export async function linkStripeCustomer(customerId: string, accountId: string |
 }
 
 export async function ignoreStripeCustomer(customerId: string): Promise<StripeResult> {
-  const s = await session(["admin", "pm"]);
+  const s = await session("customers.edit");
   if (!s.ok) return s;
   await db.update(billingCustomers).set({ ignored: true })
     .where(and(eq(billingCustomers.workspaceId, s.workspace.id), eq(billingCustomers.id, customerId)));

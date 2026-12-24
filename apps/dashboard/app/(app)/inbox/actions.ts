@@ -1,5 +1,7 @@
 "use server";
 
+import type { SessionUser } from "@/lib/auth";
+import { may } from "@/lib/permissions";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { and, eq, inArray } from "drizzle-orm";
@@ -13,12 +15,10 @@ import { decisionLogOn, needsReason } from "@/lib/workflow";
 import { log } from "@/lib/log";
 
 // Status changes + assignment are manage actions — viewers are read-only.
-function canManage(role: string): boolean {
-  return role === "admin" || role === "pm";
-}
+const canManage = (user: Parameters<typeof may>[0]) => may(user, "requests.edit");
 
-function actorOf(workspaceId: string, user: { id: string; role: string }): VendorActor {
-  return { workspaceId, actorWorkspaceUserId: user.id, role: user.role as VendorRole };
+function actorOf(workspaceId: string, user: SessionUser): VendorActor {
+  return { workspaceId, actorWorkspaceUserId: user.id, role: user.role, perms: user.perms };
 }
 
 export type BulkResult = { ok: true; affected: number } | { ok: false; error: string };
@@ -62,7 +62,7 @@ export async function bulkUpdateStatus(itemIds: string[], status: string, reason
   if (REASON_REQUIRED.has(status) && !why) return { ok: false, error: "reason_required" };
 
   const { workspace: ws, user } = await getActiveSession();
-  if (!canManage(user.role)) return { ok: false, error: "forbidden" };
+  if (!canManage(user)) return { ok: false, error: "forbidden" };
   if (needsReason(status, decisionLogOn(ws.workflow)) && !why) return { ok: false, error: "reason_required" };
 
   const ids = [...new Set(itemIds)];
@@ -111,7 +111,7 @@ export async function bulkAssign(
   if (!validIds(itemIds)) return { ok: false, error: "no_items" };
 
   const { workspace: ws, user } = await getActiveSession();
-  if (!canManage(user.role)) return { ok: false, error: "forbidden" };
+  if (!canManage(user)) return { ok: false, error: "forbidden" };
 
   const rows = await db
     .select({ id: items.id, shortId: items.shortId, assigneeId: items.assigneeId })
@@ -149,7 +149,7 @@ export type ActionResult = { ok: true } | { ok: false; error: string };
 export async function acceptTriageAssignee(itemId: string): Promise<ActionResult> {
   if (typeof itemId !== "string" || !itemId) return { ok: false, error: "no_item" };
   const { workspace: ws, user } = await getActiveSession();
-  if (!canManage(user.role)) return { ok: false, error: "forbidden" };
+  if (!canManage(user)) return { ok: false, error: "forbidden" };
 
   const [it] = await db
     .select({ shortId: items.shortId, suggested: items.aiSuggestedAssigneeId })
@@ -175,7 +175,7 @@ export async function acceptTriageAssignee(itemId: string): Promise<ActionResult
 export async function dismissTriage(itemId: string): Promise<ActionResult> {
   if (typeof itemId !== "string" || !itemId) return { ok: false, error: "no_item" };
   const { workspace: ws, user } = await getActiveSession();
-  if (!canManage(user.role)) return { ok: false, error: "forbidden" };
+  if (!canManage(user)) return { ok: false, error: "forbidden" };
 
   await db
     .update(items)

@@ -1,5 +1,6 @@
 "use server";
 
+import { may } from "@/lib/permissions";
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db, accountUsers } from "@crumb/db";
@@ -12,10 +13,10 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 // One person's details, read when their row is opened.
 export async function getPerson(accountUserId: string): Promise<{ ok: true; person: PersonDetails } | { ok: false; error: string }> {
-  const { workspace } = await getActiveSession({ demoReads: true });
+  const { workspace, user } = await getActiveSession({ demoReads: true });
   if (typeof accountUserId !== "string" || !UUID_RE.test(accountUserId)) return { ok: false, error: "not_found" };
   const person = await loadPerson(workspace, accountUserId);
-  return person ? { ok: true, person } : { ok: false, error: "not_found" };
+  return person ? { ok: true, person: may(user, "recordings.view") ? person : { ...person, replays: [] } } : { ok: false, error: "not_found" };
 }
 
 // Take back a spam mark's block (account_users.blocked_at, set by Mark as spam
@@ -24,7 +25,7 @@ export async function getPerson(accountUserId: string): Promise<{ ok: true; pers
 // the mark; scoped to the session's workspace.
 export async function unblockPerson(accountUserId: string): Promise<{ ok: true } | { ok: false; error: string }> {
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin") return { ok: false, error: "admin_only" };
+  if (!may(user, "settings.manage")) return { ok: false, error: "admin_only" };
   if (typeof accountUserId !== "string" || !UUID_RE.test(accountUserId)) return { ok: false, error: "not_found" };
 
   const [row] = await db
@@ -43,7 +44,7 @@ export async function unblockPerson(accountUserId: string): Promise<{ ok: true }
 // to the widget's browser language, then detection). Admins and PMs.
 export async function setPersonLang(accountUserId: string, lang: string): Promise<{ ok: true } | { ok: false; error: string }> {
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin" && user.role !== "pm") return { ok: false, error: "forbidden" };
+  if (!may(user, "customers.edit")) return { ok: false, error: "forbidden" };
   if (typeof accountUserId !== "string" || !UUID_RE.test(accountUserId)) return { ok: false, error: "not_found" };
   const locale = lang === "" ? null : normalizeLang(lang);
   if (lang !== "" && !locale) return { ok: false, error: "bad_locale" };

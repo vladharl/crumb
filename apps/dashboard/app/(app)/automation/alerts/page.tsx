@@ -1,3 +1,4 @@
+import { may } from "@/lib/permissions";
 import Link from "next/link";
 import { desc, eq } from "drizzle-orm";
 import { Card, CardHead, PageHead } from "@crumb/ui";
@@ -34,7 +35,7 @@ function describe(c: SignalAlertConfig, topicName: (id: string) => string): stri
 
 export default async function Alerts() {
   const { workspace, user } = await getActiveSession();
-  const canEdit = user.role === "admin" || user.role === "pm";
+  const canEdit = may(user, "requests.edit");
   const [rules, fired, options, members, channels] = await Promise.all([
     db.select().from(signalAlertRules).where(eq(signalAlertRules.workspaceId, workspace.id)).orderBy(signalAlertRules.createdAt),
     db.select().from(signalAlerts).where(eq(signalAlerts.workspaceId, workspace.id)).orderBy(desc(signalAlerts.createdAt)).limit(50),

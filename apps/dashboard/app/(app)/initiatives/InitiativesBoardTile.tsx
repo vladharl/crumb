@@ -2,7 +2,7 @@ import { db, initiatives, workspaceUsers } from "@crumb/db";
 import { asc, eq, sql } from "drizzle-orm";
 import { getActiveSession } from "@/lib/server";
 import { getPerms } from "@/lib/permissions-server";
-import { can } from "@/lib/permissions";
+import { can, may } from "@/lib/permissions";
 import { maskArrDeep } from "@/lib/arr-mask";
 import { loopOpenSql } from "@/lib/loop-sql";
 import { followerCountSql, shippedAtSql, voteArrSql } from "@/lib/roadmap";
@@ -80,7 +80,7 @@ export async function InitiativesBoardTile() {
     shippedAt: r.shippedAt?.toISOString() ?? null,
   }));
 
-  const canManage = user.role === "admin" || user.role === "pm";
+  const canManage = may(user, "roadmap.edit");
   // A role without "See ARR" gets stand-ins (lib/arr-mask).
   const shown = can(await getPerms(), "arr.view") ? initial : maskArrDeep(initial);
   return <InitiativesBoard initial={shown} canManage={canManage} />;

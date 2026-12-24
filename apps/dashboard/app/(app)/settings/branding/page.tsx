@@ -1,3 +1,4 @@
+import { may } from "@/lib/permissions";
 import { headers } from "next/headers";
 import { getActiveSession } from "@/lib/server";
 import { originFromHeaders } from "@/lib/origin";
@@ -25,13 +26,13 @@ export default async function BrandingPage() {
   // A domain still waiting for DNS is checked again on each visit (at most
   // once a minute), so the card catches up without a button press.
   let check: DomainCheck | null = null;
-  if (ws.customDomain && ws.customDomainStatus !== "active" && user.role === "admin"
+  if (ws.customDomain && ws.customDomainStatus !== "active" && may(user, "settings.manage")
       && (!ws.customDomainCheckedAt || Date.now() - ws.customDomainCheckedAt.getTime() > 60_000)) {
     check = await checkDomain(ws);
   }
   const [links, accountRows] = await Promise.all([
-    user.role === "admin" ? listViews(ws.id) : Promise.resolve([]),
-    user.role === "admin"
+    may(user, "settings.manage") ? listViews(ws.id) : Promise.resolve([]),
+    may(user, "settings.manage")
       ? db.select({ id: accounts.id, name: accounts.name }).from(accounts).where(eq(accounts.workspaceId, ws.id)).orderBy(asc(accounts.name)).limit(2000)
       : Promise.resolve([]),
   ]);
@@ -47,10 +48,10 @@ export default async function BrandingPage() {
         initialOffsetY={ws.launcherOffsetY ?? 0}
         initialProductUrl={ws.productUrl}
       />
-      <LanguageCard initial={cleanLocale(ws.locale) ?? "en"} isAdmin={user.role === "admin"} />
+      <LanguageCard initial={cleanLocale(ws.locale) ?? "en"} isAdmin={may(user, "settings.manage")} />
       <PublicPagesCard
         enabled={ws.publicPagesEnabled}
-        isAdmin={user.role === "admin"}
+        isAdmin={may(user, "settings.manage")}
         // A slug from before the reserved list (lib/provision): the app's own
         // routes answer /<slug>/roadmap there, now or later, so no links.
         addressTaken={RESERVED_SLUGS.has(ws.slug)}
@@ -58,7 +59,7 @@ export default async function BrandingPage() {
         changelogUrl={`${pages}/changelog`}
       />
       <DomainCard
-        isAdmin={user.role === "admin"}
+        isAdmin={may(user, "settings.manage")}
         domain={ws.customDomain}
         status={check?.status ?? (ws.customDomainStatus === "active" ? "active" : ws.customDomain ? "pending" : null)}
         records={ws.customDomain && ws.customDomainToken ? recordsFor(ws.customDomain, ws.customDomainToken, check) : []}
@@ -67,7 +68,7 @@ export default async function BrandingPage() {
         pagesOn={ws.publicPagesEnabled || readPortal(ws.portal).enabled}
       />
       <RoadmapLinksCard
-        isAdmin={user.role === "admin"}
+        isAdmin={may(user, "settings.manage")}
         accounts={accountRows}
         links={links.map(l => ({
           id: l.id, name: l.name, url: `${origin}/r/${l.token}`, accountName: l.accountName,

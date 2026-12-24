@@ -213,7 +213,7 @@ function CaptureRowInline({ capture, accounts, canWrite }: { capture: CaptureRow
           {error && <span className="text-xs" style={{ color: "var(--err-text)" }}>{error}</span>}
         </>
       ) : (
-        <span className="text-xs muted">Only admins and PMs can sort messages.</span>
+        <span className="text-xs muted">Your role can't sort messages.</span>
       )}
     </div>
   );

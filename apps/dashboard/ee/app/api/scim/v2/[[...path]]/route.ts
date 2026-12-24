@@ -46,13 +46,13 @@ async function getUser(ws: Workspace, id: string) {
   return u ?? null;
 }
 
-// SCIM must not lock a workspace out: the last active admin stays on.
-async function isLastAdmin(ws: Workspace, id: string): Promise<boolean> {
+// SCIM must not lock a workspace out: the last active owner stays on.
+async function isLastOwner(ws: Workspace, id: string): Promise<boolean> {
   const [r] = await db.select({ n: sql<number>`count(*)::int` }).from(workspaceUsers)
-    .where(and(eq(workspaceUsers.workspaceId, ws.id), eq(workspaceUsers.role, "admin"),
+    .where(and(eq(workspaceUsers.workspaceId, ws.id), eq(workspaceUsers.isOwner, true),
       isNull(workspaceUsers.deactivatedAt), ne(workspaceUsers.id, id)));
-  const [me] = await db.select({ role: workspaceUsers.role }).from(workspaceUsers).where(eq(workspaceUsers.id, id));
-  return me?.role === "admin" && (r?.n ?? 0) === 0;
+  const [me] = await db.select({ isOwner: workspaceUsers.isOwner }).from(workspaceUsers).where(eq(workspaceUsers.id, id));
+  return !!me?.isOwner && (r?.n ?? 0) === 0;
 }
 
 async function groupMembers(ids: string[], ws: Workspace) {
@@ -130,7 +130,7 @@ async function handle(req: NextRequest, ctx: { params: { path?: string[] } }) {
     if (!user) return err(404, "User not found");
     if (method === "GET") return scim(userResource(user, slug));
     if (method === "DELETE") {
-      if (await isLastAdmin(ws, user.id)) return err(409, "The last admin can't be turned off", "mutability");
+      if (await isLastOwner(ws, user.id)) return err(409, "The last owner can't be turned off", "mutability");
       if (!user.deactivatedAt) {
         await setActive(ws, user.id, false);
         await recordAudit(ws.id, { action: "scim.user_deactivated", actor: SCIM_ACTOR, target: who(user) });
@@ -141,7 +141,7 @@ async function handle(req: NextRequest, ctx: { params: { path?: string[] } }) {
       const b = await body(req);
       if (!b) return err(400, "Invalid JSON", "invalidSyntax");
       const input = method === "PUT" ? readUser(b) : patchToInput(user, Array.isArray(b.Operations) ? b.Operations : []);
-      if (input.active === false && await isLastAdmin(ws, user.id)) return err(409, "The last admin can't be turned off", "mutability");
+      if (input.active === false && await isLastOwner(ws, user.id)) return err(409, "The last owner can't be turned off", "mutability");
       try {
         const fresh = await updateUser(ws, user, input);
         if (!!fresh.deactivatedAt !== !!user.deactivatedAt) {

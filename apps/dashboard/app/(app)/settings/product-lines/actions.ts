@@ -1,5 +1,6 @@
 "use server";
 
+import { may } from "@/lib/permissions";
 import { revalidatePath } from "next/cache";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { db, productAreas, productLines, workspaceUsers } from "@crumb/db";
@@ -13,14 +14,14 @@ const UUID = /^[0-9a-f-]{36}$/i;
 
 async function admin() {
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin" || isDemo(workspace)) throw new Error("forbidden");
+  if (!may(user, "settings.manage") || isDemo(workspace)) throw new Error("forbidden");
   return workspace;
 }
 
 const done = () => { revalidatePath("/settings/product-lines"); revalidatePath("/insights/portfolio"); };
 
 export async function saveLine(input: { id?: string; name: string; ownerId: string | null; themeIds: string[] }): Promise<Result> {
-  let ws; try { ws = await admin(); } catch { return { ok: false, error: "Only admins can change products." }; }
+  let ws; try { ws = await admin(); } catch { return { ok: false, error: "Your role can't change products." }; }
   const name = String(input.name ?? "").replace(/\s+/g, " ").trim().slice(0, 60);
   if (!name) return { ok: false, error: "Name the product." };
   if (input.ownerId) {
@@ -70,7 +71,7 @@ export async function saveLine(input: { id?: string; name: string; ownerId: stri
 }
 
 export async function deleteLine(id: string): Promise<Result> {
-  let ws; try { ws = await admin(); } catch { return { ok: false, error: "Only admins can change products." }; }
+  let ws; try { ws = await admin(); } catch { return { ok: false, error: "Your role can't change products." }; }
   if (!UUID.test(id)) return { ok: false, error: "Product not found." };
   await db.delete(productLines).where(and(eq(productLines.id, id), eq(productLines.workspaceId, ws.id)));
   done();

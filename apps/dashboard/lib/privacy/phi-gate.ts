@@ -1,3 +1,4 @@
+import { may } from "@/lib/permissions";
 import "server-only";
 import { isCloud } from "@/lib/tier";
 import { licensed } from "@/lib/license";
@@ -15,8 +16,5 @@ export function phiOn(ws: { enterprise: boolean; redactKinds: string[] | null })
   return phiEntitled(ws) && (ws.redactKinds ?? []).includes("phi");
 }
 
-/** May this teammate open originals and review reports? Empty list = admins. */
-export function isPhiReviewer(ws: { phiReviewerIds: string[] | null }, user: { id: string; role: string }): boolean {
-  const ids = ws.phiReviewerIds ?? [];
-  return ids.length ? ids.includes(user.id) : user.role === "admin";
-}
+/** May this teammate open originals and review reports? */
+export const isPhiReviewer = (user: Parameters<typeof may>[0]): boolean => may(user, "phi.open");

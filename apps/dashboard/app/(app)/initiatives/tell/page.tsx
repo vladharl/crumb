@@ -1,3 +1,4 @@
+import { may } from "@/lib/permissions";
 import Link from "next/link";
 import { Card, CardHead, PageHead } from "@crumb/ui";
 import { getActiveSession } from "@/lib/server";
@@ -13,7 +14,7 @@ export const metadata = { title: "Tell customers" };
 // The last step of a request: what shipped, and who still has to hear it.
 export default async function TellCustomers() {
   const { workspace, user } = await getActiveSession();
-  const canTell = (user.role === "admin" || user.role === "pm") && !isDemo(workspace);
+  const canTell = may(user, "roadmap.edit") && !isDemo(workspace);
   const [untold, done, told] = await Promise.all([untoldRequests(workspace.id), ticketDoneUntold(workspace.id), toldRequests(workspace.id)]);
   return (
     <>

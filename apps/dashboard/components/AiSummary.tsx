@@ -1,3 +1,4 @@
+import { may } from "@/lib/permissions";
 import Link from "next/link";
 import { getActiveSession } from "@/lib/server";
 import { hasFeature } from "@/lib/entitlements";
@@ -24,7 +25,7 @@ export async function AiSummary({ kind, id, bare }: {
     <SummaryLive
       key={`${kind}:${id}`} kind={kind} id={id} bare={bare} error={error}
       due={ai && (running || (!error && summaryDue(row, requests)))}
-      canRun={ai && user.role !== "viewer"}
+      canRun={ai && may(user, "requests.edit")}
     >
       {row && (
         <div className="col gap-3">

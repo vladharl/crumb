@@ -7,12 +7,12 @@ import { recordAudit } from "@/lib/audit";
 //
 // SCIM group to role mapping. Each mapped group gives its members a role.
 // A member in several mapped groups gets the strongest: a higher base role
-// wins (admin, then PM, then viewer), and at the same base a plain role beats
-// a custom one, since a custom role only takes permissions away. A member in
-// no mapped group keeps the role they have. The last active admin is never
-// moved off admin.
+// wins (admin, PM, support, then viewer), and at the same base a plain role beats
+// a custom one. A member in no mapped group keeps the role they have. Owners
+// and people whose role was changed in Crumb are left alone, and the last
+// active admin is never moved off admin.
 
-const RANK: Record<string, number> = { admin: 3, pm: 2, viewer: 1 };
+const RANK: Record<string, number> = { admin: 4, pm: 3, support: 2, viewer: 1 };
 
 export type RoleChoice = { role: string; customRoleId: string | null; label: string };
 
@@ -48,6 +48,7 @@ export async function applyGroupRoles(workspaceId: string, userIds?: string[]): 
     .where(and(eq(workspaceUsers.workspaceId, workspaceId), inArray(workspaceUsers.id, ids), isNull(workspaceUsers.deactivatedAt)));
   let changed = 0;
   for (const u of users) {
+    if (u.isOwner || u.roleSetHere) continue;
     const pick = pickRole(mapped.filter(g => g.memberIds.includes(u.id)).map(g => g.roleKey!), customs);
     if (!pick || (pick.role === u.role && pick.customRoleId === (u.customRoleId ?? null))) continue;
     if (u.role === "admin" && pick.role !== "admin") {

@@ -53,11 +53,11 @@ export async function seedDemo(slug: string): Promise<string> {
 
   const team = await db.insert(workspaceUsers).values([
     { workspaceId: ws.id, email: "demo@googol.example",  name: "Demo visitor",  role: "viewer", initials: "DV", guideCompletedAt: new Date() },
-    { workspaceId: ws.id, email: "priya@googol.example", name: "Priya Raman",   role: "admin",  initials: "PR" },
+    { workspaceId: ws.id, email: "priya@googol.example", name: "Priya Raman",   role: "admin", isOwner: true,  initials: "PR" },
     { workspaceId: ws.id, email: "tomas@googol.example", name: "Tomás Ortega",  role: "pm",     initials: "TO" },
     { workspaceId: ws.id, email: "hana@googol.example",  name: "Hana Sato",     role: "pm",     initials: "HS" },
     { workspaceId: ws.id, email: "kwame@googol.example", name: "Kwame Mensah",  role: "pm",     initials: "KM" },
-    { workspaceId: ws.id, email: "lena@googol.example",  name: "Lena Fischer",  role: "pm",     initials: "LF" },
+    { workspaceId: ws.id, email: "lena@googol.example",  name: "Lena Fischer",  role: "support",     initials: "LF" },
   ]).returning();
   const tm = Object.fromEntries(team.map((u) => [u.initials, u]));
   // Nobody here gets digests or nudges.

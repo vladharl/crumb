@@ -51,7 +51,7 @@ function humanError(code: string): string {
     case "bad_quarter":          return "Pick a quarter from the list.";
     case "bad_confidence":       return "Pick a confidence from the list.";
     case "bad_owner":            return "That teammate isn't in this workspace.";
-    case "forbidden":            return "Only admins and PMs can edit roadmap items.";
+    case "forbidden":            return "Your role can't edit roadmap items.";
     default:                     return "Couldn't save. Try again.";
   }
 }

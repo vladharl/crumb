@@ -101,7 +101,7 @@ describe.skipIf(!reachable && !process.env.CI)("SCIM endpoint", () => {
       .values({ slug: `scim-${randomUUID().slice(0, 8)}`, name: "SCIM test", enterprise: true })
       .returning({ id: workspaces.id });
     wsId = ws.id;
-    const [a] = await db.insert(workspaceUsers).values({ workspaceId: wsId, email: "admin@acme.com", name: "Admin", initials: "AD", role: "admin" }).returning();
+    const [a] = await db.insert(workspaceUsers).values({ workspaceId: wsId, email: "admin@acme.com", name: "Admin", initials: "AD", role: "admin", isOwner: true }).returning();
     adminId = a.id;
     const t = newScimToken();
     token = t.raw;
@@ -138,7 +138,7 @@ describe.skipIf(!reachable && !process.env.CI)("SCIM endpoint", () => {
     expect(await resolveApiKey(raw)).toBeNull();
   });
 
-  it("never turns off the last admin", async () => {
+  it("never turns off the last owner", async () => {
     expect((await call("DELETE", `Users/${adminId}`)).status).toBe(409);
   });
 

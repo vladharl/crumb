@@ -1,4 +1,5 @@
 import "server-only";
+import type { Perms } from "@/lib/permissions";
 import { and, asc, eq, inArray, isNotNull, lt } from "drizzle-orm";
 import { db, items, itemLogs, replies, attachments, itemEmbeddings, phiVault, phiIncidents, workspaces, type Workspace } from "@crumb/db";
 import { isEncryptionConfigured, open, seal } from "@/lib/crypto-at-rest";
@@ -30,8 +31,8 @@ export const QUARANTINED_BODY = "This request was reported for health informatio
 const MIN_REASON = 5;
 const DAY = 86_400_000;
 
-type Actor = { id: string; name: string; email?: string | null; role: string };
-type VaultWs = Pick<Workspace, "id" | "slug" | "enterprise" | "redactKinds" | "phiVault" | "phiVaultDays" | "phiReviewerIds">;
+type Actor = { id: string; name: string; email?: string | null; role: string; perms: Perms };
+type VaultWs = Pick<Workspace, "id" | "slug" | "enterprise" | "redactKinds" | "phiVault" | "phiVaultDays">;
 type Ref = { itemId?: string | null; replyId?: string | null; attachmentId?: string | null };
 
 export function vaultReady(): boolean {
@@ -41,7 +42,7 @@ export function vaultReady(): boolean {
 async function vaultWs(workspaceId: string): Promise<VaultWs | null> {
   const [ws] = await db.select({
     id: workspaces.id, slug: workspaces.slug, enterprise: workspaces.enterprise, redactKinds: workspaces.redactKinds,
-    phiVault: workspaces.phiVault, phiVaultDays: workspaces.phiVaultDays, phiReviewerIds: workspaces.phiReviewerIds,
+    phiVault: workspaces.phiVault, phiVaultDays: workspaces.phiVaultDays,
   }).from(workspaces).where(eq(workspaces.id, workspaceId)).limit(1);
   return ws ?? null;
 }
@@ -97,7 +98,7 @@ export type Original =
 /** Open one original for a reviewer, with a reason. Logged. */
 export async function openOriginal(workspaceId: string, user: Actor, vaultId: string, reason: string): Promise<{ ok: true; original: Original } | { ok: false; error: string }> {
   const ws = await vaultWs(workspaceId);
-  if (!ws || !isPhiReviewer(ws, user)) return { ok: false, error: "Only PHI reviewers can open originals." };
+  if (!ws || !isPhiReviewer(user)) return { ok: false, error: "Only PHI reviewers can open originals." };
   const why = reason.trim();
   if (why.length < MIN_REASON) return { ok: false, error: "Say why you need the original." };
   const [row] = await db.select({ v: phiVault, shortId: items.shortId, filename: attachments.filename })
@@ -162,7 +163,7 @@ export async function reportPhi(workspaceId: string, user: Actor, itemId: string
 
 async function openIncident(workspaceId: string, user: Actor, incidentId: string) {
   const ws = await vaultWs(workspaceId);
-  if (!ws || !isPhiReviewer(ws, user)) return { error: "Only PHI reviewers can resolve reports." } as const;
+  if (!ws || !isPhiReviewer(user)) return { error: "Only PHI reviewers can resolve reports." } as const;
   const [inc] = await db.select().from(phiIncidents)
     .where(and(eq(phiIncidents.id, incidentId), eq(phiIncidents.workspaceId, workspaceId))).limit(1);
   if (!inc) return { error: "Report not found." } as const;

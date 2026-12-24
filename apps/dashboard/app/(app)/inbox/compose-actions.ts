@@ -1,5 +1,6 @@
 "use server";
 
+import { may } from "@/lib/permissions";
 import { revalidatePath } from "next/cache";
 import { getActiveSession } from "@/lib/server";
 import { composeItem } from "@/lib/compose";
@@ -21,7 +22,7 @@ export async function composeOnBehalf(input: {
   body?: string;
 }): Promise<ComposeResult> {
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin" && user.role !== "pm") return { ok: false, error: "forbidden" };
+  if (!may(user, "requests.edit")) return { ok: false, error: "forbidden" };
   // Fields picked one by one: a server action's argument is whatever the
   // client sent, so spreading it would let it override workspaceId (another
   // tenant), the plan, the source or the announce/triage flags.

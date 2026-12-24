@@ -105,15 +105,14 @@ function navGroups(): NavGroup[] {
   ];
 }
 
-// ⌘K actions. `roles` hides what a role can't do: viewers can't compose or
-// create initiatives, and only admins invite. /inbox, /initiatives and
+// ⌘K actions. `perm` hides what this person can't do. /inbox, /initiatives and
 // /settings/team open their form when they see the param.
 const ACTIONS: CommandItem[] = [
-  { label: "Compose feedback", href: "/inbox?compose=1", keywords: "new create log on behalf customer email call", roles: ["admin", "pm"] },
-  { label: "New roadmap item", href: "/initiatives?new=1", keywords: "create theme roadmap", roles: ["admin", "pm"] },
-  { label: "Invite a teammate", href: "/settings/team?invite=1", keywords: "member add user team", roles: ["admin"] },
-  { label: "Message many customers", href: "/notices?new=1", keywords: "mass notify everyone shipped email braze marketing cloud announce", roles: ["admin", "pm"] },
-  { label: "New rule", href: "/automation/rules/new", keywords: "routing route assign team queue who gets what automation", roles: ["admin"] },
+  { label: "Compose feedback", href: "/inbox?compose=1", keywords: "new create log on behalf customer email call", perm: "requests.edit" },
+  { label: "New roadmap item", href: "/initiatives?new=1", keywords: "create theme roadmap", perm: "roadmap.edit" },
+  { label: "Invite a teammate", href: "/settings/team?invite=1", keywords: "member add user team", perm: "team.manage" },
+  { label: "Message many customers", href: "/notices?new=1", keywords: "mass notify everyone shipped email braze marketing cloud announce", perm: "requests.edit" },
+  { label: "New rule", href: "/automation/rules/new", keywords: "routing route assign team queue who gets what automation", perm: "rules.manage" },
   { label: "Install the widget", href: "/settings/install", keywords: "embed snippet script setup" },
 ];
 

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Card, PageHead } from "@crumb/ui";
 import { getActiveSession } from "@/lib/server";
 import { getPerms } from "@/lib/permissions-server";
-import { can } from "@/lib/permissions";
+import { can, may } from "@/lib/permissions";
 import { formatArr } from "@/lib/priority";
 import { maskArrDeep } from "@/lib/arr-mask";
 import { parseScope, rangeLabel } from "@/lib/insights/scope";
@@ -29,13 +29,13 @@ export default async function Portfolio({ searchParams }: { searchParams?: Recor
       <div className={s.reqHead}>
         <RangePick value={scope.range.key === "custom" ? "3m" : scope.range.key} />
         <span className="text-sm muted">New and shipped: {rangeLabel(scope.range).toLowerCase()}. Open and ARR: now.</span>
-        {user.role === "admin" && <Link href="/settings/product-lines" className={s.linkBtn} style={{ marginLeft: "auto" }}>Edit products</Link>}
+        {may(user, "settings.manage") && <Link href="/settings/product-lines" className={s.linkBtn} style={{ marginLeft: "auto" }}>Edit products</Link>}
       </div>
       <Card>
         {lines.length === 0 ? (
           <div className="card-body">
             <p className="text-sm muted" style={{ margin: 0 }}>
-              {user.role === "admin"
+              {may(user, "settings.manage")
                 ? <>No products yet. <Link href="/settings/product-lines">Group your areas by product</Link> to compare them here.</>
                 : "No products yet. An admin can group your areas by product."}
             </p>

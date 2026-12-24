@@ -17,7 +17,7 @@ import { seedDemo } from "./demo";
 import { createFirstRunSetupToken, createSetupToken, setupLinkFor } from "./setup-tokens";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const VALID_ROLES = new Set(["admin", "pm", "viewer"]);
+const VALID_ROLES = new Set(["owner", "admin", "pm", "support", "viewer"]);
 const SIGNIN_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 const SETUP_TTL_MIN = 60;
 
@@ -94,7 +94,7 @@ async function addUser(slug?: string, email?: string, name?: string, role = "pm"
   }
   const e = email.trim().toLowerCase();
   if (!EMAIL_RE.test(e)) { console.error("Invalid email."); process.exit(1); }
-  if (!VALID_ROLES.has(role)) { console.error("Role must be one of: admin, pm, viewer."); process.exit(1); }
+  if (!VALID_ROLES.has(role)) { console.error("Role must be one of: owner, admin, pm, support, viewer."); process.exit(1); }
 
   const [ws] = await db.select().from(workspaces).where(eq(workspaces.slug, slug)).limit(1);
   if (!ws) {
@@ -110,15 +110,20 @@ async function addUser(slug?: string, email?: string, name?: string, role = "pm"
 
   let user = existing;
   if (!user) {
+    // A workspace always has an owner, so its first admin is one.
+    const [owner] = await db.select({ id: workspaceUsers.id }).from(workspaceUsers)
+      .where(and(eq(workspaceUsers.workspaceId, ws.id), eq(workspaceUsers.isOwner, true))).limit(1);
+    const isOwner = role === "owner" || (role === "admin" && !owner);
     const inserted = await db.insert(workspaceUsers).values({
       workspaceId: ws.id,
       email: e,
       name,
-      role,
+      role: isOwner ? "admin" : role,
+      isOwner,
       initials: initialsOf(name),
     }).returning();
     user = inserted[0];
-    console.log(`Created ${role} ${e} in workspace "${slug}".`);
+    console.log(`Created ${isOwner ? "owner" : role} ${e} in workspace "${slug}".`);
   } else {
     console.log(`${e} already exists in "${slug}"; issuing a fresh sign-in link.`);
   }

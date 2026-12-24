@@ -1,3 +1,4 @@
+import { may } from "@/lib/permissions";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { PageHead } from "@crumb/ui";
@@ -12,7 +13,7 @@ export const metadata = { title: "Message many customers · Set up" };
 // Secrets never leave the server: the form only learns whether one is saved.
 export default async function NoticeSetup() {
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin") redirect("/notices");
+  if (!may(user, "settings.manage")) redirect("/notices");
   const c = workspace.notices ?? {};
   return (
     <div className={s.page}>

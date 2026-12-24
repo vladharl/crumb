@@ -1,5 +1,6 @@
 "use server";
 
+import { may } from "@/lib/permissions";
 import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 import { db, workspaces, workspaceUsers } from "@crumb/db";
@@ -20,7 +21,7 @@ export async function saveLayout(order: string[], wide: string[], pin: string | 
   if (pin != null && !isHomeCard(pin)) return { ok: false, error: "unknown_card" };
   const mine = clean(order, 13);
   const myWide = clean(wide, 13).filter(id => mine.includes(id));
-  if (user.role === "admin") {
+  if (may(user, "settings.manage")) {
     const team = mine.filter(id => id !== pin).slice(0, 12);
     if (!team.length) return { ok: false, error: "no_cards" };
     await db.update(workspaces)
@@ -55,7 +56,7 @@ export async function savePin(id: string | null): Promise<Result> {
 /** Admins: hide the Setup card on Home. Settings still shows the checklist. */
 export async function skipSetup(): Promise<Result> {
   const { workspace, user } = await requireSession();
-  if (user.role !== "admin") return { ok: false, error: "admin_only" };
+  if (!may(user, "settings.manage")) return { ok: false, error: "admin_only" };
   await db.update(workspaces).set({ setupSkippedAt: new Date() }).where(eq(workspaces.id, workspace.id));
   revalidatePath("/home");
   return { ok: true };

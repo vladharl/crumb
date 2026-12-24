@@ -9,7 +9,8 @@ import { unsentEmails } from "./email-health";
 import { disconnectNotice } from "./integrations/revoke";
 import type { Provider } from "./integrations/state";
 import { permsFor } from "./permissions-db";
-import { can } from "./permissions";
+import { can, permName } from "./permissions";
+import { openRequests } from "./team/requests";
 import { formatArr } from "./priority";
 import { renewalLabel, withinDays } from "./pipeline";
 import { formatDate } from "./timefmt";
@@ -31,11 +32,11 @@ import { readFixAuto } from "./fix/auto";
 // goes to admins and PMs); tickets that are done and portal ideas go to
 // admins and PMs; integration and billing fixes go to admins.
 
-export type NeedsSection = "inbox" | "settings";
+export type NeedsSection = "inbox" | "settings" | "team";
 
 export type NeedsItem = {
   key: string;
-  kind: "reply" | "mention" | "shipped" | "portal" | "integration" | "billing" | "phi" | "line" | "agent" | "fix" | "promise" | "email";
+  kind: "reply" | "mention" | "shipped" | "portal" | "integration" | "billing" | "phi" | "line" | "agent" | "fix" | "promise" | "email" | "access";
   section: NeedsSection;
   title: string;
   sub: string;
@@ -76,13 +77,12 @@ const PROVIDER_LABEL: Record<Provider, string> = {
 
 export async function loadNeedsYou(ws: Workspace, user: WorkspaceUser): Promise<NeedsItem[]> {
   const perms = await permsFor(user);
-  const { role } = perms;
   const showArr = can(perms, "arr.view");
   const now = Date.now();
   // The demo's visitor is a viewer, but sees the list a PM would: it's the
   // point of the page. Acting on it stays refused (lib/auth, the routes).
-  const lead = role === "admin" || role === "pm" || isDemo(ws);
-  const admin = role === "admin";
+  const lead = can(perms, "requests.edit") || isDemo(ws);
+  const admin = can(perms, "connections.manage");
 
   // Open, not merged, and yours: assigned to you, or unassigned for a lead.
   const mine = lead
@@ -283,6 +283,17 @@ export async function loadNeedsYou(ws: Workspace, user: WorkspaceUser): Promise<
       at: iso(p.at),
     });
   }
+  // Someone asked for access: the same ones Team & roles shows on top.
+  if (can(perms, "team.manage")) {
+    for (const r of await openRequests(ws.id)) {
+      if (r.memberId === user.id) continue;
+      out.push({
+        key: `access:${r.id}`, kind: "access", section: "team",
+        title: `${r.name} asks for “${permName(r.perm)}”`, sub: r.why,
+        href: "/settings/team", action: "Answer", at: r.at,
+      });
+    }
+  }
   if (admin) {
     for (const provider of PROVIDERS) {
       const n = disconnectNotice(ws, provider);
@@ -336,7 +347,7 @@ export async function loadNeedsYou(ws: Workspace, user: WorkspaceUser): Promise<
   }
 
   // Reported health information waits on a PHI reviewer.
-  if (isPhiReviewer(ws, { id: user.id, role })) {
+  if (isPhiReviewer({ ...user, perms })) {
     const open = await db.select({ id: phiIncidents.id, shortId: phiIncidents.itemShortId, at: phiIncidents.createdAt, who: workspaceUsers.name })
       .from(phiIncidents)
       .leftJoin(workspaceUsers, eq(workspaceUsers.id, phiIncidents.reportedById))

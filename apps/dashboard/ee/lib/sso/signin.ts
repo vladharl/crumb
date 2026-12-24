@@ -38,7 +38,7 @@ export async function completeSsoSignIn(
   let [user] = await db.select().from(workspaceUsers)
     .where(and(eq(workspaceUsers.workspaceId, sso.workspace.id), sql`lower(${workspaceUsers.email}) = ${email}`))
     .limit(1);
-  if (user?.deactivatedAt) return fail("deactivated");
+  if (user?.deactivatedAt || (user?.accessEndsAt && user.accessEndsAt <= new Date())) return fail("deactivated");
   if (!user) {
     const role = sso.connection.jitRole;
     if (!role) return fail("not_provisioned");

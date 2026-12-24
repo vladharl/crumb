@@ -13,7 +13,7 @@ import { MCP_SOURCE } from "@/lib/feedback/source";
 import { likeContains } from "@/lib/like";
 import { itemSearchText } from "@/lib/search";
 import { shippedAtSql } from "@/lib/roadmap";
-import { can } from "@/lib/permissions";
+import { can, may } from "@/lib/permissions";
 import { keyPerms } from "@/lib/permissions-db";
 import { SALESFORCE_TOOLS } from "./salesforce-tools";
 import { EXTENSION_TOOLS, OUTLOOK_TOOLS, ZENDESK_TOOLS } from "./app-tools";
@@ -37,7 +37,7 @@ const ITEM_TYPES = ["bug", "idea", "question"] as const;
 const LIMIT_MAX = 200;
 
 function actorOf(ctx: ToolCtx): VendorActor {
-  return { workspaceId: ctx.workspaceId, actorWorkspaceUserId: ctx.actorWorkspaceUserId, role: ctx.role };
+  return { workspaceId: ctx.workspaceId, actorWorkspaceUserId: ctx.actorWorkspaceUserId, role: ctx.role, perms: ctx.perms };
 }
 
 function clampLimit(v: unknown, fallback: number): number {
@@ -415,7 +415,7 @@ export const TOOLS: ToolDef[] = [
       const title = str(args.title) ?? fail("title is required");
       if (!COMPOSE_ALLOWED_TYPES.has(type)) fail("bad_type");
       // Manage gate: creating items is a write — viewers can't.
-      if (ctx.role !== "admin" && ctx.role !== "pm") fail("forbidden");
+      if (!may(ctx, "requests.edit")) fail("forbidden");
 
       const [ws] = await db
         .select({ id: workspaces.id, planId: workspaces.planId, subscriptionStatus: workspaces.subscriptionStatus, trialEndsAt: workspaces.trialEndsAt })
@@ -479,7 +479,7 @@ export const ASSISTANT_TOOLS = TOOLS.filter(t => !APP_TOOLS.includes(t));
 // The codes stay first, as the docs list them. The sentence tells the
 // assistant what to do about it.
 const ERROR_HELP: Record<string, string> = {
-  forbidden: "This person's role can't do that. Writes need an admin or PM.",
+  forbidden: "This person's role can't do that. They can ask for access under Settings, Team & roles.",
   not_found: "No request with that short_id in this workspace. Use search_items or list_items to find it.",
   bad_status: `Use one of: ${[...ALLOWED_STATUSES].join(", ")}.`,
   reason_required: "Pass a reason: declined, deferred and duplicate need one, and so does planned when the workspace keeps a decision log.",

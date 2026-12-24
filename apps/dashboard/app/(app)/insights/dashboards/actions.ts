@@ -5,7 +5,7 @@ import { and, eq } from "drizzle-orm";
 import { db, dashboards, workspaceUsers, type DashboardSchedule } from "@crumb/db";
 import { getActiveSession } from "@/lib/server";
 import { getPerms } from "@/lib/permissions-server";
-import { can } from "@/lib/permissions";
+import { can, may } from "@/lib/permissions";
 import { isDemo } from "@/lib/demo";
 import { cleanCards, cleanSchedule } from "@/lib/dashboards";
 import { slackChannelsFor } from "@/lib/dashboards-db";
@@ -46,7 +46,7 @@ export async function saveDashboard(input: DashboardInput): Promise<Result> {
   if (isDemo(workspace)) return { ok: false, error: "The demo is read-only." };
   const perms = await getPerms();
   const hideArr = !can(perms, "arr.view");
-  const canManage = user.role === "admin" || user.role === "pm";
+  const canManage = may(user, "requests.edit");
   const name = String(input.name ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
   if (!name) return { ok: false, error: "Name the dashboard." };
   const cards = cleanCards(input.cards ?? [], hideArr);
@@ -77,7 +77,7 @@ export async function saveDashboard(input: DashboardInput): Promise<Result> {
     if (!UUID.test(input.id)) return { ok: false, error: "Dashboard not found." };
     [existing] = await db.select().from(dashboards).where(and(eq(dashboards.id, input.id), eq(dashboards.workspaceId, workspace.id))).limit(1);
     if (!existing) return { ok: false, error: "Dashboard not found." };
-    if (existing.workspaceUserId !== user.id && !(existing.shared && user.role === "admin")) return { ok: false, error: "Only its owner or an admin can change this dashboard." };
+    if (existing.workspaceUserId !== user.id && !(existing.shared && may(user, "settings.manage"))) return { ok: false, error: "Only its owner or an admin can change this dashboard." };
   }
 
   const values = { name, query: cleanQuery(input.query), cards, shared, schedule: finalSchedule, updatedAt: new Date() };
@@ -100,7 +100,7 @@ export async function deleteDashboard(id: string): Promise<{ ok: boolean; error?
   if (isDemo(workspace) || !UUID.test(id)) return { ok: false, error: "Dashboard not found." };
   const [d] = await db.select().from(dashboards).where(and(eq(dashboards.id, id), eq(dashboards.workspaceId, workspace.id))).limit(1);
   if (!d) return { ok: false, error: "Dashboard not found." };
-  if (d.workspaceUserId !== user.id && !(d.shared && user.role === "admin")) return { ok: false, error: "Only its owner or an admin can delete it." };
+  if (d.workspaceUserId !== user.id && !(d.shared && may(user, "settings.manage"))) return { ok: false, error: "Only its owner or an admin can delete it." };
   await db.delete(dashboards).where(eq(dashboards.id, id));
   revalidatePath("/insights/dashboards");
   return { ok: true };

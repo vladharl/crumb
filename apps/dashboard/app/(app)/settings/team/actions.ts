@@ -1,196 +1,76 @@
 "use server";
 
-import { auditAs } from "@/lib/audit-server";
 import { headers } from "next/headers";
-import { randomBytes } from "node:crypto";
-import { and, eq, isNull } from "drizzle-orm";
-import { db, customRoles, magicTokens, workspaceUsers } from "@crumb/db";
+import { revalidatePath } from "next/cache";
 import { requireSession } from "@/lib/auth";
-import { sendInvite } from "@/lib/email";
 import { originFromHeaders } from "@/lib/origin";
+import * as access from "@/lib/team/access";
+import { decide, finish } from "@/lib/team/review";
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const INVITE_TTL_DAYS = 7;
-const VALID_ROLES = new Set(["admin", "pm", "viewer"]);
+// Settings > Team & roles. The rules live in lib/team/access.ts.
 
-export type InviteResult =
-  // `emailed`: a real provider took the invite email (not a printed one).
-  | { ok: true; link: string; email: string; emailed: boolean }
-  | { ok: false; error: string };
+export type { InviteResult, Result } from "@/lib/team/access";
 
-export async function inviteTeammate(formData: FormData): Promise<InviteResult> {
-  const { workspace, user: me } = await requireSession();
-  if (me.role !== "admin") return { ok: false, error: "Only admins can invite teammates." };
-
-  const email = String(formData.get("email") ?? "").trim().toLowerCase();
-  const name  = String(formData.get("name") ?? "").trim();
-  const role  = String(formData.get("role") ?? "pm");
-
-  if (!EMAIL_RE.test(email)) return { ok: false, error: "Enter a valid email." };
-  if (!name)                 return { ok: false, error: "Name is required." };
-  if (!VALID_ROLES.has(role)) return { ok: false, error: "Pick a valid role." };
-
-  const origin = originFromHeaders(headers());
-  if (!origin) return { ok: false, error: "Could not determine host." };
-
-  // Avoid creating a duplicate user when the email already exists in the workspace.
-  const [existing] = await db
-    .select()
-    .from(workspaceUsers)
-    .where(and(eq(workspaceUsers.workspaceId, workspace.id), eq(workspaceUsers.email, email)))
-    .limit(1);
-
-  let invitee = existing;
-  if (!invitee) {
-    // Flat per-workspace pricing: every plan (free and paid) allows unlimited
-    // editors, so there's no seat cap to enforce here — invite freely.
-    const initials = name.split(/\s+/).filter(Boolean).slice(0, 2)
-      .map(s => s[0]?.toUpperCase() ?? "").join("") || "?";
-    const inserted = await db.insert(workspaceUsers).values({
-      workspaceId: workspace.id,
-      email,
-      name,
-      role,
-      initials: initials.slice(0, 4),
-    }).returning();
-    invitee = inserted[0]!;
-  }
-
-  // Clear any prior pending tokens for this user so the new link is the live one.
-  await db
-    .delete(magicTokens)
-    .where(and(eq(magicTokens.workspaceUserId, invitee.id), isNull(magicTokens.consumedAt)));
-
-  const token = randomBytes(24).toString("base64url");
-  await db.insert(magicTokens).values({
-    workspaceId: workspace.id,
-    workspaceUserId: invitee.id,
-    token,
-    expiresAt: new Date(Date.now() + INVITE_TTL_DAYS * 24 * 60 * 60 * 1000),
-  });
-
-  const link = `${origin}/login/verify?token=${encodeURIComponent(token)}`;
-
-  // Email it too, when email is set up. Either way the admin gets the link to
-  // copy, and the form says whether it was emailed.
-  const emailed = await sendInvite({ to: email, link, ttlMinutes: INVITE_TTL_DAYS * 24 * 60, workspaceName: workspace.name, inviterName: me.name });
-  await auditAs(workspace.id, me, { action: "member.invited", target: { type: "member", id: invitee.id, label: `${invitee.name} <${email}>` }, meta: { role: invitee.role } });
-
-  return { ok: true, link, email, emailed };
+// Someone's role can change what any page shows them, so nothing stays cached.
+async function done<T extends { ok: boolean }>(r: T | Promise<T>): Promise<T> {
+  const out = await r;
+  if (out.ok) revalidatePath("/", "layout");
+  return out;
 }
 
-export async function resendInvite(workspaceUserId: string): Promise<InviteResult> {
-  const { workspace, user: me } = await requireSession();
-  if (me.role !== "admin") return { ok: false, error: "Only admins can resend invites." };
-
-  const [u] = await db
-    .select()
-    .from(workspaceUsers)
-    .where(and(eq(workspaceUsers.workspaceId, workspace.id), eq(workspaceUsers.id, workspaceUserId)))
-    .limit(1);
-  if (!u) return { ok: false, error: "User not found." };
-
-  const origin = originFromHeaders(headers());
-  if (!origin) return { ok: false, error: "Could not determine host." };
-
-  await db
-    .delete(magicTokens)
-    .where(and(eq(magicTokens.workspaceUserId, u.id), isNull(magicTokens.consumedAt)));
-
-  const token = randomBytes(24).toString("base64url");
-  await db.insert(magicTokens).values({
-    workspaceId: workspace.id,
-    workspaceUserId: u.id,
-    token,
-    expiresAt: new Date(Date.now() + INVITE_TTL_DAYS * 24 * 60 * 60 * 1000),
-  });
-
-  const link = `${origin}/login/verify?token=${encodeURIComponent(token)}`;
-  const emailed = await sendInvite({ to: u.email, link, ttlMinutes: INVITE_TTL_DAYS * 24 * 60, workspaceName: workspace.name, inviterName: me.name });
-
-  return { ok: true, link, email: u.email, emailed };
+export async function inviteTeammate(input: { email: string; name: string; role: string; ends: string }) {
+  return done(access.invite(await requireSession(), input, originFromHeaders(headers())));
 }
-
-export type MutationResult = { ok: true } | { ok: false; error: string };
-
-// `role` is a built-in role ("admin", "pm", "viewer") or "custom:<id>". A
-// custom role sets the built-in role to its base, so every check that reads
-// workspace_users.role follows it.
-export async function changeRole(workspaceUserId: string, choice: string): Promise<MutationResult> {
-  const { workspace, user: me } = await requireSession();
-  if (me.role !== "admin") return { ok: false, error: "Only admins can change roles." };
-  let role = choice;
-  let customRoleId: string | null = null;
-  let customName: string | null = null;
-  if (choice.startsWith("custom:")) {
-    const [cr] = await db.select().from(customRoles)
-      .where(and(eq(customRoles.workspaceId, workspace.id), eq(customRoles.id, choice.slice(7)))).limit(1);
-    if (!cr) return { ok: false, error: "That role is gone." };
-    role = cr.baseRole; customRoleId = cr.id; customName = cr.name;
-  }
-  if (!VALID_ROLES.has(role)) return { ok: false, error: "Pick a valid role." };
-  if (workspaceUserId === me.id) return { ok: false, error: "You can't change your own role." };
-
-  const [target] = await db
-    .select({ id: workspaceUsers.id, role: workspaceUsers.role, name: workspaceUsers.name, email: workspaceUsers.email, customRoleId: workspaceUsers.customRoleId })
-    .from(workspaceUsers)
-    .where(and(eq(workspaceUsers.workspaceId, workspace.id), eq(workspaceUsers.id, workspaceUserId)))
-    .limit(1);
-  if (!target) return { ok: false, error: "User not found." };
-
-  // Don't allow demoting the last admin — at least one admin must remain.
-  if (target.role === "admin" && role !== "admin") {
-    const admins = await db
-      .select({ id: workspaceUsers.id })
-      .from(workspaceUsers)
-      .where(and(eq(workspaceUsers.workspaceId, workspace.id), eq(workspaceUsers.role, "admin")));
-    if (admins.length <= 1) return { ok: false, error: "Workspace must keep at least one admin." };
-  }
-
-  await db
-    .update(workspaceUsers)
-    .set({ role, customRoleId })
-    .where(and(eq(workspaceUsers.workspaceId, workspace.id), eq(workspaceUsers.id, workspaceUserId)));
-  if (target.role !== role || target.customRoleId !== customRoleId) {
-    const from = target.customRoleId
-      ? (await db.select({ name: customRoles.name }).from(customRoles).where(eq(customRoles.id, target.customRoleId)).limit(1))[0]?.name ?? target.role
-      : target.role;
-    await auditAs(workspace.id, me, { action: "member.role_changed", target: { type: "member", id: target.id, label: `${target.name} <${target.email}>` }, meta: { from, to: customName ?? role } });
-  }
-
-  return { ok: true };
+export async function resendInvite(id: string) {
+  return done(access.resend(await requireSession(), id, originFromHeaders(headers())));
 }
-
-export async function removeMember(workspaceUserId: string): Promise<MutationResult> {
-  const { workspace, user: me } = await requireSession();
-  if (me.role !== "admin") return { ok: false, error: "Only admins can remove teammates." };
-  if (workspaceUserId === me.id) return { ok: false, error: "You can't remove yourself." };
-
-  const [target] = await db
-    .select({ id: workspaceUsers.id, role: workspaceUsers.role, name: workspaceUsers.name, email: workspaceUsers.email })
-    .from(workspaceUsers)
-    .where(and(eq(workspaceUsers.workspaceId, workspace.id), eq(workspaceUsers.id, workspaceUserId)))
-    .limit(1);
-  if (!target) return { ok: false, error: "User not found." };
-
-  if (target.role === "admin") {
-    const admins = await db
-      .select({ id: workspaceUsers.id })
-      .from(workspaceUsers)
-      .where(and(eq(workspaceUsers.workspaceId, workspace.id), eq(workspaceUsers.role, "admin")));
-    if (admins.length <= 1) return { ok: false, error: "Workspace must keep at least one admin." };
-  }
-
-  // Drop pending invites for this user — keep historical sessions/replies; items
-  // remain assigned (the assignee column simply renders as orphaned initials).
-  await db
-    .delete(magicTokens)
-    .where(and(eq(magicTokens.workspaceUserId, workspaceUserId)));
-
-  await db
-    .delete(workspaceUsers)
-    .where(and(eq(workspaceUsers.workspaceId, workspace.id), eq(workspaceUsers.id, workspaceUserId)));
-  await auditAs(workspace.id, me, { action: "member.removed", target: { type: "member", id: target.id, label: `${target.name} <${target.email}>` }, meta: { role: target.role } });
-
-  return { ok: true };
+export async function changeRole(id: string, role: string, takeBack = false) {
+  return done(access.changeRole(await requireSession(), id, role, takeBack));
+}
+export async function giveRoleBack(id: string) {
+  return done(access.giveBack(await requireSession(), id));
+}
+export async function setEndDate(id: string, day: string) {
+  return done(access.setEnd(await requireSession(), id, day || null));
+}
+export async function removeMember(id: string, requestsTo: string) {
+  return done(access.remove(await requireSession(), id, requestsTo || null));
+}
+export async function giveExtra(id: string, perm: string, length: string) {
+  return done(access.giveExtra(await requireSession(), id, perm, length));
+}
+export async function takeExtra(id: string, perm: string) {
+  return done(access.takeExtra(await requireSession(), id, perm));
+}
+export async function askForAccess(perm: string, length: string, why: string) {
+  return done(access.askFor(await requireSession(), perm, length, why));
+}
+export async function answerRequest(id: string, yes: boolean) {
+  return done(access.decideRequest(await requireSession(), id, yes));
+}
+export async function addRole(name: string, allow: string[]) {
+  return done(access.addRole(await requireSession(), { name, allow }));
+}
+export async function saveRole(key: string, allow: string[]) {
+  return done(access.saveRole(await requireSession(), key, allow));
+}
+export async function deleteRole(key: string) {
+  return done(access.deleteRole(await requireSession(), key));
+}
+export async function decideAccess(id: string, decision: string | null, note = "") {
+  return done(decide(await requireSession(), id, decision, note));
+}
+export async function finishReview() {
+  return done(finish(await requireSession()));
+}
+/** Keeps several people at once in the access review. */
+export async function keepAll(ids: string[]) {
+  const s = await requireSession();
+  return done((async () => {
+    for (const id of ids.slice(0, 500)) {
+      const r = await decide(s, id, "keep");
+      if (!r.ok) return r;
+    }
+    return { ok: true as const };
+  })());
 }

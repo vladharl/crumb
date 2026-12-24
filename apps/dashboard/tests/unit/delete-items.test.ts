@@ -1,3 +1,4 @@
+import { rolePerms } from "@/lib/permissions";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { randomInt, randomUUID } from "node:crypto";
 import { eq, inArray, sql } from "drizzle-orm";
@@ -53,7 +54,7 @@ async function workspace() {
       .values({ workspaceId: ws!.id, accountId: acct!.id, submitterId, seq, shortId: `FB-${seq}`, title: "Export breaks", type: "bug", ...fields })
       .returning({ id: items.id, shortId: items.shortId, seq: items.seq }))[0]!;
   };
-  const actor = (actorWorkspaceUserId: string, role: VendorRole) => ({ workspaceId: ws!.id, actorWorkspaceUserId, role });
+  const actor = (actorWorkspaceUserId: string, role: VendorRole) => ({ workspaceId: ws!.id, actorWorkspaceUserId, role, perms: rolePerms(role) });
   return { ...ws!, accountId: acct!.id, person, member, item, actor };
 }
 

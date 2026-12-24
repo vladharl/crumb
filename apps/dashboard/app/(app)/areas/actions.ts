@@ -1,5 +1,6 @@
 "use server";
 
+import { may } from "@/lib/permissions";
 import { routeItem } from "@/lib/routing-db";
 import { settleItem } from "@/lib/flow/run";
 import { revalidatePath } from "next/cache";
@@ -21,11 +22,11 @@ const MAX_NODES = 400;
 /** Themes are depth 0, areas 1, sub-areas 2. */
 const MAX_DEPTH = 2;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const canEdit = (role: string) => role === "admin" || role === "pm";
+const canEdit = (user: Parameters<typeof may>[0]) => may(user, "roadmap.edit");
 
 async function editor() {
   const { workspace, user } = await getActiveSession();
-  if (!canEdit(user.role)) throw Object.assign(new Error("forbidden"), { code: "forbidden" });
+  if (!canEdit(user)) throw Object.assign(new Error("forbidden"), { code: "forbidden" });
   return workspace;
 }
 

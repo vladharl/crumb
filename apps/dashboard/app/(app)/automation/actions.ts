@@ -1,5 +1,6 @@
 "use server";
 
+import { may } from "@/lib/permissions";
 import { revalidatePath } from "next/cache";
 import { and, eq, inArray } from "drizzle-orm";
 import { db, productAreas, queues, routingRules, workspaceUsers, workspaces, type RoutingMatch } from "@crumb/db";
@@ -22,7 +23,7 @@ const UUID = /^[0-9a-f-]{36}$/i;
 
 async function admin() {
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin" || isDemo(workspace)) throw new Error("forbidden");
+  if (!may(user, "rules.manage") || isDemo(workspace)) throw new Error("forbidden");
   return workspace;
 }
 
@@ -39,15 +40,15 @@ async function logRules(workspaceId: string, what: string, name?: string) {
  */
 export async function saveFlow(input: { dial: string; lines: number; files: number; perDay: number; never: string[] }): Promise<Result> {
   const { workspace: ws, user } = await getActiveSession();
-  if (isDemo(ws) || (user.role !== "admin" && user.role !== "pm")) return { ok: false, error: "Only admins can change this." };
+  if (isDemo(ws) || (!may(user, "requests.edit"))) return { ok: false, error: "Your role can't change this." };
   const repo = ws.githubDefaultRepo;
   if (!repo || !fixAvailable(ws)) return { ok: false, error: "Connect GitHub and choose where new issues go first." };
   const before = readFixAuto(ws.fix, repo);
   const dial = readDial(input.dial);
   const rank = { off: 0, watch: 1, draft: 2, ship: 3 };
   let limits = before.limits;
-  if (user.role !== "admin") {
-    if (rank[dial] >= rank[before.dial]) return { ok: false, error: "Only admins can change this." };
+  if (!may(user, "rules.manage")) {
+    if (rank[dial] >= rank[before.dial]) return { ok: false, error: "Your role can't change this." };
     await db.update(workspaces).set({ fix: { ...ws.fix, repo, dial } }).where(eq(workspaces.id, ws.id));
   } else {
     limits = readLimits(input);
@@ -66,7 +67,7 @@ export async function saveFlow(input: { dial: string; lines: number; files: numb
 
 /** After the brake (lib/flow/brake.ts): an admin looked, and counting starts again. */
 export async function resumeFlow(): Promise<Result> {
-  let ws; try { ws = await admin(); } catch { return { ok: false, error: "Only admins can change this." }; }
+  let ws; try { ws = await admin(); } catch { return { ok: false, error: "Your role can't change this." }; }
   const { user } = await getActiveSession();
   const fix = readFixAuto(ws.fix, ws.githubDefaultRepo);
   if (!fix.paused) return { ok: true };
@@ -79,7 +80,7 @@ export async function resumeFlow(): Promise<Result> {
 /** Where past requests would go under the rules as saved. Changes nothing. */
 export async function tryRules(): Promise<{ ok: true; preview: Preview } | { ok: false; error: string }> {
   const { workspace, user } = await getActiveSession({ demoReads: true });
-  if (user.role !== "admin" && user.role !== "pm" && !isDemo(workspace)) return { ok: false, error: "Only admins and PMs can try the rules." };
+  if (!may(user, "requests.edit") && !isDemo(workspace)) return { ok: false, error: "Your role can't try the rules." };
   return { ok: true, preview: await previewFlow(workspace) };
 }
 
@@ -94,7 +95,7 @@ async function memberOk(workspaceId: string, id: string | null): Promise<boolean
 }
 
 export async function setDecisionLog(on: boolean): Promise<Result> {
-  let ws; try { ws = await admin(); } catch { return { ok: false, error: "Only admins can change this." }; }
+  let ws; try { ws = await admin(); } catch { return { ok: false, error: "Your role can't change this." }; }
   await db.update(workspaces).set({ workflow: on ? { requireDecision: true } : null }).where(eq(workspaces.id, ws.id));
   done();
   return { ok: true };
@@ -102,14 +103,14 @@ export async function setDecisionLog(on: boolean): Promise<Result> {
 
 /** The background reviewer: on or off, and which checks run. Admins. */
 export async function setAgent(input: { on: boolean; checks: string[] }): Promise<Result> {
-  let ws; try { ws = await admin(); } catch { return { ok: false, error: "Only admins can change this." }; }
+  let ws; try { ws = await admin(); } catch { return { ok: false, error: "Your role can't change this." }; }
   await db.update(workspaces).set({ agent: writeAgent({ on: !!input.on, checks: (input.checks ?? []).map(String) }) }).where(eq(workspaces.id, ws.id));
   done();
   return { ok: true };
 }
 
 export async function saveQueue(input: { id?: string; name: string; hours: number | null; ownerId: string | null }): Promise<Result> {
-  let ws; try { ws = await admin(); } catch { return { ok: false, error: "Only admins can change teams." }; }
+  let ws; try { ws = await admin(); } catch { return { ok: false, error: "Your role can't change teams." }; }
   const name = String(input.name ?? "").replace(/\s+/g, " ").trim().slice(0, 60);
   if (!name) return { ok: false, error: "Name the team." };
   const hours = input.hours == null || Number.isNaN(input.hours) ? null : Math.round(input.hours);
@@ -132,7 +133,7 @@ export async function saveQueue(input: { id?: string; name: string; hours: numbe
 }
 
 export async function deleteQueue(id: string): Promise<Result> {
-  let ws; try { ws = await admin(); } catch { return { ok: false, error: "Only admins can change teams." }; }
+  let ws; try { ws = await admin(); } catch { return { ok: false, error: "Your role can't change teams." }; }
   await db.delete(queues).where(and(eq(queues.id, id), eq(queues.workspaceId, ws.id)));
   done();
   return { ok: true };
@@ -165,7 +166,7 @@ export async function tryRule(match: RoutingMatch, id: string | null): Promise<{
 }
 
 export async function saveRule(input: RuleInput): Promise<Result> {
-  let ws; try { ws = await admin(); } catch { return { ok: false, error: "Only admins can change rules." }; }
+  let ws; try { ws = await admin(); } catch { return { ok: false, error: "Your role can't change rules." }; }
   const name = String(input.name ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
   if (!name) return { ok: false, error: "Name the rule." };
   const match = readMatch(input.match);
@@ -197,7 +198,7 @@ export async function saveRule(input: RuleInput): Promise<Result> {
 }
 
 export async function deleteRule(id: string): Promise<Result> {
-  let ws; try { ws = await admin(); } catch { return { ok: false, error: "Only admins can change rules." }; }
+  let ws; try { ws = await admin(); } catch { return { ok: false, error: "Your role can't change rules." }; }
   const [gone] = await db.delete(routingRules).where(and(eq(routingRules.id, id), eq(routingRules.workspaceId, ws.id))).returning({ name: routingRules.name });
   if (gone) await logRules(ws.id, "deleted", gone.name);
   done();
@@ -206,7 +207,7 @@ export async function deleteRule(id: string): Promise<Result> {
 
 /** Saves the rule order: ids top to bottom. */
 export async function reorderRules(ids: string[]): Promise<Result> {
-  let ws; try { ws = await admin(); } catch { return { ok: false, error: "Only admins can change rules." }; }
+  let ws; try { ws = await admin(); } catch { return { ok: false, error: "Your role can't change rules." }; }
   await db.transaction(async tx => {
     for (const [i, id] of ids.slice(0, RULE_LIMIT).entries()) {
       await tx.update(routingRules).set({ position: i }).where(and(eq(routingRules.id, id), eq(routingRules.workspaceId, ws.id)));

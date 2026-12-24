@@ -13,7 +13,7 @@ const cache: typeof React.cache = typeof React.cache === "function" ? React.cach
 /** The signed-in teammate's permissions, read once per request. */
 export const getPerms = cache(async (): Promise<Perms> => {
   const { user } = await getActiveSession();
-  return permsFor(user);
+  return user.perms ?? permsFor(user);
 });
 
 /** Throws "forbidden" when the signed-in teammate lacks `perm`. */

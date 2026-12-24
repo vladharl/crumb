@@ -1,3 +1,4 @@
+import { rolePerms } from "@/lib/permissions";
 import { afterAll, describe, it, expect, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -96,7 +97,7 @@ describe.skipIf(!reachable && !process.env.CI)("announcing a shipped initiative"
 
     const r = await publishChangelogEntry(ws!, entry!.id, {
       origin: "https://crumb.test",
-      markShipped: { workspaceId: ws!.id, actorWorkspaceUserId: pm!.id, role: "admin" },
+      markShipped: { workspaceId: ws!.id, actorWorkspaceUserId: pm!.id, role: "admin", perms: rolePerms("admin") },
     });
     expect(r).toEqual({ ok: true, announced: true, delivered: 3, failed: 0, followers: 0, skipped, emailOn: true, marked: 4 });
     if (!r.ok) return;
@@ -176,7 +177,7 @@ describe.skipIf(!reachable && !process.env.CI)("announcing a shipped initiative"
 
     const r = await publishChangelogEntry(ws!, entry!.id, {
       origin: "https://crumb.test",
-      markShipped: { workspaceId: ws!.id, actorWorkspaceUserId: pm!.id, role: "admin" },
+      markShipped: { workspaceId: ws!.id, actorWorkspaceUserId: pm!.id, role: "admin", perms: rolePerms("admin") },
     });
     expect(r).toMatchObject({ ok: true, announced: true, delivered: 2, failed: 1, marked: 2 });
 

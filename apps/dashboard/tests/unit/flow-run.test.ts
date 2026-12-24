@@ -1,3 +1,5 @@
+import { withPerms } from "./_perms";
+import type { SessionUser } from "@/lib/auth";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { and, eq } from "drizzle-orm";
@@ -44,8 +46,8 @@ const reachable = await db.select().from(workspaces).limit(1).then(() => true, (
 describe.skipIf(!reachable && !process.env.CI)("feedback flow", () => {
   let ws: typeof workspaces.$inferSelect;
   let other: typeof workspaces.$inferSelect;
-  let admin: typeof workspaceUsers.$inferSelect;
-  let viewer: typeof workspaceUsers.$inferSelect;
+  let admin: SessionUser;
+  let viewer: SessionUser;
   let bugs: string, support: string;
   let seq = 0;
   const install = `8${Date.now()}`;
@@ -75,10 +77,10 @@ describe.skipIf(!reachable && !process.env.CI)("feedback flow", () => {
   beforeAll(async () => {
     [ws] = (await db.insert(workspaces).values({ slug: `flow-${tag}`, name: "Flow", githubAppInstallId: install, githubDefaultRepo: "acme/app" }).returning()) as [typeof ws];
     [other] = (await db.insert(workspaces).values({ slug: `flow-o-${tag}`, name: "Other", githubAppInstallId: `${install}9`, githubDefaultRepo: "acme/app" }).returning()) as [typeof other];
-    [admin, viewer] = (await db.insert(workspaceUsers).values([
+    [admin, viewer] = ((await db.insert(workspaceUsers).values([
       { workspaceId: ws.id, email: `a-${tag}@f.test`, name: "Ada", initials: "A", role: "admin" },
       { workspaceId: ws.id, email: `v-${tag}@f.test`, name: "Vic", initials: "V", role: "viewer" },
-    ]).returning()) as [typeof admin, typeof viewer];
+    ]).returning()).map(withPerms)) as [typeof admin, typeof viewer];
     [bugs, support] = (await db.insert(queues).values([{ workspaceId: ws.id, name: "Bugs" }, { workspaceId: ws.id, name: "Support" }]).returning()).map((q) => q.id) as [string, string];
   });
   afterAll(async () => { if (ws) await db.delete(workspaces).where(eq(workspaces.id, ws.id)); if (other) await db.delete(workspaces).where(eq(workspaces.id, other.id)); });

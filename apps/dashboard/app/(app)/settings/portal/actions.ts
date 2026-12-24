@@ -1,5 +1,6 @@
 "use server";
 
+import { may } from "@/lib/permissions";
 import { revalidatePath } from "next/cache";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { db, accounts, productAreas, workspaces } from "@crumb/db";
@@ -11,7 +12,7 @@ export type Result = { ok: true } | { ok: false; error: string };
 
 export async function savePortal(input: Portal): Promise<Result> {
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin" || isDemo(workspace)) return { ok: false, error: "Only admins can change the portal." };
+  if (!may(user, "settings.manage") || isDemo(workspace)) return { ok: false, error: "Your role can't change the portal." };
   const themes = await db.select({ id: productAreas.id }).from(productAreas)
     .where(and(eq(productAreas.workspaceId, workspace.id), isNull(productAreas.parentId)));
   const known = new Set(themes.map(t => t.id));

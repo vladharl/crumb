@@ -1,3 +1,4 @@
+import { rolePerms } from "@/lib/permissions";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, sql } from "drizzle-orm";
@@ -56,7 +57,7 @@ describe.skipIf(!reachable && !process.env.CI)("merged requests hear back", () =
   let canonicalId = "";
   const people: Record<string, string> = {};
   const sid = { C: "FB-1", M: "FB-2", Q: "FB-3", Z: "FB-4", P: "FB-5", X: "FB-6" };
-  const actor = () => ({ workspaceId: wsId, actorWorkspaceUserId: lina, role: "admin" as const });
+  const actor = () => ({ workspaceId: wsId, actorWorkspaceUserId: lina, role: "admin" as const, perms: rolePerms("admin") });
   const inWs = (shortId: string) => and(eq(items.workspaceId, wsId), eq(items.shortId, shortId));
   const ledger = (shortId: string) => db
     .select({ kind: customerNotifications.kind, toStatus: customerNotifications.toStatus })

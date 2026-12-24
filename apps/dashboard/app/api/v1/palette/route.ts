@@ -6,7 +6,7 @@ import { getSession } from "@/lib/auth";
 import { splitTerms } from "@/lib/fuzzy";
 import { likeContains } from "@/lib/like";
 import { formatArr } from "@/lib/priority";
-import { can } from "@/lib/permissions";
+import { ALL, can } from "@/lib/permissions";
 import { permsFor } from "@/lib/permissions-db";
 import { itemSearchText } from "@/lib/search";
 import type { PaletteResponse, PaletteResults } from "@/components/CommandPalette";
@@ -23,8 +23,8 @@ const EMPTY: PaletteResults = { feedback: [], people: [], accounts: [], initiati
 // initiatives by name, id, description or internal notes; tags by name;
 // changelog entries by title or body; pending captures by sender, subject or
 // body. Every term must match (AND), and % _ \ in the query match literally.
-// The answer also carries the caller's role, so the palette hides the actions
-// that role can't take.
+// The answer also carries what the caller may do, so the palette hides the actions
+// they can't take.
 export async function GET(req: Request) {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
@@ -32,9 +32,11 @@ export async function GET(req: Request) {
 
   const q = (new URL(req.url).searchParams.get("q") ?? "").trim().slice(0, 200);
   const terms = splitTerms(q).slice(0, 8);
-  const showArr = can(await permsFor(user), "arr.view");
+  const perms = await permsFor(user);
+  const allow = ALL.filter((p) => can(perms, p));
+  const showArr = can(perms, "arr.view");
   if (terms.length === 0) {
-    return NextResponse.json({ role: user.role, ...EMPTY } satisfies PaletteResponse);
+    return NextResponse.json({ allow, ...EMPTY } satisfies PaletteResponse);
   }
 
   // Each term in at least one of `cols`.
@@ -90,7 +92,7 @@ export async function GET(req: Request) {
   ]);
 
   return NextResponse.json({
-    role: user.role,
+    allow,
     feedback: feedback.map(r => ({ label: r.title, hint: `${r.shortId} · ${statusLabel(r.status)}`, href: `/thread/${r.shortId}` })),
     people: people.map(p => ({ label: p.name || p.email, hint: `${p.email} · ${p.account}`, href: `/accounts/${p.accountId}` })),
     accounts: accts.map(a => ({ label: a.name, hint: a.arrCents > 0 && showArr ? `${formatArr(a.arrCents)} ARR` : undefined, href: `/accounts/${a.id}` })),

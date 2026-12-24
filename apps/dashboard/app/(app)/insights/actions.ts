@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { db, insightViews, items, workspaces } from "@crumb/db";
 import { getActiveSession } from "@/lib/server";
-import { can } from "@/lib/permissions";
+import { can, may } from "@/lib/permissions";
 import { permsFor } from "@/lib/permissions-db";
 import { originFromHeaders } from "@/lib/origin";
 import { tellList, tellPeople, type VendorRole } from "@/lib/items/mutations";
@@ -14,7 +14,7 @@ import { loadUntold } from "@/lib/insights/data";
 import { createInitiative, bulkSetInitiative } from "../initiatives/actions";
 
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
-const canManage = (role: string) => role === "admin" || role === "pm";
+const canManage = (user: Parameters<typeof may>[0]) => may(user, "requests.edit");
 
 /** Email everyone who asked for this and hasn't heard, as Tell customers does. */
 async function tellWaiting(actor: Parameters<typeof tellPeople>[0], shortId: string, origin: string | null): Promise<Result<{ emailed: number; reason?: string }>> {
@@ -28,9 +28,9 @@ async function tellWaiting(actor: Parameters<typeof tellPeople>[0], shortId: str
 
 export async function notifyUntoldOne(shortId: string): Promise<Result<{ emailed: number; reason?: string }>> {
   const { workspace, user } = await getActiveSession();
-  if (!canManage(user.role)) return { ok: false, error: "forbidden" };
+  if (!canManage(user)) return { ok: false, error: "forbidden" };
   const r = await tellWaiting(
-    { workspaceId: workspace.id, actorWorkspaceUserId: user.id, role: user.role as VendorRole },
+    { workspaceId: workspace.id, actorWorkspaceUserId: user.id, role: user.role, perms: user.perms },
     shortId, originFromHeaders(headers()),
   );
   if (r.ok) revalidatePath("/insights");
@@ -40,13 +40,13 @@ export async function notifyUntoldOne(shortId: string): Promise<Result<{ emailed
 /** Email every customer in the current scope who never heard their request shipped. */
 export async function notifyUntoldAll(query: string): Promise<Result<{ emailed: number; skipped: number }>> {
   const { workspace, user } = await getActiveSession();
-  if (!canManage(user.role)) return { ok: false, error: "forbidden" };
+  if (!canManage(user)) return { ok: false, error: "forbidden" };
   const s = parseScope(Object.fromEntries(new URLSearchParams(query)));
   // As on the page: a role that can't see ARR can't narrow by tier, an ARR band.
   const hideArr = !can(await permsFor(user), "arr.view");
   if (hideArr) s.tier = null;
   const { rows } = await loadUntold({ ws: workspace.id, s, me: user.id, now: new Date(), hideArr }, 200);
-  const actor = { workspaceId: workspace.id, actorWorkspaceUserId: user.id, role: user.role as VendorRole };
+  const actor = { workspaceId: workspace.id, actorWorkspaceUserId: user.id, role: user.role, perms: user.perms };
   const origin = originFromHeaders(headers());
   let emailed = 0, skipped = 0;
   for (const r of rows) {
@@ -64,7 +64,7 @@ export async function saveInsightView(input: { name: string; query: string; shar
   if (!name) return { ok: false, error: "name_required" };
   // Store the canonical form, so the same view never saves twice under two spellings.
   const query = scopeQuery(parseScope(Object.fromEntries(new URLSearchParams(input.query))));
-  const shared = input.shared && canManage(user.role);
+  const shared = input.shared && canManage(user);
   const [row] = await db.insert(insightViews)
     .values({ workspaceId: workspace.id, workspaceUserId: user.id, name, query, shared })
     .returning({ id: insightViews.id });
@@ -77,7 +77,7 @@ export async function deleteInsightView(id: string): Promise<Result> {
   // Your own view, or a shared one if you are an admin.
   await db.delete(insightViews).where(and(
     eq(insightViews.id, id), eq(insightViews.workspaceId, workspace.id),
-    user.role === "admin" ? or(eq(insightViews.workspaceUserId, user.id), eq(insightViews.shared, true)) : eq(insightViews.workspaceUserId, user.id),
+    may(user, "settings.manage") ? or(eq(insightViews.workspaceUserId, user.id), eq(insightViews.shared, true)) : eq(insightViews.workspaceUserId, user.id),
   ));
   revalidatePath("/insights");
   return { ok: true };
@@ -86,7 +86,7 @@ export async function deleteInsightView(id: string): Promise<Result> {
 /** The team's first-reply target, in hours. */
 export async function setReplyTarget(hours: number): Promise<Result> {
   const { workspace, user } = await getActiveSession();
-  if (!canManage(user.role)) return { ok: false, error: "forbidden" };
+  if (!canManage(user)) return { ok: false, error: "forbidden" };
   if (![1, 4, 8, 24, 48, 72].includes(hours)) return { ok: false, error: "bad_target" };
   await db.update(workspaces).set({ firstReplyTargetHours: hours }).where(eq(workspaces.id, workspace.id));
   revalidatePath("/insights");
@@ -96,7 +96,7 @@ export async function setReplyTarget(hours: number): Promise<Result> {
 /** Turn an emerging topic into an initiative holding its requests. */
 export async function makeInitiativeFromTopic(input: { name: string; shortIds: string[] }): Promise<Result<{ id: string; shortId: string }>> {
   const { workspace, user } = await getActiveSession();
-  if (!canManage(user.role)) return { ok: false, error: "forbidden" };
+  if (!canManage(user)) return { ok: false, error: "forbidden" };
   const ids = await db.select({ id: items.id }).from(items)
     .where(and(eq(items.workspaceId, workspace.id), inArray(items.shortId, input.shortIds.slice(0, 100))));
   const made = await createInitiative({ name: input.name.slice(0, 80) });

@@ -10,12 +10,14 @@ import { staticGenerationAsyncStorage } from "next/dist/client/components/static
 import { randomBytes, createHash } from "node:crypto";
 import { and, eq, gt, isNull, lt } from "drizzle-orm";
 import {
-  db, magicTokens, sessions, workspaces, workspaceUsers,
+  customRoles, db, magicTokens, sessions, workspaces, workspaceUsers,
   type Workspace, type WorkspaceUser,
 } from "@crumb/db";
 import { sendMagicLink } from "./email";
 import { isDemo } from "./demo";
 import { ssoRouteFor } from "./sso-gate";
+import { demoAllow, extraOf, hasAccess, permsOf, theirRole } from "./permissions-db";
+import type { Perms } from "./permissions";
 
 export const SESSION_COOKIE = "crumb_session";
 const SESSION_TTL_DAYS = 7;
@@ -23,8 +25,11 @@ const TOKEN_TTL_MIN = 20;
 
 export type Session = {
   workspace: Workspace;
-  user: WorkspaceUser;
+  user: SessionUser;
 };
+
+/** The signed-in teammate, with what they may do right now. */
+export type SessionUser = WorkspaceUser & { perms: Perms };
 
 function hashCookie(value: string): string {
   return createHash("sha256").update(value).digest("hex");
@@ -49,21 +54,26 @@ const loadSession = cache(async function loadSession(): Promise<Session | null> 
     .select({
       workspace: workspaces,
       user: workspaceUsers,
+      custom: customRoles,
+      extra: extraOf,
       sessionId: sessions.id,
       expiresAt: sessions.expiresAt,
     })
     .from(sessions)
     .innerJoin(workspaces,     eq(workspaces.id,     sessions.workspaceId))
     .innerJoin(workspaceUsers, eq(workspaceUsers.id, sessions.workspaceUserId))
+    .leftJoin(customRoles, theirRole())
     .where(and(
       eq(sessions.tokenHash, tokenHash),
       gt(sessions.expiresAt, new Date()),
-      // Turned off by the identity provider (SCIM): no session works.
-      isNull(workspaceUsers.deactivatedAt),
+      // Turned off by the identity provider (SCIM), or past their end date.
+      hasAccess(),
     ))
     .limit(1);
 
-  return row ? { workspace: row.workspace, user: row.user } : null;
+  if (!row) return null;
+  const perms = permsOf(row.user, row.custom, [...row.extra, ...demoAllow(row.workspace)]);
+  return { workspace: row.workspace, user: { ...row.user, perms } };
 });
 
 /**
@@ -119,9 +129,9 @@ export async function issueMagicLink(
 
   // No-account-found: still return "delivered" so we don't leak existence.
   // The same for someone the identity provider turned off, and for a
-  // non-admin whose workspace requires SSO (admins keep the magic link, so a
+  // non-admin whose workspace requires SSO (owners and admins keep the magic link, so a
   // broken identity provider can't lock the workspace out).
-  if (!user || user.deactivatedAt) return { delivered: true };
+  if (!user || user.deactivatedAt || (user.accessEndsAt && user.accessEndsAt <= new Date())) return { delivered: true };
   const sso = await ssoRouteFor(user.email);
   if (sso?.enforced && sso.workspaceId === user.workspaceId && user.role !== "admin") return { delivered: true };
 

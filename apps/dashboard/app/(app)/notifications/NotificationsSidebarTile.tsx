@@ -1,14 +1,15 @@
+import type { SessionUser } from "@/lib/auth";
 import Link from "next/link";
 import { Card, CardHead, StatusDot } from "@crumb/ui";
 import { db, notificationPreferences, type WorkspaceUser } from "@crumb/db";
 import { eq } from "drizzle-orm";
 import { getActiveSession } from "@/lib/server";
 import { previewDigest } from "@/lib/vendor-notify";
-import { can } from "@/lib/permissions";
+import { can, may } from "@/lib/permissions";
 import { getPerms } from "@/lib/permissions-server";
 import { PreferencesCard, type PrefsState } from "./PreferencesCard";
 
-async function loadPreferences(user: Pick<WorkspaceUser, "id" | "role">): Promise<PrefsState & { lastDigestAt: Date | null }> {
+async function loadPreferences(user: Pick<SessionUser, "id" | "role" | "perms">): Promise<PrefsState & { lastDigestAt: Date | null }> {
   const [row] = await db
     .select()
     .from(notificationPreferences)
@@ -19,7 +20,7 @@ async function loadPreferences(user: Pick<WorkspaceUser, "id" | "role">): Promis
   if (!row) {
     return {
       digestFrequency: "daily",
-      newSubmissionRealtime: user.role === "admin",
+      newSubmissionRealtime: may(user, "settings.manage"),
       assignedRealtime: true,
       replyRealtime: true,
       mentionRealtime: true,

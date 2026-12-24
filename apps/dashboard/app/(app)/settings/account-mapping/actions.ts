@@ -4,7 +4,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db, accounts, accountUsers, items, statusEvents } from "@crumb/db";
 import { requireSession } from "@/lib/auth";
-import { can } from "@/lib/permissions";
+import { can, may } from "@/lib/permissions";
 import { permsFor } from "@/lib/permissions-db";
 import { parseCsv } from "@/lib/csv";
 import { readRequestRows } from "@/lib/import/requests";
@@ -13,9 +13,7 @@ import { createItem, SubmitterBlockedError } from "@/lib/items/create";
 const MAX_NAME = 200;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-function canManage(role: string): boolean {
-  return role === "admin" || role === "pm";
-}
+const canManage = (user: Parameters<typeof may>[0]) => may(user, "customers.edit");
 
 function initialsFor(source: string): string {
   const parts = source.split(/\s+|@/).filter(Boolean).slice(0, 2);
@@ -26,7 +24,7 @@ export type CreateAccountResult = { ok: true; id: string; name: string } | { ok:
 
 export async function createAccount(formData: FormData): Promise<CreateAccountResult> {
   const { workspace, user } = await requireSession();
-  if (!canManage(user.role)) return { ok: false, error: "Only admins and PMs can manage customers." };
+  if (!canManage(user)) return { ok: false, error: "Your role can't manage customers." };
   const name = String(formData.get("name") ?? "").trim();
   if (!name) return { ok: false, error: "Customer name is required." };
   if (name.length > MAX_NAME) return { ok: false, error: "Name is too long." };
@@ -44,7 +42,7 @@ export type MutationResult = { ok: true } | { ok: false; error: string };
 
 export async function renameAccount(id: string, name: string): Promise<MutationResult> {
   const { workspace, user } = await requireSession();
-  if (!canManage(user.role)) return { ok: false, error: "Only admins and PMs can manage customers." };
+  if (!canManage(user)) return { ok: false, error: "Your role can't manage customers." };
   const trimmed = name.trim();
   if (!trimmed) return { ok: false, error: "Customer name is required." };
   if (trimmed.length > MAX_NAME) return { ok: false, error: "Name is too long." };
@@ -61,7 +59,7 @@ export async function renameAccount(id: string, name: string): Promise<MutationR
 
 export async function deleteAccount(id: string): Promise<MutationResult> {
   const { workspace, user } = await requireSession();
-  if (!canManage(user.role)) return { ok: false, error: "Only admins and PMs can manage customers." };
+  if (!canManage(user)) return { ok: false, error: "Your role can't manage customers." };
 
   // Deleting an account cascades to its items (FK on items.account_id) — refuse
   // when feedback exists so we never silently destroy a thread. Reassign or keep.
@@ -81,7 +79,7 @@ export async function deleteAccount(id: string): Promise<MutationResult> {
 // different account, fixing a mis-mapping from the widget's auto-create.
 export async function reassignUser(accountUserId: string, toAccountId: string): Promise<MutationResult> {
   const { workspace, user } = await requireSession();
-  if (!canManage(user.role)) return { ok: false, error: "Only admins and PMs can manage customers." };
+  if (!canManage(user)) return { ok: false, error: "Your role can't manage customers." };
 
   const [target] = await db
     .select({ id: accounts.id })
@@ -117,7 +115,7 @@ export type ImportResult =
 // like a header) is skipped.
 export async function importAccountsCsv(text: string): Promise<ImportResult> {
   const { workspace, user } = await requireSession();
-  if (!canManage(user.role)) return { ok: false, error: "Only admins and PMs can manage customers." };
+  if (!canManage(user)) return { ok: false, error: "Your role can't manage customers." };
   if (!can(await permsFor(user), "accounts.import")) return { ok: false, error: "Your role cannot import account data." };
 
   let rows = parseCsv(text);
@@ -186,7 +184,7 @@ export type ImportRequestsResult =
 // email anyone: source "import" is not one Crumb notifies.
 export async function importRequestsCsv(text: string): Promise<ImportRequestsResult> {
   const { workspace, user } = await requireSession();
-  if (!canManage(user.role)) return { ok: false, error: "Only admins and PMs can import requests." };
+  if (!canManage(user)) return { ok: false, error: "Your role can't import requests." };
   if (!can(await permsFor(user), "accounts.import")) return { ok: false, error: "Your role cannot import account data." };
   const { map, requests, skipped } = readRequestRows(parseCsv(text));
   if (map.title == null || map.email == null) {

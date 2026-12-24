@@ -4,7 +4,7 @@ import { getActiveSession } from "@/lib/server";
 import { isDemo } from "@/lib/demo";
 import { listFields } from "@/lib/custom-fields-db";
 import { ImportPanel } from "./ImportPanel";
-import { can } from "@/lib/permissions";
+import { can, may } from "@/lib/permissions";
 import { getPerms } from "@/lib/permissions-server";
 
 export const dynamic = "force-dynamic";
@@ -12,7 +12,7 @@ export const metadata = { title: "Import customer data" };
 
 export default async function ImportAttributesPage() {
   const { workspace, user } = await getActiveSession();
-  const canEdit = (user.role === "admin" || user.role === "pm") && !isDemo(workspace) && can(await getPerms(), "accounts.import");
+  const canEdit = may(user, "customers.edit") && !isDemo(workspace) && can(await getPerms(), "accounts.import");
   const fields = await listFields(workspace.id, "account");
   const columns = ["name", "arr", "parent", "level", ...fields.map((f) => f.label)];
   return (

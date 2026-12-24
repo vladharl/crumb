@@ -101,13 +101,13 @@ export function NeedsYouProvider({ initial, initialReply, children }: { initial:
 
 export const useNeedsYou = () => useContext(NeedsCtx);
 
-/** A count bubble for a nav link; nothing at zero. */
-export function NeedsCount({ of }: { of: "inbox" | "settings" }) {
+/** A count bubble for a nav link; nothing at zero. "settings" counts every settings page. */
+export function NeedsCount({ of }: { of: "inbox" | "settings" | "connections" | "team" }) {
   const { count, needsReply } = useNeedsYou();
-  const n = of === "inbox" ? needsReply : count("settings");
+  const n = of === "inbox" ? needsReply : of === "team" ? count("team") : count("settings") + (of === "settings" ? count("team") : 0);
   if (n === 0) return null;
   return (
-    <span className={of === "inbox" ? "needs-count strong" : "needs-count"} aria-label={of === "inbox" ? `${n} to answer` : `${n} to fix`}>
+    <span className={of === "inbox" ? "needs-count strong" : "needs-count"} aria-label={of === "inbox" ? `${n} to answer` : `${n} waiting`}>
       {n > 99 ? "99+" : n}
     </span>
   );

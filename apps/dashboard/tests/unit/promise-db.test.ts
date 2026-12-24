@@ -1,3 +1,4 @@
+import { rolePerms } from "@/lib/permissions";
 import { afterAll, describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
@@ -21,7 +22,7 @@ describe.skipIf(!reachable && !process.env.CI)("promises (db)", () => {
     const [a] = await db.insert(accounts).values({ workspaceId: ws!.id, name: "Acme" }).returning();
     const [u] = await db.insert(accountUsers).values({ workspaceId: ws!.id, accountId: a!.id, email: `${randomUUID()}@x.test`, name: "Ana", initials: "A" }).returning();
     const [it1] = await db.insert(items).values({ workspaceId: ws!.id, accountId: a!.id, submitterId: u!.id, title: "Drafts vanish", body: "", type: "bug", shortId: "FB-1", seq: 1 }).returning();
-    const actor = { workspaceId: ws!.id, actorWorkspaceUserId: me.id, role: "pm" as const };
+    const actor = { workspaceId: ws!.id, actorWorkspaceUserId: me.id, role: "pm" as const, perms: rolePerms("pm") };
     const mine = async (user = me) => (await loadNeedsYou(ws!, user)).filter((n) => n.kind === "promise").map((n) => n.sub);
 
     expect(await createItemReply(actor, { itemShortId: "FB-1", body: "I'll write when it's live.", internal: false, promise: "ship" })).toMatchObject({ ok: true });

@@ -1,3 +1,4 @@
+import { may } from "@/lib/permissions";
 import Link from "next/link";
 import { Card, CardHead, StatusPill, TypeChip } from "@crumb/ui";
 import type { Status, TypeKind } from "@crumb/ui";
@@ -34,7 +35,7 @@ export async function InitiativeFeedbackTile({ id }: { id: string }) {
   const { workspace, user } = await getActiveSession();
   const feedback = await loadFeedback(workspace.id, id);
   const total = feedback.length;
-  const canManage = user.role === "admin" || user.role === "pm";
+  const canManage = may(user, "roadmap.edit");
 
   return (
     <Card style={{ padding: 0 }}>

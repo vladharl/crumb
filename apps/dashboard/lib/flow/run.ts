@@ -1,3 +1,6 @@
+import type { SessionUser } from "@/lib/auth";
+import { can, may } from "@/lib/permissions";
+import { permsFor } from "@/lib/permissions-db";
 import "server-only";
 import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { accountUsers, db, dedupeSuggestions, fixRuns, flowDecisions, items, routingRules, workspaces, workspaceUsers, type FlowDecision, type RoutingRule, type Workspace, type WorkspaceUser } from "@crumb/db";
@@ -109,11 +112,14 @@ async function settle(workspaceId: string, itemId: string, read: { type?: string
 async function begin(ws: Workspace, item: typeof items.$inferSelect, { by, dial }: FixAuto): Promise<{ ok: true } | { ok: false; error: string }> {
   const [user] = by ? await db.select().from(workspaceUsers)
     .where(and(eq(workspaceUsers.id, by), eq(workspaceUsers.workspaceId, ws.id), isNull(workspaceUsers.deactivatedAt))).limit(1) : [];
-  if (user?.role !== "admin") return { ok: false, error: "no_admin" };
+  // Still someone who may change the rules.
+  if (!user) return { ok: false, error: "no_admin" };
+  const perms = await permsFor(user);
+  if (!can(perms, "rules.manage")) return { ok: false, error: "no_admin" };
   // Every check passed. Only the widget can ship: there the team's own server
   // signed who is writing. Elsewhere a name or an address can be made up.
   if (dial === "ship" && item.source === WIDGET_SOURCE) await makePass(ws.id, item.id, ws.githubDefaultRepo!, user.id);
-  return startFix(ws, user, item.shortId, originFromHeaders(new Headers()), true);
+  return startFix(ws, { ...user, perms } as SessionUser, item.shortId, originFromHeaders(new Headers()), true);
 }
 
 async function facts(ws: Workspace, item: typeof items.$inferSelect): Promise<Facts> {
@@ -144,8 +150,8 @@ async function facts(ws: Workspace, item: typeof items.$inferSelect): Promise<Fa
 // ─── a teammate knows better ─────────────────────────────────
 
 /** Moves a request by hand. The first decision stays on record, corrected. */
-export async function setLane(ws: Workspace, user: WorkspaceUser, itemShortId: string, lane: Lane): Promise<{ ok: true } | { ok: false; error: string }> {
-  if (user.role !== "admin" && user.role !== "pm") return { ok: false, error: "forbidden" };
+export async function setLane(ws: Workspace, user: SessionUser, itemShortId: string, lane: Lane): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!may(user, "requests.edit")) return { ok: false, error: "forbidden" };
   const [it] = await db.select({ id: items.id }).from(items).where(and(eq(items.workspaceId, ws.id), eq(items.shortId, itemShortId))).limit(1);
   if (!it) return { ok: false, error: "not_found" };
   if (lane === "fix") {
@@ -175,8 +181,8 @@ async function setVerdict(run: { id: string; workspaceId: string; itemId: string
 }
 
 /** A teammate read a fix that waits here (lib/fix/run.ts) and doesn't want it. */
-export async function turnDownFix(ws: Workspace, user: WorkspaceUser, itemShortId: string): Promise<{ ok: true } | { ok: false; error: string }> {
-  if (user.role !== "admin" && user.role !== "pm") return { ok: false, error: "forbidden" };
+export async function turnDownFix(ws: Workspace, user: SessionUser, itemShortId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!may(user, "requests.edit")) return { ok: false, error: "forbidden" };
   const [run] = await db.update(fixRuns).set({ status: "people", why: "turned_down", detail: null, updatedAt: new Date() })
     .where(and(eq(fixRuns.workspaceId, ws.id), eq(fixRuns.status, "held"), inArray(fixRuns.itemId, db.select({ id: items.id }).from(items).where(and(eq(items.workspaceId, ws.id), eq(items.shortId, itemShortId))))))
     .returning({ id: fixRuns.id, workspaceId: fixRuns.workspaceId, itemId: fixRuns.itemId });

@@ -1,5 +1,6 @@
 "use server";
 
+import { may } from "@/lib/permissions";
 import { revalidatePath } from "next/cache";
 import { and, eq } from "drizzle-orm";
 import { db, signals, signalEvals } from "@crumb/db";
@@ -19,7 +20,7 @@ const UUID = /^[0-9a-f-]{36}$/i;
 // Admins and PMs shape the topic tree; everyone can read it.
 async function editor() {
   const { workspace, user } = await getActiveSession();
-  if ((user.role !== "admin" && user.role !== "pm") || isDemo(workspace)) throw new Error("forbidden");
+  if ((!may(user, "requests.edit")) || isDemo(workspace)) throw new Error("forbidden");
   return { workspace, user };
 }
 
@@ -31,7 +32,7 @@ const done = (id?: string) => {
 };
 
 export async function changeTopic(id: string, edit: TopicEdit): Promise<Result> {
-  let s; try { s = await editor(); } catch { return { ok: false, error: "Only admins and PMs can change topics." }; }
+  let s; try { s = await editor(); } catch { return { ok: false, error: "Your role can't change topics." }; }
   if (!UUID.test(id)) return { ok: false, error: "That topic no longer exists." };
   if (edit.kind === "move" && edit.parentId && !UUID.test(edit.parentId)) return { ok: false, error: "Pick a topic." };
   if (edit.kind === "merge" && !UUID.test(edit.intoId)) return { ok: false, error: "Pick a topic." };
@@ -42,7 +43,7 @@ export async function changeTopic(id: string, edit: TopicEdit): Promise<Result> 
 }
 
 export async function addTopic(input: { name: string; description: string; parentId: string | null }): Promise<Result> {
-  let s; try { s = await editor(); } catch { return { ok: false, error: "Only admins and PMs can add topics." }; }
+  let s; try { s = await editor(); } catch { return { ok: false, error: "Your role can't add topics." }; }
   if (input.parentId && !UUID.test(input.parentId)) return { ok: false, error: "Pick a topic." };
   // Its starting point: the name and description, embedded like a signal (Cloud AI).
   const text = [input.name, input.description].filter(Boolean).join(". ");
@@ -58,7 +59,7 @@ export async function addTopic(input: { name: string; description: string; paren
 // A teammate puts one signal in a topic (or takes it out). The topic learns
 // from it, and the accuracy report counts it as a correction.
 export async function placeSignal(signalId: string, topicId: string | null): Promise<Result> {
-  let s; try { s = await editor(); } catch { return { ok: false, error: "Only admins and PMs can move feedback." }; }
+  let s; try { s = await editor(); } catch { return { ok: false, error: "Your role can't move feedback." }; }
   if (!UUID.test(signalId) || (topicId && !UUID.test(topicId))) return { ok: false, error: "Pick a topic." };
   const r = await reviewSignal(s.workspace.id, signalId, { via: "correction", topicId }, s.user.id);
   if (!r.ok) return r;
@@ -74,7 +75,7 @@ async function learnFrom(signalId: string, topicId: string) {
 
 // A check from the review queue: the AI's topic and sentiment, kept or fixed.
 export async function reviewSample(signalId: string, topicId: string | null, sentiment: -1 | 0 | 1 | null): Promise<Result> {
-  let s; try { s = await editor(); } catch { return { ok: false, error: "Only admins and PMs can check topics." }; }
+  let s; try { s = await editor(); } catch { return { ok: false, error: "Your role can't check topics." }; }
   if (!UUID.test(signalId) || (topicId && !UUID.test(topicId))) return { ok: false, error: "Pick a topic." };
   if (sentiment != null && ![-1, 0, 1].includes(sentiment)) return { ok: false, error: "Pick a sentiment." };
   const r = await reviewSignal(s.workspace.id, signalId, { via: "sample", topicId, sentiment }, s.user.id);
@@ -86,7 +87,7 @@ export async function reviewSample(signalId: string, topicId: string | null, sen
 
 // A gold-set test: labeled rows, queued for the signals cron.
 export async function uploadGoldSet(form: FormData): Promise<Result & { rows?: number; skipped?: number }> {
-  let s; try { s = await editor(); } catch { return { ok: false, error: "Only admins and PMs can run tests." }; }
+  let s; try { s = await editor(); } catch { return { ok: false, error: "Your role can't run tests." }; }
   if (!signalsAiReady(s.workspace)) return { ok: false, error: "Crumb AI is off for this workspace." };
   const file = form.get("file");
   if (!(file instanceof File) || file.size === 0) return { ok: false, error: "Choose a file." };

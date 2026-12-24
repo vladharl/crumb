@@ -1,4 +1,5 @@
 import "server-only";
+import { rolePerms } from "@/lib/permissions";
 import { and, eq, inArray, lt, sql, type SQL } from "drizzle-orm";
 import { db, inboundCaptures, itemLogs, items, replaySessions, replayChunks, retentionRules, deletionLog, type RetentionRule } from "@crumb/db";
 import { deleteItems } from "@/lib/items/delete";
@@ -52,7 +53,7 @@ async function runRule(rule: RetentionRule, siblings: RetentionRule[], limit: nu
     let n = 0;
     for (let i = 0; i < doomed.length; i += 50) {
       const r = await deleteItems(
-        { workspaceId: rule.workspaceId, actorWorkspaceUserId: null, role: "admin" },
+        { workspaceId: rule.workspaceId, actorWorkspaceUserId: null, role: "admin", perms: rolePerms("admin") },
         { shortIds: doomed.slice(i, i + 50).map(d => d.shortId), mode: "delete" },
       );
       if (r.ok) n += r.deleted;

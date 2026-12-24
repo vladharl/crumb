@@ -31,7 +31,7 @@ export function AccountChannelsForm({ accountId, initial, canWrite }: { accountI
   const [msg, setMsg] = useState<string | null>(null);
 
   if (!canWrite) {
-    return <span className="text-xs muted">Only admins and PMs can set customer notification channels.</span>;
+    return <span className="text-xs muted">Your role can't set customer notification channels.</span>;
   }
 
   function save() {
