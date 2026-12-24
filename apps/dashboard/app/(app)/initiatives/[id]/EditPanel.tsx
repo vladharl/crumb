@@ -131,7 +131,7 @@ export function EditPanel({
   if (!editing) {
     return (
       <div className="col gap-2" style={{ alignItems: "flex-end", maxWidth: 560 }}>
-        <Btn icon={<Ic.settings style={{ width: 12, height: 12 }} />} onClick={() => setEditing(true)}>
+        <Btn icon={<Ic.pencil style={{ width: 12, height: 12 }} />} onClick={() => setEditing(true)}>
           Edit
         </Btn>
         {/* "Done" right after shipping still leaves the announce prompt up. */}
