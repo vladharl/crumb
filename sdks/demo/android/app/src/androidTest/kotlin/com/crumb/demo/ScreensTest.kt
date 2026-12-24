@@ -1,6 +1,7 @@
 package com.crumb.demo
 
 import android.content.Intent
+import android.net.ConnectivityManager
 import android.os.Build
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -13,9 +14,10 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import org.junit.After
-import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -48,10 +50,16 @@ class ScreensTest {
         val s = if (on) "enable" else "disable"
         device.executeShellCommand("svc wifi $s")
         device.executeShellCommand("svc data $s")
+        // The commands return before the phone has switched.
+        val cm = app.getSystemService(ConnectivityManager::class.java)
+        val until = System.currentTimeMillis() + 10_000
+        while ((cm.activeNetwork != null) != on && System.currentTimeMillis() < until) Thread.sleep(200)
+        assertEquals("network on", on, cm.activeNetwork != null)
         if (on) Thread.sleep(1500)
     }
 
-    private fun see(by: BySelector, ms: Long = 10_000): UiObject2 = device.wait(Until.findObject(by), ms).also { assertNotNull("$by", it) }
+    private fun see(by: BySelector, ms: Long = 10_000): UiObject2 = device.wait(Until.findObject(by), ms).also { if (it == null) fail("$by is not on the screen: ${words()}") }
+    private fun words() = device.findObjects(By.pkg(app.packageName)).mapNotNull { runCatching { it.text ?: it.contentDescription }.getOrNull() }
     private fun shot(name: String) {
         Thread.sleep(500)
         device.takeScreenshot(File(app.getExternalFilesDir(null), "$name.png"))
