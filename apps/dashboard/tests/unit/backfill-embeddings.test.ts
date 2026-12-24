@@ -79,6 +79,26 @@ describe.skipIf(!reachable && !process.env.CI)("backfillEmbeddings", () => {
     expect(used.count).toBe(2);
   });
 
+  it("never sends a request from a source an admin turned AI off for", async () => {
+    h.batches.length = 0;
+    const ws = await workspaceWithItems("team", ["from zendesk", "from the widget", "no source", "from gong"]);
+    const setSource = (title: string, source: string) => db.update(items).set({ source }).where(eq(items.id, ids[title]));
+    await setSource("from zendesk", "zendesk");
+    await setSource("from the widget", "widget");
+    await setSource("from gong", "gong");
+    const setOff = (aiOffSources: string[] | null) => db.update(workspaces).set({ aiOffSources }).where(eq(workspaces.id, ws));
+
+    // "native" covers the widget and requests with no source.
+    await setOff(["zendesk", "native"]);
+    // A cap of one still reaches an allowed request.
+    expect(await backfillEmbeddings(ws, 1)).toEqual({ embedded: 1 });
+    expect(await backfillEmbeddings(ws)).toEqual({ embedded: 0 });
+    expect(h.batches).toEqual([["from gong\n\n"]]);
+
+    await setOff(null);
+    expect(await backfillEmbeddings(ws)).toEqual({ embedded: 3 });
+  });
+
   it("leaves Free's small allowance alone", async () => {
     h.batches.length = 0;
     const ws = await workspaceWithItems("free", ["no plan"]);

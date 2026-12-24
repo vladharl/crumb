@@ -53,6 +53,27 @@ describe.skipIf(!reachable && !process.env.CI)("AI sees one workspace only (db)"
     for (const id of made) await db.delete(workspaces).where(eq(workspaces.id, id));
   });
 
+  it("Ask leaves out requests from a source an admin turned AI off for", async () => {
+    const { ws, item, account } = await seed("Initech", `Pricing ${SECRET}`, SECRET, 0);
+    await db.update(items).set({ source: "zendesk" }).where(eq(items.id, item.id));
+    const [open] = await db.insert(items).values({
+      workspaceId: ws.id, accountId: account.id, submitterId: item.submitterId, seq: 2, shortId: "FB-2", title: "Dark mode", body: "", type: "idea",
+    }).returning();
+    await db.insert(itemEmbeddings).values({ itemId: open!.id, workspaceId: ws.id, embedding: vec(5), model: "test", dim: DIM });
+    const { askFeedback } = await import("@/lib/ai/ask");
+
+    // By topic, and by revenue: that question takes another query.
+    for (const q of ["what are customers asking about pricing?", "what do our highest-ARR accounts keep asking for?"]) {
+      prompts.length = 0;
+      expect((await askFeedback({ ...ws, aiOffSources: ["zendesk"] }, q, null)).ok).toBe(true);
+      expect(prompts.join("\n")).toContain("Dark mode");
+      expect(prompts.join("\n")).not.toContain(SECRET);
+    }
+    prompts.length = 0;
+    await askFeedback(ws, "what are customers asking about pricing?", null);
+    expect(prompts.join("\n")).toContain(SECRET);
+  });
+
   it("Ask, summaries and the ids a merchant passes stay in their workspace", async () => {
     const a = await seed("Acme", "CSV export", "Exports time out on big files", 5);
     const b = await seed("Globex", `Pricing ${SECRET}`, `Our contract value is ${SECRET}`, 0);
