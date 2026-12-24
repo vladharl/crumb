@@ -2182,37 +2182,48 @@ details > summary::-webkit-details-marker { display: none; }
 }
 
 /* ── 2 · Touch targets ───────────────────────────────────────
-   On a coarse pointer the primary controls grow to a ~44px hit
-   area (Apple's floor). Scoped to the controls a thumb actually
-   drives; dense in-row AI chips stay compact (the row itself is
-   the tap target, and those columns are hidden on the phone).
+   Controls look slim (34px, small ones 30px). An invisible edge
+   above and below them takes the tap too, so a thumb still gets
+   about 44px. Menu rows and bare icons are that tall themselves.
    The `max-width` arm is a fallback for environments that report
    a fine pointer at phone width (some emulators / hybrid devices). */
 @media (pointer: coarse), (max-width: 640px) {
   .btn,
   .dd-trigger,
-  .cmdk-btn,
   .seg button,
-  .seg a {
-    min-height: 44px;
-  }
-  /* A link segment doesn't centre its label the way a button does,
-     so at 44px tall its text sat at the top. */
-  .seg a { display: inline-flex; align-items: center; justify-content: center; }
+  .seg a { min-height: 34px; }
+  .btn:not(.lg) { padding-block: 6px; }
+  .dd-trigger { padding-block: 5px; }
   .btn.sm,
-  .dd-trigger.sm { min-height: 40px; }
-  .btn.icon-only,
+  .dd-trigger.sm { min-height: 30px; }
+  .btn.icon-only { width: 34px; min-height: 34px; }
+  .reply-btn { min-height: 32px; min-width: 32px; }
+
+  :where(.btn, .dd-trigger, .reply-btn) { position: relative; }
+  .btn::before,
+  .dd-trigger::before,
+  .reply-btn::before { content: ""; position: absolute; inset: -6px 0; }
+  .btn.icon-only::before,
+  .reply-btn::before { inset: -6px -5px; }
+  /* The haptic switch lies over its button, so it takes the same edge. */
+  .haptic:has(> .btn) > .haptic-hit { inset: -6px 0; height: calc(100% + 12px); }
+
+  /* Tabs keep one line and slide sideways. */
+  .seg a { display: inline-flex; align-items: center; justify-content: center; }
+  .seg button,
+  .seg a { flex-shrink: 0; white-space: nowrap; }
+
+  /* The top bar's icons are bare, so all three match. */
+  .topbar .cmdk-btn { justify-content: center; padding: 0; border-color: transparent; background: none; color: var(--text); }
+  .topbar .cmdk-btn,
   .topbar-icon-btn,
-  .topbar-burger {
-    min-width: 44px;
-    min-height: 44px;
-  }
+  .topbar-burger { width: 44px; height: 44px; }
+
   .nav-item,
   .topnav-item,
   .usermenu-item,
-  .cmdk-opt,
-  .dd-opt { min-height: 44px; }
-  .reply-btn { min-height: 40px; padding: 8px 12px; }
+  .cmdk-opt { min-height: 44px; }
+  .dd-opt { min-height: 40px; }
   .rd-close,
   .rd-openthread,
   .toast-action,
@@ -2230,9 +2241,10 @@ details > summary::-webkit-details-marker { display: none; }
   .input,
   textarea.input,
   .cmdk-input,
-  .dd-trigger,
   .dd-search .input,
   select { font-size: 16px; }
+  /* As tall as the menus and buttons beside them. */
+  input.input:not(.search), select.input { padding-block: 4px; min-height: 34px; line-height: 1.5; }
 }
 
 /* ── 4 · Bottom-sheet primitive ──────────────────────────────
@@ -2330,14 +2342,14 @@ details > summary::-webkit-details-marker { display: none; }
   .inbox-col-title .row-link { white-space: normal; }
 
   /* The actions cluster gets a touch of air from the title. */
-  .inbox-col-actions .reply-btn { padding: 7px 9px; }
+  .inbox-col-actions .reply-btn { padding: 6px 8px; }
 }
 
 /* ── 6 · Inbox toolbar — phone reflow ───────────────────────
    Search takes what is left of the line it lands on. */
 @media (max-width: 640px) {
   .inbox-toolbar-main { gap: 8px; }
-  .inbox-search { flex: 1 1 120px; min-width: 0; min-height: 40px; }
+  .inbox-search { flex: 1 1 120px; min-width: 0; min-height: 34px; }
   /* The view and the owner share the first line, sort and search the second. */
   .inbox-toolbar-main:has(.inbox-owner) .inbox-turn, .inbox-owner { flex: 1 1 calc(50% - 4px); max-width: calc(50% - 4px); }
   .inbox-toolbar-main:has(.inbox-owner) .inbox-turn .dd-trigger, .inbox-owner .dd-trigger { width: 100%; min-width: 0; }
@@ -2483,8 +2495,9 @@ details > summary::-webkit-details-marker { display: none; }
 @media (max-width: 640px) {
   /* Page heads: the title column used to start at zero width, so the
      actions kept their line and the title broke one word per line.
-     A real basis lets the actions drop below the title instead. */
-  .content-head .top-row > .grow { flex: 1 1 min(100%, 20rem); min-width: 0; }
+     Its own width as the basis keeps one button beside a short title,
+     and drops the actions below a title that needs the line. */
+  .content-head .top-row > .grow { flex: 1 1 auto; min-width: 0; }
   /* Card heads: a long title and its pill wrap onto two lines
      instead of both squeezing. */
   .card-head { flex-wrap: wrap; row-gap: 8px; }
