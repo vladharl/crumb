@@ -41,7 +41,7 @@ export async function saveFlow(input: { dial: string; lines: number; files: numb
   const { workspace: ws, user } = await getActiveSession();
   if (isDemo(ws) || (user.role !== "admin" && user.role !== "pm")) return { ok: false, error: "Only admins can change this." };
   const repo = ws.githubDefaultRepo;
-  if (!repo || !fixAvailable(ws)) return { ok: false, error: "Connect GitHub and pick a default repository first." };
+  if (!repo || !fixAvailable(ws)) return { ok: false, error: "Connect GitHub and choose where new issues go first." };
   const before = readFixAuto(ws.fix, repo);
   const dial = readDial(input.dial);
   const rank = { off: 0, watch: 1, draft: 2 };

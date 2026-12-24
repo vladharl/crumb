@@ -598,6 +598,9 @@ export type GithubRepoScope = {
   // What an admin proved on GitHub that they administer: picks come from here
   // only. Absent for the workspace that connected the installation first.
   allowed?: Array<{ id: number; name: string }>;
+  // Crumb user id: the GitHub user id they signed in with to prove it. When
+  // that person opens the list, `allowed` grows by what they administer now.
+  by?: Record<string, number>;
 };
 
 export type GithubIngestConfig = {

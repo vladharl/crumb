@@ -111,7 +111,7 @@ const JIRA_BANNER: Record<string, BannerCopy> = {
 
 const GITHUB_BANNER: Record<string, BannerCopy> = {
   ...SESSION_BANNER,
-  connected:           { kind: "ok",  text: "GitHub connected. Create issues from any request, and choose the repository new issues start in below." },
+  connected:           { kind: "ok",  text: "GitHub connected. You can now create issues from any request." },
   error_missing_params:{ kind: "err", text: "GitHub didn't send back everything Crumb needs. Please try again." },
   error_meta_failed:   { kind: "err", text: "Crumb couldn't read that GitHub installation. Please try again.", operator: "If it keeps failing, check the GitHub App's private key." },
   connected_pick:      { kind: "ok",  text: "GitHub connected. Choose the repositories this workspace uses." },
@@ -247,6 +247,7 @@ export async function IntegrationsView({ searchParams, reviews, reviewKinds }: {
 
   const githubInstalled = !!ws.githubAppInstallId || (demo && !!ws.githubInstalledAt);
   const githubCanInstall = githubConfigured();
+  const githubPicker = isAdmin && integrationsEntitled && !!ws.githubAppInstallId;
   const githubBanner = bannerFor(GITHUB_BANNER, searchParams.github, "GitHub", cloud);
 
   // Azure DevOps and ServiceNow: a stored connection, broken once the
@@ -734,26 +735,18 @@ export async function IntegrationsView({ searchParams, reviews, reviewKinds }: {
                 {ws.githubInstalledAt && (
                   <> since {formatDate(ws.githubInstalledAt)}</>
                 )}
-                {ws.githubDefaultRepo && (
-                  <> · default repo <span className="mono">{ws.githubDefaultRepo}</span></>
+                {!githubPicker && ws.githubDefaultRepo && (
+                  <> · new issues go to <span className="mono">{ws.githubDefaultRepo}</span></>
                 )}.
               </p>
               {!integrationsEntitled && <PausedNote>requests can&apos;t create GitHub issues</PausedNote>}
-              {isAdmin && integrationsEntitled && ws.githubAppInstallId && (
-                <GithubRepoPicker key={ws.githubInstalledAt?.getTime()} scope={ws.githubRepos} />
-              )}
-              {ws.githubRepos?.picked.length !== 0 && <p className="text-xs muted note">
-                {ws.githubDefaultRepo
-                  ? "New issues start in this repo."
-                  : "Choose a default repository."}
-              </p>}
-              {isAdmin
+              {githubPicker
                 ? (
-                  <div className="row gap-2 center" style={{ flexWrap: "wrap" }}>
-                    {integrationsEntitled && ws.githubRepos?.picked.length !== 0 && <TrackerDefaultPicker provider="github" current={ws.githubDefaultRepo} />}
+                  <GithubRepoPicker key={ws.githubInstalledAt?.getTime()} scope={ws.githubRepos && { picked: ws.githubRepos.picked, allowed: ws.githubRepos.allowed }} canGrow={!!ws.githubRepos?.by?.[user.id]} defaultRepo={ws.githubDefaultRepo}>
                     <DisconnectGithubButton account={ws.githubAppInstallAccount} />
-                  </div>
+                  </GithubRepoPicker>
                 )
+                : isAdmin ? <DisconnectGithubButton account={ws.githubAppInstallAccount} />
                 : <p className="text-xs muted" style={{ margin: 0 }}>Only workspace admins can disconnect.</p>}
               {isAdmin && ws.githubDefaultRepo && fixAvailable(ws) && (
                 <>

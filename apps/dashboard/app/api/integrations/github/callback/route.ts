@@ -91,7 +91,7 @@ export async function GET(req: Request) {
     const picked = kept.length === 0 && allowed.length === 1 ? allowed : kept;
     const names = picked.map(r => r.name);
     await bind(installationId, ws.id, meta.account.login, {
-      repos: { picked, allowed },
+      repos: { picked, allowed, by: { ...(holds ? ws.repos!.by : {}), ...(owned.githubUserId ? { [v.userId]: owned.githubUserId } : {}) } },
       defaultRepo: names.find(n => holds && n === ws.defaultRepo) ?? (names.length === 1 ? names[0] : null),
     });
     return redirectBack(req, picked.length ? "connected" : "connected_pick");

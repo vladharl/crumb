@@ -1,14 +1,14 @@
 "use client";
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { Ic, keepInView } from "@crumb/ui";
+import { DropdownSkeleton, Ic, keepInView } from "@crumb/ui";
 
 // A dropdown that holds a set of on/off choices (Vlad's rule: choices go in a
 // dropdown, never one tile per choice on the page). The trigger names how
 // many are picked, or `none` when the set is empty. Rows are checkbox menu
 // items: Space or Enter toggles, arrows move, Escape closes.
 export function MultiPick({
-  options, value, onChange, ariaLabel, none, disabled, size, align = "end",
+  options, value, onChange, ariaLabel, none, disabled, size, align = "end", onOpen, loading = false, footer,
 }: {
   options: ReadonlyArray<{ value: string; label: string }>;
   value: readonly string[];
@@ -19,6 +19,12 @@ export function MultiPick({
   size?: "sm";
   /** The edge of the trigger the menu lines up with. */
   align?: "start" | "end";
+  /** Called when the menu opens, for a list that loads on demand. */
+  onOpen?: () => void;
+  /** The list is still loading: placeholder rows under the rows shown so far. */
+  loading?: boolean;
+  /** One action under the choices. */
+  footer?: { label: string; onClick: () => void };
 }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -30,7 +36,7 @@ export function MultiPick({
 
   useLayoutEffect(() => {
     if (open) keepInView(root.current?.querySelector<HTMLElement>(".dd-menu") ?? null);
-  }, [open]);
+  }, [open, options.length]);
 
   useEffect(() => {
     if (!open) return;
@@ -45,7 +51,7 @@ export function MultiPick({
   }
 
   function onKey(e: React.KeyboardEvent) {
-    const rows = Array.from(root.current?.querySelectorAll<HTMLElement>('[role="menuitemcheckbox"]') ?? []);
+    const rows = Array.from(root.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]') ?? []);
     const at = rows.indexOf(document.activeElement as HTMLElement);
     if (e.key === "Escape") { e.preventDefault(); setOpen(false); root.current?.querySelector<HTMLElement>(".dd-trigger")?.focus(); }
     if (e.key === "ArrowDown") { e.preventDefault(); rows[Math.min(rows.length - 1, at + 1)]?.focus(); }
@@ -62,7 +68,7 @@ export function MultiPick({
         aria-controls={`${id}-menu`}
         aria-label={`${ariaLabel}: ${summary}`}
         disabled={disabled}
-        onClick={() => setOpen(o => !o)}
+        onClick={() => { if (!open) onOpen?.(); setOpen(!open); }}
       >
         <span className={`dd-value${picked.length === 0 ? " dd-ph" : ""}`}>{summary}</span>
         <Ic.chevD className="dd-chev" />
@@ -85,6 +91,12 @@ export function MultiPick({
               </button>
             );
           })}
+          {loading && <DropdownSkeleton />}
+          {footer && !loading && (
+            <button type="button" role="menuitem" className="dd-opt dd-create" onClick={() => { setOpen(false); footer.onClick(); }}>
+              <span className="dd-opt-label">{footer.label}</span>
+            </button>
+          )}
         </div>
       )}
     </div>
