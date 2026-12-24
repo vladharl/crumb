@@ -184,12 +184,18 @@ export async function seedFeatures(c: DemoCtx): Promise<void> {
     { workspaceId: wsId, name: "Bugs", replyTargetHours: 8, ownerWorkspaceUserId: tm.KM!.id },
     { workspaceId: wsId, name: "Enterprise", replyTargetHours: 4, ownerWorkspaceUserId: tm.PR!.id },
     { workspaceId: wsId, name: "Ideas", replyTargetHours: 48, ownerWorkspaceUserId: tm.HS!.id },
+    { workspaceId: wsId, name: "Support", replyTargetHours: 8, ownerWorkspaceUserId: tm.LF!.id },
   ]).returning({ id: queues.id, name: queues.name });
   const queue = Object.fromEntries(queueRows.map((q) => [q.name, q.id]));
+  // One rule for each kind of place a request can go, so "Who gets what" shows
+  // them all. Only ideas from the chat assistant are left without a rule.
   await db.insert(routingRules).values([
-    { workspaceId: wsId, position: 0, name: "Audit and compliance to Priya", match: { areaIds: [c.areaId["Admin / Audit and compliance"]!], keywords: ["audit", "compliance", "regulator"] }, queueId: queue.Enterprise, assigneeId: tm.PR!.id },
-    { workspaceId: wsId, position: 1, name: "Bugs from support tools", match: { types: ["bug"], sources: ["zendesk", "intercom", "line"] }, queueId: queue.Bugs, assigneeId: tm.KM!.id },
-    { workspaceId: wsId, position: 2, name: "Ideas from the portal and community", match: { sources: ["portal", "github", "discord"] }, queueId: queue.Ideas },
+    { workspaceId: wsId, position: 0, name: "Audit and compliance", match: { keywords: ["audit", "compliance", "regulator"] }, outcome: "person", queueId: queue.Enterprise, assigneeId: tm.PR!.id },
+    { workspaceId: wsId, position: 1, name: "Questions", match: { types: ["question"] }, outcome: "person", queueId: queue.Support, assigneeId: tm.LF!.id },
+    { workspaceId: wsId, position: 2, name: "Bugs from support tools", match: { types: ["bug"], sources: ["zendesk", "intercom", "line"] }, outcome: "person", queueId: queue.Bugs, assigneeId: tm.KM!.id },
+    { workspaceId: wsId, position: 3, name: "Bugs from the widget", match: { types: ["bug"], sources: ["widget"] }, outcome: "fix", queueId: queue.Bugs, assigneeId: tm.KM!.id },
+    { workspaceId: wsId, position: 4, name: "Ideas from sales", match: { types: ["idea"], sources: ["gong", "salesforce", "slack"] }, outcome: "product", assigneeId: tm.TO!.id },
+    { workspaceId: wsId, position: 5, name: "Ideas from customers", match: { types: ["idea"], sources: ["widget", "email", "portal", "github", "discord"] }, outcome: "product", queueId: queue.Ideas, assigneeId: tm.HS!.id },
   ]);
 
   // ── more requests ── Appended after the first 28, whose ids demo-tickets.ts
@@ -257,7 +263,7 @@ export async function seedFeatures(c: DemoCtx): Promise<void> {
     // From Crumb Line, the assistant that takes feedback in a chat.
     { title: "Wants a longer undo send on the phone", type: "idea", status: "open", who: "Marisol Vega", days: 1.2, source: "line", area: "Communication / Mail", mood: 0.1, conf: 0.7, effort: 2,
       body: "Sends orders from the phone and often forgets the attachment. Wants at least one minute to take an email back." },
-    { title: "Charged twice for the same seats", type: "question", status: "open", who: "Claire Dubois", days: 0.9, source: "line", severity: "medium", mood: -0.6, queue: "Enterprise", area: "Admin / User lifecycle",
+    { title: "Charged twice for the same seats", type: "question", status: "open", who: "Claire Dubois", days: 0.9, source: "line", severity: "medium", mood: -0.6, queue: "Support", area: "Admin / User lifecycle",
       body: "Sees two charges for the same 40 seats and asked to talk to a person." },
     { title: "Guest messages open in the wrong language", type: "bug", status: "open", who: "Tom Becker", days: 0.25, source: "line", mood: -0.4, severity: "medium",
       body: "Mail shows German guest messages with English buttons after each restart. Asked twice for someone to call back." },
@@ -290,7 +296,7 @@ export async function seedFeatures(c: DemoCtx): Promise<void> {
   };
   const replyRows: Array<typeof replies.$inferInsert> = [];
   const events: Array<typeof statusEvents.$inferInsert> = [];
-  const target: Record<string, number> = { Bugs: 8, Enterprise: 4, Ideas: 48 };
+  const target: Record<string, number> = { Bugs: 8, Enterprise: 4, Ideas: 48, Support: 8 };
   for (const [i, q] of reqs.entries()) {
     const p = person[q.who]!;
     const at = ago(q.days);
@@ -344,7 +350,7 @@ export async function seedFeatures(c: DemoCtx): Promise<void> {
     ["Keep audit logs", 0.8, 5, "Enterprise", "PR"], ["Dark mode for", 0.7, 5, "Ideas", "HS"], ["Threaded replies", 0.6, 8, "Ideas", "KM"], ["Chat messages arrive", 0.8, 3, "Bugs"],
     ["Vietnamese captions", 0.8, 2, "Ideas", "KM"], ["Headers and footers", 0.7, 3, null, "HS"], ["Focus time should", 0.6, 3, "Ideas", "KM"], ["Let some people", 0.5, 2, "Ideas", "KM"],
     ["Report of the largest", 0.7, 2, "Ideas", "TO"], ["Read receipts", 0.6, 3, "Enterprise", "KM"], ["Charger status", 0.7, 5, "Bugs", "TO"], ["Undo send on the mobile", 0.8, 3, "Ideas", "PR"],
-    ["Mail search misses", 0.7, 5, "Bugs"], ["Calendar invites show", 0.9, 1, "Bugs"],
+    ["Mail search misses", 0.7, 5, "Bugs"], ["Calendar invites show", 0.9, 1, "Bugs"], ["Bulk change owner", 0.7, 3, "Support"],
   ];
   for (const [title, conf, effort, q, to] of older) {
     await db.update(items).set({ customValues: { [field.Confidence!]: conf, [field.Effort!]: effort }, queueId: q ? queue[q]! : null, replyReminded: 2,
@@ -641,9 +647,10 @@ export async function seedFeatures(c: DemoCtx): Promise<void> {
   ]).returning({ id: savedViews.id, audience: savedViews.audience });
   await db.insert(savedViewPeople).values(shared.filter(v => v.audience === "some").map(v => ({ viewId: v.id, workspaceUserId: tm.TO!.id })));
 
-  // A role that can work requests and never sees money.
-  const [role] = await db.insert(customRoles).values({ workspaceId: wsId, name: "Support agent", baseRole: "pm", deny: ["arr.view", "data.export", "accounts.import"] }).returning({ id: customRoles.id });
-  await db.update(workspaceUsers).set({ customRoleId: role!.id }).where(eq(workspaceUsers.id, tm.LF!.id));
+  // A role the team made: works on requests and approves fixes, never sees
+  // money or changes customers. Unlike every built-in role, so it reads as one.
+  const [role] = await db.insert(customRoles).values({ workspaceId: wsId, name: "Engineer", baseRole: "pm", deny: ["customers.edit", "accounts.import", "arr.view", "data.export"] }).returning({ id: customRoles.id });
+  await db.update(workspaceUsers).set({ customRoleId: role!.id }).where(eq(workspaceUsers.id, tm.KM!.id));
 
   // ── what customers do in the product (crumb.track) ── Lookups and exports
   // start when they shipped; one large account goes quiet.

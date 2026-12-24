@@ -47,6 +47,7 @@ export async function seedDemo(slug: string): Promise<string> {
     discord: { guildId: "100000000000000001", guildName: "Googol community", installedAt: ago(130).toISOString() },
     success: { gainsight: { baseUrl: "https://googol.example", key: "", healthField: "Health", renewalField: "Renewal_Date", riskField: "Risk_Reason", activityType: "", author: "", syncedAt: ago(0.02).toISOString(), matched: 9 } },
     githubInstalledAt: ago(150), githubAppInstallAccount: "googol", githubDefaultRepo: "googol/mail-web",
+    fix: { repo: "googol/mail-web", dial: "draft" },
     createdAt: ago(DEMO_AGE_DAYS), // demo-dates.ts reads the demo's day from this
   }).returning();
   if (!ws) throw new Error("workspace insert failed");
