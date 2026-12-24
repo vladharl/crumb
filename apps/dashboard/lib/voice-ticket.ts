@@ -50,6 +50,26 @@ const digits = (s: string) => s.replace(/(\d)[,. ](?=\d)/g, "$1");
 const inventsNumber = (line: string, said: string) =>
   (digits(line).match(/\d+/g) ?? []).some(n => Number(n) > 12 && !digits(said).includes(n));
 
+// The words of a line, to compare two texts across endings and languages: the
+// first four letters of each longer word, or pairs of characters in Japanese
+// and Chinese.
+function terms(s: string): Set<string> {
+  const t = s.normalize("NFKC").toLowerCase();
+  const out = new Set((t.normalize("NFD").replace(/\p{M}/gu, "").match(/[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Greek}]{4,}/gu) ?? []).map(w => w.slice(0, 4)));
+  for (const run of t.match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー]{2,}/gu) ?? [])
+    for (let i = 0; i < run.length - 1; i++) out.add(run.slice(i, i + 2));
+  return out;
+}
+/** How much of `line` is in `text`, 0 to 1. A line with no words to compare counts as all of it. */
+export function overlap(line: string, text: string): number {
+  const a = terms(line), b = terms(text);
+  return a.size === 0 ? 1 : [...a].filter(w => b.has(w)).length / a.size;
+}
+// Asked for an empty field, a model sometimes writes a likely one instead. A
+// main point under MIN_MAIN is about something else than the recording, and
+// then the form gets their own words. A part over SAME says nothing new.
+const MIN_MAIN = 0.25, MIN_PART = 0.3, SAME = 0.8;
+
 export function parseVoiceDraft(raw: string | null | undefined, transcript: string): VoiceDraft | null {
   const j = parseJsonLine<Record<string, unknown>>(raw);
   if (!j) return null;
@@ -58,25 +78,27 @@ export function parseVoiceDraft(raw: string | null | undefined, transcript: stri
     const t = v.replace(/\s+/g, " ").trim().slice(0, max).trim();
     // Models write "not mentioned" where they were told to leave it empty.
     if (/^(n\/?a|none|null|unknown|unclear|unspecified|not (mentioned|said|stated|specified|provided|given))\b/i.test(t)) return "";
-    return inventsNumber(t, transcript) ? "" : t;
+    return inventsNumber(t, transcript) || overlap(t, transcript) < MIN_PART ? "" : t;
   };
   const list = (v: unknown, n: number) =>
     (Array.isArray(v) ? v : []).map(x => line(x, MAX.step).replace(/^(\d+[.)]|[-*•])\s+/, "")).filter(Boolean).slice(0, n);
 
   const title = line(j.title, MAX.title).replace(/[.\s]+$/, "");
   const summary = line(j.summary);
-  if (!title || !summary) return null;
+  if (!title || !summary || overlap(`${title} ${summary}`, transcript) < MIN_MAIN) return null;
   const type = TYPES.find(t => t === j.type) ?? null;
   const L = LABELS[typeof j.lang === "string" ? j.lang.slice(0, 2).toLowerCase() : "en"] ?? EN;
   const bug = type === "bug";
-  const steps = bug ? list(j.steps, MAX.steps) : [];
+  // One step is the summary again.
+  const listed = bug ? list(j.steps, MAX.steps) : [];
+  const steps = listed.length > 1 ? listed : [];
   const also = list(j.also, MAX.also);
   // The same thing under two headings reads like a form nobody checked.
-  const seen = new Set([summary.toLowerCase()]);
+  let seen = `${title} ${summary}`;
   const part = (label: string, v: unknown): string => {
     const t = line(v);
-    if (!t || seen.has(t.toLowerCase())) return "";
-    seen.add(t.toLowerCase());
+    if (!t || overlap(t, seen) >= SAME) return "";
+    seen += ` ${t}`;
     return `${label}: ${t}`;
   };
   const rest = [
