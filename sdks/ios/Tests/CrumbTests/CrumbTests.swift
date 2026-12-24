@@ -133,6 +133,108 @@ final class CrumbTests: XCTestCase {
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: dir.path).count, 0)
     }
 
+    private func jwt(_ sub: String) -> String {
+        "h." + Data(#"{"sub":"\#(sub)"}"#.utf8).base64EncodedString().replacingOccurrences(of: "=", with: "") + ".s"
+    }
+
+    func testUploadsPicturesAndKeepsTheWordsWhenOneIsRefused() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("crumb-files-\(UUID())")
+        let pic = FileManager.default.temporaryDirectory.appendingPathComponent("pic-\(UUID()).jpg")
+        try Data([1, 2, 3]).write(to: pic)
+        let filed = Counter()
+        let tr = FakeTransport { r, n in
+            if r.url!.path.hasSuffix("/uploads") { return n == 1 ? ok(#"{"error":"file_too_large"}"#, 413) : ok(#"{"id":"att-2"}"#) }
+            return filed.next() == 1 ? ok("{}", 503) : ok(#"{"short_id":"FB-1"}"#)
+        }
+        let c = Crumb(baseURL: "https://c.test", store: MemoryStore(), transport: tr, voiceDir: dir)
+        await c.identify(.token { "t" })
+        await c.submit(.bug, title: "x", files: [FileInput(url: pic), FileInput(url: pic, mime: "image/png")])
+        try FileManager.default.removeItem(at: pic)
+        let left = await c.flush(force: true)
+        XCTAssertEqual(left, 0)
+        XCTAssertEqual(tr.requests.map { $0.url!.lastPathComponent }, ["uploads", "uploads", "items", "items"])
+        XCTAssertEqual(tr.body(3)["attachment_ids"] as? [String], ["att-2"])
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: dir.path).count, 0)
+    }
+
+    func testVoiceWithoutTypeFallsBackToIdea() async throws {
+        let rec = FileManager.default.temporaryDirectory.appendingPathComponent("rec-\(UUID()).m4a")
+        try Data([1]).write(to: rec)
+        let filed = Counter()
+        let tr = FakeTransport { r, _ in
+            if r.url!.path.hasSuffix("/uploads") { return ok(#"{"id":"a"}"#) }
+            return filed.next() == 1 ? ok(#"{"error":"invalid_type"}"#, 400) : ok()
+        }
+        let c = Crumb(baseURL: "https://c.test", store: MemoryStore(), transport: tr)
+        await c.identify(.token { "t" })
+        try await c.submitVoice(fileURL: rec)
+        XCTAssertNil(tr.body(1)["type"])
+        XCTAssertEqual(tr.body(2)["type"] as? String, "idea")
+        let left = await c.pending()
+        XCTAssertEqual(left, 0)
+    }
+
+    func testNeverSendsOnePersonsReportAsTheNext() async {
+        let tr = FakeTransport { _, n in if n == 1 { throw Offline() }; return ok() }
+        let c = Crumb(baseURL: "https://c.test", store: MemoryStore(), transport: tr)
+        let ana = jwt("ana@a.test"), bo = jwt("bo@b.test")
+        await c.identify(.token { ana }, user: "ana@a.test")
+        await c.submit(.bug, title: "from Ana")
+        await c.identify(.token { bo })
+        await c.flush(force: true)
+        XCTAssertEqual(tr.requests.count, 1)
+        let hidden = await c.waiting()
+        XCTAssertEqual(hidden, [])
+        await c.identify(.token { ana })
+        let left = await c.flush(force: true)
+        XCTAssertEqual(left, 0)
+        XCTAssertEqual(tr.requests.count, 2)
+    }
+
+    func testReadsAThreadMarksItReadAndReplies() async throws {
+        let at = "2026-12-24T10:00:00.000Z"
+        let tr = FakeTransport { r, _ in
+            if r.url!.path.hasSuffix("/items") { return ok(#"{"items":[{"short_id":"FB-1","title":"x","status":"open","updated_at":"\#(at)","last_vendor_reply_at":"\#(at)"}]}"#, 200) }
+            if r.httpMethod == "POST" { return ok(#"{"id":"r"}"#) }
+            return ok(#"{"item":{"short_id":"FB-1","title":"x","type":"bug","status":"open"},"workspace":{"name":"Acme"},"messages":[{"id":"m","kind":"vendor","author_name":"Lina","body":"Hi","created_at":"\#(at)","attachments":[{"id":"a","filename":"p.png","content_type":"image/png","size_bytes":3,"url":"https://c.test/p"}]}]}"#, 200)
+        }
+        let c = Crumb(baseURL: "https://c.test", store: MemoryStore(), transport: tr)
+        await c.identify(.token { "t" })
+        let before = try await c.unreadCount()
+        XCTAssertEqual(before, 1)
+        let t = try await c.thread("FB-1")
+        XCTAssertEqual(t.team, "Acme")
+        XCTAssertEqual(t.messages.first?.files.first?.name, "p.png")
+        XCTAssertTrue(t.messages[0].fromTeam)
+        let after = try await c.unreadCount()
+        XCTAssertEqual(after, 0)
+        try await c.reply("FB-1", body: " Thanks ")
+        XCTAssertEqual(tr.body(tr.requests.count - 1)["body"] as? String, "Thanks")
+    }
+
+    func testTurnsARecordingIntoADraftOrSaysWhy() async throws {
+        let rec = FileManager.default.temporaryDirectory.appendingPathComponent("rec-\(UUID()).m4a")
+        try Data([1]).write(to: rec)
+        let tr = FakeTransport { _, n in
+            n == 1 ? ok(#"{"type":null,"title":"Export fails","body":"On big files."}"#, 200) : ok(#"{"error":"no_speech"}"#, 422)
+        }
+        let c = Crumb(baseURL: "https://c.test", store: MemoryStore(), transport: tr)
+        await c.identify(.token { "t" })
+        let d = try await c.voiceDraft(fileURL: rec)
+        XCTAssertEqual(d, VoiceDraft(type: nil, title: "Export fails", body: "On big files."))
+        XCTAssertEqual(tr.requests[0].url?.lastPathComponent, "voice-drafts")
+        do { _ = try await c.voiceDraft(fileURL: rec); XCTFail("should throw") }
+        catch { XCTAssertEqual(error as? CrumbError, .refused("no_speech")) }
+    }
+
+    func testReplySaysWhyItFailed() async {
+        let tr = FakeTransport { _, _ in ok(#"{"error":"submitter_blocked"}"#, 403) }
+        let c = Crumb(baseURL: "https://c.test", store: MemoryStore(), transport: tr)
+        await c.identify(.token { "t" })
+        do { try await c.reply("FB-1", body: "x"); XCTFail("should throw") }
+        catch { XCTAssertEqual(error as? CrumbError, .refused("submitter_blocked")) }
+    }
+
     // Against a running Crumb: CRUMB_TEST_URL + CRUMB_TEST_TOKEN.
     func testLiveRoundTrip() async throws {
         let env = ProcessInfo.processInfo.environment
@@ -155,6 +257,44 @@ final class CrumbTests: XCTestCase {
         let rest = await c.flush(force: true)
         XCTAssertEqual(rest, 0)
         print("LIVE sent \(sent.ids)")
+    }
+
+    func testSaysWhatBecameOfAReport() async {
+        let tr = FakeTransport { _, n in
+            if n == 1 { return ok(#"{"error":"submitter_blocked"}"#, 403) }
+            if n == 2 { return ok() }
+            throw Offline()
+        }
+        let c = Crumb(baseURL: "https://c.test", store: MemoryStore(), transport: tr)
+        await c.identify(.token { "t" })
+        var states: [SubmitState] = []
+        for t in ["one", "two", "three"] { let ref = await c.submit(.bug, title: t); states.append(await c.state(ref)) }
+        XCTAssertEqual(states, [.refused("submitter_blocked"), .sent, .waiting])
+    }
+
+    func testPicksReadableColorsAndWords() {
+        XCTAssertEqual(Look.of(accent: "#2F5BFF", dark: false).fill, 0x1D5540) // never picked
+        XCTAssertEqual(Look.of(accent: "nonsense", dark: false).fill, 0x1D5540)
+        XCTAssertEqual(Look.of(accent: "#112233", dark: false).onFill, 0xFFFFFF)
+        XCTAssertEqual(Look.of(accent: "#FFD400", dark: false).onFill, 0x18211C)
+        XCTAssertEqual(Look.of(accent: "#fff", dark: false).fill, Look.of(accent: "#fff", dark: false).ink)
+        XCTAssertEqual(Words("pt-BR").tag, "pt")
+        XCTAssertEqual(Words("fr_CA").tag, "fr-CA")
+        XCTAssertEqual(Words("xx")["send"], "Send")
+        let en = Set(CrumbStrings.table["en"]!.keys)
+        XCTAssertTrue(CrumbStrings.table.values.allSatisfy { Set($0.keys) == en })
+    }
+
+    func testRegistersThePhoneForPush() async throws {
+        let tr = FakeTransport { _, n in n == 1 ? ok("{}", 401) : ok(#"{"ok":true}"#, 200) }
+        let c = Crumb(baseURL: "https://c.test", store: MemoryStore(), context: DeviceContext(platform: "ios", locale: "fr-CA"), transport: tr)
+        await c.identify(.token { "tok" })
+        try await c.registerPush("fcm-1")
+        XCTAssertEqual(tr.body(1) as? [String: String], ["token": "fcm-1", "platform": "ios", "locale": "fr-CA"])
+        try await c.unregisterPush("fcm-1")
+        XCTAssertEqual(tr.requests[2].httpMethod, "DELETE")
+        XCTAssertEqual(tr.requests[2].url?.path, "/api/v1/devices")
+        XCTAssertEqual(tr.body(2) as? [String: String], ["token": "fcm-1"])
     }
 
     func testBackoff() {

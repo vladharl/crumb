@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import s from "./insights.module.css";
 
 // The page's charts. Each draws in HTML or a small SVG, works by touch
@@ -14,19 +15,31 @@ import s from "./insights.module.css";
 export function Info({ children, label = "What this means" }: { children: ReactNode; label?: string }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
+  const tip = useRef<HTMLSpanElement>(null);
   const id = useId();
   useEffect(() => {
     if (!open) return;
     const off = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    const shut = () => setOpen(false);
     document.addEventListener("pointerdown", off);
-    return () => document.removeEventListener("pointerdown", off);
+    window.addEventListener("scroll", shut, true);
+    return () => { document.removeEventListener("pointerdown", off); window.removeEventListener("scroll", shut, true); };
+  }, [open]);
+  // On top of the page, so no card or table cuts it off, and inside the window.
+  useLayoutEffect(() => {
+    if (!open || !ref.current || !tip.current) return;
+    const at = ref.current.getBoundingClientRect(), box = tip.current.getBoundingClientRect(), edge = 8, gap = 6;
+    const wide = document.documentElement.clientWidth;
+    const left = Math.max(edge, Math.min(at.left + at.width / 2 - box.width / 2, wide - box.width - edge));
+    const top = at.bottom + gap + box.height > window.innerHeight - edge ? at.top - gap - box.height : at.bottom + gap;
+    Object.assign(tip.current.style, { left: `${left}px`, top: `${top}px` });
   }, [open]);
   return (
     <span ref={ref} className={s.info} onPointerEnter={e => { if (e.pointerType === "mouse") setOpen(true); }} onPointerLeave={e => { if (e.pointerType === "mouse") setOpen(false); }}>
       <button type="button" className={s.infoBtn} aria-label={label} aria-expanded={open} aria-describedby={open ? id : undefined}
         onClick={() => setOpen(o => !o)} onFocus={e => { if (e.currentTarget.matches(":focus-visible")) setOpen(true); }} onBlur={() => setOpen(false)}
         onKeyDown={e => { if (e.key === "Escape") setOpen(false); }}>i</button>
-      {open && <span role="tooltip" id={id} className={s.infoTip}>{children}</span>}
+      {open && createPortal(<span ref={tip} role="tooltip" id={id} className={s.infoTip}>{children}</span>, document.body)}
     </span>
   );
 }

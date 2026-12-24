@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Avatar, Btn, DatePicker, Dropdown, Pill } from "@crumb/ui";
-import { GROUPS, permName, PERMISSIONS, permWord, type Permission } from "@/lib/permissions";
+import { GROUPS, permName, PERMISSIONS, type Permission } from "@/lib/permissions";
 import { lengthLabel, type MemberView, type RequestView, type ReviewView, type TeamView as View } from "@/lib/team/types";
 import { answerRequest, changeRole, giveRoleBack, resendInvite, setEndDate, takeExtra } from "./actions";
 import { ApproveDialog, ExtraDialog, InviteDialog, LinkDialog, NewRoleDialog, RecordDialog, RemoveDialog, RoleDialog, WhoDialog } from "./dialogs";
@@ -36,8 +36,12 @@ export function TeamView({ view, now }: { view: View; now: string }) {
   const tab = (TABS.find(([t]) => t === q.get("tab"))?.[0] ?? "people") as Tab;
   const person = view.members.find((m) => m.id === q.get("person"));
   const [open, setOpen] = useState<Open | null>(null);
+  const [picked, setEditing] = useState<string | null>(null);
+  const editing = view.roles.some((r) => r.key === picked) ? picked : null;
+  const myRole = view.members.find((m) => m.id === view.me)?.roleKey;
   const close = () => setOpen(null);
   const go = (tab: Tab, person?: string) => {
+    setEditing(null);
     const p = new URLSearchParams();
     if (tab !== "people") p.set("tab", tab);
     if (person) p.set("person", person);
@@ -61,12 +65,15 @@ export function TeamView({ view, now }: { view: View; now: string }) {
           {TABS.map(([t, label]) => <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => go(t)}>{label}</button>)}
         </div>
         {!view.readOnly && <span className={s.acts}>
-          {tab === "roles" && <Btn onClick={() => setOpen({ d: "newrole", from: "viewer" })}>New role</Btn>}
+          {tab === "roles" && !editing && <>
+            <Dropdown ariaLabel="Edit a role" placeholder="Edit a role" value={null} options={view.roles.filter((r) => r.key !== "owner" && r.key !== myRole).map((r) => ({ value: r.key, label: r.name }))} onChange={setEditing} />
+            <Btn onClick={() => setOpen({ d: "newrole", from: "viewer" })}>New role</Btn>
+          </>}
           <Btn variant="primary" onClick={() => setOpen({ d: "invite" })}>Invite</Btn>
         </span>}
       </div>
       {tab === "people" && (person ? <Person view={view} m={person} now={now} onBack={() => go("people")} open={setOpen} /> : <People view={view} now={now} onOpen={(id) => go("people", id)} />)}
-      {tab === "roles" && <RolesTab view={view} open={setOpen} />}
+      {tab === "roles" && <RolesTab key={editing} view={view} open={setOpen} editing={editing} onStop={() => setEditing(null)} />}
       {tab === "review" && <ReviewTab view={view} now={now} open={setOpen} onPerson={(id) => go("people", id)} />}
       {tab === "history" && <History view={view} open={setOpen} />}
 
@@ -181,7 +188,7 @@ function Person({ view, m, now, onBack, open }: { view: View; m: MemberView; now
         </div>}
         {GROUPS.map((g, i) => {
           const all = PERMISSIONS.filter((p) => p.group === i);
-          const shown = all.filter((p) => "level" in p || has(view, m, p.key));
+          const shown = all.filter((p) => has(view, m, p.key));
           const none = all.filter((p) => !shown.includes(p));
           return (
             <section key={g}>
@@ -191,7 +198,6 @@ function Person({ view, m, now, onBack, open }: { view: View; m: MemberView; now
                 return (
                   <div key={p.key} className={s.perm}>
                     <PermName p={p.key} />
-                    <b>{permWord(p.key, has(view, m, p.key))}</b>
                     <span className="text-xs muted">{x ? `Added by ${x.by}${x.until ? `, until ${day(x.until)}` : ""}` : `Role ${role.name}${m.group ? `, group ${m.group}` : ""}`}</span>
                   </div>
                 );

@@ -15,12 +15,16 @@ import Network
 extension Crumb {
     private static let shared = SharedBox()
 
+    /// The instance start() made, or nil before it.
+    public static var current: Crumb? { shared.current }
+
     /// Makes the app's one Crumb (later calls return the same one) and starts sending.
     public static func start(baseURL: String, workspace: String? = nil, channel: String? = nil) -> Crumb {
         shared.get {
             let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             let crumb = Crumb(baseURL: baseURL, context: deviceContext(channel: channel), workspace: workspace,
-                              voiceDir: support.appendingPathComponent("Crumb/voice", isDirectory: true))
+                              voiceDir: support.appendingPathComponent("Crumb/voice", isDirectory: true),
+                              seenStore: FileStore(url: support.appendingPathComponent("Crumb/seen.json")))
             #if canImport(UIKit) && !os(watchOS)
             NotificationCenter.default.addObserver(
                 forName: UIApplication.didBecomeActiveNotification, object: nil, queue: nil
@@ -68,6 +72,7 @@ final class SharedBox: @unchecked Sendable {
     private let lock = NSLock()
     private var crumb: Crumb?
     var monitor: AnyObject?
+    var current: Crumb? { lock.lock(); defer { lock.unlock() }; return crumb }
     func get(_ make: () -> Crumb) -> Crumb {
         lock.lock(); defer { lock.unlock() }
         if let c = crumb { return c }

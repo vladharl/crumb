@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Avatar, Btn, DatePicker, Dropdown, Field, Ic, Pill, Switch } from "@crumb/ui";
-import { GROUPS, permName, PERMISSIONS, permission, permWord, type Permission } from "@/lib/permissions";
+import { EVERYONE, GROUPS, permName, PERMISSIONS, permission, type Permission } from "@/lib/permissions";
 import { LENGTHS, periodLabel, type MemberView, type RequestView, type ReviewView, type RoleView, type TeamView } from "@/lib/team/types";
 import { addRole, answerRequest, askForAccess, changeRole, decideAccess, giveExtra, inviteTeammate, removeMember, type InviteResult } from "./actions";
 import { active, Cancel, day, extraFor, Fact, first, givable, has, Modal, PermName, roleOf, saveCsv, useRun } from "./parts";
@@ -18,7 +18,7 @@ export function RoleSummary({ role }: { role: RoleView }) {
   const on = (g: number) => PERMISSIONS.filter((p) => p.group === g);
   return (
     <div className="col gap-3">
-      <Fact name={GROUPS[0]}>{on(0).filter((p) => "level" in p || role.allow.includes(p.key)).map((p) => ("level" in p ? `${p.label}: ${permWord(p.key, role.allow.includes(p.key)).toLowerCase()}` : p.label)).join(", ")}</Fact>
+      <Fact name={GROUPS[0]}>{on(0).filter((p) => role.allow.includes(p.key)).map((p) => p.label).join(", ") || `Can ${EVERYONE}`}</Fact>
       <Fact name={GROUPS[1]}>
         <span className={s.marks}>
           {on(1).map((p) => { const y = role.allow.includes(p.key); return <span key={p.key} className={y ? "" : s.off}><span role="img" aria-label={y ? "Yes:" : "No:"}>{y ? "✓" : "✕"}</span> {p.label}</span>; })}
@@ -182,7 +182,7 @@ export function NewRoleDialog({ view, from, onClose, onMade }: P & { from: strin
             {PERMISSIONS.filter((p) => p.group === i).map((p) => (
               <div key={p.key} className={s.pick}>
                 <PermName p={p.key} />
-                <PermControl p={p.key} on={allow.has(p.key)} disabled={!view.mine.includes(p.key)} label={p.label} onChange={(on) => set(p.key, on)} />
+                <Switch on={allow.has(p.key)} disabled={!view.mine.includes(p.key)} label={p.label} onClick={() => set(p.key, !allow.has(p.key))} />
               </div>
             ))}
           </section>
@@ -190,13 +190,6 @@ export function NewRoleDialog({ view, from, onClose, onMade }: P & { from: strin
       </div>
     </Modal>
   );
-}
-
-/** See or Edit for a page, a switch for the rest. */
-export function PermControl({ p, on, disabled, label, onChange }: { p: Permission; on: boolean; disabled?: boolean; label: string; onChange: (on: boolean) => void }) {
-  return permission(p).level
-    ? <Dropdown size="sm" ariaLabel={label} disabled={disabled} value={on ? "edit" : "see"} options={[{ value: "see", label: "See" }, { value: "edit", label: "Edit" }]} onChange={(v) => onChange(v === "edit")} />
-    : <Switch on={on} disabled={disabled} label={label} onClick={() => onChange(!on)} />;
 }
 
 export type RoleChange = { perm: Permission; on: boolean };
@@ -213,7 +206,7 @@ export function SaveRoleDialog({ view, role, changes, busy, error, onSave, onClo
         const who = reached(view, role, c.perm).map((m) => m.name);
         return (
           <Fact key={c.perm} name={permission(c.perm).label}>
-            <b className={c.on ? s.up : s.down}>{permission(c.perm).level ? `${permWord(c.perm, !c.on)} to ${permWord(c.perm, c.on)}` : c.on ? "On" : "Off"}</b><br />
+            <b className={c.on ? s.up : s.down}>{c.on ? "On" : "Off"}</b><br />
             <span className="muted">{who.length ? `${inWords(who)} ${who.length === 1 ? (c.on ? "gets" : "loses") : c.on ? "get" : "lose"} it` : "Changes nobody's access"}</span>
           </Fact>
         );

@@ -5,7 +5,7 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import {
   db, accountUsers, accounts, items, itemLogs, replies, attachments, inboundCaptures, replaySessions,
   usageEvents, publicFollows, replayChunks, roadmapFollows, customerNotifications, deletionLog,
-  signals, signalOutcomes,
+  signals, signalOutcomes, pushDevices,
 } from "@crumb/db";
 import { deleteItems } from "@/lib/items/delete";
 import { deleteBytes } from "@/lib/storage";
@@ -24,7 +24,8 @@ import { log } from "@/lib/log";
 // public-page follows, roadmap follows, signals they wrote (an upload or API
 // row whose author is their email; signals mirrored from their requests go
 // with the requests) and churn or conversion records uploaded for them
-// (signal_outcomes.person). Their account (the company) stays:
+// (signal_outcomes.person), and the phones they get notifications on
+// (push_devices, which go with the person's record). Their account (the company) stays:
 // it belongs to the workspace's customer, not to the person.
 //
 // Backups: a deleted row stays in the database backups until they roll off,
@@ -113,7 +114,7 @@ export async function exportSubject(workspaceId: string, email: string) {
   const who = await people(workspaceId, email);
   const ids = who.map(p => p.id);
   const none = ids.length === 0;
-  const [reqs, msgs, files, replays, events, roadmap, captures, publicF, sigs, outs] = await Promise.all([
+  const [reqs, msgs, files, replays, events, roadmap, captures, publicF, sigs, outs, phones] = await Promise.all([
     none ? [] : db.select({ id: items.shortId, title: items.title, body: items.body, type: items.type, status: items.status, source: items.source, context: items.context, pageLogs: itemLogs.lines, createdAt: items.createdAt, updatedAt: items.updatedAt })
       .from(items).leftJoin(itemLogs, eq(itemLogs.itemId, items.id)).where(and(eq(items.workspaceId, workspaceId), inArray(items.submitterId, ids))),
     none ? [] : db.select({ request: items.shortId, body: replies.body, createdAt: replies.createdAt })
@@ -133,6 +134,8 @@ export async function exportSubject(workspaceId: string, email: string) {
       .from(signals).where(bySignalAuthor(workspaceId, email)).limit(10_000),
     db.select({ outcome: signalOutcomes.outcome, occurredAt: signalOutcomes.occurredAt, valueCents: signalOutcomes.valueCents })
       .from(signalOutcomes).where(byOutcomePerson(workspaceId, email)),
+    none ? [] : db.select({ platform: pushDevices.platform, createdAt: pushDevices.createdAt, lastSeenAt: pushDevices.seenAt })
+      .from(pushDevices).where(inArray(pushDevices.accountUserId, ids)),
   ]);
   return {
     subject: email,
@@ -143,6 +146,7 @@ export async function exportSubject(workspaceId: string, email: string) {
     files,
     sessionReplays: replays,
     usageEvents: events,
+    phones,
     roadmapFollows: roadmap,
     publicFollows: publicF,
     forwardedAndConnectorRecords: captures,

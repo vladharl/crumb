@@ -134,6 +134,19 @@ export const reactionSchema = z
   })
   .strip();
 
+// A phone for push notifications (/api/v1/devices).
+export const deviceSchema = z
+  .object({
+    workspace_slug: optSlug,
+    account_user_email: optEmail,
+    account_user_name: optName,
+    account_name: optName,
+    token: z.string().trim().regex(/^[\x21-\x7e]{16,4096}$/, "invalid_token"),
+    platform: z.enum(["ios", "android"], { message: "invalid_platform" }).optional(),
+    locale: z.string().trim().max(16).optional().catch(undefined),
+  })
+  .strip();
+
 export type CreateItemInput = z.infer<typeof createItemSchema>;
 
 export const createReplySchema = z

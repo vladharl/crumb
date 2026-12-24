@@ -142,6 +142,7 @@ Buckets live in the app's memory (shared through Redis when `CRUMB_REDIS_URL` is
 | `POST /api/v1/reactions` | default | 600 / 10 |
 | `POST /api/v1/uploads` | 20 / 0.33 | |
 | `POST /api/v1/voice-drafts` | 20 / 0.2, and 6 per person, then 1 a minute | |
+| `POST`, `DELETE /api/v1/devices` | 60 / 1 | |
 | `GET`, `POST /api/v1/roadmap` | 120 / 2 | |
 | `GET /api/v1/changelog` | 120 / 2 | |
 | `POST /api/v1/notifications` | 60 / 1 | |
@@ -174,6 +175,7 @@ Endpoints:
 - [`POST /api/v1/items/{shortId}`](#post-apiv1itemsshortid): reply on a request
 - [`POST /api/v1/items/{shortId}/close`](#post-apiv1itemsshortidclose): the customer closes their own request
 - [`POST /api/v1/reactions`](#post-apiv1reactions): a one-tap reaction from an app
+- [`POST`, `DELETE /api/v1/devices`](#post-apiv1devices): a phone for push notifications
 - [`POST /api/v1/uploads`](#post-apiv1uploads), [`GET /api/v1/uploads/{id}`](#get-apiv1uploadsid): attachments
 - [`POST /api/v1/voice-drafts`](#post-apiv1voice-drafts): turn a recording into a filled-in request (Cloud)
 - [`GET`, `POST /api/v1/roadmap`](#get-apiv1roadmap): public roadmap and following
@@ -346,6 +348,18 @@ A one-tap reaction from an app: thumbs up or down on a screen or feature. Same a
 | `context` | no | As on items. |
 
 Response `201`: `{ "id": "…" }`. Errors: `400 missing_target`, `target_too_long`, `invalid_reaction`, `comment_too_long`, `403 submitter_blocked`, the token errors, `429 rate_limited`.
+
+### `POST /api/v1/devices`
+
+A phone that gets a push notification when your team replies to one of the caller's requests. The mobile SDKs call it (`registerPush`). Same auth as `POST /api/v1/items`. Needs a Firebase key on Settings, Widget, Mobile apps. The notification shows your workspace's name and the request's title, and carries `crumb_request` (`FB-42`) for your app to open.
+
+```json
+{ "token": "fMc1…", "platform": "ios", "locale": "fr" }
+```
+
+`token` is the one your app got from Firebase Cloud Messaging. A phone belongs to whoever registered it last. Newest ten phones per person. Response `200`: `{ "ok": true }`. Errors: `400 invalid_token`, `invalid_platform`, the token errors, `429 rate_limited`.
+
+`DELETE /api/v1/devices` with `{ "token": "…" }` stops it. Call it at sign-out.
 
 ### `GET /api/v1/items/{shortId}`
 

@@ -72,15 +72,12 @@ let crumb = Crumb.start(baseURL: "${origin}")
 // after sign-in: your server signs the same token as the web widget
 await crumb.identify(.token { try await api.crumbToken() })
 
-// saved first, sent when there is a network, never twice
-await crumb.submit(.bug, title: "Checkout spins forever", body: "After I tap Pay")
+// a Feedback button with your screens behind it, or open them yourself
+CrumbButton()
+CrumbUI.open()
 
-// their requests and whose turn it is
-let mine = try await crumb.myRequests()
-
-// one tap on a screen, and a recorded voice note
-await crumb.react("Checkout", up: false)
-try await crumb.submitVoice(fileURL: recordingURL)`,
+// or from your own code: saved first, sent when there is a network
+await crumb.submit(.bug, title: "Checkout spins forever", body: "After I tap Pay")`,
       },
       {
         id: "android",
@@ -92,12 +89,12 @@ val crumb = CrumbAndroid.start(this, "${origin}")
 // after sign-in: your server signs the same token as the web widget
 crumb.identify(Identity.Token { api.crumbToken() })
 
-// saved first, sent when there is a network, never twice
-crumb.submit(FeedbackType.BUG, "Order screen freezes", "After the tablet reconnects")
+// a Feedback button with your screens behind it, or open them yourself
+CrumbButton(context)
+CrumbUi.open(activity)
 
-// one tap on a screen, and a recorded voice note
-crumb.react("Checkout", up = false)
-crumb.submitVoice(recordingFile)`,
+// or from your own code: saved first, sent when there is a network
+crumb.submit(FeedbackType.BUG, "Order screen freezes", "After the tablet reconnects")`,
       },
       {
         id: "react-native",
@@ -105,7 +102,7 @@ crumb.submitVoice(recordingFile)`,
         file: "/sdk/crumb-react-native.zip",
         code: `import AsyncStorage from "@react-native-async-storage/async-storage";
 import NetInfo from "@react-native-community/netinfo";
-import { startCrumb } from "./crumb-react-native/src";
+import { CrumbButton, CrumbProvider, startCrumb } from "./crumb-react-native/src";
 
 export const crumb = startCrumb({
   baseUrl: "${origin}",
@@ -117,11 +114,34 @@ export const crumb = startCrumb({
 // after sign-in: your server signs the same token as the web widget
 crumb.identify({ token: () => api.crumbToken() });
 
-await crumb.submit({ type: "idea", title: "Let me reorder my last basket" });
+// around your app, then a Feedback button anywhere inside
+<CrumbProvider crumb={crumb}><App /></CrumbProvider>
+<CrumbButton />
 
-// one tap on a screen, and a recorded voice note
-await crumb.react("Checkout", "down");
-await crumb.submitVoice({ fileUri: recording.uri });`,
+// or from your own code: saved first, sent when there is a network
+await crumb.submit({ type: "idea", title: "Let me reorder my last basket" });`,
+      },
+      {
+        id: "flutter",
+        label: "Flutter",
+        file: "/sdk/crumb-flutter.zip",
+        code: `import 'package:crumb_flutter/crumb_flutter.dart';
+
+final crumb = Crumb(
+  baseUrl: '${origin}',
+  storage: CrumbFileStorage(await getApplicationSupportDirectory()),
+  context: CrumbDeviceContext.current(appVersion: '4.2.1'),
+);
+
+// after sign-in: your server signs the same token as the web widget
+crumb.identify(CrumbIdentity.token(() => api.crumbToken()));
+
+// around your app, then a Feedback button anywhere inside
+runApp(CrumbScope(crumb: crumb, child: const MyApp()));
+const CrumbButton()
+
+// or from your own code: saved first, sent when there is a network
+await crumb.submit(FeedbackType.idea, 'Let me reorder my last basket');`,
       },
     ],
     intercom: `// hide Intercom's launcher and add a "Give feedback" link that opens crumb
