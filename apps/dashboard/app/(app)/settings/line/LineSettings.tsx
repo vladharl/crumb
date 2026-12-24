@@ -58,7 +58,7 @@ export function LineSettings({ initial, isAdmin, cloud, entitled, modelReady, ur
             questions, files a request, and answers from your public roadmap. Every chat ends in a request, and the chat is in that request&apos;s Trail.
           </p>
           {!cloud && <p className="text-sm note" style={{ margin: 0 }}>The chat assistant runs on Crumb Cloud only.</p>}
-          {cloud && !entitled && <p className="text-sm note" style={{ margin: 0 }}>The chat assistant needs a plan with AI. <Link href="/settings/billing">See plans</Link></p>}
+          {cloud && !entitled && <p className="text-sm note" style={{ margin: 0 }}>The chat assistant needs the Team plan. <Link href="/settings/billing">See plans</Link></p>}
           {cloud && entitled && !modelReady && <p className="text-sm note" style={{ margin: 0 }}>The AI service isn&apos;t reachable right now. Messages still reach your team.</p>}
           <label className="row gap-3 center" style={{ opacity: pending ? 0.55 : 1, cursor: locked ? "default" : "pointer" }}>
             <Switch on={cfg.enabled} onClick={() => !pending && !locked && save({ ...cfg, enabled: !cfg.enabled })} disabled={locked} />

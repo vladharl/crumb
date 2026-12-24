@@ -42,6 +42,8 @@ export async function composeItem(input: {
   announce?: boolean;
   // false: skip AI triage + embedding (Autopilot ran its own extraction).
   triage?: boolean;
+  // Its AI action was taken before this (a capture that was read on arrival).
+  counted?: boolean;
   // The capture it was made from, so its emailed files come along.
   captureId?: string;
   // The teammate logging it, when there is one (see createItem).
@@ -118,6 +120,7 @@ export async function composeItem(input: {
       sourceUrl: input.sourceUrl && /^https?:\/\//i.test(input.sourceUrl) ? input.sourceUrl : null,
       announce: input.announce,
       triage: input.triage,
+      counted: input.counted,
       captureId: input.captureId,
       actorWorkspaceUserId: input.actorWorkspaceUserId,
     });

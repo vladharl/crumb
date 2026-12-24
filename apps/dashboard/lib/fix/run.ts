@@ -10,6 +10,7 @@ import { fixChat, fixConfigured, FIX_MODEL } from "@/lib/ai/fix";
 import { withAiBudget } from "@/lib/ai/run";
 import { newGuard } from "@/lib/ai/guard";
 import { hasFeature, integrationsAllowed } from "@/lib/entitlements";
+import { FIX_ACTIONS, takeAi } from "@/lib/usage";
 import { linkTicket } from "@/lib/item-tickets";
 import { updateItemStatus } from "@/lib/items/mutations";
 import { WIDGET_SOURCE } from "@/lib/feedback/source";
@@ -32,7 +33,10 @@ const WRITING_MS = 20 * 60_000;
 const TESTING_MS = 3 * 60 * 60_000;
 
 export const fixAvailable = (ws: Parameters<typeof hasFeature>[0] & Pick<Workspace, "githubAppInstallId">): boolean =>
-  fixConfigured() && hasFeature(ws, "ai") && integrationsAllowed(ws) && !!ws.githubAppInstallId;
+  fixConfigured() && hasFeature(ws, "ai") && hasFeature(ws, "fix") && integrationsAllowed(ws) && !!ws.githubAppInstallId;
+
+/** The same, started by the team's rules instead of a teammate. */
+export const autoFixAvailable = (ws: Parameters<typeof fixAvailable>[0]): boolean => fixAvailable(ws) && hasFeature(ws, "auto_fix");
 
 async function expire(itemId: string) {
   const old = (status: string, ms: number, detail: string) => db.update(fixRuns)
@@ -51,7 +55,7 @@ export async function latestFix(itemId: string): Promise<FixRun | null> {
 
 export async function startFix(ws: Workspace, user: SessionUser, itemShortId: string, origin: string | null, auto = false): Promise<StartFix> {
   if (!may(user, "requests.edit")) return { ok: false, error: "forbidden" };
-  if (!fixAvailable(ws)) return { ok: false, error: "not_entitled" };
+  if (!(auto ? autoFixAvailable(ws) : fixAvailable(ws))) return { ok: false, error: "not_entitled" };
   const repo = ws.githubDefaultRepo;
   if (!repo) return { ok: false, error: "no_fix_repo" };
   const [item] = await db.select({ id: items.id, title: items.title, body: items.body, type: items.type, source: items.source })
@@ -66,8 +70,13 @@ export async function startFix(ws: Workspace, user: SessionUser, itemShortId: st
   const ready = await repoReady(ws, repo, asked);
   if (!ready.ok) return ready;
   const { ship } = ready;
-  // One metered AI unit for the whole run. The run goes on after the click:
-  // it takes a minute or more, and the card shows where it is.
+  // A second click while one runs is not a second try.
+  const [running] = await db.select({ id: fixRuns.id }).from(fixRuns)
+    .where(and(eq(fixRuns.itemId, item.id), inArray(fixRuns.status, ["writing", "held", "testing", "shipping"]))).limit(1);
+  if (running) return { ok: false, error: "fix_running" };
+  // One AI action to try, and the rest of FIX_ACTIONS once there is a tested
+  // draft (work), so it starts only with room for both. The run goes on after
+  // the click: it takes a minute or more, and the card shows where it is.
   const budget = await withAiBudget(ws, async () => {
     const [run] = await db.insert(fixRuns)
       .values({ workspaceId: ws.id, itemId: item.id, repo, model: FIX_MODEL, requestedById: user.id, auto, ship })
@@ -75,7 +84,7 @@ export async function startFix(ws: Workspace, user: SessionUser, itemShortId: st
     if (!run) return false;
     void work({ id: run.id, auto, ship, hold: ready.isPublic && !ship, limits: cfg.limits }, ws, item, repo, origin ? `${origin}/thread/${itemShortId}` : null);
     return true;
-  });
+  }, { metric: "fix_ai", background: auto, need: FIX_ACTIONS });
   if (!budget.ok) return { ok: false, error: budget.error };
   return budget.value ? { ok: true } : { ok: false, error: "fix_running" };
 }
@@ -129,6 +138,7 @@ async function work({ id: runId, auto, ship, hold, limits }: { id: string; auto:
       return;
     }
     const { patch, summary, test } = r;
+    await takeAi(ws, { metric: "fix_ai", background: auto, n: FIX_ACTIONS - 1 });
     // Saved before the issue exists, so its webhook always finds the change.
     // In a public repository the issue shows everyone the weak spot before the
     // fix is live, so a teammate reads it here first (publishFix).

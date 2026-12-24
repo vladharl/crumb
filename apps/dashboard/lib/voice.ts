@@ -5,6 +5,7 @@ import { getBytes } from "@/lib/storage";
 import { transcribeAudio, transcribeConfigured } from "@/lib/ai/transcribe";
 import { draftFromVoice } from "@/lib/ai/voice-ticket";
 import { withAiBudget } from "@/lib/ai/run";
+import { addVoiceCredit } from "@/lib/usage";
 import { aiAllowedFor, redactFor } from "@/lib/privacy/policy";
 import { autoTriage } from "@/lib/items/create";
 import { WIDGET_SOURCE } from "@/lib/feedback/source";
@@ -35,7 +36,7 @@ export type DraftResult =
   | { ok: true; draft: VoiceDraft }
   | { ok: false; error: "voice_unavailable" | "no_speech" | "voice_failed" };
 
-/** One recording to a filled-in form. One metered AI unit. */
+/** One recording to a filled-in form. One AI action, the request it becomes included. */
 export async function draftVoiceNote(ws: Workspace, bytes: Buffer, contentType: string, filename: string): Promise<DraftResult> {
   if (!voiceOn(ws)) return { ok: false, error: "voice_unavailable" };
   try {
@@ -48,7 +49,9 @@ export async function draftVoiceNote(ws: Workspace, bytes: Buffer, contentType: 
       return (await draftFromVoice(text)) ?? plainDraft(text);
     });
     if (!res.ok) return { ok: false, error: "voice_unavailable" };
-    return res.value ? { ok: true, draft: res.value } : { ok: false, error: "no_speech" };
+    if (!res.value) return { ok: false, error: "no_speech" };
+    await addVoiceCredit(ws.id);
+    return { ok: true, draft: res.value };
   } catch (err) {
     log.error("voice draft failed", { scope: "crumb/voice", workspaceId: ws.id, err: String(err) });
     return { ok: false, error: "voice_failed" };
@@ -91,7 +94,7 @@ export async function transcribeVoiceNote(itemId: string, opts: { readType?: boo
       if (!heard) return null;
       const text = redactFor(ws, heard).slice(0, MAX_TEXT);
       return { text, draft: (await draftFromVoice(text)) ?? plainDraft(text) };
-    });
+    }, { n: 0, need: 1 }); // counted when the request was filed
     if (!res.ok) return "not_allowed";
     if (!res.value) return "empty";
     // Nobody checked this one before it was filed, so the message is what they
@@ -105,7 +108,7 @@ export async function transcribeVoiceNote(itemId: string, opts: { readType?: boo
       .set({ body: text, title, type, context: { ...(item.context ?? {}), voice: "transcribed" } })
       .where(and(eq(items.id, itemId), eq(items.workspaceId, ws.id)));
     // Crumb AI read "Voice note" when it was filed. Now it has words.
-    await autoTriage(ws, itemId, title, text, type);
+    await autoTriage(ws, itemId, title, text, type, true);
     return "transcribed";
   } catch (err) {
     log.error("voice note transcription failed", { scope: "crumb/voice", itemId, err: String(err) });

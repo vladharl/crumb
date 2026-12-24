@@ -30,8 +30,9 @@ describe("PLAN_FEATURES", () => {
 
   it("quotes the monthly caps lib/usage.ts enforces", () => {
     process.env.CRUMB_TIER = "cloud";
-    const ws = (planId: string) => ({ planId, subscriptionStatus: "active", trialEndsAt: null });
+    const ws = (planId: string) => ({ planId, subscriptionStatus: "active", trialEndsAt: null, programGrant: null });
     const ai = PLAN_FEATURES.find(f => f.feature === "ai")!;
+    expect(ai.limits?.free).toContain(`${aiCap(ws("free"))} `);
     expect(ai.limits?.team).toContain(aiCap(ws("team")).toLocaleString("en-US"));
     expect(ai.limits?.growth).toContain(aiCap(ws("growth")).toLocaleString("en-US"));
     const replay = PLAN_FEATURES.find(f => f.feature === "session_record")!;
@@ -63,8 +64,8 @@ describe("planPrices", () => {
   // Fresh module per test: lib/stripe caches its client and the prices.
   beforeEach(() => { vi.resetModules(); list.mockReset(); warn.mockReset(); });
   const LIST = {
-    team: { month: { amount: 2_400, currency: "usd" }, year: { amount: 22_800, currency: "usd" } },
-    growth: { month: { amount: 4_900, currency: "usd" }, year: { amount: 46_800, currency: "usd" } },
+    team: { month: { amount: 3_600, currency: "usd" }, year: { amount: 34_800, currency: "usd" } },
+    growth: { month: { amount: 12_400, currency: "usd" }, year: { amount: 118_800, currency: "usd" } },
   };
 
   it("shows list prices when Stripe isn't configured", async () => {

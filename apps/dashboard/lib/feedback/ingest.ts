@@ -21,7 +21,7 @@ import { findDuplicatesForVector } from "@/lib/ai/dedup";
 import type { AiBudgetResult } from "@/lib/ai/run";
 import { hasFeature } from "@/lib/entitlements";
 import { isBlockedSender } from "@/lib/items/delete";
-import { consumeAiMetric } from "@/lib/usage";
+import { takeAi } from "@/lib/usage";
 import { runAiScoped } from "@/lib/ai/scope";
 import { aiAllowedFor, redactFor, redactRecord } from "@/lib/privacy/policy";
 import { log } from "@/lib/log";
@@ -51,15 +51,17 @@ function emptyOutcome(): IngestOutcome {
 }
 
 // Autopilot's AI comes out of the workspace's shared monthly allowance, counted
-// as "autopilot_ai". It stops before the allowance is gone (aiCapFor), so a
-// connector backlog can't use up triage, Ask and drafts. One operation per
-// extraction, one per embedding. Past that, records land raw in the Inbox.
+// as "autopilot_ai". It stops at 80% (lib/usage takeAi), so a connector backlog
+// can't use up triage, Ask and drafts. Past that, records land raw in the
+// Inbox. One action per record, however many pieces of feedback are in it:
+// its later steps pass `counted`.
 export async function withAutopilotBudget<T>(
   ws: Pick<Workspace, "id" | "planId" | "subscriptionStatus" | "trialEndsAt">,
   fn: () => Promise<T>,
+  counted = false,
 ): Promise<AiBudgetResult<T>> {
   if (!hasFeature(ws, "ai")) return { ok: false, error: "not_entitled" };
-  const consumed = await consumeAiMetric(ws, "autopilot_ai");
+  const consumed = await takeAi(ws, { metric: "autopilot_ai", n: counted ? 0 : 1 });
   if (!consumed.ok) return { ok: false, error: "ai_cap_reached" };
   return { ok: true, value: await runAiScoped({ noFallback: consumed.noFallback, background: true }, fn) };
 }
@@ -333,10 +335,10 @@ export async function ingestRecord(
       continue;
     }
 
-    // Embed for the "new?" check (metered; on cap, fall back to no-dedup hold).
+    // Embed for the "new?" check (part of the ticket's one action; on cap, fall back to no-dedup hold).
     let embedding: number[] | null = null;
     if (embeddingsConfigured()) {
-      const er = await withAutopilotBudget(ws, () => embedText(`${unit.title}\n\n${unit.body}`));
+      const er = await withAutopilotBudget(ws, () => embedText(`${unit.title}\n\n${unit.body}`), true);
       if (er.ok) embedding = er.value;
     }
     const candidates = embedding

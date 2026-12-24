@@ -73,7 +73,8 @@ describe.skipIf(!reachable && !process.env.CI)("createItem: one create path for 
     expect(res.status).toBe(201);
     const { id, short_id } = await res.json();
 
-    expect(h.events).toEqual(["item.created:Globex", "new_submission", "alert", "cluster"]);
+    // Matched to the roadmap once it has been read, under the same AI action.
+    await vi.waitFor(() => expect(h.events).toEqual(["item.created:Globex", "new_submission", "alert", "cluster"]), { timeout: 5_000 });
     await vi.waitFor(async () => expect(await embeddingOf(id)).toBe(1), { timeout: 5_000 });
     const [row] = await db.select({ source: items.source }).from(items).where(eq(items.id, id));
     expect(row.source).toBe("widget");
@@ -101,7 +102,8 @@ describe.skipIf(!reachable && !process.env.CI)("createItem: one create path for 
 
     const slack = await composeItem({ ...base, title: "From Slack", source: SLACK_SOURCE });
     if (!slack.ok) throw new Error(slack.error);
-    expect(h.events).toEqual(["item.created:Globex", "new_submission", "alert", "cluster"]);
+    // Matched to the roadmap once it has been read, under the same AI action.
+    await vi.waitFor(() => expect(h.events).toEqual(["item.created:Globex", "new_submission", "alert", "cluster"]), { timeout: 5_000 });
     await vi.waitFor(async () => expect(await embeddingOf(slack.itemId)).toBe(1), { timeout: 5_000 });
 
     // The duplicate started first, so had it been triaged it would be done by now.

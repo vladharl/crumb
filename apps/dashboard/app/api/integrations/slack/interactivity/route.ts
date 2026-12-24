@@ -5,7 +5,7 @@ import { verifySlackSignature } from "@/lib/slack/verify";
 import { workspaceForSlackTeam } from "@/lib/slack/install";
 import { slackTeammate } from "@/lib/slack/notify";
 import { open } from "@/lib/crypto-at-rest";
-import { integrationsAllowed } from "@/lib/entitlements";
+import { slackAllowed } from "@/lib/entitlements";
 import { composeItem } from "@/lib/compose";
 import { SLACK_SOURCE } from "@/lib/feedback/source";
 import { log } from "@/lib/log";
@@ -71,7 +71,7 @@ export async function POST(req: Request) {
   const ws = await workspaceForSlackTeam(teamId);
   if (!ws || !ws.slackBotToken) return new NextResponse("", { status: 200 });
   // A form opened before a downgrade can't create items after it.
-  if (!integrationsAllowed(ws)) {
+  if (!slackAllowed(ws)) {
     return NextResponse.json({
       response_action: "errors",
       errors: { title: "Capturing from Slack is paused on this workspace's current Crumb plan. A Crumb admin can upgrade in Settings, then Billing." },
@@ -146,7 +146,7 @@ async function openMessageForm(payload: ViewSubmission): Promise<NextResponse> {
   const triggerId = payload.trigger_id;
   if (!teamId || !triggerId) return new NextResponse("", { status: 200 });
   const ws = await workspaceForSlackTeam(teamId);
-  if (!ws || !ws.slackBotToken || !integrationsAllowed(ws)) return new NextResponse("", { status: 200 });
+  if (!ws || !ws.slackBotToken || !slackAllowed(ws)) return new NextResponse("", { status: 200 });
   const botToken = open(ws.slackBotToken);
   const teammate = await slackTeammate({
     workspaceId: ws.id, installTeamId: teamId, botToken,

@@ -15,6 +15,7 @@ import { githubAccess } from "@/lib/integrations/github-scope";
 import { log } from "@/lib/log";
 import { fixAvailable, fixProblem } from "@/lib/fix/run";
 import { errorMessage } from "@/lib/action-error";
+import { hasFeature } from "@/lib/entitlements";
 import { readLane } from "@/lib/flow/decide";
 import { previewFlow, type Preview } from "@/lib/flow/run";
 import { wouldCatch, type Caught } from "@/lib/flow/picture";
@@ -57,6 +58,7 @@ export async function saveFlow(input: { dial: string; lines: number; files: numb
     limits = readLimits(input);
     // Never drop a path quietly: the team would think it is protected.
     if (Array.isArray(input.never) && limits.never.length < input.never.length) return { ok: false, error: `That is more than Crumb can keep. Choose at most ${NEVER_LIMIT}, or a whole folder.` };
+    if (dial !== "off" && !hasFeature(ws, "auto_fix")) return { ok: false, error: "Auto-fix needs the Growth plan." };
     if ((dial === "draft" || dial === "ship") && before.dial !== dial) {
       const problem = await fixProblem(ws, dial === "ship");
       if (problem) return { ok: false, error: errorMessage(problem) };

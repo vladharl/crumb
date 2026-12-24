@@ -13,7 +13,7 @@ import { loadKpis, loadMoverCounts, loadNeeds, type Ctx } from "./insights/data"
 import { changeText, rankMovers } from "./insights/trends";
 import { botChannels, dashboardBlocks, postToChannel } from "./slack/channels";
 import { openNullable } from "./crypto-at-rest";
-import { integrationsAllowed } from "./entitlements";
+import { slackAllowed } from "./entitlements";
 import { isDue, scheduleText } from "./dashboards";
 import { log } from "./log";
 
@@ -140,13 +140,13 @@ export async function sendDashboards(now = new Date()): Promise<{ checked: numbe
  * channel can read it, whatever their role in Crumb.
  */
 export async function postDashboardToSlack(
-  ws: Parameters<typeof integrationsAllowed>[0] & { slackBotToken: string | null },
+  ws: Parameters<typeof slackAllowed>[0] & { slackBotToken: string | null },
   d: Dashboard, targetHours: number, origin: string | null, now: Date,
 ): Promise<boolean> {
   const channel = d.schedule.slack;
   if (!channel) return false;
   let token: string | null = null;
-  try { token = integrationsAllowed(ws) ? openNullable(ws.slackBotToken) : null; } catch { token = null; }
+  try { token = slackAllowed(ws) ? openNullable(ws.slackBotToken) : null; } catch { token = null; }
   if (!token) {
     log.warn("dashboard slack post skipped: no Slack", { scope: "crumb/dashboards", dashboardId: d.id });
     return false;
@@ -164,9 +164,9 @@ export async function postDashboardToSlack(
 }
 
 /** The channels the workspace's Crumb bot is in, for the schedule picker. Null when Slack isn't connected. */
-export async function slackChannelsFor(ws: Parameters<typeof integrationsAllowed>[0] & { slackBotToken: string | null }) {
+export async function slackChannelsFor(ws: Parameters<typeof slackAllowed>[0] & { slackBotToken: string | null }) {
   let token: string | null = null;
-  try { token = integrationsAllowed(ws) ? openNullable(ws.slackBotToken) : null; } catch { token = null; }
+  try { token = slackAllowed(ws) ? openNullable(ws.slackBotToken) : null; } catch { token = null; }
   if (!token) return null;
   const r = await botChannels(token);
   return r.ok ? r.channels : [];

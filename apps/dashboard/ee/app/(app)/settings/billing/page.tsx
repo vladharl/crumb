@@ -6,8 +6,8 @@ import {
   stripeConfigured, stripeKeyMisconfigured, isActiveStatus, planPrices,
   type BillingInterval, type PaidPlan,
 } from "@/lib/stripe";
-import { ENTERPRISE_FEATURES, PLAN_FEATURES, inTrial, planDisplayName, workspacePlan, type Plan } from "@/lib/entitlements";
-import { getUsageSummary, type AiMetric, type UsageLine } from "@/lib/usage";
+import { ENTERPRISE_FEATURES, PLAN_FEATURES, hasFeature, inTrial, planDisplayName, workspacePlan, type Feature, type Plan } from "@/lib/entitlements";
+import { getUsageSummary, TRIAL_AI_CAP, type AiMetric, type UsageLine } from "@/lib/usage";
 import { formatDate } from "@/lib/timefmt";
 import { log } from "@/lib/log";
 import { applyForProgram } from "./actions";
@@ -15,7 +15,7 @@ import { PROGRAM_MESSAGES, isProgramCode } from "@/lib/programs";
 import { PlanPicker, ManageButton, CheckoutReturn, FeatureList, type FeatureLine, type PlanCard } from "./BillingActions";
 
 const USAGE_LABEL: Record<UsageLine["metric"], string> = {
-  ai: "AI operations",
+  ai: "AI actions",
   replay_bytes: "Session replay",
   usage_events: "Usage events",
 };
@@ -23,9 +23,17 @@ const USAGE_LABEL: Record<UsageLine["metric"], string> = {
 // What the AI total is made of.
 const AI_PART_LABEL: Record<AiMetric, string> = {
   ai: "New requests, drafts and Ask",
+  line_ai: "Chat assistant",
+  fix_ai: "Code fixes",
   agent_ai: "Background reviewer",
   autopilot_ai: "Connected sources",
   signals_ai: "Topics and reviews",
+};
+
+// The plan feature each part comes from. A part the plan doesn't have shows only
+// when something was counted (before a downgrade).
+const AI_PART_FEATURE: Record<AiMetric, Feature> = {
+  ai: "ai", line_ai: "ai_agents", fix_ai: "fix", agent_ai: "ai_agents", autopilot_ai: "integrations", signals_ai: "ai_agents",
 };
 
 // Each paid plan's card lists what it adds over the plan below it.
@@ -39,11 +47,11 @@ export const metadata = { title: "Billing · Settings" };
 
 // A plan's customer-facing lines from PLAN_FEATURES. With `over`, only what the
 // plan adds on top of that one: new features, or a bigger allowance.
-function featureLines(plan: Plan, over?: Plan): FeatureLine[] {
+function featureLines(plan: Plan, over?: Plan): (FeatureLine & { feature: Feature | null })[] {
   return PLAN_FEATURES
     .filter(f => f.plans.includes(plan))
     .filter(f => !over || !f.plans.includes(over) || f.limits?.[over] !== f.limits?.[plan])
-    .map(f => ({ label: f.label, limit: f.limits?.[plan] }));
+    .map(f => ({ label: f.label, feature: f.feature, limit: f.limits?.[plan] }));
 }
 
 // Human-readable bytes for the replay-storage meter (1024-based, MB/GB).
@@ -131,7 +139,16 @@ export default async function BillingPage({ searchParams }: {
   if (misconfigured) {
     log.error("Stripe is in test mode on Cloud: checkouts complete but never charge. Set a live STRIPE_SECRET_KEY (sk_live_...)", { scope: "crumb/billing" });
   }
-  const usage = active ? await getUsageSummary(workspace) : [];
+  const usage = await getUsageSummary(workspace);
+  const parts = (line: UsageLine) => {
+    const shown = (line.parts ?? []).filter(p => p.used > 0 || hasFeature(workspace, AI_PART_FEATURE[p.metric]));
+    return shown.length > 1 ? shown : [];
+  };
+  // A trial has Team's features with a smaller AI allowance.
+  const trial = inTrial(workspace) && !workspace.programGrant;
+  const included = featureLines(plan).map(f => (
+    f.limit && workspace.unlimitedUsage ? { ...f, limit: "Unlimited" }
+      : f.feature === "ai" && trial ? { ...f, limit: `${TRIAL_AI_CAP} actions a month` } : f));
 
   // Back from Stripe Checkout. Until the webhook activates the plan, keep the
   // picker hidden so a slow activation can't invite a second payment.
@@ -195,8 +212,8 @@ export default async function BillingPage({ searchParams }: {
           const left = daysUntil(workspace.trialEndsAt);
           return (
             <div className="text-sm" style={NOTICE}>
-              <strong style={{ fontWeight: 600 }}>You&apos;re trying Team for free.</strong>{" "}
-              AI, integrations and CRM sync are on until {formatDate(workspace.trialEndsAt)}
+              <strong style={{ fontWeight: 600 }}>{trial ? "You're trying Team for free." : "You have Team for free."}</strong>{" "}
+              More AI, integrations and CRM sync are on until {formatDate(workspace.trialEndsAt)}
               {left != null && left >= 0 ? ` (${left === 0 ? "today" : `${left} day${left === 1 ? "" : "s"} left`})` : ""}.
               {" "}No card was needed. Pick a plan below to keep them, or this workspace moves to Free.
             </div>
@@ -224,7 +241,7 @@ export default async function BillingPage({ searchParams }: {
         <div className="col gap-2">
           <span className="eyebrow">Includes</span>
           <FeatureList items={[
-            ...featureLines(plan).map(f => (f.limit && workspace.unlimitedUsage ? { ...f, limit: "Unlimited" } : f)),
+            ...included,
             ...(enterprise ? ENTERPRISE_FEATURES.map(label => ({ label })) : []),
           ]} />
         </div>
@@ -258,9 +275,9 @@ export default async function BillingPage({ searchParams }: {
                         background: near ? "var(--err-text)" : "var(--ember)",
                       }} />
                     </div>}
-                    {line.parts && (
-                      <ul className="col gap-1" aria-label="AI operations by kind" style={{ listStyle: "none", margin: "2px 0 0", padding: "0 0 0 12px" }}>
-                        {line.parts.map(p => (
+                    {parts(line).length > 0 && (
+                      <ul className="col gap-1" aria-label="AI actions by kind" style={{ listStyle: "none", margin: "2px 0 0", padding: "0 0 0 12px" }}>
+                        {parts(line).map(p => (
                           <li key={p.metric} className="row text-xs muted" style={{ justifyContent: "space-between", alignItems: "baseline" }}>
                             <span>{AI_PART_LABEL[p.metric]}</span>
                             <span>{fmt(p.used)}</span>
@@ -279,8 +296,8 @@ export default async function BillingPage({ searchParams }: {
           <>
             <p className="text-sm muted note">
               {isAdmin
-                ? "Upgrade for the AI suite, integrations and more. Cancel any time from the billing portal."
-                : "Paid plans add the AI suite, integrations and more. Ask a workspace admin to upgrade."}
+                ? "Upgrade for more AI, code fixes and integrations. Cancel any time from the billing portal."
+                : "Paid plans add more AI, code fixes and integrations. Ask a workspace admin to upgrade."}
             </p>
             <PlanPicker
               plans={planCards}

@@ -16,25 +16,30 @@ import { isActiveStatus } from "@/lib/stripe";
 // from the price's lookup_key ("team" | "growth"); unknown / unset → "free".
 //
 // Policy (see lib/tier.ts header for the OSS-vs-Cloud rationale):
-//   - AI + Session Record are hard Cloud-only AND plan-gated — the paid
-//     differentiators. `hasFeature` requires isCloud(), so they're always
-//     off on self-host regardless of BYO keys.
-//   - Integrations (Slack/Linear/Jira/GitHub) are capability-gated: self-host
+//   - AI + Session Record are hard Cloud-only AND plan-gated. `hasFeature`
+//     requires isCloud(), so they're always off on self-host regardless of BYO
+//     keys.
+//   - Integrations (Linear/Jira/GitHub and the rest) are capability-gated: self-host
 //     unlocks them by bringing their own OAuth app creds (the `*Configured()`
 //     checks). On Cloud they additionally require the "integrations" plan
 //     feature, since Cloud supplies the shared OAuth apps. Use
 //     `integrationsAllowed()` for that combined rule.
+//   - "ai" is on every Cloud plan, Free included, with an allowance per plan
+//     (lib/usage). What costs more or works on its own has its own feature:
+//     "ai_agents" (Crumb Line, topics, the background reviewer), "fix" (Fix
+//     with AI, started by a teammate) and "auto_fix" (started by the rules).
+//   - Slack is on every Cloud plan too: use `slackAllowed()`.
 
-export type Feature = "ai" | "session_record" | "integrations" | "usage_analytics";
+export type Feature = "ai" | "ai_agents" | "fix" | "auto_fix" | "session_record" | "slack" | "integrations" | "usage_analytics";
 export type Plan = "free" | "team" | "growth";
 
 // Which features each plan unlocks. Tune freely as pricing evolves; this is
 // the single source of truth for the plan→feature mapping. PLAN_FEATURES below
 // is how customers read it; tests/unit/billing-plans.test.ts keeps them in step.
 export const PLAN_FEATURE_MAP: Record<Plan, readonly Feature[]> = {
-  free: [],
-  team: ["ai", "integrations", "usage_analytics"],
-  growth: ["ai", "integrations", "session_record", "usage_analytics"],
+  free: ["ai", "slack"],
+  team: ["ai", "ai_agents", "fix", "slack", "integrations", "usage_analytics"],
+  growth: ["ai", "ai_agents", "fix", "auto_fix", "slack", "integrations", "session_record", "usage_analytics"],
 };
 
 // What each plan includes, one customer-visible line per feature with the
@@ -58,12 +63,16 @@ export const PLAN_FEATURES: readonly PlanFeature[] = [
   { label: "Feedback widget and in-app roadmap", plans: EVERY_PLAN, feature: null },
   { label: "Customer emails for replies and status changes", plans: EVERY_PLAN, feature: null },
   {
-    label: "AI suite: grouping, Ask, ticket and reply drafts",
-    plans: PAID_PLANS,
+    label: "AI: sorting, drafts, Ask and summaries",
+    plans: EVERY_PLAN,
     feature: "ai",
-    limits: { team: "2,000 operations a month", growth: "10,000 operations a month" },
+    limits: { free: "50 actions a month", team: "2,000 actions a month", growth: "10,000 actions a month" },
   },
-  { label: "One-click Slack, Linear, Jira and GitHub", plans: PAID_PLANS, feature: "integrations" },
+  { label: "Slack", plans: EVERY_PLAN, feature: "slack" },
+  { label: "Chat assistant, topics and background reviewer", plans: PAID_PLANS, feature: "ai_agents" },
+  { label: "Fix with AI: code fixes your team starts", plans: PAID_PLANS, feature: "fix" },
+  { label: "Auto-fix: code fixes your rules start", plans: ["growth"], feature: "auto_fix" },
+  { label: "One-click Linear, Jira and GitHub", plans: PAID_PLANS, feature: "integrations" },
   { label: "CRM sync for HubSpot and Salesforce", plans: PAID_PLANS, feature: "integrations" },
   { label: "Feedback connectors for Zendesk, Intercom, Gong and more", plans: PAID_PLANS, feature: "integrations" },
   {
@@ -116,16 +125,18 @@ export function workspacePlan(ws: PlanFields): Plan {
   return normalizePlan(ws.planId);
 }
 
+const AI_FEATURES = new Set<Feature>(["ai", "ai_agents", "fix", "auto_fix"]);
+
 // True when the workspace's plan unlocks `feature` AND this is a Cloud
 // deployment. Hard cloud-only by construction: self-host → always false.
-// A workspace that turned AI off (workspaces.ai_disabled) has no "ai" when
+// A workspace that turned AI off (workspaces.ai_disabled) has no AI feature when
 // the caller passes that column; lib/usage consumeAi enforces it either way.
 export function hasFeature(
   ws: PlanFields & { aiDisabled?: boolean },
   feature: Feature,
 ): boolean {
   if (!isCloud()) return false;
-  if (feature === "ai" && ws.aiDisabled === true) return false;
+  if (AI_FEATURES.has(feature) && ws.aiDisabled === true) return false;
   return PLAN_FEATURE_MAP[workspacePlan(ws)].includes(feature);
 }
 
@@ -136,6 +147,11 @@ export function integrationsAllowed(
   ws: PlanFields,
 ): boolean {
   return isSelfHost() || hasFeature(ws, "integrations");
+}
+
+// Slack is on every Cloud plan. Self-host: its own Slack app, as above.
+export function slackAllowed(ws: PlanFields): boolean {
+  return isSelfHost() || hasFeature(ws, "slack");
 }
 
 // Usage-event ingestion + the non-AI usage surfaces (account signals, churn,

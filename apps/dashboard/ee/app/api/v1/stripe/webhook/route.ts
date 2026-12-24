@@ -4,7 +4,7 @@ import { db, workspaces, workspaceUsers } from "@crumb/db";
 import { stripeClient, STRIPE_WEBHOOK_SECRET, planIdFromLookupKey } from "@/lib/stripe";
 import { sendDunningNotification } from "@/lib/email";
 import { originFromHeaders } from "@/lib/origin";
-import { hasFeature } from "@/lib/entitlements";
+import { workspacePlan } from "@/lib/entitlements";
 import { backfillEmbeddings } from "@/lib/ai/backfill-embeddings";
 import { log } from "@/lib/log";
 import type Stripe from "stripe";
@@ -154,10 +154,10 @@ async function syncSubscription(sub: Stripe.Subscription): Promise<void> {
     })
     .where(eq(workspaces.stripeCustomerId, customerId));
 
-  // Upgraded into AI: embed the items captured before it, in the background,
+  // Upgraded from Free: embed the items its small allowance left out, in the background,
   // so dedup and Similar items cover them now rather than at the next sweep.
   // Never blocks or fails the webhook.
-  if (hasFeature({ planId, subscriptionStatus: sub.status, trialEndsAt: null }, "ai")) {
-    for (const ws of before) if (!hasFeature(ws, "ai")) void backfillEmbeddings(ws.id);
+  if (workspacePlan({ planId, subscriptionStatus: sub.status, trialEndsAt: null }) !== "free") {
+    for (const ws of before) if (workspacePlan(ws) === "free") void backfillEmbeddings(ws.id);
   }
 }

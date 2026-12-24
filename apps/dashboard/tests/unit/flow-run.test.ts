@@ -19,6 +19,7 @@ vi.mock("@/lib/ai/run", async (orig) => ({ ...(await orig<object>()), withAiBudg
 vi.mock("@/lib/fix/run", async (orig) => ({
   ...(await orig<object>()),
   fixAvailable: () => fix.on,
+  autoFixAvailable: () => fix.on,
   startFix: async (ws: { id: string }, user: { id: string; role: string }, shortId: string, _o: unknown, auto = false) => {
     if (user.role === "viewer") return { ok: false, error: "forbidden" };
     if (fix.fail) return { ok: false, error: "no_fix_workflow" };

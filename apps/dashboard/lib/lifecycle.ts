@@ -43,8 +43,8 @@ export function lifecycleCopy(step: LifecycleStep, d: { workspace: string; trial
       return {
         subject: `Your Crumb Team trial ends ${day(d.trialEndsAt)}`,
         paragraphs: [
-          `${d.workspace} has Team features on until ${day(d.trialEndsAt)}: AI grouping and drafts, Ask, Slack, Linear, Jira and GitHub, and CRM sync for ARR.`,
-          "To keep them, pick a plan. Team is $19 a month on the annual plan for your whole team. If you do nothing, the workspace moves to Free and keeps all its data.",
+          `${d.workspace} has Team features on until ${day(d.trialEndsAt)}: more AI, Fix with AI, Linear, Jira and GitHub, and CRM sync for ARR.`,
+          "To keep them, pick a plan. Team is $29 a month on the annual plan for your whole team. If you do nothing, the workspace moves to Free and keeps all its data.",
         ],
         button: { label: "Choose a plan", url: `${origin}/settings/billing?plan=team` },
       };
@@ -52,7 +52,7 @@ export function lifecycleCopy(step: LifecycleStep, d: { workspace: string; trial
       return {
         subject: `${d.workspace} is on Crumb Free now`,
         paragraphs: [
-          "Your Team trial ended, so AI and the integrations are off. Your feedback, replies and roadmap are all still there, and the widget keeps working.",
+          "Your Team trial ended, so Linear, Jira, GitHub and CRM sync are off. You still have Slack and 50 AI actions a month. Your feedback, replies and roadmap are all still there, and the widget keeps working.",
           "If you're an early-stage startup or an open-source project, you may qualify for Team free for a year. Otherwise, you can turn Team back on any time.",
         ],
         button: { label: "See plans", url: `${origin}/settings/billing` },

@@ -26,7 +26,7 @@ describe("AI usage read helpers", () => {
 describe("upgrade notice by role", () => {
   it("names the unlocking plan; admins get See plans with it preselected", () => {
     expect(upgradeNoticeCopy("ai", true)).toEqual({
-      text: "The Team plan adds the AI suite: grouping, Ask, ticket and reply drafts.",
+      text: "The Team plan adds 2,000 AI actions a month.",
       hint: null,
       href: "/settings/billing?plan=team",
       action: "See plans",
@@ -43,14 +43,14 @@ describe("upgrade notice by role", () => {
 
   it("points everyone else at an admin, with no billing link", () => {
     expect(upgradeNoticeCopy("integrations", false)).toMatchObject({
-      text: "The Team plan adds one-click Slack, Linear, Jira and GitHub, plus CRM sync and feedback connectors.",
+      text: "The Team plan adds one-click Linear, Jira and GitHub, plus CRM sync and feedback connectors.",
       hint: "Ask an admin to upgrade.",
       href: null,
     });
   });
 
   it("never uses an em-dash", () => {
-    const features: Feature[] = ["ai", "integrations", "session_record", "usage_analytics"];
+    const features: Feature[] = ["ai", "ai_agents", "fix", "auto_fix", "slack", "integrations", "session_record", "usage_analytics"];
     for (const f of features) for (const admin of [true, false]) {
       expect(upgradeNoticeCopy(f, admin).text).not.toContain("—");
     }
@@ -68,14 +68,15 @@ describe("AI usage notice", () => {
     // The date drops its year only within the current year, so pin "now".
     vi.useFakeTimers({ now: new Date("2026-10-15T12:00:00Z") });
     try {
-      expect(aiUsageCopy(85, resets, false, "team")?.text).toBe("You've used 85% of this month's AI operations. Resets 1 Nov.");
+      expect(aiUsageCopy(85, resets, false, "team")?.text).toBe("You've used 85% of this month's AI actions. Resets 1 Nov.");
       expect(aiUsageCopy(100, resets, false, "team")?.text).toBe("AI is paused until 1 Nov.");
     } finally {
       vi.useRealTimers();
     }
   });
 
-  it("gives Team admins the upgrade path, and nobody else", () => {
+  it("gives Free and Team admins the upgrade path, and nobody else", () => {
+    expect(aiUsageCopy(100, resets, true, "free")).toMatchObject({ href: "/settings/billing", action: "See plans" });
     expect(aiUsageCopy(100, resets, true, "team")).toMatchObject({ href: "/settings/billing", action: "Change plan" });
     expect(aiUsageCopy(85, resets, true, "team")?.href).toBe("/settings/billing");
     expect(aiUsageCopy(100, resets, false, "team")?.href).toBeNull();

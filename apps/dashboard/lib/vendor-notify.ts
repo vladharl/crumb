@@ -10,7 +10,7 @@ import { vendorFooter, type DigestLine, type DigestSection } from "./email/templ
 import { escapeSlackText, resolveSlackUserId, sendDirectMessage } from "./slack/notify";
 import { openNullable } from "./crypto-at-rest";
 import { clearProviderInstall, isSlackRevokedError } from "./integrations/revoke";
-import { integrationsAllowed } from "./entitlements";
+import { slackAllowed } from "./entitlements";
 import { originFromHeaders } from "./origin";
 import { checkRateLimitAsync } from "./rate-limit";
 import { lastTurnSideSql, loopOpenSql, notMergedSql } from "./loop-sql";
@@ -90,7 +90,7 @@ export async function nudge(opts: {
     // Neither does a plan without integrations (a Cloud downgrade keeps the
     // install, and /crumb refuses): those alerts go by email.
     let botToken: string | null = null;
-    try { botToken = integrationsAllowed(ws) ? openNullable(ws.slackBotToken) : null; } catch { botToken = null; }
+    try { botToken = slackAllowed(ws) ? openNullable(ws.slackBotToken) : null; } catch { botToken = null; }
 
     for (const pool of opts.pools) {
       const members = await db

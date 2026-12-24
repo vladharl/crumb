@@ -16,7 +16,7 @@ import { MAX_PER_CUSTOMER, readFixAuto, type FixAuto } from "@/lib/fix/auto";
 import { fixChat, FIX_MODEL } from "@/lib/ai/fix";
 import { newGuard } from "@/lib/ai/guard";
 import { withAiBudget } from "@/lib/ai/run";
-import { fixAvailable, startFix } from "@/lib/fix/run";
+import { autoFixAvailable, startFix } from "@/lib/fix/run";
 import { recordAudit } from "@/lib/audit";
 import { log } from "@/lib/log";
 import { brake } from "./brake";
@@ -83,7 +83,7 @@ async function settle(workspaceId: string, itemId: string, read: { type?: string
   // About to be fixed, or it would have been: the model gets a say too, and
   // only to hold it back. The dial on "watch" asks as well, so it shows the truth.
   if (d.lane === "fix" || (d.stopped === "dial" && known.dial === "watch")) {
-    const held = await withAiBudget(ws, () => needsPersonByModel(`${item.title}\n${item.body}`, fixChat, newGuard));
+    const held = await withAiBudget(ws, () => needsPersonByModel(`${item.title}\n${item.body}`, fixChat, newGuard), { n: 0, need: 1 });
     if (!held.ok) d = decide(rules, routable, { ...known, ai: false });
     else if (held.value) d = decide(rules, routable, { ...known, sensitive: true });
   }
@@ -138,7 +138,7 @@ async function facts(ws: Workspace, item: typeof items.$inferSelect): Promise<Fa
     dial: auto.dial === "ship" ? "draft" : auto.dial, paused: !!auto.paused, test: false,
     repo: !!ws.githubDefaultRepo && !!ws.githubAppInstallId,
     // Nothing starts by itself on a model that didn't pass the AI tests.
-    ai: fixAvailable(ws) && modelTested(FIX_MODEL) && aiAllowedFor(ws, item.source),
+    ai: autoFixAvailable(ws) && modelTested(FIX_MODEL) && aiAllowedFor(ws, item.source),
     sensitive: false, // asked last, in settle()
     spoken: (item.context as { voice?: string } | null)?.voice === "recorded",
     same: twins.length > 0,

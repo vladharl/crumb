@@ -8,6 +8,7 @@ import {
 import { createItem, SubmitterBlockedError } from "@/lib/items/create";
 import { listPublicRoadmap } from "@/lib/roadmap";
 import { withAiBudget } from "@/lib/ai/run";
+import { hasFeature } from "@/lib/entitlements";
 import { decideTurn, lineAgentConfigured } from "@/lib/ai/line";
 import { aiAllowedFor, privacyFields, redactFor } from "@/lib/privacy/policy";
 import { log } from "@/lib/log";
@@ -237,7 +238,7 @@ async function ownRequests(conv: Conversation) {
 }
 
 async function decide(ws: LineWorkspace, conv: Conversation, contact: Contact | null, line: ReturnType<typeof readLine>): Promise<Turn | null> {
-  if (!lineAgentConfigured() || !aiAllowedFor(ws, LINE_SOURCE)) return null;
+  if (!lineAgentConfigured() || !hasFeature(ws, "ai_agents") || !aiAllowedFor(ws, LINE_SOURCE)) return null;
   if ((await startedToday(ws.id)) > line.dailyCap) return null;
 
   const [history, roadmap, own, filed] = await Promise.all([
@@ -260,7 +261,7 @@ async function decide(ws: LineWorkspace, conv: Conversation, contact: Contact | 
     contacts: { sales: line.salesContact, support: line.supportContact },
   };
   try {
-    const r = await withAiBudget(ws, () => decideTurn(input));
+    const r = await withAiBudget(ws, () => decideTurn(input), { metric: "line_ai" });
     return r.ok ? r.value : null;
   } catch (e) {
     log.error("line agent turn failed", { scope: "crumb/line", error: String(e) });

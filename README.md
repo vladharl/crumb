@@ -24,7 +24,7 @@ docker compose up -d --build
 docker compose logs dashboard   # open the setup link it prints
 ```
 
-Crumb is free to self-host under AGPL-3.0. [Crumb Cloud](https://crumb.localhostlabs.net/pricing) has a Free plan, and paid plans start at $19 a month for the whole team.
+Crumb is free to self-host under AGPL-3.0. [Crumb Cloud](https://crumb.localhostlabs.net/pricing) has a Free plan, and paid plans start at $29 a month for the whole team.
 
 ## What it does
 
@@ -128,12 +128,14 @@ Crumb ships from one repo to two deployment shapes, a **community** build for se
 | Inbound email | ✅ | ✅ |
 | Outgoing email | your SMTP server | managed |
 | Microsoft Teams channel | webhook URL | webhook URL |
-| Slack | your own Slack app | Team plan |
+| Slack | your own Slack app | ✅ |
 | Linear, Jira, GitHub, ServiceNow, Azure DevOps | your own apps | Team plan |
 | Salesforce, HubSpot, Stripe | your own apps and keys | Team plan |
 | Zendesk, Intercom, Freshdesk, Gong, app reviews | your own keys | Team plan |
 | Usage analytics | ✅ | Team plan |
-| AI: Crumb Line, topics, background reviewer, drafts, Ask | no | Team plan |
+| AI: sorting, drafts, Ask, summaries | no | ✅ (50 actions a month on Free) |
+| Crumb Line, topics, background reviewer, Fix with AI | no | Team plan |
+| Auto-fix | no | Growth plan |
 | Session replay | no | Growth plan |
 | Single sign-on, SCIM, health data protection | Enterprise license | Enterprise plan |
 
@@ -147,7 +149,7 @@ The cloud-only route source lives in `apps/dashboard/ee/` (**licensed under Busi
 
 **Two kinds of runtime gating** (within the cloud edition, see `lib/tier.ts` + `lib/entitlements.ts`):
 - **Capability-gated**: integrations and managed email unlock on *credentials present*. A self-hoster who registers their own OAuth app / SMTP relay gets them; Cloud just pre-supplies the creds.
-- **Plan-gated (Cloud-only)**: AI clustering/ticket drafts and Session Record require `CRUMB_TIER=cloud` **and** a workspace plan that includes them. On Cloud, the workspace's Stripe subscription drives this: `plan_id` (`free` | `team` | `growth`) comes from the price's `lookup_key`; an active sub on **Team** unlocks AI + integrations, **Growth** adds Session Record. A BYO key does *not* unlock these on self-host, by design, they're the paid differentiators.
+- **Plan-gated (Cloud-only)**: AI clustering/ticket drafts and Session Record require `CRUMB_TIER=cloud` **and** a workspace plan that includes them. On Cloud, the workspace's Stripe subscription drives this: `plan_id` (`free` | `team` | `growth`) comes from the price's `lookup_key`; **Free** has Slack and a small AI allowance, an active sub on **Team** adds integrations, Crumb Line, topics, the background reviewer, Fix with AI and a larger allowance, **Growth** adds auto-fix and Session Record. A BYO key does *not* unlock these on self-host, by design, they're the paid differentiators.
 
 To run as Cloud yourself (e.g. for the hosted deployment):
 
@@ -159,7 +161,7 @@ CRUMB_STORAGE_PROVIDER=postgres   # share attachment + replay bytes across insta
 STRIPE_SECRET_KEY=sk_live_xxx     # billing — plans drive feature entitlements
 STRIPE_WEBHOOK_SECRET=whsec_xxx   # prices: set lookup_key per price to
                                   # team_monthly|team_annual|growth_monthly|growth_annual
-AISTACK_API_KEY=xxx               # AI features: clustering, ticket drafts, Ask (Team plan)
+AISTACK_API_KEY=xxx               # AI features: clustering, ticket drafts, Ask (Cloud only)
 # AISTACK_BASE_URL / AISTACK_MODEL  # optional — override the OpenAI-compatible endpoint / model
 # AISTACK_EMBEDDINGS_MODEL          # optional, must return 1024-dim (or MRL-truncatable) vectors
 # AISTACK_REASONING_EFFORT=none     # optional, sent as reasoning_effort (turns Qwen3.5 thinking off on Ollama)
@@ -268,7 +270,7 @@ from env. There's no per-workspace app to register. So on **Crumb Cloud** (where
 once) connecting takes one click: a workspace admin opens **Settings → Integrations**, clicks
 *Connect*, approves on the provider, and lands back connected. **Self-host is BYO**: each operator
 registers their own provider apps and sets the same env vars (per-provider stanzas below). Connecting
-is gated to workspace admins, and on Cloud it requires the Team plan.
+is gated to workspace admins, and on Cloud all but Slack require the Team plan.
 
 **Redirect URL:** every OAuth callback is `{origin}/api/integrations/<provider>/callback`.
 By default the origin is inferred from the request (`x-forwarded-host`). Behind a proxy/load balancer
@@ -296,7 +298,7 @@ Slack user lookups are by email. Each workspace member is matched once to their 
 
 **Log a Slack message.** Two ways to turn a message into Crumb feedback without retyping it. The **Log to Crumb** message shortcut (on a message's ⋮ menu) opens the `/crumb` form filled from the message: its first line as the title, its text as the details, and the author's email and account when Crumb knows them. A **:crumb:** reaction files the message as a capture waiting in the inbox for triage. Both keep the message's permalink, author and channel, and both work in Slack Connect channels, where the author is often the customer. Only your teammates can use them (the same rule as `/crumb`). To enable them on a self-hosted Slack app: under **Interactivity & Shortcuts**, add a message shortcut with callback ID `crumb_log_message`; under **Event Subscriptions**, subscribe to the `reaction_added` bot event; add a custom emoji named `crumb` to your Slack workspace; and invite the Crumb bot to the channels you want to log from. The extra scopes mean workspaces connected before this shipped must re-connect from **Settings → Integrations**.
 
-**Request sizing (@mention).** On Cloud (Team plan), Crumb sizes incoming requests right in Slack. @mention the bot on any message in a channel it belongs to and it replies privately to whoever mentioned it (in the thread when the mention is in one) with the request restated, the requester's account and its ARR, similar open requests and their combined ARR at stake, and a rough T-shirt scope (S/M/L/XL) grounded in your connected GitHub repo's README + file tree, with a confidence level. It reads only (nothing is written to the inbox) and degrades gracefully: no account match, no repo, or AI unavailable each produce a plain note rather than a wrong answer. Because the reply shows ARR and other accounts' requests, it answers only your teammates: the person mentioning it must be in the Slack workspace that installed Crumb and have the same email as a member of your Crumb workspace (anyone else gets a one-line refusal). The requester's account comes from the mentioner's email when it belongs to an account contact. A teammate's usually doesn't, so Crumb then matches the account the message names ("Acme wants SSO"). Every reply, in any channel, is visible only to the person who mentioned the bot. To enable it, add the `app_mentions:read` bot scope, then turn on **Event Subscriptions** with the Request URL `{dashboard origin}/api/integrations/slack/events` (the endpoint answers Slack's one-time challenge on save) and subscribe to the `app_mention` bot event. Because it adds a scope, workspaces connected before this shipped must re-connect from **Settings → Integrations** to grant it. Self-host builds answer the webhook but post a "needs Cloud AI" note; the sizing itself is Cloud-only.
+**Request sizing (@mention).** On Cloud, Crumb sizes incoming requests right in Slack. @mention the bot on any message in a channel it belongs to and it replies privately to whoever mentioned it (in the thread when the mention is in one) with the request restated, the requester's account and its ARR, similar open requests and their combined ARR at stake, and a rough T-shirt scope (S/M/L/XL) grounded in your connected GitHub repo's README + file tree, with a confidence level. It reads only (nothing is written to the inbox) and degrades gracefully: no account match, no repo, or AI unavailable each produce a plain note rather than a wrong answer. Because the reply shows ARR and other accounts' requests, it answers only your teammates: the person mentioning it must be in the Slack workspace that installed Crumb and have the same email as a member of your Crumb workspace (anyone else gets a one-line refusal). The requester's account comes from the mentioner's email when it belongs to an account contact. A teammate's usually doesn't, so Crumb then matches the account the message names ("Acme wants SSO"). Every reply, in any channel, is visible only to the person who mentioned the bot. To enable it, add the `app_mentions:read` bot scope, then turn on **Event Subscriptions** with the Request URL `{dashboard origin}/api/integrations/slack/events` (the endpoint answers Slack's one-time challenge on save) and subscribe to the `app_mention` bot event. Because it adds a scope, workspaces connected before this shipped must re-connect from **Settings → Integrations** to grant it. Self-host builds answer the webhook but post a "needs Cloud AI" note; the sizing itself is Cloud-only.
 
 **Microsoft Teams.** Teams uses an incoming-webhook URL rather than OAuth: paste a channel's webhook under **Settings → Integrations** and Crumb posts the same close-the-loop events as Adaptive Cards. The `Test` button sends a sample card so you can confirm the wiring before going live.
 
@@ -352,7 +354,7 @@ Runs on **aistack**: an OpenAI-compatible endpoint serving an open-weight model 
 
 ### Ask your feedback
 
-Ask a plain-English question across your feedback and get an answer grounded in the actual items. The question is embedded, matched against the feedback corpus by vector similarity (pgvector), and an answer is composed from the top matches with inline `[FB-N]` citations that resolve back to the source items. Questions about product usage route to your usage data instead. Cloud-only (Team plan); needs `AISTACK_API_KEY` and the pgvector-enabled Postgres image (`pgvector/pgvector:pg16`).
+Ask a plain-English question across your feedback and get an answer grounded in the actual items. The question is embedded, matched against the feedback corpus by vector similarity (pgvector), and an answer is composed from the top matches with inline `[FB-N]` citations that resolve back to the source items. Questions about product usage route to your usage data instead. Cloud-only; needs `AISTACK_API_KEY` and the pgvector-enabled Postgres image (`pgvector/pgvector:pg16`).
 
 ### Reports, usage analytics and churn signals
 

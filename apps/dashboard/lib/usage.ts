@@ -1,14 +1,18 @@
 import "server-only";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { db, usageCounters, workspaces, type Workspace } from "@crumb/db";
+import { isCloud } from "./tier";
 import { inTrial, workspacePlan, type Plan, type PlanFields } from "./entitlements";
 
 // Per-workspace monthly usage metering + caps — the cost-control layer for
 // the metered Cloud features. The metrics:
-//   AI operations, one monthly allowance shared by all four (aiCap):
+//   AI actions, one monthly allowance shared by all of them (aiCap). One action
+//   is one thing a customer would name, however many model calls it takes:
 //     "ai"           → what people and new requests start
+//     "line_ai"      → Crumb Line, one per customer message it answers
+//     "fix_ai"       → Fix with AI: 1 to try, FIX_ACTIONS in total for a draft
 //     "agent_ai"     → the background reviewer, one per run
-//     "autopilot_ai" → connected sources
+//     "autopilot_ai" → connected sources, one per ticket or call read
 //     "signals_ai"   → topics and reviews, one per batch sent to a model
 //   "replay_bytes" → bytes of replay session data ingested
 //   "usage_events" → count of product usage events ingested via crumb.track()
@@ -23,14 +27,17 @@ import { inTrial, workspacePlan, type Plan, type PlanFields } from "./entitlemen
 // Its use is counted all the same.
 
 // Counted apart so billing can show where the operations went.
-export const AI_METRICS = ["ai", "agent_ai", "autopilot_ai", "signals_ai"] as const;
+export const AI_METRICS = ["ai", "line_ai", "fix_ai", "agent_ai", "autopilot_ai", "signals_ai"] as const;
 export type AiMetric = (typeof AI_METRICS)[number];
 export type UsageMetric = AiMetric | "replay_bytes" | "usage_events";
 
 // Per-plan monthly caps. 0 = the feature isn't on this plan (so a cap check
 // fails closed). Tune as pricing evolves; env overrides below.
-const AI_CAP_BY_PLAN: Record<Plan, number> = { free: 0, team: 2_000, growth: 10_000 };
+const AI_CAP_BY_PLAN: Record<Plan, number> = { free: 50, team: 2_000, growth: 10_000 };
 export const TRIAL_AI_CAP = 300;
+// A fix that ends in a tested draft. It takes 7 model calls or more, most with
+// code to read. One that goes to a person instead counts 1.
+export const FIX_ACTIONS = 20;
 const REPLAY_MB_CAP_BY_PLAN: Record<Plan, number> = { free: 0, team: 0, growth: 5_120 }; // 5 GB
 // Usage-event ingestion is the highest-volume metric. Generous monthly caps;
 // self-host doesn't meter (see checkUsageEventsCap).
@@ -41,25 +48,26 @@ function envInt(name: string): number | null {
   return Number.isFinite(v) && v > 0 ? v : null;
 }
 
-// The AI-ops cap for a workspace this month. Env CRUMB_AI_MONTHLY_CAP
-// overrides the per-plan default (for any plan that already includes AI).
-export function aiCap(ws: PlanFields): number {
-  const base = AI_CAP_BY_PLAN[workspacePlan(ws)];
-  if (base === 0) return 0;
-  // Trial AI runs on shared in-house capacity, so it gets a smaller allowance.
-  if (inTrial(ws)) return TRIAL_AI_CAP;
-  return envInt("CRUMB_AI_MONTHLY_CAP") ?? base;
+// The AI cap for a workspace this month. Env CRUMB_AI_MONTHLY_CAP overrides
+// the default of the paid plans.
+// The startup and open-source program reuses the trial's end date
+// (lib/programs), but promises Team: programGrant tells the two apart.
+export function aiCap(ws: PlanFields & Pick<Workspace, "programGrant">): number {
+  if (!isCloud()) return 0;
+  const plan = workspacePlan(ws);
+  if (inTrial(ws) && !ws.programGrant) return TRIAL_AI_CAP;
+  return (plan === "free" ? null : envInt("CRUMB_AI_MONTHLY_CAP")) ?? AI_CAP_BY_PLAN[plan];
 }
 
-// Background AI stops at this share of the allowance, so a backlog of reviews
-// or synced tickets can't use up the drafts and Ask people start themselves.
+// Background AI stops at this share of the allowance, so a backlog of reviews,
+// synced tickets or customers' chats can't use up the drafts and Ask people
+// start themselves.
 const BACKGROUND_AI_SHARE = 0.8;
 
-// How far the shared total may go for one more operation of this kind.
-export function aiCapFor(ws: PlanFields, metric: AiMetric): number {
-  const cap = aiCap(ws);
-  return metric === "ai" ? cap : Math.floor(cap * BACKGROUND_AI_SHARE);
-}
+// How far the shared total may go for work nobody on the team started.
+const backgroundCap = (cap: number) => Math.floor(cap * BACKGROUND_AI_SHARE);
+// Started by the team, unless the caller says otherwise.
+const isBackground = (metric: AiMetric) => metric !== "ai" && metric !== "fix_ai";
 
 // Replay byte cap for a workspace this month. Env CRUMB_REPLAY_MONTHLY_MB
 // overrides the per-plan default (megabytes → bytes).
@@ -122,59 +130,93 @@ export type CapCheck = { allowed: boolean; used: number; cap: number };
 
 type AiWorkspace = PlanFields & Pick<Workspace, "id">;
 
-// Takes up to `n` operations of one kind if the month's total across every AI
-// metric leaves room, and says how many it took. The lock (one per workspace,
-// held for these two statements) makes the check and the count one step, so
-// parallel calls of different kinds can't both slip past the cap. Counted
-// BEFORE the model call, so a crash or a failed call still counts: we bound
-// spend, and an attempted call costs too.
+export type TakeAi = {
+  // What to count it as. Default "ai".
+  metric?: AiMetric;
+  // Nobody on the team started it: it stops at BACKGROUND_AI_SHARE. The
+  // default follows the metric.
+  background?: boolean;
+  // Up to this many. 0 takes nothing: a step of something that was counted
+  // already, so it runs even when that was the month's last action.
+  n?: number;
+  // Refuse unless this many are left. Default 1, or 0 when n is 0. A step whose
+  // caller can't tell if the first one was counted passes 1.
+  need?: number;
+};
+export type AiGrant = { ok: boolean; granted: number; noFallback: boolean };
+
+// Takes up to `n` actions if the month's total across every AI metric leaves
+// room, and says how many it took. The lock (one per workspace, held for these
+// two statements) makes the check and the count one step, so parallel calls of
+// different kinds can't both slip past the cap. Counted BEFORE the model call,
+// so a crash or a failed call still counts: we bound spend, and an attempted
+// call costs too.
 //
 // Takes nothing when the workspace turned AI off (workspaces.ai_disabled).
 // This is the one gate every AI call passes, so the off switch holds even
 // where a page still offers an AI button. noFallback carries
 // workspaces.ai_fallback_disabled to runAiScoped (lib/ai/scope).
-async function takeAi(ws: AiWorkspace, metric: AiMetric, n: number): Promise<{ granted: number; noFallback: boolean }> {
-  const cap = aiCapFor(ws, metric);
-  if (cap <= 0 || n <= 0) return { granted: 0, noFallback: false };
+export async function takeAi(ws: AiWorkspace, { metric = "ai", background = isBackground(metric), n = 1, need = n > 0 ? 1 : 0 }: TakeAi = {}): Promise<AiGrant> {
+  const none = { ok: false, granted: 0, noFallback: false };
+  if (n < 0 || !isCloud()) return none;
   const period = currentPeriod();
-  const rows = await db.transaction(async tx => {
+  return db.transaction(async tx => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`ai-usage:${ws.id}`}, 0))`);
-    return (await tx.execute(sql`
-      with w as (
-        select ai_fallback_disabled, unlimited_usage from workspaces where id = ${ws.id}::uuid and not ai_disabled
-      ),
-      total as (
-        select coalesce(sum(count), 0) as used from usage_counters
-        where workspace_id = ${ws.id}::uuid and period = ${period}
-          and metric in (${sql.join(AI_METRICS.map(m => sql`${m}`), sql`, `)})
-      ),
-      g as (
-        select case when unlimited_usage then ${n}::int
-          else least(${n}::int, greatest(0, ${cap}::int - (select used from total)))::int end as n from w
-      )
-      insert into usage_counters (workspace_id, metric, period, count)
-      select ${ws.id}::uuid, ${metric}, ${period}, g.n from g where g.n > 0
-      on conflict (workspace_id, metric, period)
-      do update set count = usage_counters.count + excluded.count, updated_at = now()
-      returning (select n from g) as granted, (select ai_fallback_disabled from w) as no_fallback
-    `)) as unknown as Array<{ granted: number; no_fallback: boolean | null }>;
+    // Read here, like the switches below, so a caller can't forget to pass it.
+    const [w] = await tx.select({
+      grant: workspaces.programGrant, off: workspaces.aiDisabled, noFallback: workspaces.aiFallbackDisabled, unlimited: workspaces.unlimitedUsage,
+    }).from(workspaces).where(eq(workspaces.id, ws.id)).limit(1);
+    if (!w || w.off) return none;
+    const full = aiCap({ ...ws, programGrant: w.grant });
+    if (full <= 0) return none;
+    const [row] = await tx.select({ used: sql<string>`coalesce(sum(${usageCounters.count}), 0)` }).from(usageCounters)
+      .where(and(eq(usageCounters.workspaceId, ws.id), eq(usageCounters.period, period), inArray(usageCounters.metric, [...AI_METRICS])));
+    const room = w.unlimited ? Infinity : Math.max(0, (background ? backgroundCap(full) : full) - Number(row?.used ?? 0));
+    if (room < need) return none;
+    const granted = Math.min(n, room);
+    if (granted > 0) {
+      await tx.insert(usageCounters).values({ workspaceId: ws.id, metric, period, count: granted })
+        .onConflictDoUpdate({
+          target: [usageCounters.workspaceId, usageCounters.metric, usageCounters.period],
+          set: { count: sql`${usageCounters.count} + ${granted}`, updatedAt: new Date() },
+        });
+    }
+    return { ok: true, granted, noFallback: w.noFallback };
   });
-  return { granted: Number(rows[0]?.granted ?? 0), noFallback: rows[0]?.no_fallback === true };
 }
 
-// One operation that a person or a new request starts.
-export async function consumeAi(ws: AiWorkspace): Promise<{ ok: boolean; cap: number; noFallback: boolean }> {
-  return consumeAiMetric(ws, "ai");
+// One action that a person or a new request starts.
+export async function consumeAi(ws: AiWorkspace): Promise<AiGrant> {
+  return takeAi(ws);
 }
 
-export async function consumeAiMetric(ws: AiWorkspace, metric: AiMetric): Promise<{ ok: boolean; cap: number; noFallback: boolean }> {
-  const { granted, noFallback } = await takeAi(ws, metric, 1);
-  return { ok: granted > 0, cap: aiCapFor(ws, metric), noFallback };
+export async function consumeAiMetric(ws: AiWorkspace, metric: AiMetric): Promise<AiGrant> {
+  return takeAi(ws, { metric });
 }
 
-// Up to `n` operations at once: returns how many were granted (0..n).
+// Up to `n` actions at once: returns how many were granted (0..n).
 export async function consumeAiUnits(ws: AiWorkspace, metric: AiMetric, n: number): Promise<number> {
-  return (await takeAi(ws, metric, n)).granted;
+  return (await takeAi(ws, { metric, n })).granted;
+}
+
+// A voice note is one action, whether or not it is sent: filling in the form
+// counts it and leaves a credit, and the request it becomes uses the credit
+// up. So a client that only claims to send a voice note gets nothing free.
+const VOICE_CREDIT = "voice_credit";
+
+export async function addVoiceCredit(workspaceId: string): Promise<void> {
+  await db.insert(usageCounters).values({ workspaceId, metric: VOICE_CREDIT, period: currentPeriod(), count: 1 })
+    .onConflictDoUpdate({
+      target: [usageCounters.workspaceId, usageCounters.metric, usageCounters.period],
+      set: { count: sql`${usageCounters.count} + 1`, updatedAt: new Date() },
+    });
+}
+
+export async function useVoiceCredit(workspaceId: string): Promise<boolean> {
+  const used = await db.update(usageCounters).set({ count: sql`${usageCounters.count} - 1` })
+    .where(and(eq(usageCounters.workspaceId, workspaceId), eq(usageCounters.metric, VOICE_CREDIT), eq(usageCounters.period, currentPeriod()), sql`${usageCounters.count} > 0`))
+    .returning({ count: usageCounters.count });
+  return used.length > 0;
 }
 
 async function isUnlimited(workspaceId: string): Promise<boolean> {
@@ -218,7 +260,7 @@ export type AiUsage = { used: number; cap: number; percent: number; resetsAt: Da
 
 // This month's AI budget for the in-app banners (Ask, the inbox). Null when the
 // plan has no AI or no limit, so there's nothing to warn about and no query runs.
-export async function getAiUsage(ws: PlanFields & Pick<Workspace, "id" | "unlimitedUsage">): Promise<AiUsage | null> {
+export async function getAiUsage(ws: PlanFields & Pick<Workspace, "id" | "unlimitedUsage" | "programGrant">): Promise<AiUsage | null> {
   const cap = aiCap(ws);
   if (cap <= 0 || ws.unlimitedUsage) return null;
   const [row] = await db
@@ -238,11 +280,11 @@ export type UsageLine = {
 
 // Current-month consumption vs cap for every metered metric the workspace's
 // plan actually includes (cap > 0). For the billing page's "this month" view:
-// free yields [] (no metered features); team yields ai + usage_events; growth
+// free yields ai; team yields ai + usage_events; growth
 // adds replay_bytes. The "ai" line is the total of every AI metric, with its parts.
 // Caps reflect any env overrides via the *Cap() helpers.
 export async function getUsageSummary(
-  ws: PlanFields & Pick<Workspace, "id" | "unlimitedUsage">,
+  ws: PlanFields & Pick<Workspace, "id" | "unlimitedUsage" | "programGrant">,
 ): Promise<UsageLine[]> {
   const rows = await db
     .select({ metric: usageCounters.metric, count: usageCounters.count })

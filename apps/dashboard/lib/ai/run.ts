@@ -2,7 +2,7 @@ import "server-only";
 import type { Workspace } from "@crumb/db";
 import { isCloud } from "@/lib/tier";
 import { hasFeature } from "@/lib/entitlements";
-import { consumeAi } from "@/lib/usage";
+import { takeAi, type TakeAi } from "@/lib/usage";
 import { runAiScoped } from "@/lib/ai/scope";
 
 // Shared AI gate→meter→run plumbing for the Cloud-only AI features. This module
@@ -17,17 +17,20 @@ export type AiBudgetResult<T> =
   | { ok: true; value: T }
   | { ok: false; error: AiBudgetError };
 
-// Check the workspace is AI-entitled, atomically consume one monthly AI unit,
-// then run `fn`. One call = one metered unit regardless of how many model calls
-// `fn` makes internally (e.g. triage + embedding at capture share a unit).
+// Check the workspace is AI-entitled, atomically consume one monthly AI action,
+// then run `fn`. One call = one action regardless of how many model calls
+// `fn` makes internally (e.g. triage + embedding at capture share one).
+// `take` says otherwise: another kind, more of them, or none (n: 0) for a step
+// of something already counted.
 // Counts before the work (like consumeAi) so a cost ceiling holds even if the
 // model call later fails.
 export async function withAiBudget<T>(
   ws: WsForAi,
   fn: () => Promise<T>,
+  take?: TakeAi,
 ): Promise<AiBudgetResult<T>> {
   if (!isCloud() || !hasFeature(ws, "ai")) return { ok: false, error: "not_entitled" };
-  const consumed = await consumeAi(ws);
+  const consumed = await takeAi(ws, take);
   if (!consumed.ok) return { ok: false, error: "ai_cap_reached" };
   const value = await runAiScoped({ noFallback: consumed.noFallback }, fn);
   return { ok: true, value };

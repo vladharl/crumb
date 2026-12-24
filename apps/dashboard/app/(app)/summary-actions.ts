@@ -23,7 +23,7 @@ export async function runSummary(kind: string, id: string, auto: boolean): Promi
     const row = await getSummary(workspace.id, k, id);
     if (!summaryDue(row, await summaryRequests(workspace, k, id))) return { running: false, error: null };
   }
-  startSummary(workspace, user.id, k, id);
+  startSummary(workspace, user.id, k, id, auto);
   return summaryState(workspace.id, k, id);
 }
 

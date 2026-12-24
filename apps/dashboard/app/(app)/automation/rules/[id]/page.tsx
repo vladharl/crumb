@@ -33,7 +33,7 @@ export default async function RulePage({ params }: { params: { id: string } }) {
         initial={rule ? {
           id: rule.id, name: rule.name, match: rule.match, queueId: rule.queueId, assigneeId: rule.assigneeId, setType: rule.setType, outcome: rule.outcome, enabled: rule.enabled,
         } : null}
-        teams={teams} people={people} areas={areas} canFix={hasFeature(workspace, "ai")}
+        teams={teams} people={people} areas={areas} canFix={hasFeature(workspace, "auto_fix")}
       />
     </>
   );

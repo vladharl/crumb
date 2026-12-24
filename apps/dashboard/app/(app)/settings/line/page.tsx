@@ -28,7 +28,7 @@ export default async function LineSettingsPage() {
       initial={readLine(ws.line)}
       isAdmin={may(user, "settings.manage")}
       cloud={isCloud()}
-      entitled={hasFeature(ws, "ai")}
+      entitled={hasFeature(ws, "ai_agents")}
       modelReady={lineAgentConfigured()}
       url={url}
       qrSvg={qr}

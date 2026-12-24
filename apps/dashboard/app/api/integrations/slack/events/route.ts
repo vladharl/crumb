@@ -17,7 +17,7 @@ import { formatArr } from "@/lib/priority";
 import { can } from "@/lib/permissions";
 import { permsFor } from "@/lib/permissions-db";
 import { log } from "@/lib/log";
-import { integrationsAllowed } from "@/lib/entitlements";
+import { slackAllowed } from "@/lib/entitlements";
 import { createInboundCapture } from "@/lib/captures";
 import {
   author, CAPTURE_REACTIONS, channelName, fetchMessage, permalink, plainText, provenance, titleFrom,
@@ -142,7 +142,7 @@ async function processAppMention(teamId: string | undefined, event: SlackMention
       await post(
         gated.error === "ai_cap_reached"
           ? "This workspace has hit its monthly Crumb AI limit, so sizing is paused until it resets."
-          : "Request sizing needs Crumb AI (available on the Cloud plan).",
+          : "Request sizing needs Crumb AI (on Crumb Cloud).",
       );
       return;
     }
@@ -316,7 +316,7 @@ async function processCaptureReaction(teamId: string | undefined, event: SlackMe
     const ts = event.item?.ts;
     if (!teamId || !channel || !ts || event.item?.type !== "message" || !event.user) return;
     const ws = await workspaceForSlackTeam(teamId);
-    if (!ws || !ws.slackBotToken || !integrationsAllowed(ws)) return;
+    if (!ws || !ws.slackBotToken || !slackAllowed(ws)) return;
     const botToken = open(ws.slackBotToken);
     const reactor = await author(botToken, event.user);
     const teammate = await slackTeammate({

@@ -10,7 +10,7 @@ import { originFromHeaders } from "@/lib/origin";
 import { emitEvent } from "@/lib/webhooks";
 import { postToChannel, dashboardBlocks } from "@/lib/slack/channels";
 import { openNullable } from "@/lib/crypto-at-rest";
-import { integrationsAllowed } from "@/lib/entitlements";
+import { slackAllowed } from "@/lib/entitlements";
 import { log } from "@/lib/log";
 import { parseSignalScope, signalQuery } from "./scope";
 import { scopeWhere } from "./query";
@@ -163,7 +163,7 @@ async function fire(ws: Workspace, rule: SignalAlertRule, f: Fired, now: Date): 
   }
   if (cfg.slack) {
     let token: string | null = null;
-    try { token = integrationsAllowed(ws) ? openNullable(ws.slackBotToken) : null; } catch { token = null; }
+    try { token = slackAllowed(ws) ? openNullable(ws.slackBotToken) : null; } catch { token = null; }
     if (token) {
       const msg = dashboardBlocks({ title: `Spike: ${head}`, when: sub, sections: [{ heading: "Latest", total: lines.length, lines, noCount: true }], url: link });
       const r = await postToChannel(token, cfg.slack.id, msg);

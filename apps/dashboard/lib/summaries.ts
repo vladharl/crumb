@@ -86,13 +86,14 @@ export function summaryDue(row: Pick<AiSummary, "body" | "createdAt"> | null, re
 
 export type RefreshResult = { ok: true; summary: AiSummary } | { ok: false; error: string };
 
-export async function refreshSummary(ws: Workspace, userId: string, kind: SummaryKind, id: string): Promise<RefreshResult> {
+/** `auto`: the page asked for it, not a person. */
+export async function refreshSummary(ws: Workspace, userId: string, kind: SummaryKind, id: string, auto = false): Promise<RefreshResult> {
   if (!UUID.test(id)) return { ok: false, error: "Not found." };
   const name = await targetName(ws.id, kind, id);
   if (!name) return { ok: false, error: "Not found." };
   const requests = await summaryRequests(ws, kind, id);
   if (requests.length === 0) return { ok: false, error: "No requests to summarize yet." };
-  const run = await withAiBudget(ws, () => summarizeRequests({ kind, name, requests }));
+  const run = await withAiBudget(ws, () => summarizeRequests({ kind, name, requests }), { background: auto });
   if (!run.ok) return { ok: false, error: run.error === "ai_cap_reached" ? "This month's AI limit is used up." : "AI isn't on for this workspace." };
   if (!run.value || run.value.points.length === 0) return { ok: false, error: "The summary didn't come back. Try again." };
   const values = { workspaceId: ws.id, targetType: kind, targetId: id, body: { ...run.value, inputs: inputsHash(requests) }, itemCount: requests.length, createdByWorkspaceUserId: userId, createdAt: new Date() };
@@ -121,11 +122,11 @@ export function summaryState(workspaceId: string, kind: SummaryKind, id: string)
 }
 
 /** Starts writing a summary, unless that one is being written already. */
-export function startSummary(ws: Workspace, userId: string, kind: SummaryKind, id: string): void {
+export function startSummary(ws: Workspace, userId: string, kind: SummaryKind, id: string, auto = false): void {
   const key = jobKey(ws.id, kind, id);
   if (jobs.get(key)?.running) return;
   jobs.set(key, { running: true });
-  void refreshSummary(ws, userId, kind, id)
+  void refreshSummary(ws, userId, kind, id, auto)
     .catch((e): RefreshResult => {
       console.error("[summaries] failed", e);
       return { ok: false, error: "The summary didn't come back. Try again." };

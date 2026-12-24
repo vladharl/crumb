@@ -20,6 +20,7 @@ import {
   guarded, samePrompt, voteConfirmPrompt, votePrompt, voteReason, type HandoffWhy, type ProposalKind,
 } from "@/lib/agent/checks";
 import type { Guard } from "@/lib/ai/guard";
+import { hasFeature } from "@/lib/entitlements";
 
 // The background reviewer's heartbeat for one workspace. The cron
 // (app/api/v1/internal/agent) calls runWorkspace for each workspace in turn.
@@ -59,7 +60,7 @@ class Stop extends Error {
 
 /** Whether the reviewer runs for this workspace at all. */
 export function agentOn(ws: Ws): boolean {
-  return agentAiConfigured() && readAgent(ws.agent).on && aiAllowedFor(ws, "agent");
+  return agentAiConfigured() && readAgent(ws.agent).on && hasFeature(ws, "ai_agents") && aiAllowedFor(ws, "agent");
 }
 
 export async function runWorkspace(ws: Ws, deadline: number): Promise<RunResult> {
