@@ -661,12 +661,12 @@ export type PortalConfig = {
 };
 
 // repo: the one repository these settings hold for.
-// `auto` is about the test customer; `dial` is about real ones: off, watch
-// (decide and record, start nothing) or draft. The limits only tighten what
+// `dial` is what a rule may start for a customer's bug: off, watch (decide and
+// record, start nothing), draft, or ship (no approval). The limits only tighten what
 // lib/fix/rules.ts allows. `paused`: Crumb stopped it by itself.
 export type FixConfig = {
-  repo?: string; auto?: "off" | "test" | "ship" | "all"; testUrl?: string | null; by?: string | null;
-  dial?: "off" | "watch" | "draft"; lines?: number; files?: number; perDay?: number; never?: string[];
+  repo?: string; by?: string | null;
+  dial?: "off" | "watch" | "draft" | "ship"; lines?: number; files?: number; perDay?: number; never?: string[];
   paused?: { at: string; bad: number; of: number } | null; since?: string | null;
 };
 
@@ -2873,10 +2873,10 @@ export const fixRuns = pgTable("fix_runs", {
 
 export type FixRun = typeof fixRuns.$inferSelect;
 
-// "This one report may ship without review": made when an admin clicks "Play
-// the customer", good for one request and one run, for a few minutes. The test
-// customer's address alone proves nothing: anyone who holds the widget's
-// signing secret can write it. Only the hash of the pass is kept.
+// "This one report may ship without review": made when a rule picks the report
+// and an admin allowed shipping, good for one request and one run, for a few
+// minutes. A click or a retry has none, so it always ends in a pull request
+// for an engineer.
 export const fixPasses = pgTable("fix_passes", {
   id: uuid("id").primaryKey().defaultRandom(),
   workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),

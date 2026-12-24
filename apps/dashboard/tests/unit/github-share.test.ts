@@ -123,7 +123,7 @@ describe.skipIf(!reachable && !process.env.CI)("one GitHub installation, several
     session.role = "admin";
     session.user = "user-1";
     loginOwner = 77;
-    first = await workspace({ githubAppInstallId: install, githubDefaultRepo: SHOP.full_name, fix: { repo: SHOP.full_name, auto: "ship" } });
+    first = await workspace({ githubAppInstallId: install, githubDefaultRepo: SHOP.full_name, fix: { repo: SHOP.full_name, dial: "ship" } });
     second = await workspace();
   });
 

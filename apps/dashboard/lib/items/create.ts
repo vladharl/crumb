@@ -20,8 +20,6 @@ import { keepOriginals } from "@/lib/privacy/vault";
 import { log } from "@/lib/log";
 import { routeItem } from "@/lib/routing-db";
 import { settleItem } from "@/lib/flow/run";
-import { isTestCustomer } from "@/lib/fix/auto";
-import { takePass } from "@/lib/fix/pass";
 
 // The one way an item is born, whatever the source. The widget POST
 // (app/api/v1/items) calls it once it has resolved the identified customer;
@@ -66,8 +64,6 @@ export type CreateItemInput = {
   // false: skip AI triage + embedding. Autopilot already extracted and embedded
   // the item, counted as autopilot_ai.
   triage?: boolean;
-  // The pass of an admin's test link: this request may ship without review.
-  fixPass?: string;
 };
 
 // Thrown by createItem when the submitter's feedback was marked as spam
@@ -213,15 +209,11 @@ export async function createItem(input: CreateItemInput): Promise<Item> {
   const ws: WsForAi = input.workspace
     ?? { id: input.workspaceId, planId: bumped.planId, subscriptionStatus: bumped.subscriptionStatus, trialEndsAt: bumped.trialEndsAt };
   // Where it goes: auto-fix, product or a person (lib/flow). Once Crumb AI has
-  // read what it is, or right away when it won't, and for the test customer,
-  // who waits to see it. A duplicate goes where its original went.
+  // read what it is, or right away when it won't. A duplicate goes
+  // where its original went.
   const reads = aiAllowedFor({ ...ws, ...privacy }, input.source) && input.triage !== false && (triageConfigured() || embeddingsConfigured());
   const settle = (type: string | null) => (announce ? settleItem(input.workspaceId, created.id, { type, placed }) : null);
-  if (isTestCustomer(submitter?.email ?? null, bumped.slug)) {
-    if (input.fixPass) await takePass({ id: input.workspaceId, slug: bumped.slug }, created.id, input.fixPass, submitter!.email);
-    await settle(null);
-  }
-  else if (!reads) void settle(null);
+  if (!reads) void settle(null);
   if (aiAllowedFor({ ...ws, ...privacy }, input.source)) {
     // Initiative suggestion, its own metered unit.
     if (announce && clusterConfigured()) {

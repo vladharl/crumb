@@ -4,8 +4,9 @@ import { promisify } from "node:util";
 import { githubApi } from "@/lib/integrations/github";
 import type { GithubAccess } from "@/lib/integrations/github-scope";
 import type { RepoFile } from "./find";
+import { READY_LABEL, SHIPPED_LABEL } from "./issue";
 import { sourcePath, testPath } from "./rules";
-import { checkWorkflow, type WorkflowState } from "./workflow";
+import { canShip, checkWorkflow, type WorkflowState } from "./workflow";
 
 // The source files of a repository's default branch, read in one download
 // (GitHub's tarball) and kept in memory for this run only.
@@ -16,43 +17,53 @@ const MAX_FILE = 200_000;
 
 export const FIX_WORKFLOW_PATH = ".github/workflows/crumb-fix.yml";
 
-export type RepoProblem = "no_fix_workflow" | "fix_workflow_changed" | "fix_workflow_secrets" | "fix_workflow_unpinned" | "unprotected_main";
-// What Crumb can see of the setup. `actions`: a workflow opened a pull request
-// here before, so GitHub allows it. False only means nobody knows: this app
-// may not read that setting.
-export type RepoState = { workflow: "missing" | WorkflowState; approvals: number | null; checked: boolean; isPublic: boolean };
-export type RepoSetup = { workflow: "missing" | WorkflowState; protected: boolean; actions: boolean };
+export type RepoProblem = "no_fix_workflow" | "fix_workflow_changed" | "fix_workflow_secrets" | "fix_workflow_unpinned" | "unprotected_main" | "ship_not_filled_in";
+// What Crumb can see of the setup. `approvals`: what the default branch asks
+// for; null without a pull request rule. `canShip`: the team filled in its
+// parts of the workflow for it.
+export type RepoState = { workflow: "missing" | WorkflowState; approvals: number | null; checked: boolean; isPublic: boolean; canShip: boolean };
+// `actions` and `shipped`: the workflow did it here before, so GitHub allows
+// it. False only means nobody knows: this app may not read those settings.
+export type RepoSetup = { workflow: "missing" | WorkflowState; approvals: number | null; checked: boolean; actions: boolean; shipped: boolean };
 type Rule = { type?: string; parameters?: { required_approving_review_count?: number; required_status_checks?: unknown[] } };
 
 /**
  * May a fix start here? The workflow must still be ours (./workflow), and
  * nothing may reach the default branch past a pull request with a status check
- * and an approval. A run that ships by an admin's pass needs no approval.
+ * and an approval. A run that ships by a pass needs no approval; `ship` in the
+ * answer says if it may ship here.
  *
  * Only rulesets count: this app may not read who has to approve under GitHub's
  * older branch protection, and a guess is no guardrail. Throws when GitHub
  * doesn't answer.
  */
-export async function checkRepo(access: GithubAccess, repo: string, ship: boolean): Promise<{ ok: true; isPublic: boolean } | { ok: false; error: RepoProblem }> {
+export async function checkRepo(access: GithubAccess, repo: string, ship: boolean): Promise<{ ok: true; isPublic: boolean; ship: boolean } | { ok: false; error: RepoProblem }> {
   const s = await readRepo(access, repo);
   if (s.workflow === "missing") return { ok: false, error: "no_fix_workflow" };
   if (s.workflow !== "ok") return { ok: false, error: `fix_workflow_${s.workflow}` };
-  return isProtected(s, ship) ? { ok: true, isPublic: s.isPublic } : { ok: false, error: "unprotected_main" };
+  if (!isProtected(s, ship)) return { ok: false, error: "unprotected_main" };
+  // A branch that asks for an approval gets a pull request to approve.
+  const mayShip = ship && s.approvals === 0;
+  if (mayShip && !s.canShip) return { ok: false, error: "ship_not_filled_in" };
+  return { ok: true, isPublic: s.isPublic, ship: mayShip };
 }
 
 const isProtected = (s: RepoState, ship: boolean) => s.checked && s.approvals !== null && (ship || s.approvals >= 1);
 
-/** The setup steps on Auto-fix, each done or not. Throws when GitHub doesn't answer. */
-export async function repoSetup(access: GithubAccess, repo: string, ship: boolean): Promise<RepoSetup> {
-  const [s, actions] = await Promise.all([readRepo(access, repo), actionsOpenedOne(access, repo)]);
-  return { workflow: s.workflow, protected: isProtected(s, ship), actions };
+/** The setup on Auto-fix. Throws when GitHub doesn't answer. */
+export async function repoSetup(access: GithubAccess, repo: string): Promise<RepoSetup> {
+  const [{ workflow, approvals, checked }, actions, shipped] = await Promise.all([readRepo(access, repo), labeled(access, repo, READY_LABEL), labeled(access, repo, SHIPPED_LABEL)]);
+  return { workflow, approvals, checked, actions, shipped };
 }
 
-async function actionsOpenedOne(access: GithubAccess, repo: string): Promise<boolean> {
+// The workflow labels Crumb's issue once it opened the pull request, and again
+// once that shipped. The issue is what this app may read: it has no access to
+// pull requests or to the settings themselves.
+async function labeled(access: GithubAccess, repo: string, label: string): Promise<boolean> {
   try {
-    const r = await githubApi(access, `/repos/${repo}/issues?creator=${encodeURIComponent("github-actions[bot]")}&state=all&per_page=100`);
-    const list = r.ok ? ((await r.json()) as Array<{ pull_request?: unknown }>) : [];
-    return Array.isArray(list) && list.some((i) => !!i.pull_request);
+    const r = await githubApi(access, `/repos/${repo}/issues?labels=${label}&state=all&per_page=1`);
+    const list = r.ok ? ((await r.json()) as unknown) : [];
+    return Array.isArray(list) && list.length > 0;
   } catch { return false; }
 }
 
@@ -67,8 +78,10 @@ async function readRepo(access: GithubAccess, repo: string): Promise<RepoState> 
   const rules = (await get(`/rules/branches/${encodeURIComponent(about.default_branch)}?per_page=100`)) as Rule[] | null;
   const of = (type: string) => (Array.isArray(rules) ? rules : []).filter((r) => r.type === type).map((r) => r.parameters ?? {});
   const pulls = of("pull_request").map((p) => p.required_approving_review_count ?? 0);
+  const text = file ? Buffer.from(file.content ?? "", "base64").toString("utf8") : null;
   return {
-    workflow: file ? checkWorkflow(Buffer.from(file.content ?? "", "base64").toString("utf8")) : "missing",
+    workflow: text === null ? "missing" : checkWorkflow(text),
+    canShip: text !== null && canShip(text),
     approvals: pulls.length ? Math.max(...pulls) : null,
     checked: of("required_status_checks").some((p) => !!p.required_status_checks?.length),
     // Unsure counts as public.

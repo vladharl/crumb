@@ -19,13 +19,18 @@ export function RepoSteps({ repo, setup, ship }: { repo: string; setup: RepoSetu
     } catch { setCopied("no"); }
   };
   if (!setup) return <p className="text-sm muted" role="alert" style={{ margin: 0 }}>Crumb couldn&apos;t check the setup. {errorMessage("fix_github")}</p>;
-  if (setup.workflow === "ok" && setup.protected && setup.actions) {
-    return <p className={`${s.ready} text-sm`}><Ic.check style={{ width: 13, height: 13 }} aria-hidden="true" /> Ready for fixes</p>;
+  const { approvals } = setup;
+  const safe = setup.checked && approvals !== null && (ship || approvals > 0);
+  // Chosen before the branch asked for one: fixes wait for it again.
+  const waits = ship && !!approvals && <p className="text-xs muted" style={{ margin: 0 }}>{errorMessage("needs_approval")}</p>;
+  if (setup.workflow === "ok" && safe && setup.actions && (!ship || waits || setup.shipped)) {
+    return <><p className={`${s.ready} text-sm`}><Ic.check style={{ width: 13, height: 13 }} aria-hidden="true" /> Ready for fixes</p>{waits}</>;
   }
   const on = `https://github.com/${repo}`;
   const old = setup.workflow !== "ok" && setup.workflow !== "missing";
   return (
-    <ol className={s.steps}>
+    <>
+      <ol className={s.steps}>
         <Step n={1} done={setup.workflow === "ok"} title="Add Crumb's workflow file"
           note={old ? errorMessage(`fix_workflow_${setup.workflow}`) : "Put your test command under “Test”."}>
           <Btn sm icon={<Ic.copy style={{ width: 11, height: 11 }} />} onClick={copy}>{copied === "ok" ? "Copied" : "Copy file"}</Btn>
@@ -36,11 +41,21 @@ export function RepoSteps({ repo, setup, ship }: { repo: string; setup: RepoSetu
           note="Crumb can't see this setting. It gets its tick after the first pull request.">
           <Out href={`${on}/settings/actions`}>Open on GitHub</Out>
         </Step>
-        <Step n={3} done={setup.protected} title="Protect the default branch"
-          note={ship ? "Add a ruleset that requires a pull request and a status check." : "Add a ruleset that requires a pull request with one approval, and a status check."}>
+        <Step n={3} done={safe} title="Protect the default branch"
+          note={ship ? "Add a ruleset that requires a pull request and a status check."
+            : setup.checked && approvals === 0 ? "Its ruleset asks for no approval. That only works with “Fix and ship, no approval”."
+            : "Add a ruleset that requires a pull request with one approval, and a status check."}>
           <Out href={`${on}/settings/rules/new?target=branch`}>Add on GitHub</Out>
         </Step>
-    </ol>
+        {ship && !waits && (
+          <Step n={4} done={setup.shipped} title="Let fixes ship"
+            note="In the repository's variables, set CRUMB_SHIP to true. Crumb can't see it, so the tick comes after the first shipped fix.">
+            <Out href={`${on}/settings/variables/actions`}>Open on GitHub</Out>
+          </Step>
+        )}
+      </ol>
+      {waits}
+    </>
   );
 }
 

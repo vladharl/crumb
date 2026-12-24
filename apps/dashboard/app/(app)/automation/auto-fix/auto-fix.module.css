@@ -10,10 +10,6 @@
   font-size: var(--fs-xs); border: var(--border-strong); color: var(--text);
 }
 .tick { background: var(--accent-deep); border-color: var(--accent-deep); color: var(--cream); }
-.play { display: flex; gap: 8px; align-items: center; }
-.play > input { flex: 1; min-width: 0; }
 @media (max-width: 640px) {
   .grid { grid-template-columns: minmax(0, 1fr); }
-  .play { flex-wrap: wrap; }
-  .play > input { flex-basis: 100%; }
 }

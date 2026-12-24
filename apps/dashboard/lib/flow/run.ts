@@ -8,7 +8,8 @@ import { firstMatch, ITEM_TYPES } from "@/lib/routing";
 import { applyRule, areaPath } from "@/lib/routing-db";
 import { githubApi } from "@/lib/integrations/github";
 import { githubAccess, type GithubAccess } from "@/lib/integrations/github-scope";
-import { isTestCustomer, MAX_PER_CUSTOMER, readFixAuto } from "@/lib/fix/auto";
+import { makePass } from "@/lib/fix/pass";
+import { MAX_PER_CUSTOMER, readFixAuto, type FixAuto } from "@/lib/fix/auto";
 import { fixChat, FIX_MODEL } from "@/lib/ai/fix";
 import { newGuard } from "@/lib/ai/guard";
 import { withAiBudget } from "@/lib/ai/run";
@@ -62,8 +63,7 @@ async function settle(workspaceId: string, itemId: string, read: { type?: string
   if (!ws || !row) return null;
   const { item } = row;
   const auto = readFixAuto(ws.fix, ws.githubDefaultRepo);
-  const test = auto.mode !== "off" && item.source === WIDGET_SOURCE && isTestCustomer(row.email, ws.slug);
-  if (!test && !rules.some((r) => r.enabled && r.outcome)) return null;
+  if (!rules.some((r) => r.enabled && r.outcome)) return null;
 
   // Decided already. Only "no rule matched" is worth another look: an area
   // rule can match once the request is on the product map.
@@ -71,12 +71,11 @@ async function settle(workspaceId: string, itemId: string, read: { type?: string
   if (before && (before.ruleName || before.correctedLane)) return null;
 
   // A rule that marks the type has the last word; then what Crumb AI read
-  // (customers often leave the widget on "Idea"); then what they picked. The
-  // test customer's own pick counts, so a demo does what it says.
+  // (customers often leave the widget on "Idea"); then what they picked.
   const asRead = read.type ?? item.aiType;
-  const readType = !test && !read.placed?.setType && ITEM_TYPES.some((t) => t === asRead) ? asRead! : item.type;
+  const readType = !read.placed?.setType && ITEM_TYPES.some((t) => t === asRead) ? asRead! : item.type;
   const routable = { title: item.title, body: item.body, type: readType, source: item.source, areaPath: await areaPath(ws.id, item.productAreaId) };
-  const known = await facts(ws, item, test);
+  const known = await facts(ws, item);
   let d = decide(rules, routable, known);
   // About to be fixed, or it would have been: the model gets a say too, and
   // only to hold it back. The dial on "watch" asks as well, so it shows the truth.
@@ -98,7 +97,7 @@ async function settle(workspaceId: string, itemId: string, read: { type?: string
   if (rule && rule.id !== read.placed?.id) await applyRule(item, rule, read.placed);
 
   if (d.lane !== "fix") return { lane: d.lane, started: false };
-  const started = await begin(ws, item.shortId, auto.by);
+  const started = await begin(ws, item, auto);
   if (started.ok) return { lane: "fix", started: true };
   log.warn("auto fix not started", { scope: "crumb/flow", workspaceId: ws.id, error: started.error });
   await db.update(flowDecisions).set({ lane: "person", stopped: "start" }).where(eq(flowDecisions.id, saved.id));
@@ -107,24 +106,30 @@ async function settle(workspaceId: string, itemId: string, read: { type?: string
 }
 
 // Runs go out in the name of the admin who turned it on, while they're one.
-async function begin(ws: Workspace, shortId: string, by: string | null): Promise<{ ok: true } | { ok: false; error: string }> {
+async function begin(ws: Workspace, item: typeof items.$inferSelect, { by, dial }: FixAuto): Promise<{ ok: true } | { ok: false; error: string }> {
   const [user] = by ? await db.select().from(workspaceUsers)
     .where(and(eq(workspaceUsers.id, by), eq(workspaceUsers.workspaceId, ws.id), isNull(workspaceUsers.deactivatedAt))).limit(1) : [];
   if (user?.role !== "admin") return { ok: false, error: "no_admin" };
-  return startFix(ws, user, shortId, originFromHeaders(new Headers()), true);
+  // Every check passed. Only the widget can ship: there the team's own server
+  // signed who is writing. Elsewhere a name or an address can be made up.
+  if (dial === "ship" && item.source === WIDGET_SOURCE) await makePass(ws.id, item.id, ws.githubDefaultRepo!, user.id);
+  return startFix(ws, user, item.shortId, originFromHeaders(new Headers()), true);
 }
 
-async function facts(ws: Workspace, item: typeof items.$inferSelect, test: boolean): Promise<Facts> {
+async function facts(ws: Workspace, item: typeof items.$inferSelect): Promise<Facts> {
   const auto = readFixAuto(ws.fix, ws.githubDefaultRepo);
+  // With no engineer in between, the limit holds for the whole company, not
+  // for each person there.
   const recent = and(eq(fixRuns.workspaceId, ws.id), eq(fixRuns.auto, true), gt(fixRuns.createdAt, new Date(Date.now() - DAY)));
   const [[today], [mine], twins] = await Promise.all([
     db.select({ n: count() }).from(fixRuns).where(recent),
-    db.select({ n: count() }).from(fixRuns).innerJoin(items, eq(items.id, fixRuns.itemId)).where(and(recent, eq(items.submitterId, item.submitterId))),
-    test ? [] : db.select({ id: fixRuns.id }).from(dedupeSuggestions).innerJoin(fixRuns, eq(fixRuns.itemId, dedupeSuggestions.candidateItemId))
+    db.select({ n: count() }).from(fixRuns).innerJoin(items, eq(items.id, fixRuns.itemId)).where(and(recent, auto.dial === "ship" ? eq(items.accountId, item.accountId) : eq(items.submitterId, item.submitterId))),
+    db.select({ id: fixRuns.id }).from(dedupeSuggestions).innerJoin(fixRuns, eq(fixRuns.itemId, dedupeSuggestions.candidateItemId))
       .where(and(eq(dedupeSuggestions.itemId, item.id), eq(dedupeSuggestions.status, "pending"), eq(fixRuns.workspaceId, ws.id), LIVE_RUN)).limit(1),
   ]);
   return {
-    dial: auto.dial, paused: !!auto.paused, test,
+    // To the rules, shipping is a fix like any other.
+    dial: auto.dial === "ship" ? "draft" : auto.dial, paused: !!auto.paused, test: false,
     repo: !!ws.githubDefaultRepo && !!ws.githubAppInstallId,
     // Nothing starts by itself on a model that didn't pass the AI tests.
     ai: fixAvailable(ws) && modelTested(FIX_MODEL) && aiAllowedFor(ws, item.source),
@@ -233,7 +238,7 @@ export async function checkBrake(workspaceId: string): Promise<void> {
   const [ws] = await db.select().from(workspaces).where(eq(workspaces.id, workspaceId)).limit(1);
   if (!ws) return;
   const auto = readFixAuto(ws.fix, ws.githubDefaultRepo);
-  if (auto.paused || (auto.dial === "off" && auto.mode === "off")) return;
+  if (auto.paused || auto.dial === "off") return;
   const runs = await db.select({ status: fixRuns.status, why: fixRuns.why, verdict: fixRuns.verdict }).from(fixRuns)
     .where(and(eq(fixRuns.workspaceId, ws.id), eq(fixRuns.auto, true), eq(fixRuns.repo, ws.githubDefaultRepo!), auto.since ? gt(fixRuns.createdAt, new Date(auto.since)) : undefined))
     .orderBy(desc(fixRuns.createdAt)).limit(50);

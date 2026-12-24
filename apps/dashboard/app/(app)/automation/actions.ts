@@ -8,7 +8,7 @@ import { isDemo } from "@/lib/demo";
 import { ITEM_TYPES, KEYWORD_LIMIT, RULE_LIMIT } from "@/lib/routing";
 import { writeAgent } from "@/lib/agent/config";
 import { auditAs } from "@/lib/audit-server";
-import { readDial, readFixAuto, readLimits } from "@/lib/fix/auto";
+import { readDial, readFixAuto, readLimits, SHIP_PER_DAY } from "@/lib/fix/auto";
 import { fixAvailable, fixProblem } from "@/lib/fix/run";
 import { errorMessage } from "@/lib/action-error";
 import { readLane } from "@/lib/flow/decide";
@@ -44,19 +44,21 @@ export async function saveFlow(input: { dial: string; lines: number; files: numb
   if (!repo || !fixAvailable(ws)) return { ok: false, error: "Connect GitHub and choose where new issues go first." };
   const before = readFixAuto(ws.fix, repo);
   const dial = readDial(input.dial);
-  const rank = { off: 0, watch: 1, draft: 2 };
+  const rank = { off: 0, watch: 1, draft: 2, ship: 3 };
+  let limits = before.limits;
   if (user.role !== "admin") {
     if (rank[dial] >= rank[before.dial]) return { ok: false, error: "Only admins can change this." };
     await db.update(workspaces).set({ fix: { ...ws.fix, repo, dial } }).where(eq(workspaces.id, ws.id));
   } else {
-    if (dial === "draft" && before.dial !== "draft") {
-      const problem = await fixProblem(ws, false);
+    limits = readLimits(input);
+    if ((dial === "draft" || dial === "ship") && before.dial !== dial) {
+      const problem = await fixProblem(ws, dial === "ship");
       if (problem) return { ok: false, error: errorMessage(problem) };
     }
+    if (dial === "ship" && before.dial !== "ship") limits = { ...limits, perDay: Math.min(limits.perDay, SHIP_PER_DAY) };
     const kept = ws.fix?.repo?.toLowerCase() === repo.toLowerCase() ? ws.fix : {};
-    await db.update(workspaces).set({ fix: { ...kept, repo, dial, ...readLimits(input), by: user.id } }).where(eq(workspaces.id, ws.id));
+    await db.update(workspaces).set({ fix: { ...kept, repo, dial, ...limits, by: user.id } }).where(eq(workspaces.id, ws.id));
   }
-  const limits = user.role === "admin" ? readLimits(input) : before.limits;
   await auditAs(ws.id, user, { action: "fix.updated", meta: { repo, from: before.dial, to: dial, ...limits } });
   done();
   return { ok: true };

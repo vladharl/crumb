@@ -3,7 +3,6 @@ import { db, accounts, items } from "@crumb/db";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { cors, fail, preflight, resolveCustomer } from "@/lib/public-api";
 import { callerIpFromRequest, checkRateLimitAsync, tooManyRequests } from "@/lib/rate-limit";
-import { customerStep, isTestCustomer } from "@/lib/fix/auto";
 import { latestFix } from "@/lib/fix/run";
 import { dashboardOriginFromHeaders } from "@/lib/customer-reply-notify";
 import { createItem, SubmitterBlockedError } from "@/lib/items/create";
@@ -211,7 +210,6 @@ export async function POST(req: Request) {
       : context ?? null,
     logs,
     attachmentIds: attachment_ids,
-    fixPass: r.ctx.fixPass,
   }).catch((err: unknown) => {
     if (err instanceof SubmitterBlockedError) return null;
     throw err;
@@ -237,15 +235,10 @@ export async function POST(req: Request) {
     });
   }
 
-  // The test customer watches the fix from the widget (lib/fix/auto.ts).
-  const fixing = isTestCustomer(user.email, ws.slug) && customerStep(await latestFix(created.id), true) !== null;
-
   return cors(NextResponse.json({
     id: created.id,
     short_id: created.shortId,
     status: created.status,
     created_at: created.createdAt,
-    // The widget opens the request at once, to show the steps.
-    ...(fixing ? { fixing: true } : {}),
   }, { status: 201 }));
 }
