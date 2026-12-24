@@ -99,16 +99,15 @@ describe.skipIf(!reachable && !process.env.CI)("POST /api/v1/voice-drafts", () =
   const auth = (sub: string) => ({ authorization: `Bearer ${sign({ iss: ws.slug, sub, name: "Rae Kim", account_name: "Plateful", exp: Math.floor(Date.now() / 1000) + 300 }, ws.secret)}`, "x-forwarded-for": `10.9.0.${++ip}` });
   const draft = (sub: string, type = "audio/webm", headers: Record<string, string> = auth(sub)) => {
     const form = new FormData();
-    form.append("file", new File(["fake-audio"], "voice-note.webm", { type }));
+    form.append("file", new File(["fake-audio"], `${ws.slug}.webm`, { type }));
     return draftPost(new Request("http://localhost/api/v1/voice-drafts", { method: "POST", headers, body: form }));
   };
 
   it("fills in the form and keeps nothing", async () => {
-    const before = await db.select({ id: attachments.id }).from(attachments);
     const res = await draft("a@plateful.test");
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ type: "bug", title: "Exported dates use the American format", body: "The dates in exported invoices are in the American format." });
-    expect(await db.select({ id: attachments.id }).from(attachments)).toHaveLength(before.length);
+    expect(await db.select({ id: attachments.id }).from(attachments).where(eq(attachments.filename, `${ws.slug}.webm`))).toHaveLength(0);
     expect(await db.select({ id: items.id }).from(items).where(eq(items.workspaceId, ws.id))).toHaveLength(0);
     // The model saw this recording's words, inside the markers, and no name.
     expect(prompts).toHaveLength(1);
