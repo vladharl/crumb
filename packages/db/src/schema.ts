@@ -892,8 +892,8 @@ export type ItemContext = {
   // later), and the client's own id for the submission.
   written_at?: string;
   client_ref?: string;
-  // A voice note from a mobile SDK: "recorded" until a transcript replaces
-  // the "Voice note" placeholder ("transcribed").
+  // Sent with a voice note. "transcribed": the recording has its words on the
+  // request, written before it was sent or after; "recorded": audio only.
   voice?: "recorded" | "transcribed";
   // Bug reports from before item_logs: the page's last few errors.
   errors?: Array<{ t: string; kind: "error" | "console" | "network"; msg: string }>;

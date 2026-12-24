@@ -7,7 +7,7 @@ import { sign } from "@/lib/jwt";
 import { POST as itemsPost } from "@/app/api/v1/items/route";
 import { POST as reactionsPost } from "@/app/api/v1/reactions/route";
 import { putBytes, newStorageKey } from "@/lib/storage";
-import { titleFromTranscript } from "@/lib/voice";
+import { titleFromTranscript } from "@/lib/voice-ticket";
 import { byteRange } from "@/lib/byte-range";
 
 // One-tap reactions land in Signals; voice notes are requests with audio,

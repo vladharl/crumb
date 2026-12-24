@@ -95,7 +95,8 @@ export const createItemSchema = z
     account_user_email: optEmail,
     account_user_name: optName,
     account_name: optName,
-    type: z.enum(["bug", "idea", "question"], { message: "invalid_type" }),
+    // A voice note may leave it out: Crumb reads it from the recording.
+    type: z.enum(["bug", "idea", "question"], { message: "invalid_type" }).optional(),
     title: z.string().trim().min(1, "missing_title").max(LIMITS.title, "title_too_long"),
     body: z.string().max(LIMITS.body, "body_too_long").optional(),
     session_token: z.string().regex(/^[0-9a-f]{32}$/, "invalid_session_token").optional(),
@@ -108,11 +109,13 @@ export const createItemSchema = z
     // The client's own id for this submission. An offline queue resends until
     // it hears back, so a second POST with the same ref returns the first item.
     client_ref: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/, "invalid_client_ref").optional(),
-    // A voice note: the audio is in attachment_ids. Transcribed when Crumb
-    // can (lib/voice.ts); the title is a placeholder until then.
+    // A voice note: the audio is in attachment_ids. With a body, the customer
+    // already checked the text (POST /api/v1/voice-drafts). Without one it is
+    // transcribed when Crumb can (lib/voice.ts).
     voice: z.boolean().optional(),
   })
   .strip()
+  .refine(v => v.type || v.voice, { message: "invalid_type" })
   .refine(v => !v.voice || (v.attachment_ids?.length ?? 0) > 0, { message: "missing_audio" });
 
 // One-tap reactions from the mobile SDKs (POST /api/v1/reactions): a thumbs

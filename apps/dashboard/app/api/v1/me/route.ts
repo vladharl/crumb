@@ -1,3 +1,4 @@
+import { voiceOn } from "@/lib/voice";
 import { poweredByUrl, showPoweredBy } from "@/lib/growth";
 import { NextResponse } from "next/server";
 import { db, accounts, accountUsers, items, initiatives, workspaces } from "@crumb/db";
@@ -134,6 +135,9 @@ export async function GET(req: Request) {
       session_record_enabled: (workspace.sessionRecordEnabled ?? false) && hasFeature(workspace, "session_record") && !phiOn(workspace),
       // Health information protection: the page's logs stay on the page.
       logs_off: phiOn(workspace),
+      // Crumb can turn a recording into a filled-in form (POST /voice-drafts):
+      // the form offers a microphone.
+      voice: voiceOn(workspace),
       // Tells the widget whether to ship crumb.track() events. Capability-gated:
       // on (self-host) or requires the usage_analytics plan feature (Cloud).
       usage_tracking_enabled: usageAnalyticsAllowed(workspace),

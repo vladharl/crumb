@@ -1,38 +1,64 @@
 import "server-only";
 import { and, asc, eq } from "drizzle-orm";
-import { db, items, replies, attachments, workspaces } from "@crumb/db";
+import { db, items, replies, attachments, workspaces, type Workspace } from "@crumb/db";
 import { getBytes } from "@/lib/storage";
 import { transcribeAudio, transcribeConfigured } from "@/lib/ai/transcribe";
+import { draftFromVoice } from "@/lib/ai/voice-ticket";
 import { withAiBudget } from "@/lib/ai/run";
 import { aiAllowedFor, redactFor } from "@/lib/privacy/policy";
+import { autoTriage } from "@/lib/items/create";
+import { WIDGET_SOURCE } from "@/lib/feedback/source";
+import { plainDraft, type VoiceDraft } from "@/lib/voice-ticket";
 import { log } from "@/lib/log";
 
-// Voice notes from the mobile SDKs: the customer records audio, the SDK
-// uploads it and files a request titled "Voice note" with the audio attached.
-// When transcription is set up (Cloud, AI on), the transcript becomes the
-// first message and the title. The audio always stays on the thread.
+// Voice notes. The customer talks, Crumb fills in the form (type, title,
+// details), and they check it and send it: draftVoiceNote, for
+// POST /api/v1/voice-drafts. Nothing is stored until they send.
 //
-// Not transcribed: workspaces with health information redaction on (the
+// A note that arrives with only its audio (recorded offline, or by an older
+// app) is transcribed after it is filed: transcribeVoiceNote.
+//
+// Never listened to: workspaces with health information redaction on (the
 // audio can't be redacted, so it never goes to a model), AI off for this
 // source, or over the AI allowance.
 
 export const VOICE_TITLE = "Voice note";
 export const AUDIO_TYPE = /^audio\//i;
+const MAX_TEXT = 9_000;
 
-// "Voice note" → the first sentence of what they said, cut at a word, ≤ 80.
-export function titleFromTranscript(text: string): string {
-  const t = text.replace(/\s+/g, " ").trim();
-  const sentence = t.match(/^.{12,}?[.!?](\s|$)/)?.[0]?.trim() ?? t;
-  if (sentence.length <= 80) return sentence;
-  const cut = sentence.slice(0, 80);
-  const space = cut.lastIndexOf(" ");
-  return `${(space > 40 ? cut.slice(0, space) : cut).replace(/[,;:]$/, "")}…`;
+/** Whether Crumb can turn a recording into a draft here. The form offers a microphone only then. */
+export function voiceOn(ws: Workspace, source: string | null = WIDGET_SOURCE): boolean {
+  return transcribeConfigured() && !(ws.redactKinds ?? []).includes("phi") && aiAllowedFor(ws, source);
 }
 
-export type VoiceResult = "transcribed" | "not_configured" | "not_allowed" | "phi" | "no_audio" | "empty" | "failed";
+export type DraftResult =
+  | { ok: true; draft: VoiceDraft }
+  | { ok: false; error: "voice_unavailable" | "no_speech" | "voice_failed" };
 
-export async function transcribeVoiceNote(itemId: string): Promise<VoiceResult> {
-  if (!transcribeConfigured()) return "not_configured";
+/** One recording to a filled-in form. One metered AI unit. */
+export async function draftVoiceNote(ws: Workspace, bytes: Buffer, contentType: string, filename: string): Promise<DraftResult> {
+  if (!voiceOn(ws)) return { ok: false, error: "voice_unavailable" };
+  try {
+    const res = await withAiBudget(ws, async () => {
+      const heard = await transcribeAudio(bytes, contentType, filename);
+      if (!heard) return null;
+      // The same redaction as any text a customer types (cards, SSNs, …),
+      // before the model reads it.
+      const text = redactFor(ws, heard).slice(0, MAX_TEXT);
+      return (await draftFromVoice(text)) ?? plainDraft(text);
+    });
+    if (!res.ok) return { ok: false, error: "voice_unavailable" };
+    return res.value ? { ok: true, draft: res.value } : { ok: false, error: "no_speech" };
+  } catch (err) {
+    log.error("voice draft failed", { scope: "crumb/voice", workspaceId: ws.id, err: String(err) });
+    return { ok: false, error: "voice_failed" };
+  }
+}
+
+export type VoiceResult = "transcribed" | "not_allowed" | "no_audio" | "empty" | "failed";
+
+/** `readType`: the customer picked no type, so the recording decides. */
+export async function transcribeVoiceNote(itemId: string, opts: { readType?: boolean } = {}): Promise<VoiceResult> {
   const [row] = await db
     .select({ item: items, ws: workspaces })
     .from(items)
@@ -41,18 +67,17 @@ export async function transcribeVoiceNote(itemId: string): Promise<VoiceResult> 
     .limit(1);
   if (!row) return "no_audio";
   const { item, ws } = row;
-  if ((ws.redactKinds ?? []).includes("phi")) return "phi";
-  if (!aiAllowedFor(ws, item.source)) return "not_allowed";
+  if (!voiceOn(ws, item.source)) return "not_allowed";
 
   const [first] = await db
-    .select({ id: replies.id, body: replies.body })
+    .select({ id: replies.id })
     .from(replies)
     .where(eq(replies.itemId, itemId))
     .orderBy(asc(replies.createdAt))
     .limit(1);
   if (!first) return "no_audio";
   const files = await db
-    .select({ id: attachments.id, contentType: attachments.contentType, filename: attachments.filename, storageKey: attachments.storageKey })
+    .select({ contentType: attachments.contentType, filename: attachments.filename, storageKey: attachments.storageKey })
     .from(attachments)
     .where(eq(attachments.replyId, first.id));
   const audio = files.find(f => AUDIO_TYPE.test(f.contentType));
@@ -61,22 +86,26 @@ export async function transcribeVoiceNote(itemId: string): Promise<VoiceResult> 
   try {
     const bytes = await getBytes(audio.storageKey);
     if (!bytes) return "no_audio";
-    const res = await withAiBudget(ws, () => transcribeAudio(bytes, audio.contentType, audio.filename));
+    const res = await withAiBudget(ws, async () => {
+      const heard = await transcribeAudio(bytes, audio.contentType, audio.filename);
+      if (!heard) return null;
+      const text = redactFor(ws, heard).slice(0, MAX_TEXT);
+      return { text, draft: (await draftFromVoice(text)) ?? plainDraft(text) };
+    });
     if (!res.ok) return "not_allowed";
     if (!res.value) return "empty";
-    // The same redaction as any text a customer types (cards, SSNs, …).
-    const text = redactFor(ws, res.value).slice(0, 20_000);
-    const body = first.body?.trim() ? `${first.body.trim()}\n\n${text}` : text;
-    await db.update(replies).set({ body }).where(eq(replies.id, first.id));
+    // Nobody checked this one before it was filed, so the message is what they
+    // said, word for word. Only a placeholder title is replaced.
+    const { text, draft } = res.value;
+    const title = item.title === VOICE_TITLE ? draft.title : item.title;
+    const type = opts.readType && draft.type ? draft.type : item.type;
+    await db.update(replies).set({ body: text }).where(eq(replies.id, first.id));
     await db
       .update(items)
-      .set({
-        body,
-        // Only replace the placeholder: a title the customer typed stays.
-        ...(item.title === VOICE_TITLE ? { title: titleFromTranscript(text) } : {}),
-        context: { ...(item.context ?? {}), voice: "transcribed" },
-      })
+      .set({ body: text, title, type, context: { ...(item.context ?? {}), voice: "transcribed" } })
       .where(and(eq(items.id, itemId), eq(items.workspaceId, ws.id)));
+    // Crumb AI read "Voice note" when it was filed. Now it has words.
+    await autoTriage(ws, itemId, title, text, type);
     return "transcribed";
   } catch (err) {
     log.error("voice note transcription failed", { scope: "crumb/voice", itemId, err: String(err) });

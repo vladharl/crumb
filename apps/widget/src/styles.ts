@@ -520,6 +520,20 @@ textarea.field.details { flex: 0 1 200px; min-height: 120px; }
 }
 .type-btn svg { width: 15px; height: 15px; }
 [data-planned]:empty { display: none; }
+.voice-start { width: 100%; justify-content: center; min-height: 48px; }
+.voice-start svg { width: 15px; height: 15px; }
+.voice {
+  display: flex; align-items: center; gap: 8px;
+  box-sizing: border-box; min-height: 48px; padding: 5px 6px 5px 12px;
+  border: 1px solid var(--c-line-2); border-radius: var(--r-lg);
+  background: var(--c-bg); font-size: 13px;
+}
+.voice > svg { width: 15px; height: 15px; flex: none; }
+.voice.live { border-color: var(--c-accent); }
+.voice-dot { width: 9px; height: 9px; border-radius: 999px; background: var(--c-accent); animation: crumb-pulse 1.4s ease-in-out infinite; }
+.voice-time { flex: 1; font-variant-numeric: tabular-nums; }
+.voice-name, .voice-wait { flex: 1; min-width: 0; }
+.voice-hint { margin: 0; color: var(--c-ink-2); font-size: 11.5px; line-height: 1.5; }
 .record { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; }
 .record label { display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; }
 .record details { color: var(--c-ink-2); font-size: 11.5px; line-height: 1.5; }
