@@ -159,6 +159,27 @@ describe.skipIf(!reachable && !process.env.CI)("background reviewer heartbeat", 
     expect((await pending()).length).toBe(4);
   });
 
+  it("asks once about a request no area fits, and again when the map changes", async () => {
+    const [acct] = await db.select({ id: accounts.id }).from(accounts).where(eq(accounts.workspaceId, ws.id));
+    const [odd] = await db.insert(items).values({
+      workspaceId: ws.id, accountId: acct.id, submitterId: id.pat, seq: 9, shortId: "FB-9", title: "Hello there", type: "idea",
+      source: "widget", createdAt: old,
+    }).returning({ id: items.id });
+    const asks = async () => { h.asked.length = 0; await runWorkspace(ws, Date.now() + 60_000); return h.asked.filter((s) => s === "place").length; };
+    expect(await asks()).toBe(1);
+    expect(await asks()).toBe(0);
+    expect((await pending()).some((p) => p.itemId === odd.id)).toBe(false);
+    const [theme] = await db.select({ id: productAreas.id }).from(productAreas).where(and(eq(productAreas.workspaceId, ws.id), eq(productAreas.name, "Billing")));
+    const [greetings] = await db.insert(productAreas).values({ workspaceId: ws.id, parentId: theme.id, name: "Greetings" }).returning({ id: productAreas.id });
+    expect(await asks()).toBe(1);
+    expect(await asks()).toBe(0);
+    await db.update(productAreas).set({ updatedAt: new Date(Date.now() + 1000) }).where(eq(productAreas.id, greetings.id));
+    h.place.set(odd.id, greetings.id);
+    expect(await asks()).toBe(1);
+    expect((await pending()).find((p) => p.itemId === odd.id)).toMatchObject({ areaId: greetings.id });
+    await db.delete(items).where(eq(items.id, odd.id));
+  });
+
   it("shows each one in Needs you as a question", async () => {
     const rows = await loadProposals(ws.id, 20);
     expect(rows.map((r) => r.title).sort()).toEqual([

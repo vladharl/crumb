@@ -184,12 +184,15 @@ async function placeOnMap(ws: Ws, place: (r: Parameters<typeof placeRequests>[0]
   if (!areas.length) return;
 
   // Open, unplaced, not yet proposed, a minute old (capture may still be
-  // filling it in), from a source the team lets Crumb AI read.
+  // filling it in), from a source the team lets Crumb AI read. One the model
+  // found no area for ("none") comes back only once the map has changed: asked
+  // every heartbeat, it would keep the model loaded day and night.
   const open = await db.select({ id: items.id, title: items.title, summary: items.aiSummary, source: items.source }).from(items)
     .where(and(
       eq(items.workspaceId, ws.id), isNull(items.productAreaId), isNull(items.mergedIntoId), notInArray(items.status, CLOSED),
       sql`${items.createdAt} < now() - interval '1 minute'`,
-      sql`NOT EXISTS (SELECT 1 FROM agent_proposals p WHERE p.workspace_id = ${ws.id} AND p.key = 'place:' || ${items.id}::text)`,
+      sql`NOT EXISTS (SELECT 1 FROM agent_proposals p WHERE p.workspace_id = ${ws.id} AND p.key = 'place:' || ${items.id}::text
+        AND NOT (p.status = 'none' AND EXISTS (SELECT 1 FROM product_areas a WHERE a.workspace_id = ${ws.id} AND a.updated_at > p.created_at)))`,
     ))
     .orderBy(desc(items.createdAt)).limit(PLACE_BATCH);
   const reqs = open.filter((r) => aiAllowedFor(ws, r.source));
@@ -197,6 +200,15 @@ async function placeOnMap(ws: Ws, place: (r: Parameters<typeof placeRequests>[0]
   res.looked += reqs.length;
   const picked = await place(reqs.map(({ id, title, summary }) => ({ id, title, summary })), areas);
   if (!picked) return;
+  await db.delete(agentProposals).where(and(
+    eq(agentProposals.workspaceId, ws.id), eq(agentProposals.status, "none"), inArray(agentProposals.itemId, reqs.map((r) => r.id)),
+  ));
+  const unplaced = reqs.filter((r) => !picked.has(r.id));
+  if (unplaced.length) {
+    await db.insert(agentProposals)
+      .values(unplaced.map((r) => ({ workspaceId: ws.id, kind: "place", key: proposalKey("place", r.id), itemId: r.id, reason: "No area fits", status: "none", model: AGENT_MODEL, decidedAt: new Date() })))
+      .onConflictDoNothing();
+  }
   const pathById = new Map(areas.map((a) => [a.id, a.path]));
   for (const [itemId, areaId] of picked) {
     await propose(ws.id, "place", proposalKey("place", itemId), { itemId, areaId, reason: placeReason(pathById.get(areaId) ?? "an area") }, res);
