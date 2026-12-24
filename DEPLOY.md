@@ -248,7 +248,7 @@ Turn on Stripe Tax and set your origin address so VAT/sales tax is charged.
 
 **5. Smoke test** (Stripe **test mode** first, with a separate test key + test
 webhook secret, then repeat in live):
-1. As a workspace admin, **Settings → Billing → pick a plan → Upgrade**.
+1. As a workspace admin, **Settings → Billing → pick a plan → Choose Team**.
 2. Complete checkout with test card `4242 4242 4242 4242`.
 3. In Stripe → **Developers → Events**, confirm `customer.subscription.created`
    was delivered to your endpoint (200).
