@@ -559,7 +559,9 @@ textarea.field.details { flex: 0 1 200px; min-height: 120px; }
   90%, 100% { transform: translate(0, 0); }
 }
 @keyframes vs-y {
-  0%, 8% { transform: translateY(0); animation-timing-function: ease-out; }
+  0% { transform: translateY(0); animation-timing-function: ease-in-out; }
+  5% { transform: translateY(3px); animation-timing-function: ease-in-out; }
+  8% { transform: translateY(-1px); animation-timing-function: ease-out; }
   12% { transform: translateY(-14px); animation-timing-function: ease-in; }
   18% { transform: translateY(27px); animation-timing-function: ease-out; }
   23% { transform: translateY(5px); animation-timing-function: ease-in; }
@@ -569,7 +571,10 @@ textarea.field.details { flex: 0 1 200px; min-height: 120px; }
   45% { transform: translateY(-15px); animation-timing-function: ease-in; }
   50%, 75% { transform: translateY(0); animation-timing-function: ease-out; }
   82% { transform: translateY(-16px); animation-timing-function: ease-in; }
-  90%, 100% { transform: translateY(0); }
+  90% { transform: translateY(1.5px); animation-timing-function: ease-out; }
+  91.5% { transform: translateY(3px); animation-timing-function: ease-in-out; }
+  95.5% { transform: translateY(-1.2px); animation-timing-function: ease-in-out; }
+  100% { transform: translateY(0); }
 }
 @keyframes vs-crumb {
   0%, 4%, 8%, 16.5%, 26.5%, 36.5%, 48.5%, 56%, 71%, 77%, 88.5%, 95%, 100% { transform: scale(1); }
