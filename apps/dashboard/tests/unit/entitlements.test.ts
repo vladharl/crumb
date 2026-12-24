@@ -17,7 +17,7 @@ function setTier(t: "cloud" | "self_host") {
   process.env.CRUMB_TIER = t;
 }
 function ws(planId: string, subscriptionStatus: string | null) {
-  return { planId, subscriptionStatus };
+  return { planId, subscriptionStatus, trialEndsAt: null };
 }
 
 describe("lib/entitlements", () => {

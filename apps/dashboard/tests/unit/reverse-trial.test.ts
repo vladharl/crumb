@@ -28,6 +28,6 @@ describe("reverse trial", () => {
     expect(workspacePlan(ws)).toBe("growth");
   });
   it("ignores a row without trial fields", () => {
-    expect(workspacePlan({ planId: "free", subscriptionStatus: null })).toBe("free");
+    expect(workspacePlan({ planId: "free", subscriptionStatus: null, trialEndsAt: null })).toBe("free");
   });
 });

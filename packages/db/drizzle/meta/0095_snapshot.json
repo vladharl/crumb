@@ -1,6 +1,6 @@
 {
-  "id": "33f99839-6897-4e7b-8f62-7fa4b9f96c15",
-  "prevId": "edfa7004-b1f7-4861-bd56-7266f86e2938",
+  "id": "8a732955-7702-44c6-a918-4055b4355b28",
+  "prevId": "984ae3ed-fdc8-4e06-b83a-05bf97cfa493",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -12939,6 +12939,13 @@
         },
         "enterprise": {
           "name": "enterprise",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "unlimited_usage": {
+          "name": "unlimited_usage",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,

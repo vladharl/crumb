@@ -306,6 +306,9 @@ export const workspaces = pgTable("workspaces", {
   // Enterprise contract (set by the operator, not Stripe): unlocks SSO and
   // SCIM (ee/lib/sso). Self-host gets them with a license instead.
   enterprise: boolean("enterprise").notNull().default(false),
+  // No monthly limit on AI, replay or usage events for this one workspace (set
+  // by the operator). What it uses is still counted.
+  unlimitedUsage: boolean("unlimited_usage").notNull().default(false),
   redactKinds: text("redact_kinds").array().notNull().default(sql`'{card,ssn,bank}'::text[]`),
   // ── Health information (lib/privacy/phi, Enterprise) ──────────
   // Health information is on when redact_kinds holds "phi". Then:

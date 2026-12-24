@@ -125,6 +125,7 @@ function contextView(c: ItemContext | null, createdAt: Date | string = new Date(
 type WorkspaceForThread = {
   id: string;
   slug: string;
+  trialEndsAt: Date | null;
   scoring: ScoringConfig | null;
   workflow: WorkflowConfig | null;
   linearInstalledAt: Date | null;

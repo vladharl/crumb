@@ -34,7 +34,7 @@ const EMERGING_DAYS = 14;
 
 export type ProcessResult = { embedded: number; placed: number; read: number; newTopics: string[]; skipped?: string };
 
-export function signalsAiReady(ws: Pick<Workspace, "planId" | "subscriptionStatus" | "aiDisabled">): boolean {
+export function signalsAiReady(ws: Pick<Workspace, "planId" | "subscriptionStatus" | "trialEndsAt" | "aiDisabled">): boolean {
   return hasFeature(ws, "ai") && signalsAiConfigured() && embeddingsConfigured();
 }
 
@@ -159,6 +159,7 @@ async function discoverTopics(ws: Workspace, topics: Array<TopicVec & { name: st
   const taken = topics.map(t => t.name);
   for (const c of clusters) {
     const samples = c.members.slice(0, 12).map(i => [loose[i]!.title, loose[i]!.body].filter(Boolean).join(". "));
+    if (!await consumeAiUnits(ws, "signals_ai", signalsAiCap(ws), 1)) break;
     const named = await nameTopic(samples, [...taken, ...made]);
     if (!named || taken.concat(made).some(n => n.toLowerCase() === named.name.toLowerCase())) continue;
     const parent = nearest(c.centroid, topics.filter(t => !t.parentId), PARENT_MIN());

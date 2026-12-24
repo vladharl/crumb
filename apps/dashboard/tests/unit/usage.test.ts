@@ -11,7 +11,7 @@ afterEach(() => {
   if (ORIGINAL_AI === undefined) delete process.env.CRUMB_AI_MONTHLY_CAP; else process.env.CRUMB_AI_MONTHLY_CAP = ORIGINAL_AI;
   if (ORIGINAL_MB === undefined) delete process.env.CRUMB_REPLAY_MONTHLY_MB; else process.env.CRUMB_REPLAY_MONTHLY_MB = ORIGINAL_MB;
 });
-const ws = (planId: string, subscriptionStatus: string | null) => ({ planId, subscriptionStatus });
+const ws = (planId: string, subscriptionStatus: string | null) => ({ planId, subscriptionStatus, trialEndsAt: null });
 
 describe("lib/usage currentPeriod", () => {
   it("formats a UTC YYYY-MM key, zero-padded", () => {

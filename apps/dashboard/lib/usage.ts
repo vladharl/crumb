@@ -1,11 +1,13 @@
 import "server-only";
 import { and, eq, sql } from "drizzle-orm";
-import { db, usageCounters, type Workspace } from "@crumb/db";
+import { db, usageCounters, workspaces, type Workspace } from "@crumb/db";
 import { inTrial, workspacePlan, type Plan, type PlanFields } from "./entitlements";
 
 // Per-workspace monthly usage metering + caps — the cost-control layer for
-// the metered Cloud features. Three metrics:
-//   "ai"           → count of LLM inference calls (clustering + ticket drafts)
+// the metered Cloud features. The metrics:
+//   "ai"           → AI operations people and new requests start
+//   "agent_ai", "autopilot_ai", "signals_ai" → background AI, each with its own
+//                    allowance so it can't use up "ai"
 //   "replay_bytes" → bytes of replay session data ingested
 //   "usage_events" → count of product usage events ingested via crumb.track()
 //
@@ -13,8 +15,12 @@ import { inTrial, workspacePlan, type Plan, type PlanFields } from "./entitlemen
 // period key (no cron). They only bite on Cloud — self-host's plan is always
 // "free" and the metered features never run there, so the cap checks are
 // reached only when the feature is already entitled.
+//
+// workspaces.unlimited_usage lifts every monthly cap for one workspace. The
+// checks below read it from the database, so a caller can't forget to pass it.
+// Its use is counted all the same.
 
-export type UsageMetric = "ai" | "replay_bytes" | "usage_events";
+export type UsageMetric = "ai" | "agent_ai" | "autopilot_ai" | "signals_ai" | "replay_bytes" | "usage_events";
 
 // Per-plan monthly caps. 0 = the feature isn't on this plan (so a cap check
 // fails closed). Tune as pricing evolves; env overrides below.
@@ -54,7 +60,7 @@ export function signalsAiCap(ws: PlanFields): number {
 
 // Replay byte cap for a workspace this month. Env CRUMB_REPLAY_MONTHLY_MB
 // overrides the per-plan default (megabytes → bytes).
-export function replayBytesCap(ws: Pick<Workspace, "planId" | "subscriptionStatus">): number {
+export function replayBytesCap(ws: PlanFields): number {
   const baseMb = REPLAY_MB_CAP_BY_PLAN[workspacePlan(ws)];
   if (baseMb === 0) return 0;
   const mb = envInt("CRUMB_REPLAY_MONTHLY_MB") ?? baseMb;
@@ -119,7 +125,7 @@ export type CapCheck = { allowed: boolean; used: number; cap: number };
 //
 // Counting before the call means a failed inference still counts — correct
 // for a *cost* ceiling (we bound spend; an attempted call costs money too).
-export async function consumeAi(ws: Pick<Workspace, "id" | "planId" | "subscriptionStatus">): Promise<{ ok: boolean; cap: number; noFallback: boolean }> {
+export async function consumeAi(ws: Pick<Workspace, "id" | "planId" | "subscriptionStatus" | "trialEndsAt">): Promise<{ ok: boolean; cap: number; noFallback: boolean }> {
   return consumeAiMetric(ws, "ai", aiCap(ws));
 }
 
@@ -136,13 +142,13 @@ export async function consumeAiMetric(
   if (cap <= 0) return { ok: false, cap, noFallback: false };
   const rows = (await db.execute(sql`
     with w as (
-      select ai_fallback_disabled from workspaces where id = ${ws.id}::uuid and not ai_disabled
+      select ai_fallback_disabled, unlimited_usage from workspaces where id = ${ws.id}::uuid and not ai_disabled
     )
     insert into usage_counters (workspace_id, metric, period, count)
     select ${ws.id}::uuid, ${metric}, ${currentPeriod()}, 1 from w
     on conflict (workspace_id, metric, period)
     do update set count = usage_counters.count + 1, updated_at = now()
-    where usage_counters.count < ${cap}
+    where usage_counters.count < ${cap} or (select unlimited_usage from w)
     returning count, (select ai_fallback_disabled from w) as no_fallback
   `)) as unknown as Array<{ count: number; no_fallback: boolean | null }>;
   return { ok: rows.length > 0, cap, noFallback: rows[0]?.no_fallback === true };
@@ -153,32 +159,37 @@ export async function consumeAiMetric(
 export async function consumeAiUnits(ws: Pick<Workspace, "id">, metric: string, cap: number, n: number): Promise<number> {
   if (cap <= 0 || n <= 0) return 0;
   const rows = (await db.execute(sql`
-    with w as (select 1 from workspaces where id = ${ws.id}::uuid and not ai_disabled),
+    with w as (select unlimited_usage from workspaces where id = ${ws.id}::uuid and not ai_disabled),
     cur as (select coalesce((select count from usage_counters where workspace_id = ${ws.id}::uuid and metric = ${metric} and period = ${currentPeriod()}), 0) as c),
-    g as (select least(${n}::int, greatest(0, ${cap}::int - (select c from cur))) as n from w)
+    g as (select case when unlimited_usage then ${n}::int else least(${n}::int, greatest(0, ${cap}::int - (select c from cur))) end as n from w)
     insert into usage_counters (workspace_id, metric, period, count)
     select ${ws.id}::uuid, ${metric}, ${currentPeriod()}, g.n from g where g.n > 0
     on conflict (workspace_id, metric, period)
     do update set count = usage_counters.count + excluded.count, updated_at = now()
-    where usage_counters.count + excluded.count <= ${cap}
+    where usage_counters.count + excluded.count <= ${cap} or (select unlimited_usage from w)
     returning (select n from g) as granted
   `)) as unknown as Array<{ granted: number }>;
   return Number(rows[0]?.granted ?? 0);
 }
 
+async function isUnlimited(workspaceId: string): Promise<boolean> {
+  const [row] = await db.select({ on: workspaces.unlimitedUsage }).from(workspaces).where(eq(workspaces.id, workspaceId)).limit(1);
+  return row?.on === true;
+}
+
 // "Is there budget for `addBytes` more replay data this month?"
 export async function checkReplayBytesCap(
-  ws: Pick<Workspace, "id" | "planId" | "subscriptionStatus">,
+  ws: Pick<Workspace, "id" | "planId" | "subscriptionStatus" | "trialEndsAt">,
   addBytes: number,
 ): Promise<CapCheck> {
   const cap = replayBytesCap(ws);
   const used = await getUsage(ws.id, "replay_bytes");
-  return { allowed: used + addBytes <= cap, used, cap };
+  return { allowed: used + addBytes <= cap || (cap > 0 && await isUnlimited(ws.id)), used, cap };
 }
 
 // Monthly usage-event cap for a workspace. Env CRUMB_USAGE_EVENTS_MONTHLY_CAP
 // overrides the per-plan default.
-export function usageEventsCap(ws: Pick<Workspace, "planId" | "subscriptionStatus">): number {
+export function usageEventsCap(ws: PlanFields): number {
   const base = USAGE_EVENTS_CAP_BY_PLAN[workspacePlan(ws)];
   if (base === 0) return 0;
   return envInt("CRUMB_USAGE_EVENTS_MONTHLY_CAP") ?? base;
@@ -188,42 +199,53 @@ export function usageEventsCap(ws: Pick<Workspace, "planId" | "subscriptionStatu
 // (isUnmetered) never meters — ingestion is a capability there, not a paid
 // metered feature — so it always has budget.
 export async function checkUsageEventsCap(
-  ws: Pick<Workspace, "id" | "planId" | "subscriptionStatus">,
+  ws: Pick<Workspace, "id" | "planId" | "subscriptionStatus" | "trialEndsAt">,
   addCount: number,
   isUnmetered = false,
 ): Promise<CapCheck> {
   if (isUnmetered) return { allowed: true, used: 0, cap: Infinity };
   const cap = usageEventsCap(ws);
   const used = await getUsage(ws.id, "usage_events");
-  return { allowed: used + addCount <= cap, used, cap };
+  return { allowed: used + addCount <= cap || (cap > 0 && await isUnlimited(ws.id)), used, cap };
 }
 
 export type AiUsage = { used: number; cap: number; percent: number; resetsAt: Date };
 
 // This month's AI budget for the in-app banners (Ask, the inbox). Null when the
-// plan has no AI, so there's nothing to meter and no query runs.
-export async function getAiUsage(ws: Pick<Workspace, "id" | "planId" | "subscriptionStatus">): Promise<AiUsage | null> {
+// plan has no AI or no limit, so there's nothing to warn about and no query runs.
+export async function getAiUsage(ws: PlanFields & Pick<Workspace, "id" | "unlimitedUsage">): Promise<AiUsage | null> {
   const cap = aiCap(ws);
-  if (cap <= 0) return null;
+  if (cap <= 0 || ws.unlimitedUsage) return null;
   const used = await getUsage(ws.id, "ai");
   return { used, cap, percent: usagePercent(used, cap), resetsAt: usageResetsAt() };
 }
 
-export type UsageLine = { metric: UsageMetric; used: number; cap: number };
+// cap null = no limit (workspaces.unlimited_usage).
+export type UsageLine = { metric: UsageMetric; used: number; cap: number | null };
 
 // Current-month consumption vs cap for every metered metric the workspace's
 // plan actually includes (cap > 0). For the billing page's "this month" view:
 // free yields [] (no metered features); team yields ai + usage_events; growth
-// adds replay_bytes. Caps reflect any env overrides via the *Cap() helpers.
+// adds replay_bytes. The background AI allowances show once they are used.
+// Caps reflect any env overrides via the *Cap() helpers.
 export async function getUsageSummary(
-  ws: Pick<Workspace, "id" | "planId" | "subscriptionStatus">,
+  ws: PlanFields & Pick<Workspace, "id" | "unlimitedUsage">,
 ): Promise<UsageLine[]> {
-  const lines: UsageLine[] = [];
-  const ai = aiCap(ws);
-  if (ai > 0) lines.push({ metric: "ai", used: await getUsage(ws.id, "ai"), cap: ai });
-  const replay = replayBytesCap(ws);
-  if (replay > 0) lines.push({ metric: "replay_bytes", used: await getUsage(ws.id, "replay_bytes"), cap: replay });
-  const events = usageEventsCap(ws);
-  if (events > 0) lines.push({ metric: "usage_events", used: await getUsage(ws.id, "usage_events"), cap: events });
-  return lines;
+  const rows = await db
+    .select({ metric: usageCounters.metric, count: usageCounters.count })
+    .from(usageCounters)
+    .where(and(eq(usageCounters.workspaceId, ws.id), eq(usageCounters.period, currentPeriod())));
+  const used = new Map(rows.map(r => [r.metric, r.count]));
+  const line = (metric: UsageMetric, cap: number, always: boolean): UsageLine[] => {
+    const n = used.get(metric) ?? 0;
+    return cap > 0 && (always || n > 0) ? [{ metric, used: n, cap: ws.unlimitedUsage ? null : cap }] : [];
+  };
+  return [
+    ...line("ai", aiCap(ws), true),
+    ...line("agent_ai", aiCap(ws), false),
+    ...line("autopilot_ai", aiCap(ws), false),
+    ...line("signals_ai", signalsAiCap(ws), false),
+    ...line("replay_bytes", replayBytesCap(ws), true),
+    ...line("usage_events", usageEventsCap(ws), true),
+  ];
 }

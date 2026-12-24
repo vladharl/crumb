@@ -30,7 +30,7 @@ describe("PLAN_FEATURES", () => {
 
   it("quotes the monthly caps lib/usage.ts enforces", () => {
     process.env.CRUMB_TIER = "cloud";
-    const ws = (planId: string) => ({ planId, subscriptionStatus: "active" });
+    const ws = (planId: string) => ({ planId, subscriptionStatus: "active", trialEndsAt: null });
     const ai = PLAN_FEATURES.find(f => f.feature === "ai")!;
     expect(ai.limits?.team).toContain(aiCap(ws("team")).toLocaleString("en-US"));
     expect(ai.limits?.growth).toContain(aiCap(ws("growth")).toLocaleString("en-US"));

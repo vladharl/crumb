@@ -24,7 +24,7 @@ import { PORTAL_SOURCE } from "@/lib/feedback/source";
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const DAY = 86400;
 
-export type PortalWs = Pick<Workspace, "id" | "slug" | "name" | "accent" | "planId" | "subscriptionStatus" | "signingSecret" | "locale"> & {
+export type PortalWs = Pick<Workspace, "id" | "slug" | "name" | "accent" | "planId" | "subscriptionStatus" | "trialEndsAt" | "signingSecret" | "locale"> & {
   portal: Portal;
 };
 
@@ -35,7 +35,7 @@ export async function portalWorkspace(slug: string): Promise<PortalWs | null> {
   const [ws] = await db
     .select({
       id: workspaces.id, slug: workspaces.slug, name: workspaces.name, accent: workspaces.accent,
-      planId: workspaces.planId, subscriptionStatus: workspaces.subscriptionStatus,
+      planId: workspaces.planId, subscriptionStatus: workspaces.subscriptionStatus, trialEndsAt: workspaces.trialEndsAt,
       signingSecret: workspaces.signingSecret, portal: workspaces.portal, locale: workspaces.locale,
     })
     .from(workspaces)

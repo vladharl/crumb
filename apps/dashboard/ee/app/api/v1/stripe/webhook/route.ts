@@ -140,7 +140,7 @@ async function syncSubscription(sub: Stripe.Subscription): Promise<void> {
 
   // The plan before this write, to tell whether the change grants AI.
   const before = await db
-    .select({ id: workspaces.id, planId: workspaces.planId, subscriptionStatus: workspaces.subscriptionStatus })
+    .select({ id: workspaces.id, planId: workspaces.planId, subscriptionStatus: workspaces.subscriptionStatus, trialEndsAt: workspaces.trialEndsAt })
     .from(workspaces)
     .where(eq(workspaces.stripeCustomerId, customerId));
 
@@ -157,7 +157,7 @@ async function syncSubscription(sub: Stripe.Subscription): Promise<void> {
   // Upgraded into AI: embed the items captured before it, in the background,
   // so dedup and Similar items cover them now rather than at the next sweep.
   // Never blocks or fails the webhook.
-  if (hasFeature({ planId, subscriptionStatus: sub.status }, "ai")) {
+  if (hasFeature({ planId, subscriptionStatus: sub.status, trialEndsAt: null }, "ai")) {
     for (const ws of before) if (!hasFeature(ws, "ai")) void backfillEmbeddings(ws.id);
   }
 }

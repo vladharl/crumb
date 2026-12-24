@@ -33,7 +33,7 @@ export async function backfillEmbeddings(workspaceId: string, limit = BACKFILL_L
   try {
     if (!embeddingsConfigured()) return { embedded };
     const [ws] = await db
-      .select({ id: workspaces.id, planId: workspaces.planId, subscriptionStatus: workspaces.subscriptionStatus })
+      .select({ id: workspaces.id, planId: workspaces.planId, subscriptionStatus: workspaces.subscriptionStatus, trialEndsAt: workspaces.trialEndsAt })
       .from(workspaces)
       .where(eq(workspaces.id, workspaceId))
       .limit(1);
@@ -84,7 +84,7 @@ export async function backfillAllEmbeddings(limit = BACKFILL_LIMIT): Promise<{ w
   const out = { workspaces: 0, embedded: 0 };
   if (!embeddingsConfigured()) return out;
   const all = await db
-    .select({ id: workspaces.id, planId: workspaces.planId, subscriptionStatus: workspaces.subscriptionStatus })
+    .select({ id: workspaces.id, planId: workspaces.planId, subscriptionStatus: workspaces.subscriptionStatus, trialEndsAt: workspaces.trialEndsAt })
     .from(workspaces);
   for (const ws of all) {
     if (!hasFeature(ws, "ai")) continue;

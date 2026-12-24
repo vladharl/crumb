@@ -30,7 +30,7 @@ import { pageSafety } from "./alerts";
 // or shows anything but the public roadmap and the customer's own requests.
 
 export type Channel = "web" | "email" | "sms" | "whatsapp" | "voice";
-export type LineWorkspace = Pick<Workspace, "id" | "slug" | "name" | "planId" | "subscriptionStatus" | "aiDisabled" | "aiOffSources" | "line">;
+export type LineWorkspace = Pick<Workspace, "id" | "slug" | "name" | "planId" | "subscriptionStatus" | "trialEndsAt" | "aiDisabled" | "aiOffSources" | "line">;
 
 const hash = (t: string) => createHash("sha256").update(t).digest("hex");
 
@@ -386,7 +386,7 @@ export async function lineWorkspace(slug: string): Promise<LineWorkspace | null>
   if (!SLUG_RE.test(slug)) return null;
   const [ws] = await db.select({
     id: workspaces.id, slug: workspaces.slug, name: workspaces.name, planId: workspaces.planId,
-    subscriptionStatus: workspaces.subscriptionStatus, aiDisabled: workspaces.aiDisabled,
+    subscriptionStatus: workspaces.subscriptionStatus, trialEndsAt: workspaces.trialEndsAt, aiDisabled: workspaces.aiDisabled,
     aiOffSources: workspaces.aiOffSources, line: workspaces.line,
   }).from(workspaces).where(eq(workspaces.slug, slug)).limit(1);
   return ws && readLine(ws.line).enabled ? ws : null;

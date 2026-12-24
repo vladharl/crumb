@@ -204,7 +204,7 @@ export const SALESFORCE_TOOLS: ToolDef[] = [
       if (!acct) throw new Error("account_not_synced");
 
       const [ws] = await db
-        .select({ id: workspaces.id, planId: workspaces.planId, subscriptionStatus: workspaces.subscriptionStatus, instanceUrl: workspaces.salesforceInstanceUrl })
+        .select({ id: workspaces.id, planId: workspaces.planId, subscriptionStatus: workspaces.subscriptionStatus, trialEndsAt: workspaces.trialEndsAt, instanceUrl: workspaces.salesforceInstanceUrl })
         .from(workspaces)
         .where(eq(workspaces.id, ctx.workspaceId))
         .limit(1);

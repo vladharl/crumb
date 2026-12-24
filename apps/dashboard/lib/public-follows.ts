@@ -34,7 +34,7 @@ export async function publicWorkspace(slug: string) {
   const [ws] = await db
     .select({
       id: workspaces.id, slug: workspaces.slug, name: workspaces.name, accent: workspaces.accent,
-      planId: workspaces.planId, subscriptionStatus: workspaces.subscriptionStatus,
+      planId: workspaces.planId, subscriptionStatus: workspaces.subscriptionStatus, trialEndsAt: workspaces.trialEndsAt,
       portal: workspaces.portal, locale: workspaces.locale,
       customDomain: workspaces.customDomain, customDomainStatus: workspaces.customDomainStatus,
     })
