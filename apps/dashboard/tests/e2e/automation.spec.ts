@@ -21,6 +21,7 @@ test("old addresses land in the room", async ({ page }) => {
 test("a team, its reply time and a rule that sends requests to it", async ({ page }) => {
   const team = `Team ${uniqueTag()}`;
   await page.goto("/automation/reply-times");
+  await page.waitForLoadState("networkidle"); // text typed before hydration is lost
   await page.getByPlaceholder("New team").fill(team);
   await page.getByRole("button", { name: "Add team" }).click();
   const row = page.getByRole("group", { name: team, exact: true });
