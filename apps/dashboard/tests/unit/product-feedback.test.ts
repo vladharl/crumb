@@ -31,6 +31,9 @@ describe("Crumb's own feedback widget", () => {
     vi.stubEnv("CRUMB_DEMO_WORKSPACE", "googol");
     expect(feedbackOn({ slug: "acme" })).toBe(true);
     expect(await feedbackToken(session("googol"))).toBeNull();
+    // Crumb is not its own customer.
+    expect(feedbackOn({ slug: "crumb" })).toBe(false);
+    expect(await feedbackToken(session("crumb"))).toBeNull();
     found = [];
     expect(await feedbackToken(session("acme"))).toBeNull();
   });
