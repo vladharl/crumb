@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Dropdown } from "@crumb/ui";
 import { Snippet } from "./CopySnippetButton";
 
-export type MobileSdk = { id: string; label: string; file: string; code: string };
+export type MobileSdk = { id: string; label: string; file?: string; code: string };
 
 // One platform at a time, picked from a dropdown (like the signing examples).
 export function MobileSdks({ sdks }: { sdks: MobileSdk[] }) {
@@ -22,9 +22,11 @@ export function MobileSdks({ sdks }: { sdks: MobileSdk[] }) {
           className="dd-inline"
           options={sdks.map((s, i) => ({ value: String(i), label: s.label }))}
         />
-        <a href={sdk.file} download className="text-sm" style={{ color: "var(--ink)" }}>
-          Download the {sdk.label} SDK
-        </a>
+        {sdk.file && (
+          <a href={sdk.file} download className="text-sm" style={{ color: "var(--ink)" }}>
+            Download the {sdk.label} SDK
+          </a>
+        )}
       </div>
       <Snippet title={`${sdk.label} example`} code={sdk.code} />
     </div>

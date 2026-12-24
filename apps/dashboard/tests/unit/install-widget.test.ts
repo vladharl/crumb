@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { withPerms } from "./_perms";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
@@ -48,6 +49,16 @@ describe("install snippets", () => {
       "crumb.shutdown(", "crumb.onTokenExpired(", "crumb.setContext({", "data-app-version=", "data-locale="]) {
       expect(api).toContain(call);
     }
+  });
+
+  it("React Native and Flutter install the published packages", () => {
+    const { mobile } = installSnippets(new Headers({ host: "crumb.test" }), "acme");
+    const by = (id: string) => mobile.find(m => m.id === id)!;
+    const name = JSON.parse(readFileSync("../../sdks/react-native/package.json", "utf8")).name;
+    expect(by("react-native").code).toContain(`npm install ${name} `);
+    expect(by("react-native").code).toContain(`from "${name}"`);
+    expect(by("flutter").code).toContain("flutter pub add crumb_flutter ");
+    expect(mobile.filter(m => m.file).map(m => m.id)).toEqual(["ios", "android"]);
   });
 });
 

@@ -58,7 +58,8 @@ crumb.shutdown();
 
 // which build they're on (or data-app-version="4.2.1" on the tag)
 crumb.setContext({ app_version: "4.2.1" });`,
-    // The native SDKs (sdks/ in the repo; zips built by sdks/pack.mjs).
+    // The native SDKs (sdks/ in the repo). iOS and Android are zips built by
+    // sdks/pack.mjs; React Native is on npm and Flutter on pub.dev.
     mobile: [
       {
         id: "ios",
@@ -99,10 +100,10 @@ crumb.submit(FeedbackType.BUG, "Order screen freezes", "After the tablet reconne
       {
         id: "react-native",
         label: "React Native",
-        file: "/sdk/crumb-react-native.zip",
-        code: `import AsyncStorage from "@react-native-async-storage/async-storage";
+        code: `// npm install crumb-react-native @react-native-async-storage/async-storage @react-native-community/netinfo
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import NetInfo from "@react-native-community/netinfo";
-import { CrumbButton, CrumbProvider, startCrumb } from "./crumb-react-native/src";
+import { CrumbButton, CrumbProvider, startCrumb } from "crumb-react-native";
 
 export const crumb = startCrumb({
   baseUrl: "${origin}",
@@ -124,8 +125,9 @@ await crumb.submit({ type: "idea", title: "Let me reorder my last basket" });`,
       {
         id: "flutter",
         label: "Flutter",
-        file: "/sdk/crumb-flutter.zip",
-        code: `import 'package:crumb_flutter/crumb_flutter.dart';
+        code: `// flutter pub add crumb_flutter path_provider
+import 'package:crumb_flutter/crumb_flutter.dart';
+import 'package:path_provider/path_provider.dart';
 
 final crumb = Crumb(
   baseUrl: '${origin}',
