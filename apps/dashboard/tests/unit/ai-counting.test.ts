@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { randomUUID } from "node:crypto";
 import { eq, inArray, sql } from "drizzle-orm";
 import {
-  accounts, accountUsers, db, fixRuns, inboundCaptures, initiatives, items, usageCounters, workspaces, workspaceUsers, type Workspace,
+  accounts, accountUsers, db, fixRuns, inboundCaptures, initiatives, items, productAreas, signals, usageCounters, workspaces, workspaceUsers, type Workspace,
 } from "@crumb/db";
 import { withPerms } from "./_perms";
 import type { SessionUser } from "@/lib/auth";
@@ -26,7 +26,10 @@ vi.mock("@/lib/ai/cluster", () => ({ clusterConfigured: () => true, CLUSTER_MODE
 vi.mock("@/lib/ai/embeddings", () => ({
   EMBEDDINGS_MODEL: "t", EMBEDDINGS_DIM: 1024, embeddingsConfigured: () => true,
   // Each text far from every other, so nothing reads as a duplicate.
-  embedText: async () => { called("embed"); const at = h.vec++; return Array.from({ length: 1024 }, (_, i) => (i === at ? 1 : 0)); }, embedBatch: async (t: string[]) => t.map(() => null),
+  embedText: async () => { called("embed"); const at = h.vec++ % 1024; return Array.from({ length: 1024 }, (_, i) => (i === at ? 1 : 0)); }, embedBatch: async (t: string[]) => {
+    called("embed batch");
+    return t.map(() => { const at = h.vec++ % 1024; return Array.from({ length: 1024 }, (_, i) => (i === at ? 1 : 0)); });
+  },
 }));
 vi.mock("@/lib/ai/match-account", () => ({
   matchAccountConfigured: () => true, MATCH_ACCOUNT_MODEL: "t",
@@ -43,6 +46,14 @@ vi.mock("@/lib/ai/transcribe", () => ({ transcribeConfigured: () => true, transc
 vi.mock("@/lib/ai/voice-ticket", () => ({ draftFromVoice: async () => { called("draft"); return { type: "bug", title: "Export is empty", body: "The export is empty" }; } }));
 vi.mock("@/lib/ai/line", () => ({ lineAgentConfigured: () => true, decideTurn: async () => { called("line"); return null; } }));
 vi.mock("@/lib/ai/summarize", async (orig) => ({ ...(await orig<object>()), summarizeRequests: async () => { called("summary"); return { summary: "s", points: [{ text: "p", cites: ["FB-1"] }] }; } }));
+vi.mock("@/lib/ai/aistack", async (orig) => ({ ...(await orig<object>()), aistackConfigured: () => true, aistackChat: async () => { called("chat"); return "Exports, mostly."; } }));
+vi.mock("@/lib/ai/reply", async (orig) => ({ ...(await orig<object>()), replyConfigured: () => true, draftReply: async () => { called("reply"); return { draft: "Hi", reason: "", confidence: 1 }; } }));
+vi.mock("@/lib/ai/agent", () => ({ AGENT_MODEL: "t", agentAiConfigured: () => true, agentAsk: async () => null }));
+vi.mock("@/lib/ai/product-map", async (orig) => ({ ...(await orig<object>()), placeRequests: async () => { called("place"); return new Map(); } }));
+vi.mock("@/lib/ai/signals", async (orig) => ({
+  ...(await orig<object>()), signalsAiConfigured: () => true, nameTopic: async () => null,
+  readSignals: async (b: Array<{ id: string }>) => { called("read batch"); return b.map((x) => ({ id: x.id, sentiment: 0, aspects: [], gist: null })); },
+}));
 vi.mock("@/lib/ai/fix", () => ({ FIX_MODEL: "t", fixConfigured: () => true, fixChat: async () => null }));
 vi.mock("@/lib/fix/repo", async (orig) => ({ ...(await orig<object>()), checkRepo: async () => ({ ok: true, isPublic: true, ship: false }), loadRepo: async () => [] }));
 vi.mock("@/lib/fix/write", async (orig) => ({
@@ -63,6 +74,10 @@ const { ingestRecord } = await import("@/lib/feedback/ingest");
 const { draftVoiceNote } = await import("@/lib/voice");
 const { openConversation, customerSays } = await import("@/lib/line/engine");
 const { refreshSummary } = await import("@/lib/summaries");
+const { askFeedback } = await import("@/lib/ai/ask");
+const { draftReplyAction } = await import("@/app/(app)/thread/[shortId]/actions");
+const { runWorkspace } = await import("@/lib/agent/heartbeat");
+const { processWorkspace } = await import("@/lib/signals/process");
 const { startFix, latestFix } = await import("@/lib/fix/run");
 
 const reachable = await db.execute(sql`select 1`).then(() => true, () => false);
@@ -206,6 +221,44 @@ describe.skipIf(!reachable && !process.env.CI)("what one thing adds to the month
     expect(await refreshSummary(ws, admin.id, "account", r.accountId, true)).toMatchObject({ ok: false });
     expect(await refreshSummary(ws, admin.id, "account", r.accountId)).toMatchObject({ ok: true });
     expect(await counted(ws)).toEqual({ ai: 1_601 });
+  });
+
+  it("a reply draft and an Ask: 1 each, up to the last action", async () => {
+    const ws = await make({ planId: "team" });
+    const r = await request(ws);
+    if (!r.ok) throw new Error(r.error);
+    await quiet();
+    expect(await draftReplyAction(r.shortId)).toMatchObject({ ok: true });
+    expect(await counted(ws)).toEqual({ ai: 2 });
+    expect(await askFeedback(ws, "What do customers want around exports?", admin.id)).toMatchObject({ ok: true });
+    expect(await counted(ws)).toEqual({ ai: 3 });
+    await db.update(usageCounters).set({ count: 2_000 }).where(eq(usageCounters.workspaceId, ws.id));
+    h.calls.length = 0;
+    expect(await draftReplyAction(r.shortId)).toEqual({ ok: false, error: "ai_cap_reached" });
+    expect(await askFeedback(ws, "And imports?", admin.id)).toEqual({ ok: false, error: "ai_cap_reached" });
+    expect(await quiet()).toEqual([]);
+  });
+
+  it("a run of the background reviewer: 1, however many requests it looks at, none when there is nothing to look at", async () => {
+    const ws = await make({ planId: "team" });
+    await runWorkspace(ws, Date.now() + 10_000);
+    expect(await counted(ws)).toEqual({});
+    const [top] = await db.insert(productAreas).values({ workspaceId: ws.id, name: "Data" } as typeof productAreas.$inferInsert).returning();
+    await db.insert(productAreas).values({ workspaceId: ws.id, name: "Exports", parentId: top!.id } as typeof productAreas.$inferInsert);
+    for (const t of ["One", "Two", "Three"]) await request(ws, { title: t });
+    await quiet();
+    await db.update(items).set({ createdAt: new Date(Date.now() - 5 * 60_000) }).where(eq(items.workspaceId, ws.id));
+    expect(await runWorkspace(ws, Date.now() + 10_000)).toMatchObject({ looked: expect.any(Number), stopped: null });
+    expect(h.calls).toContain("place");
+    expect(await counted(ws)).toEqual({ ai: 3, agent_ai: 1 });
+  });
+
+  it("reviews: 1 for each 64 sorted and each 20 read", async () => {
+    const ws = await make({ planId: "team" });
+    await db.insert(signals).values(Array.from({ length: 65 }, (_, i) => ({ workspaceId: ws.id, kind: "api", externalId: `s${i}`, body: `Review ${i}`, occurredAt: new Date(), lang: "en" })));
+    expect(await processWorkspace(ws, 20_000)).toMatchObject({ embedded: 65, read: 65 });
+    expect((await quiet()).length).toBe(2 + 4);
+    expect(await counted(ws)).toEqual({ signals_ai: 6 });
   });
 
   describe("a code fix", () => {
