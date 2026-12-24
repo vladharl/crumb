@@ -189,6 +189,9 @@ export async function POST(req: Request) {
   // account_name), for the item.created payload and the Teams post.
   const [acct] = await db.select({ name: accounts.name }).from(accounts).where(eq(accounts.id, user.accountId)).limit(1);
 
+  // Only audio so far: no text the customer wrote or checked.
+  const spoken = !!voice && !body?.trim();
+
   // The shared core: sequence, item, "Submitted" event, the seed message with
   // the compose files, then item.created, the Teams post, the new-submission
   // alert, and AI clustering + triage + embedding when entitled.
@@ -198,7 +201,7 @@ export async function POST(req: Request) {
     accountName: acct?.name ?? "a customer",
     submitterId: user.id,
     submitterName: user.name,
-    type,
+    type: type ?? "idea",
     title,
     body,
     // Widget-origin: the customer raised this through the embed widget, so they
@@ -206,7 +209,7 @@ export async function POST(req: Request) {
     source: WIDGET_SOURCE,
     // Page / browser / app build; capped and redacted by createItemSchema.
     context: client_ref || voice
-      ? { ...(context ?? {}), ...(client_ref ? { client_ref } : {}), ...(voice ? { voice: "recorded" as const } : {}) }
+      ? { ...(context ?? {}), ...(client_ref ? { client_ref } : {}), ...(voice ? { voice: spoken ? "recorded" as const : "transcribed" as const } : {}) }
       : context ?? null,
     logs,
     attachmentIds: attachment_ids,
@@ -224,7 +227,7 @@ export async function POST(req: Request) {
   }
 
   // A voice note: transcribe in the background; the request is already saved.
-  if (voice) void transcribeVoiceNote(created.id);
+  if (spoken) void transcribeVoiceNote(created.id, { readType: !type });
 
   // Link the customer's recording if the widget passed its token, even when
   // no chunk has landed yet (see linkReplaySession). Best-effort: failures

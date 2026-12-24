@@ -10,6 +10,8 @@
 import { ICONS } from "./icons";
 import { css } from "./styles"; // minified at build time (build.mjs)
 import { captureLogs, clearLogs, recentLogs } from "./logs";
+import { canRecord, clock, MAX_SECONDS, startRecording, type Recording, type VoiceNote } from "./voice";
+import { voiceScene } from "./voice-scene";
 import { en, pickLocale, timeFormat, type Strings } from "./strings";
 import { currentOs, readOs } from "./os";
 import { redactUrl } from "./redact"; // the recorder's too: page URLs never carry secrets out
@@ -55,6 +57,7 @@ type Config = {
   /** data-record="off": never load the session recorder on this page (the
    *  dashboard's sandboxed preview, where rrweb can't run). */
   recordOff: boolean;
+  voiceOff: boolean;
   /** `data-capture-logs="false"` (or the older data-capture-errors): don't
    *  keep the page's recent logs (logs.ts). On unless the host turns it off. */
   captureLogs: boolean;
@@ -247,7 +250,7 @@ export function newsMetaHtml(e: Pick<NewsEntry, "version" | "links">): string {
 type NotifPrefs = { replies: boolean; status: boolean; roadmap: boolean; unsubscribed_all: boolean };
 type Me = {
   user: { id: string; name: string; email: string; initials: string; role: string };
-  workspace: { slug: string; name: string; powered_by?: string | null; accent?: string; launcher_bg?: string; launcher_edge?: string; session_record_enabled?: boolean; logs_off?: boolean; usage_tracking_enabled?: boolean; launcher_visibility?: LauncherVisibility; launcher_offset_y?: number };
+  workspace: { slug: string; name: string; powered_by?: string | null; accent?: string; launcher_bg?: string; launcher_edge?: string; session_record_enabled?: boolean; logs_off?: boolean; voice?: boolean; usage_tracking_enabled?: boolean; launcher_visibility?: LauncherVisibility; launcher_offset_y?: number };
   account: { id: string; name: string; member_count: number };
   is_account_admin: boolean;
   has_roadmap?: boolean;
@@ -319,6 +322,7 @@ function readConfig(): Config | null {
     offsetY,
     recordNetworkBodies: d("recordNetworkBodies") !== "false",
     recordOff: d("record") === "off",
+    voiceOff: d("voice") === "off",
     captureLogs: d("captureLogs") !== "false" && d("captureErrors") !== "false",
     pageDetails: d("pageDetails") !== "false",
     appVersion: d("appVersion") || undefined,
@@ -900,6 +904,16 @@ function init(config: Config) {
   let attachFor = "";
   let uploadingAttachment = false;
   let attachmentError: string | null = null;
+  // A voice note for the compose form. It stays on this device until they
+  // send; Crumb hears it once to fill in the form and keeps nothing.
+  // `id`: its upload, once sent. `typed`: they chose a type themselves.
+  type Listening = { kind: "recording"; rec: Recording | null; tick?: ReturnType<typeof setInterval> };
+  type VoiceState = { kind: "idle" } | Listening | { kind: "working"; since: number };
+  let voice = { kind: "idle" } as VoiceState;
+  let voiceNote: (VoiceNote & { id?: string }) | null = null;
+  let voiceFilled = false;
+  let voiceError: string | null = null;
+  let typed = false;
   // The browser can capture a screen, window or tab (desktop, https, and not
   // blocked by the host page's display-capture policy).
   const canCapture = typeof navigator.mediaDevices?.getDisplayMedia === "function"
@@ -965,7 +979,7 @@ function init(config: Config) {
     leaveMenu(menuOf(view), menuOf(v));
     // Files belong to the composer they were attached in.
     const box = v.kind === "compose" ? "compose" : v.kind === "thread" ? v.shortId : attachFor;
-    if (box !== attachFor) { attachFor = box; pendingAttachments = []; attachmentError = null; }
+    if (box !== attachFor) { attachFor = box; pendingAttachments = []; attachmentError = null; dropVoice(); }
     followMsg = null;
     askRemove = null;
     view = v;
@@ -1004,7 +1018,7 @@ function init(config: Config) {
     if (side !== "settings" && !tabKeys().includes(side)) side = "list";
     if (view.kind === "list" && noRequests()) {
       view = composeView();
-      if (attachFor !== "compose") { attachFor = "compose"; pendingAttachments = []; attachmentError = null; }
+      if (attachFor !== "compose") { attachFor = "compose"; pendingAttachments = []; attachmentError = null; dropVoice(); }
     }
     if (menuOf(view) === "roadmap" && roadmap === null && roadmapState.kind === "idle") {
       // After this render, which it would otherwise start again halfway.
@@ -1591,8 +1605,9 @@ function init(config: Config) {
   }
 
   async function submitNew(v: Extract<View, { kind: "compose" }>) {
-    if (submitState.kind === "loading" || uploadingAttachment) return; // a second Cmd+Enter mid-send
-    if (!v.title.trim()) {
+    if (submitState.kind === "loading" || uploadingAttachment || voice.kind !== "idle") return; // a second Cmd+Enter mid-send
+    const note = voiceNote;
+    if (!v.title.trim() && !note) {
       submitState = { kind: "error", message: friendlyError("missing_title") };
       render();
       return;
@@ -1607,10 +1622,14 @@ function init(config: Config) {
       if (replayToken()) await Promise.race([window.__crumbRecord__?.flush?.(), new Promise(r => setTimeout(r, 3000))]);
       if (gen !== epoch) return; // the customer changed while it sent: forgetUser reset the form
       const token = replayToken();
-      const data = await call("items", "POST", authBody({ type: v.type, title: v.title.trim(), body: v.body.trim(), session_token: token, context: submissionContext(), logs: config.captureLogs && !me?.workspace.logs_off ? recentLogs() : undefined, attachment_ids: pendingAttachments.map(a => a.id) }));
+      // Kept across a failed send, so a second try doesn't upload it twice.
+      if (note && !note.id) note.id = (await call("uploads", "POST", fileForm(new File([note.blob], note.name, { type: note.blob.type })))).id;
+      const title = v.title.trim() || "Voice note"; // the API's placeholder: Crumb replaces it
+      const data = await call("items", "POST", authBody({ type: note && !v.body.trim() && !typed ? undefined : v.type, title, voice: note ? true : undefined, body: v.body.trim(), session_token: token, context: submissionContext(), logs: config.captureLogs && !me?.workspace.logs_off ? recentLogs() : undefined, attachment_ids: [...(note ? [note.id] : []), ...pendingAttachments.map(a => a.id)] }));
       const sid: string = data.short_id;
       pendingAttachments = [];
       attachmentError = null;
+      dropVoice();
       editDrafts(d => { delete d.compose; });
       // Their own new request is not news to them.
       markThreadSeen(sid, 0);
@@ -1623,7 +1642,7 @@ function init(config: Config) {
       // Listed at once, in the menu; fetchList()
       // below brings the server's own row.
       const at = new Date().toISOString();
-      items = [{ short_id: sid, title: v.title.trim(), body: v.body, type: v.type, status: "open", created_at: at, updated_at: at, reply_count: 1 }, ...(items ?? [])];
+      items = [{ short_id: sid, title: v.title.trim() || t.voiceNote, body: v.body, type: v.type, status: "open", created_at: at, updated_at: at, reply_count: 1 }, ...(items ?? [])];
       side = "list";
       say(`${t.feedbackSent}.`);
       setView({ kind: "thread", shortId: sid, reply: "" });
@@ -1676,26 +1695,133 @@ function init(config: Config) {
     }
   }
 
+  function fileForm(file: File): FormData {
+    const form = new FormData();
+    form.append("file", file);
+    // resolveCustomer on the upload endpoint reads from these form
+    // fields when no JWT is present — matches the existing widget
+    // trusted-email path.
+    if (!config.jwt) {
+      form.append("workspace_slug", config.workspace);
+      form.append("account_user_email", config.userEmail);
+      // A first-time customer has no row yet: these let the server create
+      // it, as POST /items does, so compose can attach before the first send.
+      if (config.accountName) form.append("account_name", config.accountName);
+      if (config.userName) form.append("account_user_name", config.userName);
+    }
+    return form;
+  }
+
+  // ── voice note: talk, and the form fills itself in ─────────
+  const voiceOn = () => !!me?.workspace.voice && !config.voiceOff && canRecord();
+
+  // Microphone off, recording gone.
+  function dropVoice() {
+    if (voice.kind === "recording") { clearInterval(voice.tick); voice.rec?.cancel(); }
+    voice = { kind: "idle" };
+    voiceNote = null;
+    voiceFilled = typed = false;
+    voiceError = null;
+  }
+
+  async function recordVoice() {
+    if (voice.kind !== "idle" || submitState.kind === "loading") return;
+    dropVoice();
+    submitState = { kind: "idle" };
+    // rec is null while the browser asks for the microphone.
+    const mine: Listening = { kind: "recording", rec: null };
+    voice = mine;
+    render();
+    let rec: Recording;
+    try { rec = await startRecording(); } catch {
+      if (voice !== mine) return;
+      voice = { kind: "idle" };
+      voiceError = t.errMic;
+      render();
+      return;
+    }
+    if (voice !== mine) { rec.cancel(); return; } // they cancelled or left meanwhile
+    mine.rec = rec;
+    mine.tick = setInterval(() => {
+      const el = panel.querySelector("[data-voice-time]");
+      if (el) el.textContent = clock(rec.seconds());
+      if (rec.seconds() >= MAX_SECONDS) void finishVoice();
+    }, 500);
+    moveFocus = '[data-act="voice-done"]';
+    render();
+  }
+
+  async function finishVoice() {
+    if (voice.kind !== "recording" || !voice.rec) return;
+    const { rec, tick } = voice;
+    clearInterval(tick);
+    const mine = voice = { kind: "working" as const, since: Date.now() };
+    moveFocus = '[data-act="voice-cancel"]';
+    render();
+    const note = await rec.stop();
+    if (voice !== mine) return;
+    try {
+      const d = await call("voice-drafts", "POST", fileForm(new File([note.blob], note.name, { type: note.blob.type })));
+      if (voice !== mine || view.kind !== "compose") return;
+      // What they had typed stays; the note goes under it.
+      const typedBody = view.body.trim();
+      const type: ItemType = !typed && TYPES.includes(d.type) ? d.type : view.type;
+      const title = view.title.trim() || String(d.title ?? "");
+      const body = [typedBody, String(d.body ?? "")].filter(Boolean).join("\n\n");
+      view = { ...view, type, title, body };
+      editDrafts(x => { x.compose = { type, title, body }; });
+      voiceNote = note;
+      voiceFilled = true;
+      say(t.voiceFilled);
+      moveFocus = 'input[data-act="title"]';
+    } catch (err) {
+      if (voice !== mine) return;
+      const { code } = err as ApiError;
+      if (code === "no_speech") voiceError = t.errNoSpeech;
+      else { voiceNote = note; voiceError = t.errVoice; }
+      moveFocus = '[data-act="voice"], [data-act="voice-remove"]';
+    }
+    voice = { kind: "idle" };
+    render();
+  }
+
+  // The first thing on the form: the button, then the running recording, then
+  // the note itself.
+  function voiceHtml(): string {
+    if (!voiceOn() && !voiceNote) return "";
+    const err = voiceError ? `<div class="err" data-live>${voiceError}</div>` : "";
+    if (voice.kind === "recording") return `
+        <div class="voice live">
+          <span class="voice-dot" aria-hidden="true"></span>
+          <span class="voice-time" data-voice-time role="timer">${clock(voice.rec?.seconds() ?? 0)}</span>
+          <button class="outline" data-act="voice-cancel">${t.cancel}</button>
+          <button class="primary" data-act="voice-done"${voice.rec ? "" : ` aria-disabled="true"`}>${ICONS.check}<span>${t.voiceDone}</span></button>
+        </div>`;
+    if (voice.kind === "working") return `
+        <div class="voice busy">
+          ${voiceScene(Date.now() - voice.since)}
+          <span class="voice-wait" data-live>${t.voiceWorking}</span>
+          <button class="outline" data-act="voice-cancel">${t.cancel}</button>
+        </div>`;
+    if (voiceNote) return `
+        <div class="voice">
+          ${ICONS.mic}
+          <span class="voice-name">${t.voiceNote} · ${clock(voiceNote.seconds)}</span>
+          <button class="ghost" data-act="voice-remove" aria-label="${escapeHtml(t.removeName(t.voiceNote))}">${ICONS.x}</button>
+        </div>
+        ${voiceFilled ? `<p class="voice-hint">${t.voiceFilled}</p>` : err}`;
+    return `
+        <button class="outline voice-start" data-act="voice">${ICONS.mic}<span>${t.voiceRecord}</span></button>
+        ${err}`;
+  }
+
   // One upload path (and the server's limits) for every composer's files.
   async function uploadFile(file: File) {
     const box = attachFor;
     uploadingAttachment = true;
     render();
     try {
-      const form = new FormData();
-      form.append("file", file);
-      // resolveCustomer on the upload endpoint reads from these form
-      // fields when no JWT is present — matches the existing widget
-      // trusted-email path.
-      if (!config.jwt) {
-        form.append("workspace_slug", config.workspace);
-        form.append("account_user_email", config.userEmail);
-        // A first-time customer has no row yet: these let the server create
-        // it, as POST /items does, so compose can attach before the first send.
-        if (config.accountName) form.append("account_name", config.accountName);
-        if (config.userName) form.append("account_user_name", config.userName);
-      }
-      const data = await call("uploads", "POST", form);
+      const data = await call("uploads", "POST", fileForm(file));
       // The customer may have moved to another composer while it uploaded.
       if (attachFor === box) {
         pendingAttachments.push({
@@ -2441,10 +2567,14 @@ function init(config: Config) {
             <p>${config.recordNetworkBodies ? t.recordBodies : t.recordNoBodies} ${t.recordWindow} ${t.recordMasking}</p>
           </details>
         </div>` : "";
+    const talking = voice.kind !== "idle";
+    // Nothing chosen yet when only the recording knows what it is.
+    const pick = !voiceNote || voiceFilled || typed;
     const form = `
+        ${voiceHtml()}
         <div class="types" role="group" aria-label="${t.type}">
           ${TYPES.map(k => `
-            <button class="type-btn" data-act="type" data-type="${k}" aria-pressed="${v.type === k}">
+            <button class="type-btn" data-act="type" data-type="${k}" aria-pressed="${pick && v.type === k}">
               ${ICONS[k]}
               <span>${t.types[k]}</span>
             </button>`).join("")}
@@ -2464,7 +2594,7 @@ function init(config: Config) {
           <button class="ghost" data-act="pick-attachment" aria-label="${t.attachFile}" title="${t.attachFile}"${busy}>${ICONS.attach}</button>
           ${canCapture ? `<button class="ghost" data-act="capture" aria-label="${t.capture}" title="${t.capture}"${busy}>${ICONS.screen}</button>` : ""}
           <span class="meta">${uploadingAttachment ? t.uploading : ""}</span>
-          <button class="primary" data-act="submit"${submitting || uploadingAttachment ? ` aria-disabled="true"` : ""}>
+          <button class="primary" data-act="submit"${submitting || uploadingAttachment || talking ? ` aria-disabled="true"` : ""}>
             ${ICONS.send}<span>${submitting ? t.sending : t.send}</span>
           </button>
         </div>
@@ -2475,6 +2605,8 @@ function init(config: Config) {
     const bodyEl = panel.querySelector<HTMLTextAreaElement>('textarea[data-act="body"]');
     if (titleEl) titleEl.value = v.title;
     if (bodyEl)  bodyEl.value  = v.body;
+    // Room to read what Crumb wrote before they send it.
+    if (bodyEl && voiceFilled) bodyEl.style.flex = `0 0 ${Math.min(bodyEl.scrollHeight + 2, 340)}px`;
   }
 
   function renderThread(v: Extract<View, { kind: "thread" }>) {
@@ -2753,6 +2885,7 @@ function init(config: Config) {
       const t = target.dataset.type as ItemType | undefined;
       submitState = { kind: "idle" };
       if (t) {
+        typed = true;
         const { title, body } = view;
         editDrafts(d => { d.compose = { type: t, title, body }; });
         view = { ...view, type: t }; // same view: focus stays on the picked type
@@ -2796,6 +2929,14 @@ function init(config: Config) {
     }
     if (act === "close-request" && view.kind === "thread") {
       closeRequest(view);
+      return;
+    }
+    if (act === "voice") { void recordVoice(); return; }
+    if (act === "voice-done") { void finishVoice(); return; }
+    if (act === "voice-cancel" || act === "voice-remove") {
+      dropVoice();
+      moveFocus = '[data-act="voice"]';
+      render();
       return;
     }
     if (act === "pick-attachment") {
@@ -2979,6 +3120,8 @@ function init(config: Config) {
     const ours = open && (a ? panel.contains(a) : document.activeElement === document.body);
     if (open) leaveMenu(menuOf(view), null);
     open = false;
+    // Never listening behind a closed panel.
+    if (voice.kind === "recording") dropVoice();
     expanded = false;
     render();
     // Focus that was in the panel goes back to the opener; focus out on the
@@ -3012,6 +3155,7 @@ function init(config: Config) {
     searchQuery = "";
     closeConfirm = false;
     pendingAttachments = [];
+    dropVoice();
     attachFor = "";
     uploadingAttachment = false;
     attachmentError = memberMsg = channelMsg = followMsg = askRemove = null;

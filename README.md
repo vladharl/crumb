@@ -432,7 +432,7 @@ To embed it in your own product:
 
 (For trusted identity, pass a signed `data-user-jwt` instead of the plain `data-*` attributes; the API then trusts only the JWT's claims. **On Cloud the signed JWT is required**: the API rejects plain `data-*` identity with `401 jwt_required`; self-host still accepts plain attributes as a fallback.)
 
-In a single-page app, drive identity from JavaScript: `crumb.identify({ jwt })` after sign-in, `crumb.shutdown()` on sign-out, and `crumb.onTokenExpired(cb)` to hand the widget a fresh token when one expires. `data-app-version` (or `crumb.setContext({ app_version })`) sends your build with each new request, `data-locale` sets the widget's language, and `data-page-details="false"` sends only the page's path with a request, not its title, query string or referrer. **Settings → Install** has copy-paste snippets for these and for `crumb.open()` and `crumb.onUnread()`.
+In a single-page app, drive identity from JavaScript: `crumb.identify({ jwt })` after sign-in, `crumb.shutdown()` on sign-out, and `crumb.onTokenExpired(cb)` to hand the widget a fresh token when one expires. `data-app-version` (or `crumb.setContext({ app_version })`) sends your build with each new request, `data-locale` sets the widget's language, and `data-page-details="false"` sends only the page's path with a request, not its title, query string or referrer. On Cloud with AI on, customers can record a voice note that fills in the form for them; `data-voice="off"` hides that button. **Settings → Install** has copy-paste snippets for these and for `crumb.open()` and `crumb.onUnread()`.
 
 ### Public roadmap and changelog pages
 

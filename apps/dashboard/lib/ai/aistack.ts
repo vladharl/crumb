@@ -138,6 +138,14 @@ export function aiQueueStats(): { active: number; waiting: number; background: n
   return { active: q.active, waiting: q.waiters.length, background: q.bgWaiters.length };
 }
 
+// For AI work on the same machine that isn't a chat or embedding call (speech
+// to text, lib/ai/transcribe): it waits its turn in the same line, so two
+// models never run at once.
+export async function inAiLine<T>(fn: () => Promise<T>): Promise<T> {
+  await acquire(!!aiScope()?.background);
+  try { return await fn(); } finally { release(); }
+}
+
 // ---- Retry -----------------------------------------------------------------
 // A busy, restarting or briefly offline server answers 408/429/5xx or does not
 // answer at all. Those are retried with backoff until the deadline. Anything

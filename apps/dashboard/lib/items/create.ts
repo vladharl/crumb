@@ -231,7 +231,7 @@ export async function createItem(input: CreateItemInput): Promise<Item> {
 // search) under a single metered unit, to bound cost on a path that touches
 // every new item. Best-effort: any failure is swallowed, since the item is
 // already saved and these are enrichment.
-async function autoTriage(ws: WsForAi, itemId: string, title: string, body: string, type: string): Promise<string | null> {
+export async function autoTriage(ws: WsForAi, itemId: string, title: string, body: string, type: string): Promise<string | null> {
   let readAs: string | null = null;
   try {
     const members = await db

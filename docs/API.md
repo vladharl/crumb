@@ -141,6 +141,7 @@ Buckets live in the app's memory (shared through Redis when `CRUMB_REDIS_URL` is
 | `POST /api/v1/items/{shortId}/close` | default | 600 / 10 |
 | `POST /api/v1/reactions` | default | 600 / 10 |
 | `POST /api/v1/uploads` | 20 / 0.33 | |
+| `POST /api/v1/voice-drafts` | 20 / 0.2, and 6 per person, then 1 a minute | |
 | `POST`, `DELETE /api/v1/devices` | 60 / 1 | |
 | `GET`, `POST /api/v1/roadmap` | 120 / 2 | |
 | `GET /api/v1/changelog` | 120 / 2 | |
@@ -176,6 +177,7 @@ Endpoints:
 - [`POST /api/v1/reactions`](#post-apiv1reactions): a one-tap reaction from an app
 - [`POST`, `DELETE /api/v1/devices`](#post-apiv1devices): a phone for push notifications
 - [`POST /api/v1/uploads`](#post-apiv1uploads), [`GET /api/v1/uploads/{id}`](#get-apiv1uploadsid): attachments
+- [`POST /api/v1/voice-drafts`](#post-apiv1voice-drafts): turn a recording into a filled-in request (Cloud)
 - [`GET`, `POST /api/v1/roadmap`](#get-apiv1roadmap): public roadmap and following
 - [`GET /api/v1/changelog`](#get-apiv1changelog): published changelog
 - [`POST /api/v1/notifications`](#post-apiv1notifications): email preferences
@@ -222,7 +224,8 @@ Response `200`:
     "launcher_offset_y": 0,
     "session_record_enabled": false,
     "logs_off": false,
-    "usage_tracking_enabled": true
+    "usage_tracking_enabled": true,
+    "voice": true
   },
   "account": { "id": "8a21…", "name": "Acme Co", "member_count": 3 },
   "is_account_admin": true,
@@ -233,6 +236,7 @@ Response `200`:
 ```
 
 - `has_roadmap`: the workspace has at least one public initiative on the roadmap.
+- `workspace.voice`: [`POST /api/v1/voice-drafts`](#post-apiv1voice-drafts) works here. When false, don't offer a record button that fills in the form.
 - `email_enabled`: this deployment can send email. When false, notification preferences do nothing.
 - `members` is filled only for account admins (empty otherwise). Its ids are what [`/api/v1/members`](#patch-apiv1members) takes.
 
@@ -301,7 +305,7 @@ Request:
 
 | Field | Required | Notes |
 | --- | --- | --- |
-| `type` | yes | `bug`, `idea` or `question`. |
+| `type` | yes | `bug`, `idea` or `question`. Can be left out with `voice: true`. |
 | `title` | yes | 1 to 300 characters after trimming. |
 | `body` | no | Up to 20,000 characters. Becomes the thread's first message. |
 | `attachment_ids` | no | Up to 50 ids from [`POST /api/v1/uploads`](#post-apiv1uploads). Only files the same person uploaded and hasn't attached yet are linked; other ids are ignored. |
@@ -312,7 +316,12 @@ Request:
 
 `context` can also carry `os` ("iOS 26.1", "macOS 15.6"; the widget sends it when the browser gives the real version, which Safari and Firefox don't) and `written_at` (ISO time the customer wrote it). Crumb shows "Written offline, sent 3 hours later" when `written_at` is more than 5 minutes before the item was created.
 
-`voice: true` files a voice note: put the audio's upload id in `attachment_ids` (audio files up to 10 MB: m4a, aac, mp3, ogg, webm, wav) and a placeholder `title` such as "Voice note". On Crumb Cloud with AI on, Crumb transcribes the audio into the first message and replaces the placeholder title. Workspaces with health information redaction on never send audio to a model. Error: `400 missing_audio`.
+`voice: true` says the request comes with a voice note: put the audio's upload id in `attachment_ids` (audio files up to 10 MB: m4a, aac, mp3, ogg, webm, wav). There are two ways to send one:
+
+- With a `body`: the customer already checked the words, usually from [`POST /api/v1/voice-drafts`](#post-apiv1voice-drafts). Crumb files the request as sent.
+- Without a `body`: send a placeholder `title` such as "Voice note". On Crumb Cloud with AI on, Crumb writes the transcript into the first message, gives the request a title, and picks the type if you left `type` out. Until then, and where AI is off, the type is `idea`.
+
+Workspaces with health information redaction on never send audio to a model. Error: `400 missing_audio`.
 
 Response `201`:
 
@@ -461,6 +470,26 @@ Response `201`:
 Errors: `400 bad_multipart`, `400 missing_file`, `400 empty_file`, `413 file_too_large`, `415 unsupported_type`, the token errors, `429 rate_limited`.
 
 When the workspace has health information protection on (Enterprise), the response also carries `"phi": "redacted"` (a PNG or JPEG had PHI covered with black boxes, or a text file had it removed) or `"phi": "held"` (a file that can't be read, such as a PDF, is kept for a reviewer and can't be downloaded).
+
+### `POST /api/v1/voice-drafts`
+
+Cloud with AI on. Turns a recording into a filled-in request for the customer to check, change and send. It files nothing, and it doesn't keep the audio.
+
+Send `multipart/form-data` with one `file` field (audio, up to 10 MB; Crumb listens to the first 5 minutes). It answers when the draft is ready, usually in seconds and at most after 85 seconds, so set your client's timeout to 95 seconds.
+
+Response `200`:
+
+```json
+{
+  "type": "bug",
+  "title": "Exported dates use the American format",
+  "body": "When I export the invoice list, the dates come out in the American format.\n\nSteps:\n1. Open Reports\n2. Press Export"
+}
+```
+
+`type` is `bug`, `idea` or `question`, or `null` when Crumb can't tell. The words stay in the language the customer spoke. After the customer checks the draft, upload the audio with [`POST /api/v1/uploads`](#post-apiv1uploads) and send [`POST /api/v1/items`](#post-apiv1items) with `voice: true`, the text and the attachment id.
+
+Errors: `400 missing_file`, `400 empty_file`, `403 submitter_blocked`, `409 voice_unavailable` (check `workspace.voice` first), `413 file_too_large`, `415 unsupported_type`, `422 no_speech`, `429 rate_limited`, `502 voice_failed`. On `409` and `502`, you can still send the recording without a `body`.
 
 ### `GET /api/v1/uploads/{id}`
 

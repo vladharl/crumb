@@ -520,6 +520,89 @@ textarea.field.details { flex: 0 1 200px; min-height: 120px; }
 }
 .type-btn svg { width: 15px; height: 15px; }
 [data-planned]:empty { display: none; }
+.voice-start { width: 100%; justify-content: center; min-height: 48px; }
+.voice-start svg { width: 15px; height: 15px; }
+.voice {
+  display: flex; align-items: center; gap: 8px;
+  box-sizing: border-box; min-height: 48px; padding: 5px 6px 5px 12px;
+  border: 1px solid var(--c-line-2); border-radius: var(--r-lg);
+  background: var(--c-bg); font-size: 13px;
+}
+.voice > svg { width: 15px; height: 15px; flex: none; }
+.voice.live { border-color: var(--c-accent); }
+.voice-dot { width: 9px; height: 9px; border-radius: 999px; background: var(--c-accent); animation: crumb-pulse 1.4s ease-in-out infinite; }
+.voice-time { flex: 1; font-variant-numeric: tabular-nums; }
+.voice-name, .voice-wait { flex: 1; min-width: 0; }
+.voice.busy { flex-wrap: wrap; flex-shrink: 0; }
+.voice > .voice-scene { width: 100%; height: 76px; margin: 8px 0 2px; }
+/* Not on the bubble's path: its own placement would then scale from the wrong corner. */
+.vs-bubble, .vs-crumb, .vs-dot, .vs-ticket { transform-box: fill-box; }
+.vs-bubble { fill: var(--mark-body); transform-origin: 50% 100%; animation: vs-bubble 4s ease-in-out var(--at) infinite; }
+.vs-crumb { fill: var(--mark-crumb); transform-origin: 50% 100%; animation: vs-crumb 4s linear var(--at) infinite; }
+.vs-x { transform: translate(125.5px, 1px); animation: vs-x 4s linear var(--at) infinite; }
+.vs-y { animation: vs-y 4s linear var(--at) infinite; }
+.vs-dot { fill: var(--mark-body); transform-origin: center; animation: vs-dot1 4s var(--ease) var(--at) infinite; }
+.vs-dot2 { animation-name: vs-dot2; }
+.vs-dot3 { animation-name: vs-dot3; }
+.vs-ticket { transform-origin: 50% 100%; animation: vs-ticket 4s ease-out var(--at) infinite; }
+.vs-card { fill: var(--c-surface-2); stroke: var(--c-line-2); }
+.vs-line { stroke: var(--c-ink-3); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 60; animation: vs-line1 4s ease-in-out var(--at) infinite; }
+.vs-line1 { stroke: var(--c-ink); }
+.vs-line2 { animation-name: vs-line2; }
+.vs-line3 { animation-name: vs-line3; }
+@keyframes vs-x {
+  0%, 8% { transform: translate(0, 0); }
+  18% { transform: translate(33.5px, 0); }
+  28% { transform: translate(61.5px, 0); }
+  38% { transform: translate(89.5px, 0); }
+  50%, 75% { transform: translate(125.5px, 1px); }
+  90%, 100% { transform: translate(0, 0); }
+}
+@keyframes vs-y {
+  0% { transform: translateY(0); animation-timing-function: ease-in-out; }
+  5% { transform: translateY(3px); animation-timing-function: ease-in-out; }
+  8% { transform: translateY(-1px); animation-timing-function: ease-out; }
+  12% { transform: translateY(-14px); animation-timing-function: ease-in; }
+  18% { transform: translateY(27px); animation-timing-function: ease-out; }
+  23% { transform: translateY(5px); animation-timing-function: ease-in; }
+  28% { transform: translateY(27px); animation-timing-function: ease-out; }
+  33% { transform: translateY(5px); animation-timing-function: ease-in; }
+  38% { transform: translateY(27px); animation-timing-function: ease-out; }
+  45% { transform: translateY(-15px); animation-timing-function: ease-in; }
+  50%, 75% { transform: translateY(0); animation-timing-function: ease-out; }
+  82% { transform: translateY(-16px); animation-timing-function: ease-in; }
+  90% { transform: translateY(1.5px); animation-timing-function: ease-out; }
+  91.5% { transform: translateY(3px); animation-timing-function: ease-in-out; }
+  95.5% { transform: translateY(-1.2px); animation-timing-function: ease-in-out; }
+  100% { transform: translateY(0); }
+}
+@keyframes vs-crumb {
+  0%, 4%, 8%, 16.5%, 26.5%, 36.5%, 48.5%, 56%, 71%, 77%, 88.5%, 95%, 100% { transform: scale(1); }
+  6%, 73.5% { transform: scale(1.14, 0.82); }
+  18%, 28%, 38% { transform: scale(1.3, 0.7); }
+  20.5%, 30.5%, 40.5% { transform: scale(0.92, 1.1); }
+  50%, 90% { transform: scale(1.2, 0.8); }
+}
+@keyframes vs-bubble {
+  0%, 14%, 88.5%, 100% { transform: scale(1); }
+  5% { transform: scale(1.07, 0.9); }
+  9% { transform: scale(0.95, 1.07); }
+  91.5% { transform: scale(1.08, 0.9); }
+  95.5% { transform: scale(0.97, 1.04); }
+}
+@keyframes vs-ticket {
+  0%, 48.5%, 62%, 100% { transform: none; }
+  51% { transform: translateY(2px) rotate(-2.5deg) scale(1.02, 0.95); }
+  55% { transform: translateY(-2px) rotate(1.5deg); }
+  58.5% { transform: rotate(-0.6deg); }
+}
+@keyframes vs-dot1 { 0%, 17.5% { transform: scale(0); } 21%, 76% { transform: scale(1); } 81%, 100% { transform: scale(0); } }
+@keyframes vs-dot2 { 0%, 27.5% { transform: scale(0); } 31%, 78% { transform: scale(1); } 83%, 100% { transform: scale(0); } }
+@keyframes vs-dot3 { 0%, 37.5% { transform: scale(0); } 41%, 80% { transform: scale(1); } 85%, 100% { transform: scale(0); } }
+@keyframes vs-line1 { 0%, 51% { stroke-dashoffset: 60; opacity: 0; } 52% { opacity: 1; } 58%, 77% { stroke-dashoffset: 0; opacity: 1; } 84%, 100% { stroke-dashoffset: 60; opacity: 0; } }
+@keyframes vs-line2 { 0%, 56% { stroke-dashoffset: 60; opacity: 0; } 57% { opacity: 1; } 64%, 78.5% { stroke-dashoffset: 0; opacity: 1; } 85.5%, 100% { stroke-dashoffset: 60; opacity: 0; } }
+@keyframes vs-line3 { 0%, 62% { stroke-dashoffset: 60; opacity: 0; } 63% { opacity: 1; } 69%, 80% { stroke-dashoffset: 0; opacity: 1; } 87%, 100% { stroke-dashoffset: 60; opacity: 0; } }
+.voice-hint { margin: 0; color: var(--c-ink-2); font-size: 11.5px; line-height: 1.5; }
 .record { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; }
 .record label { display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; }
 .record details { color: var(--c-ink-2); font-size: 11.5px; line-height: 1.5; }
@@ -842,6 +925,7 @@ textarea.field.reply-box { flex: 1; min-height: 0; max-height: 160px; resize: no
     scroll-behavior: auto !important;
   }
   .skel { background: var(--c-surface-2); }
+  .voice-scene * { animation: none !important; }
 }
 
 .annot {

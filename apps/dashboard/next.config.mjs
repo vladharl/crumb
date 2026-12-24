@@ -112,6 +112,10 @@ const nextConfig = {
           resolve(__dirname, "lib/ai/transcribe.community.ts"),
         ),
         new webpack.NormalModuleReplacementPlugin(
+          /^@\/lib\/ai\/voice-ticket$/,
+          resolve(__dirname, "lib/ai/voice-ticket.community.ts"),
+        ),
+        new webpack.NormalModuleReplacementPlugin(
           /^@\/lib\/ai\/summarize$/,
           resolve(__dirname, "lib/ai/summarize.community.ts"),
         ),
