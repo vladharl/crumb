@@ -33,9 +33,12 @@ async function openForm(page: Page, baseURL: string) {
   await page.evaluate(() => (window as unknown as { crumb: { open(): void } }).crumb.open());
   const start = page.locator('[data-act="new"]').first();
   const title = page.locator('input[data-act="title"]');
-  await expect(start.or(title).first()).toBeVisible();
-  if (!(await title.isVisible())) await start.click();
-  await expect(title).toBeVisible();
+  // With no requests yet, the list turns into the form when it lands, which can
+  // take the start button away in the middle of the click.
+  await expect(async () => {
+    if (!(await title.isVisible())) await start.click({ timeout: 1000 });
+    await expect(title).toBeVisible({ timeout: 1000 });
+  }).toPass();
 }
 
 async function send(page: Page): Promise<string> {
