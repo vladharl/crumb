@@ -18,6 +18,7 @@ import { AppState, Platform } from "react-native";
 import { Crumb, type CrumbOptions, type DeviceContext } from "./core";
 
 export * from "./core";
+export { CrumbButton, CrumbProvider, useCrumb, type CrumbProviderProps, type Recorder } from "./screens";
 
 type NetInfoLike = {
   addEventListener(cb: (s: { isConnected: boolean | null }) => void): () => void;

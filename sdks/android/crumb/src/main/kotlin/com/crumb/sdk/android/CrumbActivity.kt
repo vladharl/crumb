@@ -88,6 +88,7 @@ class CrumbActivity : Activity() {
     private var voice: File? = null
     private var voiceMs = 0L
     private var formNote: String? = null
+    private var noteView: View? = null
     private var menu: View? = null
 
     private enum class Mic { OFF, RECORDING, WORKING }
@@ -249,6 +250,8 @@ class CrumbActivity : Activity() {
 
     private fun loadHome() {
         loadWaiting()
+        // Someone is looking: don't make them wait for the next try.
+        background({ need().run { if (waiting().isNotEmpty()) flush(force = true) } }, {}) {}
         background({ need().myRequests() }, { problem = words.error(it); if (screen == Home) draw() }) {
             requests = it
             problem = null
@@ -322,11 +325,12 @@ class CrumbActivity : Activity() {
             }
         }
         body.addView(chip, LinearLayout.LayoutParams(WRAP_CONTENT, kit.dp(48)))
-        body.addView(field(words["title"], titleText, 300, 18f, single = true) { titleText = it }.apply { isEnabled = typing }, rowParams(0).apply { topMargin = kit.dp(10) })
+        body.addView(field(words["title"], titleText, 300, 18f, single = true) { titleText = it; if (it.isNotBlank() && voice == null) { formNote = null; noteView?.visibility = View.GONE } }.apply { isEnabled = typing }, rowParams(0).apply { topMargin = kit.dp(10) })
         body.addView(View(this).apply { setBackgroundColor(look.line) }, LinearLayout.LayoutParams(MATCH_PARENT, kit.dp(1)))
         body.addView(field(words["details"], detailsText, 20_000, 16f, single = false) { detailsText = it }.apply { minLines = 5; isEnabled = typing }, rowParams(8))
         if (pictures.isNotEmpty() || voice != null) body.addView(attachments(pictures, voice))
-        formNote?.let { body.addView(text(it, 14f, look.alert).apply { setPadding(0, kit.dp(8), 0, 0); announce(this) }) }
+        noteView = formNote?.let { text(it, 14f, look.alert).apply { setPadding(0, kit.dp(8), 0, 0); announce(this) } }
+        noteView?.let(body::addView)
         page.addView(scroll(body), LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
         page.addView(formBar())
     }

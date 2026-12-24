@@ -275,13 +275,15 @@ class Crumb(
 
     private fun requests(): List<MyRequest> {
         val seen = seen()
+        // A reply from long before the customer first opened it here is not news.
+        val news = iso(clock() - 14L * 24 * 3600_000)
         return (call("items")["items"] as? JsonArray).orEmpty().map {
             val o = it.jsonObject
             val id = o.str("short_id") ?: ""
             val last = o.str("last_vendor_reply_at")
             MyRequest(
                 id, o.str("title") ?: "", o.str("status") ?: "", o.str("turn"), o.str("updated_at") ?: "",
-                type(o.str("type")), o.str("merged") == "true", last, last != null && last > (seen[id] ?: ""),
+                type(o.str("type")), o.str("merged") == "true", last, last != null && last > (seen[id] ?: news),
             )
         }
     }

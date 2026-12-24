@@ -391,6 +391,8 @@ public actor Crumb {
     public func myRequests() async throws -> [MyRequest] {
         let items = try await call("items")["items"] as? [[String: Any]] ?? []
         let seen = loadSeen()
+        // A reply from long before the customer first opened it here is not news.
+        let news = Self.iso(now().addingTimeInterval(-14 * 24 * 3600))
         return items.map {
             let id = $0["short_id"] as? String ?? ""
             let last = $0["last_vendor_reply_at"] as? String
@@ -399,7 +401,7 @@ public actor Crumb {
                              updatedAt: $0["updated_at"] as? String ?? "",
                              type: ($0["type"] as? String).flatMap(FeedbackType.init(rawValue:)),
                              merged: $0["merged"] as? Bool ?? false, lastTeamReplyAt: last,
-                             unread: last.map { $0 > (seen[id] ?? "") } ?? false)
+                             unread: last.map { $0 > (seen[id] ?? news) } ?? false)
         }
     }
 

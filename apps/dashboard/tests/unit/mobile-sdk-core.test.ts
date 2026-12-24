@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Crumb, CrumbError, memoryStorage, backoff, tokenSubject, MAX_QUEUE } from "../../../../sdks/react-native/src/core";
+import { contrast, lookOf, wordsOf } from "../../../../sdks/react-native/src/look";
+import { STRINGS } from "../../../../sdks/react-native/src/strings";
 
 type Call = { url: string; init: RequestInit };
 
@@ -237,5 +239,57 @@ describe("mobile SDK core queue", () => {
   it("reads the subject of a token", () => {
     expect(tokenSubject(jwt("zoë@é.test"))).toBe("zoë@é.test");
     expect(tokenSubject("nonsense")).toBeUndefined();
+  });
+});
+
+describe("mobile SDK screens: colors, words, outcome", () => {
+  it("tells sent, waiting and refused apart", async () => {
+    let answer = json(503, {});
+    const c = new Crumb({ baseUrl: "https://c.test", storage: memoryStorage(), fetch: fakeFetch(() => answer.clone()).f });
+    c.identify({ token: () => "tok" });
+    const { ref } = await c.submit({ type: "bug", title: "x" });
+    await c.flush();
+    expect(await c.state(ref)).toEqual({ is: "waiting" });
+    answer = json(201, { short_id: "FB-1" });
+    await c.flush({ force: true });
+    expect(await c.state(ref)).toEqual({ is: "sent" });
+    answer = json(403, { error: "submitter_blocked" });
+    const no = await c.submit({ type: "bug", title: "y" });
+    await c.flush();
+    expect(await c.state(no.ref)).toEqual({ is: "refused", code: "submitter_blocked" });
+  });
+
+  it("does not call an old reply news on a new phone", async () => {
+    const at = "2026-12-01T10:00:00.000Z";
+    const items = { items: [{ short_id: "FB-1", title: "x", status: "open", updated_at: at, last_vendor_reply_at: at }] };
+    const on = (day: string) => {
+      const c = new Crumb({ baseUrl: "https://c.test", storage: memoryStorage(), fetch: fakeFetch(() => json(200, items)).f, now: () => Date.parse(day) });
+      c.identify({ token: () => "tok" });
+      return c.unreadCount();
+    };
+    expect(await on("2026-12-10T00:00:00Z")).toBe(1);
+    expect(await on("2026-12-20T00:00:00Z")).toBe(0);
+  });
+
+  it("keeps buttons readable in any color, light and dark", () => {
+    for (const accent of [null, "#2F5BFF", "#fff", "#000", "#FFD400", "#5B2EE5", "nope"]) {
+      for (const dark of [false, true]) {
+        const l = lookOf(accent, dark);
+        expect(contrast(l.fill, l.onFill), `${accent} ${dark}`).toBeGreaterThanOrEqual(4.4);
+        expect(contrast(l.fill, l.ground)).toBeGreaterThanOrEqual(1.25);
+      }
+    }
+    expect(lookOf("#2F5BFF", false).fill).toBe("#1D5540");
+  });
+
+  it("finds the closest language", () => {
+    expect(wordsOf("de-AT").t("send")).toBe(STRINGS.de!.send);
+    expect(wordsOf("xx").tag).toBe("en");
+    expect(wordsOf("en").error(new CrumbError("offline"))).toBe(STRINGS.en!.errOffline);
+  });
+
+  it("has every word in every language", () => {
+    const keys = Object.keys(STRINGS.en!);
+    for (const [tag, table] of Object.entries(STRINGS)) expect(Object.keys(table), tag).toEqual(keys);
   });
 });

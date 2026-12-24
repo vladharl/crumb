@@ -12,15 +12,15 @@ function seed() {
   return {
     next: 15,
     items: [
-      { short_id: "FB-14", title: "Let me split an order between two drivers", type: "idea", status: "planned", turn: "team", min: 60 * 26, messages: [
-        msg("customer", "Dana Reyes", "On busy Fridays one driver can’t carry a catering order.", 60 * 50),
-        msg("vendor", "Priya", "Good idea. We planned it for the next release.", 60 * 26),
+      { short_id: "FB-14", title: "Let me split an order between two drivers", type: "idea", status: "planned", turn: "team", min: 60 * 24 * 20, messages: [
+        msg("customer", "Dana Reyes", "On busy Fridays one driver can’t carry a catering order.", 60 * 24 * 22),
+        msg("vendor", "Priya", "Good idea. We planned it for the next release.", 60 * 24 * 20),
       ] },
       { short_id: "FB-12", title: "The order screen freezes after a refund", type: "bug", status: "progress", turn: "you", min: 9, messages: [
         msg("customer", "Dana Reyes", "I refunded order 1182, and the screen stopped answering. I had to close the app.", 60 * 5),
         msg("vendor", "Marcus", "Thanks Dana. Does it also happen when you refund only part of an order?", 9),
       ] },
-      { short_id: "FB-9", title: "Can I export last month’s tips?", type: "question", status: "resolved", turn: null, min: 60 * 24 * 6, messages: [] },
+      { short_id: "FB-9", title: "Can I export last month’s tips?", type: "question", status: "resolved", turn: null, min: 60 * 24 * 30, messages: [] },
     ],
     files: new Map(),
     refs: new Map(),
@@ -38,7 +38,7 @@ export function start(port = 4700, { accent = "#5B2EE5", draftMs = 2500 } = {}) 
     const path = url.pathname;
     const json = (status, body) => {
       if (!path.startsWith("/__")) log.push({ method: req.method, path, status });
-      res.writeHead(status, { "content-type": "application/json", "access-control-allow-origin": "*", "access-control-allow-headers": "*" });
+      res.writeHead(status, { "content-type": "application/json", "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, content-type" });
       res.end(JSON.stringify(body));
     };
     if (req.method === "OPTIONS") return json(200, {});

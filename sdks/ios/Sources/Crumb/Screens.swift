@@ -38,7 +38,7 @@ final class ScreensModel: ObservableObject {
 
     // Form. Kept while the customer looks at another screen.
     @Published var type: FeedbackType = .idea
-    @Published var title = "" { didSet { dirty() } }
+    @Published var title = "" { didSet { dirty(); if !title.isEmpty, voice == nil { note = nil } } }
     @Published var details = "" { didSet { dirty() } }
     @Published var pictures: [Picture] = [] { didSet { dirty() } }
     @Published var voice: URL? { didSet { dirty() } }
@@ -125,6 +125,8 @@ final class ScreensModel: ObservableObject {
 
     func loadHome() async {
         await loadWaiting()
+        // Someone is looking: don't make them wait for the next try.
+        if !waiting.isEmpty { Task { await crumb?.flush(force: true) } }
         do {
             requests = try await need().myRequests()
             problem = nil

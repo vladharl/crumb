@@ -108,6 +108,9 @@ export type Profile = { team: string; accent: string | null; voice: boolean };
 // What Crumb heard in a recording, for the customer to check. type is null when it couldn't tell.
 export type VoiceDraft = { type: FeedbackType | null; title: string; body: string };
 
+// What became of a report. code: why Crumb refused it.
+export type SubmitState = { is: "sent" | "waiting" } | { is: "refused"; code: string };
+
 // `code` is Crumb's error code ("submitter_blocked"), or "offline", or "http_500".
 export class CrumbError extends Error {
   constructor(public code: string, public status = 0) {
@@ -118,9 +121,11 @@ export class CrumbError extends Error {
 
 const KEY = "crumb.queue.v1";
 const SEEN = "crumb.seen.v1";
+const PROFILE = "crumb.profile.v1";
 export const MAX_FILES = 5;
 export const MAX_QUEUE = 100;
 export const MAX_AGE_MS = 30 * 24 * 3600_000;
+const NEWS_MS = 14 * 24 * 3600_000;
 const BASE_WAIT = 5_000;
 const MAX_WAIT = 30 * 60_000;
 export const MAX_VOICE_MS = 120_000;
@@ -168,13 +173,14 @@ export class Crumb {
   private queue: Queued[] | null = null;
   private owner: string | undefined;
   private listeners = new Set<() => void>();
+  private refused = new Map<string, string>(); // this run of the app
   private flushing: Promise<unknown> | null = null;
   private fetcher: typeof fetch;
   private now: () => number;
 
   constructor(opts: CrumbOptions) {
     this.opts = { ...opts, baseUrl: opts.baseUrl.replace(/\/+$/, "") };
-    this.fetcher = opts.fetch ?? fetch;
+    this.fetcher = opts.fetch ?? ((url, init) => fetch(url, init));
     this.now = opts.now ?? Date.now;
   }
 
@@ -248,6 +254,13 @@ export class Crumb {
       .filter(i => i.kind !== "reaction" && this.mine(i))
       .map(i => ({ ref: i.ref, title: i.title, writtenAt: i.writtenAt }))
       .reverse();
+  }
+
+  // Still waiting, sent, or refused. Ask after flush() to know how a submit() went.
+  async state(ref: string): Promise<SubmitState> {
+    const code = this.refused.get(ref);
+    if (code) return { is: "refused", code };
+    return { is: (await this.load()).some(i => i.ref === ref) ? "waiting" : "sent" };
   }
 
   private mine(item: Queued): boolean {
@@ -367,6 +380,7 @@ export class Crumb {
   }
 
   private drop(item: Queued, error: string): Outcome {
+    this.refused.set(item.ref, error);
     this.remove(item.ref);
     this.opts.onDropped?.({ ref: item.ref, error });
     return "drop";
@@ -438,7 +452,14 @@ export class Crumb {
   // Your workspace's name and color, for the ready-made screens.
   async profile(): Promise<Profile> {
     const j = await this.call<{ workspace?: { name?: string; accent?: string | null; voice?: boolean } }>("/api/v1/me");
-    return { team: j.workspace?.name ?? "", accent: j.workspace?.accent ?? null, voice: !!j.workspace?.voice };
+    const p = { team: j.workspace?.name ?? "", accent: j.workspace?.accent ?? null, voice: !!j.workspace?.voice };
+    await this.opts.storage.setItem(PROFILE, JSON.stringify(p));
+    return p;
+  }
+
+  // The profile from last time, so the screens don't change color as they open.
+  async lastProfile(): Promise<Profile | null> {
+    try { return JSON.parse((await this.opts.storage.getItem(PROFILE)) ?? "null") as Profile | null; } catch { return null; }
   }
 
   // The customer's own requests, newest first, with whose turn it is.
@@ -447,10 +468,12 @@ export class Crumb {
       short_id: string; title: string; status: string; turn?: string | null; updated_at: string; type?: FeedbackType; merged?: boolean; last_vendor_reply_at?: string | null;
     }> }>("/api/v1/items");
     const seen = await this.seen();
+    // A reply from long before the customer first opened it here is not news.
+    const news = new Date(this.now() - NEWS_MS).toISOString();
     return (j.items ?? []).map(i => ({
       shortId: i.short_id, title: i.title, status: i.status, turn: i.turn ?? null, updatedAt: i.updated_at,
       type: i.type, merged: !!i.merged, lastTeamReplyAt: i.last_vendor_reply_at ?? null,
-      unread: !!i.last_vendor_reply_at && i.last_vendor_reply_at > (seen[i.short_id] ?? ""),
+      unread: !!i.last_vendor_reply_at && i.last_vendor_reply_at > (seen[i.short_id] ?? news),
     }));
   }
 
