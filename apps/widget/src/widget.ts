@@ -57,6 +57,9 @@ type Config = {
   /** `data-capture-logs="false"` (or the older data-capture-errors): don't
    *  keep the page's recent logs (logs.ts). On unless the host turns it off. */
   captureLogs: boolean;
+  /** `data-page-details="false"`: a request carries only the page's origin and
+   *  path, not its title, query string, fragment or referrer. */
+  pageDetails: boolean;
   /** `data-app-version`: the host app's build, sent with each new request. */
   appVersion?: string;
   /** `data-locale`: the widget's language (BCP 47), ahead of the page's
@@ -314,6 +317,7 @@ function readConfig(): Config | null {
     recordNetworkBodies: d("recordNetworkBodies") !== "false",
     recordOff: d("record") === "off",
     captureLogs: d("captureLogs") !== "false" && d("captureErrors") !== "false",
+    pageDetails: d("pageDetails") !== "false",
     appVersion: d("appVersion") || undefined,
     locale: d("locale") || undefined,
   };
@@ -1589,9 +1593,9 @@ function init(config: Config) {
   // and again on the server.
   function submissionContext() {
     return {
-      page_url: redactUrl(location.href),
-      page_title: document.title || undefined,
-      referrer: document.referrer ? redactUrl(document.referrer) : undefined,
+      page_url: config.pageDetails ? redactUrl(location.href) : location.origin + location.pathname,
+      page_title: config.pageDetails ? document.title || undefined : undefined,
+      referrer: config.pageDetails && document.referrer ? redactUrl(document.referrer) : undefined,
       user_agent: navigator.userAgent,
       os: currentOs(),
       viewport: { w: window.innerWidth, h: window.innerHeight },
@@ -2949,6 +2953,14 @@ function init(config: Config) {
       else if (isTwo()) panel.querySelector<HTMLElement>('.pane-main [data-act="back"]')?.click();
       else closeApi();
     }
+  });
+
+  // Typing in the widget stays in it. Outside the shadow root the key's target
+  // reads as the host element, not a text box, so a page's own one-key
+  // shortcuts (j, k, ?) would act on it and swallow the letter.
+  host.addEventListener("keydown", (e) => {
+    const from = e.composedPath()[0] as HTMLElement;
+    if (e.key.length === 1 && !e.metaKey && !e.ctrlKey && /^(INPUT|TEXTAREA)$/.test(from.tagName)) e.stopPropagation();
   });
 
   // Last-chance flush of buffered usage events when the page goes away.
