@@ -51,7 +51,7 @@ export function RoutePanel({ itemShortId, route, canMove, canFix }: { itemShortI
           </Line>
         )}
         {d?.movedBy && <Line label="Moved">By {d.movedBy}, from {LANE_LABEL[d.first].toLowerCase()}</Line>}
-        {verdict && <Line label={verdict.merged ? "Approved" : "Turned down"} at={verdict.at}>{verdict.noReview ? "No review: the test customer's report" : verdict.by ? `By ${verdict.by} on GitHub` : "On GitHub"}</Line>}
+        {verdict && <Line label={!verdict.merged ? "Turned down" : verdict.noReview ? "Shipped" : "Approved"} at={verdict.at}>{verdict.noReview ? "Without approval" : verdict.by ? `By ${verdict.by} on GitHub` : "On GitHub"}</Line>}
         {told && <Line label="Customer told" at={told}>By email</Line>}
         {error && <p role="alert" className="text-xs" style={{ margin: 0, color: "var(--err-text)" }}>{errorMessage(error)}</p>}
       </div>

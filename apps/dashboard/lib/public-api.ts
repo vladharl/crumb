@@ -35,8 +35,6 @@ export type CustomerCtx = {
   user: typeof accountUsers.$inferSelect;
   /** How the identity was established. "jwt" is the secure path. */
   auth: "jwt" | "trusted_email";
-  /** The test link's pass, when it carries one (lib/fix/pass.ts). */
-  fixPass?: string;
 };
 
 /**
@@ -141,11 +139,11 @@ async function resolveFromJwt(token: string): Promise<{ ok: true; ctx: CustomerC
     return { ok: false, status, error: `jwt_${result.reason}` };
   }
 
-  const { sub: email, name, account_name, role, arr, locale, fix_pass } = result.claims;
+  const { sub: email, name, account_name, role, arr, locale } = result.claims;
   const ctx = await upsertAccountAndUser(ws.id, email, name ?? null, account_name, role ?? null);
   await applyTokenArr(ws.id, ctx.account, arr);
   await markSeen(ctx.user);
-  return { ok: true, ctx: { workspace: ws, user: await keepLocale(ctx.user, locale), auth: "jwt", ...(typeof fix_pass === "string" && fix_pass.length <= 100 ? { fixPass: fix_pass } : {}) } };
+  return { ok: true, ctx: { workspace: ws, user: await keepLocale(ctx.user, locale), auth: "jwt" } };
 }
 
 async function upsertAccountAndUser(

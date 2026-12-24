@@ -68,3 +68,9 @@ export function checkWorkflow(text: string): WorkflowState {
   }
   return "ok";
 }
+
+/** Did the team fill in what shipping needs? The workflow refuses to ship without it. */
+export function canShip(text: string): boolean {
+  const theirs = splitWorkflow(text)?.theirs ?? [];
+  return ["CHECK", "DEPLOY", "HEALTH"].every((k) => theirs.some((l) => new RegExp(`^\\s*${k}:\\s*(?!""|''|#)\\S`).test(l)));
+}

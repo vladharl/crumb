@@ -1,5 +1,6 @@
 // The brake: when too many automatic fixes turn out bad, Crumb stops starting
-// them and asks an admin to look. Pure.
+// them and asks an admin to look. One that went wrong on its way to the live
+// app, or after it, is enough: nobody looked at that change before. Pure.
 
 export const BRAKE_LOOK = 5;
 export const BRAKE_BAD = 3;
@@ -15,8 +16,10 @@ export function endedWell(r: Ended): boolean | null {
   return null;
 }
 
-/** `runs` newest first. The newest five that ended, or fewer: three bad ones stop it. */
+/** `runs` newest first. The newest five that ended, or fewer: three bad ones stop it, or one that shipped badly. */
 export function brake(runs: readonly Ended[]): { bad: number; of: number } | null {
+  const newest = runs.find((r) => endedWell(r) !== null);
+  if (newest?.status === "people" && !newest.verdict && ["ship", "undone", "stuck"].includes(newest.why ?? "")) return { bad: 1, of: 1 };
   const last = runs.map(endedWell).filter((v) => v !== null).slice(0, BRAKE_LOOK);
   const bad = last.filter((v) => !v).length;
   return bad >= BRAKE_BAD ? { bad, of: last.length } : null;

@@ -7,11 +7,6 @@ test.use({ storageState: { cookies: [], origins: [] } });
 
 test("the open request follows an automatic fix to Live", async ({ page }) => {
   let step: string | null = "writing";
-  await page.route("**/api/v1/items", async (route) => {
-    if (route.request().method() !== "POST") return route.continue();
-    const res = await route.fetch();
-    return route.fulfill({ response: res, json: { ...(await res.json()), fixing: true } });
-  });
   await page.route(/\/api\/v1\/items\/FB-\d+/, async (route) => {
     const res = await route.fetch();
     const data = await res.json();

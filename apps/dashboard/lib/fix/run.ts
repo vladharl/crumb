@@ -1,6 +1,6 @@
 import "server-only";
 import { and, desc, eq, inArray, isNotNull, isNull, lt } from "drizzle-orm";
-import { accountUsers, db, fixRuns, items, workspaceUsers, type FixRun, type Workspace, type WorkspaceUser } from "@crumb/db";
+import { db, fixRuns, items, workspaceUsers, type FixRun, type Workspace, type WorkspaceUser } from "@crumb/db";
 import { createIssue, githubApi, issueTicketRef } from "@/lib/integrations/github";
 import { githubAccess } from "@/lib/integrations/github-scope";
 import { fixChat, fixConfigured, FIX_MODEL } from "@/lib/ai/fix";
@@ -14,7 +14,7 @@ import { log } from "@/lib/log";
 import { checkRepo, loadRepo, repoSetup, type RepoSetup } from "./repo";
 import { usePass } from "./pass";
 import { FIX_LABEL, issueBody, issueTitle, PERSON_LABEL, prFromComments, READY_LABEL, SHIP_LABEL, SHIPPED_LABEL, SHIPPING_LABEL, UNDONE_LABEL } from "./issue";
-import { isTestCustomer, readFixAuto, type FixLimits } from "./auto";
+import { readFixAuto, type FixLimits } from "./auto";
 import { writeFix } from "./write";
 
 // "Fix with AI": a teammate clicks (or the team's rules start it: lib/flow),
@@ -51,21 +51,18 @@ export async function startFix(ws: Workspace, user: WorkspaceUser, itemShortId: 
   if (!fixAvailable(ws)) return { ok: false, error: "not_entitled" };
   const repo = ws.githubDefaultRepo;
   if (!repo) return { ok: false, error: "no_fix_repo" };
-  const [item] = await db.select({ id: items.id, title: items.title, body: items.body, type: items.type, source: items.source, submitterId: items.submitterId })
+  const [item] = await db.select({ id: items.id, title: items.title, body: items.body, type: items.type, source: items.source })
     .from(items).where(and(eq(items.workspaceId, ws.id), eq(items.shortId, itemShortId))).limit(1);
   if (!item) return { ok: false, error: "not_found" };
   await expire(item.id);
 
-  // Only what a teammate wrote as the test customer may skip review, and only
-  // with the pass an admin made for that one report (./pass).
+  // Only what a rule picked while an admin allows shipping may skip review:
+  // lib/flow makes a pass for that one report (./pass). A click never has one.
   const cfg = readFixAuto(ws.fix, repo);
-  let ship = false;
-  if (cfg.mode === "ship" && item.source === WIDGET_SOURCE && item.submitterId) {
-    const [by] = await db.select({ email: accountUsers.email }).from(accountUsers).where(eq(accountUsers.id, item.submitterId)).limit(1);
-    ship = isTestCustomer(by?.email ?? null, ws.slug) && await usePass(ws.id, item.id, repo);
-  }
-  const ready = await repoReady(ws, repo, ship);
+  const asked = auto && cfg.dial === "ship" && item.source === WIDGET_SOURCE && await usePass(ws.id, item.id, repo);
+  const ready = await repoReady(ws, repo, asked);
   if (!ready.ok) return ready;
+  const { ship } = ready;
   // One metered AI unit for the whole run. The run goes on after the click:
   // it takes a minute or more, and the card shows where it is.
   const budget = await withAiBudget(ws, async () => {
@@ -93,18 +90,19 @@ async function repoReady(ws: Workspace, repo: string, ship: boolean) {
 /** Why automatic fixes can't start in the default repository, or null: asked when an admin turns them on. */
 export async function fixProblem(ws: Workspace, ship: boolean): Promise<string | null> {
   const r = await repoReady(ws, ws.githubDefaultRepo!, ship);
-  return r.ok ? null : r.error;
+  if (!r.ok) return r.error;
+  return ship && !r.ship ? "needs_approval" : null;
 }
 
 /**
  * Which setup steps the default repository has, for the page where an admin
  * does them. Null: GitHub didn't answer.
  */
-export async function fixSetup(ws: Workspace, ship: boolean): Promise<RepoSetup | null> {
+export async function fixSetup(ws: Workspace): Promise<RepoSetup | null> {
   const repo = ws.githubDefaultRepo!;
   try {
     const [setup, [opened]] = await Promise.all([
-      repoSetup(githubAccess(ws)!, repo, ship),
+      repoSetup(githubAccess(ws)!, repo),
       db.select({ id: fixRuns.id }).from(fixRuns).where(and(eq(fixRuns.workspaceId, ws.id), eq(fixRuns.repo, repo), isNotNull(fixRuns.prUrl))).limit(1),
     ]);
     return { ...setup, actions: setup.actions || !!opened };

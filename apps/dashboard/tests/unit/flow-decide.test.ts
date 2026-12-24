@@ -151,9 +151,13 @@ describe("where a request goes", () => {
 describe("the brake", () => {
   const run = (x: "merged" | "rejected" | "tests" | "ship" | "undone" | "stuck" | "unsure" | "open") =>
     x === "merged" || x === "rejected" ? { status: "ready", why: null, verdict: x } : x === "open" ? { status: "ready", why: null, verdict: null } : { status: "people", why: x, verdict: null };
+  it("stops at the first one that went wrong while it shipped", () => {
+    for (const x of ["ship", "undone", "stuck"] as const) expect(brake([run("open"), run(x), run("merged")])).toEqual({ bad: 1, of: 1 });
+    // One that a later good fix followed is history.
+    expect(brake([run("merged"), run("undone")])).toBeNull();
+  });
   it("stops at three bad ones of the last five that ended", () => {
-    expect(brake([run("rejected"), run("tests"), run("ship")])).toEqual({ bad: 3, of: 3 });
-    expect(brake([run("undone"), run("undone"), run("stuck")])).toEqual({ bad: 3, of: 3 });
+    expect(brake([run("rejected"), run("tests"), run("tests")])).toEqual({ bad: 3, of: 3 });
     expect(brake([run("rejected"), run("merged"), run("tests"), run("merged"), run("rejected")])).toEqual({ bad: 3, of: 5 });
     expect(brake([run("rejected"), run("merged"), run("tests"), run("merged"), run("merged"), run("rejected"), run("rejected")])).toBeNull();
     // A run that made no change, or is still open, says nothing.
@@ -167,7 +171,7 @@ describe("the team's limits", () => {
     expect(readLimits({ lines: 500, files: 9, perDay: 1000 })).toEqual({ lines: 20, files: 2, perDay: 20, never: [] });
     expect(readLimits({ lines: 6, files: 1, perDay: 3 })).toMatchObject({ lines: 6, files: 1, perDay: 3 });
     expect(readLimits({ lines: -4, files: 0, perDay: NaN })).toMatchObject({ lines: 2, files: 1, perDay: 20 });
-    expect(readFixAuto({ repo: "a/b", auto: "all", dial: "yes" as never }, "a/b")).toMatchObject({ mode: "off", dial: "off" });
+    expect(readFixAuto({ repo: "a/b", dial: "yes" as never }, "a/b").dial).toBe("off");
     expect(readFixAuto({ repo: "a/b", dial: "draft" }, "a/other").dial).toBe("off");
   });
   it("keeps a fix out of the folders the team named", () => {

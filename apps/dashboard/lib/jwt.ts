@@ -23,10 +23,6 @@ export type IdentityClaims = {
    *  dollars. Fills the account's ARR unless a CRM, Stripe or a person set it
    *  (lib/arr-sources.ts). Anything but a finite number of 0 or more is ignored. */
   arr?: number;
-  /** Crumb's own test links only: lets one report ship without review
-   *  (lib/fix/pass.ts). Checked against the database, so writing one here
-   *  without an admin's click does nothing. */
-  fix_pass?: string;
   /** Expiry (seconds since epoch). Required. */
   exp: number;
   /** Issued-at (seconds since epoch). Required to bound clock skew. */

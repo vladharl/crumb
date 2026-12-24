@@ -15,13 +15,12 @@ import { Info } from "../../insights/charts";
 import { AutoFixCard } from "./AutoFixCard";
 import { RepoSteps } from "./RepoSteps";
 import { ReviewerCard } from "./ReviewerCard";
-import { TestCustomer } from "./TestCustomer";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Auto-fix · Automation" };
 
 async function Steps({ ws, repo, ship }: { ws: Workspace; repo: string; ship: boolean }) {
-  return <RepoSteps repo={repo} setup={await fixSetup(ws, ship)} ship={ship} />;
+  return <RepoSteps repo={repo} setup={await fixSetup(ws)} ship={ship} />;
 }
 
 export default async function AutoFix() {
@@ -38,19 +37,14 @@ export default async function AutoFix() {
   const canEdit = user.role === "admin" && !isDemo(workspace);
   const repo = workspace.githubAppInstallId ? workspace.githubDefaultRepo : null;
   const setUp = canEdit && repo && fixAvailable(workspace) ? repo : null;
-  // Only the test customer's fixes may do without an approval, so the ruleset
-  // needs one as soon as real customers' bugs are fixed too.
-  const ship = fix.mode === "ship" && fix.dial !== "draft";
   return (
     <>
-      <PageHead title={<>Auto-fix <Info label="How auto-fix works">Crumb writes small code fixes on GitHub. An engineer approves every fix for a real customer before it goes live.</Info></>} />
+      <PageHead title={<>Auto-fix <Info label="How auto-fix works">Crumb writes small code fixes on GitHub. A teammate approves each one, unless you let fixes ship without approval.</Info></>} />
       {fixConfigured() && (
         <AutoFixCard key={`${repo} ${fix.limits.never.join()}`} canEdit={canEdit} canStop={user.role === "pm" && !isDemo(workspace)} view={{
           repo, rules, dial: fix.dial, limits: fix.limits, paused: fix.paused, tally,
         }}
-          testOn={fix.mode !== "off"}
-          steps={setUp && <Suspense fallback={<SkeletonLine width={140} />}><Steps ws={workspace} repo={setUp} ship={ship} /></Suspense>}
-          test={setUp && <TestCustomer repo={setUp} mode={fix.mode} testUrl={fix.testUrl} />} />
+          steps={setUp && <Suspense fallback={<SkeletonLine width={140} />}><Steps ws={workspace} repo={setUp} ship={fix.dial === "ship"} /></Suspense>} />
       )}
       <ReviewerCard canEdit={canEdit} on={agent.on} checks={[...agent.checks]} lastRunAt={last?.at ? new Date(last.at).toISOString() : null} />
     </>

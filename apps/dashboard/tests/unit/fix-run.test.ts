@@ -2,7 +2,7 @@ import { createHmac, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { eq, inArray } from "drizzle-orm";
 import { accounts, accountUsers, db, fixPasses, fixRuns, items, itemTickets, routingRules, workspaces, workspaceUsers } from "@crumb/db";
 
@@ -22,13 +22,13 @@ vi.mock("@/lib/flow/gate", () => ({ modelTested: () => true }));
 vi.mock("@/lib/entitlements", async (orig) => ({ ...(await orig<object>()), hasFeature: () => true, integrationsAllowed: () => true }));
 vi.mock("@/lib/ai/run", async (orig) => ({ ...(await orig<object>()), withAiBudget: async (_w: unknown, fn: () => Promise<unknown>) => ({ ok: true, value: await fn() }) }));
 
-const gh = vi.hoisted(() => ({ calls: [] as Array<{ path: string; method: string; body: Record<string, unknown> }>, workflow: true, file: null as string | null, isPrivate: true as boolean | undefined, approvals: 1, checks: ["test"], comments: [] as unknown[], opened: [] as unknown[], down: false, n: 40 }));
+const gh = vi.hoisted(() => ({ calls: [] as Array<{ path: string; method: string; body: Record<string, unknown> }>, workflow: true, file: null as string | null, isPrivate: true as boolean | undefined, approvals: 1, checks: ["test"], comments: [] as unknown[], opened: [] as string[], down: false, n: 40 }));
 vi.mock("@/lib/integrations/github", async (orig) => {
   const real = await orig<typeof import("@/lib/integrations/github")>();
   const api = async (_id: string, path: string, init?: RequestInit) => {
     gh.calls.push({ path, method: init?.method ?? "GET", body: init?.body ? JSON.parse(String(init.body)) : {} });
     if (gh.down) return new Response("{}", { status: 502 });
-    if (path.includes("/issues?creator=")) return Response.json(gh.opened);
+    if (path.includes("/issues?labels=")) return Response.json(gh.opened.filter((l) => path.includes(`labels=${l}&`)).map(() => ({ number: 3 })));
     if (path.endsWith("crumb-fix.yml")) return gh.workflow ? Response.json({ content: Buffer.from(gh.file ?? YML).toString("base64") }) : new Response("{}", { status: 404 });
     if (/^\/repos\/[^/]+\/[^/]+$/.test(path)) return Response.json({ default_branch: "main", private: gh.isPrivate });
     if (path.includes("/rules/branches/main")) return Response.json([
@@ -50,7 +50,7 @@ vi.mock("@/lib/integrations/github", async (orig) => {
 });
 
 import { fixProblem, fixSetup, latestFix, publishFix, startFix } from "@/lib/fix/run";
-import { makePass, takePass } from "@/lib/fix/pass";
+import { makePass } from "@/lib/fix/pass";
 import { settleItem } from "@/lib/flow/run";
 import { customerStep, MAX_AUTO_RUNS, readFixAuto } from "@/lib/fix/auto";
 import { untar } from "@/lib/fix/repo";
@@ -63,7 +63,8 @@ const FIX = "VERDICT: FIX\nCAUSE: It adds one to every size.\nFILE: src/list.ts\
 
 const TESTS = 'import { sizes } from "../src/list";\ntest("none", () => expect(sizes([])).toEqual([]));\n';
 const TEST = '<<<<<<< TEST\ntest("keeps a size", () => expect(sizes([4])).toEqual([4]));\n>>>>>>> END';
-const YML = readFileSync(join(__dirname, "../../public/crumb-fix.yml"), "utf8");
+const COPIED = readFileSync(join(__dirname, "../../public/crumb-fix.yml"), "utf8");
+const YML = COPIED.replace('CHECK: ""', 'CHECK: "test"').replace('DEPLOY: ""', 'DEPLOY: "deploy.yml"').replace('HEALTH: ""', 'HEALTH: "curl -f https://acme.test"');
 const SURE = ["VERSION A: BROKEN\nVERSION B: GOOD", "VERSION A: GOOD\nVERSION B: BROKEN"];
 
 function tarball(files: Record<string, string>): Buffer {
@@ -244,71 +245,92 @@ describe.skipIf(!reachable && !process.env.CI)("fix with AI", () => {
     beforeAll(async () => {
       [admin] = (await db.insert(workspaceUsers).values({ workspaceId: ws.id, email: `ad-${tag}@acme.test`, name: "Ada", initials: "A", role: "admin" }).returning()) as [typeof admin];
     });
-    const turn = async (auto: "off" | "test" | "ship" | "all", repo = "acme/app") => {
-      [ws] = (await db.update(workspaces).set({ fix: { repo, auto, by: admin.id } }).where(eq(workspaces.id, ws.id)).returning()) as [typeof ws];
+    const turn = async (dial: "off" | "watch" | "draft" | "ship", repo = "acme/app") => {
+      [ws] = (await db.update(workspaces).set({ fix: { repo, dial, by: admin.id } }).where(eq(workspaces.id, ws.id)).returning()) as [typeof ws];
     };
-    // As an admin's click on "Play the customer" and the request that follows.
-    const pass = async (itemId: string, over: { by?: string; repo?: string; email?: string } = {}) => {
-      const by = over.by ?? admin.id;
-      await takePass(ws, itemId, await makePass(ws.id, over.repo ?? "acme/app", by), over.email ?? `preview+${by}@${ws.slug}.invalid`);
-    };
-    async function report(who: "test" | "real", type: "bug" | "idea" = "bug") {
+    const rule = async () => { await db.insert(routingRules).values({ workspaceId: ws.id, name: "Small bugs", match: { types: ["bug"] }, outcome: "fix" }); };
+    beforeEach(async () => {
+      gh.approvals = 0;
+      await db.delete(fixRuns).where(eq(fixRuns.workspaceId, ws.id));
+      await db.delete(routingRules).where(eq(routingRules.workspaceId, ws.id));
+      await rule();
+    });
+    afterAll(() => { gh.approvals = 1; });
+    async function report(over: Partial<typeof items.$inferInsert> = {}) {
       const it = await request();
-      const email = who === "test" ? `preview+${it.id}@${ws.slug}.invalid` : `real-${it.id}@zebra.test`;
-      await db.update(accountUsers).set({ email }).where(eq(accountUsers.id, it.submitterId!));
-      const [item] = await db.update(items).set({ source: "widget", type }).where(eq(items.id, it.id)).returning();
-      return { item: item!, email };
+      const [item] = await db.update(items).set({ source: "widget", ...over }).where(eq(items.id, it.id)).returning();
+      return item!;
     }
-    const go = async (who: "test" | "real", type?: "bug" | "idea") => {
-      const r = await report(who, type);
-      await pass(r.item.id);
+    const go = async (over?: Partial<typeof items.$inferInsert>) => {
+      const item = await report(over);
       answers.list = [...GOOD];
       gh.calls.length = 0;
-      return { ...r, started: (await settleItem(ws.id, r.item.id))?.started ?? false };
+      return { item, started: (await settleItem(ws.id, item.id))?.started ?? false };
     };
     const labels = () => gh.calls.find((c) => c.path.endsWith("/issues") && c.method === "POST")?.body.labels;
     const status = async (id: string) => (await db.select({ s: items.status }).from(items).where(eq(items.id, id)))[0]!.s;
 
-    it("stays off until an admin turns it on, for this repository and this kind of customer", async () => {
+    it("stays off until an admin turns it on, for this repository and what a rule picks", async () => {
       await turn("off");
-      expect((await go("test")).started).toBe(false);
+      expect((await go()).started).toBe(false);
       await turn("ship", "acme/other"); // turned on for another repository
-      expect((await go("test")).started).toBe(false);
-      await turn("test");
-      expect((await go("real")).started).toBe(false);
-      expect((await go("test", "idea")).started).toBe(false);
+      expect((await go()).started).toBe(false);
+      await turn("ship");
+      expect((await go({ type: "idea" })).started).toBe(false);
+      await db.delete(routingRules).where(eq(routingRules.workspaceId, ws.id));
+      expect((await go()).started).toBe(false);
+      await rule();
       await db.update(workspaceUsers).set({ role: "viewer" }).where(eq(workspaceUsers.id, admin.id));
-      expect((await go("test")).started).toBe(false);
+      expect((await go()).started).toBe(false);
       await db.update(workspaceUsers).set({ role: "admin" }).where(eq(workspaceUsers.id, admin.id));
+      expect(await db.select().from(fixPasses).where(eq(fixPasses.workspaceId, ws.id))).toEqual([]);
     });
 
-    it("never ships what a real customer wrote", async () => {
-      await turn("ship");
-      await db.update(workspaces).set({ fix: { ...ws.fix, dial: "draft" } }).where(eq(workspaces.id, ws.id));
-      const [rule] = await db.insert(routingRules).values({ workspaceId: ws.id, name: "Small bugs", match: { types: ["bug"] }, outcome: "fix" }).returning();
-      const all = await go("real");
-      await db.delete(routingRules).where(eq(routingRules.id, rule!.id));
-      expect(all.started).toBe(true);
-      expect(await settled(all.item.id)).toMatchObject({ auto: true, ship: false });
-      expect(labels()).toEqual(["crumb-fix"]);
-      expect(await status(all.item.id)).toBe("open"); // a draft is no news for the customer
-      expect(customerStep(await latestFix(all.item.id), false)).toBeNull();
-      // Not even when a teammate clicks on it while shipping is on.
-      await turn("ship");
-      const { item } = await report("real");
-      answers.list = [...GOOD]; gh.calls.length = 0;
-      expect(await startFix(ws, admin, item.shortId, null)).toEqual({ ok: true });
+    it("waits for an approval unless the admin chose to ship", async () => {
+      gh.approvals = 1;
+      await turn("draft");
+      const { item, started } = await go();
+      expect(started).toBe(true);
       const run = await settled(item.id);
-      expect(run.ship).toBe(false);
+      expect(run).toMatchObject({ auto: true, ship: false });
       expect(labels()).toEqual(["crumb-fix"]);
+      expect(await status(item.id)).toBe("open"); // a draft is no news for the customer
+      expect(customerStep(run)).toBeNull();
       gh.comments = [url("5")];
       await deliver(ws.githubAppInstallId!, run.issueKey!, "crumb-fix-shipped");
       expect((await latestFix(item.id))!.status).toBe("testing");
     });
 
-    it("takes the test customer's bug through every step to shipped", async () => {
+    it("never ships from a click, from another source, or past a branch that asks for an approval", async () => {
       await turn("ship");
-      const { item, started } = await go("test");
+      gh.approvals = 1;
+      const clicked = await report();
+      answers.list = [...GOOD];
+      expect(await startFix(ws, admin, clicked.shortId, null)).toEqual({ ok: true });
+      expect((await settled(clicked.id)).ship).toBe(false);
+      for (const source of ["widget", "slack", "zendesk", null]) {
+        await db.delete(fixRuns).where(eq(fixRuns.workspaceId, ws.id));
+        const { item, started } = await go({ source });
+        expect([source, started]).toEqual([source, true]);
+        expect((await settled(item.id)).ship).toBe(false);
+        expect(labels()).toEqual(["crumb-fix"]);
+      }
+      // Without an approval to wait for, those have nowhere safe to go.
+      gh.approvals = 0;
+      expect((await go({ source: "slack" })).started).toBe(false);
+    }, 20_000);
+
+    it("ships nothing until CHECK, DEPLOY and HEALTH are filled in", async () => {
+      await turn("ship");
+      gh.file = COPIED;
+      expect((await go()).started).toBe(false);
+      expect(await fixProblem(ws, true)).toBe("ship_not_filled_in");
+      gh.file = null;
+    });
+
+    it("takes a customer's bug through every step to shipped", async () => {
+      await turn("ship");
+      const { item, started } = await go();
       expect(started).toBe(true);
       const run = await settled(item.id);
       expect(run).toMatchObject({ status: "testing", auto: true, ship: true });
@@ -318,7 +340,7 @@ describe.skipIf(!reachable && !process.env.CI)("fix with AI", () => {
       const seen: unknown[] = [];
       for (const l of ["crumb-fix-ready", "crumb-fix-shipping", "crumb-fix-ready", "crumb-fix-shipped", "crumb-fix-shipping"]) {
         await deliver(ws.githubAppInstallId!, run.issueKey!, l);
-        seen.push(customerStep(await latestFix(item.id), true));
+        seen.push(customerStep(await latestFix(item.id)));
       }
       expect(seen).toEqual(["testing", "shipping", "shipping", "shipped", "shipped"]);
       expect(await status(item.id)).toBe("shipped");
@@ -327,20 +349,20 @@ describe.skipIf(!reachable && !process.env.CI)("fix with AI", () => {
 
     it("asks a person when the deploy fails, and shows the customer no step", async () => {
       await turn("ship");
-      const { item } = await go("test");
+      const { item } = await go();
       const run = await settled(item.id);
       gh.comments = [url("7")];
       await deliver(ws.githubAppInstallId!, run.issueKey!, "crumb-fix-shipping");
       await deliver(ws.githubAppInstallId!, run.issueKey!, "crumb-fix-undone");
       const now = (await latestFix(item.id))!;
       expect(now).toMatchObject({ status: "people", why: "ship" });
-      expect(customerStep(now, true)).toBeNull();
+      expect(customerStep(now)).toBeNull();
       expect(await status(item.id)).toBe("progress");
     });
 
     it("takes a live fix back when the app has errors afterwards", async () => {
       await turn("ship");
-      const { item } = await go("test");
+      const { item } = await go();
       const run = await settled(item.id);
       gh.comments = [url("8")];
       for (const l of ["crumb-fix-ready", "crumb-fix-shipping", "crumb-fix-shipped"]) await deliver(ws.githubAppInstallId!, run.issueKey!, l);
@@ -350,77 +372,106 @@ describe.skipIf(!reachable && !process.env.CI)("fix with AI", () => {
       expect(await status(item.id)).toBe("progress");
     });
 
-    it("ships only with an admin's pass, once", async () => {
+    it("ships only with a pass that is good now, once", async () => {
       await turn("ship");
       const ships = async (prepare: (id: string) => Promise<unknown>) => {
-        const { item } = await report("test");
+        const item = await report();
         await prepare(item.id);
         answers.list = [...GOOD];
-        expect(await startFix(ws, admin, item.shortId, null)).toEqual({ ok: true });
-        return { item, ship: (await settled(item.id)).ship };
+        const r = await startFix(ws, admin, item.shortId, null, true);
+        return { item, ship: r.ok && (await settled(item.id)).ship };
       };
-      // The test customer's address alone is something the signing secret can forge.
+      const pass = (id: string, repo = "acme/app", by = admin.id) => makePass(ws.id, id, repo, by);
       expect((await ships(async () => {})).ship).toBe(false);
-      expect((await ships((id) => takePass(ws, id, "made-up", `preview+${admin.id}@${ws.slug}.invalid`))).ship).toBe(false);
-      expect((await ships((id) => pass(id, { email: `preview+${pm.id}@${ws.slug}.invalid` }))).ship).toBe(false);
-      expect((await ships((id) => pass(id, { by: pm.id }))).ship).toBe(false);
-      expect((await ships((id) => pass(id, { repo: "acme/other" }))).ship).toBe(false);
+      expect((await ships((id) => pass(id, "acme/app", pm.id))).ship).toBe(false);
+      expect((await ships((id) => pass(id, "acme/other"))).ship).toBe(false);
+      const another = await report();
+      expect((await ships(() => pass(another.id))).ship).toBe(false);
       expect((await ships(async (id) => { await pass(id); await db.update(fixPasses).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(fixPasses.itemId, id)); })).ship).toBe(false);
-      const good = await ships(pass);
+      const good = await ships((id) => pass(id));
       expect(good.ship).toBe(true);
-      // Used up: trying the same report again needs a new click.
+      // Used up: another try goes to a teammate.
       await deliver(ws.githubAppInstallId!, (await latestFix(good.item.id))!.issueKey!, "crumb-needs-person");
+      gh.approvals = 1;
       answers.list = [...GOOD];
-      expect(await startFix(ws, admin, good.item.shortId, null)).toEqual({ ok: true });
+      expect(await startFix(ws, admin, good.item.shortId, null, true)).toEqual({ ok: true });
       expect((await settled(good.item.id)).ship).toBe(false);
-      // And one pass serves one report.
-      const p = await makePass(ws.id, "acme/app", admin.id), mail = `preview+${admin.id}@${ws.slug}.invalid`;
-      const [a, b] = [(await report("test")).item, (await report("test")).item];
-      await takePass(ws, a.id, p, mail); await takePass(ws, b.id, p, mail);
-      expect(await db.select().from(fixPasses).where(eq(fixPasses.itemId, a.id))).toHaveLength(1);
-      expect(await db.select().from(fixPasses).where(eq(fixPasses.itemId, b.id))).toEqual([]);
     }, 20_000);
 
     it("needs no approval to ship by a pass, but still a pull request and a check", async () => {
       gh.approvals = 0;
       expect(await fixProblem(ws, true)).toBeNull();
       expect(await fixProblem(ws, false)).toBe("unprotected_main");
-      gh.checks = [];
+      gh.approvals = 1;
+      expect(await fixProblem(ws, true)).toBe("needs_approval");
+      gh.approvals = 0; gh.checks = [];
       expect(await fixProblem(ws, true)).toBe("unprotected_main");
       gh.approvals = 1; gh.checks = ["test"];
     });
 
     it("shows an admin which setup steps are done", async () => {
-      expect(await fixSetup(ws, false)).toMatchObject({ workflow: "ok", protected: true });
-      gh.workflow = false; gh.approvals = 0;
-      expect(await fixSetup(ws, false)).toMatchObject({ workflow: "missing", protected: false });
-      expect(await fixSetup(ws, true)).toMatchObject({ workflow: "missing", protected: true });
+      gh.approvals = 1;
+      expect(await fixSetup(ws)).toMatchObject({ workflow: "ok", approvals: 1, checked: true });
+      gh.workflow = false; gh.approvals = -1;
+      expect(await fixSetup(ws)).toMatchObject({ workflow: "missing", approvals: null });
       gh.workflow = true; gh.approvals = 1; gh.file = YML.replace("permissions:", "permissions: # x\n  id: 1");
-      expect(await fixSetup(ws, false)).toMatchObject({ workflow: "changed" });
+      expect(await fixSetup(ws)).toMatchObject({ workflow: "changed" });
       gh.file = null;
-      // No pull request from Actions yet: nobody knows, so no tick.
+      // No pull request from the workflow yet: nobody knows, so no tick.
       const other = { ...ws, githubDefaultRepo: "acme/new" };
-      gh.opened = [{ number: 3 }];
-      expect((await fixSetup(other, false))!.actions).toBe(false);
-      gh.opened = [{ number: 3 }, { number: 4, pull_request: {} }];
-      expect((await fixSetup(other, false))!.actions).toBe(true);
+      expect(await fixSetup(other)).toMatchObject({ actions: false, shipped: false });
+      gh.opened = ["crumb-fix-ready"];
+      expect(await fixSetup(other)).toMatchObject({ actions: true, shipped: false });
+      gh.opened.push("crumb-fix-shipped");
+      expect(await fixSetup(other)).toMatchObject({ actions: true, shipped: true });
       gh.opened = [];
       gh.down = true;
-      expect(await fixSetup(ws, false)).toBeNull();
+      expect(await fixSetup(ws)).toBeNull();
       gh.down = false;
     });
 
+    it("counts a shipping customer's limit for the whole company", async () => {
+      await turn("ship");
+      const item = await report();
+      await db.insert(fixRuns).values(Array.from({ length: 3 }, () => ({ workspaceId: ws.id, itemId: item.id, repo: "acme/app", model: "m", auto: true, status: "people" })));
+      // A colleague of theirs, whom the limit per person would let through.
+      const [mate] = await db.insert(accountUsers).values({ workspaceId: ws.id, accountId: item.accountId, email: `mate-${tag}@zebra.test`, name: "Mo", initials: "M" }).returning();
+      const mates = { accountId: item.accountId, submitterId: mate!.id };
+      expect((await go(mates)).started).toBe(false);
+      gh.approvals = 1;
+      await turn("draft");
+      const next = await go(mates);
+      expect(next.started).toBe(true);
+      await settled(next.item.id);
+    });
+
+    it("stops after the first fix that went wrong while it shipped", async () => {
+      await turn("ship");
+      const { item } = await go();
+      const run = await settled(item.id);
+      gh.comments = [url("9")];
+      await deliver(ws.githubAppInstallId!, run.issueKey!, "crumb-fix-shipping");
+      await deliver(ws.githubAppInstallId!, run.issueKey!, "crumb-fix-undone");
+      await vi.waitFor(async () => {
+        const [now] = await db.select().from(workspaces).where(eq(workspaces.id, ws.id));
+        expect(now!.fix?.paused).toMatchObject({ bad: 1, of: 1 });
+      });
+      expect((await go()).started).toBe(false);
+    });
+
     it("stops at the daily limit", async () => {
-      await turn("test");
-      const { item } = await report("test");
+      await turn("ship");
+      const item = await report();
       await db.insert(fixRuns).values(Array.from({ length: MAX_AUTO_RUNS }, () => ({ workspaceId: ws.id, itemId: item.id, repo: "acme/app", model: "m", auto: true, status: "people" })));
-      expect((await go("test")).started).toBe(false);
+      expect((await go()).started).toBe(false);
     });
 
     it("reads bad settings as off", () => {
-      expect(readFixAuto({ repo: "acme/app", auto: "ship", testUrl: "javascript:alert(1)" }, "acme/app")).toMatchObject({ mode: "ship", testUrl: null });
-      expect(readFixAuto({ repo: "acme/app", auto: "yes" as never }, "acme/app").mode).toBe("off");
-      expect(readFixAuto({ auto: "ship" }, null).mode).toBe("off");
+      expect(readFixAuto({ repo: "acme/app", dial: "ship" }, "acme/app").dial).toBe("ship");
+      expect(readFixAuto({ repo: "acme/app", dial: "yes" as never }, "acme/app").dial).toBe("off");
+      // The old switch for the test customer turns nothing on.
+      expect(readFixAuto({ repo: "acme/app", auto: "ship" } as never, "acme/app").dial).toBe("off");
+      expect(readFixAuto({ dial: "ship" }, null).dial).toBe("off");
     });
   });
 });

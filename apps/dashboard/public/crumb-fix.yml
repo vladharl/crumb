@@ -19,7 +19,7 @@
 #   Rules: a ruleset on the default branch that requires a pull request with one
 #   approval and at least one status check
 #
-# To ship what your own test customer reports without review, fill in CHECK,
+# To ship fixes without an approval (Automation, Auto-fix), fill in CHECK,
 # DEPLOY and HEALTH, set the repository variable CRUMB_SHIP to "true", and let
 # the ruleset require a pull request with no approval.
 name: Crumb fix

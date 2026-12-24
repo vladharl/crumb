@@ -315,7 +315,7 @@ export async function loadNeedsYou(ws: Workspace, user: WorkspaceUser): Promise<
         key: `fix-paused:${paused.at}`,
         kind: "fix", section: "settings",
         title: "Auto-fix stopped itself",
-        sub: `${paused.bad} of the last ${paused.of} fixes failed or were turned down`,
+        sub: paused.of === 1 ? "The last fix went wrong while it shipped" : `${paused.bad} of the last ${paused.of} fixes failed or were turned down`,
         href: "/automation/auto-fix",
         action: "Look",
         at: iso(paused.at),

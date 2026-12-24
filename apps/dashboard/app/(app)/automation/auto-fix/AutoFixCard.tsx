@@ -4,6 +4,7 @@ import { Fragment, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Btn, Card, CardHead, Dropdown, Pill } from "@crumb/ui";
+import { useConfirm } from "@/components/confirm";
 import { useToast } from "@/components/toast";
 import type { Dial, FixLimits } from "@/lib/fix/auto";
 import type { Tally } from "@/lib/flow/run";
@@ -24,20 +25,22 @@ const DIAL_OPTIONS: Array<{ value: Dial; label: string }> = [
   { value: "off", label: "Don't fix" },
   { value: "watch", label: "Only mark the ones it would fix" },
   { value: "draft", label: "Write a fix, a teammate approves" },
+  { value: "ship", label: "Fix and ship, no approval" },
 ];
-const nums = (list: number[], one: string, many: string) => list.map((n) => ({ value: String(n), label: `${n} ${n === 1 ? one : many}` }));
+const upTo = (list: number[], one: string, many = `${one}s`) => [...new Set(list)].sort((a, b) => a - b).map((n) => ({ value: String(n), label: `Up to ${n} ${n === 1 ? one : many}` }));
 
 const counts = (list: Array<[number, string]>) => list.filter(([n]) => n > 0).map(([n, t]) => `${n} ${t}`).join(", ");
 
 // Everything about code fixes: the repository and its setup (`steps`), what a
-// customer's bug may start when a rule picks it (lib/flow), the test
-// customer's (`test`), and the team's own limits on both. Nothing here can let
-// a real customer's report ship without review.
-export function AutoFixCard({ view, canEdit, canStop, steps, test, testOn }: {
-  view: AutoFixView; canEdit: boolean; canStop: boolean; steps: ReactNode; test: ReactNode; testOn: boolean;
+// customer's bug may start when a rule picks it (lib/flow), and the team's own
+// limits on it.
+export function AutoFixCard({ view, canEdit, canStop, steps }: {
+  view: AutoFixView; canEdit: boolean; canStop: boolean; steps: ReactNode;
 }) {
   const router = useRouter();
   const toast = useToast();
+  const confirm = useConfirm();
+  const [error, setError] = useState<string | null>(null);
   const [busy, start] = useTransition();
   const [never, setNever] = useState(view.limits.never.join(", "));
   const { repo, dial, rules, limits, paused, tally } = view;
@@ -48,6 +51,20 @@ export function AutoFixCard({ view, canEdit, canStop, steps, test, testOn }: {
     if (r.ok) router.refresh();
   });
   const save = (next: Partial<FixLimits & { dial: Dial }>, ok = "Saved") => run(() => saveFlow({ dial, ...limits, ...next }), ok);
+  // What stops a choice stays on the page: it is something to do on GitHub.
+  const pick = async (next: Dial) => {
+    setError(null);
+    if (next === "ship" && !(await confirm({
+      title: "Ship fixes without approval?",
+      body: "A fix for a customer's bug goes live once your tests and the security scan pass. Nobody reads it first.",
+      confirmLabel: "Ship without approval",
+    }))) return;
+    start(async () => {
+      const r = await saveFlow({ dial: next, ...limits }).catch(() => ({ ok: false as const, error: "That didn't save. Try again." }));
+      if (r.ok) { toast.show({ message: "Saved" }); router.refresh(); } else setError(r.error);
+    });
+  };
+  const writes = dial === "draft" || dial === "ship";
   const split = (s: string) => s.split(/[,\n]/).map((p) => p.trim()).filter(Boolean);
   const dirty = split(never).join() !== limits.never.join();
 
@@ -61,7 +78,7 @@ export function AutoFixCard({ view, canEdit, canStop, steps, test, testOn }: {
           <>
             {paused && (
               <div className="row gap-3 center" role="alert" style={{ flexWrap: "wrap" }}>
-                <span className="text-sm grow">{paused.bad} of the last {paused.of} fixes failed or were turned down, so Crumb stopped.</span>
+                <span className="text-sm grow">{paused.of === 1 ? "The last fix went wrong while it shipped" : `${paused.bad} of the last ${paused.of} fixes failed or were turned down`}, so Crumb stopped.</span>
                 {canEdit && <Btn sm variant="primary" disabled={busy} onClick={() => run(resumeFlow, "Auto-fix is back on")}>Turn back on</Btn>}
               </div>
             )}
@@ -75,9 +92,12 @@ export function AutoFixCard({ view, canEdit, canStop, steps, test, testOn }: {
                 {steps}
               </div>
               <span className="text-xs muted">Customers&apos; bugs</span>
-              <Dropdown ariaLabel="Customers' bugs" value={dial} disabled={busy || !(canEdit || (canStop && dial !== "off"))}
-                options={canEdit ? DIAL_OPTIONS : DIAL_OPTIONS.slice(0, DIAL_OPTIONS.findIndex((o) => o.value === dial) + 1)}
-                onChange={(v) => { if (v !== dial) save({ dial: v as Dial }); }} />
+              <div className="col gap-2">
+                <Dropdown ariaLabel="Customers' bugs" value={dial} disabled={busy || !(canEdit || (canStop && dial !== "off"))}
+                  options={canEdit ? DIAL_OPTIONS : DIAL_OPTIONS.slice(0, DIAL_OPTIONS.findIndex((o) => o.value === dial) + 1)}
+                  onChange={(v) => { if (v !== dial) void pick(v as Dial); }} />
+                {error && <p role="alert" className="text-xs" style={{ margin: 0, color: "var(--err-text)" }}>{error}</p>}
+              </div>
               <span className="text-xs muted">Which ones</span>
               <span className="text-sm">
                 {rules.length === 0 ? <span className="muted">No rule picks any yet. </span> : rules.length === 1 ? "Picked by the rule " : "Picked by the rules "}
@@ -86,20 +106,19 @@ export function AutoFixCard({ view, canEdit, canStop, steps, test, testOn }: {
                 ))}
                 {rules.length === 0 && canEdit && <Link href="/automation/rules/new" style={{ color: "var(--ink)" }}>Add rule</Link>}
               </span>
-              {test}
-              {(dial !== "off" || testOn) && (
+              {writes && (
                 <>
-                  <span className="text-xs muted">Largest change</span>
+                  <span className="text-xs muted">Size of each fix</span>
                   <div className="row gap-2">
                     <Dropdown ariaLabel="Most changed lines" value={String(limits.lines)} disabled={!canEdit || busy}
-                      options={nums([...new Set([2, 6, 10, 20, limits.lines])].sort((a, b) => a - b), "line", "lines")} onChange={(v) => save({ lines: Number(v) })} />
+                      options={upTo([2, 6, 10, 20, limits.lines], "line")} onChange={(v) => save({ lines: Number(v) })} />
                     <Dropdown ariaLabel="Most files" value={String(limits.files)} disabled={!canEdit || busy}
-                      options={nums([1, 2], "file", "files")} onChange={(v) => save({ files: Number(v) })} />
+                      options={upTo([1, 2], "file")} onChange={(v) => save({ files: Number(v) })} />
                   </div>
-                  <span className="text-xs muted">Most a day</span>
+                  <span className="text-xs muted">New fixes a day</span>
                   <Dropdown ariaLabel="Most fixes a day" value={String(limits.perDay)} disabled={!canEdit || busy}
-                    options={nums([...new Set([1, 3, 5, 10, 20, limits.perDay])].sort((a, b) => a - b), "fix", "fixes")} onChange={(v) => save({ perDay: Number(v) })} />
-                  <label className="text-xs muted" htmlFor="af-never">Never touch</label>
+                    options={upTo([1, 3, 5, 10, 20, limits.perDay], "fix", "fixes")} onChange={(v) => save({ perDay: Number(v) })} />
+                  <label className="text-xs muted" htmlFor="af-never">Files it never changes</label>
                   <form className="row gap-2" onSubmit={(e) => { e.preventDefault(); save({ never: split(never) }); }}>
                     <input id="af-never" className="input mono" style={{ flex: 1, minWidth: 0 }} value={never} disabled={!canEdit} placeholder="src/pricing, app/tax.ts" onChange={(e) => setNever(e.target.value)} />
                     {canEdit && dirty && <Btn sm type="submit" disabled={busy}>Save</Btn>}

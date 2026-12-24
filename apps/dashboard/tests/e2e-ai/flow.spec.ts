@@ -52,7 +52,8 @@ test("rules send reports to a fix, to product or to a person, and say why", asyn
   await expect(page.locator("#auto-fix").getByRole("link", { name: "Small bugs" })).toBeVisible();
   await pick(page, "Customers' bugs", "Only mark the ones it would fix");
   await expect(page.locator("#auto-fix").getByText("Only mark the ones it would fix").first()).toBeVisible();
-  await expect(drop(page, "Most changed lines")).toBeVisible();
+  // Nothing gets written, so there is nothing to limit.
+  await expect(drop(page, "Most changed lines")).toHaveCount(0);
 
   const bug = await submitWidgetItem(request, { ...from, type: "bug", title: `Export button does nothing ${tag}`, body: "I click Export on the payroll page and no file arrives." });
   const idea = await submitWidgetItem(request, { ...from, type: "idea", title: `Dark theme ${tag}`, body: "A dark theme would help our night shift." });
