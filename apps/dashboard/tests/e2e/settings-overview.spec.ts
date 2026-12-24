@@ -43,6 +43,6 @@ test("settings overview shows the setup checklist with derived states", async ({
   // Checklist rows link onward: Invite opens the team page's invite form,
   // then drops the ?invite=1 that asked for it.
   await checklist.locator("a", { hasText: "Invite your team" }).click();
-  await expect(page.getByPlaceholder("teammate@yourcompany.com")).toBeVisible();
+  await expect(page.getByPlaceholder("name@company.com")).toBeVisible();
   await expect(page).toHaveURL(/\/settings\/team$/);
 });
