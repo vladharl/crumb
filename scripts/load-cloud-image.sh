@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# Fetches the cloud image that GitHub built for one commit of main, decrypts it
-# and loads it into Docker as crumb-dashboard:<commit>. It restarts nothing.
+# Brings the cloud image that GitHub built for one commit of main to the server.
+# It restarts nothing.
 #
-#   scripts/load-cloud-image.sh --new-key       once: makes the key pair
-#   scripts/load-cloud-image.sh <full commit>   after the cloud-image workflow ran
+#   once, on the server:        scripts/load-cloud-image.sh --new-key
+#   where gh is signed in:      scripts/load-cloud-image.sh --fetch <full commit> image.enc
+#   then, on the server:        scripts/load-cloud-image.sh --load <full commit> image.enc
 #
-# Needs gh (signed in), openssl and docker. The private key stays on this machine.
+# --load decrypts the file and loads it into Docker as crumb-dashboard:<commit>.
+# It needs openssl and docker. The private key never leaves the server.
 set -euo pipefail
 
 REPO="${CRUMB_REPO:-vladharl/crumb}"
@@ -23,21 +25,27 @@ if [ "${1:-}" = "--new-key" ]; then
   exit 0
 fi
 
-sha="${1:-}"
-[[ "$sha" =~ ^[0-9a-f]{40}$ ]] || die "Pass the full commit, 40 characters."
-[ -r "$KEY" ] || die "No key at $KEY. Run with --new-key first."
-
-# Only a run on main, of that commit.
-run=$(gh api "repos/$REPO/actions/workflows/cloud-image.yml/runs?head_sha=$sha&branch=main&event=workflow_dispatch&status=success&per_page=20" \
-  --jq '.workflow_runs[].id' | while read -r id; do
-    [ "$(gh api "repos/$REPO/actions/runs/$id/artifacts" --jq '[.artifacts[] | select(.name == "crumb-cloud-image" and (.expired | not))] | length')" = 0 ] || { echo "$id"; break; }
-  done)
-[ -n "$run" ] || die "No finished build of $sha on main. Start the cloud-image workflow, or wait for it. A build is kept for one day."
-
+cmd="${1:-}" sha="${2:-}" file="${3:-}"
+[[ "$sha" =~ ^[0-9a-f]{40}$ ]] && [ -n "$file" ] || die "Pass --fetch or --load, the full commit (40 characters) and a file."
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-gh run download "$run" --repo "$REPO" --name crumb-cloud-image --dir "$tmp"
-openssl cms -decrypt -binary -inform DER -in "$tmp/image.enc" -inkey "$KEY" -out "$tmp/image.tar.gz"
+
+if [ "$cmd" = "--fetch" ]; then
+  # Only a run on main, of that commit.
+  run=$(gh api "repos/$REPO/actions/workflows/cloud-image.yml/runs?head_sha=$sha&branch=main&event=workflow_dispatch&status=success&per_page=20" \
+    --jq '.workflow_runs[].id' | while read -r id; do
+      [ "$(gh api "repos/$REPO/actions/runs/$id/artifacts" --jq '[.artifacts[] | select(.name == "crumb-cloud-image" and (.expired | not))] | length')" = 0 ] || { echo "$id"; break; }
+    done)
+  [ -n "$run" ] || die "No finished build of $sha on main. Start the cloud-image workflow, or wait for it. A build is kept for one day."
+  gh run download "$run" --repo "$REPO" --name crumb-cloud-image --dir "$tmp"
+  mv "$tmp/image.enc" "$file"
+  echo "Saved $file, still encrypted."
+  exit 0
+fi
+
+[ "$cmd" = "--load" ] || die "Unknown option $cmd."
+[ -r "$KEY" ] || die "No key at $KEY. Run with --new-key first."
+openssl cms -decrypt -binary -inform DER -in "$file" -inkey "$KEY" -out "$tmp/image.tar.gz"
 docker load -i "$tmp/image.tar.gz"
 
 got=$(docker image inspect "crumb-dashboard:$sha" --format '{{index .Config.Labels "org.opencontainers.image.revision"}} {{.Architecture}}')

@@ -1,7 +1,7 @@
 name: cloud-image
 
 # Builds the CLOUD edition (CRUMB_EDITION=cloud) for the production server, so
-# the server needs no memory for builds. scripts/load-cloud-image.sh fetches it.
+# the server needs no memory for builds. scripts/load-cloud-image.sh brings it there.
 #
 # This repository is public, so anyone with a GitHub account can download its
 # artifacts. The image is therefore encrypted before the upload: only the
