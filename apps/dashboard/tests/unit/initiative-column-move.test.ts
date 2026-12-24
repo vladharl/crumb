@@ -37,7 +37,7 @@ vi.mock("@/app/(app)/initiatives/actions", async (importOriginal) => {
 
 import { STATUS_EMAIL_DELAY_MS } from "@/components/ReplyComposer";
 import * as actions from "@/app/(app)/initiatives/actions";
-import { placeInLane, useColumnMove } from "@/app/(app)/initiatives/useColumnMove";
+import { fullSlot, placeInLane, useColumnMove } from "@/app/(app)/initiatives/useColumnMove";
 
 // A window/document stand-in that records listeners (sendAfterDelay's hide/leave saves).
 function eventTarget() {
@@ -69,6 +69,20 @@ describe("placeInLane", () => {
   it("takes a card from another lane at the slot it was dropped on", () => {
     expect(placeInLane(lane, "X", 1)).toEqual(["A", "X", "B", "C", "D"]);
     expect(placeInLane([], "X", 3)).toEqual(["X"]);
+  });
+});
+
+describe("fullSlot", () => {
+  it("puts a card where it was dropped among the ones that show, and keeps the hidden ones in place", () => {
+    const full = ["a", "h1", "b", "h2", "c"], shown = ["a", "b", "c"];
+    const drop = (id: string, slot: number | null) => placeInLane(full, id, fullSlot(full, shown, id, slot)).join(" ");
+    expect(drop("c", 1)).toBe("a h1 c b h2");
+    expect(drop("a", 2)).toBe("h1 b h2 a c");
+    expect(drop("a", 3)).toBe("h1 b h2 c a");
+    expect(drop("b", 1)).toBe(full.join(" "));
+    expect(drop("b", 2)).toBe(full.join(" "));
+    expect(drop("new", 0)).toBe("new a h1 b h2 c");
+    expect(placeInLane(full, "new", fullSlot(full, [], "new", 0)).at(-1)).toBe("new");
   });
 });
 

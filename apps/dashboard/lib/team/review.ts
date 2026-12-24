@@ -1,4 +1,5 @@
 import "server-only";
+import { dropOwnViews } from "@/lib/views/db";
 import { and, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { accessReviews, db, workspaceUsers } from "@crumb/db";
 import { auditAs } from "@/lib/audit-server";
@@ -90,7 +91,10 @@ export async function finish(s: Session): Promise<Result> {
       .where(and(eq(accessReviews.id, open.id), isNull(accessReviews.finishedAt), sql`${accessReviews.decisions} = ${JSON.stringify(open.decisions)}::jsonb`))
       .returning({ id: accessReviews.id });
     if (!r) return false;
-    for (const u of out) await tx.delete(workspaceUsers).where(eq(workspaceUsers.id, u.id));
+    for (const u of out) {
+      await dropOwnViews(tx, u.id);
+      await tx.delete(workspaceUsers).where(eq(workspaceUsers.id, u.id));
+    }
     return true;
   });
   if (!done) return no("Someone changed an answer just now. Look again.");

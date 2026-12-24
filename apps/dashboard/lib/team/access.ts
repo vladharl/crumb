@@ -1,4 +1,5 @@
 import "server-only";
+import { dropOwnViews } from "@/lib/views/db";
 import { randomBytes } from "node:crypto";
 import { and, eq, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import {
@@ -247,6 +248,7 @@ export async function remove(s: Session, id: string, to: string | null): Promise
       await tx.update(items).set({ assigneeId: heir.id })
         .where(and(eq(items.workspaceId, s.workspace.id), eq(items.assigneeId, u.id), sql`${items.status} NOT IN ${[...CLOSED_STATUSES]}`));
     }
+    await dropOwnViews(tx, u.id);
     // Their sessions, links, API keys and connected apps go with the row.
     await tx.delete(workspaceUsers).where(eq(workspaceUsers.id, u.id));
     return true;

@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { Ic } from "./icons";
-import { dropdownName, keepInView } from "./dropdown";
+import { dropdownName, floatMenu, keepInView } from "./dropdown";
 
 const DAY = 86_400_000;
 const WEEKDAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
@@ -56,6 +56,8 @@ export type DatePickerProps = {
   size?: "sm";
   className?: string;
   buttonStyle?: CSSProperties;
+  /** Lay the calendar over whatever clips it: for a picker inside a panel that scrolls. */
+  floating?: boolean;
 };
 
 /**
@@ -63,7 +65,7 @@ export type DatePickerProps = {
  * move by day and week, Page Up and Page Down by month, Home and End to the
  * week's ends, Enter picks, Escape closes.
  */
-export function DatePicker({ value, onChange, ariaLabel, placeholder = "Pick a day", min, disabled, clearable, autoOpen = false, onClose, size, className, buttonStyle }: DatePickerProps) {
+export function DatePicker({ value, onChange, ariaLabel, placeholder = "Pick a day", min, disabled, clearable, autoOpen = false, onClose, size, className, buttonStyle, floating = false }: DatePickerProps) {
   const picked = isDay(value) ? value : "";
   const [open, setOpen] = useState(autoOpen);
   const [cursor, setCursor] = useState(() => picked || today());
@@ -106,7 +108,11 @@ export function DatePicker({ value, onChange, ariaLabel, placeholder = "Pick a d
     const r = btnRef.current?.getBoundingClientRect();
     if (r) setFlip(window.innerHeight - r.bottom < 330 && r.top > 330);
   }, [open]);
-  useLayoutEffect(() => { if (open) keepInView(popRef.current); }, [open, flip]);
+  useLayoutEffect(() => {
+    if (!open) return;
+    if (floating) return floatMenu(popRef.current, btnRef.current);
+    keepInView(popRef.current);
+  }, [open, flip, floating]);
 
   useEffect(() => {
     if (!open || !focusDay.current) return;
@@ -158,7 +164,7 @@ export function DatePicker({ value, onChange, ariaLabel, placeholder = "Pick a d
         <Ic.chevD className="dd-chev" />
       </button>
       {open && (
-        <div ref={popRef} className={`dd-menu dp ${flip ? "up" : ""}`} role="dialog" aria-label={ariaLabel} onKeyDown={onKey}>
+        <div ref={popRef} className={`dd-menu dp ${flip && !floating ? "up" : ""}`} role="dialog" aria-label={ariaLabel} onKeyDown={onKey}>
           <div className="dp-head">
             <button type="button" className="dp-nav" aria-label="Previous month" onClick={() => setCursor(addMonths(cursor, -1))}><Ic.chevD style={{ transform: "rotate(90deg)" }} /></button>
             <span id={titleId} className="dp-title" aria-live="polite">{say(cursor, { month: "long", year: "numeric" })}</span>

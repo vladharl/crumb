@@ -3,7 +3,7 @@
 import { useIsDemo } from "@/components/demo-context";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { navigateWithTrailMorph } from "@/lib/view-transition";
 import {
   Avatar, BrandMark, Btn, Card, Dropdown, Ic, Pill, StatusPill, statusLabel,
@@ -11,7 +11,7 @@ import {
 } from "@crumb/ui";
 import { needsReason } from "@/lib/workflow";
 import type { Status } from "@crumb/ui";
-import { answerDueMs, dueText } from "@/lib/reply-due";
+import { dueText } from "@/lib/reply-due";
 import { engDoneUntold, loopTurn, waitingDays, waitingSince, type LoopTurn, type ReplySide } from "@/lib/loop";
 import { priority, byPriorityDesc, formatArr, type Priority } from "@/lib/priority";
 import { gmailTime } from "@/lib/timefmt";
@@ -21,7 +21,6 @@ import { statusEmailsCustomer } from "@/lib/notify/customer-plan";
 import { useToast } from "@/components/toast";
 import type { CustomValues } from "@crumb/db";
 import type { FieldDef } from "@/lib/custom-fields";
-import { ARR_BANDS, EMPTY_ACCOUNT_FILTERS, NOT_SET, hasAccountFilters, withFieldFilter, type ArrBand } from "@/lib/account-filters";
 import { useConfirm } from "@/components/confirm";
 import { cancelWaitingMove } from "@/components/ReplyComposer";
 import { bulkAssign, bulkUpdateStatus, acceptTriageAssignee, dismissTriage } from "./actions";
@@ -31,18 +30,23 @@ import { RowActionMenu, ReasonForm, emailNote, emailReach, mayEmail, statusToast
 import { RowReplyDrawer } from "./RowReplyDrawer";
 import { InboxKpis } from "./InboxKpis";
 import { ShortcutsDialog } from "./ShortcutsDialog";
-import { deleteInboxView, saveInboxView, type SavedView } from "./views-actions";
 import {
-  ASSIGNEE_ME, ASSIGNEE_NONE, INITIATIVE_NONE, NO_FILTERS, inTab, matchesFilters, readFilters, shownTab, viewQuery, withFilters,
-  type InboxFilters, type SortMode, type Tab,
+  ASSIGNEE_ME, ASSIGNEE_NONE, GROUP_OPTIONS, TYPE_OPTIONS, inTab, inboxFields, matchesFilter, ownedBy, readFilters, rowDueMs, shownTab, viewQuery, withFilters,
+  type GroupMode, type InboxFilters, type SortMode, type Tab,
 } from "./view-query";
+import { active, describe, EMPTY } from "@/lib/views/query";
+import type { SavedView } from "@/lib/views/url";
+import { DisplayMenu } from "@/components/views/DisplayMenu";
+import { FilterButton } from "@/components/views/FilterButton";
+import { useViews } from "@/components/views/useViews";
+import { ViewActions, type Teammate } from "@/components/views/ViewActions";
+import { ViewMenu } from "@/components/views/ViewMenu";
+import { ViewNotes } from "@/components/views/ViewNotes";
 import { triageAction } from "./triage-keys";
-import { SortFilter } from "./SortFilter";
 import { byScoreDesc, compileFormula, evaluate, formatScore, scoreInputs } from "@/lib/scoring";
 import type { ClientScoring } from "@/lib/scoring-config";
-import { CLOSE_WINDOWS, PIPELINE_FILTERS, RENEW_WINDOWS, renewalLabel, type RequestPipeline } from "@/lib/pipeline";
+import { renewalLabel, type RequestPipeline } from "@/lib/pipeline";
 import { useDeletedItems, useDeleteItems } from "@/components/useDeleteItems";
-import { LANE_LABEL, LANES } from "@/lib/flow/decide";
 import { useRowSwipe } from "@/lib/useRowSwipe";
 import { openRowMenu } from "./RowActionMenu";
 import css from "./inbox.module.css";
@@ -153,13 +157,7 @@ export type InitiativeOption = {
 // The "any" option of each filter dropdown (no filter, so nothing in the URL).
 const ANY = "__any";
 
-const STATUS_FILTER_OPTIONS = Object.entries(STATUS_LABELS).map(([value, label]) => ({ value, label }));
-const TYPE_FILTER_OPTIONS = [
-  { value: "bug", label: "Bug" },
-  { value: "idea", label: "Idea" },
-  { value: "question", label: "Question" },
-];
-const typeLabel = (t: string) => TYPE_FILTER_OPTIONS.find(o => o.value === t)?.label ?? t;
+const typeLabel = (t: string) => TYPE_OPTIONS.find(o => o.value === t)?.label ?? t;
 
 // bulkUpdateStatus's cap: each status runs the item's whole pipeline.
 const STATUS_BATCH_MAX = 50;
@@ -265,13 +263,14 @@ function renewsSoon(r: InboxRow, now: number): boolean {
   return ms !== null && ms - now <= 90 * 86_400_000;
 }
 
-/** When this row's answer is due, or null when nobody waits or no target is set. */
-export function rowDueMs(r: InboxRow): number | null {
-  if (loopTurn(r) !== "yours") return null;
-  return answerDueMs({
-    sinceMs: new Date(waitingSince(r)).getTime(), targetHours: r.targetHours ?? null,
-    firstDueMs: r.replyDueAtIso ? new Date(r.replyDueAtIso).getTime() : null, answeredBefore: r.vendorReplied,
-  });
+/** Which group a row is in, and the group's name. */
+function groupOf(r: InboxRow, by: Exclude<GroupMode, "none">, people: Assignee[]): [key: string, label: string] {
+  switch (by) {
+    case "owner": return [r.assigneeId ?? "", people.find(p => p.id === r.assigneeId)?.name ?? "Nobody yet"];
+    case "customer": return [r.accountId, r.accountName];
+    case "status": return [r.status, statusLabel(r.status)];
+    case "type": return [r.type, typeLabel(r.type)];
+  }
 }
 
 /** The queue's order: the answer that is due first, then the longest wait. */
@@ -280,7 +279,7 @@ function byDue(a: InboxRow, b: InboxRow): number {
 }
 
 export function InboxTable({
-  rows, assignees, meId, canWrite, isAdmin, views, aiEntitled, initiatives, canManageInitiatives, clusterEnabled, emailConfigured,
+  rows, assignees, meId, canWrite, isAdmin, views: savedViews, team, canShare, aiEntitled, initiatives, canManageInitiatives, clusterEnabled, emailConfigured,
   nowMs: serverNowMs, aiUpgrade, filterFields = { account: [], item: [] }, arrHidden = false, pipelineOn = false, scoring = null,
   decisionLog = false, queues = [], lines = [], cohorts = [], unknownSenders = 0, unknownPanel = null,
 }: {
@@ -309,8 +308,10 @@ export function InboxTable({
   canWrite: boolean;
   // Delete and Mark as spam are admin-only.
   isAdmin: boolean;
-  // This member's saved views.
+  // The saved views this member can open, and the teammates one can be shared with.
   views: SavedView[];
+  team: Teammate[];
+  canShare: boolean;
   aiEntitled: boolean;
   initiatives: InitiativeOption[];
   canManageInitiatives: boolean;
@@ -344,7 +345,6 @@ export function InboxTable({
   };
   const toast = useToast();
   const confirm = useConfirm();
-  const searchParams = useSearchParams();
 
   const [selected, setSelected] = useState<Set<string>>(new Set());
   // The selected rows a status write moves: merged duplicates follow the
@@ -356,12 +356,14 @@ export function InboxTable({
   const [bulkReason, setBulkReason] = useState<string | null>(null);
   if (selected.size === 0 && bulkReason !== null) setBulkReason(null);
   const [pending, startTransition] = useTransition();
-  // The view lives in the URL (view-query.ts). The tab, sort and filters are
-  // read from it and each change pushes a history entry, so Back undoes it, a
-  // refresh keeps your place, and a link (the account page's "View all in
-  // inbox", a saved view) opens the same rows. The search is local state for
-  // instant typing, mirrored into the URL without a new entry per keystroke.
-  const filters = useMemo(() => readFilters(searchParams), [searchParams]);
+  // The view lives in the URL (view-query.ts, lib/views): the tab, sort,
+  // grouping and filter are read from it and each change pushes a history
+  // entry, so Back undoes it, a refresh keeps your place, and a link (the
+  // account page's "View all in inbox", a shared view) opens the same rows.
+  // The search is local state for instant typing, mirrored into the URL
+  // without a new entry per keystroke.
+  const views = useViews("inbox", savedViews, viewQuery, p => setQuery(p.get("q") ?? ""));
+  const filters = useMemo(() => readFilters(views.params), [views.params]);
   const tab = shownTab(filters, meId);
   // A role that can't see ARR can't rank by it either.
   // A role without ARR can't rank by revenue or pipeline.
@@ -369,19 +371,9 @@ export function InboxTable({
   const sort =
     filters.sort === "score" ? (scoring ? "score" : "newest")
     : arrHidden || (filters.sort === "pipeline" && !pipelineOn) ? "newest" : filters.sort;
-  const [query, setQuery] = useState(() => searchParams.get("q") ?? "");
+  const [query, setQuery] = useState(() => views.params.get("q") ?? "");
 
-  // Read the live URL, not `filters`: Next applies a push a frame later, and a
-  // quick second change must not land on top of a stale first one.
-  function setFilters(patch: Partial<InboxFilters>) {
-    const now = new URLSearchParams(window.location.search);
-    const qs = withFilters(now, { ...readFilters(now), ...patch }).toString();
-    if (qs === now.toString()) return;
-    window.history.pushState(null, "", `${window.location.pathname}${qs ? `?${qs}` : ""}`);
-  }
-  function setAcct(fn: (a: InboxFilters["acct"]) => InboxFilters["acct"]) {
-    setFilters({ acct: fn(readFilters(new URLSearchParams(window.location.search)).acct) });
-  }
+  const setFilters = (patch: Partial<InboxFilters>, replace = false) => views.update(p => withFilters(p, { ...readFilters(p), ...patch }), replace);
   // Merged duplicates (feature 4) are hidden from the default view — they live
   // under their canonical item. Toggle to audit them.
   const [showMerged, setShowMerged] = useState(false);
@@ -492,21 +484,15 @@ export function InboxTable({
   // server round-trip, no history step per keystroke). Only `q` is touched, so
   // compose=1 stays until the Compose panel takes it. Passing null state lets
   // Next adopt the URL, so a later router.refresh() doesn't put the old one back.
+  const { update } = views;
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const q = query.trim();
-    if ((params.get("q") ?? "") === q) return;
-    if (q) params.set("q", q);
-    else params.delete("q");
-    const qs = params.toString();
-    window.history.replaceState(null, "", `${window.location.pathname}${qs ? `?${qs}` : ""}`);
-  }, [query]);
-  // Back and Forward bring their entry's search back with them.
-  useEffect(() => {
-    const onPop = () => setQuery(new URLSearchParams(window.location.search).get("q") ?? "");
-    window.addEventListener("popstate", onPop);
-    return () => window.removeEventListener("popstate", onPop);
-  }, []);
+    update(p => {
+      const q = query.trim();
+      if (q) p.set("q", q);
+      else p.delete("q");
+      return p;
+    }, true);
+  }, [query, update]);
 
   // Tab counts respect the merged toggle so numbers match what each tab shows
   // (otherwise every merged duplicate would inflate "Closed").
@@ -537,25 +523,46 @@ export function InboxTable({
     return m;
   }, [rowsView, nowMs, scoring]);
 
+  // Every account with feedback, for the account filter.
+  const accountOptions = useMemo(() => {
+    const byId = new Map<string, string>();
+    for (const r of rows) {
+      byId.set(r.accountId, r.accountName);
+      for (const a of r.mergedAccounts ?? []) byId.set(a.id, a.name);
+    }
+    return [...byId].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label));
+  }, [rows]);
   // The filters + search narrow the whole table BEFORE the tabs bucket it, so
   // the tab counts answer "of what I'm looking at, whose turn is it?" instead
   // of quietly reporting the unfiltered workspace.
-  const knownFields = useMemo(
-    () => new Set([...filterFields.account, ...filterFields.item].map(f => f.id).concat(cohorts.map(c => c.id))),
-    [filterFields, cohorts],
-  );
+  const allFields = useMemo(() => inboxFields({
+    people: assignees.filter(a => a.id !== meId).map(a => ({ value: a.id, label: a.name })),
+    customers: accountOptions,
+    initiatives: initiatives.map(i => ({ value: i.id, label: i.name })),
+    lines: lines.map(l => ({ value: l.id, label: l.name })),
+    queues: queues.map(q => ({ value: q.id, label: q.name })),
+    cohorts: cohorts.map(c => ({ value: c.id, label: c.name })),
+    tags: [...new Set(rows.flatMap(r => r.tags))].sort((a, b) => a.localeCompare(b)),
+    fields: [...filterFields.account, ...filterFields.item],
+    lanes: rows.some(r => r.lane),
+    pipeline: pipelineOn,
+    severity: rows.some(r => r.aiSeverity),
+  }), [assignees, meId, accountOptions, initiatives, lines, queues, cohorts, rows, filterFields, pipelineOn]);
+  // Stand-in amounts can't be compared: ARR is no filter for this role.
+  const fields = useMemo(() => (arrHidden ? allFields.filter(f => !f.arr) : allFields), [allFields, arrHidden]);
+  const filter = useMemo(() => active(filters.q, allFields, arrHidden), [filters.q, allFields, arrHidden]);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [naming, setNaming] = useState(false);
   const everyone = useMemo(() => {
     // Fuzzy, multi-term search across the whole item — title, body, account,
     // people, initiative, status, and every comment — with typo tolerance
     // (lib/fuzzy). Terms split once here, not per row.
     const terms = splitTerms(query);
-    // Stand-in amounts can't be banded: the ARR filter is off for this role.
-    const f = { ...(arrHidden ? { ...filters, acct: { ...filters.acct, arr: null } } : filters), assignee: null };
     return baseRows.filter(r =>
-      matchesFilters(r, f, meId, knownFields) && (terms.length === 0 || matchesTerms(terms, r.searchText)));
-  }, [baseRows, query, filters, meId, knownFields, arrHidden]);
+      matchesFilter(r, filter.q, allFields, meId, nowMs) && (terms.length === 0 || matchesTerms(terms, r.searchText)));
+  }, [baseRows, query, filter.q, allFields, meId, nowMs]);
   const scopedRows = useMemo(
-    () => (filters.assignee ? everyone.filter(r => matchesFilters(r, { ...NO_FILTERS, assignee: filters.assignee }, meId)) : everyone),
+    () => everyone.filter(r => ownedBy(r, filters.assignee, meId)),
     [everyone, filters.assignee, meId],
   );
   // Who has what: one line per person in the owner menu, over the same rows.
@@ -577,30 +584,23 @@ export function InboxTable({
 
   const [unknownOpen, setUnknownOpen] = useState(false);
   useEffect(() => { if (location.hash === "#unknown") setUnknownOpen(true); }, []);
+  // Picking one of these from a saved view leaves the view, so they count what is there then.
+  const countRows = views.view ? baseRows : scopedRows;
   const turnCounts = useMemo(() => {
     const counts = { yours: 0, others: 0, waiting: 0, closed: 0 };
-    for (const r of scopedRows) counts[inTab(r, "others", meId) ? "others" : loopTurn(r)] += 1;
+    for (const r of countRows) counts[inTab(r, "others", meId) ? "others" : loopTurn(r)] += 1;
     return counts;
-  }, [scopedRows, meId]);
-  const mineCount = useMemo(() => scopedRows.filter(r => inTab(r, "mine", meId)).length, [scopedRows, meId]);
-  const engDoneCount = useMemo(() => scopedRows.filter(engDoneUntold).length, [scopedRows]);
+  }, [countRows, meId]);
+  const mineCount = useMemo(() => countRows.filter(r => inTab(r, "mine", meId)).length, [countRows, meId]);
+  const engDoneCount = useMemo(() => countRows.filter(engDoneUntold).length, [countRows]);
   const mergedTotal = useMemo(() => rowsView.filter(r => r.mergedIntoId !== null).length, [rowsView]);
-  // Every account with feedback, for the account filter.
-  const accountOptions = useMemo(() => {
-    const byId = new Map<string, string>();
-    for (const r of rows) {
-      byId.set(r.accountId, r.accountName);
-      for (const a of r.mergedAccounts ?? []) byId.set(a.id, a.name);
-    }
-    return [...byId].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label));
-  }, [rows]);
   // Customers > Tell customers lists these now. The view shows only when a saved
   // view or an old link asks for it.
   const showEngDone = useMemo(() => tab === "eng-done", [tab]);
 
   // Tab bucketing on top of the scoped set. Client-side so the UI is instant;
   // bulk ops below operate on the filtered visible set.
-  const visibleRows = useMemo(() => {
+  const sortedRows = useMemo(() => {
     const filtered = scopedRows.filter(r => inTab(r, tab, meId));
     // "By revenue" is an explicit choice that overrides every tab's default
     // order: rank by the ARR-at-stake composite (revenue-dominant, ties broken
@@ -639,6 +639,24 @@ export function InboxTable({
     return filtered;
   }, [scopedRows, tab, meId, sort, priorityById, scoreById]);
 
+  const groups = useMemo(() => {
+    const by = new Map<string, { label: string; rows: InboxRow[] }>();
+    if (filters.group === "none") return null;
+    for (const r of sortedRows) {
+      const [key, label] = groupOf(r, filters.group, assignees);
+      const g = by.get(key);
+      if (g) g.rows.push(r);
+      else by.set(key, { label, rows: [r] });
+    }
+    // Customers stay in the order of the list, so whoever is due first leads.
+    const rank = filters.group === "status" ? Object.keys(STATUS_LABELS) : TYPE_OPTIONS.map(t => t.value);
+    return [...by].sort(([a, x], [b, y]) =>
+      filters.group === "customer" ? 0
+      : filters.group === "owner" ? Number(!a) - Number(!b) || x.label.localeCompare(y.label)
+      : rank.indexOf(a) - rank.indexOf(b));
+  }, [sortedRows, filters.group, assignees]);
+  const visibleRows = useMemo(() => (groups ? groups.flatMap(([, g]) => g.rows) : sortedRows), [groups, sortedRows]);
+
   // ── Windowed rendering ───────────────────────────────────────────────────
   // Mount only a slice of the active tab into the DOM and grow it as the user
   // scrolls. visibleRows (the full filtered set) still drives counts, select-all
@@ -670,11 +688,19 @@ export function InboxTable({
     });
   }
   const asQueue = tab === "yours" || tab === "others";
-  const split = useMemo(() => {
-    if (tab !== "yours" || sort !== "newest") return null;
+  // A heading over the first row of each group. Ungrouped, the queue is in two
+  // parts when both have something in them.
+  const headings = useMemo(() => {
+    const out = new Map<string, string>();
+    if (groups) { for (const [, g] of groups) out.set(g.rows[0]!.id, `${g.label} · ${g.rows.length}`); return out; }
+    if (tab !== "yours" || sort !== "newest") return out;
     const nobody = visibleRows.filter(r => !r.assigneeId).length;
-    return nobody > 0 && nobody < visibleRows.length ? { nobody, yours: visibleRows.length - nobody } : null;
-  }, [tab, sort, visibleRows]);
+    const yours = visibleRows.length - nobody;
+    if (!nobody || !yours) return out;
+    out.set(visibleRows[0]!.id, `Yours · ${yours}`);
+    out.set(visibleRows[yours]!.id, `Nobody's yet · ${nobody}`);
+    return out;
+  }, [groups, tab, sort, visibleRows]);
   const renderedRows = renderCount >= visibleRows.length ? visibleRows : visibleRows.slice(0, renderCount);
   const hasMoreRows = visibleRows.length > renderedRows.length;
   const moreSentinel = useRef<HTMLDivElement | null>(null);
@@ -771,9 +797,7 @@ export function InboxTable({
   // the whole view, with its real count, as an explicit second step.
   const pageSelected = renderedRows.length > 0 && renderedRows.every(r => selected.has(r.id));
   const someSelected = selected.size > 0 && !pageSelected;
-  const filtersActive = query.trim() !== "" || filters.status !== null || filters.type !== null
-    || filters.assignee !== null || filters.account !== null || filters.initiative !== null || filters.queue !== null || filters.lane !== null || filters.line !== null
-    || hasAccountFilters(filters.acct);
+  const filtersActive = query.trim() !== "" || filters.assignee !== null || filter.count > 0;
 
   function toggle(id: string) {
     setSelected(prev => {
@@ -798,58 +822,7 @@ export function InboxTable({
 
   function clearFilters() {
     setQuery("");
-    setFilters({ status: null, type: null, assignee: null, account: null, initiative: null, queue: null, lane: null, line: null, acct: EMPTY_ACCOUNT_FILTERS });
-  }
-
-  // ── Saved views: the current filters + search under a name, per member. ──
-  const currentView = useMemo(() => {
-    const p = withFilters(new URLSearchParams(), filters);
-    if (query.trim()) p.set("q", query.trim());
-    return viewQuery(p);
-  }, [filters, query]);
-  const activeView = views.find(v => v.query === currentView) ?? null;
-  const [namingView, setNamingView] = useState(false);
-  const [viewName, setViewName] = useState("");
-  const viewTools = useRef<HTMLDivElement>(null);
-
-  // Closing the name form puts focus on the button that takes its place (Save
-  // view, which turns into Delete view in place once the saved view arrives).
-  function closeNaming() {
-    setNamingView(false);
-    requestAnimationFrame(() => (viewTools.current?.lastElementChild as HTMLElement | null)?.focus());
-  }
-
-  function openView(id: string) {
-    const v = views.find(x => x.id === id);
-    if (!v || v.query === currentView) return;
-    setQuery(new URLSearchParams(v.query).get("q") ?? "");
-    window.history.pushState(null, "", `${window.location.pathname}?${v.query}`);
-  }
-
-  function saveView() {
-    const name = viewName.trim();
-    if (!name) return;
-    startTransition(async () => {
-      const r = await saveInboxView(name, currentView);
-      if (!r.ok) { toast.show({ message: errorMessage(r.error), tone: "error" }); return; }
-      closeNaming();
-      setViewName("");
-      toast.show({ message: `Saved the view “${r.view.name}”.` });
-    });
-  }
-
-  async function removeView(v: SavedView) {
-    const ok = await confirm({
-      title: `Delete the view “${v.name}”?`,
-      body: "Only the saved view goes. The feedback in it stays as it is.",
-      confirmLabel: "Delete view",
-      destructive: true,
-    });
-    if (!ok) return;
-    startTransition(async () => {
-      const r = await deleteInboxView(v.id);
-      toast.show(r.ok ? { message: `Deleted the view “${v.name}”.` } : { message: errorMessage(r.error), tone: "error" });
-    });
+    setFilters({ assignee: null, q: EMPTY });
   }
 
   // ── Delete / Mark as spam (admins): rows hide at once, Undo brings them
@@ -1219,28 +1192,32 @@ export function InboxTable({
         onShow={owner => setFilters({ tab: "yours", assignee: owner === "none" ? ASSIGNEE_NONE : null })}
       />
       {unknownOpen && unknownPanel}
-      {/* Toolbar, on one line: the loop-turn view picker (the product's primary
-          scope), the owner, Sort & filter, search, and saved views at the
-          right. A chip per active filter and the sort-basis caption get lines
-          of their own below. The toolbar stays while rows are selected, so
+      {/* Toolbar, on one line: the view menu (the loop-turn views, then the
+          saved ones), the owner, Filter, Display, search, and Save or Share at
+          the right. The filter in words and the sort-basis caption get lines of
+          their own below. The toolbar stays while rows are selected, so
           the view you're acting on stays in sight. */}
       <div className="inbox-toolbar">
         <div className="inbox-toolbar-main">
-          <Dropdown
-            size="sm"
+          <ViewMenu
             className="inbox-turn"
-            ariaLabel="Inbox view"
-            value={tab}
-            onChange={v => setFilters({ tab: v as Tab })}
-            options={[
+            label="Inbox view"
+            preset={tab}
+            presets={[
               { value: "yours", label: `To answer · ${turnCounts.yours}`, hint: "The customer waits for an answer, and you own the request or nobody does" },
               { value: "others", label: `A colleague's to answer · ${turnCounts.others}`, hint: "The customer waits for an answer, and a colleague owns the request" },
               { value: "waiting", label: `Answered · ${turnCounts.waiting}`, hint: "Still open, but your team wrote last or set it aside" },
               { value: "closed", label: `Closed · ${turnCounts.closed}`, hint: "Shipped, won't ship, or closed by the customer" },
               { value: "mine", label: `Assigned to me · ${mineCount}`, hint: "Open requests assigned to you" },
-              { value: "all", label: `All · ${scopedRows.length}` },
+              { value: "all", label: `All · ${countRows.length}` },
               ...(showEngDone ? [{ value: "eng-done", label: `Ticket done, not told · ${engDoneCount}`, hint: "Open requests whose linked Linear, Jira or GitHub ticket is done, and the customer hasn't been told since" }] : []),
             ]}
+            views={views.all}
+            view={views.view}
+            // From a saved view this opens the plain list. Else the filters stay on.
+            onPreset={v => (views.view ? views.open(null, v === "yours" ? "" : `tab=${v}`) : setFilters({ tab: v as Tab }))}
+            onView={views.open}
+            onNew={views.changed ? () => setNaming(true) : undefined}
           />
           {assignees.length > 1 && (
             <Dropdown
@@ -1253,108 +1230,22 @@ export function InboxTable({
               options={ownerOptions}
             />
           )}
-          <SortFilter
-            inline
-            sort={{
-              value: sort,
-              onChange: v => setFilters({ sort: v as SortMode }),
-              options: [
-                // The queue's default order: what is due first.
-                { value: "newest", label: tab === "yours" || tab === "others" ? "Due first" : "Newest" },
-                ...(arrHidden ? [] : [{ value: "revenue", label: "By revenue" }]),
-                ...(arrHidden || !pipelineOn ? [] : [{ value: "pipeline", label: "By pipeline" }]),
-                ...(scoring ? [{ value: "score", label: `By ${scoring.name}` }] : []),
-              ],
-            }}
-            groups={[
+          <FilterButton q={filters.q} fields={fields} count={filter.count} shown={visibleRows.length} total={rowsView.length} open={filterOpen} onOpen={setFilterOpen} onChange={(q, replace) => setFilters({ q }, replace)} />
+          <DisplayMenu
+            rows={[
               {
-                key: "status", label: "Status", any: ANY, value: filters.status ?? ANY,
-                onChange: v => setFilters({ status: v === ANY ? null : v }),
-                options: [{ value: ANY, label: "Any status" }, ...STATUS_FILTER_OPTIONS],
-              },
-              {
-                key: "type", label: "Type", any: ANY, value: filters.type ?? ANY,
-                onChange: v => setFilters({ type: v === ANY ? null : v }),
-                options: [{ value: ANY, label: "Any type" }, ...TYPE_FILTER_OPTIONS],
-              },
-              {
-                key: "account", label: "Customer", any: ANY, value: filters.account ?? ANY,
-                onChange: v => setFilters({ account: v === ANY ? null : v }),
-                searchable: accountOptions.length > 8,
-                options: [{ value: ANY, label: "Any customer" }, ...accountOptions],
-              },
-              ...(initiatives.length > 0 ? [{
-                key: "initiative", label: "Roadmap item", any: ANY, value: filters.initiative ?? ANY,
-                onChange: (v: string) => setFilters({ initiative: v === ANY ? null : v }),
-                searchable: initiatives.length > 8,
+                label: "Sort by", value: sort, onChange: v => setFilters({ sort: v as SortMode }),
                 options: [
-                  { value: ANY, label: "Any roadmap item" },
-                  { value: INITIATIVE_NONE, label: "No roadmap item" },
-                  ...initiatives.map(i => ({ value: i.id, label: i.name })),
+                  // The queue's default order: what is due first.
+                  { value: "newest", label: tab === "yours" || tab === "others" ? "Due first" : "Newest" },
+                  ...(arrHidden ? [] : [{ value: "revenue", label: "Revenue" }]),
+                  ...(arrHidden || !pipelineOn ? [] : [{ value: "pipeline", label: "Pipeline" }]),
+                  ...(scoring ? [{ value: "score", label: scoring.name }] : []),
                 ],
-              }] : []),
-              ...(lines.length > 0 ? [{
-                key: "line", label: "Product", any: ANY, value: filters.line ?? ANY,
-                onChange: (v: string) => setFilters({ line: v === ANY ? null : v }),
-                options: [{ value: ANY, label: "Any product" }, ...lines.map(l => ({ value: l.id, label: l.name })), { value: INITIATIVE_NONE, label: "No product" }],
-              }] : []),
-              ...(queues.length > 0 ? [{
-                key: "queue", label: "Team", any: ANY, value: filters.queue ?? ANY,
-                onChange: (v: string) => setFilters({ queue: v === ANY ? null : v }),
-                options: [{ value: ANY, label: "Any team" }, ...queues.map(q => ({ value: q.id, label: q.name }))],
-              }] : []),
-              ...(rows.some(r => r.lane) || filters.lane ? [{
-                key: "lane", label: "Goes to", any: ANY, value: filters.lane ?? ANY,
-                onChange: (v: string) => setFilters({ lane: v === ANY ? null : v }),
-                options: [{ value: ANY, label: "Anywhere" }, ...LANES.map(l => ({ value: l, label: LANE_LABEL[l] }))],
-              }] : []),
-              ...(arrHidden ? [] : [{
-                key: "arr", label: "ARR", any: ANY, value: filters.acct.arr ?? ANY,
-                onChange: (v: string) => setAcct(a => ({ ...a, arr: v === ANY ? null : (v as ArrBand) })),
-                options: [{ value: ANY, label: "Any ARR" }, ...ARR_BANDS.map(b => ({ value: b.value, label: b.label }))],
-              }]),
-              ...(pipelineOn ? [
-                {
-                  key: "pipe", label: "Deals", any: ANY, value: filters.pipe ?? ANY,
-                  onChange: (v: string) => setFilters({ pipe: v === ANY ? null : v }),
-                  options: [{ value: ANY, label: "Any deals" }, ...PIPELINE_FILTERS],
-                },
-                {
-                  key: "closes", label: "Deal closes", any: ANY, value: filters.closes ?? ANY,
-                  onChange: (v: string) => setFilters({ closes: v === ANY ? null : v }),
-                  options: [{ value: ANY, label: "Any time" }, ...CLOSE_WINDOWS],
-                },
-                {
-                  key: "renews", label: "Renews", any: ANY, value: filters.renews ?? ANY,
-                  onChange: (v: string) => setFilters({ renews: v === ANY ? null : v }),
-                  options: [{ value: ANY, label: "Any time" }, ...RENEW_WINDOWS],
-                },
-              ] : []),
-              ...(cohorts.length > 0 ? [{
-                key: "cohort", label: "Cohort", any: ANY, value: filters.acct.cohort ?? ANY,
-                searchable: cohorts.length > 8,
-                onChange: (v: string) => setAcct(a => ({ ...a, cohort: v === ANY ? null : v })),
-                options: [{ value: ANY, label: "Any cohort" }, ...cohorts.map(c => ({ value: c.id, label: c.name }))],
-              }] : []),
-              ...[...filterFields.account, ...filterFields.item].map(f => ({
-                key: `cf.${f.id}`, label: f.label, any: ANY, value: filters.acct.fields[f.id] ?? ANY,
-                onChange: (v: string) => setAcct(a => withFieldFilter(a, f.id, v === ANY ? null : v)),
-                searchable: f.options.length > 8,
-                options: [
-                  { value: ANY, label: `Any ${f.label.toLowerCase()}` },
-                  ...f.options.map(o => ({ value: o, label: o })),
-                  { value: NOT_SET, label: "Not set" },
-                ],
-              })),
+              },
+              { label: "Group by", value: filters.group, options: GROUP_OPTIONS, onChange: v => setFilters({ group: v as GroupMode }) },
             ]}
-            toggles={mergedTotal > 0 || showMerged ? [
-              { key: "merged", label: `Show merged · ${mergedTotal}`, on: showMerged, onChange: setShowMerged },
-            ] : []}
-            resultCount={visibleRows.length}
-            onReset={() => {
-              setShowMerged(false);
-              setFilters({ sort: "newest", status: null, type: null, assignee: null, account: null, initiative: null, queue: null, lane: null, line: null, acct: EMPTY_ACCOUNT_FILTERS, pipe: null, closes: null, renews: null });
-            }}
+            toggles={mergedTotal > 0 || showMerged ? [{ label: `Show merged · ${mergedTotal}`, on: showMerged, onChange: setShowMerged }] : []}
           />
           <div className="inbox-search">
             <Ic.search style={{ width: 13, height: 13, color: "var(--mute)" }} />
@@ -1378,46 +1269,9 @@ export function InboxTable({
               </button>
             )}
           </div>
-          <div ref={viewTools} className={css.filtersEnd}>
-            {views.length > 0 && (
-              <Dropdown
-                size="sm"
-                ariaLabel="Saved views"
-                placeholder="Saved views"
-                value={activeView?.id ?? null}
-                onChange={openView}
-                searchable={views.length > 8}
-                options={views.map(v => ({ value: v.id, label: v.name }))}
-              />
-            )}
-            {namingView ? (
-              <form
-                className="row gap-2 center"
-                onSubmit={e => { e.preventDefault(); saveView(); }}
-              >
-                <input
-                  className={`input ${css.viewName}`}
-                  aria-label="View name"
-                  placeholder="Name this view"
-                  maxLength={60}
-                  autoFocus
-                  value={viewName}
-                  onChange={e => setViewName(e.target.value)}
-                  onKeyDown={e => { if (e.key === "Escape") { e.preventDefault(); closeNaming(); } }}
-                  disabled={pending}
-                />
-                <Btn sm variant="primary" type="submit" disabled={pending || !viewName.trim()}>Save</Btn>
-                <Btn sm variant="ghost" type="button" onClick={closeNaming} disabled={pending}>Cancel</Btn>
-              </form>
-            ) : activeView ? (
-              <Btn sm variant="ghost" onClick={() => void removeView(activeView)} disabled={pending}>Delete view</Btn>
-            ) : currentView ? (
-              <Btn sm variant="ghost" icon={<Ic.plus style={{ width: 11, height: 11 }} />} onClick={() => setNamingView(true)}>
-                Save view
-              </Btn>
-            ) : null}
-          </div>
+          <ViewActions views={views} team={team} canShare={canShare || demo} naming={naming} onNaming={setNaming} />
         </div>
+        <ViewNotes says={describe(filter.q, allFields)} onFilter={() => setFilterOpen(true)} skippedArr={filter.skippedArr} inView={!!views.view} missing={views.missing} />
         {/* When ranking by revenue, name the basis so the order is never a
             black box. The copy degrades on self-host, where AI severity isn't
             part of the composite. Uses --mute (toasted brown 74%, AA on cream),
@@ -1571,10 +1425,8 @@ export function InboxTable({
               </div>
             )}
 
-            {renderedRows.map((it, at) => {
-              // The queue in two parts, when both have something in them.
-              const before = renderedRows[at - 1];
-              const part = split && (at === 0 || !before!.assigneeId !== !it.assigneeId) ? (it.assigneeId ? `Yours · ${split.yours}` : `Nobody's yet · ${split.nobody}`) : null;
+            {renderedRows.map(it => {
+              const part = headings.get(it.id);
               const isSel = selected.has(it.id);
               const turn = loopTurn(it);
               const dueMs = rowDueMs(it);

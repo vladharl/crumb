@@ -27,7 +27,7 @@ export function InboxTableSkeleton() {
           <span className="dd" style={{ position: "relative", display: "inline-block" }}>
             <button type="button" className="dd-trigger sm" disabled style={{ width: "auto", gap: 7, paddingInline: 10 }}>
               <Ic.filter style={{ width: 13, height: 13 }} />
-              <span>Sort & filter</span>
+              <span>Filter</span>
               <Ic.chevD className="dd-chev" />
             </button>
           </span>

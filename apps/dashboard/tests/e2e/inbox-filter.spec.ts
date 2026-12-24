@@ -25,13 +25,17 @@ test("initiative filter scopes the view counts, not just the rows", async ({ pag
   await expect(viewButton(page)).toBeVisible({ timeout: 10_000 });
   const unfilteredAll = (await viewCounts(page))["All"]!;
 
-  // Pick the first real initiative from the Sort & filter panel.
-  await page.getByRole("button", { name: /^Sort and filter/ }).click();
-  await page.getByRole("dialog", { name: "Sort and filter" }).getByRole("button", { name: /^Roadmap item/ }).click();
-  await page.getByRole("radiogroup", { name: "Roadmap item" }).getByRole("radio").nth(2).click(); // 0 = any, 1 = no initiative
-  // The active filter shows as a chip beside the button.
-  await expect(page.getByRole("button", { name: /^Remove filter Roadmap item/ })).toBeVisible();
-  await page.keyboard.press("Escape");
+  // Pick the first real roadmap item in the Filter panel.
+  await page.getByRole("button", { name: /^Filter/ }).click();
+  const panel = page.getByRole("dialog", { name: "Filter" });
+  await panel.getByRole("button", { name: /^Field/ }).click();
+  await page.getByRole("option", { name: "Roadmap item" }).click();
+  await panel.getByRole("button", { name: /^Roadmap item/ }).click();
+  await page.getByRole("menuitemcheckbox").nth(1).click(); // 0 = no roadmap item
+  await page.keyboard.press("Escape"); // the choices
+  await page.keyboard.press("Escape"); // the panel
+  // The filter shows in words under the toolbar.
+  await expect(page.getByRole("button", { name: /^Roadmap item is / })).toBeVisible();
 
   // Counts re-scope: the turn buckets still partition All, and All matches
   // the visible rows on the All view (i.e. counts respect the filter).

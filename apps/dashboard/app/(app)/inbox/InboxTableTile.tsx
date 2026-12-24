@@ -6,7 +6,7 @@ import { can, may } from "@/lib/permissions";
 import { maskArrDeep } from "@/lib/arr-mask";
 import { filterable } from "@/lib/account-filters";
 import {
-  db, items, accounts, accountUsers, workspaceUsers, initiatives, initiativeSuggestions, inboundCaptures, attachments, inboxViews, queues, productLines,
+  db, items, accounts, accountUsers, workspaceUsers, initiatives, initiativeSuggestions, inboundCaptures, attachments, queues, productLines,
 } from "@crumb/db";
 import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
@@ -26,7 +26,7 @@ import { AiUsageNotice, UpgradeNotice } from "@/components/UpgradeNotice";
 import { filterCohorts } from "@/lib/integrations/analytics/cohorts";
 import { InboxTable, type InboxRow, type Assignee, type InitiativeOption } from "./InboxTable";
 import { CaptureTriage, type CaptureRow, type AccountOption } from "./CaptureTriage";
-import type { SavedView } from "./views-actions";
+import { loadViews, mayShare, shareWith } from "@/lib/views/db";
 
 export async function loadItems(workspaceId: string, usualHours = 24): Promise<InboxRow[]> {
   // Fully-qualified raw refs, NOT ${items.id}/${repliesTbl.*}: inside a raw
@@ -340,15 +340,6 @@ async function loadPendingCaptures(workspaceId: string): Promise<{ captures: Cap
   return { captures, accountOptions };
 }
 
-// This member's saved views (personal, so scoped by membership, not workspace).
-async function loadViews(workspaceUserId: string): Promise<SavedView[]> {
-  return db
-    .select({ id: inboxViews.id, name: inboxViews.name, query: inboxViews.query })
-    .from(inboxViews)
-    .where(eq(inboxViews.workspaceUserId, workspaceUserId))
-    .orderBy(asc(inboxViews.name));
-}
-
 async function loadAssignees(workspaceId: string): Promise<Assignee[]> {
   return db
     .select({ id: workspaceUsers.id, name: workspaceUsers.name, initials: workspaceUsers.initials })
@@ -358,14 +349,15 @@ async function loadAssignees(workspaceId: string): Promise<Assignee[]> {
 }
 
 export async function InboxTableTile() {
-  const { workspace, user: me } = await getActiveSession();
-  const [rawRows, assignees, initiativeOptions, captureData, aiUsage, views, accountFieldDefs, itemFieldDefs, perms, pipelineOn, queueOptions, lineOptions, cohortOptions] = await Promise.all([
+  const session = await getActiveSession();
+  const { workspace, user: me } = session;
+  const [rawRows, assignees, initiativeOptions, captureData, aiUsage, views, accountFieldDefs, itemFieldDefs, perms, pipelineOn, queueOptions, lineOptions, cohortOptions, team] = await Promise.all([
     loadItems(workspace.id, workspace.firstReplyTargetHours ?? 24),
     loadAssignees(workspace.id),
     loadInitiativeOptions(workspace.id),
     loadPendingCaptures(workspace.id),
     getAiUsage(workspace),
-    loadViews(me.id),
+    loadViews(session, "inbox"),
     listFields(workspace.id, "account"),
     listFields(workspace.id, "item"),
     getPerms(),
@@ -373,6 +365,7 @@ export async function InboxTableTile() {
     db.select({ id: queues.id, name: queues.name }).from(queues).where(eq(queues.workspaceId, workspace.id)).orderBy(asc(queues.name)),
     db.select({ id: productLines.id, name: productLines.name }).from(productLines).where(eq(productLines.workspaceId, workspace.id)).orderBy(asc(productLines.position), asc(productLines.name)),
     filterCohorts(workspace.id),
+    shareWith(session),
   ]);
   // A role without "See ARR" gets ranked stand-ins (lib/arr-mask).
   const arrHidden = !can(perms, "arr.view");
@@ -400,6 +393,8 @@ export async function InboxTableTile() {
         canWrite={canWrite}
         isAdmin={isAdmin}
         views={views}
+        team={team}
+        canShare={mayShare(session, "inbox")}
         aiEntitled={aiEntitled}
         initiatives={initiativeOptions}
         arrHidden={arrHidden}

@@ -6,7 +6,8 @@ const MENUS: Array<{ name: string; at: string; beside?: true; open: (p: Page) =>
   { name: "the report list", beside: true, at: "/insights", open: p => p.locator(".room-pick > summary"), menu: p => p.locator(".room-menu") },
   { name: "a report's more actions", at: "/insights", open: p => p.getByRole("button", { name: "More actions" }), menu: p => p.getByRole("menuitem", { name: /QBR report/ }) },
   { name: "a report's filter", beside: true, at: "/insights", open: p => p.getByRole("button", { name: /^Sort and filter/ }), menu: p => p.getByRole("dialog") },
-  { name: "the inbox filter", beside: true, at: "/inbox", open: p => p.getByRole("button", { name: /^Sort and filter/ }), menu: p => p.getByRole("dialog") },
+  { name: "the inbox filter", beside: true, at: "/inbox", open: p => p.getByRole("button", { name: /^Filter/ }), menu: p => p.getByRole("dialog", { name: "Filter" }) },
+  { name: "the roadmap's display menu", beside: true, at: "/initiatives", open: p => p.getByRole("button", { name: "Display" }), menu: p => p.getByRole("dialog", { name: "Display" }) },
   { name: "a row's menu", at: "/inbox?v=all", open: p => p.getByRole("button", { name: /^(More actions|Actions)/ }).first(), menu: p => p.getByRole("menu") },
   { name: "the account menu", at: "/home", open: p => p.getByRole("button", { name: "Account menu" }).filter({ visible: true }), menu: p => p.locator(".usermenu-pop") },
 ];
