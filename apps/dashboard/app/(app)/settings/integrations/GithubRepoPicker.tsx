@@ -3,7 +3,7 @@
 import { useEffect, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import type { GithubRepoScope } from "@crumb/db";
-import { Btn, Dropdown } from "@crumb/ui";
+import { Dropdown } from "@crumb/ui";
 import { MultiPick } from "@/components/MultiPick";
 import { errorMessage } from "@/lib/action-error";
 import { updateProviderDefault } from "@/app/(app)/thread/[shortId]/actions";
@@ -21,9 +21,12 @@ const message = (code: string) =>
 // Which repositories of the GitHub account this workspace uses, and the one new
 // issues start in. The workspace that connected the account first can use all of
 // them; one that joined later chooses from those its admin administers.
+// The list is asked from GitHub each time a menu opens. An admin who never
+// signed in to GitHub from here gets a link to do that once (`canGrow` false).
 // `children` are the card's other buttons, so everything sits in one row.
-export function GithubRepoPicker({ scope, defaultRepo, children }: {
-  scope: GithubRepoScope | null;
+export function GithubRepoPicker({ scope, canGrow, defaultRepo, children }: {
+  scope: Pick<GithubRepoScope, "picked" | "allowed"> | null;
+  canGrow: boolean;
   defaultRepo: string | null;
   children?: ReactNode;
 }) {
@@ -31,7 +34,7 @@ export function GithubRepoPicker({ scope, defaultRepo, children }: {
   const limited = !!scope?.allowed;
   const [value, setValue] = useState<string[]>(scope ? scope.picked.map(r => String(r.id)) : [ALL]);
   // Null until a menu opens: GitHub isn't asked on every visit to the page.
-  const [loaded, setLoaded] = useState<ScopedRepo[] | null>(scope?.allowed ?? null);
+  const [loaded, setLoaded] = useState<ScopedRepo[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [target, setTarget] = useState(defaultRepo);
   useEffect(() => setTarget(defaultRepo), [defaultRepo]);
@@ -39,7 +42,7 @@ export function GithubRepoPicker({ scope, defaultRepo, children }: {
   const [pending, start] = useTransition();
 
   const load = async () => {
-    if (loaded || loading) return;
+    if (loading) return;
     setError(null);
     setLoading(true);
     const r = await listGithubRepos().catch(() => ({ ok: false as const, error: "provider_list_failed" }));
@@ -73,7 +76,7 @@ export function GithubRepoPicker({ scope, defaultRepo, children }: {
     });
   };
 
-  const refresh = () => start(async () => {
+  const signIn = () => start(async () => {
     setError(null);
     try {
       setError(connectErrorMessage((await refreshGithubRepos()).error));
@@ -83,7 +86,9 @@ export function GithubRepoPicker({ scope, defaultRepo, children }: {
     }
   });
 
-  const repos = loaded ?? scope?.picked ?? [];
+  const repos = loaded ?? scope?.allowed ?? scope?.picked ?? [];
+  // Placeholders the first time only; after that the list updates in place.
+  const skeleton = loading && !loaded;
   const targets = scope ? scope.picked.map(r => r.name) : loaded?.map(r => r.name) ?? (target ? [target] : []);
   // One repository that is already the default leaves nothing to choose.
   const pickTarget = !scope || scope.picked.length > 1 || (scope.picked.length === 1 && target !== scope.picked[0]!.name);
@@ -101,7 +106,8 @@ export function GithubRepoPicker({ scope, defaultRepo, children }: {
             value={value}
             onChange={change}
             onOpen={load}
-            loading={loading}
+            loading={skeleton}
+            footer={limited && !canGrow ? { label: "Missing one? Sign in to GitHub", onClick: signIn } : undefined}
             options={[...(limited ? [] : [{ value: ALL, label: "All repositories" }]), ...repos.map(r => ({ value: String(r.id), label: r.name }))]}
           />
         </div>
@@ -115,16 +121,13 @@ export function GithubRepoPicker({ scope, defaultRepo, children }: {
               value={target}
               onChange={changeTarget}
               onOpen={scope ? undefined : load}
-              loading={!scope && loading}
+              loading={!scope && skeleton}
               searchable={targets.length > 8}
               options={targets.map(r => ({ value: r, label: r }))}
             />
           </div>
         )}
-        <div className="row gap-2 center" style={{ minHeight: 34 }}>
-          {limited && <Btn sm disabled={pending} onClick={refresh}>Update list</Btn>}
-          {children}
-        </div>
+        <div className="row center" style={{ minHeight: 34 }}>{children}</div>
       </div>
       {error && <p role="alert" className="text-xs" style={{ margin: 0, color: "var(--err-text)" }}>{error}</p>}
     </div>

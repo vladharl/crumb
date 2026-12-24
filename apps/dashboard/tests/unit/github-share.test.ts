@@ -9,14 +9,14 @@ import { signState } from "@/lib/integrations/state";
 // Postgres, with a fake GitHub that enforces a token's repository_ids the way
 // GitHub does.
 
-const session = vi.hoisted(() => ({ ws: "", role: "admin", by: new (process.getBuiltinModule("node:async_hooks").AsyncLocalStorage)<string>() }));
+const session = vi.hoisted(() => ({ ws: "", user: "user-1", role: "admin", by: new (process.getBuiltinModule("node:async_hooks").AsyncLocalStorage)<string>() }));
 vi.mock("@/lib/auth", () => ({ getSession: async () => ({ workspace: { id: session.by.getStore() ?? session.ws }, user: { id: "user-1", role: session.role } }) }));
 vi.mock("@/lib/server", () => ({
   getActiveSession: async () => {
     const { db: d, workspaces: w } = await import("@crumb/db");
     const { eq: is } = await import("drizzle-orm");
     const [workspace] = await d.select().from(w).where(is(w.id, session.ws));
-    return { workspace, user: { id: null, name: "Ada", role: session.role } };
+    return { workspace, user: { id: session.user, name: "Ada", role: session.role } };
   },
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
@@ -42,6 +42,7 @@ const PAY = { id: 3, full_name: "acme/payroll" };
 let install = "";
 let live = [SHOP, SITE, PAY];
 let admin: number[] = []; // the repositories the GitHub user administers
+let loginOwner = 77;     // who holds the login "ada" now
 let userReads = true;     // the user's own listing includes the installation
 const tokens = new Map<string, number[]>(); // token: what it reaches
 
@@ -64,6 +65,10 @@ const fakeGithub = vi.fn(async (input: unknown, init?: RequestInit) => {
     tokens.set(token, ids);
     return Response.json({ token, expires_at: "" }, { status: 201 });
   }
+  if (url.pathname === "/user") return Response.json({ id: 77, login: "ada" });
+  if (url.pathname === "/user/77") return Response.json({ id: 77, login: "ada" });
+  const asked = url.pathname.match(/^\/repos\/(.+)\/collaborators\/ada\/permission$/)?.[1];
+  if (asked) return Response.json({ permission: admin.includes(live.find(r => r.full_name === asked)!.id) ? "admin" : "read", user: { id: loginOwner } });
   const reach = live.filter(r => tokens.get(auth)?.includes(r.id));
   if (url.pathname === "/installation/repositories") return Response.json({ total_count: reach.length, repositories: reach });
   const repo = url.pathname.match(/^\/repos\/([^/]+\/[^/]+)\/issues$/)?.[1];
@@ -116,6 +121,8 @@ describe.skipIf(!reachable && !process.env.CI)("one GitHub installation, several
     admin = [1, 2, 3];
     userReads = true;
     session.role = "admin";
+    session.user = "user-1";
+    loginOwner = 77;
     first = await workspace({ githubAppInstallId: install, githubDefaultRepo: SHOP.full_name, fix: { repo: SHOP.full_name, auto: "ship" } });
     second = await workspace();
   });
@@ -163,6 +170,25 @@ describe.skipIf(!reachable && !process.env.CI)("one GitHub installation, several
     expect((await read(second.id)).githubRepos?.allowed).toEqual([{ id: 2, name: SITE.full_name }]);
     session.role = "pm";
     expect(await saveGithubRepos([])).toEqual({ ok: false, error: "forbidden" });
+  });
+
+  it("adds repositories made since, only for the admin who signed in to GitHub", async () => {
+    live = [SHOP, SITE];
+    admin = [2];
+    await connect(second);
+    live = [SHOP, SITE, PAY];
+    admin = [2, 3];
+    session.user = "user-2"; // another Crumb admin, unknown on GitHub
+    expect(await listGithubRepos()).toEqual({ ok: true, repos: [{ id: 2, name: SITE.full_name }] });
+    session.user = "user-1";
+    loginOwner = 78; // the login went to someone else
+    expect(await listGithubRepos()).toMatchObject({ repos: [{ id: 2 }] });
+    loginOwner = 77;
+    expect(await listGithubRepos()).toEqual({ ok: true, repos: [{ id: 2, name: SITE.full_name }, { id: 3, name: PAY.full_name }] });
+    expect(await saveGithubRepos([2, 3])).toEqual({ ok: true });
+    const { githubRepos } = await read(second.id);
+    expect(githubRepos).toMatchObject({ by: { "user-1": 77 }, picked: [{ id: 2 }, { id: 3 }] });
+    expect(githubRepos?.allowed?.map(r => r.id)).toEqual([2, 3]); // never the shop, which they can only read
   });
 
   it("keeps what is picked when another admin of the workspace updates the list", async () => {

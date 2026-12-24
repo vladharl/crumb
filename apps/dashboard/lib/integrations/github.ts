@@ -204,6 +204,16 @@ async function adminRepos(userToken: string, installationId: string): Promise<Sc
   return out;
 }
 
+// Who signed in, kept so the list can grow without another sign-in. Null when
+// GitHub doesn't say: the list is still right, it only won't grow by itself.
+async function userId(userToken: string): Promise<number | null> {
+  const resp = await fetch("https://api.github.com/user", {
+    headers: { authorization: `Bearer ${userToken}`, accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28" },
+  });
+  const user = resp.ok ? (await resp.json()) as { id?: number } : null;
+  return typeof user?.id === "number" ? user.id : null;
+}
+
 const INSTALL_FRESH_MS = 10 * 60 * 1000;
 let warnedWeakOwnership = false;
 
@@ -212,7 +222,7 @@ export async function verifyInstallOwnership(
   meta: InstallationMeta,
   callback: { code: string | null; setupAction: string | null },
   withRepos = false,
-): Promise<{ adminRepos: ScopedRepo[] | null } | null> {
+): Promise<{ adminRepos: ScopedRepo[] | null; githubUserId?: number | null } | null> {
   const clientId = process.env.GITHUB_APP_CLIENT_ID?.trim();
   const clientSecret = process.env.GITHUB_APP_CLIENT_SECRET?.trim();
   if (clientId && clientSecret) {
@@ -244,7 +254,8 @@ export async function verifyInstallOwnership(
       if (!resp.ok) return null;
       const data = (await resp.json()) as { installations: Array<{ id: number }> };
       if (!data.installations.some(i => String(i.id) === installationId)) return null;
-      return { adminRepos: withRepos ? await adminRepos(token.access_token, installationId) : null };
+      if (!withRepos) return { adminRepos: null };
+      return { adminRepos: await adminRepos(token.access_token, installationId), githubUserId: await userId(token.access_token) };
     } catch (err) {
       log.warn("github install ownership check failed", { scope: "crumb/github", err });
       return null;
@@ -310,6 +321,30 @@ export async function listInstallationRepos(access: GithubAccess): Promise<Githu
     if (data.repositories.length < 100 || repos.length >= (data.total_count ?? Infinity)) break;
   }
   return repos;
+}
+
+// Which of these repositories a GitHub user administers now, asked with the
+// installation's own token, so no user token is stored. By user id: a login
+// can change hands. A repository GitHub doesn't answer for is left out.
+// ponytail: checks the 100 newest (highest id); an older repository someone
+// became an administrator of later needs a new sign-in.
+const MAX_CHECKED = 100;
+export async function administeredBy(installId: string, userId: number, repos: GithubRepo[]): Promise<GithubRepo[]> {
+  if (repos.length === 0) return [];
+  const access = { installId, repoIds: null };
+  const who = await ghFetch(access, `/user/${userId}`);
+  if (!who.ok) return [];
+  const { login } = (await who.json()) as { login: string };
+  const queue = [...repos].sort((a, b) => b.id - a.id).slice(0, MAX_CHECKED);
+  const out: GithubRepo[] = [];
+  await Promise.all(Array.from({ length: 10 }, async () => {
+    for (let r = queue.shift(); r; r = queue.shift()) {
+      const resp = await ghFetch(access, `/repos/${r.fullName}/collaborators/${encodeURIComponent(login)}/permission`).catch(() => null);
+      const p = resp?.ok ? (await resp.json()) as { permission?: string; user?: { id?: number } | null } : null;
+      if (p?.permission === "admin" && p.user?.id === userId) out.push(r);
+    }
+  }));
+  return out;
 }
 
 export type GithubIssueRef = {

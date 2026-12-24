@@ -32,6 +32,19 @@ export function keepInView(menu: HTMLElement | null) {
   if (dx) menu.style.translate = `${Math.round(dx)}px 0`;
 }
 
+/** Placeholder rows for a menu whose list is loading. */
+export function DropdownSkeleton() {
+  return (
+    <div role="status" aria-label="Loading">
+      {[128, 96, 112].map(w => (
+        <div key={w} className="dd-opt" aria-hidden="true" style={{ cursor: "default" }}>
+          <span className="skel" style={{ width: w, maxWidth: "100%", height: 12, margin: "3px 0" }} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export type DropdownOption = {
   value: string;
   label: string;
@@ -51,7 +64,7 @@ export type DropdownProps = {
   searchable?: boolean;
   /** Called when the menu opens, for a list that loads on demand. */
   onOpen?: () => void;
-  /** The list is still loading: says so under the rows shown so far. */
+  /** The list is still loading: placeholder rows under the rows shown so far. */
   loading?: boolean;
   /** Offer a "Create '<typed>'" row when the query matches nothing. */
   allowCreate?: boolean;
@@ -356,7 +369,7 @@ export function Dropdown({
               </button>
             )}
           </div>
-          {loading ? <div className="dd-empty" role="status">Loading…</div> : filtered.length === 0 && !canCreate && (
+          {loading ? <DropdownSkeleton /> : filtered.length === 0 && !canCreate && (
             <div className="dd-empty">No matches</div>
           )}
         </div>

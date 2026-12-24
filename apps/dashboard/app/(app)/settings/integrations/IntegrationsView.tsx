@@ -742,7 +742,7 @@ export async function IntegrationsView({ searchParams, reviews, reviewKinds }: {
               {!integrationsEntitled && <PausedNote>requests can&apos;t create GitHub issues</PausedNote>}
               {githubPicker
                 ? (
-                  <GithubRepoPicker key={ws.githubInstalledAt?.getTime()} scope={ws.githubRepos} defaultRepo={ws.githubDefaultRepo}>
+                  <GithubRepoPicker key={ws.githubInstalledAt?.getTime()} scope={ws.githubRepos && { picked: ws.githubRepos.picked, allowed: ws.githubRepos.allowed }} canGrow={!!ws.githubRepos?.by?.[user.id]} defaultRepo={ws.githubDefaultRepo}>
                     <DisconnectGithubButton account={ws.githubAppInstallAccount} />
                   </GithubRepoPicker>
                 )

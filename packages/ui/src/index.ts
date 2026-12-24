@@ -1,7 +1,7 @@
 export { Ic } from "./icons";
 export { BrandMark, BrandName } from "./brand";
 export { Card, CardHead, Btn, Pill, Avatar, Switch, Field, PageHead, Phone } from "./atoms";
-export { Dropdown, keepInView } from "./dropdown";
+export { Dropdown, DropdownSkeleton, keepInView } from "./dropdown";
 export type { DropdownOption, DropdownProps } from "./dropdown";
 export { DatePicker } from "./date-picker";
 export { SuggestInput } from "./suggest-input";
