@@ -75,3 +75,76 @@ test.describe("on a phone", () => {
     expect(box.x + box.width).toBeLessThanOrEqual(390);
   });
 });
+
+test.describe("the order of the rules", () => {
+  const names = ["Bugs", "Ideas", "Questions"];
+  test.beforeEach(() => {
+    psql(`DELETE FROM routing_rules WHERE workspace_id = (SELECT id FROM workspaces WHERE slug = 'southbeam')`);
+    ["bug", "idea", "question"].forEach((type, i) =>
+      psql(`INSERT INTO routing_rules (workspace_id, name, position, match, outcome) SELECT id, '${type}', ${i}, '{"types":["${type}"]}', 'person' FROM workspaces WHERE slug = 'southbeam'`));
+  });
+  test.afterAll(() => { psql(`DELETE FROM routing_rules WHERE workspace_id = (SELECT id FROM workspaces WHERE slug = 'southbeam')`); });
+
+  const list = (page: Page) => page.locator("[data-lane=rules] [data-card]").getByRole("link");
+  const grip = (page: Page, name: string) => page.getByRole("button", { name: `Move: ${name}`, exact: true });
+  async function saved(page: Page, order: string[]) {
+    await expect(page.getByText("Order saved")).toBeVisible();
+    await expect(list(page)).toHaveText(order);
+    await page.reload();
+    await expect(list(page)).toHaveText(order);
+  }
+
+  test("a rule is dragged to a new place, and a click still opens it", async ({ page }) => {
+    await page.goto("/automation");
+    await page.waitForLoadState("networkidle");
+    await expect(list(page)).toHaveText(names);
+    const from = (await grip(page, "Questions").boundingBox())!;
+    const to = (await grip(page, "Bugs").boundingBox())!;
+    await page.mouse.move(from.x + 10, from.y + 10);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 10, from.y - 20, { steps: 4 });
+    await page.mouse.move(to.x + 10, to.y, { steps: 8 });
+    await expect(page.locator("[data-slot]")).toBeVisible();
+    await page.mouse.up();
+    await saved(page, ["Questions", "Bugs", "Ideas"]);
+    await list(page).first().click();
+    await expect(page).toHaveURL(/\/automation\/rules\//);
+  });
+
+  test("the keyboard moves a rule, and Escape puts it back", async ({ page }) => {
+    await page.goto("/automation");
+    await page.waitForLoadState("networkidle");
+    await grip(page, "Bugs").focus();
+    await page.keyboard.press("Space");
+    await page.keyboard.press("ArrowDown");
+    await expect(list(page)).toHaveText(["Ideas", "Bugs", "Questions"]);
+    await page.keyboard.press("Escape");
+    await expect(list(page)).toHaveText(names);
+    await expect(grip(page, "Bugs")).toBeFocused();
+    await page.keyboard.press("Space");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Space");
+    await saved(page, ["Ideas", "Questions", "Bugs"]);
+  });
+
+  test.describe("by touch", () => {
+    test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    test("the grip drags at once", async ({ page }) => {
+      await page.goto("/automation");
+      await page.waitForLoadState("networkidle");
+      const from = (await grip(page, "Bugs").boundingBox())!;
+      const to = (await grip(page, "Questions").boundingBox())!;
+      const cdp = await page.context().newCDPSession(page);
+      const x = from.x + from.width / 2, y0 = from.y + from.height / 2, y1 = to.y + to.height;
+      const send = (type: "touchStart" | "touchMove" | "touchEnd", y?: number) =>
+        cdp.send("Input.dispatchTouchEvent", { type, touchPoints: y === undefined ? [] : [{ x, y }] });
+      await send("touchStart", y0);
+      for (let i = 1; i <= 12; i++) await send("touchMove", y0 + ((y1 - y0) * i) / 12);
+      await expect(page.locator("[data-slot]")).toBeVisible();
+      await send("touchEnd");
+      await saved(page, ["Ideas", "Questions", "Bugs"]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    });
+  });
+});
