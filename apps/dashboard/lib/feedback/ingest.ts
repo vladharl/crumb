@@ -61,7 +61,7 @@ export async function withAutopilotBudget<T>(
   if (!hasFeature(ws, "ai")) return { ok: false, error: "not_entitled" };
   const consumed = await consumeAiMetric(ws, "autopilot_ai");
   if (!consumed.ok) return { ok: false, error: "ai_cap_reached" };
-  return { ok: true, value: await runAiScoped({ noFallback: consumed.noFallback }, fn) };
+  return { ok: true, value: await runAiScoped({ noFallback: consumed.noFallback, background: true }, fn) };
 }
 
 // Have we already processed THIS provider record (any of its units)? Guards

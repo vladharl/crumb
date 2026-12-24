@@ -108,7 +108,7 @@ export async function runEval(ws: Workspace, evalId: string, budgetMs = 90_000):
   const granted = await consumeAiUnits(ws, "signals_ai", units);
   if (granted < units) return fail(`This test needs ${units.toLocaleString("en-US")} AI operations and this month has ${granted.toLocaleString("en-US")} left for background work.`);
   const deadline = Date.now() + budgetMs;
-  return runAiScoped({ noFallback: ws.aiFallbackDisabled === true }, async () => {
+  return runAiScoped({ noFallback: ws.aiFallbackDisabled === true, background: true }, async () => {
     const best: Array<{ topic: Topic; score: number } | null> = [];
     for (let i = 0; i < ev.rows.length; i += 64) {
       if (Date.now() > deadline) return fail("The test ran out of time. Try fewer rows.");

@@ -2,6 +2,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { and, desc, eq, isNull, ne } from "drizzle-orm";
 import { db, items, itemEmbeddings, workspaces } from "@crumb/db";
+import { runAiScoped } from "@/lib/ai/scope";
 import { embedBatch, embeddingsConfigured, EMBEDDINGS_MODEL, EMBEDDINGS_DIM } from "@/lib/ai/embeddings";
 import { withAiBudget } from "@/lib/ai/run";
 import { hasFeature } from "@/lib/entitlements";
@@ -57,7 +58,8 @@ export async function backfillEmbeddings(workspaceId: string, limit = BACKFILL_L
       const batch = missing.slice(i, i + BATCH);
       // Same text as the capture-time embedding (lib/items/create.ts).
       const texts = batch.map((it) => `${it.title}\n\n${it.body}`);
-      const res = await withAiBudget(ws, () => embedBatch(texts.map((t) => t.slice(0, MAX_CHARS))));
+      const res = await runAiScoped({ noFallback: false, background: true }, () =>
+        withAiBudget(ws, () => embedBatch(texts.map((t) => t.slice(0, MAX_CHARS)))));
       if (!res.ok || res.value.every((v) => !v)) break;
       const rows = batch.flatMap((it, j) => {
         const embedding = res.value[j];
