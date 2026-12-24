@@ -98,6 +98,33 @@ test("every type of feedback offers the recording, and an idea's recording shows
   await expect(network).not.toContainText(/hunter2|t0psecret|s3cret/);
 });
 
+test("a yes to a recording without request contents doesn't cover one with them", async ({ page, baseURL }) => {
+  const record = page.getByRole("switch", { name: "Record my session" });
+  await openForm(page, baseURL!);
+  await record.click();
+  await openForm(page, baseURL!);
+  await expect(record).toBeChecked(); // the same tab remembers it
+
+  // The answer an earlier widget stored, when the form said "not their contents".
+  await page.evaluate(() => {
+    const key = "crumb_replay_consent";
+    const now = sessionStorage.getItem(key)!;
+    if (!now.startsWith("on+contents:")) throw new Error(`unexpected choice ${now}`);
+    sessionStorage.setItem(key, now.replace("on+contents:", "on:"));
+  });
+  await page.goto("about:blank"); // the recording so far has gone out
+  const chunks: string[] = [];
+  page.on("request", r => { if (r.url().includes("/replay-sessions/")) chunks.push(r.url()); });
+  await openForm(page, baseURL!);
+  await page.waitForFunction(() => "__crumbRecord__" in window);
+  await expect(record).not.toBeChecked();
+  await page.waitForTimeout(6000); // longer than the recorder waits to send
+  expect(chunks).toEqual([]);
+  await record.click();
+  await expect(record).toBeChecked();
+  await expect.poll(() => chunks.length, { timeout: 10_000 }).toBeGreaterThan(0);
+});
+
 test("an idea carries the page's console, network and errors, without the secrets", async ({ page, baseURL }) => {
   await openForm(page, baseURL!);
   await page.evaluate(async () => {
