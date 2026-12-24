@@ -10,7 +10,7 @@ import { runAiScoped } from "@/lib/ai/scope";
 // community bundle and is NOT module-replaced — the gate simply returns
 // "not_entitled" on self-host (hasFeature is hard-false there).
 
-type WsForAi = Pick<Workspace, "id" | "planId" | "subscriptionStatus">;
+type WsForAi = Pick<Workspace, "id" | "planId" | "subscriptionStatus" | "trialEndsAt">;
 
 export type AiBudgetError = "not_entitled" | "ai_cap_reached";
 export type AiBudgetResult<T> =

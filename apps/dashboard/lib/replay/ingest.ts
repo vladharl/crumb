@@ -60,6 +60,7 @@ export async function recordChunk(input: ChunkInput): Promise<ChunkResult> {
       redactKinds: workspaces.redactKinds,
       planId: workspaces.planId,
       subscriptionStatus: workspaces.subscriptionStatus,
+      trialEndsAt: workspaces.trialEndsAt,
     })
     .from(workspaces)
     .where(eq(workspaces.slug, input.workspaceSlug))
@@ -202,7 +203,7 @@ export async function recordChunk(input: ChunkInput): Promise<ChunkResult> {
 // Never takes a token another workspace holds, another customer's recording,
 // or one already linked to an earlier item. Returns whether it linked.
 export async function linkReplaySession(
-  ws: Pick<Workspace, "id" | "planId" | "subscriptionStatus" | "sessionRecordEnabled">,
+  ws: Pick<Workspace, "id" | "planId" | "subscriptionStatus" | "trialEndsAt" | "sessionRecordEnabled">,
   item: Pick<Item, "id" | "submitterId" | "createdAt">,
   sessionToken: string,
 ): Promise<boolean> {

@@ -76,6 +76,10 @@ export const PLAN_FEATURES: readonly PlanFeature[] = [
   { label: "Priority support", plans: ["growth"], feature: null },
 ];
 
+// What an Enterprise contract (workspaces.enterprise) adds to its plan, for the
+// billing page: the gates in lib/sso-gate and lib/privacy/phi-gate.
+export const ENTERPRISE_FEATURES = ["Single sign-on and SCIM", "Health information protection"] as const;
+
 const PLAN_NAMES: Record<Plan, string> = { free: "Free", team: "Team", growth: "Growth" };
 
 const KNOWN_PLANS = new Set<Plan>(["free", "team", "growth"]);
@@ -99,8 +103,8 @@ export function planDisplayName(planId: string | null | undefined): string {
 // lapsed/canceled/missing subscription collapses to "free".
 // A workspace in its reverse trial (no paid subscription yet, trial_ends_at in
 // the future) counts as Team, AI included. Callers that pass only planId and
-// subscriptionStatus see no trial; pass the whole row to include it.
-export type PlanFields = Pick<Workspace, "planId" | "subscriptionStatus"> & { trialEndsAt?: Date | null };
+// subscriptionStatus see no trial, so a query for them selects trialEndsAt too.
+export type PlanFields = Pick<Workspace, "planId" | "subscriptionStatus" | "trialEndsAt">;
 
 export function inTrial(ws: PlanFields, now: Date = new Date()): boolean {
   return isCloud() && !isActiveStatus(ws.subscriptionStatus) && !!ws.trialEndsAt && ws.trialEndsAt > now;
@@ -117,7 +121,7 @@ export function workspacePlan(ws: PlanFields): Plan {
 // A workspace that turned AI off (workspaces.ai_disabled) has no "ai" when
 // the caller passes that column; lib/usage consumeAi enforces it either way.
 export function hasFeature(
-  ws: Pick<Workspace, "planId" | "subscriptionStatus"> & { aiDisabled?: boolean },
+  ws: PlanFields & { aiDisabled?: boolean },
   feature: Feature,
 ): boolean {
   if (!isCloud()) return false;
@@ -129,7 +133,7 @@ export function hasFeature(
 // per-provider `*Configured()` creds check still gates actual availability).
 // Cloud: requires the "integrations" plan feature.
 export function integrationsAllowed(
-  ws: Pick<Workspace, "planId" | "subscriptionStatus">,
+  ws: PlanFields,
 ): boolean {
   return isSelfHost() || hasFeature(ws, "integrations");
 }
@@ -140,7 +144,7 @@ export function integrationsAllowed(
 // Cloud requires the "usage_analytics" plan feature. The AI usage-query path
 // gates separately on hasFeature(ws, "ai") and lives under ee/.
 export function usageAnalyticsAllowed(
-  ws: Pick<Workspace, "planId" | "subscriptionStatus">,
+  ws: PlanFields,
 ): boolean {
   return isSelfHost() || hasFeature(ws, "usage_analytics");
 }

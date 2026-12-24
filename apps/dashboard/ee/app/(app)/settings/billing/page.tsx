@@ -5,7 +5,7 @@ import {
   stripeConfigured, stripeKeyMisconfigured, isActiveStatus, planPrices,
   type BillingInterval, type PaidPlan,
 } from "@/lib/stripe";
-import { PLAN_FEATURES, inTrial, planDisplayName, workspacePlan, type Plan } from "@/lib/entitlements";
+import { ENTERPRISE_FEATURES, PLAN_FEATURES, inTrial, planDisplayName, workspacePlan, type Plan } from "@/lib/entitlements";
 import { getUsageSummary, type UsageMetric } from "@/lib/usage";
 import { formatDate } from "@/lib/timefmt";
 import { log } from "@/lib/log";
@@ -15,6 +15,9 @@ import { PlanPicker, ManageButton, CheckoutReturn, FeatureList, type FeatureLine
 
 const USAGE_LABEL: Record<UsageMetric, string> = {
   ai: "AI operations",
+  agent_ai: "Background reviewer",
+  autopilot_ai: "AI on connected sources",
+  signals_ai: "AI on topics and reviews",
   replay_bytes: "Session replay",
   usage_events: "Usage events",
 };
@@ -110,6 +113,8 @@ export default async function BillingPage({ searchParams }: {
   const status = workspace.subscriptionStatus;
   const active = isActiveStatus(status);
   const plan = workspacePlan(workspace);
+  const enterprise = active && workspace.enterprise;
+  const planName = enterprise ? "Enterprise" : planDisplayName(plan);
   const configured = stripeConfigured();
   const misconfigured = stripeKeyMisconfigured();
   // Members can't fix either one, so the env var detail is the operator's, in
@@ -132,7 +137,7 @@ export default async function BillingPage({ searchParams }: {
 
   // A subscriber is offered the plans above theirs and moves up in the Stripe
   // portal (Upgrade), never by checking out a second subscription.
-  const offered = showPicker ? UPGRADES : active ? UPGRADES.slice(UPGRADES.findIndex(u => u.id === plan) + 1) : [];
+  const offered = showPicker ? UPGRADES : active && !enterprise ? UPGRADES.slice(UPGRADES.findIndex(u => u.id === plan) + 1) : [];
   let planCards: PlanCard[] = [];
   if (offered.length > 0) {
     const prices = await planPrices();
@@ -156,12 +161,12 @@ export default async function BillingPage({ searchParams }: {
         }
       />
       <div className="card-body col gap-4">
-        {checkout && <CheckoutReturn result={checkout} activated={active} planName={planDisplayName(plan)} />}
+        {checkout && <CheckoutReturn result={checkout} activated={active} planName={planName} />}
 
         {status === "past_due" && (
           <div className="text-sm" style={ERR_NOTICE}>
             <strong style={{ fontWeight: 600 }}>Your last payment failed.</strong> Update your
-            card to keep your {planDisplayName(plan)} features. They stay on during a short grace
+            card to keep your {planName} features. They stay on during a short grace
             period, then this workspace moves to the Free plan.
             {isAdmin ? " Open the billing portal below to fix it." : " Ask a workspace admin to update billing."}
           </div>
@@ -207,12 +212,15 @@ export default async function BillingPage({ searchParams }: {
 
         <div className="col gap-1">
           <span className="eyebrow">Plan</span>
-          <span className="serif text-md">{planDisplayName(plan)}</span>
+          <span className="serif text-md">{planName}</span>
         </div>
 
         <div className="col gap-2">
           <span className="eyebrow">Includes</span>
-          <FeatureList items={featureLines(plan)} />
+          <FeatureList items={[
+            ...featureLines(plan).map(f => (f.limit && workspace.unlimitedUsage ? { ...f, limit: "Unlimited" } : f)),
+            ...(enterprise ? ENTERPRISE_FEATURES.map(label => ({ label })) : []),
+          ]} />
         </div>
 
         {workspace.currentPeriodEnd && (
@@ -227,23 +235,23 @@ export default async function BillingPage({ searchParams }: {
             <span className="eyebrow">This month</span>
             <div className="col gap-3">
               {usage.map(line => {
-                const pct = line.cap > 0 ? Math.min(100, Math.round((line.used / line.cap) * 100)) : 0;
+                const pct = line.cap ? Math.min(100, Math.round((line.used / line.cap) * 100)) : 0;
                 const near = pct >= 80;
                 const fmt = line.metric === "replay_bytes" ? formatBytes : (n: number) => n.toLocaleString("en-US");
                 return (
                   <div key={line.metric} className="col gap-1">
                     <div className="row" style={{ justifyContent: "space-between", alignItems: "baseline" }}>
                       <span className="text-sm">{USAGE_LABEL[line.metric]}</span>
-                      <span className="text-xs muted">{fmt(line.used)} / {fmt(line.cap)}</span>
+                      <span className="text-xs muted">{fmt(line.used)} / {line.cap === null ? "Unlimited" : fmt(line.cap)}</span>
                     </div>
-                    <div style={{ height: 4, borderRadius: 999, background: "var(--surface-2)", overflow: "hidden" }}>
+                    {line.cap !== null && <div style={{ height: 4, borderRadius: 999, background: "var(--surface-2)", overflow: "hidden" }}>
                       <div style={{
                         width: `${pct}%`,
                         height: "100%",
                         borderRadius: 999,
                         background: near ? "var(--err-text)" : "var(--ember)",
                       }} />
-                    </div>
+                    </div>}
                   </div>
                 );
               })}
@@ -279,7 +287,7 @@ export default async function BillingPage({ searchParams }: {
           </>
         )}
 
-        {active && configured && isAdmin && (
+        {active && configured && isAdmin && workspace.stripeSubscriptionId && (
           <>
             <ManageButton />
           </>
