@@ -88,7 +88,8 @@ export function SettingsSideList({ flat = false }: { flat?: boolean }) {
           {g.items.map((n) => (
             <Link key={n.href} href={n.href} className="side-sub-item" aria-current={n === current ? "page" : undefined}>
               <span>{n.label}</span>
-              {n.href === "/settings/integrations" && <NeedsCount of="settings" />}
+              {n.href === "/settings/integrations" && <NeedsCount of="connections" />}
+              {n.href === "/settings/team" && <NeedsCount of="team" />}
             </Link>
           ))}
         </div>

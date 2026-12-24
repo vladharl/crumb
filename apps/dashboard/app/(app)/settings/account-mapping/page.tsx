@@ -2,7 +2,7 @@ import { Card, CardHead, Pill } from "@crumb/ui";
 import { db, accounts, accountUsers } from "@crumb/db";
 import { asc, eq } from "drizzle-orm";
 import { getActiveSession } from "@/lib/server";
-import { can } from "@/lib/permissions";
+import { can, may } from "@/lib/permissions";
 import { getPerms } from "@/lib/permissions-server";
 import { AccountMappingPanel, type AccountView } from "./AccountMappingPanel";
 
@@ -43,7 +43,7 @@ export default async function AccountMappingPage() {
         <p className="text-sm muted" style={{ margin: 0 }}>
           CSV columns: <span className="mono">account_name,email,name</span>
         </p>
-        <AccountMappingPanel initial={initial} isManager={user.role === "admin" || user.role === "pm"} canImport={can(perms, "accounts.import")} canExport={can(perms, "data.export")} />
+        <AccountMappingPanel initial={initial} isManager={may(user, "customers.edit")} canImport={can(perms, "accounts.import")} canExport={can(perms, "data.export")} />
       </div>
     </Card>
   );

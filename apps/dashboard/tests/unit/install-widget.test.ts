@@ -1,3 +1,4 @@
+import { withPerms } from "./_perms";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 import { eq, inArray, sql } from "drizzle-orm";
@@ -20,7 +21,7 @@ vi.mock("@/lib/auth", () => ({ requireSession: vi.fn() }));
 const SECRET = "s".repeat(64);
 const session = (role: string) => ({
   workspace: { slug: "acme", signingSecret: SECRET },
-  user: { id: "user-1", role, email: "pat@vendor.test", name: "Pat" },
+  user: withPerms({ id: "user-1", role, email: "pat@vendor.test", name: "Pat" }),
 }) as unknown as Awaited<ReturnType<typeof requireSession>>;
 
 afterEach(() => {

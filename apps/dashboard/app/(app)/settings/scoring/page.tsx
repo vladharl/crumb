@@ -2,7 +2,7 @@ import { getActiveSession } from "@/lib/server";
 import { isDemo } from "@/lib/demo";
 import { listFields } from "@/lib/custom-fields-db";
 import { getPerms } from "@/lib/permissions-server";
-import { can } from "@/lib/permissions";
+import { can, may } from "@/lib/permissions";
 import { loopTurn, waitingDays, waitingSince } from "@/lib/loop";
 import { scoreInputs } from "@/lib/scoring";
 import { scoreFields } from "@/lib/scoring-config";
@@ -39,7 +39,7 @@ export default async function ScoringPage() {
   return (
     <ScoringPanel
       initial={workspace.scoring ?? { preset: "revenue" }}
-      canEdit={user.role === "admin" && !isDemo(workspace)}
+      canEdit={may(user, "settings.manage") && !isDemo(workspace)}
       fieldLabels={fields.map(f => f.label)}
       preview={preview}
       arrHidden={arrHidden}

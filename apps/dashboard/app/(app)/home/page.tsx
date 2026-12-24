@@ -3,7 +3,7 @@ import { Suspense, type ReactNode } from "react";
 import { Card, CardHead, PageHead, SkeletonCard } from "@crumb/ui";
 import { getActiveSession } from "@/lib/server";
 import { getPerms } from "@/lib/permissions-server";
-import { can } from "@/lib/permissions";
+import { can, may } from "@/lib/permissions";
 import { isDemo } from "@/lib/demo";
 import { hasFeature } from "@/lib/entitlements";
 import { parseScope } from "@/lib/insights/scope";
@@ -35,7 +35,7 @@ export default async function HomePage() {
   const scope = parseScope({});
   if (hideArr) scope.rank = "accounts";
   const ctx: Ctx = { ws: workspace.id, s: scope, me: user.id, now: new Date(), hideArr };
-  const canManage = user.role === "admin" || user.role === "pm";
+  const canManage = may(user, "requests.edit");
   const { cards, pinned } = cardsFor(workspace.homeCards, user.homePin, user.homeOrder);
   const readOnly = isDemo(workspace);
   const wide = wideFor(workspace.homeWide, user.homeWide);
@@ -71,7 +71,7 @@ export default async function HomePage() {
         title="Home"
         actions={readOnly ? undefined : (
           <EditCards
-            isAdmin={user.role === "admin"}
+            isAdmin={may(user, "settings.manage")}
             all={HOME_CARDS.map(c => ({ id: c.id, question: c.question }))}
             cards={cards}
             wide={cards.filter(id => wide.has(id))}
@@ -79,7 +79,7 @@ export default async function HomePage() {
           />
         )}
       />
-      {user.role === "admin" && !workspace.setupSkippedAt && <SetupChecklist workspace={workspace} isAdmin hideWhenDone skippable={!readOnly} />}
+      {may(user, "settings.manage") && !workspace.setupSkippedAt && <SetupChecklist workspace={workspace} isAdmin hideWhenDone skippable={!readOnly} />}
       <HomeGrid
         readOnly={readOnly}
         cards={cards.map(id => ({

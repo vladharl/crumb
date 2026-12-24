@@ -9,7 +9,7 @@ import { Reveal } from "@/components/Reveal";
 import { parseScope, scopeQuery, filterCount, rangeLabel, type Scope } from "@/lib/insights/scope";
 import { hasAnyFeedback, loadFilterOptions, loadKpis, type Ctx } from "@/lib/insights/data";
 import { getPerms } from "@/lib/permissions-server";
-import { can } from "@/lib/permissions";
+import { can, may } from "@/lib/permissions";
 import { maskArrDeep } from "@/lib/arr-mask";
 import { listFields } from "@/lib/custom-fields-db";
 import { Toolbar } from "./Toolbar";
@@ -40,7 +40,7 @@ export default async function InsightsPage({ searchParams }: { searchParams?: Re
   }
   const ctx: Ctx = { ws: workspace.id, s: scope, me: user.id, now: new Date(), hideArr };
   const hasLocations = ((await db.execute(sql`select exists (select 1 from accounts where workspace_id = ${workspace.id} and level = 'location') as x`)) as unknown as Array<{ x: boolean }>)[0]?.x ?? false;
-  const canManage = user.role === "admin" || user.role === "pm";
+  const canManage = may(user, "requests.edit");
   const ai = hasFeature(workspace, "ai");
   const targetHours = workspace.firstReplyTargetHours ?? 24;
 
@@ -88,7 +88,7 @@ export default async function InsightsPage({ searchParams }: { searchParams?: Re
         options={options}
         views={views.map(v => ({ id: v.id, name: v.name, query: v.query, shared: v.shared, mine: v.workspaceUserId === user.id }))}
         canManage={canManage}
-        isAdmin={user.role === "admin"}
+        isAdmin={may(user, "settings.manage")}
         arrHidden={hideArr}
         hasLocations={hasLocations}
         canExport={can(perms, "data.export")}

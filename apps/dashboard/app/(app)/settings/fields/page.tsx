@@ -1,3 +1,4 @@
+import { may } from "@/lib/permissions";
 import { Card, CardHead, Pill } from "@crumb/ui";
 import { getActiveSession } from "@/lib/server";
 import { isDemo } from "@/lib/demo";
@@ -12,7 +13,7 @@ export const metadata = { title: "Fields · Settings" };
 
 export default async function FieldsPage() {
   const { workspace, user } = await getActiveSession();
-  const canEdit = user.role === "admin" && !isDemo(workspace);
+  const canEdit = may(user, "settings.manage") && !isDemo(workspace);
   const lists = await Promise.all(ENTITIES.map((e) => listFields(workspace.id, e.value)));
   return (
     <>

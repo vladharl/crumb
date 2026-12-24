@@ -1,3 +1,4 @@
+import { may } from "@/lib/permissions";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { db, productAreas, productLines, workspaceUsers } from "@crumb/db";
 import { getActiveSession } from "@/lib/server";
@@ -19,7 +20,7 @@ export default async function ProductLinesPage() {
   return (
     <div className="col gap-3">
       <LinesPanel
-        canEdit={user.role === "admin" && !isDemo(workspace)}
+        canEdit={may(user, "settings.manage") && !isDemo(workspace)}
         lines={lines.map(l => ({ id: l.id, name: l.name, ownerId: l.ownerWorkspaceUserId, themeIds: themes.filter(t => t.line === l.id).map(t => t.id) }))}
         themes={themes.map(t => ({ value: t.id, label: t.name }))}
         members={members.map(m => ({ value: m.id, label: m.name }))}

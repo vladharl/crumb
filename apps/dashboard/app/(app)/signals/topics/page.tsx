@@ -1,3 +1,4 @@
+import { may } from "@/lib/permissions";
 import Link from "next/link";
 import { Card, PageHead, Pill } from "@crumb/ui";
 import { getActiveSession } from "@/lib/server";
@@ -36,7 +37,7 @@ export default async function Topics({ searchParams }: { searchParams?: Record<s
     topicTable(workspace.id, scope), signalOptions(workspace.id, scope), signalsAiReady(workspace),
   ]);
   const query = signalQuery(scope);
-  const canEdit = user.role === "admin" || user.role === "pm";
+  const canEdit = may(user, "requests.edit");
   const parents = table.rows.map(r => ({ id: r.id, name: r.name }));
   const emerging = table.rows.flatMap(r => [r, ...r.children]).filter(r => r.status === "emerging").length;
   return (

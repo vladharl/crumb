@@ -1,5 +1,6 @@
 "use server";
 
+import { may } from "@/lib/permissions";
 import { revalidatePath } from "next/cache";
 import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { db, initiatives, workspaces, items, accounts, workspaceUsers, initiativeSuggestions } from "@crumb/db";
@@ -45,9 +46,7 @@ export type ActionResult<T = void> =
   | (T extends void ? { ok: true } : { ok: true } & T)
   | { ok: false; error: string };
 
-function canManage(role: string): boolean {
-  return role === "admin" || role === "pm";
-}
+const canManage = (user: Parameters<typeof may>[0]) => may(user, "roadmap.edit");
 
 export async function createInitiative(input: {
   name: string;
@@ -70,7 +69,7 @@ export async function createInitiative(input: {
   if (color && !HEX_RE.test(color)) return { ok: false, error: "bad_color" };
 
   const { workspace, user } = await getActiveSession();
-  if (!canManage(user.role)) return { ok: false, error: "forbidden" };
+  if (!canManage(user)) return { ok: false, error: "forbidden" };
 
   let ownerId: string | null = null;
   if (input.ownerWorkspaceUserId) {
@@ -154,7 +153,7 @@ export async function updateInitiative(
   if (!id || typeof id !== "string") return { ok: false, error: "no_id" };
 
   const { workspace, user } = await getActiveSession();
-  if (!canManage(user.role)) return { ok: false, error: "forbidden" };
+  if (!canManage(user)) return { ok: false, error: "forbidden" };
 
   const updates: Record<string, unknown> = { updatedAt: new Date() };
 
@@ -324,7 +323,7 @@ export async function bulkSetInitiative(
   if (!itemIds.every(i => typeof i === "string")) return { ok: false, error: "no_items" };
 
   const { workspace, user } = await getActiveSession();
-  if (!canManage(user.role)) return { ok: false, error: "forbidden" };
+  if (!canManage(user)) return { ok: false, error: "forbidden" };
 
   if (initiativeId) {
     const [row] = await db
@@ -364,7 +363,7 @@ export async function reorderInitiatives(
   if (column !== null && !ROADMAP_COLUMNS.has(column)) return { ok: false, error: "bad_column" };
 
   const { workspace, user } = await getActiveSession();
-  if (!canManage(user.role)) return { ok: false, error: "forbidden" };
+  if (!canManage(user)) return { ok: false, error: "forbidden" };
   if (orderedIds.length === 0) return { ok: true };
 
   // Prior state, to detect cards that change column (webhook + follower notify).
@@ -425,7 +424,7 @@ export async function moveInitiative(
   if (column !== null && !ROADMAP_COLUMNS.has(column)) return { ok: false, error: "bad_column" };
 
   const { workspace, user } = await getActiveSession();
-  if (!canManage(user.role)) return { ok: false, error: "forbidden" };
+  if (!canManage(user)) return { ok: false, error: "forbidden" };
 
   const rest = await db
     .select({ id: initiatives.id })
@@ -445,7 +444,7 @@ export async function setInitiativePublic(
   isPublic: boolean,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const { workspace, user } = await getActiveSession();
-  if (!canManage(user.role)) return { ok: false, error: "forbidden" };
+  if (!canManage(user)) return { ok: false, error: "forbidden" };
   const [row] = await db
     .update(initiatives)
     .set({ isPublic })
@@ -472,7 +471,7 @@ export async function listUnassignedItems(): Promise<
   | { ok: false; error: string }
 > {
   const { workspace, user } = await getActiveSession();
-  if (!canManage(user.role)) return { ok: false, error: "forbidden" };
+  if (!canManage(user)) return { ok: false, error: "forbidden" };
 
   const rows = await db
     .select({
@@ -499,7 +498,7 @@ export async function setItemInitiative(
   if (!itemShortId) return { ok: false, error: "no_item" };
 
   const { workspace, user } = await getActiveSession();
-  if (!canManage(user.role)) return { ok: false, error: "forbidden" };
+  if (!canManage(user)) return { ok: false, error: "forbidden" };
 
   if (initiativeId) {
     const [row] = await db
@@ -534,7 +533,7 @@ export async function acceptSuggestion(suggestionId: string): Promise<{ ok: true
   if (!suggestionId || typeof suggestionId !== "string") return { ok: false, error: "no_id" };
 
   const { workspace, user } = await getActiveSession();
-  if (!canManage(user.role)) return { ok: false, error: "forbidden" };
+  if (!canManage(user)) return { ok: false, error: "forbidden" };
 
   // Join through items to confirm the suggestion's item belongs to this
   // workspace. Prevents accepting another workspace's suggestion via guessed id.
@@ -572,7 +571,7 @@ export async function dismissSuggestion(suggestionId: string): Promise<{ ok: tru
   if (!suggestionId || typeof suggestionId !== "string") return { ok: false, error: "no_id" };
 
   const { workspace, user } = await getActiveSession();
-  if (!canManage(user.role)) return { ok: false, error: "forbidden" };
+  if (!canManage(user)) return { ok: false, error: "forbidden" };
 
   const [row] = await db
     .select({
@@ -604,7 +603,7 @@ export async function clusterItems(itemIds: string[]): Promise<{ ok: true; sugge
   if (!itemIds.every(i => typeof i === "string")) return { ok: false, error: "no_items" };
 
   const { workspace, user } = await getActiveSession();
-  if (!canManage(user.role)) return { ok: false, error: "forbidden" };
+  if (!canManage(user)) return { ok: false, error: "forbidden" };
   if (!clusterConfigured()) return { ok: false, error: "not_configured" };
 
   // Plan-entitlement / cap gate. aiCap is 0 for plans without AI; per-item

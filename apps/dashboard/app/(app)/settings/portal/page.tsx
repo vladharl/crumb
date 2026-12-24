@@ -1,3 +1,4 @@
+import { may } from "@/lib/permissions";
 import { headers } from "next/headers";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { db, accounts, productAreas } from "@crumb/db";
@@ -24,8 +25,8 @@ export default async function PortalPage() {
     <PortalSettings
       initial={readPortal(ws.portal)}
       pagesOn={ws.publicPagesEnabled}
-      isAdmin={user.role === "admin"}
-      canModerate={user.role !== "viewer"}
+      isAdmin={may(user, "settings.manage")}
+      canModerate={may(user, "requests.edit")}
       url={`${originFromHeaders(headers()) ?? ""}/${ws.slug}/ideas`}
       themes={themes}
       accounts={accountRows}

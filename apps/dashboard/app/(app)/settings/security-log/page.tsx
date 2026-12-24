@@ -4,7 +4,7 @@ import { getActiveSession } from "@/lib/server";
 import { listAudit, verifyChain } from "@/lib/audit";
 import { auditLabel, isAuditAction } from "@/lib/audit-catalog";
 import { LogControls } from "./LogControls";
-import { can } from "@/lib/permissions";
+import { can, may } from "@/lib/permissions";
 import { getPerms } from "@/lib/permissions-server";
 
 export const dynamic = "force-dynamic";
@@ -30,8 +30,8 @@ function details(meta: Record<string, unknown>): string {
 
 export default async function SecurityLogPage({ searchParams }: { searchParams?: Record<string, string | undefined> }) {
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin") {
-    return <Card><div className="card-body"><p className="text-sm muted" style={{ margin: 0 }}>Only admins can read the security log.</p></div></Card>;
+  if (!may(user, "security.manage")) {
+    return <Card><div className="card-body"><p className="text-sm muted" style={{ margin: 0 }}>Your role can't read the security log.</p></div></Card>;
   }
   const action = searchParams?.action && isAuditAction(searchParams.action) ? searchParams.action : null;
   const before = Number(searchParams?.before) > 0 ? Number(searchParams!.before) : undefined;

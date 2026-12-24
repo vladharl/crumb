@@ -1,3 +1,4 @@
+import { rolePerms } from "@/lib/permissions";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
 // Billing server actions against a fake Stripe: a Stripe failure comes back as
@@ -19,7 +20,7 @@ vi.mock("@/lib/tier", () => ({ isCloud: () => true, isSelfHost: () => false }));
 vi.mock("@/lib/auth", () => ({
   requireSession: async () => ({
     workspace: { id: "ws-1", slug: "acme", name: "Acme", stripeCustomerId: "cus_1", stripeSubscriptionId: "sub_1" },
-    user: { id: "user-1", role: "admin", email: "lina@acme.test" },
+    user: { id: "user-1", role: "admin", email: "lina@acme.test", perms: rolePerms("owner") },
   }),
 }));
 vi.mock("next/headers", () => ({ headers: () => new Headers({ host: "crumb.test" }) }));

@@ -1,5 +1,6 @@
 "use server";
 
+import { may } from "@/lib/permissions";
 import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db, workspaces, type TrackerConfig } from "@crumb/db";
@@ -21,7 +22,7 @@ export type TrackerResult = { ok: true } | { ok: false; error: string };
 
 async function adminSession(needsPlan = true) {
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin") return { ok: false as const, error: "forbidden" };
+  if (!may(user, "connections.manage")) return { ok: false as const, error: "forbidden" };
   if (isDemo(workspace)) return { ok: false as const, error: "demo_read_only" };
   if (needsPlan && !integrationsAllowed(workspace)) return { ok: false as const, error: "plan_required" };
   return { ok: true as const, workspace, user };

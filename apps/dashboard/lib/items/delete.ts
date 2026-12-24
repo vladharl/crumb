@@ -1,3 +1,4 @@
+import { may } from "@/lib/permissions";
 import "server-only";
 import { and, eq, inArray, isNotNull, isNull, notIlike, notInArray, sql, type SQL } from "drizzle-orm";
 import { db, items, accountUsers, attachments, replies, replayChunks, replaySessions, statusEvents } from "@crumb/db";
@@ -37,7 +38,7 @@ export async function deleteItems(
   input: { shortIds: string[]; mode: DeleteMode; withMerged?: boolean },
 ): Promise<{ ok: true; deleted: number; restored: number; blocked: number } | { ok: false; error: string }> {
   const { shortIds, mode } = input;
-  if (actor.role !== "admin") return { ok: false, error: "admin_only" };
+  if (!may(actor, "settings.manage")) return { ok: false, error: "admin_only" };
   if (mode !== "delete" && mode !== "spam") return { ok: false, error: "bad_mode" };
   if (!Array.isArray(shortIds) || shortIds.length === 0 || !shortIds.every(s => typeof s === "string")) {
     return { ok: false, error: "no_items" };

@@ -1,5 +1,6 @@
 "use server";
 
+import { may } from "@/lib/permissions";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
@@ -15,7 +16,7 @@ type Result = { ok: true } | { ok: false; error: string };
 
 export async function startDiscordInstall(): Promise<{ ok: false; error: string }> {
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin") return { ok: false, error: "forbidden" };
+  if (!may(user, "connections.manage")) return { ok: false, error: "forbidden" };
   if (!integrationsAllowed(workspace)) return { ok: false, error: "plan_required" };
   if (!discordConfigured()) return { ok: false, error: "discord_not_configured" };
   let cb: string;
@@ -29,7 +30,7 @@ export async function startDiscordInstall(): Promise<{ ok: false; error: string 
 
 export async function disconnectDiscord(): Promise<Result> {
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin" || isDemo(workspace)) return { ok: false, error: "Only admins can change this." };
+  if (!may(user, "connections.manage") || isDemo(workspace)) return { ok: false, error: "Your role can't change this." };
   await db.update(workspaces).set({ discord: null }).where(eq(workspaces.id, workspace.id));
   revalidatePath("/settings", "layout");
   return { ok: true };
@@ -39,7 +40,7 @@ export type ChannelOption = { value: string; label: string };
 
 export async function listDiscordChannels(): Promise<{ ok: true; forums: ChannelOption[]; channels: ChannelOption[] } | { ok: false; error: string }> {
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin") return { ok: false, error: "Only admins can change this." };
+  if (!may(user, "connections.manage")) return { ok: false, error: "Your role can't change this." };
   const cfg = readDiscord(workspace.discord);
   if (!cfg.guildId) return { ok: false, error: "Connect Discord first." };
   try {
@@ -53,7 +54,7 @@ export async function listDiscordChannels(): Promise<{ ok: true; forums: Channel
 
 export async function saveDiscord(input: { forums: string[]; channels: string[]; emoji: string }): Promise<Result> {
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin" || isDemo(workspace)) return { ok: false, error: "Only admins can change this." };
+  if (!may(user, "connections.manage") || isDemo(workspace)) return { ok: false, error: "Your role can't change this." };
   const before = readDiscord(workspace.discord);
   if (!before.guildId) return { ok: false, error: "Connect Discord first." };
   const now = snowflakeAt(new Date());

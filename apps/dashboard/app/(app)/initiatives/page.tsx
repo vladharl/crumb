@@ -1,3 +1,4 @@
+import { may } from "@/lib/permissions";
 import { Suspense } from "react";
 import { PageHead } from "@crumb/ui";
 import { getActiveSession } from "@/lib/server";
@@ -14,7 +15,7 @@ export default async function InitiativesListPage() {
   // "+ New initiative" button visibility. The heavy query stays inside
   // the suspended board tile.
   const { user } = await getActiveSession();
-  const canManage = user.role === "admin" || user.role === "pm";
+  const canManage = may(user, "roadmap.edit");
 
   return (
     <>

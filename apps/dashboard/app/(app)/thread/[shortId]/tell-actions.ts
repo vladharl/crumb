@@ -1,5 +1,6 @@
 "use server";
 
+import { may } from "@/lib/permissions";
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { getActiveSession } from "@/lib/server";
@@ -10,7 +11,7 @@ import { tellPeople, type VendorRole } from "@/lib/items/mutations";
 export async function tell(input: { shortId: string; email: string[]; byHand: string[] }) {
   const { workspace, user } = await getActiveSession();
   const r = await tellPeople(
-    { workspaceId: workspace.id, actorWorkspaceUserId: user.id, role: user.role as VendorRole },
+    { workspaceId: workspace.id, actorWorkspaceUserId: user.id, role: user.role, perms: user.perms },
     { itemShortId: input.shortId, email: input.email, byHand: input.byHand, origin: originFromHeaders(headers()) },
   );
   if (r.ok) {

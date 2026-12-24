@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Card, PageHead, Pill } from "@crumb/ui";
 import { getActiveSession } from "@/lib/server";
 import { getPerms } from "@/lib/permissions-server";
-import { can } from "@/lib/permissions";
+import { can, may } from "@/lib/permissions";
 import { listDashboards } from "@/lib/dashboards-db";
 import { editorOptions } from "@/lib/dashboards-page";
 import { scheduleText } from "@/lib/dashboards";
@@ -15,7 +15,7 @@ export const metadata = { title: "Dashboards" };
 export default async function Dashboards({ searchParams }: { searchParams?: Record<string, string | undefined> }) {
   const { workspace, user } = await getActiveSession();
   const hideArr = !can(await getPerms(), "arr.view");
-  const canManage = user.role === "admin" || user.role === "pm";
+  const canManage = may(user, "requests.edit");
   const [list, opts] = await Promise.all([listDashboards(workspace.id, user.id), editorOptions(workspace.id, user.id, canManage ? workspace : null)]);
   // From Insights' More menu: start from the filter on screen.
   const from = typeof searchParams?.from === "string" ? searchParams.from.slice(0, 2000) : null;

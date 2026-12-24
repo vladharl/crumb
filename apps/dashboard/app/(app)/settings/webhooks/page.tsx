@@ -1,3 +1,4 @@
+import { may } from "@/lib/permissions";
 import { Card, CardHead, Pill } from "@crumb/ui";
 import { desc, eq } from "drizzle-orm";
 import { db, webhookDeliveries, webhookEndpoints } from "@crumb/db";
@@ -57,7 +58,7 @@ export default async function WebhooksPage() {
           <p className="text-sm muted note">
             Each endpoint signs its payloads with its own secret.
           </p>
-          <WebhooksPanel initial={initial} isAdmin={user.role === "admin"} />
+          <WebhooksPanel initial={initial} isAdmin={may(user, "connections.manage")} />
         </div>
       </Card>
 

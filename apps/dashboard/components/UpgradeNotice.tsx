@@ -1,3 +1,4 @@
+import { may } from "@/lib/permissions";
 import Link from "next/link";
 import { getActiveSession } from "@/lib/server";
 import { PLAN_FEATURES, planDisplayName, type Feature, type Plan } from "@/lib/entitlements";
@@ -81,7 +82,7 @@ function Notice({ text, hint, href, action = "See plans" }: NoticeCopy) {
 
 export async function UpgradeNotice({ feature, isAdmin }: { feature: Feature; isAdmin?: boolean }) {
   const { workspace, user } = await getActiveSession();
-  const admin = isAdmin ?? user.role === "admin";
+  const admin = isAdmin ?? may(user, "billing.manage");
   return <Notice {...upgradeNoticeCopy(feature, admin, isActiveStatus(workspace.subscriptionStatus))} />;
 }
 

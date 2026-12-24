@@ -1,5 +1,6 @@
 "use server";
 
+import { may } from "@/lib/permissions";
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db, integrationConnections } from "@crumb/db";
@@ -70,7 +71,7 @@ function mapFields(
 // does, so a downgraded workspace can still remove what it connected.
 async function gate(needsPlan = true) {
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin") return { ok: false as const, error: "forbidden" };
+  if (!may(user, "connections.manage")) return { ok: false as const, error: "forbidden" };
   if (needsPlan && !integrationsAllowed(workspace)) return { ok: false as const, error: "not_entitled" };
   return { ok: true as const, workspace };
 }

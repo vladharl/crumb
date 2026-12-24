@@ -11,7 +11,7 @@ import { withAiBudget } from "@/lib/ai/run";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { getActiveSession } from "@/lib/server";
-import { can } from "@/lib/permissions";
+import { can, may } from "@/lib/permissions";
 import { permsFor } from "@/lib/permissions-db";
 import { originFromHeaders } from "@/lib/origin";
 import { integrationsAllowed } from "@/lib/entitlements";
@@ -70,7 +70,7 @@ export async function createReply(input: {
 }) {
   const { workspace, user } = await getActiveSession();
   const r = await createItemReply(
-    { workspaceId: workspace.id, actorWorkspaceUserId: user.id, role: user.role as VendorRole },
+    { workspaceId: workspace.id, actorWorkspaceUserId: user.id, role: user.role, perms: user.perms },
     { ...input, origin: originFromHeaders(headers()) },
   );
   if (r.ok) {
@@ -88,7 +88,7 @@ export async function updateStatus(input: {
 }) {
   const { workspace, user } = await getActiveSession();
   const r = await updateItemStatus(
-    { workspaceId: workspace.id, actorWorkspaceUserId: user.id, role: user.role as VendorRole },
+    { workspaceId: workspace.id, actorWorkspaceUserId: user.id, role: user.role, perms: user.perms },
     { ...input, origin: originFromHeaders(headers()) },
   );
   if (r.ok) {
@@ -111,7 +111,7 @@ export async function replyAndSetStatus(input: {
 }): Promise<{ ok: true; emailed: boolean; mergedEmailed: number } | { ok: false; error: string }> {
   const { workspace, user } = await getActiveSession();
   const r = await replyAndSetItemStatus(
-    { workspaceId: workspace.id, actorWorkspaceUserId: user.id, role: user.role as VendorRole },
+    { workspaceId: workspace.id, actorWorkspaceUserId: user.id, role: user.role, perms: user.perms },
     { ...input, origin: originFromHeaders(headers()) },
   );
   if (!r.ok) return r;
@@ -130,7 +130,7 @@ export async function assignItem(
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const { workspace, user } = await getActiveSession();
   const r = await assignItemTo(
-    { workspaceId: workspace.id, actorWorkspaceUserId: user.id, role: user.role as VendorRole },
+    { workspaceId: workspace.id, actorWorkspaceUserId: user.id, role: user.role, perms: user.perms },
     { itemShortId, assigneeId },
   );
   if (r.ok) {
@@ -143,7 +143,7 @@ export async function assignItem(
 // The reminder to write to the customer again; null takes it off.
 export async function changePromise(itemShortId: string, on: string | null): Promise<{ ok: true } | { ok: false; error: string }> {
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin" && user.role !== "pm") return { ok: false, error: "forbidden" };
+  if (!may(user, "requests.edit")) return { ok: false, error: "forbidden" };
   const clean = on === null ? null : cleanPromise(on);
   if (on !== null && clean === null) return { ok: false, error: "bad_date" };
   if (!(await setPromise(workspace.id, itemShortId, clean, user.id))) return { ok: false, error: "not_found" };
@@ -159,7 +159,7 @@ export async function updateType(
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   if (!ALLOWED_TYPES.has(type)) return { ok: false, error: "bad_type" };
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin" && user.role !== "pm") return { ok: false, error: "forbidden" };
+  if (!may(user, "requests.edit")) return { ok: false, error: "forbidden" };
 
   const r = await db
     .update(items)
@@ -203,7 +203,7 @@ export async function createExternalTicket(input: CreateExternalTicketInput): Pr
     : [];
 
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin" && user.role !== "pm") return { ok: false, error: "forbidden" };
+  if (!may(user, "requests.edit")) return { ok: false, error: "forbidden" };
   // A downgrade keeps the tracker tokens; the plan decides whether they're used.
   if (!integrationsAllowed(workspace)) return { ok: false, error: "plan_required" };
 
@@ -293,7 +293,7 @@ export async function createExternalTicket(input: CreateExternalTicketInput): Pr
 // the first one goes (the one-ticket tile).
 export async function unlinkExternalTicket(itemShortId: string, linkId?: string): Promise<{ ok: true } | { ok: false; error: string }> {
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin" && user.role !== "pm") return { ok: false, error: "forbidden" };
+  if (!may(user, "requests.edit")) return { ok: false, error: "forbidden" };
 
   const [row] = await db
     .select({ id: items.id, title: items.title, type: items.type })
@@ -326,7 +326,7 @@ export async function unlinkExternalTicket(itemShortId: string, linkId?: string)
 // real status and stable id, and a typo fails here rather than syncing nothing.
 export async function linkExistingTicket(itemShortId: string, ref: string): Promise<CreateExternalTicketResult> {
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin" && user.role !== "pm") return { ok: false, error: "forbidden" };
+  if (!may(user, "requests.edit")) return { ok: false, error: "forbidden" };
   if (!integrationsAllowed(workspace)) return { ok: false, error: "plan_required" };
   // Azure DevOps or ServiceNow first: their links and keys never look like
   // the others' (AB#12, INC0010001).
@@ -421,7 +421,7 @@ export async function listProviderTargets(provider: Provider): Promise<
   | { ok: false; error: string }
 > {
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin" && user.role !== "pm") return { ok: false, error: "forbidden" };
+  if (!may(user, "requests.edit")) return { ok: false, error: "forbidden" };
   // Checked here too so the modal says why as soon as it opens.
   if (!integrationsAllowed(workspace)) return { ok: false, error: "plan_required" };
 
@@ -539,7 +539,7 @@ export async function suggestExternalTicket(
   target: string | null = null,
 ): Promise<SuggestExternalTicketResult> {
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin" && user.role !== "pm") return { ok: false, error: "forbidden" };
+  if (!may(user, "requests.edit")) return { ok: false, error: "forbidden" };
   if (!ticketSuggestionConfigured()) return { ok: false, error: "not_configured" };
   if (!integrationsAllowed(workspace)) return { ok: false, error: "plan_required" };
 
@@ -639,7 +639,7 @@ export async function suggestExternalTicket(
 // default GitHub repo also feeds AI drafts and Slack sizing.
 export async function updateProviderDefault(provider: Provider, target: string): Promise<{ ok: true } | { ok: false; error: string }> {
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin") return { ok: false, error: "forbidden" };
+  if (!may(user, "settings.manage")) return { ok: false, error: "forbidden" };
 
   if (isTracker(provider)) {
     const r = await setTrackerDefault(workspace.id, workspace.trackers, provider, target);
@@ -719,7 +719,7 @@ export async function listDuplicateCandidates(
   itemShortId: string,
 ): Promise<{ ok: true; candidates: DuplicateCandidateView[] } | { ok: false; error: string }> {
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin" && user.role !== "pm") return { ok: false, error: "forbidden" };
+  if (!may(user, "requests.edit")) return { ok: false, error: "forbidden" };
 
   const [item] = await db
     .select({ id: items.id })
@@ -757,7 +757,7 @@ export async function mergeNotice(
   | { ok: false; error: string }
 > {
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin" && user.role !== "pm") return { ok: false, error: "forbidden" };
+  if (!may(user, "requests.edit")) return { ok: false, error: "forbidden" };
   const notice = await mergeNoticePlan(workspace.id, sourceShortId);
   if (!notice) return { ok: false, error: "not_found" };
   const [row] = (await db.execute(sql`
@@ -784,7 +784,7 @@ export async function mergeItems(
 ): Promise<{ ok: true; emailed: boolean } | { ok: false; error: string }> {
   if (sourceShortId === targetShortId) return { ok: false, error: "same_item" };
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin" && user.role !== "pm") return { ok: false, error: "forbidden" };
+  if (!may(user, "requests.edit")) return { ok: false, error: "forbidden" };
 
   const rows = await db
     .select({ id: items.id, shortId: items.shortId, title: items.title, type: items.type, status: items.status, mergedIntoId: items.mergedIntoId })
@@ -860,7 +860,7 @@ export async function mergeItems(
   // Told once: a request moved here from another canonical item was told when
   // it was first merged.
   const emailed = source.mergedIntoId ? false : await notifyMergedItem(
-    { workspaceId: workspace.id, actorWorkspaceUserId: user.id, role: user.role as VendorRole },
+    { workspaceId: workspace.id, actorWorkspaceUserId: user.id, role: user.role, perms: user.perms },
     { itemShortId: source.shortId, origin: originFromHeaders(headers()) },
   );
 
@@ -879,7 +879,7 @@ export async function unmergeItem(
   shortId: string,
 ): Promise<{ ok: true; status: string; carried: number } | { ok: false; error: string }> {
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin" && user.role !== "pm") return { ok: false, error: "forbidden" };
+  if (!may(user, "requests.edit")) return { ok: false, error: "forbidden" };
 
   const [row] = await db
     .select({ id: items.id, status: items.status, mergedIntoId: items.mergedIntoId })
@@ -966,7 +966,7 @@ export async function dismissDuplicateSuggestion(
   itemShortId: string,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin" && user.role !== "pm") return { ok: false, error: "forbidden" };
+  if (!may(user, "requests.edit")) return { ok: false, error: "forbidden" };
 
   const [item] = await db
     .select({ id: items.id })
@@ -997,7 +997,7 @@ export async function draftReplyAction(
   itemShortId: string,
 ): Promise<{ ok: true; draft: string } | { ok: false; error: string }> {
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin" && user.role !== "pm") return { ok: false, error: "forbidden" };
+  if (!may(user, "requests.edit")) return { ok: false, error: "forbidden" };
   if (!replyConfigured()) return { ok: false, error: "not_configured" };
 
   const [item] = await db
@@ -1064,7 +1064,7 @@ export async function translateItem(
   itemShortId: string,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin" && user.role !== "pm") return { ok: false, error: "forbidden" };
+  if (!may(user, "requests.edit")) return { ok: false, error: "forbidden" };
   if (!replyConfigured()) return { ok: false, error: "not_configured" };
 
   const [item] = await db
@@ -1098,7 +1098,7 @@ export async function translateItem(
 /** Moves the request into a queue (or out of one); its reply timer restarts from arrival. */
 export async function setQueue(itemShortId: string, queueId: string | null): Promise<{ ok: true } | { ok: false; error: string }> {
   const { workspace, user } = await getActiveSession();
-  if (user.role === "viewer") return { ok: false, error: "forbidden" };
+  if (!may(user, "requests.edit")) return { ok: false, error: "forbidden" };
   const [it] = await db.select({ id: items.id }).from(items)
     .where(and(eq(items.workspaceId, workspace.id), eq(items.shortId, itemShortId))).limit(1);
   if (!it || !(await setItemQueue(workspace.id, it.id, queueId))) return { ok: false, error: "not_found" };

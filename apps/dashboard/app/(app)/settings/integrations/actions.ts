@@ -1,5 +1,6 @@
 "use server";
 
+import { may } from "@/lib/permissions";
 import { eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -43,7 +44,7 @@ type StartResult = { ok: false; error: string };
 
 export async function startSlackInstall(): Promise<StartResult> {
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin") return { ok: false, error: "forbidden" };
+  if (!may(user, "connections.manage")) return { ok: false, error: "forbidden" };
   if (!integrationsAllowed(workspace)) return { ok: false, error: "plan_required" };
   if (!slackConfigured()) return { ok: false, error: "slack_not_configured" };
   redirect(buildSlackAuthUrl(workspace.id, callbackUrlFromHeaders("slack", SLACK_REDIRECT_URL())));
@@ -51,7 +52,7 @@ export async function startSlackInstall(): Promise<StartResult> {
 
 export async function startLinearInstall(): Promise<StartResult> {
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin") return { ok: false, error: "forbidden" };
+  if (!may(user, "connections.manage")) return { ok: false, error: "forbidden" };
   if (!integrationsAllowed(workspace)) return { ok: false, error: "plan_required" };
   if (!linearConfigured()) return { ok: false, error: "linear_not_configured" };
   redirect(buildLinearAuthUrl(workspace.id, callbackUrlFromHeaders("linear", LINEAR_REDIRECT_URL())));
@@ -59,7 +60,7 @@ export async function startLinearInstall(): Promise<StartResult> {
 
 export async function disconnectLinear(): Promise<{ ok: true } | { ok: false; error: string }> {
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin") return { ok: false, error: "forbidden" };
+  if (!may(user, "connections.manage")) return { ok: false, error: "forbidden" };
 
   // Clear the install + any external links that pointed at Linear. Items
   // keep their external_ticket_url so the deep link still works, but the
@@ -84,7 +85,7 @@ export async function disconnectLinear(): Promise<{ ok: true } | { ok: false; er
 
 export async function startJiraInstall(): Promise<StartResult> {
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin") return { ok: false, error: "forbidden" };
+  if (!may(user, "connections.manage")) return { ok: false, error: "forbidden" };
   if (!integrationsAllowed(workspace)) return { ok: false, error: "plan_required" };
   if (!jiraConfigured()) return { ok: false, error: "jira_not_configured" };
   redirect(buildJiraAuthUrl(workspace.id, callbackUrlFromHeaders("jira", JIRA_REDIRECT_URL())));
@@ -92,7 +93,7 @@ export async function startJiraInstall(): Promise<StartResult> {
 
 export async function disconnectJira(): Promise<{ ok: true } | { ok: false; error: string }> {
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin") return { ok: false, error: "forbidden" };
+  if (!may(user, "connections.manage")) return { ok: false, error: "forbidden" };
 
   await db
     .update(workspaces)
@@ -126,7 +127,7 @@ export async function listJiraSites(): Promise<
   | { ok: false; error: string }
 > {
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin") return { ok: false, error: "forbidden" };
+  if (!may(user, "connections.manage")) return { ok: false, error: "forbidden" };
   try {
     const r = await jiraSites(workspace);
     if (!r) return { ok: false, error: "not_connected" };
@@ -141,7 +142,7 @@ export async function listJiraSites(): Promise<
 // status webhook (its outcome shows on the card).
 export async function setJiraSite(cloudId: string): Promise<{ ok: true } | { ok: false; error: string }> {
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin") return { ok: false, error: "forbidden" };
+  if (!may(user, "connections.manage")) return { ok: false, error: "forbidden" };
   // The rest of connecting, so gated like the Connect button.
   if (!integrationsAllowed(workspace)) return { ok: false, error: "plan_required" };
   let r: Awaited<ReturnType<typeof jiraSites>>;
@@ -169,7 +170,7 @@ export async function setJiraSite(cloudId: string): Promise<{ ok: true } | { ok:
 
 export async function startGithubInstall(): Promise<StartResult> {
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin") return { ok: false, error: "forbidden" };
+  if (!may(user, "connections.manage")) return { ok: false, error: "forbidden" };
   if (!integrationsAllowed(workspace)) return { ok: false, error: "plan_required" };
   if (!githubConfigured()) return { ok: false, error: "github_not_configured" };
   // GitHub Apps use a slug-based install URL (no redirect_uri arg — the
@@ -179,7 +180,7 @@ export async function startGithubInstall(): Promise<StartResult> {
 
 export async function disconnectGithub(): Promise<{ ok: true } | { ok: false; error: string }> {
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin") return { ok: false, error: "forbidden" };
+  if (!may(user, "connections.manage")) return { ok: false, error: "forbidden" };
 
   await db
     .update(workspaces)
@@ -199,7 +200,7 @@ export async function disconnectGithub(): Promise<{ ok: true } | { ok: false; er
 
 export async function disconnectSlack(): Promise<{ ok: true } | { ok: false; error: string }> {
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin") return { ok: false, error: "forbidden" };
+  if (!may(user, "connections.manage")) return { ok: false, error: "forbidden" };
 
   await db
     .update(workspaces)
@@ -231,7 +232,7 @@ export async function disconnectSlack(): Promise<{ ok: true } | { ok: false; err
 
 export async function startHubspotInstall(): Promise<StartResult> {
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin") return { ok: false, error: "forbidden" };
+  if (!may(user, "connections.manage")) return { ok: false, error: "forbidden" };
   if (!integrationsAllowed(workspace)) return { ok: false, error: "plan_required" };
   const adapter = getCrmAdapter("hubspot");
   if (!adapter.configured()) return { ok: false, error: "hubspot_not_configured" };
@@ -240,7 +241,7 @@ export async function startHubspotInstall(): Promise<StartResult> {
 
 export async function disconnectHubspot(): Promise<{ ok: true } | { ok: false; error: string }> {
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin") return { ok: false, error: "forbidden" };
+  if (!may(user, "connections.manage")) return { ok: false, error: "forbidden" };
   await db
     .update(workspaces)
     .set({
@@ -259,7 +260,7 @@ export async function disconnectHubspot(): Promise<{ ok: true } | { ok: false; e
 
 export async function startSalesforceInstall(): Promise<StartResult> {
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin") return { ok: false, error: "forbidden" };
+  if (!may(user, "connections.manage")) return { ok: false, error: "forbidden" };
   if (!integrationsAllowed(workspace)) return { ok: false, error: "plan_required" };
   const adapter = getCrmAdapter("salesforce");
   if (!adapter.configured()) return { ok: false, error: "salesforce_not_configured" };
@@ -268,7 +269,7 @@ export async function startSalesforceInstall(): Promise<StartResult> {
 
 export async function disconnectSalesforce(): Promise<{ ok: true } | { ok: false; error: string }> {
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin") return { ok: false, error: "forbidden" };
+  if (!may(user, "connections.manage")) return { ok: false, error: "forbidden" };
   await db
     .update(workspaces)
     .set({
@@ -293,7 +294,7 @@ export async function syncCrmNow(
   provider: CrmProvider,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin" && user.role !== "pm") return { ok: false, error: "forbidden" };
+  if (!may(user, "customers.edit")) return { ok: false, error: "forbidden" };
   if (provider !== "hubspot" && provider !== "salesforce") return { ok: false, error: "not_found" };
   if (!integrationsAllowed(workspace)) return { ok: false, error: "plan_required" };
   if (!getCrmAdapter(provider).configured()) return { ok: false, error: "not_configured" };
@@ -306,7 +307,7 @@ export async function listCrmArrFields(
   provider: CrmProvider,
 ): Promise<{ ok: true; fields: CrmField[] } | { ok: false; error: string }> {
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin") return { ok: false, error: "forbidden" };
+  if (!may(user, "connections.manage")) return { ok: false, error: "forbidden" };
   if (provider !== "hubspot" && provider !== "salesforce") return { ok: false, error: "not_found" };
   if (!integrationsAllowed(workspace)) return { ok: false, error: "plan_required" };
   try {
@@ -326,7 +327,7 @@ export async function setCrmArrField(
   field: string,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin") return { ok: false, error: "forbidden" };
+  if (!may(user, "connections.manage")) return { ok: false, error: "forbidden" };
   if (provider !== "hubspot" && provider !== "salesforce") return { ok: false, error: "not_found" };
   if (!integrationsAllowed(workspace)) return { ok: false, error: "plan_required" };
   const name = typeof field === "string" ? safeFieldName(field) : null;
@@ -353,7 +354,7 @@ export async function setCrmArrField(
 
 export async function setTeamsWebhook(url: string): Promise<{ ok: true } | { ok: false; error: string }> {
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin") return { ok: false, error: "forbidden" };
+  if (!may(user, "connections.manage")) return { ok: false, error: "forbidden" };
   const guard = assertSafeWebhookUrl(url);
   if (!guard.ok) return { ok: false, error: "teams_invalid_url" };
   await db
@@ -366,7 +367,7 @@ export async function setTeamsWebhook(url: string): Promise<{ ok: true } | { ok:
 
 export async function disconnectTeams(): Promise<{ ok: true } | { ok: false; error: string }> {
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin") return { ok: false, error: "forbidden" };
+  if (!may(user, "connections.manage")) return { ok: false, error: "forbidden" };
   await db
     .update(workspaces)
     .set({ teamsWebhookUrl: null, teamsConnectedAt: null })
@@ -377,7 +378,7 @@ export async function disconnectTeams(): Promise<{ ok: true } | { ok: false; err
 
 export async function testTeamsWebhook(): Promise<{ ok: true } | { ok: false; error: string }> {
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin") return { ok: false, error: "forbidden" };
+  if (!may(user, "connections.manage")) return { ok: false, error: "forbidden" };
   const [ws] = await db
     .select({ teamsWebhookUrl: workspaces.teamsWebhookUrl })
     .from(workspaces)
@@ -402,7 +403,7 @@ export async function setSessionRecordEnabled(
   next: boolean,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin") return { ok: false, error: "forbidden" };
+  if (!may(user, "connections.manage")) return { ok: false, error: "forbidden" };
 
   await db
     .update(workspaces)

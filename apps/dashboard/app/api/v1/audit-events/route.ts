@@ -1,3 +1,4 @@
+import { may } from "@/lib/permissions";
 import { NextResponse } from "next/server";
 import { bearerFromRequest, resolveApiKey } from "@/lib/api-keys";
 import { checkRateLimitAsync, tooManyRequests } from "@/lib/rate-limit";
@@ -14,7 +15,7 @@ export const runtime = "nodejs";
 export async function GET(req: Request) {
   const key = await resolveApiKey(bearerFromRequest(req));
   if (!key) return NextResponse.json({ error: "unauthorized" }, { status: 401, headers: { "WWW-Authenticate": "Bearer" } });
-  if (key.role !== "admin" || !hasScope(key, "admin")) return NextResponse.json({ error: "forbidden" }, { status: 403 });
+  if (!may(key, "security.manage") || !hasScope(key, "admin")) return NextResponse.json({ error: "forbidden" }, { status: 403 });
   const rl = await checkRateLimitAsync(`audit:${key.apiKeyId}`, { capacity: 60, refillPerSec: 1 });
   if (!rl.ok) return tooManyRequests(rl.retryAfterSeconds);
 

@@ -331,9 +331,12 @@ export const workspaceUsers = pgTable("workspace_users", {
   workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
   email: text("email").notNull(),
   name: text("name").notNull(),
-  role: varchar("role", { length: 16 }).notNull().default("pm"), // admin | pm | viewer
-  // A custom role narrows the built-in `role` (lib/permissions.ts). Null: the
-  // built-in role as is.
+  role: varchar("role", { length: 16 }).notNull().default("pm"), // admin | pm | support | viewer
+  // An owner's `role` is "admin" as well. Only an owner makes an owner, and
+  // one must always stay (lib/team/access.ts).
+  isOwner: boolean("is_owner").notNull().default(false),
+  // A custom role decides access instead of `role` (lib/permissions.ts). Null:
+  // the built-in role as is.
   customRoleId: uuid("custom_role_id").references((): AnyPgColumn => customRoles.id, { onDelete: "set null" }),
   initials: varchar("initials", { length: 4 }).notNull(),
   // Watermark used to compute the unread count on /notifications. NULL ⇒
@@ -364,6 +367,11 @@ export const workspaceUsers = pgTable("workspace_users", {
   // stays attributed. Null = active.
   scimExternalId: text("scim_external_id"),
   deactivatedAt:  timestamp("deactivated_at", { withTimezone: true }),
+  // The role was changed in Crumb after a SCIM group set it: group mapping
+  // leaves it alone until an admin gives it back.
+  roleSetHere: boolean("role_set_here").notNull().default(false),
+  // From this moment sign-in, sessions and API keys stop. Null = no end date.
+  accessEndsAt: timestamp("access_ends_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({
   uniqEmail: unique().on(t.workspaceId, t.email),
@@ -2375,10 +2383,65 @@ export const customRoles = pgTable("custom_roles", {
   name: varchar("name", { length: 60 }).notNull(),
   baseRole: varchar("base_role", { length: 16 }).notNull(),
   deny: text("deny").array().notNull().default(sql`'{}'::text[]`),
+  // The permissions the role has. Null on a role made before this column:
+  // then it is the base role minus `deny` (lib/permissions customAllow).
+  allow: text("allow").array(),
+  // Set on a workspace's own version of a built-in role ("admin", "pm",
+  // "support", "viewer"): everyone with that role gets this row's `allow`.
+  builtIn: varchar("built_in", { length: 16 }),
   areaIds: uuid("area_ids").array().notNull().default(sql`'{}'::uuid[]`),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({
   uniqName: unique("custom_roles_ws_name_uniq").on(t.workspaceId, t.name),
+  oneBuiltIn: uniqueIndex("custom_roles_ws_built_in_uniq").on(t.workspaceId, t.builtIn).where(sql`built_in IS NOT NULL`),
+}));
+
+// One permission given to one person on top of their role, often for a while.
+export const accessGrants = pgTable("access_grants", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  workspaceUserId: uuid("workspace_user_id").notNull().references(() => workspaceUsers.id, { onDelete: "cascade" }),
+  permission: varchar("permission", { length: 40 }).notNull(),
+  // The name stays when the person who gave it leaves.
+  grantedByName: text("granted_by_name").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }),
+  endedAt: timestamp("ended_at", { withTimezone: true }),
+}, (t) => ({
+  byUser: index("access_grants_user_idx").on(t.workspaceUserId),
+  oneLive: uniqueIndex("access_grants_live_uniq").on(t.workspaceUserId, t.permission).where(sql`ended_at IS NULL`),
+}));
+
+// A teammate asks for a permission; someone who may give it answers.
+export const accessRequests = pgTable("access_requests", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  workspaceUserId: uuid("workspace_user_id").notNull().references(() => workspaceUsers.id, { onDelete: "cascade" }),
+  permission: varchar("permission", { length: 40 }).notNull(),
+  days: integer("days"), // how long they need it; null = no end date
+  why: text("why").notNull().default(""),
+  status: varchar("status", { length: 12 }).notNull().default("open"), // open | approved | declined
+  decidedByName: text("decided_by_name"),
+  decidedAt: timestamp("decided_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  byWorkspace: index("access_requests_ws_idx").on(t.workspaceId, t.status),
+  oneOpen: uniqueIndex("access_requests_open_uniq").on(t.workspaceUserId, t.permission).where(sql`status = 'open'`),
+}));
+
+// A quarterly look at who has what. `record` is the saved proof: the people,
+// their access and the decision, as they were when the review was finished.
+export const accessReviews = pgTable("access_reviews", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  period: varchar("period", { length: 8 }).notNull(), // 2026-Q4
+  decisions: jsonb("decisions").notNull().default(sql`'{}'::jsonb`),
+  record: jsonb("record"),
+  startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+  finishedByName: text("finished_by_name"),
+  finishedAt: timestamp("finished_at", { withTimezone: true }),
+}, (t) => ({
+  onePerPeriod: unique("access_reviews_ws_period_uniq").on(t.workspaceId, t.period),
 }));
 
 export type CustomRole = typeof customRoles.$inferSelect;

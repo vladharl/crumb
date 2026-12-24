@@ -9,7 +9,7 @@ import { statusMix } from "@/lib/insights/status-mix";
 import { formatDate, formatMonth } from "@/lib/timefmt";
 import { AccountArrEdit } from "./AccountArrEdit";
 import { getPerms } from "@/lib/permissions-server";
-import { can } from "@/lib/permissions";
+import { can, may } from "@/lib/permissions";
 import { maskOne } from "@/lib/arr-mask";
 import { arrSourceLabel } from "@/lib/arr-sources";
 import { hasFeature } from "@/lib/entitlements";
@@ -52,7 +52,7 @@ export async function AccountHeroTile({ accountId }: { accountId: string }) {
   const { account, stats, requesterCount } = data;
   const risk = hasFeature(ws, "ai") ? (await accountRiskSignals(ws.id, accountId))[0] ?? null : null;
   const arrHidden = !can(await getPerms(), "arr.view");
-  const canEdit = (user.role === "admin" || user.role === "pm") && !arrHidden;
+  const canEdit = may(user, "customers.edit") && !arrHidden;
   const sinceLabel = account.since ? formatMonth(account.since) : "—";
   // "from Stripe" and the like; nothing for typed-in ARR or none yet.
   const arrFrom = !arrHidden && account.arrCents > 0 ? arrSourceLabel(account.arrSource, account.externalCrmProvider) : null;

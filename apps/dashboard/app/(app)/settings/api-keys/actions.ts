@@ -1,5 +1,6 @@
 "use server";
 
+import { may } from "@/lib/permissions";
 import { SCOPE_PRESETS } from "@/lib/api-scopes";
 import { auditAs } from "@/lib/audit-server";
 import { and, eq, isNull } from "drizzle-orm";
@@ -16,7 +17,7 @@ export type CreateResult =
 
 export async function createApiKey(formData: FormData): Promise<CreateResult> {
   const { workspace, user } = await requireSession();
-  if (user.role !== "admin") return { ok: false, error: "Only admins can manage API keys." };
+  if (!may(user, "keys.create")) return { ok: false, error: "Your role can't manage API keys." };
 
   const name = String(formData.get("name") ?? "").trim();
   if (!name) return { ok: false, error: "Give the key a name." };
@@ -54,7 +55,7 @@ export type MutationResult = { ok: true } | { ok: false; error: string };
 
 export async function revokeApiKey(id: string): Promise<MutationResult> {
   const { workspace, user } = await requireSession();
-  if (user.role !== "admin") return { ok: false, error: "Only admins can manage API keys." };
+  if (!may(user, "keys.create")) return { ok: false, error: "Your role can't manage API keys." };
   const r = await db
     .update(apiKeys)
     .set({ revokedAt: new Date() })

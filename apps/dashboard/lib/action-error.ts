@@ -53,6 +53,7 @@ export function errorMessage(code: string | undefined | null): string {
     case "needs_approval":        return "The default branch on GitHub asks for an approval, so nothing can ship without one.";
     case "ship_not_filled_in":    return "Fill in CHECK, DEPLOY and HEALTH in the repository's crumb-fix.yml first.";
     case "fix_running":           return "A fix for this request is already running.";
+    case "fix_own":               return "You started this fix, so someone else has to approve it.";
     case "fix_github":            return "GitHub didn't answer. Try again in a moment.";
     case "provider_fetch_failed": return "The tracker didn't answer. Try again in a moment.";
     case "rate_limited":          return "Too many attempts at once. Wait a moment and try again.";

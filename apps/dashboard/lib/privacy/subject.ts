@@ -1,4 +1,5 @@
 import "server-only";
+import { rolePerms } from "@/lib/permissions";
 import { createHash } from "node:crypto";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import {
@@ -170,7 +171,7 @@ export async function deleteSubject(
     let deleted = 0;
     for (let i = 0; i < theirs.length; i += 50) {
       const r = await deleteItems(
-        { workspaceId, actorWorkspaceUserId: by.workspaceUserId ?? null, role: "admin" },
+        { workspaceId, actorWorkspaceUserId: by.workspaceUserId ?? null, role: "admin", perms: rolePerms("admin") },
         { shortIds: theirs.slice(i, i + 50).map(t => t.shortId), mode: "delete" },
       );
       if (r.ok) deleted += r.deleted;

@@ -5,7 +5,7 @@ import { requireSession } from "@/lib/auth";
 import { previewPlan, writeImportPlan } from "@/lib/import/write-plan";
 import { fetchProductboard, planImport, ProductboardAuthError, type ImportPlan } from "@/lib/import/productboard";
 import { log } from "@/lib/log";
-import { can } from "@/lib/permissions";
+import { can, may } from "@/lib/permissions";
 import { permsFor } from "@/lib/permissions-db";
 
 // Import from Productboard (Settings, Accounts, Import from Productboard). The
@@ -36,7 +36,7 @@ async function load(token: string): Promise<{ plan: ImportPlan } | { error: stri
 
 async function gate() {
   const { workspace, user } = await requireSession();
-  if (user.role !== "admin" && user.role !== "pm") return null;
+  if (!may(user, "customers.edit")) return null;
   if (!can(await permsFor(user), "accounts.import")) return null;
   return workspace;
 }

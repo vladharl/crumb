@@ -1,3 +1,4 @@
+import { rolePerms } from "@/lib/permissions";
 import { afterAll, describe, it, expect, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 import { eq, inArray, sql } from "drizzle-orm";
@@ -181,7 +182,7 @@ describe.skipIf(!reachable && !process.env.CI)("changelog followers and order", 
     h.sent.length = 0;
     const r = await publishChangelogEntry(ws!, entry!.id, {
       origin: "https://crumb.test",
-      markShipped: { workspaceId: ws!.id, actorWorkspaceUserId: pm!.id, role: "admin" },
+      markShipped: { workspaceId: ws!.id, actorWorkspaceUserId: pm!.id, role: "admin", perms: rolePerms("admin") },
     });
     expect(r).toMatchObject({ ok: true, delivered: 0, marked: 1 });
     expect(h.sent.map(m => [m.to, m.subject])).toEqual([["eve@initech.test", "Shipped: Dark theme please"]]);

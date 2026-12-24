@@ -5,7 +5,7 @@ import { db, accounts, crmOpportunities, itemOpportunities, itemRecords, items, 
 import { statusLabel } from "@crumb/ui";
 import { composeItem, COMPOSE_ALLOWED_TYPES } from "@/lib/compose";
 import { SALESFORCE_SOURCE } from "@/lib/feedback/source";
-import { can } from "@/lib/permissions";
+import { can, may } from "@/lib/permissions";
 import { keyPerms } from "@/lib/permissions-db";
 import { originFromHeaders } from "@/lib/origin";
 import type { ToolDef } from "./tools";
@@ -195,7 +195,7 @@ export const SALESFORCE_TOOLS: ToolDef[] = [
       additionalProperties: false,
     },
     async handler(args, ctx) {
-      if (ctx.role !== "admin" && ctx.role !== "pm") throw new Error("forbidden");
+      if (!may(ctx, "requests.edit")) throw new Error("forbidden");
       const acctId = sfId(args.sf_account_id) ?? (() => { throw new Error("sf_record_id_required"); })();
       const type = str(args.type);
       if (!type || !COMPOSE_ALLOWED_TYPES.has(type)) throw new Error("bad_type");

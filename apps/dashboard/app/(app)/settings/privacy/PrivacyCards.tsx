@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { Btn, Card, CardHead, Dropdown, Pill, Switch } from "@crumb/ui";
+import Link from "next/link";
 import { MultiPick } from "@/components/MultiPick";
 import { useConfirm } from "@/components/confirm";
 import { BASIC_REDACT_KINDS, redactText, type RedactKind } from "@/lib/privacy/redact";
@@ -341,15 +342,14 @@ export function SubjectCard({ isAdmin, backupDays }: { isAdmin: boolean; backupD
 }
 
 // ─── Health information (Enterprise) ────────────────────────
-export type PhiSettings = { on: boolean; scanFiles: boolean; vault: boolean; vaultDays: number; reviewerIds: string[] };
-type Member = { value: string; label: string };
+export type PhiSettings = { on: boolean; scanFiles: boolean; vault: boolean; vaultDays: number };
 const VAULT_DAYS = [
   { value: "7", label: "7 days" }, { value: "30", label: "30 days" }, { value: "90", label: "90 days" }, { value: "365", label: "1 year" },
 ];
 const PHI_SAMPLE = "Patient: Maria Gonzalez, DOB 03/14/1957, MRN 00482913. The labs tab freezes when I open her chart.";
 
-export function PhiCard({ initial, isAdmin, entitled, vaultReady, members }: {
-  initial: PhiSettings; isAdmin: boolean; entitled: boolean; vaultReady: boolean; members: Member[];
+export function PhiCard({ initial, isAdmin, entitled, vaultReady }: {
+  initial: PhiSettings; isAdmin: boolean; entitled: boolean; vaultReady: boolean;
 }) {
   const [s, setS] = useState(initial);
   const [sample, setSample] = useState(PHI_SAMPLE);
@@ -403,9 +403,8 @@ export function PhiCard({ initial, isAdmin, entitled, vaultReady, members }: {
                   disabled={pending} onChange={v => save({ ...s, vaultDays: Number(v) })} />
               </Row>
             )}
-            <Row label="Reviewers">
-              <MultiPick size="sm" ariaLabel="Reviewers" none="Admins" disabled={pending || !s.on} options={members}
-                value={s.reviewerIds} onChange={v => save({ ...s, reviewerIds: v })} />
+            <Row label="Who can open it">
+              <Link href="/settings/team?tab=roles" className="text-sm">Team &amp; roles</Link>
             </Row>
           </>
         ) : ADMIN_NOTE}

@@ -1,3 +1,4 @@
+import { may } from "@/lib/permissions";
 import Link from "next/link";
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { Card, PageHead } from "@crumb/ui";
@@ -14,7 +15,7 @@ export const metadata = { title: "Message many customers" };
 
 export default async function Notices({ searchParams }: { searchParams?: Record<string, string | undefined> }) {
   const { workspace, user } = await getActiveSession();
-  const canManage = user.role === "admin" || user.role === "pm";
+  const canManage = may(user, "requests.edit");
   const [list, requests] = await Promise.all([
     listNotices(workspace.id),
     canManage
@@ -44,7 +45,7 @@ export default async function Notices({ searchParams }: { searchParams?: Record<
             requests={requests.map(r => ({ id: r.id, label: `${r.shortId} ${r.title}`, status: r.status, asked: r.asked }))}
             channels={channelsReady(workspace.notices)}
           />
-          {user.role === "admin" && <Link href="/notices/settings" className={s.setup}>Set up</Link>}
+          {may(user, "settings.manage") && <Link href="/notices/settings" className={s.setup}>Set up</Link>}
           <span className="text-xs muted">Up to {perMinute(workspace.notices).toLocaleString("en-US")} a minute</span>
         </div>
       )}

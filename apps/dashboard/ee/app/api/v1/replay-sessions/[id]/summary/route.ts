@@ -1,3 +1,4 @@
+import { may } from "@/lib/permissions";
 import { isDemo } from "@/lib/demo";
 import { NextResponse } from "next/server";
 import { db, replaySummaries } from "@crumb/db";
@@ -15,7 +16,8 @@ export const runtime = "nodejs";
 // ee/ so it's stripped on self-host. Entitlement + monthly metering happen via
 // withAiBudget. Persists to replay_summaries (1:1 with the session).
 export async function POST(_req: Request, { params }: { params: { id: string } }) {
-  const { workspace } = await getActiveSession();
+  const { workspace, user } = await getActiveSession();
+  if (!may(user, "recordings.view")) return NextResponse.json({ error: "forbidden" }, { status: 403 });
   if (isDemo(workspace)) return NextResponse.json({ error: "demo_read_only" }, { status: 403 });
   if (!replaySummaryConfigured() || !hasFeature(workspace, "ai")) {
     return NextResponse.json({ error: "not_entitled" }, { status: 403 });

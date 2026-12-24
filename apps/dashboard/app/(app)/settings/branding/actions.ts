@@ -1,5 +1,6 @@
 "use server";
 
+import { may } from "@/lib/permissions";
 import { eq } from "drizzle-orm";
 import { cleanLocale } from "@/lib/i18n/locales";
 import { db, workspaces } from "@crumb/db";
@@ -29,7 +30,7 @@ const HEX_RE = /^#[0-9a-fA-F]{6}$/;
 
 export async function saveBranding(input: SaveInput): Promise<SaveResult> {
   const { workspace, user } = await requireSession();
-  if (user.role !== "admin") return { ok: false, error: "Only admins can edit branding." };
+  if (!may(user, "settings.manage")) return { ok: false, error: "Your role can't edit branding." };
 
   const patch: Record<string, string | boolean | number | null> = {};
 
@@ -91,7 +92,7 @@ export async function saveBranding(input: SaveInput): Promise<SaveResult> {
 // it's off, both pages 404 and public followers get no email.
 export async function setPublicPagesEnabled(enabled: boolean): Promise<SaveResult> {
   const { workspace, user } = await requireSession();
-  if (user.role !== "admin") return { ok: false, error: "Only admins can turn public pages on or off." };
+  if (!may(user, "settings.manage")) return { ok: false, error: "Your role can't turn public pages on or off." };
   await db.update(workspaces).set({ publicPagesEnabled: enabled === true }).where(eq(workspaces.id, workspace.id));
   revalidatePath("/settings/branding");
   return { ok: true };
@@ -135,7 +136,7 @@ function isBlockedHost(host: string): boolean {
 
 export async function fetchSitePreview(rawUrl: string): Promise<SitePreviewResult> {
   const { user } = await requireSession();
-  if (user.role !== "admin") return { ok: false, error: "Only admins can preview a site." };
+  if (!may(user, "settings.manage")) return { ok: false, error: "Your role can't preview a site." };
 
   const input = rawUrl.trim();
   if (!input) return { ok: false, error: "Enter a URL." };
@@ -227,7 +228,7 @@ export async function fetchSitePreview(rawUrl: string): Promise<SitePreviewResul
 // ─── account digests (lib/account-digest) ─────────────────────
 export async function setAccountDigest(cadence: string | null, newsOnly: boolean): Promise<SaveResult> {
   const { workspace, user } = await requireSession();
-  if (user.role !== "admin") return { ok: false, error: "Only admins can change customer digests." };
+  if (!may(user, "settings.manage")) return { ok: false, error: "Your role can't change customer digests." };
   if (cadence !== null && cadence !== "weekly" && cadence !== "monthly") return { ok: false, error: "Pick weekly or monthly." };
   await db.update(workspaces).set({ accountDigest: cadence, accountDigestNewsOnly: newsOnly === true }).where(eq(workspaces.id, workspace.id));
   revalidatePath("/settings");
@@ -237,7 +238,7 @@ export async function setAccountDigest(cadence: string | null, newsOnly: boolean
 // ─── customer language (lib/i18n) ────────────────────────────
 export async function setCustomerLanguage(value: string): Promise<SaveResult> {
   const { workspace, user } = await requireSession();
-  if (user.role !== "admin") return { ok: false, error: "Only admins can change the customer language." };
+  if (!may(user, "settings.manage")) return { ok: false, error: "Your role can't change the customer language." };
   const locale = cleanLocale(value);
   if (!locale) return { ok: false, error: "Pick a language from the list." };
   await db.update(workspaces).set({ locale }).where(eq(workspaces.id, workspace.id));

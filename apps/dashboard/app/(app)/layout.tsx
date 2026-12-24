@@ -1,3 +1,4 @@
+import { may } from "@/lib/permissions";
 import type { ReactNode } from "react";
 import { cookies } from "next/headers";
 import { requireSession } from "@/lib/auth";
@@ -41,7 +42,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       feedback={feedbackOn(workspace)}
       needs={needs}
       needsReply={needsReply}
-      off={offNotices(workspace, user.role === "admin")}
+      off={offNotices(workspace, may(user, "settings.manage"))}
       // The wide sidebar remembers being collapsed (a cookie, so the first
       // paint is already right).
       sideMini={cookies().get("crumb_side")?.value === "mini"}

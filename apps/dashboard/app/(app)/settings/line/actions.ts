@@ -1,5 +1,6 @@
 "use server";
 
+import { may } from "@/lib/permissions";
 import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 import { db, workspaces } from "@crumb/db";
@@ -11,7 +12,7 @@ export type Result = { ok: true } | { ok: false; error: string };
 
 export async function saveLine(input: Line): Promise<Result> {
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin" || isDemo(workspace)) return { ok: false, error: "Only admins can change the chat assistant." };
+  if (!may(user, "settings.manage") || isDemo(workspace)) return { ok: false, error: "Your role can't change the chat assistant." };
   for (const c of [input.salesContact, input.supportContact]) {
     if (c && c.trim() && !readContact(c)) return { ok: false, error: "Use an email address or an https:// link for the contacts." };
   }

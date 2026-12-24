@@ -1,5 +1,6 @@
 "use server";
 
+import { may } from "@/lib/permissions";
 import { eq } from "drizzle-orm";
 import { db, notificationPreferences, workspaceUsers } from "@crumb/db";
 import { revalidatePath } from "next/cache";
@@ -55,7 +56,7 @@ export async function savePreferences(input: PrefsInput): Promise<Result> {
     .insert(notificationPreferences)
     // A first row keeps the default this member had without one: new-submission
     // alerts on for admins only (lib/vendor-notify.ts nudgeChannel).
-    .values({ workspaceUserId: user.id, newSubmissionRealtime: user.role === "admin", ...set })
+    .values({ workspaceUserId: user.id, newSubmissionRealtime: may(user, "settings.manage"), ...set })
     .onConflictDoUpdate({
       target: notificationPreferences.workspaceUserId,
       set,

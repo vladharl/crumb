@@ -1,3 +1,5 @@
+import { withPerms } from "./_perms";
+import type { SessionUser } from "@/lib/auth";
 import { createHmac, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -91,13 +93,13 @@ const reachable = await db.select().from(workspaces).limit(1).then(() => true, (
 describe.skipIf(!reachable && !process.env.CI)("fix with AI", () => {
   const made: string[] = [];
   let ws: typeof workspaces.$inferSelect;
-  let pm: typeof workspaceUsers.$inferSelect;
+  let pm: SessionUser;
   let seq = 0;
 
   beforeAll(async () => {
     [ws] = (await db.insert(workspaces).values({ slug: `fix-${tag}`, name: "Acme", githubAppInstallId: `7${Date.now()}`, githubDefaultRepo: "acme/app" }).returning()) as [typeof ws];
     made.push(ws.id);
-    [pm] = (await db.insert(workspaceUsers).values({ workspaceId: ws.id, email: `pm-${tag}@acme.test`, name: "Pim", initials: "P", role: "pm" }).returning()) as [typeof pm];
+    [pm] = ((await db.insert(workspaceUsers).values({ workspaceId: ws.id, email: `pm-${tag}@acme.test`, name: "Pim", initials: "P", role: "pm" }).returning()).map(withPerms)) as [typeof pm];
   });
   afterAll(async () => { if (made.length) await db.delete(workspaces).where(inArray(workspaces.id, made)); });
 
@@ -186,7 +188,7 @@ describe.skipIf(!reachable && !process.env.CI)("fix with AI", () => {
 
   it("refuses engineers' viewers, a repository without the workflow, and other workspaces' requests", async () => {
     const it = await request();
-    expect(await startFix(ws, { ...pm, role: "viewer" }, it.shortId, null)).toMatchObject({ error: "forbidden" });
+    expect(await startFix(ws, withPerms({ ...pm, role: "viewer" }), it.shortId, null)).toMatchObject({ error: "forbidden" });
     expect(await startFix({ ...ws, githubDefaultRepo: null }, pm, it.shortId, null)).toMatchObject({ error: "no_fix_repo" });
     expect(await startFix({ ...ws, id: randomUUID() }, pm, it.shortId, null)).toMatchObject({ error: "not_found" });
     gh.workflow = false;
@@ -219,7 +221,7 @@ describe.skipIf(!reachable && !process.env.CI)("fix with AI", () => {
       expect(gh.calls.some((c) => c.method === "POST")).toBe(false);
       expect((await needs()).map((n) => n.title)).toContain(`A fix for ${it.shortId} is ready to read`);
       expect(await startFix(ws, pm, it.shortId, null)).toMatchObject({ error: "fix_running" });
-      expect(await publishFix(ws, { ...pm, role: "viewer" }, it.shortId, null)).toMatchObject({ error: "forbidden" });
+      expect(await publishFix(ws, withPerms({ ...pm, role: "viewer" }), it.shortId, null)).toMatchObject({ error: "forbidden" });
       gh.approvals = 0;
       expect(await publishFix(ws, pm, it.shortId, null)).toMatchObject({ error: "unprotected_main" });
       gh.approvals = 1;
@@ -240,10 +242,10 @@ describe.skipIf(!reachable && !process.env.CI)("fix with AI", () => {
   // ── without the click ──
   describe("a customer's report starts it", () => {
     const GOOD = ["BUG", "1", FIX, FIX, ...SURE, TEST];
-    let admin: typeof workspaceUsers.$inferSelect;
+    let admin: SessionUser;
     const url = (n: string) => ({ body: `Pull request: https://github.com/acme/app/pull/${n}`, user: { login: "github-actions[bot]", type: "Bot" } });
     beforeAll(async () => {
-      [admin] = (await db.insert(workspaceUsers).values({ workspaceId: ws.id, email: `ad-${tag}@acme.test`, name: "Ada", initials: "A", role: "admin" }).returning()) as [typeof admin];
+      [admin] = ((await db.insert(workspaceUsers).values({ workspaceId: ws.id, email: `ad-${tag}@acme.test`, name: "Ada", initials: "A", role: "admin" }).returning()).map(withPerms)) as [typeof admin];
     });
     const turn = async (dial: "off" | "watch" | "draft" | "ship", repo = "acme/app") => {
       [ws] = (await db.update(workspaces).set({ fix: { repo, dial, by: admin.id } }).where(eq(workspaces.id, ws.id)).returning()) as [typeof ws];

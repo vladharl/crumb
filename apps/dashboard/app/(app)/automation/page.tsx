@@ -1,3 +1,4 @@
+import { may } from "@/lib/permissions";
 import Link from "next/link";
 import { asc, eq } from "drizzle-orm";
 import { Card, PageHead } from "@crumb/ui";
@@ -18,7 +19,7 @@ export const metadata = { title: "Who gets what · Automation" };
 
 export default async function WhoGetsWhat() {
   const { workspace, user } = await getActiveSession();
-  const canEdit = user.role === "admin" && !isDemo(workspace);
+  const canEdit = may(user, "rules.manage") && !isDemo(workspace);
   const [rules, teams, people, areas, pic] = await Promise.all([
     db.select().from(routingRules).where(eq(routingRules.workspaceId, workspace.id)).orderBy(asc(routingRules.position)),
     db.select({ id: queues.id, name: queues.name }).from(queues).where(eq(queues.workspaceId, workspace.id)),
@@ -59,7 +60,7 @@ export default async function WhoGetsWhat() {
       <Card>
         <RuleList rows={rows} left={pic.left} canEdit={canEdit} />
       </Card>
-      {rules.length > 0 && (user.role === "admin" || user.role === "pm" || isDemo(workspace)) && <TryRules />}
+      {rules.length > 0 && (may(user, "requests.edit") || isDemo(workspace)) && <TryRules />}
     </>
   );
 }

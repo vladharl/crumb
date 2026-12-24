@@ -1,3 +1,4 @@
+import { may } from "@/lib/permissions";
 import { Card, CardHead, Pill } from "@crumb/ui";
 import { getActiveSession } from "@/lib/server";
 import { isCloud } from "@/lib/tier";
@@ -95,7 +96,7 @@ export default async function BillingPage({ searchParams }: {
 }) {
   const cloud = isCloud();
   const { workspace, user } = await getActiveSession();
-  const isAdmin = user.role === "admin";
+  const isAdmin = may(user, "billing.manage");
 
   // ── self-host: AGPL-free messaging, no subscription mechanics ────
   if (!cloud) {

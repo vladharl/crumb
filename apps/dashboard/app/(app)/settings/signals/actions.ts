@@ -1,5 +1,6 @@
 "use server";
 
+import { may } from "@/lib/permissions";
 import { revalidatePath } from "next/cache";
 import { and, eq } from "drizzle-orm";
 import { db, signalSources, type SignalSourceConfig } from "@crumb/db";
@@ -19,7 +20,7 @@ const LIMIT = 50;
 
 async function admin() {
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin" || isDemo(workspace)) throw new Error("forbidden");
+  if (!may(user, "connections.manage") || isDemo(workspace)) throw new Error("forbidden");
   return workspace;
 }
 
@@ -34,7 +35,7 @@ const SYNC_ERROR: Record<string, string> = {
 };
 
 export async function saveSource(input: { id?: string; kind: string; name: string; config: Record<string, string>; secret: string }): Promise<Result> {
-  let ws; try { ws = await admin(); } catch { return { ok: false, error: "Only admins can change sources." }; }
+  let ws; try { ws = await admin(); } catch { return { ok: false, error: "Your role can't change sources." }; }
   if (!integrationsAllowed(ws)) return { ok: false, error: "These sources need a plan with integrations." };
   const form = SOURCE_FORMS.find(f => f.kind === input.kind) as SourceKindForm | undefined;
   if (!form) return { ok: false, error: "Pick a source type." };
@@ -65,7 +66,7 @@ export async function saveSource(input: { id?: string; kind: string; name: strin
 }
 
 export async function removeSource(id: string): Promise<Result> {
-  let ws; try { ws = await admin(); } catch { return { ok: false, error: "Only admins can change sources." }; }
+  let ws; try { ws = await admin(); } catch { return { ok: false, error: "Your role can't change sources." }; }
   if (!UUID.test(id)) return { ok: false, error: "That source no longer exists." };
   // Its signals stay; they lose only the link to the source.
   await db.delete(signalSources).where(and(eq(signalSources.id, id), eq(signalSources.workspaceId, ws.id)));
@@ -74,7 +75,7 @@ export async function removeSource(id: string): Promise<Result> {
 }
 
 export async function syncSourceNow(id: string): Promise<Result> {
-  let ws; try { ws = await admin(); } catch { return { ok: false, error: "Only admins can sync sources." }; }
+  let ws; try { ws = await admin(); } catch { return { ok: false, error: "Your role can't sync sources." }; }
   if (!UUID.test(id)) return { ok: false, error: "That source no longer exists." };
   const [src] = await db.select({ id: signalSources.id }).from(signalSources)
     .where(and(eq(signalSources.id, id), eq(signalSources.workspaceId, ws.id))).limit(1);
@@ -86,7 +87,7 @@ export async function syncSourceNow(id: string): Promise<Result> {
 }
 
 export async function uploadSignals(text: string): Promise<Result> {
-  let ws; try { ws = await admin(); } catch { return { ok: false, error: "Only admins can upload feedback." }; }
+  let ws; try { ws = await admin(); } catch { return { ok: false, error: "Your role can't upload feedback." }; }
   if (typeof text !== "string" || !text.trim()) return { ok: false, error: "Pick a file first." };
   if (text.length > 20 * 1024 * 1024) return { ok: false, error: "That file is over 20 MB. Split it, or send it to the API." };
   const r = await importSignals(ws.id, text);

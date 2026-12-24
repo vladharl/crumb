@@ -49,7 +49,7 @@ import { resolveCrmSync } from "@/lib/integrations/crm/config";
 import { crmSyncState } from "@/lib/integrations/crm/sync";
 import { listFields } from "@/lib/custom-fields-db";
 import { getPerms } from "@/lib/permissions-server";
-import { can } from "@/lib/permissions";
+import { can, may } from "@/lib/permissions";
 import { formatArr } from "@/lib/priority";
 import { HIDDEN_ARR } from "@/lib/arr-mask";
 import { resolveSyncConfig } from "@/lib/ticket-sync-config";
@@ -214,7 +214,7 @@ export async function IntegrationsView({ searchParams, reviews, reviewKinds }: {
 }) {
   const { workspace: ws, user } = await getActiveSession();
   const cloud = isCloud();
-  const isAdmin = user.role === "admin";
+  const isAdmin = may(user, "connections.manage");
   // Origin for the self-host setup helper's callback/webhook URLs.
   const origin = originFromHeaders(headers());
   // Per-workspace entitlements. Self-host: integrations stay creds-gated
@@ -947,7 +947,7 @@ export async function IntegrationsView({ searchParams, reviews, reviewKinds }: {
                 {ws.billingStripeSyncedAt && <> Last synced {fmtSync(ws.billingStripeSyncedAt)}.</>}
               </p>
               <div className="row gap-3 center" style={{ flexWrap: "wrap" }}>
-                {(isAdmin || user.role === "pm") && <StripeSyncButton />}
+                {(isAdmin || may(user, "customers.edit")) && <StripeSyncButton />}
                 {isAdmin
                   ? <DisconnectStripeButton />
                   : <span className="text-xs muted">Only workspace admins can disconnect.</span>}
@@ -955,7 +955,7 @@ export async function IntegrationsView({ searchParams, reviews, reviewKinds }: {
               <StripeUnmatched
                 customers={stripe.unmatched.map((c) => ({ id: c.id, name: c.name, email: c.email, arr: showArr ? formatArr(c.arrCents, "", "$0") : HIDDEN_ARR }))}
                 accounts={stripe.accounts}
-                canEdit={(isAdmin || user.role === "pm") && integrationsEntitled}
+                canEdit={(isAdmin || may(user, "customers.edit")) && integrationsEntitled}
               />
             </>
           ) : (

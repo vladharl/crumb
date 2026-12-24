@@ -1,5 +1,6 @@
 "use server";
 
+import { may } from "@/lib/permissions";
 import { and, eq, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db, accounts, roadmapViews } from "@crumb/db";
@@ -15,7 +16,7 @@ export type LinkResult = { ok: true; token?: string } | { ok: false; error: stri
 // unpublished initiatives shows work the public roadmap hides.
 export async function createRoadmapLink(input: { name: string; accountId: string | null; includeUnpublished: boolean }): Promise<LinkResult> {
   const { workspace, user } = await requireSession();
-  if (user.role !== "admin") return { ok: false, error: "Only admins can share roadmap links." };
+  if (!may(user, "settings.manage")) return { ok: false, error: "Your role can't share roadmap links." };
   const name = String(input.name ?? "").trim();
   if (!name) return { ok: false, error: "Name who the link is for." };
   if (name.length > 80) return { ok: false, error: "Name is too long (80 characters at most)." };
@@ -48,7 +49,7 @@ export async function createRoadmapLink(input: { name: string; accountId: string
 
 export async function revokeRoadmapLink(id: string): Promise<LinkResult> {
   const { workspace, user } = await requireSession();
-  if (user.role !== "admin") return { ok: false, error: "Only admins can revoke roadmap links." };
+  if (!may(user, "settings.manage")) return { ok: false, error: "Your role can't revoke roadmap links." };
   if (typeof id !== "string" || !id) return { ok: false, error: "No link." };
   const [row] = await db.update(roadmapViews).set({ revokedAt: new Date() })
     .where(and(eq(roadmapViews.workspaceId, workspace.id), eq(roadmapViews.id, id), isNull(roadmapViews.revokedAt)))

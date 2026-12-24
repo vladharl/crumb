@@ -1,5 +1,6 @@
 "use server";
 
+import { may } from "@/lib/permissions";
 import { revalidatePath } from "next/cache";
 import { and, eq, isNull, or } from "drizzle-orm";
 import { db, oauthClients } from "@crumb/db";
@@ -15,7 +16,7 @@ export type AppResult = { ok: true; name: string; clientId: string; secret: stri
 /** Register an OAuth app. Admins only. The secret is shown once. */
 export async function registerApp(name: string, uris: string): Promise<AppResult> {
   const { workspace, user } = await requireSession();
-  if (user.role !== "admin") return { ok: false, error: "Only admins can register apps." };
+  if (!may(user, "keys.create")) return { ok: false, error: "Your role can't register apps." };
   const n = name.trim();
   if (!n || n.length > 80) return { ok: false, error: "Give the app a name (80 characters at most)." };
   const list = [...new Set(uris.split(/[\s,]+/).map(u => u.trim()).filter(Boolean))];
@@ -34,7 +35,7 @@ export async function registerApp(name: string, uris: string): Promise<AppResult
 /** Delete an app: every token it holds stops at once. */
 export async function removeApp(id: string): Promise<{ ok: boolean; error?: string }> {
   const { workspace, user } = await requireSession();
-  if (user.role !== "admin") return { ok: false, error: "Only admins can delete apps." };
+  if (!may(user, "keys.create")) return { ok: false, error: "Your role can't delete apps." };
   const c = await deleteClient(workspace.id, id);
   if (!c) return { ok: false, error: "App not found." };
   await auditAs(workspace.id, user, { action: "oauth_app.deleted", target: { type: "oauth_app", id: c.id, label: c.name } });
@@ -45,7 +46,7 @@ export async function removeApp(id: string): Promise<{ ok: boolean; error?: stri
 /** Disconnect an app for one teammate. Anyone can disconnect their own; admins anyone's. */
 export async function disconnectApp(clientId: string, userId: string): Promise<{ ok: boolean; error?: string }> {
   const { workspace, user } = await requireSession();
-  if (user.role !== "admin" && user.id !== userId) return { ok: false, error: "You can disconnect only your own apps." };
+  if (!may(user, "keys.create") && user.id !== userId) return { ok: false, error: "You can disconnect only your own apps." };
   const [c] = await db.select().from(oauthClients).where(and(eq(oauthClients.id, clientId), or(isNull(oauthClients.workspaceId), eq(oauthClients.workspaceId, workspace.id)))).limit(1);
   if (!c) return { ok: false, error: "App not found." };
   await disconnect(workspace.id, clientId, userId);

@@ -41,12 +41,12 @@ type Conn = {
   protocol: "saml" | "oidc";
   samlEntityId: string; samlSsoUrl: string; hasCert: boolean;
   oidcIssuer: string; oidcClientId: string; hasSecret: boolean;
-  jitRole: "viewer" | "pm"; enforced: boolean;
+  jitRole: string; enforced: boolean;
 };
 type Urls = { entityId: string; acs: string; metadata: string; oidcRedirect: string; login: string };
 
 const PROTOCOLS = [{ value: "saml", label: "SAML 2.0" }, { value: "oidc", label: "OpenID Connect" }];
-const ROLES = [{ value: "viewer", label: "Viewer" }, { value: "pm", label: "PM" }];
+const ROLES = [{ value: "viewer", label: "Viewer" }, { value: "support", label: "Support" }, { value: "pm", label: "PM" }];
 
 export function ConnectionCard({ initial, urls, isAdmin, hasVerified }: { initial: Conn | null; urls: Urls; isAdmin: boolean; hasVerified: boolean }) {
   const [f, setF] = useState({
@@ -197,7 +197,7 @@ export function DomainsCard({ domains, isAdmin }: { domains: Domain[]; isAdmin: 
 // ─── SCIM ────────────────────────────────────────────────────
 type Token = { id: string; prefix: string; lastUsedAt: string | null; createdAt: string };
 type Group = { id: string; name: string; members: number; roleKey: string };
-const BASE_ROLES = [{ value: "", label: "Keep roles" }, { value: "admin", label: "Admin" }, { value: "pm", label: "PM" }, { value: "viewer", label: "Viewer" }];
+const BASE_ROLES = [{ value: "", label: "Keep roles" }, { value: "admin", label: "Admin" }, { value: "pm", label: "PM" }, { value: "support", label: "Support" }, { value: "viewer", label: "Viewer" }];
 
 function GroupRow({ g, roles, isAdmin }: { g: Group; roles: { value: string; label: string }[]; isAdmin: boolean }) {
   const [key, setKey] = useState(g.roleKey);

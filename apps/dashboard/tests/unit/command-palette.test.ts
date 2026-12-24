@@ -1,3 +1,5 @@
+import { withPerms } from "./_perms";
+import { ALL, builtInAllow } from "@/lib/permissions";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 import { inArray, sql } from "drizzle-orm";
@@ -18,8 +20,8 @@ const GROUPS: CommandGroup[] = [
   {
     label: "Actions",
     items: [
-      { label: "Compose feedback", href: "/inbox?compose=1", roles: ["admin", "pm"] },
-      { label: "Invite a teammate", href: "/settings/team", roles: ["admin"] },
+      { label: "Compose feedback", href: "/inbox?compose=1", perm: "requests.edit" },
+      { label: "Invite a teammate", href: "/settings/team", perm: "team.manage" },
       { label: "Install the widget", href: "/settings/install" },
     ],
   },
@@ -37,18 +39,18 @@ const fetched = (q: string, feedback: Fetched["feedback"]): Fetched =>
   ({ q, feedback, people: [], accounts: [], initiatives: [], tags: [], changelog: [], captures: [] });
 
 describe("paletteSections", () => {
-  it("hides role-gated actions until the role is known, and from roles that can't take them", () => {
-    const actions = (role: string | null) => paletteSections(GROUPS, role, "", null)[0].items.map(i => i.label);
-    expect(actions(null)).toEqual(["Install the widget"]);
+  it("hides actions until it knows what the person may do, and the ones they can't take", () => {
+    const actions = (role: string) => paletteSections(GROUPS, builtInAllow(role), "", null)[0].items.map(i => i.label);
+    expect(actions("")).toEqual(["Install the widget"]);
     expect(actions("viewer")).toEqual(["Install the widget"]);
     expect(actions("pm")).toEqual(["Compose feedback", "Install the widget"]);
     expect(actions("admin")).toEqual(["Compose feedback", "Invite a teammate", "Install the widget"]);
   });
 
   it("matches every term in any order, tolerates a typo, and drops empty groups", () => {
-    expect(labels(paletteSections(GROUPS, "admin", "team settings", null))).toEqual([["Go to", ["Settings → Team & roles"]]]);
-    expect(labels(paletteSections(GROUPS, "admin", "intgrations", null))).toEqual([["Go to", ["Settings → Integrations"]]]);
-    expect(paletteSections(GROUPS, "admin", "zzz", null)).toEqual([]);
+    expect(labels(paletteSections(GROUPS, ALL, "team settings", null))).toEqual([["Go to", ["Settings → Team & roles"]]]);
+    expect(labels(paletteSections(GROUPS, ALL, "intgrations", null))).toEqual([["Go to", ["Settings → Integrations"]]]);
+    expect(paletteSections(GROUPS, ALL, "zzz", null)).toEqual([]);
   });
 
   it("shows fresh results as sent, keeps older ones only while they still match, and none for an empty query", () => {
@@ -57,10 +59,10 @@ describe("paletteSections", () => {
       { label: "Bulk edit", hint: "FB-12 · Open", href: "/thread/FB-12" },
     ];
     // Typed past the answer: FB-1 no longer matches, so Enter can't open it.
-    expect(labels(paletteSections(GROUPS, "pm", "FB-12", fetched("FB-1", rows)))).toEqual([["Feedback", ["Bulk edit"]]]);
+    expect(labels(paletteSections(GROUPS, builtInAllow("pm"), "FB-12", fetched("FB-1", rows)))).toEqual([["Feedback", ["Bulk edit"]]]);
     // The answer for this query is shown whole: the server also matched "fb12".
-    expect(labels(paletteSections(GROUPS, "pm", " fb12 ", fetched("fb12", rows)))).toEqual([["Feedback", ["Export to CSV", "Bulk edit"]]]);
-    expect(paletteSections(GROUPS, "pm", "", fetched("FB-1", rows)).map(s => s.label)).toEqual(["Actions", "Go to"]);
+    expect(labels(paletteSections(GROUPS, builtInAllow("pm"), " fb12 ", fetched("fb12", rows)))).toEqual([["Feedback", ["Export to CSV", "Bulk edit"]]]);
+    expect(paletteSections(GROUPS, builtInAllow("pm"), "", fetched("FB-1", rows)).map(s => s.label)).toEqual(["Actions", "Go to"]);
   });
 });
 
@@ -136,7 +138,7 @@ describe.skipIf(!reachable && !process.env.CI)("GET /api/v1/palette", () => {
       { workspaceId: mine, source: "email", fromName: "Quinn", subject: "Axolotl import fails" },
       { workspaceId: theirs, source: "email", fromName: "Quinn", subject: "Axolotl import fails" },
     ]);
-    getSession.mockResolvedValue({ workspace: { id: mine }, user: { role: "viewer" } });
+    getSession.mockResolvedValue({ workspace: { id: mine }, user: withPerms({ role: "pm" }) });
   });
 
   afterAll(async () => {
@@ -150,9 +152,9 @@ describe.skipIf(!reachable && !process.env.CI)("GET /api/v1/palette", () => {
     expect((await GET(new Request("http://localhost/api/v1/palette?q=csv"))).status).toBe(401);
   });
 
-  it("answers an empty query with the role alone", async () => {
+  it("answers an empty query with what the person may do alone", async () => {
     expect(await search("  ")).toEqual({
-      role: "viewer", feedback: [], people: [], accounts: [], initiatives: [], tags: [], changelog: [], captures: [],
+      allow: [...builtInAllow("pm")], feedback: [], people: [], accounts: [], initiatives: [], tags: [], changelog: [], captures: [],
     });
   });
 

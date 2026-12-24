@@ -1,5 +1,6 @@
 "use server";
 
+import { may } from "@/lib/permissions";
 import { revalidatePath } from "next/cache";
 import { and, eq, sql } from "drizzle-orm";
 import { db, signalAlertRules, workspaceUsers, type SignalAlertConfig } from "@crumb/db";
@@ -14,14 +15,14 @@ const LIMIT = 50;
 
 async function editor() {
   const { workspace, user } = await getActiveSession();
-  if ((user.role !== "admin" && user.role !== "pm") || isDemo(workspace)) throw new Error("forbidden");
+  if ((!may(user, "requests.edit")) || isDemo(workspace)) throw new Error("forbidden");
   return { workspace, user };
 }
 
 export type AlertInput = { id?: string; name: string } & SignalAlertConfig;
 
 export async function saveAlert(input: AlertInput): Promise<Result> {
-  let s; try { s = await editor(); } catch { return { ok: false, error: "Only admins and PMs can change alerts." }; }
+  let s; try { s = await editor(); } catch { return { ok: false, error: "Your role can't change alerts." }; }
   const name = String(input.name ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
   if (!name) return { ok: false, error: "Name the alert." };
   // The query keeps only Signals filters, without a date range.
@@ -68,7 +69,7 @@ export async function saveAlert(input: AlertInput): Promise<Result> {
 }
 
 export async function setAlertEnabled(id: string, enabled: boolean): Promise<Result> {
-  let s; try { s = await editor(); } catch { return { ok: false, error: "Only admins and PMs can change alerts." }; }
+  let s; try { s = await editor(); } catch { return { ok: false, error: "Your role can't change alerts." }; }
   if (!UUID.test(id)) return { ok: false, error: "That alert no longer exists." };
   await db.update(signalAlertRules).set({ enabled, updatedAt: new Date() }).where(and(eq(signalAlertRules.id, id), eq(signalAlertRules.workspaceId, s.workspace.id)));
   revalidatePath("/automation/alerts");
@@ -76,7 +77,7 @@ export async function setAlertEnabled(id: string, enabled: boolean): Promise<Res
 }
 
 export async function deleteAlert(id: string): Promise<Result> {
-  let s; try { s = await editor(); } catch { return { ok: false, error: "Only admins and PMs can change alerts." }; }
+  let s; try { s = await editor(); } catch { return { ok: false, error: "Your role can't change alerts." }; }
   if (!UUID.test(id)) return { ok: false, error: "That alert no longer exists." };
   await db.delete(signalAlertRules).where(and(eq(signalAlertRules.id, id), eq(signalAlertRules.workspaceId, s.workspace.id)));
   revalidatePath("/automation/alerts");

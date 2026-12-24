@@ -1,5 +1,6 @@
 "use server";
 
+import { may } from "@/lib/permissions";
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db, inboundCaptures } from "@crumb/db";
@@ -7,9 +8,7 @@ import { getActiveSession } from "@/lib/server";
 import { composeItem } from "@/lib/compose";
 import { linkCaptureSource } from "@/lib/capture-links";
 
-function canManage(role: string): boolean {
-  return role === "admin" || role === "pm";
-}
+const canManage = (user: Parameters<typeof may>[0]) => may(user, "requests.edit");
 
 export type CaptureActionResult = { ok: true; shortId?: string } | { ok: false; error: string };
 
@@ -27,7 +26,7 @@ export async function createItemFromCapture(input: {
   body?: string;
 }): Promise<CaptureActionResult> {
   const { workspace, user } = await getActiveSession();
-  if (!canManage(user.role)) return { ok: false, error: "forbidden" };
+  if (!canManage(user)) return { ok: false, error: "forbidden" };
 
   const [cap] = await db
     .select({ id: inboundCaptures.id, status: inboundCaptures.status, source: inboundCaptures.source, rawMeta: inboundCaptures.rawMeta, externalId: inboundCaptures.externalId })
@@ -83,7 +82,7 @@ export async function createItemFromCapture(input: {
 
 export async function dismissCapture(captureId: string): Promise<CaptureActionResult> {
   const { workspace, user } = await getActiveSession();
-  if (!canManage(user.role)) return { ok: false, error: "forbidden" };
+  if (!canManage(user)) return { ok: false, error: "forbidden" };
 
   await db
     .update(inboundCaptures)
@@ -99,7 +98,7 @@ export async function dismissCapture(captureId: string): Promise<CaptureActionRe
 // capture that was meanwhile accepted into a real item).
 export async function restoreCapture(captureId: string): Promise<CaptureActionResult> {
   const { workspace, user } = await getActiveSession();
-  if (!canManage(user.role)) return { ok: false, error: "forbidden" };
+  if (!canManage(user)) return { ok: false, error: "forbidden" };
 
   const [cap] = await db
     .select({ status: inboundCaptures.status })

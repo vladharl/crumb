@@ -29,7 +29,7 @@ A PHI reviewer can measure what redaction misses on your own data. In **Settings
 
 With **Keep originals in a sealed vault** on, Crumb keeps the original of every text or file that redaction changed. Originals are sealed with AES-256-GCM under `CRUMB_ENCRYPTION_KEY` and deleted by the hourly sweep after the days you pick (7, 30, 90 or 365). Without that key, the vault can't be turned on.
 
-Only PHI reviewers open originals: the people listed under **Reviewers**, or the workspace admins if nobody is listed. Opening one asks for a reason. Each opening is a `phi.original_viewed` entry in the security log, with the reason, the reviewer and the request.
+Only PHI reviewers open originals: the people who have **Open hidden health information** in **Settings > Team & roles**. Owners always have it. Opening one asks for a reason. Each opening is a `phi.original_viewed` entry in the security log, with the reason, the reviewer and the request.
 
 ## Reporting missed PHI
 
@@ -48,7 +48,7 @@ These are not things Crumb can do for you. Put them in your own HIPAA risk analy
 
 - **Encryption at rest.** Run Postgres and the file store on encrypted disks. Set `CRUMB_ENCRYPTION_KEY` (32 bytes, 64 hex characters), and keep it in a secrets manager (see [Secrets from files](../README.md#secrets-from-files)).
 - **Encryption in transit.** Serve Crumb over HTTPS only. Use TLS between Crumb and Postgres if they run on separate hosts.
-- **Access.** Use SSO with MFA (Settings > SSO and SCIM) and SCIM deprovisioning. Give the PHI reviewer list as few people as you can.
+- **Access.** Use SSO with MFA (Settings > SSO and SCIM) and SCIM deprovisioning. Give **Open hidden health information** to as few people as you can, with an end date.
 - **Audit.** Send the security log to your SIEM with the `audit.event` webhook or `GET /api/v1/audit-events`. Entries are hash-chained and kept for at least 6 years.
 - **Backups.** Encrypt backups and test a restore. Set a retention that matches your policy.
 - **Email.** Notification emails carry request text after redaction. Send them through a mail provider that has signed a BAA with you, or turn email delivery off.

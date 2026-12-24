@@ -1,3 +1,4 @@
+import { may } from "@/lib/permissions";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, eq } from "drizzle-orm";
@@ -49,7 +50,7 @@ export default async function TopicPage({ params, searchParams }: { params: { id
     topicDetail(workspace.id, scope, ids),
     listSignals(workspace.id, scope, 30),
   ]);
-  const canEdit = user.role === "admin" || user.role === "pm";
+  const canEdit = may(user, "requests.edit");
   const query = signalQuery({ ...scope, topic: null });
   const max = Math.max(1, ...detail.weeks.map(w => w.n));
   const tone = (v: number | null) => v == null ? "var(--hair-strong)" : v <= -0.25 ? "var(--rust)" : v >= 0.25 ? "var(--green)" : "var(--accent)";

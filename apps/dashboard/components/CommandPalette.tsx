@@ -1,5 +1,6 @@
 "use client";
 
+import type { Permission } from "@/lib/permissions";
 import {
   createContext,
   useCallback,
@@ -20,18 +21,18 @@ export type CommandItem = {
   href: string;
   hint?: string;
   keywords?: string;
-  /** Only these roles see it (an action the others can't take). Unset: everyone. */
-  roles?: readonly string[];
+  /** Only people with this permission see it. Unset: everyone. */
+  perm?: Permission;
 };
 
 export type CommandGroup = { label: string; items: CommandItem[] };
 
-/** Search results from GET /api/v1/palette, which also sends the caller's role. */
+/** Search results from GET /api/v1/palette, which also sends what the caller may do. */
 export type PaletteResults = {
   feedback: CommandItem[]; people: CommandItem[]; accounts: CommandItem[]; initiatives: CommandItem[];
   tags: CommandItem[]; changelog: CommandItem[]; captures: CommandItem[];
 };
-export type PaletteResponse = PaletteResults & { role: string };
+export type PaletteResponse = PaletteResults & { allow: Permission[] };
 
 /** Results plus the (trimmed) query they answer. */
 export type Fetched = PaletteResults & { q: string; failed?: boolean };
@@ -58,14 +59,14 @@ const SR_ONLY: CSSProperties = {
 
 /**
  * What the palette lists for query `q`: the entries of the static groups that
- * this role may use and that match every term, then the server's results.
+ * this person may use and that match every term, then the server's results.
  * Results fetched for an earlier query stay only while they still contain
  * every term, so Enter can't open a row the current query doesn't match.
  * Empty groups drop out.
  */
 export function paletteSections(
   groups: CommandGroup[],
-  role: string | null,
+  allow: readonly Permission[],
   q: string,
   fetched: Fetched | null,
 ): CommandGroup[] {
@@ -73,7 +74,7 @@ export function paletteSections(
   const local = groups.map(g => ({
     label: g.label,
     items: g.items.filter(it =>
-      (!it.roles || (role !== null && it.roles.includes(role))) &&
+      (!it.perm || allow.includes(it.perm)) &&
       matchesTerms(terms, `${it.label} ${it.keywords ?? ""}`.toLowerCase())),
   }));
   const fresh = fetched?.q === q.trim();
@@ -105,15 +106,15 @@ export function useCommandPalette() {
  * query aborts the request before it, so the newest one wins. A combobox over
  * a grouped listbox: focus stays in the input, arrows move the active option
  * (aria-activedescendant), Enter runs it, Escape closes and puts focus back.
- * The role comes back with every search, so actions it can't take stay hidden
- * (until the first answer, every role-gated action is hidden).
+ * What the person may do comes back with every search. Until the first answer,
+ * every action that needs a permission is hidden.
  */
 export function CommandProvider({ groups, children }: { groups: CommandGroup[]; children: ReactNode }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const [active, setActive] = useState(0);
-  const [role, setRole] = useState<string | null>(null);
+  const [allow, setAllow] = useState<Permission[]>([]);
   const [fetched, setFetched] = useState<Fetched | null>(null);
   const id = useId();
 
@@ -140,7 +141,7 @@ export function CommandProvider({ groups, children }: { groups: CommandGroup[]; 
     return () => window.removeEventListener("keydown", onKey);
   }, [open, close, openPalette]);
 
-  // Search. An empty query still asks once per open, to learn the role.
+  // Search. An empty query still asks once per open, to learn what this person may do.
   const qt = q.trim();
   useEffect(() => {
     if (!open) return;
@@ -150,7 +151,7 @@ export function CommandProvider({ groups, children }: { groups: CommandGroup[]; 
         .then(r => (r.ok ? (r.json() as Promise<PaletteResponse>) : Promise.reject(new Error(`palette ${r.status}`))))
         .then(d => {
           if (ctrl.signal.aborted) return;
-          setRole(d.role);
+          setAllow(d.allow);
           setFetched({ ...NONE, ...d, q: qt });
         })
         .catch(() => { if (!ctrl.signal.aborted) setFetched({ ...NONE, q: qt, failed: true }); });
@@ -158,7 +159,7 @@ export function CommandProvider({ groups, children }: { groups: CommandGroup[]; 
     return () => { clearTimeout(timer); ctrl.abort(); };
   }, [open, qt]);
 
-  const sections = paletteSections(groups, role, q, fetched);
+  const sections = paletteSections(groups, allow, q, fetched);
   const options = sections.flatMap(s => s.items);
   const current = Math.min(active, options.length - 1); // -1 when nothing is listed
   const optionId = (i: number) => `${id}-opt-${i}`;

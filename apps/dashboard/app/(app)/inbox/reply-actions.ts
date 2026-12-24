@@ -1,5 +1,6 @@
 "use server";
 
+import { may } from "@/lib/permissions";
 import { db, items, accounts, accountUsers, workspaceUsers, replies, attachments } from "@crumb/db";
 import { and, desc, eq, inArray, isNotNull } from "drizzle-orm";
 import { getActiveSession } from "@/lib/server";
@@ -162,7 +163,7 @@ export async function getReplyContext(
       internalMessages: internalRows.map(mapMsg),
       teammates: wsAuthor,
       aiReplyAvailable: replyConfigured() && hasFeature(workspace, "ai"),
-      canWrite: user.role === "admin" || user.role === "pm",
+      canWrite: may(user, "requests.edit"),
       notifyPlan: customerNotifyPlan({
         source: head.source,
         submitterEmail: head.submitterEmail,
