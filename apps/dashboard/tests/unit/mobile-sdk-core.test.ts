@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { Crumb, memoryStorage, backoff, MAX_QUEUE } from "../../../../sdks/react-native/src/core";
+import { Crumb, CrumbError, memoryStorage, backoff, tokenSubject, MAX_QUEUE } from "../../../../sdks/react-native/src/core";
+import { contrast, lookOf, wordsOf } from "../../../../sdks/react-native/src/look";
+import { STRINGS } from "../../../../sdks/react-native/src/strings";
 
 type Call = { url: string; init: RequestInit };
 
@@ -149,5 +151,145 @@ describe("mobile SDK core queue", () => {
     expect((form.get("file") as File).name).toBe("voice-note.m4a");
     expect(bodyOf(calls[2]!)).toMatchObject({ voice: true, title: "Voice note", attachment_ids: ["11111111-2222-4333-8444-555555555555"] });
     expect(await c.pending()).toBe(0);
+  });
+
+  const jwt = (sub: string) => `h.${Buffer.from(JSON.stringify({ sub })).toString("base64url")}.s`;
+  const readFile = async (_uri: string, mime: string) => new Blob([new Uint8Array([1])], { type: mime });
+
+  it("uploads screenshots first, then files the report with their ids", async () => {
+    let n = 0;
+    const { f, calls } = fakeFetch(c => (c.url.endsWith("/uploads") ? json(201, { id: `att-${++n}` }) : json(201, { short_id: "FB-1" })));
+    const c = new Crumb({ baseUrl: "https://c.test", storage: memoryStorage(), fetch: f, readFile });
+    c.identify({ token: () => "t" });
+    await c.submit({ type: "bug", title: "x", files: [{ uri: "a", mime: "image/png" }, { uri: "b" }] });
+    await c.flush();
+    expect(bodyOf(calls[2]!).attachment_ids).toEqual(["att-1", "att-2"]);
+    expect(await c.pending()).toBe(0);
+  });
+
+  it("sends the words even when a picture is refused, and does not upload twice", async () => {
+    let filed = 0;
+    const { f, calls } = fakeFetch((c, n) => {
+      if (c.url.endsWith("/uploads")) return n === 1 ? json(413, { error: "file_too_large" }) : json(201, { id: "att-2" });
+      return ++filed === 1 ? json(503, {}) : json(201, { short_id: "FB-1" });
+    });
+    const c = new Crumb({ baseUrl: "https://c.test", storage: memoryStorage(), fetch: f, readFile });
+    c.identify({ token: () => "t" });
+    await c.submit({ type: "bug", title: "x", files: [{ uri: "big" }, { uri: "ok" }] });
+    await c.flush();
+    await c.flush({ force: true });
+    expect(calls.map(x => x.url.split("/v1/")[1])).toEqual(["uploads", "uploads", "items", "items"]);
+    expect(bodyOf(calls[3]!).attachment_ids).toEqual(["att-2"]);
+  });
+
+  it("leaves type out of a voice note nobody typed, and falls back to idea on an older server", async () => {
+    const { f, calls } = fakeFetch(c => {
+      if (c.url.endsWith("/uploads")) return json(201, { id: "a" });
+      return bodyOf(c).type ? json(201, { short_id: "FB-1" }) : json(400, { error: "invalid_type" });
+    });
+    const c = new Crumb({ baseUrl: "https://c.test", storage: memoryStorage(), fetch: f, readFile });
+    c.identify({ token: () => "t" });
+    await c.submitVoice({ fileUri: "v" });
+    await c.flush();
+    expect(calls.slice(1).map(x => bodyOf(x).type)).toEqual([undefined, "idea"]);
+    expect(await c.pending()).toBe(0);
+  });
+
+  it("never sends one person's report as the next person on a shared phone", async () => {
+    const { f, calls } = fakeFetch((_c, n) => { if (n === 1) throw new Error("offline"); return json(201, { short_id: "FB-1" }); });
+    const c = new Crumb({ baseUrl: "https://c.test", storage: memoryStorage(), fetch: f });
+    c.identify({ token: () => jwt("ana@a.test"), user: "ana@a.test" });
+    await c.submit({ type: "bug", title: "from Ana" });
+    await c.flush();
+    c.identify({ token: () => jwt("bo@b.test") });
+    await c.flush({ force: true });
+    expect(calls.length).toBe(1);
+    expect(await c.waiting()).toEqual([]);
+    c.identify({ token: () => jwt("ana@a.test") });
+    await c.flush({ force: true });
+    expect(calls.length).toBe(2);
+    expect(await c.pending()).toBe(0);
+  });
+
+  it("reads a thread, marks it read, and replies with a file", async () => {
+    const at = "2026-12-24T10:00:00.000Z";
+    const { f, calls } = fakeFetch(c => {
+      if (c.url.endsWith("/uploads")) return json(201, { id: "att-1" });
+      if (c.url.endsWith("/items")) return json(200, { items: [{ short_id: "FB-1", title: "x", status: "open", updated_at: at, last_vendor_reply_at: at }] });
+      if (c.init.method === "POST") return json(201, { id: "r" });
+      return json(200, { item: { short_id: "FB-1", title: "x", type: "bug", status: "open" }, workspace: { name: "Acme" }, messages: [{ id: "m", kind: "vendor", author_name: "Lina", body: "Hi", created_at: at, attachments: [] }] });
+    });
+    const c = new Crumb({ baseUrl: "https://c.test", storage: memoryStorage(), fetch: f, readFile });
+    c.identify({ token: () => "t" });
+    expect(await c.unreadCount()).toBe(1);
+    expect(await c.thread("FB-1")).toMatchObject({ team: "Acme", messages: [{ fromTeam: true, author: "Lina" }] });
+    expect(await c.unreadCount()).toBe(0);
+    await c.reply("FB-1", " Thanks ", [{ uri: "p" }]);
+    expect(bodyOf(calls.at(-1)!)).toEqual({ body: "Thanks", attachment_ids: ["att-1"] });
+  });
+
+  it("says why a call failed", async () => {
+    const { f } = fakeFetch(() => json(403, { error: "submitter_blocked" }));
+    const c = new Crumb({ baseUrl: "https://c.test", storage: memoryStorage(), fetch: f });
+    await expect(c.myRequests()).rejects.toEqual(new CrumbError("not_identified"));
+    c.identify({ token: () => "t" });
+    await expect(c.reply("FB-1", "x")).rejects.toMatchObject({ code: "submitter_blocked", status: 403 });
+  });
+
+  it("reads the subject of a token", () => {
+    expect(tokenSubject(jwt("zoë@é.test"))).toBe("zoë@é.test");
+    expect(tokenSubject("nonsense")).toBeUndefined();
+  });
+});
+
+describe("mobile SDK screens: colors, words, outcome", () => {
+  it("tells sent, waiting and refused apart", async () => {
+    let answer = json(503, {});
+    const c = new Crumb({ baseUrl: "https://c.test", storage: memoryStorage(), fetch: fakeFetch(() => answer.clone()).f });
+    c.identify({ token: () => "tok" });
+    const { ref } = await c.submit({ type: "bug", title: "x" });
+    await c.flush();
+    expect(await c.state(ref)).toEqual({ is: "waiting" });
+    answer = json(201, { short_id: "FB-1" });
+    await c.flush({ force: true });
+    expect(await c.state(ref)).toEqual({ is: "sent" });
+    answer = json(403, { error: "submitter_blocked" });
+    const no = await c.submit({ type: "bug", title: "y" });
+    await c.flush();
+    expect(await c.state(no.ref)).toEqual({ is: "refused", code: "submitter_blocked" });
+  });
+
+  it("does not call an old reply news on a new phone", async () => {
+    const at = "2026-12-01T10:00:00.000Z";
+    const items = { items: [{ short_id: "FB-1", title: "x", status: "open", updated_at: at, last_vendor_reply_at: at }] };
+    const on = (day: string) => {
+      const c = new Crumb({ baseUrl: "https://c.test", storage: memoryStorage(), fetch: fakeFetch(() => json(200, items)).f, now: () => Date.parse(day) });
+      c.identify({ token: () => "tok" });
+      return c.unreadCount();
+    };
+    expect(await on("2026-12-10T00:00:00Z")).toBe(1);
+    expect(await on("2026-12-20T00:00:00Z")).toBe(0);
+  });
+
+  it("keeps buttons readable in any color, light and dark", () => {
+    for (const accent of [null, "#2F5BFF", "#fff", "#000", "#FFD400", "#5B2EE5", "nope"]) {
+      for (const dark of [false, true]) {
+        const l = lookOf(accent, dark);
+        expect(contrast(l.fill, l.onFill), `${accent} ${dark}`).toBeGreaterThanOrEqual(4.4);
+        expect(contrast(l.fill, l.ground)).toBeGreaterThanOrEqual(1.25);
+      }
+    }
+    expect(lookOf("#2F5BFF", false).fill).toBe("#1D5540");
+  });
+
+  it("finds the closest language", () => {
+    expect(wordsOf("de-AT").t("send")).toBe(STRINGS.de!.send);
+    expect(wordsOf("xx").tag).toBe("en");
+    expect(wordsOf("en").error(new CrumbError("offline"))).toBe(STRINGS.en!.errOffline);
+  });
+
+  it("has every word in every language", () => {
+    const keys = Object.keys(STRINGS.en!);
+    for (const [tag, table] of Object.entries(STRINGS)) expect(Object.keys(table), tag).toEqual(keys);
   });
 });

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Only for the microphone in the feedback form. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <!-- Plain http is for the stand-in server on this computer. -->
+    <application
+        android:name=".DemoApp"
+        android:label="Orders"
+        android:theme="@android:style/Theme.DeviceDefault.DayNight"
+        android:usesCleartextTraffic="true">
+        <activity android:name=".OrdersActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

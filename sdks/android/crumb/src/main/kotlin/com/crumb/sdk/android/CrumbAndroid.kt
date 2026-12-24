@@ -43,6 +43,8 @@ object CrumbAndroid {
                 store = FileStore(File(app.filesDir, "crumb-queue.json")),
                 context = deviceContext(app, channel),
                 workspace = workspace,
+                voiceDir = File(app.filesDir, "crumb-files"),
+                seenStore = FileStore(File(app.filesDir, "crumb-seen.json")),
             )
             app.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
                 override fun onActivityStarted(activity: Activity) = crumb.flush()

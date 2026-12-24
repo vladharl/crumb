@@ -1,14 +1,20 @@
 plugins {
     kotlin("jvm")
+    `maven-publish`
 }
 
-group = "com.crumb"
-version = "0.1.0"
+apply(from = "../publish.gradle.kts")
 
 // Bytecode for Java 17 (Android Gradle Plugin 8 needs it), from any newer JDK.
 java {
     sourceCompatibility = JavaVersion.VERSION_17
     targetCompatibility = JavaVersion.VERSION_17
+    withSourcesJar()
+}
+
+publishing.publications.register<MavenPublication>("release") {
+    artifactId = "crumb-core"
+    from(components["java"])
 }
 
 kotlin {
