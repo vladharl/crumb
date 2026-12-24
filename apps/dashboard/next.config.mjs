@@ -16,6 +16,10 @@ const nextConfig = {
   // Trace workspace packages from the monorepo root so the standalone bundle
   // includes @crumb/ui, @crumb/db, drizzle-orm, postgres, etc.
   experimental: {
+    // Compile the server, edge and browser bundles in processes of their own.
+    // Next turns this off when there is a `webpack` function below, and then
+    // one process holds all three: a 3.8 GB peak, against 2.3 GB with it.
+    webpackBuildWorker: true,
     outputFileTracingRoot: resolve(__dirname, "..", ".."),
     // OCR for health information (lib/privacy/ocr): tesseract.js starts a
     // worker thread from its own files, so it must load from node_modules,
