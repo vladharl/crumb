@@ -20,7 +20,9 @@ export type Storage = {
 export type Identity =
   // Recommended: your backend signs a widget token (HS256, workspace secret).
   // Called again when Crumb says the token expired.
-  | { token: () => Promise<string> | string }
+  // `user` is your own id for the person. On a phone that people share, it keeps
+  // a report written offline with whoever wrote it.
+  | { token: () => Promise<string> | string; user?: string }
   // Self-host only (Crumb Cloud refuses it): trust the app for the email.
   | { email: string; name?: string; company?: string };
 
@@ -49,7 +51,7 @@ export type Queued = {
   ref: string;
   // report (default, older queues have none) | reaction | voice
   kind?: "report" | "reaction" | "voice";
-  type: FeedbackType;
+  type?: FeedbackType; // a voice note can have none: Crumb reads it from the recording
   title: string;
   body?: string;
   writtenAt: string;
@@ -63,19 +65,65 @@ export type Queued = {
   fileUri?: string;
   mime?: string;
   attachmentId?: string;
+  // Screenshots and photos, uploaded one by one the same way.
+  files?: QueuedFile[];
+  // Who wrote it (Identity.user, or the token's `sub`), when known.
+  owner?: string;
 };
+
+export type FileInput = { uri: string; mime?: string; name?: string };
+export type QueuedFile = FileInput & { attachmentId?: string };
 
 // What upload() sends for a file. React Native's fetch reads { uri, name, type }
 // from FormData; other runtimes can pass readFile to supply a Blob.
 export type FilePart = Blob | { uri: string; name: string; type: string };
 
-export type MyRequest = { shortId: string; title: string; status: string; turn: string | null; updatedAt: string };
+export type MyRequest = {
+  shortId: string;
+  title: string;
+  status: string;
+  turn: string | null;
+  updatedAt: string;
+  type?: FeedbackType;
+  merged?: boolean;
+  lastTeamReplyAt?: string | null;
+  // Your team answered since the customer last opened it on this phone.
+  unread?: boolean;
+};
+
+export type ThreadFile = { id: string; name: string; mime: string; size: number; url: string };
+export type ThreadMessage = { id: string; fromTeam: boolean; author: string; body: string; createdAt: string; files: ThreadFile[] };
+export type Thread = {
+  shortId: string;
+  title: string;
+  type: FeedbackType;
+  status: string;
+  statusReason: string | null;
+  merged: boolean;
+  team: string;
+  messages: ThreadMessage[];
+};
+// voice: this workspace turns recordings into text (voiceDraft).
+export type Profile = { team: string; accent: string | null; voice: boolean };
+// What Crumb heard in a recording, for the customer to check. type is null when it couldn't tell.
+export type VoiceDraft = { type: FeedbackType | null; title: string; body: string };
+
+// `code` is Crumb's error code ("submitter_blocked"), or "offline", or "http_500".
+export class CrumbError extends Error {
+  constructor(public code: string, public status = 0) {
+    super(`Crumb: ${code}`);
+    this.name = "CrumbError";
+  }
+}
 
 const KEY = "crumb.queue.v1";
+const SEEN = "crumb.seen.v1";
+export const MAX_FILES = 5;
 export const MAX_QUEUE = 100;
 export const MAX_AGE_MS = 30 * 24 * 3600_000;
 const BASE_WAIT = 5_000;
 const MAX_WAIT = 30 * 60_000;
+export const MAX_VOICE_MS = 120_000;
 
 export function backoff(tries: number): number {
   return Math.min(BASE_WAIT * 2 ** Math.max(0, tries - 1), MAX_WAIT);
@@ -89,13 +137,37 @@ export function newRef(): string {
   return s;
 }
 
-type Outcome = "sent" | "retry" | "drop" | "auth";
+// The `sub` of a widget token, read without checking it (Crumb checks it).
+export function tokenSubject(jwt: string): string | undefined {
+  try {
+    const b64 = (jwt.split(".")[1] ?? "").replace(/-/g, "+").replace(/_/g, "/");
+    const abc = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let bits = 0, n = 0, pct = "";
+    for (const ch of b64.replace(/=+$/, "")) {
+      const v = abc.indexOf(ch);
+      if (v < 0) return undefined;
+      bits = (bits << 6) | v; n += 6;
+      if (n >= 8) { n -= 8; pct += `%${((bits >> n) & 255).toString(16).padStart(2, "0")}`; bits &= (1 << n) - 1; }
+    }
+    const sub = (JSON.parse(decodeURIComponent(pct)) as { sub?: unknown }).sub;
+    return typeof sub === "string" ? sub : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+const ext = (mime: string) => (mime.split("/")[1] ?? "m4a").replace("mp4", "m4a").replace("mpeg", "mp3").replace("x-", "");
+const files = (f?: FileInput[]): QueuedFile[] | undefined => (f?.length ? f.slice(0, MAX_FILES).map(x => ({ ...x })) : undefined);
+
+type Outcome = "sent" | "retry" | "drop" | "auth" | "skip";
 
 export class Crumb {
   private opts: CrumbOptions;
   private identity: Identity | null = null;
   private token: string | null = null;
   private queue: Queued[] | null = null;
+  private owner: string | undefined;
+  private listeners = new Set<() => void>();
   private flushing: Promise<unknown> | null = null;
   private fetcher: typeof fetch;
   private now: () => number;
@@ -109,6 +181,18 @@ export class Crumb {
   identify(identity: Identity | null): void {
     this.identity = identity;
     this.token = null;
+    this.owner = !identity ? undefined : "email" in identity ? identity.email : identity.user;
+    this.changed();
+  }
+
+  // Called when the queue, the identity or a read mark changes. Returns the undo.
+  subscribe(f: () => void): () => void {
+    this.listeners.add(f);
+    return () => { this.listeners.delete(f); };
+  }
+
+  private changed(): void {
+    for (const f of [...this.listeners]) f();
   }
 
   setContext(ctx: DeviceContext): void {
@@ -117,10 +201,10 @@ export class Crumb {
 
   // Saves the report, then tries to send everything waiting. Resolves with the
   // report's ref once it is saved, whether or not the network is up.
-  async submit(input: { type: FeedbackType; title: string; body?: string }): Promise<{ ref: string }> {
+  async submit(input: { type: FeedbackType; title: string; body?: string; files?: FileInput[] }): Promise<{ ref: string }> {
     const title = input.title.trim();
     if (!title) throw new Error("Crumb: title is empty");
-    return this.enqueue({ kind: "report", type: input.type, title: title.slice(0, 300), body: input.body?.slice(0, 20_000) });
+    return this.enqueue({ kind: "report", type: input.type, title: title.slice(0, 300), body: input.body?.slice(0, 20_000), files: files(input.files) });
   }
 
   // One tap: a thumbs up or down on a screen or feature, with an optional few
@@ -133,16 +217,17 @@ export class Crumb {
 
   // A recorded voice note (m4a, aac, mp3, ogg, webm or wav), filed as a request.
   // Crumb transcribes it when it can. Keep the file until onSent fires.
-  async submitVoice(input: { fileUri: string; mime?: string; type?: FeedbackType; title?: string }): Promise<{ ref: string }> {
+  // Leave `type` out and Crumb reads it from the recording.
+  async submitVoice(input: { fileUri: string; mime?: string; type?: FeedbackType; title?: string; body?: string; files?: FileInput[] }): Promise<{ ref: string }> {
     return this.enqueue({
-      kind: "voice", type: input.type ?? "idea", title: (input.title?.trim() || "Voice note").slice(0, 300),
+      kind: "voice", type: input.type, body: input.body?.trim().slice(0, 20_000) || undefined, files: files(input.files), title: (input.title?.trim() || "Voice note").slice(0, 300),
       fileUri: input.fileUri, mime: input.mime ?? "audio/mp4",
     });
   }
 
-  private async enqueue(fields: Omit<Queued, "ref" | "writtenAt" | "tries" | "nextAt">): Promise<{ ref: string }> {
+  private async enqueue(fields: Omit<Queued, "ref" | "writtenAt" | "tries" | "nextAt" | "owner">): Promise<{ ref: string }> {
     const q = await this.load();
-    const item: Queued = { ...fields, ref: newRef(), writtenAt: new Date(this.now()).toISOString(), tries: 0, nextAt: 0 };
+    const item: Queued = { ...fields, ref: newRef(), writtenAt: new Date(this.now()).toISOString(), tries: 0, nextAt: 0, owner: this.owner };
     q.push(item);
     while (q.length > MAX_QUEUE) {
       const old = q.shift()!;
@@ -155,6 +240,18 @@ export class Crumb {
 
   async pending(): Promise<number> {
     return (await this.load()).length;
+  }
+
+  // Requests still on this phone, newest first, for a "waiting to send" list.
+  async waiting(): Promise<Array<{ ref: string; title: string; writtenAt: string }>> {
+    return (await this.load())
+      .filter(i => i.kind !== "reaction" && this.mine(i))
+      .map(i => ({ ref: i.ref, title: i.title, writtenAt: i.writtenAt }))
+      .reverse();
+  }
+
+  private mine(item: Queued): boolean {
+    return !item.owner || !this.owner || item.owner === this.owner;
   }
 
   // Sends what is due. Safe to call often: app start, back to foreground,
@@ -177,13 +274,14 @@ export class Crumb {
       }
       if (!force && item.nextAt > now) continue;
       if (!this.identity) break;
+      if (!this.mine(item)) continue; // someone else's, until they sign in again
       let out = await this.send(item);
       if (out === "auth" && "token" in this.identity) {
         this.token = null;
         out = await this.send(item);
       }
       if (out === "sent") { sent++; continue; }
-      if (out === "drop") continue;
+      if (out === "drop" || out === "skip") continue;
       // retry / auth: wait, and stop this round (the network or the token is
       // the problem, not this one report).
       item.tries += 1;
@@ -202,20 +300,43 @@ export class Crumb {
     } catch {
       return "auth";
     }
+    if (!this.mine(item)) return "skip"; // the token just told us who this is
     const c = this.opts.context ?? {};
     const context = {
       platform: c.platform, os: c.os, device: c.device, app_version: c.appVersion,
       channel: c.channel, locale: c.locale, written_at: item.writtenAt,
     };
-    if (item.kind === "voice" && !item.attachmentId) {
-      const up = await this.upload(item, headers, who);
-      if (up !== "sent") return up;
+    const ids: string[] = [];
+    if (item.kind === "voice") {
+      if (!item.attachmentId) {
+        const mime = item.mime ?? "audio/mp4";
+        const up = await this.upload({ uri: item.fileUri ?? "", mime, name: `voice-note.${ext(mime)}` }, headers, who);
+        if ("out" in up) return up.out === "drop" ? this.drop(item, up.error) : up.out;
+        item.attachmentId = up.id;
+        await this.save();
+      }
+      ids.push(item.attachmentId);
+    }
+    for (const f of [...(item.files ?? [])]) {
+      if (!f.attachmentId) {
+        const up = await this.upload(f, headers, who);
+        if ("out" in up) {
+          if (up.out !== "drop") return up.out;
+          // A picture that is gone or refused must not cost the customer their words.
+          item.files = item.files!.filter(x => x !== f);
+          continue;
+        }
+        f.attachmentId = up.id;
+        await this.save();
+      }
+      ids.push(f.attachmentId);
     }
     const [path, body] = item.kind === "reaction"
       ? ["/api/v1/reactions", { ...who, target: item.target, reaction: item.reaction, comment: item.body, client_ref: item.ref, context }]
       : ["/api/v1/items", {
         ...who, type: item.type, title: item.title, body: item.body, client_ref: item.ref, context,
-        ...(item.kind === "voice" ? { voice: true, attachment_ids: [item.attachmentId] } : {}),
+        ...(item.kind === "voice" ? { voice: true } : {}),
+        ...(ids.length ? { attachment_ids: ids } : {}),
       }];
     let res: Response;
     try {
@@ -237,55 +358,48 @@ export class Crumb {
     if (res.status === 401) return "auth";
     if (res.status === 408 || res.status === 429 || res.status >= 500) return "retry";
     const j = (await res.json().catch(() => ({}))) as { error?: string };
+    // An older self-hosted Crumb wants a type on a voice note too.
+    if (item.kind === "voice" && !item.type && res.status === 400) {
+      item.type = "idea";
+      return this.send(item);
+    }
+    return this.drop(item, j.error ?? `http_${res.status}`);
+  }
+
+  private drop(item: Queued, error: string): Outcome {
     this.remove(item.ref);
-    this.opts.onDropped?.({ ref: item.ref, error: j.error ?? `http_${res.status}` });
+    this.opts.onDropped?.({ ref: item.ref, error });
     return "drop";
   }
 
-  // Voice: the audio first. Its id is saved on the queued item, so a retry
-  // after this point does not upload it again.
-  private async upload(item: Queued, headers: Record<string, string>, who: Record<string, string>): Promise<Outcome> {
-    const mime = item.mime ?? "audio/mp4";
-    const ext = (mime.split("/")[1] ?? "m4a").replace("mp4", "m4a").replace("mpeg", "mp3").replace("x-", "");
-    let part: FilePart;
-    try {
-      part = this.opts.readFile
-        ? await this.opts.readFile(item.fileUri ?? "", mime)
-        : { uri: item.fileUri ?? "", name: `voice-note.${ext}`, type: mime };
-    } catch {
-      this.remove(item.ref);
-      this.opts.onDropped?.({ ref: item.ref, error: "file_unreadable" });
-      return "drop";
-    }
-    const form = new FormData();
-    for (const [k, v] of Object.entries(who)) form.append(k, v);
-    form.append("file", part as Blob, `voice-note.${ext}`);
+  // One file. Its id is saved on the queued item, so a retry after this point
+  // does not upload it again.
+  private async upload(f: FileInput, headers: Record<string, string>, who: Record<string, string>): Promise<{ id: string } | { out: Outcome; error: string }> {
+    let form: FormData;
+    try { form = await this.form(f, who); } catch { return { out: "drop", error: "file_unreadable" }; }
     let res: Response;
     try {
       res = await this.fetcher(`${this.opts.baseUrl}/api/v1/uploads`, { method: "POST", headers, body: form });
     } catch {
-      return "retry";
+      return { out: "retry", error: "offline" };
     }
-    if (res.ok) {
-      const j = (await res.json().catch(() => ({}))) as { id?: string };
-      if (!j.id) return "retry";
-      item.attachmentId = j.id;
-      await this.save();
-      return "sent";
-    }
-    if (res.status === 401) return "auth";
-    if (res.status === 408 || res.status === 429 || res.status >= 500) return "retry";
-    const j = (await res.json().catch(() => ({}))) as { error?: string };
-    this.remove(item.ref);
-    this.opts.onDropped?.({ ref: item.ref, error: j.error ?? `http_${res.status}` });
-    return "drop";
+    const j = (await res.json().catch(() => ({}))) as { id?: string; error?: string };
+    if (res.ok) return j.id ? { id: j.id } : { out: "retry", error: "no_id" };
+    if (res.status === 401) return { out: "auth", error: "unauthorized" };
+    if (res.status === 408 || res.status === 429 || res.status >= 500) return { out: "retry", error: `http_${res.status}` };
+    return { out: "drop", error: j.error ?? `http_${res.status}` };
   }
 
   private async auth(): Promise<{ headers: Record<string, string>; who: Record<string, string> }> {
     const id = this.identity;
     if (!id) throw new Error("Crumb: call identify() first");
     if ("token" in id) {
-      if (!this.token) this.token = await id.token();
+      if (!this.token) {
+        const t = await id.token();
+        if (this.identity !== id) throw new Error("Crumb: identity changed");
+        this.token = t;
+        this.owner ??= tokenSubject(t);
+      }
       return { headers: { Authorization: `Bearer ${this.token}` }, who: {} };
     }
     const who: Record<string, string> = { account_user_email: id.email };
@@ -295,20 +409,139 @@ export class Crumb {
     return { headers: {}, who };
   }
 
+  // One call as the customer: a fresh token once on 401, a CrumbError otherwise.
+  private async call<T>(path: string, body?: Record<string, unknown>): Promise<T> {
+    for (let again = false; ; again = true) {
+      let auth: Awaited<ReturnType<Crumb["auth"]>>;
+      try { auth = await this.auth(); } catch { throw new CrumbError(this.identity ? "token_unavailable" : "not_identified"); }
+      const { headers, who } = auth;
+      let url = `${this.opts.baseUrl}${path}`;
+      let init: RequestInit = { headers };
+      if (body) {
+        init = { method: "POST", headers: { ...headers, "Content-Type": "application/json" }, body: JSON.stringify({ ...who, ...body }) };
+      } else {
+        const qs = [
+          who.workspace_slug && `workspace=${encodeURIComponent(who.workspace_slug)}`,
+          who.account_user_email && `email=${encodeURIComponent(who.account_user_email)}`,
+        ].filter(Boolean).join("&");
+        if (qs) url += `?${qs}`;
+      }
+      let res: Response;
+      try { res = await this.fetcher(url, init); } catch { throw new CrumbError("offline"); }
+      if (res.status === 401 && !again && this.identity && "token" in this.identity) { this.token = null; continue; }
+      const j = (await res.json().catch(() => ({}))) as T & { error?: string };
+      if (!res.ok) throw new CrumbError(j.error ?? `http_${res.status}`, res.status);
+      return j;
+    }
+  }
+
+  // Your workspace's name and color, for the ready-made screens.
+  async profile(): Promise<Profile> {
+    const j = await this.call<{ workspace?: { name?: string; accent?: string | null; voice?: boolean } }>("/api/v1/me");
+    return { team: j.workspace?.name ?? "", accent: j.workspace?.accent ?? null, voice: !!j.workspace?.voice };
+  }
+
   // The customer's own requests, newest first, with whose turn it is.
   async myRequests(): Promise<MyRequest[]> {
-    const { headers, who } = await this.auth();
-    const qs = new URLSearchParams();
-    if (who.workspace_slug) qs.set("workspace", who.workspace_slug);
-    if (who.account_user_email) qs.set("email", who.account_user_email);
-    let res = await this.fetcher(`${this.opts.baseUrl}/api/v1/items?${qs}`, { headers });
-    if (res.status === 401 && this.identity && "token" in this.identity) {
-      this.token = null;
-      res = await this.fetcher(`${this.opts.baseUrl}/api/v1/items?${qs}`, { headers: (await this.auth()).headers });
+    const j = await this.call<{ items?: Array<{
+      short_id: string; title: string; status: string; turn?: string | null; updated_at: string; type?: FeedbackType; merged?: boolean; last_vendor_reply_at?: string | null;
+    }> }>("/api/v1/items");
+    const seen = await this.seen();
+    return (j.items ?? []).map(i => ({
+      shortId: i.short_id, title: i.title, status: i.status, turn: i.turn ?? null, updatedAt: i.updated_at,
+      type: i.type, merged: !!i.merged, lastTeamReplyAt: i.last_vendor_reply_at ?? null,
+      unread: !!i.last_vendor_reply_at && i.last_vendor_reply_at > (seen[i.short_id] ?? ""),
+    }));
+  }
+
+  // One request with its messages. Opening it marks your team's replies as read.
+  async thread(shortId: string): Promise<Thread> {
+    const j = await this.call<{
+      item: { short_id: string; title: string; type: FeedbackType; status: string; status_reason?: string | null; merged?: boolean };
+      workspace?: { name?: string };
+      messages?: Array<{ id: string; kind: string; author_name: string; body: string; created_at: string; attachments?: Array<{ id: string; filename: string; content_type: string; size_bytes: number; url: string }> }>;
+    }>(`/api/v1/items/${encodeURIComponent(shortId)}`);
+    const messages = (j.messages ?? []).map(m => ({
+      id: m.id, fromTeam: m.kind === "vendor", author: m.author_name, body: m.body, createdAt: m.created_at,
+      files: (m.attachments ?? []).map(a => ({ id: a.id, name: a.filename, mime: a.content_type, size: a.size_bytes, url: a.url })),
+    }));
+    const last = messages.filter(m => m.fromTeam).pop();
+    if (last) {
+      const seen = await this.seen();
+      if (last.createdAt > (seen[shortId] ?? "")) {
+        seen[shortId] = last.createdAt;
+        await this.opts.storage.setItem(SEEN, JSON.stringify(seen));
+        this.changed();
+      }
     }
-    if (!res.ok) throw new Error(`Crumb: ${res.status}`);
-    const j = (await res.json()) as { items: Array<{ short_id: string; title: string; status: string; turn?: string | null; updated_at: string }> };
-    return j.items.map(i => ({ shortId: i.short_id, title: i.title, status: i.status, turn: i.turn ?? null, updatedAt: i.updated_at }));
+    return {
+      shortId: j.item.short_id, title: j.item.title, type: j.item.type, status: j.item.status,
+      statusReason: j.item.status_reason ?? null, merged: !!j.item.merged, team: j.workspace?.name ?? "", messages,
+    };
+  }
+
+  // Answers on a request. Sent at once, not queued: on an error, keep the
+  // customer's text and let them try again.
+  async reply(shortId: string, body: string, attach: FileInput[] = []): Promise<void> {
+    const ids: string[] = [];
+    for (const f of files(attach) ?? []) {
+      let up = await this.uploadNow(f);
+      if ("out" in up && up.out === "auth") { this.token = null; up = await this.uploadNow(f); }
+      if ("out" in up) throw new CrumbError(up.error);
+      ids.push(up.id);
+    }
+    await this.call(`/api/v1/items/${encodeURIComponent(shortId)}`, { body: body.trim().slice(0, 20_000), ...(ids.length ? { attachment_ids: ids } : {}) });
+  }
+
+  // Turns a recording into a filled-in form for the customer to check. Crumb
+  // stores nothing. It can take over a minute; pass a signal to cancel. When
+  // it fails, send the recording with submitVoice() instead.
+  async voiceDraft(input: { fileUri: string; mime?: string; signal?: AbortSignal }): Promise<VoiceDraft> {
+    const mime = input.mime ?? "audio/mp4";
+    for (let again = false; ; again = true) {
+      let auth: Awaited<ReturnType<Crumb["auth"]>>;
+      try { auth = await this.auth(); } catch { throw new CrumbError(this.identity ? "token_unavailable" : "not_identified"); }
+      let form: FormData;
+      try { form = await this.form({ uri: input.fileUri, mime, name: `voice-note.${ext(mime)}` }, auth.who); } catch { throw new CrumbError("file_unreadable"); }
+      let res: Response;
+      try {
+        res = await this.fetcher(`${this.opts.baseUrl}/api/v1/voice-drafts`, { method: "POST", headers: auth.headers, body: form, signal: input.signal });
+      } catch { throw new CrumbError(input.signal?.aborted ? "cancelled" : "offline"); }
+      if (res.status === 401 && !again && this.identity && "token" in this.identity) { this.token = null; continue; }
+      const j = (await res.json().catch(() => ({}))) as Partial<VoiceDraft> & { error?: string };
+      if (!res.ok) throw new CrumbError(j.error ?? `http_${res.status}`, res.status);
+      return { type: j.type ?? null, title: j.title ?? "", body: j.body ?? "" };
+    }
+  }
+
+  private async form(f: FileInput, who: Record<string, string>): Promise<FormData> {
+    const mime = f.mime ?? "image/jpeg";
+    const name = f.name ?? `screenshot.${mime === "image/png" ? "png" : "jpg"}`;
+    const part: FilePart = this.opts.readFile ? await this.opts.readFile(f.uri, mime) : { uri: f.uri, name, type: mime };
+    const form = new FormData();
+    for (const [k, v] of Object.entries(who)) form.append(k, v);
+    form.append("file", part as Blob, name);
+    return form;
+  }
+
+  private async uploadNow(f: FileInput) {
+    let auth;
+    try { auth = await this.auth(); } catch { throw new CrumbError("token_unavailable"); }
+    return this.upload(f, auth.headers, auth.who);
+  }
+
+  // Requests your team answered since the customer last opened them here.
+  async unreadCount(): Promise<number> {
+    return (await this.myRequests()).filter(r => r.unread).length;
+  }
+
+  private async seen(): Promise<Record<string, string>> {
+    try {
+      const v = JSON.parse((await this.opts.storage.getItem(SEEN)) ?? "{}") as unknown;
+      return v && typeof v === "object" ? (v as Record<string, string>) : {};
+    } catch {
+      return {};
+    }
   }
 
   private async load(): Promise<Queued[]> {
@@ -332,6 +565,7 @@ export class Crumb {
 
   private async save(): Promise<void> {
     await this.opts.storage.setItem(KEY, JSON.stringify(this.queue ?? []));
+    this.changed();
   }
 }
 

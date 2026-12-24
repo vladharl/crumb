@@ -52,7 +52,7 @@ class CrumbTest {
         val ctx = b["context"]!!.jsonObject
         assertEquals("Android 16", ctx["os"]!!.jsonPrimitive.content)
         assertEquals("Pixel 9", ctx["device"]!!.jsonPrimitive.content)
-        assertEquals("2025-12-21T07:00:00Z", ctx["written_at"]!!.jsonPrimitive.content)
+        assertEquals("2025-12-21T07:00:00.000Z", ctx["written_at"]!!.jsonPrimitive.content)
         assertEquals("Bearer tok", tr.calls[1].second["Authorization"])
         assertEquals("https://c.test/api/v1/items", tr.calls[1].first)
         c.shutdown()
@@ -150,6 +150,104 @@ class CrumbTest {
         assertEquals("Voice note", b["title"]!!.jsonPrimitive.content)
         assertTrue(b["attachment_ids"].toString().contains("11111111-2222-4333-8444-555555555555"))
         assertEquals(0, dir.listFiles()!!.size) // its copy is gone once sent
+        c.shutdown()
+    }
+
+    private fun jwt(sub: String) =
+        "h." + java.util.Base64.getUrlEncoder().withoutPadding().encodeToString("""{"sub":"$sub"}""".toByteArray()) + ".s"
+    private fun temp() = java.io.File.createTempFile("pic", ".jpg").apply { writeBytes(byteArrayOf(1, 2, 3)) }
+
+    @Test
+    fun uploadsPicturesAndKeepsTheWordsWhenOneIsRefused() {
+        val dir = kotlin.io.path.createTempDirectory("crumb-files").toFile()
+        var filed = 0
+        val tr = FakeTransport { url, _, _, n ->
+            if (url.endsWith("/uploads")) { if (n == 1) HttpResponse(413, """{"error":"file_too_large"}""") else HttpResponse(201, """{"id":"att-2"}""") }
+            else if (++filed == 1) HttpResponse(503, "") else HttpResponse(201, "{}")
+        }
+        val store = MemoryStore()
+        val c = Crumb("https://c.test", store, transport = tr, voiceDir = dir)
+        c.identify(Identity.Token { "t" })
+        val pic = temp()
+        c.submit(FeedbackType.BUG, "x", files = listOf(FileInput(pic), FileInput(pic, "image/png")))
+        pic.delete()
+        assertEquals(1, c.drain())
+        c.shutdown()
+        // A restart in between: the saved upload id is used, not a second upload.
+        val d = Crumb("https://c.test", store, transport = tr, voiceDir = dir)
+        d.identify(Identity.Token { "t" })
+        assertEquals(0, d.drain(force = true))
+        assertEquals(listOf("uploads", "uploads", "items", "items"), tr.calls.map { it.first.substringAfterLast("/") })
+        assertEquals("""["att-2"]""", body(tr.calls[3].third)["attachment_ids"].toString())
+        assertEquals(0, dir.listFiles()!!.size)
+        d.shutdown()
+    }
+
+    @Test
+    fun voiceWithoutTypeFallsBackToIdea() {
+        val tr = FakeTransport { url, _, b, _ ->
+            if (url.endsWith("/uploads")) HttpResponse(201, """{"id":"a"}""")
+            else if (body(b)["type"] == null) HttpResponse(400, """{"error":"invalid_type"}""") else HttpResponse(201, "{}")
+        }
+        val c = Crumb("https://c.test", MemoryStore(), transport = tr)
+        c.identify(Identity.Token { "t" })
+        c.submitVoice(temp())
+        assertEquals(0, c.drain())
+        assertEquals("idea", body(tr.calls[2].third)["type"]!!.jsonPrimitive.content)
+        c.shutdown()
+    }
+
+    @Test
+    fun neverSendsOnePersonsReportAsTheNext() {
+        val tr = FakeTransport { _, _, _, n -> if (n == 1) throw java.io.IOException("offline") else HttpResponse(201, "{}") }
+        val c = Crumb("https://c.test", MemoryStore(), transport = tr)
+        c.identify(Identity.Token { jwt("ana@a.test") }, user = "ana@a.test")
+        c.submit(FeedbackType.BUG, "from Ana")
+        c.drain()
+        c.identify(Identity.Token { jwt("bo@b.test") })
+        assertEquals(1, c.drain(force = true))
+        assertEquals(1, tr.calls.size)
+        assertTrue(c.waiting().isEmpty())
+        c.identify(Identity.Token { jwt("ana@a.test") })
+        assertEquals(0, c.drain(force = true))
+        assertEquals(2, tr.calls.size)
+        c.shutdown()
+    }
+
+    @Test
+    fun readsAThreadMarksItReadAndReplies() {
+        val at = "2026-12-24T10:00:00.000Z"
+        val tr = FakeTransport { url, _, b, _ ->
+            when {
+                url.endsWith("/items") -> HttpResponse(200, """{"items":[{"short_id":"FB-1","title":"x","status":"open","updated_at":"$at","last_vendor_reply_at":"$at"}]}""")
+                b != null -> HttpResponse(201, """{"id":"r"}""")
+                else -> HttpResponse(200, """{"item":{"short_id":"FB-1","title":"x","type":"bug","status":"open"},"workspace":{"name":"Acme"},"messages":[{"id":"m","kind":"vendor","author_name":"Lina","body":"Hi","created_at":"$at","attachments":[]}]}""")
+            }
+        }
+        val c = Crumb("https://c.test", MemoryStore(), transport = tr)
+        c.identify(Identity.Token { "t" })
+        assertEquals(1, c.unreadCount())
+        val t = c.thread("FB-1")
+        assertEquals("Acme", t.team)
+        assertTrue(t.messages.single().fromTeam)
+        assertEquals(0, c.unreadCount())
+        c.reply("FB-1", " Thanks ")
+        assertEquals("Thanks", body(tr.calls.last().third)["body"]!!.jsonPrimitive.content)
+        c.shutdown()
+    }
+
+    @Test
+    fun turnsARecordingIntoADraftOrSaysWhy() {
+        var status = 200
+        val tr = FakeTransport { _, _, _, _ ->
+            if (status == 200) HttpResponse(200, """{"type":null,"title":"Export fails","body":"It fails on big files."}""") else HttpResponse(422, """{"error":"no_speech"}""")
+        }
+        val c = Crumb("https://c.test", MemoryStore(), transport = tr)
+        c.identify(Identity.Token { "t" })
+        assertEquals(VoiceDraft(null, "Export fails", "It fails on big files."), c.voiceDraft(temp()))
+        status = 422
+        assertEquals("no_speech", runCatching { c.voiceDraft(temp()) }.exceptionOrNull().let { (it as CrumbException).code })
+        assertEquals("https://c.test/api/v1/voice-drafts", tr.calls[0].first)
         c.shutdown()
     }
 
