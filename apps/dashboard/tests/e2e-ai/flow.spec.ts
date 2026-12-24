@@ -5,8 +5,8 @@ import { uniqueTag } from "../e2e/helpers/unique";
 
 // One flow from a customer's report to where it goes (lib/flow): an admin
 // writes the rules, the reports follow them, the request shows why, and a
-// teammate can correct it. Auto-fix stays on "Watch only", so nothing is
-// sent to GitHub.
+// teammate can correct it. Fixes stay on "Only mark the ones it would
+// fix", so nothing is sent to GitHub.
 
 const psql = (sql: string) => execSync(process.env.DATABASE_URL
   ? `psql "${process.env.DATABASE_URL}" -tA -c "${sql}"`
@@ -49,8 +49,9 @@ test("rules send reports to a fix, to product or to a person, and say why", asyn
   await addRule(page, "Small bugs", "Bug", "let Crumb write a fix");
   await addRule(page, "Ideas", "Idea", "mark it for product");
   await page.goto("/automation/auto-fix");
-  await pick(page, "Auto-fix", "Watch only");
-  await expect(page.locator("#auto-fix").getByText("Watch only").first()).toBeVisible();
+  await expect(page.locator("#auto-fix").getByRole("link", { name: "Small bugs" })).toBeVisible();
+  await pick(page, "Customers' bugs", "Only mark the ones it would fix");
+  await expect(page.locator("#auto-fix").getByText("Only mark the ones it would fix").first()).toBeVisible();
   await expect(drop(page, "Most changed lines")).toBeVisible();
 
   const bug = await submitWidgetItem(request, { ...from, type: "bug", title: `Export button does nothing ${tag}`, body: "I click Export on the payroll page and no file arrives." });

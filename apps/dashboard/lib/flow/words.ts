@@ -29,7 +29,7 @@ export function stopText(key: string | null, dial?: string): string | null {
     case "customer": return "This customer started enough fixes today";
     case "today":    return "The daily limit is reached";
     case "paused":   return "Auto-fix is paused";
-    case "dial":     return dial === "watch" ? "Watching only: this would have been fixed" : "Auto-fix is off";
+    case "dial":     return dial === "watch" ? "This would have been fixed" : "Auto-fix is off";
     case "start":    return "The fix couldn't start";
     default:         return null;
   }

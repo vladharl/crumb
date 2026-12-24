@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, inArray, isNull, lt } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, lt } from "drizzle-orm";
 import { accountUsers, db, fixRuns, items, workspaceUsers, type FixRun, type Workspace, type WorkspaceUser } from "@crumb/db";
 import { createIssue, githubApi, issueTicketRef } from "@/lib/integrations/github";
 import { githubAccess } from "@/lib/integrations/github-scope";
@@ -11,7 +11,7 @@ import { linkTicket } from "@/lib/item-tickets";
 import { updateItemStatus } from "@/lib/items/mutations";
 import { WIDGET_SOURCE } from "@/lib/feedback/source";
 import { log } from "@/lib/log";
-import { checkRepo, loadRepo } from "./repo";
+import { checkRepo, loadRepo, repoSetup, type RepoSetup } from "./repo";
 import { usePass } from "./pass";
 import { FIX_LABEL, issueBody, issueTitle, PERSON_LABEL, prFromComments, READY_LABEL, SHIP_LABEL, SHIPPED_LABEL, SHIPPING_LABEL, UNDONE_LABEL } from "./issue";
 import { isTestCustomer, readFixAuto, type FixLimits } from "./auto";
@@ -94,6 +94,24 @@ async function repoReady(ws: Workspace, repo: string, ship: boolean) {
 export async function fixProblem(ws: Workspace, ship: boolean): Promise<string | null> {
   const r = await repoReady(ws, ws.githubDefaultRepo!, ship);
   return r.ok ? null : r.error;
+}
+
+/**
+ * Which setup steps the default repository has, for the page where an admin
+ * does them. Null: GitHub didn't answer.
+ */
+export async function fixSetup(ws: Workspace, ship: boolean): Promise<RepoSetup | null> {
+  const repo = ws.githubDefaultRepo!;
+  try {
+    const [setup, [opened]] = await Promise.all([
+      repoSetup(githubAccess(ws)!, repo, ship),
+      db.select({ id: fixRuns.id }).from(fixRuns).where(and(eq(fixRuns.workspaceId, ws.id), eq(fixRuns.repo, repo), isNotNull(fixRuns.prUrl))).limit(1),
+    ]);
+    return { ...setup, actions: setup.actions || !!opened };
+  } catch (err) {
+    log.error("fix setup check failed", { scope: "crumb/fix", err });
+    return null;
+  }
 }
 
 const setRun = (runId: string, v: Partial<typeof fixRuns.$inferInsert>) => db.update(fixRuns).set({ ...v, updatedAt: new Date() }).where(eq(fixRuns.id, runId));

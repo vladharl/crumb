@@ -8,7 +8,7 @@ import { fixAvailable, fixProblem } from "@/lib/fix/run";
 import { readFixAuto, readFixMode, readTestUrl } from "@/lib/fix/auto";
 import { auditAs } from "@/lib/audit-server";
 
-// When "Fix with AI" starts by itself, for the default repository only
+// What the test customer's reports start, for the default repository only
 // (lib/fix/auto.ts). Runs go out in the name of the admin who saved it.
 export async function saveFixAuto(input: { mode: string; testUrl: string }): Promise<{ ok: true } | { ok: false; error: string }> {
   const { workspace, user } = await getActiveSession();
@@ -24,10 +24,10 @@ export async function saveFixAuto(input: { mode: string; testUrl: string }): Pro
     const problem = await fixProblem(workspace, auto === "ship");
     if (problem) return { ok: false, error: problem };
   }
-  // What Automation holds for this repository stays (lib/flow).
+  // What real customers' reports may start stays (saveFlow in ../actions).
   const kept = workspace.fix?.repo?.toLowerCase() === repo.toLowerCase() ? workspace.fix : {};
   await db.update(workspaces).set({ fix: { ...kept, repo, auto, testUrl, by: user.id } }).where(eq(workspaces.id, workspace.id));
   if (before.mode !== auto) await auditAs(workspace.id, user, { action: "fix.updated", meta: { repo, from: before.mode, to: auto } });
-  revalidatePath("/settings", "layout");
+  revalidatePath("/automation", "layout");
   return { ok: true };
 }

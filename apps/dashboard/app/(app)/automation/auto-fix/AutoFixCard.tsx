@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { Fragment, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Btn, Card, CardHead, Dropdown, Pill } from "@crumb/ui";
@@ -8,32 +8,39 @@ import { useToast } from "@/components/toast";
 import type { Dial, FixLimits } from "@/lib/fix/auto";
 import type { Tally } from "@/lib/flow/run";
 import { resumeFlow, saveFlow, type Result } from "../actions";
+import s from "./auto-fix.module.css";
 
 export type AutoFixView = {
   repo: string | null;
   dial: Dial;
+  // The rules that send bugs to a fix, by name.
+  rules: Array<{ id: string; name: string }>;
   limits: FixLimits;
   paused: { at: string; bad: number; of: number } | null;
   tally: Tally;
 };
 
 const DIAL_OPTIONS: Array<{ value: Dial; label: string }> = [
-  { value: "off", label: "Off" },
-  { value: "watch", label: "Watch only" },
-  { value: "draft", label: "Write drafts for review" },
+  { value: "off", label: "Don't fix" },
+  { value: "watch", label: "Only mark the ones it would fix" },
+  { value: "draft", label: "Write a fix, a teammate approves" },
 ];
 const nums = (list: number[], one: string, many: string) => list.map((n) => ({ value: String(n), label: `${n} ${n === 1 ? one : many}` }));
 
 const counts = (list: Array<[number, string]>) => list.filter(([n]) => n > 0).map(([n, t]) => `${n} ${t}`).join(", ");
 
-// What a rule that says "Auto-fix" may start (lib/flow), with the team's own
-// limits. Nothing here can let a real customer's report ship without review.
-export function AutoFixCard({ view, canEdit, canStop }: { view: AutoFixView; canEdit: boolean; canStop: boolean }) {
+// Everything about code fixes: the repository and its setup (`steps`), what a
+// customer's bug may start when a rule picks it (lib/flow), the test
+// customer's (`test`), and the team's own limits on both. Nothing here can let
+// a real customer's report ship without review.
+export function AutoFixCard({ view, canEdit, canStop, steps, test, testOn }: {
+  view: AutoFixView; canEdit: boolean; canStop: boolean; steps: ReactNode; test: ReactNode; testOn: boolean;
+}) {
   const router = useRouter();
   const toast = useToast();
   const [busy, start] = useTransition();
   const [never, setNever] = useState(view.limits.never.join(", "));
-  const { repo, dial, limits, paused, tally } = view;
+  const { repo, dial, rules, limits, paused, tally } = view;
 
   const run = (fn: () => Promise<Result>, ok: string) => start(async () => {
     const r = await fn().catch(() => ({ ok: false as const, error: "That didn't save. Try again." }));
@@ -46,7 +53,7 @@ export function AutoFixCard({ view, canEdit, canStop }: { view: AutoFixView; can
 
   return (
     <Card id="auto-fix">
-      <CardHead title="Fixes" after={repo && paused ? <Pill>Paused</Pill> : null} />
+      <CardHead title="Code fixes" after={repo && paused ? <Pill>Paused</Pill> : null} />
       <div className="card-body col gap-3">
         {!repo ? (
           <p className="text-sm muted" style={{ margin: 0 }}><Link href="/settings/integrations#github" style={{ color: "var(--ink)" }}>Connect GitHub</Link> and choose where new issues go.</p>
@@ -58,12 +65,29 @@ export function AutoFixCard({ view, canEdit, canStop }: { view: AutoFixView; can
                 {canEdit && <Btn sm variant="primary" disabled={busy} onClick={() => run(resumeFlow, "Auto-fix is back on")}>Turn back on</Btn>}
               </div>
             )}
-            <div className="wf-grid">
-              <span className="text-xs muted">Reports a rule sends here</span>
-              <Dropdown ariaLabel="Auto-fix" value={dial} disabled={busy || !(canEdit || (canStop && dial !== "off"))}
+            <div className={`wf-grid ${s.grid}`}>
+              <span className={`text-xs muted ${s.top}`}>Repository</span>
+              <div className="col gap-2">
+                <span className={s.repo}>
+                  <span className="mono">{repo}</span>
+                  {canEdit && <Link href="/settings/integrations#github" className="text-xs" style={{ color: "var(--ink)" }}>Change</Link>}
+                </span>
+                {steps}
+              </div>
+              <span className="text-xs muted">Customers&apos; bugs</span>
+              <Dropdown ariaLabel="Customers' bugs" value={dial} disabled={busy || !(canEdit || (canStop && dial !== "off"))}
                 options={canEdit ? DIAL_OPTIONS : DIAL_OPTIONS.slice(0, DIAL_OPTIONS.findIndex((o) => o.value === dial) + 1)}
                 onChange={(v) => { if (v !== dial) save({ dial: v as Dial }); }} />
-              {dial !== "off" && (
+              <span className="text-xs muted">Which ones</span>
+              <span className="text-sm">
+                {rules.length === 0 ? <span className="muted">No rule picks any yet. </span> : rules.length === 1 ? "Picked by the rule " : "Picked by the rules "}
+                {rules.map((r, i) => (
+                  <Fragment key={r.id}>{i > 0 && ", "}{canEdit ? <Link href={`/automation/rules/${r.id}`} style={{ color: "var(--ink)" }}>{r.name}</Link> : r.name}</Fragment>
+                ))}
+                {rules.length === 0 && canEdit && <Link href="/automation/rules/new" style={{ color: "var(--ink)" }}>Add rule</Link>}
+              </span>
+              {test}
+              {(dial !== "off" || testOn) && (
                 <>
                   <span className="text-xs muted">Largest change</span>
                   <div className="row gap-2">

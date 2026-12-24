@@ -79,7 +79,7 @@ async function settle(workspaceId: string, itemId: string, read: { type?: string
   const known = await facts(ws, item, test);
   let d = decide(rules, routable, known);
   // About to be fixed, or it would have been: the model gets a say too, and
-  // only to hold it back. "Watch only" asks as well, so it shows the truth.
+  // only to hold it back. The dial on "watch" asks as well, so it shows the truth.
   if (d.lane === "fix" || (d.stopped === "dial" && known.dial === "watch")) {
     const held = await withAiBudget(ws, () => needsPersonByModel(`${item.title}\n${item.body}`, fixChat, newGuard));
     if (!held.ok) d = decide(rules, routable, { ...known, ai: false });

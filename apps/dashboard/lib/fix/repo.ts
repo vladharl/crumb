@@ -5,7 +5,7 @@ import { githubApi } from "@/lib/integrations/github";
 import type { GithubAccess } from "@/lib/integrations/github-scope";
 import type { RepoFile } from "./find";
 import { sourcePath, testPath } from "./rules";
-import { checkWorkflow } from "./workflow";
+import { checkWorkflow, type WorkflowState } from "./workflow";
 
 // The source files of a repository's default branch, read in one download
 // (GitHub's tarball) and kept in memory for this run only.
@@ -17,6 +17,11 @@ const MAX_FILE = 200_000;
 export const FIX_WORKFLOW_PATH = ".github/workflows/crumb-fix.yml";
 
 export type RepoProblem = "no_fix_workflow" | "fix_workflow_changed" | "fix_workflow_secrets" | "fix_workflow_unpinned" | "unprotected_main";
+// What Crumb can see of the setup. `actions`: a workflow opened a pull request
+// here before, so GitHub allows it. False only means nobody knows: this app
+// may not read that setting.
+export type RepoState = { workflow: "missing" | WorkflowState; approvals: number | null; checked: boolean; isPublic: boolean };
+export type RepoSetup = { workflow: "missing" | WorkflowState; protected: boolean; actions: boolean };
 type Rule = { type?: string; parameters?: { required_approving_review_count?: number; required_status_checks?: unknown[] } };
 
 /**
@@ -29,6 +34,29 @@ type Rule = { type?: string; parameters?: { required_approving_review_count?: nu
  * doesn't answer.
  */
 export async function checkRepo(access: GithubAccess, repo: string, ship: boolean): Promise<{ ok: true; isPublic: boolean } | { ok: false; error: RepoProblem }> {
+  const s = await readRepo(access, repo);
+  if (s.workflow === "missing") return { ok: false, error: "no_fix_workflow" };
+  if (s.workflow !== "ok") return { ok: false, error: `fix_workflow_${s.workflow}` };
+  return isProtected(s, ship) ? { ok: true, isPublic: s.isPublic } : { ok: false, error: "unprotected_main" };
+}
+
+const isProtected = (s: RepoState, ship: boolean) => s.checked && s.approvals !== null && (ship || s.approvals >= 1);
+
+/** The setup steps on Auto-fix, each done or not. Throws when GitHub doesn't answer. */
+export async function repoSetup(access: GithubAccess, repo: string, ship: boolean): Promise<RepoSetup> {
+  const [s, actions] = await Promise.all([readRepo(access, repo), actionsOpenedOne(access, repo)]);
+  return { workflow: s.workflow, protected: isProtected(s, ship), actions };
+}
+
+async function actionsOpenedOne(access: GithubAccess, repo: string): Promise<boolean> {
+  try {
+    const r = await githubApi(access, `/repos/${repo}/issues?creator=${encodeURIComponent("github-actions[bot]")}&state=all&per_page=100`);
+    const list = r.ok ? ((await r.json()) as Array<{ pull_request?: unknown }>) : [];
+    return Array.isArray(list) && list.some((i) => !!i.pull_request);
+  } catch { return false; }
+}
+
+async function readRepo(access: GithubAccess, repo: string): Promise<RepoState> {
   const get = async (path: string) => {
     const r = await githubApi(access, `/repos/${repo}${path}`);
     if (!r.ok && r.status !== 404) throw new Error(`github_repo_check_failed: ${r.status}`);
@@ -36,17 +64,16 @@ export async function checkRepo(access: GithubAccess, repo: string, ship: boolea
   };
   const [file, about] = await Promise.all([get(`/contents/${FIX_WORKFLOW_PATH}`), get("")]) as [{ content?: string } | null, { default_branch?: string; private?: boolean } | null];
   if (!about?.default_branch) throw new Error("github_repo_check_failed: no default branch");
-  if (!file) return { ok: false, error: "no_fix_workflow" };
-  const state = checkWorkflow(Buffer.from(file.content ?? "", "base64").toString("utf8"));
-  if (state !== "ok") return { ok: false, error: `fix_workflow_${state}` };
-
   const rules = (await get(`/rules/branches/${encodeURIComponent(about.default_branch)}?per_page=100`)) as Rule[] | null;
-  const has = (type: string, ok: (p: NonNullable<Rule["parameters"]>) => boolean) => Array.isArray(rules) && rules.some((r) => r.type === type && ok(r.parameters ?? {}));
-  if (!has("pull_request", (p) => ship || (p.required_approving_review_count ?? 0) >= 1) || !has("required_status_checks", (p) => !!p.required_status_checks?.length)) {
-    return { ok: false, error: "unprotected_main" };
-  }
-  // Unsure counts as public.
-  return { ok: true, isPublic: about.private !== true };
+  const of = (type: string) => (Array.isArray(rules) ? rules : []).filter((r) => r.type === type).map((r) => r.parameters ?? {});
+  const pulls = of("pull_request").map((p) => p.required_approving_review_count ?? 0);
+  return {
+    workflow: file ? checkWorkflow(Buffer.from(file.content ?? "", "base64").toString("utf8")) : "missing",
+    approvals: pulls.length ? Math.max(...pulls) : null,
+    checked: of("required_status_checks").some((p) => !!p.required_status_checks?.length),
+    // Unsure counts as public.
+    isPublic: about.private !== true,
+  };
 }
 
 export async function loadRepo(access: GithubAccess, repo: string): Promise<RepoFile[]> {
