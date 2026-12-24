@@ -170,6 +170,7 @@ const nextConfig = {
   //     dashboard. The embed widget loads as a <script> on customer sites
   //     (not an iframe of our origin), so this doesn't affect it.
   //   - nosniff, Referrer-Policy, Permissions-Policy are standard hardening.
+  //     The microphone is for voice notes in Crumb's own feedback widget.
   // A full script/style CSP is intentionally NOT set here — the UI relies on
   // inline styles + Next's inline hydration, so a strict policy needs nonce
   // wiring + testing (tracked as a follow-up). object-src/base-uri are safe
@@ -180,7 +181,7 @@ const nextConfig = {
       { key: "X-Frame-Options", value: "SAMEORIGIN" },
       { key: "X-Content-Type-Options", value: "nosniff" },
       { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-      { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+      { key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=()" },
       { key: "Content-Security-Policy", value: "frame-ancestors 'self'; base-uri 'self'; object-src 'none'" },
     ];
     // The roadmap and changelog embeds (/<slug>/{roadmap,changelog}/embed) are made to be framed on the
