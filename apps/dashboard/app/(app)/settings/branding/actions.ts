@@ -6,7 +6,7 @@ import { cleanLocale } from "@/lib/i18n/locales";
 import { db, workspaces } from "@crumb/db";
 import { revalidatePath } from "next/cache";
 import { requireSession } from "@/lib/auth";
-import { isDeliverableUrl } from "@/lib/webhooks";
+import { isDeliverableUrl, publicFetch, readTextUpTo } from "@/lib/public-fetch";
 
 type SaveInput = {
   name?: string;
@@ -155,9 +155,8 @@ export async function fetchSitePreview(rawUrl: string): Promise<SitePreviewResul
       return { ok: false, error: "That host can't be previewed." };
     }
     try {
-      res = await fetch(url.toString(), {
+      res = await publicFetch(url.toString(), {
         signal,
-        redirect: "manual",
         headers: {
           // A browsery UA — some sites serve bot-blocker pages to bare fetch UAs.
           "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36",
@@ -181,7 +180,8 @@ export async function fetchSitePreview(rawUrl: string): Promise<SitePreviewResul
     return { ok: false, error: "That URL isn't an HTML page." };
   }
 
-  let html = (await res.text()).slice(0, PREVIEW_MAX_BYTES);
+  let html = await readTextUpTo(res, PREVIEW_MAX_BYTES).catch(() => "");
+  if (!html) return { ok: false, error: "Couldn't reach that site." };
   html = html
     .replace(/<base[^>]*>/gi, "")
     .replace(/<meta[^>]+http-equiv=["']?(content-security-policy|refresh)["']?[^>]*>/gi, "");

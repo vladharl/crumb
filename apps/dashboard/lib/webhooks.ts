@@ -1,10 +1,8 @@
 import "server-only";
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
-import net from "node:net";
-import { lookup } from "node:dns/promises";
 import { and, eq, isNull, or, sql, type SQL } from "drizzle-orm";
 import { db, items, webhookDeliveries, webhookEndpoints, workspaces, type WebhookEndpoint } from "@crumb/db";
-import { isCloud } from "./tier";
+import { isDeliverableUrl, publicFetch } from "./public-fetch";
 import { EVENT_TYPES, isEventType, type EventType } from "./event-catalog";
 import { LOOP_CLOSED_STATUSES, ticketDone } from "./loop";
 import { notifyEngDone } from "./vendor-notify";
@@ -33,56 +31,6 @@ const LOG_KEEP = 100; // delivery-log rows kept per endpoint
 
 export function newWebhookSecret(): string {
   return randomBytes(24).toString("hex");
-}
-
-// ─── SSRF guard ──────────────────────────────────────────────
-// On Cloud (multi-tenant), a workspace admin could otherwise register a
-// webhook URL pointing at internal infrastructure — cloud metadata
-// (169.254.169.254), localhost, RFC1918 ranges — and have our server POST to
-// it. We resolve the host and refuse private/loopback/link-local targets.
-// Self-host is single-tenant (the admin owns the box and may legitimately
-// target their own internal services), so the guard is Cloud-only.
-
-function ipIsPrivate(ip: string): boolean {
-  const v4 = ip.startsWith("::ffff:") ? ip.slice(7) : ip;
-  if (net.isIPv4(v4)) {
-    const [a, b] = v4.split(".").map(Number);
-    if (a === 0 || a === 10 || a === 127) return true;            // this-net, RFC1918, loopback
-    if (a === 172 && b >= 16 && b <= 31) return true;             // RFC1918
-    if (a === 192 && b === 168) return true;                       // RFC1918
-    if (a === 169 && b === 254) return true;                       // link-local + cloud metadata
-    if (a === 100 && b >= 64 && b <= 127) return true;             // CGNAT
-    if (a >= 224) return true;                                     // multicast + reserved
-    return false;
-  }
-  const lower = ip.toLowerCase();
-  if (lower === "::1" || lower === "::") return true;              // loopback / unspecified
-  if (lower.startsWith("fe80")) return true;                       // link-local
-  if (lower.startsWith("fc") || lower.startsWith("fd")) return true; // unique-local
-  return false;
-}
-
-// Whether a URL is safe to deliver to. Cloud-only enforcement; resolves the
-// host and rejects when any resolved address is private. (Resolve-then-fetch
-// leaves a narrow DNS-rebinding window — acceptable for an admin-configured,
-// signed, non-credentialed POST; documented as a follow-up.)
-export async function isDeliverableUrl(url: string): Promise<boolean> {
-  let host: string;
-  try {
-    const u = new URL(url);
-    if (u.protocol !== "https:" && u.protocol !== "http:") return false;
-    host = u.hostname;
-  } catch {
-    return false;
-  }
-  if (!isCloud()) return true; // self-host owns its network
-  if (net.isIP(host)) return !ipIsPrivate(host);
-  try {
-    const addrs = await lookup(host, { all: true });
-    return addrs.length > 0 && addrs.every(a => !ipIsPrivate(a.address));
-  } catch {
-    return false;
-  }
 }
 
 // ─── event catalog ───────────────────────────────────────────
@@ -236,13 +184,11 @@ async function attemptOnce(ep: WebhookEndpoint, headers: Record<string, string>,
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
   try {
-    const res = await fetch(ep.url, {
+    const res = await publicFetch(ep.url, {
       method: "POST",
       headers,
       body,
-      // Never follow: the guard above vetted ep.url, not wherever a 30x
-      // points (e.g. 169.254.169.254). A 3xx counts as a failed delivery.
-      redirect: "manual",
+      // A redirect is never followed (publicFetch): a 3xx is a failed delivery.
       signal: ctrl.signal,
     });
     void res.body?.cancel().catch(() => {}); // never read; free the socket

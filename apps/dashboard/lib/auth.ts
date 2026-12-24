@@ -8,7 +8,7 @@ import { redirect } from "next/navigation";
 // requested path plus query.
 import { staticGenerationAsyncStorage } from "next/dist/client/components/static-generation-async-storage.external";
 import { randomBytes, createHash } from "node:crypto";
-import { and, eq, gt, isNull, lt } from "drizzle-orm";
+import { and, eq, gt, isNull } from "drizzle-orm";
 import {
   customRoles, db, magicTokens, sessions, workspaces, workspaceUsers,
   type Workspace, type WorkspaceUser,
@@ -239,11 +239,6 @@ export async function destroySession(): Promise<void> {
       .returning({ workspaceId: sessions.workspaceId, workspaceUserId: sessions.workspaceUserId });
     if (gone[0]) await auditSession(gone[0].workspaceId, gone[0].workspaceUserId, "auth.signed_out");
   }
-}
-
-// Best-effort cleanup hook callers can fire-and-forget.
-export async function pruneExpiredSessions(): Promise<void> {
-  await db.delete(sessions).where(lt(sessions.expiresAt, new Date()));
 }
 
 // Sign-in and sign-out go to the security log as the person they belong to.

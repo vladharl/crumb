@@ -1,6 +1,7 @@
 import "server-only";
 import * as client from "openid-client";
 import { open as unseal, seal } from "@/lib/crypto-at-rest";
+import { publicFetch } from "@/lib/public-fetch";
 import { spUrls, type SsoWorkspace } from "./connection";
 
 // Licensed under the Business Source License 1.1 (see ee/LICENSE).
@@ -21,7 +22,10 @@ async function configFor(sso: SsoWorkspace): Promise<client.Configuration> {
   const hit = configs.get(key);
   if (hit && Date.now() - hit.at < 60 * 60 * 1000) return hit.config;
   const secret = c.oidcClientSecret ? unseal(c.oidcClientSecret) : undefined;
-  const config = await client.discovery(new URL(c.oidcIssuer ?? ""), c.oidcClientId ?? "", secret);
+  const config = await client.discovery(new URL(c.oidcIssuer ?? ""), c.oidcClientId ?? "", secret, undefined, {
+    // The issuer is an address the workspace typed in.
+    [client.customFetch]: (url, init) => publicFetch(url, init as RequestInit),
+  });
   configs.set(key, { at: Date.now(), config });
   return config;
 }
