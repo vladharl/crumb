@@ -119,7 +119,7 @@ export async function createInitiative(input: {
 // Re-run AI clustering over the workspace's currently unassigned items (no
 // initiative, no pending suggestion). Bounded to one batch; the per-item budget
 // + dup guard inside autoClusterItem keep cost in check. Never throws.
-async function reclusterUnassigned(ws: Pick<Workspace, "id" | "planId" | "subscriptionStatus">): Promise<void> {
+async function reclusterUnassigned(ws: Pick<Workspace, "id" | "planId" | "subscriptionStatus" | "trialEndsAt">): Promise<void> {
   try {
     if (!clusterConfigured() || aiCap(ws) <= 0) return;
     const rows = await db

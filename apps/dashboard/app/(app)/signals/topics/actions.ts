@@ -10,6 +10,7 @@ import { reviewSignal } from "@/lib/signals/accuracy";
 import { parseGold } from "@/lib/signals/eval";
 import { learnPlacement, placeLoose, signalsAiReady } from "@/lib/signals/process";
 import { embedText } from "@/lib/ai/embeddings";
+import { consumeAiUnits, signalsAiCap } from "@/lib/usage";
 import { hasFeature } from "@/lib/entitlements";
 
 export type Result = { ok: true; id?: string } | { ok: false; error: string };
@@ -45,7 +46,8 @@ export async function addTopic(input: { name: string; description: string; paren
   if (input.parentId && !UUID.test(input.parentId)) return { ok: false, error: "Pick a topic." };
   // Its starting point: the name and description, embedded like a signal (Cloud AI).
   const text = [input.name, input.description].filter(Boolean).join(". ");
-  const centroid = hasFeature(s.workspace, "ai") ? await embedText(text) : null;
+  const paid = hasFeature(s.workspace, "ai") && await consumeAiUnits(s.workspace, "signals_ai", signalsAiCap(s.workspace), 1);
+  const centroid = paid ? await embedText(text) : null;
   const r = await createTopic(s.workspace.id, { name: input.name, description: input.description || null, parentId: input.parentId, centroid }, s.user.id);
   if (!r.ok) return r;
   if (centroid) await placeLoose(s.workspace.id);

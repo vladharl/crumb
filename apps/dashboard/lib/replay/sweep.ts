@@ -139,7 +139,7 @@ export async function sweepAgedSessions(opts: { limit?: number } = {}): Promise<
     .selectDistinct({
       id: workspaces.id,
       planId: workspaces.planId,
-      subscriptionStatus: workspaces.subscriptionStatus,
+      subscriptionStatus: workspaces.subscriptionStatus, trialEndsAt: workspaces.trialEndsAt,
     })
     .from(replaySessions)
     .innerJoin(workspaces, eq(workspaces.id, replaySessions.workspaceId));

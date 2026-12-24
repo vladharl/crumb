@@ -40,7 +40,7 @@ export function sourceKey(source: string | null | undefined): string {
   return !source || source === "widget" ? "native" : source;
 }
 
-export type PrivacyFields = Pick<Workspace, "planId" | "subscriptionStatus" | "aiDisabled" | "aiOffSources">;
+export type PrivacyFields = Pick<Workspace, "planId" | "subscriptionStatus" | "trialEndsAt" | "aiDisabled" | "aiOffSources">;
 
 // May AI run on an item or record from this source? The plan must include AI
 // (hasFeature, which also honours ai_disabled), and the source must not be

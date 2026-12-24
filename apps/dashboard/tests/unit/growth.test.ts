@@ -31,9 +31,9 @@ describe("cleanSignupSource", () => {
 
 describe("powered by", () => {
   it("shows on free Cloud workspaces only", () => {
-    expect(showPoweredBy({ planId: "free", subscriptionStatus: null })).toBe(true);
-    expect(showPoweredBy({ planId: "team", subscriptionStatus: "active" })).toBe(false);
-    expect(showPoweredBy({ planId: "team", subscriptionStatus: "canceled" })).toBe(true);
+    expect(showPoweredBy({ planId: "free", subscriptionStatus: null, trialEndsAt: null })).toBe(true);
+    expect(showPoweredBy({ planId: "team", subscriptionStatus: "active", trialEndsAt: null })).toBe(false);
+    expect(showPoweredBy({ planId: "team", subscriptionStatus: "canceled", trialEndsAt: null })).toBe(true);
   });
   it("tags the link with the workspace and surface", () => {
     expect(poweredByUrl("acme", "roadmap"))

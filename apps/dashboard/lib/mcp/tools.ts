@@ -418,7 +418,7 @@ export const TOOLS: ToolDef[] = [
       if (ctx.role !== "admin" && ctx.role !== "pm") fail("forbidden");
 
       const [ws] = await db
-        .select({ id: workspaces.id, planId: workspaces.planId, subscriptionStatus: workspaces.subscriptionStatus })
+        .select({ id: workspaces.id, planId: workspaces.planId, subscriptionStatus: workspaces.subscriptionStatus, trialEndsAt: workspaces.trialEndsAt })
         .from(workspaces)
         .where(eq(workspaces.id, ctx.workspaceId))
         .limit(1);

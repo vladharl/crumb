@@ -57,7 +57,7 @@ function emptyOutcome(): IngestOutcome {
 // those up for the month. One unit per extraction, one per embedding. Past the
 // allowance, records land raw in the Inbox for review.
 export async function withAutopilotBudget<T>(
-  ws: Pick<Workspace, "id" | "planId" | "subscriptionStatus">,
+  ws: Pick<Workspace, "id" | "planId" | "subscriptionStatus" | "trialEndsAt">,
   fn: () => Promise<T>,
 ): Promise<AiBudgetResult<T>> {
   if (!hasFeature(ws, "ai")) return { ok: false, error: "not_entitled" };

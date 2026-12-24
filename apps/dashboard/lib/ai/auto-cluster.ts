@@ -8,7 +8,7 @@ import { consumeAi } from "@/lib/usage";
 import { runAiScoped } from "@/lib/ai/scope";
 import { log } from "@/lib/log";
 
-type WorkspaceLite = Pick<Workspace, "id" | "planId" | "subscriptionStatus">;
+type WorkspaceLite = Pick<Workspace, "id" | "planId" | "subscriptionStatus" | "trialEndsAt">;
 
 /**
  * Fire-and-forget AI initiative suggestion for one item. Shared by every

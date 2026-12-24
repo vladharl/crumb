@@ -80,7 +80,7 @@ export async function nudge(opts: {
         name: workspaces.name,
         slackBotToken: workspaces.slackBotToken,
         planId: workspaces.planId,
-        subscriptionStatus: workspaces.subscriptionStatus,
+        subscriptionStatus: workspaces.subscriptionStatus, trialEndsAt: workspaces.trialEndsAt,
       })
       .from(workspaces)
       .where(eq(workspaces.id, opts.workspaceId))
