@@ -13,6 +13,9 @@ const IS_CLOUD = EDITION === "cloud";
 const nextConfig = {
   reactStrictMode: true,
   output: "standalone",
+  // The build checks the app's types only. The tests read folders that the
+  // Docker image leaves out, and `tsc --noEmit` checks them on GitHub.
+  typescript: { tsconfigPath: "tsconfig.build.json" },
   // The app has no next/image, so its resizing address (/_next/image) stays shut.
   images: { unoptimized: true },
   // Trace workspace packages from the monorepo root so the standalone bundle
