@@ -1,0 +1,226 @@
+/* Views, Filter, Display and Share: the toolbar parts the roadmap and the inbox use. */
+
+.anchor { position: relative; flex: 0 0 auto; }
+.trigger { width: auto; flex: 0 0 auto; white-space: nowrap; }
+.on { border-color: var(--text); }
+.icon { width: 13px; height: 13px; flex-shrink: 0; }
+.word { white-space: nowrap; }
+.badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--text);
+  color: var(--cream);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+/* ── The bar itself ──────────────────────────────────────── */
+.bar { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; }
+.actions { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+.bar .actions { margin-left: auto; }
+
+.notes { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; font-size: var(--fs-sm); color: var(--mute); }
+.notes p { margin: 0; }
+.says {
+  appearance: none;
+  max-width: 100%;
+  margin: 0 -6px;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  font: inherit;
+  color: var(--text);
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+@media (hover: hover) { .says:hover { background: var(--hover); } }
+
+/* ── View menu ───────────────────────────────────────────── */
+.viewMenu { position: relative; flex: 0 1 auto; min-width: 0; }
+.viewMenu > :global(.dd-trigger) { width: auto; min-width: 150px; max-width: 280px; font-weight: 500; }
+.viewList { max-height: min(420px, 60dvh); }
+.part { margin-top: 4px; padding-top: 4px; border-top: var(--border); }
+.partName { display: block; padding: 4px 8px 2px; font-size: var(--fs-xs); font-weight: 600; color: var(--mute); }
+.newView { margin-top: 4px; border-top: var(--border); border-radius: 0 0 var(--r-sm) var(--r-sm); padding-top: 8px; }
+
+/* ── Panel ───────────────────────────────────────────────── */
+.scrim { display: none; }
+.panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 60;
+  max-width: calc(100vw - 32px);
+  max-height: min(560px, calc(100dvh - 160px));
+  display: flex;
+  flex-direction: column;
+  background: var(--paper, var(--surface));
+  border: 1px solid var(--line, var(--hair));
+  border-radius: var(--r-lg);
+  box-shadow: var(--sh-soft);
+  color: var(--text);
+  outline: none;
+  animation: pop var(--dur-base) var(--ease-out-quint);
+}
+/* The panel only takes focus from script. */
+.panel:focus-visible { outline: none; box-shadow: var(--sh-soft); }
+.end { left: auto; right: 0; }
+@keyframes pop { from { opacity: 0; transform: translateY(-4px) scale(.985); } }
+.head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px 4px; }
+.title { font-weight: 600; font-size: var(--fs-body); overflow-wrap: anywhere; }
+.body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 4px 14px 12px; }
+.foot { display: flex; align-items: center; gap: 4px 14px; flex-wrap: wrap; padding: 10px 14px; border-top: var(--border); }
+.count { margin-left: auto; font-size: var(--fs-sm); color: var(--mute); font-variant-numeric: tabular-nums; }
+.done { display: none; }
+
+.link {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 6px;
+  margin: 0 -6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  font: inherit;
+  font-size: var(--fs-sm);
+  color: var(--accent-deep);
+  cursor: pointer;
+}
+.link svg { width: 11px; height: 11px; }
+@media (hover: hover) { .link:hover:not(:disabled) { background: var(--hover); } }
+.link:disabled { color: var(--mute-2); cursor: default; }
+
+/* ── Filter rows ─────────────────────────────────────────── */
+.rows { display: flex; flex-direction: column; gap: 8px; }
+.row { display: flex; align-items: flex-start; gap: 8px; }
+.lead { flex: 0 0 64px; padding: 5px 0 5px 9px; font-size: var(--fs-sm); line-height: 1.4; color: var(--mute); }
+.join { flex: 0 0 64px; }
+.cond { flex: 1 1 0; min-width: 0; display: grid; grid-template-columns: minmax(0, 1.2fr) 112px minmax(0, 1fr); gap: 6px; }
+.field, .op, .value { min-width: 0; }
+.value :global(.dd-trigger) { width: 100%; }
+.typed { padding: 4px 8px; font-size: var(--fs-sm); line-height: 1.4; }
+.typed[aria-invalid] { border-color: var(--err-text); }
+.remove {
+  appearance: none;
+  flex: 0 0 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  color: var(--mute);
+  cursor: pointer;
+}
+.remove svg { width: 11px; height: 11px; }
+@media (hover: hover) { .remove:hover { background: var(--hover); color: var(--text); } }
+.group {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 8px;
+  border: var(--border);
+  border-radius: var(--r-md);
+  background: var(--hover);
+}
+.group .link { align-self: flex-start; margin: 0; }
+
+/* ── Display ─────────────────────────────────────────────── */
+.display { display: flex; flex-direction: column; gap: 8px; }
+.displayRow { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 30px; font-size: var(--fs-sm); }
+.displayRow > :global(.dd) { flex: 0 0 160px; }
+
+/* ── Share and save ──────────────────────────────────────── */
+.form { display: flex; flex-direction: column; gap: 10px; }
+.form :global(.btn) { justify-content: center; }
+.who, .people { display: flex; flex-direction: column; gap: 1px; margin: 0 -8px; }
+.people { margin-top: 6px; padding-top: 6px; border-top: var(--border); max-height: 220px; overflow: auto; }
+.opt {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  font: inherit;
+  font-size: var(--fs-body);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+@media (hover: hover) { .opt:hover:not(:disabled) { background: var(--hover); } }
+.opt:focus-visible { outline: 0; background: var(--hover); box-shadow: inset 2px 0 0 var(--focus-ring); }
+.opt[aria-checked="true"] { font-weight: 500; }
+.opt:disabled { opacity: .5; cursor: default; }
+.tick { width: 12px; height: 12px; flex-shrink: 0; color: var(--accent-deep); }
+.name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shareFoot { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+
+/* ── Phone: a panel is a sheet from the bottom edge ──────── */
+@media (max-width: 640px) {
+  .scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 200;
+    background: var(--brown-30);
+    animation: fade var(--dur-slow) var(--ease-out-quart);
+  }
+  .sheet {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 201;
+    max-width: none;
+    max-height: 82dvh;
+    border-radius: 20px 20px 0 0;
+    border-bottom: 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    animation: rise var(--dur-slow) var(--ease-out-expo);
+  }
+  .grab { position: relative; width: 36px; height: 4px; margin: 8px auto 0; border-radius: 999px; background: var(--hair-strong); flex-shrink: 0; }
+  .grab::before { content: ""; position: absolute; inset: -10px -40px; }
+  .grab, .head { touch-action: none; }
+  .head { padding: 10px 18px 6px; }
+  .title { font-size: 1rem; }
+  .body { padding: 6px 18px 16px; }
+  .foot { padding: 12px 18px 14px; }
+  .foot .count { display: none; }
+  .done { display: inline-flex; margin-left: auto; }
+  .opt { min-height: 42px; }
+  /* A condition takes two lines: what and how, then the value. */
+  .row { gap: 6px; }
+  .lead, .join { flex-basis: 56px; }
+  .lead { padding-left: 0; }
+  .cond { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+  .value { grid-column: 1 / -1; }
+  /* In a group the joining word sits over its row, so the row keeps its width. */
+  .group .row { flex-wrap: wrap; }
+  .group .lead, .group .join { flex: 0 0 100%; }
+  .group .lead { padding: 0; }
+  .group .join > :global(.dd-trigger) { width: 72px; }
+  .viewMenu { flex: 1 1 100%; }
+  .viewMenu > :global(.dd-trigger) { width: 100%; max-width: none; }
+  .viewList { max-width: none; width: 100%; }
+}
+@keyframes fade { from { opacity: 0; } }
+@keyframes rise { from { transform: translateY(100%); } }
+@media (prefers-reduced-motion: reduce) { .panel, .scrim, .sheet { animation: none; } }

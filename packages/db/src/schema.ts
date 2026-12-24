@@ -402,6 +402,8 @@ export const notificationPreferences = pgTable("notification_preferences", {
 
 // A member's saved inbox filters. `query` holds the inbox URL's search params;
 // names are unique per member.
+// Replaced by saved_views (0099 copied the rows). Kept so the release before
+// it still runs after a rollback; nothing reads or writes it now.
 export const inboxViews = pgTable("inbox_views", {
   id: uuid("id").primaryKey().defaultRandom(),
   workspaceUserId: uuid("workspace_user_id").notNull().references(() => workspaceUsers.id, { onDelete: "cascade" }),
@@ -413,6 +415,35 @@ export const inboxViews = pgTable("inbox_views", {
 }));
 
 export type InboxView = typeof inboxViews.$inferSelect;
+
+// A saved view of the roadmap or the inbox: its filter and display, as that
+// page's own URL query. `audience` says who sees it: everyone, the people in
+// saved_view_people, or only the person who made it. Only that person changes
+// it. A shared view outlives them: with no maker, whoever manages the
+// workspace looks after it (lib/views/db.ts).
+export const savedViews = pgTable("saved_views", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  workspaceUserId: uuid("workspace_user_id").references((): AnyPgColumn => workspaceUsers.id, { onDelete: "set null" }),
+  page: varchar("page", { length: 16 }).notNull(), // roadmap | inbox
+  name: varchar("name", { length: 60 }).notNull(),
+  query: text("query").notNull(),
+  audience: varchar("audience", { length: 8 }).notNull().default("me"), // everyone | some | me
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  byPage: index("saved_views_workspace_page_idx").on(t.workspaceId, t.page),
+  uniqName: unique("saved_views_user_page_name_uniq").on(t.workspaceUserId, t.page, t.name),
+}));
+
+export type SavedViewRow = typeof savedViews.$inferSelect;
+
+export const savedViewPeople = pgTable("saved_view_people", {
+  viewId: uuid("view_id").notNull().references(() => savedViews.id, { onDelete: "cascade" }),
+  workspaceUserId: uuid("workspace_user_id").notNull().references(() => workspaceUsers.id, { onDelete: "cascade" }),
+}, (t) => ({
+  pk: primaryKey({ columns: [t.viewId, t.workspaceUserId] }),
+}));
 
 // A saved Insights view. `query` holds the Insights URL's search params.
 // `shared` shows it to the whole team; otherwise only its owner sees it.

@@ -3,20 +3,6 @@
    A row the keyboard moves to scrolls clear of the sticky 52px top bar. */
 .row { scroll-margin-top: 64px; scroll-margin-bottom: 12px; }
 
-/* Saved views, at the end of the toolbar's line. */
-.filtersEnd {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.filtersEnd:empty { display: none; }
-.viewName {
-  width: 180px;
-  padding: 5px 8px;
-  font-size: var(--fs-xs);
-}
-
 /* Keyboard shortcuts sheet */
 .keys {
   display: grid;
