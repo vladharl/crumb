@@ -1,5 +1,5 @@
 {
-  "id": "edb8dff7-423c-402d-8b54-e1863643d15a",
+  "id": "edfa7004-b1f7-4861-bd56-7266f86e2938",
   "prevId": "842a27b9-29cd-4f63-abaf-d925360ddbdc",
   "version": "7",
   "dialect": "postgresql",
@@ -12632,6 +12632,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "github_repos": {
+          "name": "github_repos",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "github_installed_at": {
           "name": "github_installed_at",
           "type": "timestamp with time zone",
@@ -12927,13 +12933,6 @@
         },
         "enterprise": {
           "name": "enterprise",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "unlimited_usage": {
-          "name": "unlimited_usage",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,

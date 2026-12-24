@@ -1,7 +1,8 @@
 import "server-only";
 import { and, desc, eq, inArray, isNull, lt } from "drizzle-orm";
-import { accountUsers, db, fixRuns, items, workspaces, workspaceUsers, type FixRun, type Workspace, type WorkspaceUser } from "@crumb/db";
+import { accountUsers, db, fixRuns, items, workspaceUsers, type FixRun, type Workspace, type WorkspaceUser } from "@crumb/db";
 import { createIssue, githubApi, issueTicketRef } from "@/lib/integrations/github";
+import { githubAccess } from "@/lib/integrations/github-scope";
 import { fixChat, fixConfigured, FIX_MODEL } from "@/lib/ai/fix";
 import { withAiBudget } from "@/lib/ai/run";
 import { newGuard } from "@/lib/ai/guard";
@@ -82,7 +83,7 @@ export async function startFix(ws: Workspace, user: WorkspaceUser, itemShortId: 
 // May a fix start in this repository? In the words of an action's error.
 async function repoReady(ws: Workspace, repo: string, ship: boolean) {
   try {
-    return await checkRepo(ws.githubAppInstallId!, repo, ship);
+    return await checkRepo(githubAccess(ws)!, repo, ship);
   } catch (err) {
     log.error("fix repository check failed", { scope: "crumb/fix", err });
     return { ok: false as const, error: "fix_github" };
@@ -100,7 +101,7 @@ const setRun = (runId: string, v: Partial<typeof fixRuns.$inferInsert>) => db.up
 async function work({ id: runId, auto, ship, hold, limits }: { id: string; auto: boolean; ship: boolean; hold: boolean; limits: FixLimits }, ws: Workspace, item: { id: string; title: string; body: string; type: string }, repo: string, threadUrl: string | null) {
   const set = (v: Partial<typeof fixRuns.$inferInsert>) => setRun(runId, v);
   try {
-    const files = await loadRepo(ws.githubAppInstallId!, repo);
+    const files = await loadRepo(githubAccess(ws)!, repo);
     const r = await writeFix(item, files, fixChat, newGuard, limits);
     if (r.kind === "people") {
       // A fix without a test that proves it is still worth a person's look.
@@ -125,7 +126,7 @@ async function work({ id: runId, auto, ship, hold, limits }: { id: string; auto:
 type Written = { id: string; ship: boolean; summary: string; diff: string; testDiff: string; changedLines: number };
 async function sendToGithub(run: Written, ws: Workspace, itemId: string, repo: string, threadUrl: string | null) {
   const files = [...run.diff.matchAll(/^\+\+\+ b\/(.+)$/gm)].map((m) => m[1]!);
-  const issue = await createIssue(ws.githubAppInstallId!, repo, {
+  const issue = await createIssue(githubAccess(ws)!, repo, {
     title: issueTitle(run.summary),
     body: issueBody({ diff: run.diff, test: run.testDiff, files, changed: run.changedLines, threadUrl }),
     // The one that starts the workflow comes last.
@@ -185,7 +186,7 @@ async function moveItem(runId: string, status: "progress" | "shipped", back = fa
 }
 
 // The workflow's answer: a label on the fix's issue (GitHub webhook, already
-// signature-checked). Scoped to workspaces that hold the sending installation.
+// signature-checked). `holders` are the workspaces that may use this repository.
 // Labels can arrive out of order, so each one only moves a run forward.
 const FROM: Record<string, Array<FixRun["status"]>> = {
   [READY_LABEL]: ["testing"],
@@ -197,20 +198,20 @@ const FROM: Record<string, Array<FixRun["status"]>> = {
 };
 
 // Returns the workspaces where a run ended, for the brake (lib/flow).
-export async function fixLabeled(installationId: string, repo: string, issueNumber: number, label: string): Promise<string[]> {
+export async function fixLabeled(holders: Workspace[], repo: string, issueNumber: number, label: string): Promise<string[]> {
   const from = FROM[label];
-  if (!from) return [];
+  if (!from || holders.length === 0) return [];
   const ended: string[] = [];
   const key = issueTicketRef(repo, issueNumber);
   const runs = await db.select({ id: fixRuns.id, workspaceId: fixRuns.workspaceId, itemId: fixRuns.itemId, status: fixRuns.status, ship: fixRuns.ship, prUrl: fixRuns.prUrl }).from(fixRuns).where(and(
     eq(fixRuns.issueKey, key), inArray(fixRuns.status, from),
-    inArray(fixRuns.workspaceId, db.select({ id: workspaces.id }).from(workspaces).where(eq(workspaces.githubAppInstallId, installationId))),
+    inArray(fixRuns.workspaceId, holders.map((h) => h.id)),
   ));
   if (runs.length === 0) return ended;
   let prUrl: string | null = null;
   const failed = label === PERSON_LABEL || label === UNDONE_LABEL;
   if (!failed && runs.some((r) => !r.prUrl)) {
-    const r = await githubApi(installationId, `/repos/${repo}/issues/${issueNumber}/comments?per_page=100`);
+    const r = await githubApi(githubAccess(holders.find((h) => h.id === runs[0]!.workspaceId)!)!, `/repos/${repo}/issues/${issueNumber}/comments?per_page=100`);
     if (!r.ok) throw new Error(`github_comments_failed: ${r.status}`);
     prUrl = prFromComments(repo, (await r.json()) as Parameters<typeof prFromComments>[1]);
   }

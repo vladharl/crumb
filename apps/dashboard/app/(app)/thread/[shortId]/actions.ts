@@ -18,6 +18,7 @@ import { integrationsAllowed } from "@/lib/entitlements";
 import { isCloud } from "@/lib/tier";
 import * as Linear from "@/lib/integrations/linear";
 import * as Jira from "@/lib/integrations/jira";
+import { githubAccess, nameInScope } from "@/lib/integrations/github-scope";
 import * as Github from "@/lib/integrations/github";
 import { linkTicket, listTickets, unlinkTicket, type TicketInput } from "@/lib/item-tickets";
 import { parseTicketRef } from "@/lib/ticket-ref";
@@ -253,7 +254,7 @@ export async function createExternalTicket(input: CreateExternalTicketInput): Pr
       if (!workspace.githubAppInstallId) return { ok: false, error: "github_not_connected" };
       const repo = input.target ?? workspace.githubDefaultRepo;
       if (!repo) return { ok: false, error: "no_repo" };
-      const issue = await Github.createIssue(workspace.githubAppInstallId, repo, {
+      const issue = await Github.createIssue(githubAccess(workspace)!, repo, {
         title,
         body,
         labels: labels.length ? labels : undefined,
@@ -371,7 +372,7 @@ export async function linkExistingTicket(itemShortId: string, ref: string): Prom
     } else {
       if (!workspace.githubAppInstallId) return { ok: false, error: "github_not_connected" };
       const repo = parsed.repo;
-      const i = await Github.fetchIssue(workspace.githubAppInstallId, repo, parsed.number);
+      const i = await Github.fetchIssue(githubAccess(workspace)!, repo, parsed.number);
       if (i) t = { provider: "github", key: Github.issueTicketRef(repo, i.number), uid: i.nodeId, url: i.url, status: i.state,
         statusCategory: i.state === "closed" ? "done" : "todo" };
     }
@@ -476,7 +477,7 @@ export async function listProviderTargets(provider: Provider): Promise<
   if (provider === "github") {
     if (!workspace.githubAppInstallId) return { ok: false, error: "github_not_connected" };
     try {
-      const repos = await Github.listInstallationRepos(workspace.githubAppInstallId);
+      const repos = await Github.listInstallationRepos(githubAccess(workspace)!);
       return {
         ok: true,
         targets: repos.map(r => ({ id: r.fullName, label: r.fullName })),
@@ -511,7 +512,7 @@ async function recentTickets(
     if (isTracker(provider)) return (await recentTrackerTickets(workspace.trackers, provider, target)).slice(0, 10);
     if (provider === "linear") return await Linear.listRecentIssues((await Linear.liveToken(workspace))!, target, 10);
     if (provider === "jira") return await Jira.listRecentIssues(workspace, target, 10);
-    return await Github.listRecentIssues(workspace.githubAppInstallId!, target, 10);
+    return await Github.listRecentIssues(githubAccess(workspace)!, target, 10);
   } catch (err) {
     // Even on this best-effort path, a revoked token should clear the install.
     if (err instanceof IntegrationAuthError) void clearProviderInstall(workspace.id, err.provider);
@@ -584,7 +585,7 @@ export async function suggestExternalTicket(
       // Linear/Jira for tickets, and the model gets the project framing from
       // the README + tree regardless of where the ticket lands.
       workspace.githubAppInstallId && contextRepo
-        ? Github.getRepoContext(workspace.githubAppInstallId, contextRepo).catch((err) => {
+        ? Github.getRepoContext(githubAccess(workspace)!, contextRepo).catch((err) => {
             log.warn("getRepoContext failed (non-fatal)", { scope: "crumb/ai", err });
             return undefined;
           })
@@ -686,10 +687,11 @@ export async function updateProviderDefault(provider: Provider, target: string):
   if (provider === "github") {
     if (!workspace.githubAppInstallId) return { ok: false, error: "github_not_connected" };
     try {
-      const repos = await Github.listInstallationRepos(workspace.githubAppInstallId);
+      const repos = await Github.listInstallationRepos(githubAccess(workspace)!);
       if (!repos.find(r => r.fullName === target)) return { ok: false, error: "repo_not_found" };
     } catch {
-      // Non-fatal.
+      // Non-fatal, but never past the workspace's own repositories.
+      if (!nameInScope(workspace.githubRepos, target)) return { ok: false, error: "repo_not_found" };
     }
     await db
       .update(workspaces)

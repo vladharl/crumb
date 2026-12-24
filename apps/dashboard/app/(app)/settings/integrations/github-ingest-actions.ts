@@ -6,6 +6,7 @@ import { db, workspaces } from "@crumb/db";
 import { getActiveSession } from "@/lib/server";
 import { isDemo } from "@/lib/demo";
 import { listInstallationRepos } from "@/lib/integrations/github";
+import { githubAccess, nameInScope } from "@/lib/integrations/github-scope";
 import { readGithubIngest } from "@/lib/integrations/github-ingest-config";
 
 export type Result = { ok: true } | { ok: false; error: string };
@@ -13,9 +14,10 @@ export type Result = { ok: true } | { ok: false; error: string };
 export async function listIngestRepos(): Promise<{ ok: true; repos: string[] } | { ok: false; error: string }> {
   const { workspace, user } = await getActiveSession();
   if (user.role !== "admin") return { ok: false, error: "Only admins can change this." };
-  if (!workspace.githubAppInstallId) return { ok: false, error: "Connect GitHub first." };
+  const access = githubAccess(workspace);
+  if (!access) return { ok: false, error: "Connect GitHub first." };
   try {
-    return { ok: true, repos: (await listInstallationRepos(workspace.githubAppInstallId)).map(r => r.fullName) };
+    return { ok: true, repos: (await listInstallationRepos(access)).map(r => r.fullName) };
   } catch {
     return { ok: false, error: "Couldn't load repositories from GitHub. Try again in a few minutes." };
   }
@@ -26,7 +28,7 @@ export async function saveGithubIngest(input: { repos: string[]; read: "both" | 
   if (user.role !== "admin" || isDemo(workspace)) return { ok: false, error: "Only admins can change this." };
   const before = readGithubIngest(workspace.githubIngest);
   const next = readGithubIngest({
-    repos: input.repos,
+    repos: input.repos.filter(r => nameInScope(workspace.githubRepos, r)),
     issues: input.read !== "discussions",
     discussions: input.read !== "issues",
     label: input.label,

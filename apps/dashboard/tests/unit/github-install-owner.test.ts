@@ -92,20 +92,18 @@ describe.skipIf(!reachable && !process.env.CI)("GitHub install callback binds on
   });
   beforeEach(() => fetchSpy.mockClear());
 
-  it("refuses an installation another workspace holds, before asking GitHub", async () => {
-    vi.stubEnv("GITHUB_APP_CLIENT_ID", "Iv1.test");
-    vi.stubEnv("GITHUB_APP_CLIENT_SECRET", "test-client-secret");
+  it("without OAuth, refuses an installation another workspace holds (sharing: github-share.test.ts)", async () => {
+    vi.stubEnv("GITHUB_APP_CLIENT_ID", "");
+    vi.stubEnv("GITHUB_APP_CLIENT_SECRET", "");
     const id = newInstallId();
-    installedAt.set(id, minutesAgo(1));
-    listed = [id]; // even a GitHub user who can reach it doesn't move it
+    installedAt.set(id, minutesAgo(1)); // fresh, so recency alone would admit it
     const holder = await workspace(id);
     const other = await workspace();
 
-    expect(await finish(other, `installation_id=${id}&setup_action=install&code=good`)).toBe("error_install_taken");
-    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(await finish(other, `installation_id=${id}&setup_action=install`)).toBe("error_install_taken");
     expect(await installOf(other)).toBeNull();
     // The holder itself can still finish an update of its own install.
-    expect(await finish(holder, `installation_id=${id}&setup_action=update&code=good`)).toBe("connected");
+    expect(await finish(holder, `installation_id=${id}&setup_action=update`)).toBe("connected");
     expect(await installOf(holder)).toBe(id);
   });
 
