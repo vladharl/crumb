@@ -63,8 +63,10 @@ def hear(audio, kind):
         seconds = (os.path.getsize(wav) - 44) / 32000
         if seconds < 0.5:
             return {"text": "", "language": None, "duration": seconds}
+        # Timestamps stay on: with -nt, long recordings lose words at the cuts
+        # between 30-second windows. The JSON keeps them out of the text.
         subprocess.run(quiet([os.path.join(DIR, "whisper-cli"), "-m", os.path.join(DIR, "model.bin"), "-f", wav, "-l", "auto",
-                              "--vad", "--vad-model", os.path.join(DIR, "vad.bin"), "-nt", "-np", "-oj", "-of", out]),
+                              "--vad", "--vad-model", os.path.join(DIR, "vad.bin"), "-np", "-oj", "-of", out]),
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=HEAR_S, check=True)
         with open(out + ".json", encoding="utf-8", errors="replace") as f:
             j = json.load(f)
