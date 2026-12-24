@@ -104,7 +104,7 @@ export default async function AreasPage({ searchParams }: { searchParams: Promis
       {unplaced > 0 && <UnplacedBar count={unplaced} requests={tree.unplacedItems} ai={canEdit && ai} />}
       <div className={picked ? s.withDetail : undefined}>
         <div className={s.stage} key={view} data-view={view}>{themes.length ? <FlipStage>{body}</FlipStage> : <p className="muted">No requests on the map match these filters.</p>}</div>
-        {picked && <DetailReveal id={picked.name}><AreaDetail area={picked} close={mapHref({ ...state, area: null })} filtered={narrowed} owners={canEdit ? members : undefined} summary={/^[0-9a-f-]{36}$/i.test(picked.name) ? <Suspense fallback={null}><AiSummary kind="area" id={picked.name} path="/areas" bare /></Suspense> : null} /></DetailReveal>}
+        {picked && <DetailReveal id={picked.name}><AreaDetail area={picked} close={mapHref({ ...state, area: null })} filtered={narrowed} owners={canEdit ? members : undefined} summary={/^[0-9a-f-]{36}$/i.test(picked.name) ? <Suspense fallback={null}><AiSummary kind="area" id={picked.name} bare /></Suspense> : null} /></DetailReveal>}
       </div>
     </>
   );
