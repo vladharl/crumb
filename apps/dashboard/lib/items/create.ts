@@ -64,7 +64,7 @@ export type CreateItemInput = {
   // new-submission alert) and it isn't clustered.
   announce?: boolean;
   // false: skip AI triage + embedding. Autopilot already extracted and embedded
-  // the item under its own autopilot_ai allowance.
+  // the item, counted as autopilot_ai.
   triage?: boolean;
   // The pass of an admin's test link: this request may ship without review.
   fixPass?: string;

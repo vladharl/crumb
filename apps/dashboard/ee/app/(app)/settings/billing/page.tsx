@@ -6,20 +6,25 @@ import {
   type BillingInterval, type PaidPlan,
 } from "@/lib/stripe";
 import { ENTERPRISE_FEATURES, PLAN_FEATURES, inTrial, planDisplayName, workspacePlan, type Plan } from "@/lib/entitlements";
-import { getUsageSummary, type UsageMetric } from "@/lib/usage";
+import { getUsageSummary, type AiMetric, type UsageLine } from "@/lib/usage";
 import { formatDate } from "@/lib/timefmt";
 import { log } from "@/lib/log";
 import { applyForProgram } from "./actions";
 import { PROGRAM_MESSAGES, isProgramCode } from "@/lib/programs";
 import { PlanPicker, ManageButton, CheckoutReturn, FeatureList, type FeatureLine, type PlanCard } from "./BillingActions";
 
-const USAGE_LABEL: Record<UsageMetric, string> = {
+const USAGE_LABEL: Record<UsageLine["metric"], string> = {
   ai: "AI operations",
-  agent_ai: "Background reviewer",
-  autopilot_ai: "AI on connected sources",
-  signals_ai: "AI on topics and reviews",
   replay_bytes: "Session replay",
   usage_events: "Usage events",
+};
+
+// What the AI total is made of.
+const AI_PART_LABEL: Record<AiMetric, string> = {
+  ai: "New requests, drafts and Ask",
+  agent_ai: "Background reviewer",
+  autopilot_ai: "Connected sources",
+  signals_ai: "Topics and reviews",
 };
 
 // Each paid plan's card lists what it adds over the plan below it.
@@ -252,6 +257,16 @@ export default async function BillingPage({ searchParams }: {
                         background: near ? "var(--err-text)" : "var(--ember)",
                       }} />
                     </div>}
+                    {line.parts && (
+                      <ul className="col gap-1" aria-label="AI operations by kind" style={{ listStyle: "none", margin: "2px 0 0", padding: "0 0 0 12px" }}>
+                        {line.parts.map(p => (
+                          <li key={p.metric} className="row text-xs muted" style={{ justifyContent: "space-between", alignItems: "baseline" }}>
+                            <span>{AI_PART_LABEL[p.metric]}</span>
+                            <span>{fmt(p.used)}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                   </div>
                 );
               })}

@@ -144,9 +144,9 @@ describe.skipIf(!reachable && !process.env.CI)("feedback sync against Postgres",
     expect(r2!.config).toEqual({ domain: "acme3" });
   });
 
-  it("meters Autopilot apart from the AI suite's budget", async () => {
+  it("meters Autopilot as its own kind, and leaves the last fifth of the AI allowance to people", async () => {
     process.env.CRUMB_TIER = "cloud";
-    process.env.CRUMB_AI_MONTHLY_CAP = "2";
+    process.env.CRUMB_AI_MONTHLY_CAP = "3";
     const ws = { ...(await newWorkspace()), planId: "team", subscriptionStatus: "active" };
     const run = () => withAutopilotBudget(ws, async () => "ran");
     expect(await run()).toEqual({ ok: true, value: "ran" });

@@ -97,10 +97,11 @@ describe("topic math", () => {
 
 describe("AI allowance", () => {
   it("grants up to the cap, then nothing", async () => {
-    const ws = await workspace();
-    expect(await consumeAiUnits(ws, "signals_ai_test", 50, 30)).toBe(30);
-    expect(await consumeAiUnits(ws, "signals_ai_test", 50, 30)).toBe(20);
-    expect(await consumeAiUnits(ws, "signals_ai_test", 50, 5)).toBe(0);
+    // Background AI stops at 80% of the plan's 10,000.
+    const ws = { ...(await workspace()), planId: "growth", subscriptionStatus: "active" };
+    expect(await consumeAiUnits(ws, "signals_ai", 7_990)).toBe(7_990);
+    expect(await consumeAiUnits(ws, "signals_ai", 30)).toBe(10);
+    expect(await consumeAiUnits(ws, "signals_ai", 5)).toBe(0);
   });
 });
 
