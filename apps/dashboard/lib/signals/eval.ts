@@ -3,7 +3,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { db, signalEvals, type EvalResult, type GoldRow, type Workspace } from "@crumb/db";
 import { embedBatch, EMBEDDINGS_MODEL } from "@/lib/ai/embeddings";
 import { readSignals } from "@/lib/ai/signals";
-import { consumeAiUnits, signalsAiCap } from "@/lib/usage";
+import { consumeAiUnits } from "@/lib/usage";
 import { runAiScoped } from "@/lib/ai/scope";
 import { log } from "@/lib/log";
 import { parseObjects } from "./parse";
@@ -103,10 +103,10 @@ export async function runEval(ws: Workspace, evalId: string, budgetMs = 90_000):
   if (!signalsAiReady(ws)) return fail("Crumb AI is off for this workspace.");
   const topics = (await activeTopics(ws.id)) as Topic[];
   if (!topics.length && ev.rows.some(r => r.topic)) return fail("There are no topics to test yet.");
-  // One unit per row embedded, one per row read: reserve all of it up front.
-  const units = ev.rows.length + ev.rows.filter(r => r.sentiment != null).length;
-  const granted = await consumeAiUnits(ws, "signals_ai", signalsAiCap(ws), units);
-  if (granted < units) return fail(`This test needs ${units.toLocaleString("en-US")} AI units and the monthly allowance has ${granted.toLocaleString("en-US")} left.`);
+  // One operation per batch below: reserve all of it up front.
+  const units = Math.ceil(ev.rows.length / 64) + Math.ceil(ev.rows.filter(r => r.sentiment != null).length / 20);
+  const granted = await consumeAiUnits(ws, "signals_ai", units);
+  if (granted < units) return fail(`This test needs ${units.toLocaleString("en-US")} AI operations and this month has ${granted.toLocaleString("en-US")} left for background work.`);
   const deadline = Date.now() + budgetMs;
   return runAiScoped({ noFallback: ws.aiFallbackDisabled === true }, async () => {
     const best: Array<{ topic: Topic; score: number } | null> = [];

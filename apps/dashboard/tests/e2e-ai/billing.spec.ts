@@ -138,6 +138,7 @@ test("a Team subscriber's notice says Change plan, and billing offers Growth abo
 
 test("an Enterprise workspace with unlimited usage reads as that, with no subscription to manage", async ({ page }) => {
   psql(`UPDATE workspaces SET plan_id = 'growth', subscription_status = 'active', enterprise = true, unlimited_usage = true WHERE ${WS}`);
+  psql(`DELETE FROM usage_counters WHERE metric LIKE '%ai' AND workspace_id IN (SELECT id FROM workspaces WHERE ${WS})`);
   psql(`INSERT INTO usage_counters (workspace_id, metric, period, count) SELECT id, 'agent_ai', to_char(now() at time zone 'UTC', 'YYYY-MM'), 2 FROM workspaces WHERE ${WS} ON CONFLICT (workspace_id, metric, period) DO UPDATE SET count = 2`);
   try {
     await page.goto("/settings/billing");
@@ -146,7 +147,9 @@ test("an Enterprise workspace with unlimited usage reads as that, with no subscr
     await expect(main.getByText("Growth", { exact: true })).toHaveCount(0);
     await expect(main.getByText("Single sign-on and SCIM")).toBeVisible();
     await expect(main.getByText("Health information protection")).toBeVisible();
-    await expect(main.getByText("Background reviewer")).toBeVisible();
+    await expect(main.getByRole("list", { name: "AI operations by kind" }).getByRole("listitem")).toHaveText([
+      "New requests, drafts and Ask0", "Background reviewer2", "Connected sources0", "Topics and reviews0",
+    ]);
     await expect(main.getByText("2 / Unlimited")).toBeVisible();
     await expect(main.getByText("10,000")).toHaveCount(0);
     await expect(main.getByRole("button", { name: "Manage subscription" })).toHaveCount(0);

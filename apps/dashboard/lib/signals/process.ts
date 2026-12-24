@@ -4,7 +4,7 @@ import { db, signals, signalTopics, type Workspace } from "@crumb/db";
 import { embedBatch, embeddingsConfigured, EMBEDDINGS_MODEL } from "@/lib/ai/embeddings";
 import { nameTopic, readSignals, signalsAiConfigured } from "@/lib/ai/signals";
 import { hasFeature } from "@/lib/entitlements";
-import { consumeAiUnits, signalsAiCap } from "@/lib/usage";
+import { consumeAiUnits } from "@/lib/usage";
 import { runAiScoped } from "@/lib/ai/scope";
 import { log } from "@/lib/log";
 import { addToCentroid, greedyClusters, nearest, type TopicVec } from "./cluster";
@@ -15,8 +15,8 @@ import { bumpTaxonomy } from "./taxonomy";
 //   2. place   each one in the nearest topic, if close enough
 //   3. read    sentiment, sentiment per topic and an English gist, 20 a call
 //   4. find    new topics: cluster what nothing caught, name each cluster
-// Cloud only (the AI modules are stubs on self-host). Paid from the
-// "signals_ai" allowance: one unit per signal embedded, one per signal read.
+// Cloud only (the AI modules are stubs on self-host). Paid from the workspace's
+// AI allowance as "signals_ai": one operation per batch sent to a model.
 // A run stops at its time budget; the rest waits for the next run.
 
 const EMBED_BATCH = 64;
@@ -48,7 +48,6 @@ export async function processWorkspace(ws: Workspace, budgetMs = 60_000): Promis
   const res: ProcessResult = { embedded: 0, placed: 0, read: 0, newTopics: [] };
   if (!signalsAiReady(ws)) return { ...res, skipped: "ai_off" };
   const deadline = Date.now() + budgetMs;
-  const cap = signalsAiCap(ws);
   // Sources an admin turned AI off for (Settings > Privacy and AI) are never sent.
   const offKinds = [...new Set((ws.aiOffSources ?? []).flatMap(s => (s === "native" ? ["crumb", "api", "reaction"] : s === "appstore" ? ["appstore", "testflight"] : [s])))];
   const notOff = offKinds.length ? sql`${signals.kind} NOT IN (${sql.join(offKinds.map(k => sql`${k}`), sql`, `)})` : sql`true`;
@@ -57,13 +56,11 @@ export async function processWorkspace(ws: Workspace, budgetMs = 60_000): Promis
 
     // 1 + 2. Embed and place.
     while (Date.now() < deadline && res.embedded < MAX_PER_RUN) {
-      const todo = (await db.select({ id: signals.id, kind: signals.kind, title: signals.title, body: signals.body })
+      const batch = (await db.select({ id: signals.id, kind: signals.kind, title: signals.title, body: signals.body })
         .from(signals).where(and(eq(signals.workspaceId, ws.id), isNull(signals.embeddedAt), notOff))
         .orderBy(asc(signals.createdAt)).limit(EMBED_BATCH));
-      if (!todo.length) break;
-      const granted = await consumeAiUnits(ws, "signals_ai", cap, todo.length);
-      if (!granted) { res.skipped = "cap"; break; }
-      const batch = todo.slice(0, granted);
+      if (!batch.length) break;
+      if (!await consumeAiUnits(ws, "signals_ai", 1)) { res.skipped = "cap"; break; }
       const vecs = await embedBatch(batch.map(r => [r.title, r.body].filter(Boolean).join("\n").slice(0, 2000)));
       if (vecs.every(v => !v)) { res.skipped = "embed_failed"; break; }
       // One statement per batch: the vectors, and the topic each lands in.
@@ -91,13 +88,11 @@ export async function processWorkspace(ws: Workspace, budgetMs = 60_000): Promis
     const names = named.map(t => t.name);
     const byName = new Map(named.map(t => [t.name, t.id]));
     while (Date.now() < deadline && res.read < MAX_PER_RUN) {
-      const todo = await db.select({ id: signals.id, title: signals.title, body: signals.body, lang: signals.lang })
+      const batch = await db.select({ id: signals.id, title: signals.title, body: signals.body, lang: signals.lang })
         .from(signals).where(and(eq(signals.workspaceId, ws.id), isNull(signals.readAt), sql`${signals.embeddedAt} IS NOT NULL`, notOff))
         .orderBy(asc(signals.createdAt)).limit(READ_BATCH);
-      if (!todo.length) break;
-      const granted = await consumeAiUnits(ws, "signals_ai", cap, todo.length);
-      if (!granted) { res.skipped = "cap"; break; }
-      const batch = todo.slice(0, granted);
+      if (!batch.length) break;
+      if (!await consumeAiUnits(ws, "signals_ai", 1)) { res.skipped = "cap"; break; }
       const out = await readSignals(batch.map(r => ({ id: r.id, text: [r.title, r.body].filter(Boolean).join(". "), lang: r.lang })), names);
       if (!out) { res.skipped = "read_failed"; break; }
       const got = new Map(out.map(o => [o.id, o]));
@@ -159,7 +154,7 @@ async function discoverTopics(ws: Workspace, topics: Array<TopicVec & { name: st
   const taken = topics.map(t => t.name);
   for (const c of clusters) {
     const samples = c.members.slice(0, 12).map(i => [loose[i]!.title, loose[i]!.body].filter(Boolean).join(". "));
-    if (!await consumeAiUnits(ws, "signals_ai", signalsAiCap(ws), 1)) break;
+    if (!await consumeAiUnits(ws, "signals_ai", 1)) break;
     const named = await nameTopic(samples, [...taken, ...made]);
     if (!named || taken.concat(made).some(n => n.toLowerCase() === named.name.toLowerCase())) continue;
     const parent = nearest(c.centroid, topics.filter(t => !t.parentId), PARENT_MIN());

@@ -6,7 +6,7 @@ import {
 } from "@crumb/db";
 import { CLOSED_STATUSES } from "@crumb/ui";
 import { log } from "@/lib/log";
-import { aiCap, consumeAiMetric } from "@/lib/usage";
+import { consumeAiMetric } from "@/lib/usage";
 import { runAiScoped } from "@/lib/ai/scope";
 import { aiQueueStats } from "@/lib/ai/aistack";
 import { AGENT_MODEL, agentAiConfigured, agentAsk } from "@/lib/ai/agent";
@@ -82,8 +82,8 @@ export async function runWorkspace(ws: Ws, deadline: number): Promise<RunResult>
   let cursor: Date | null = lastCursor?.at ?? null;
 
   // The model is asked only when there is something new to look at, and a
-  // run that asks counts one unit of its own meter ("agent_ai"), so the
-  // reviewer never eats the team's monthly Crumb AI.
+  // run that asks counts one operation ("agent_ai"). It stops
+  // before the shared allowance is gone (aiCapFor).
   let metered = false;
   let noFallback = false;
   // `build` makes the prompt with a fresh guard (lib/ai/guard.ts); the answer
@@ -93,7 +93,7 @@ export async function runWorkspace(ws: Ws, deadline: number): Promise<RunResult>
     if (res.modelCalls >= MAX_CALLS) throw new Stop("budget");
     if (aiQueueStats().waiting > 0) throw new Stop("yield");
     if (!metered) {
-      const c = await consumeAiMetric(ws, "agent_ai", aiCap(ws));
+      const c = await consumeAiMetric(ws, "agent_ai");
       if (!c.ok) throw new Stop("cap");
       metered = true;
       noFallback = c.noFallback;
@@ -106,7 +106,7 @@ export async function runWorkspace(ws: Ws, deadline: number): Promise<RunResult>
     if (Date.now() > deadline || res.modelCalls >= MAX_CALLS) throw new Stop("budget");
     if (aiQueueStats().waiting > 0) throw new Stop("yield");
     if (!metered) {
-      const c = await consumeAiMetric(ws, "agent_ai", aiCap(ws));
+      const c = await consumeAiMetric(ws, "agent_ai");
       if (!c.ok) throw new Stop("cap");
       metered = true;
       noFallback = c.noFallback;

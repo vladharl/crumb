@@ -21,7 +21,7 @@ import { findDuplicatesForVector } from "@/lib/ai/dedup";
 import type { AiBudgetResult } from "@/lib/ai/run";
 import { hasFeature } from "@/lib/entitlements";
 import { isBlockedSender } from "@/lib/items/delete";
-import { aiCap, consumeAiMetric } from "@/lib/usage";
+import { consumeAiMetric } from "@/lib/usage";
 import { runAiScoped } from "@/lib/ai/scope";
 import { aiAllowedFor, redactFor, redactRecord } from "@/lib/privacy/policy";
 import { log } from "@/lib/log";
@@ -50,18 +50,16 @@ function emptyOutcome(): IngestOutcome {
   return { promoted: 0, attached: 0, held: 0, dropped: 0, skipped: 0 };
 }
 
-// Autopilot's AI runs on its own monthly allowance: usage_counters metric
-// "autopilot_ai", the same size as the plan's AI allowance (aiCap, which
-// CRUMB_AI_MONTHLY_CAP overrides) but counted apart from the "ai" metric that
-// triage, Ask, drafts and clustering share, so a connector backlog can't use
-// those up for the month. One unit per extraction, one per embedding. Past the
-// allowance, records land raw in the Inbox for review.
+// Autopilot's AI comes out of the workspace's shared monthly allowance, counted
+// as "autopilot_ai". It stops before the allowance is gone (aiCapFor), so a
+// connector backlog can't use up triage, Ask and drafts. One operation per
+// extraction, one per embedding. Past that, records land raw in the Inbox.
 export async function withAutopilotBudget<T>(
   ws: Pick<Workspace, "id" | "planId" | "subscriptionStatus" | "trialEndsAt">,
   fn: () => Promise<T>,
 ): Promise<AiBudgetResult<T>> {
   if (!hasFeature(ws, "ai")) return { ok: false, error: "not_entitled" };
-  const consumed = await consumeAiMetric(ws, "autopilot_ai", aiCap(ws));
+  const consumed = await consumeAiMetric(ws, "autopilot_ai");
   if (!consumed.ok) return { ok: false, error: "ai_cap_reached" };
   return { ok: true, value: await runAiScoped({ noFallback: consumed.noFallback }, fn) };
 }
