@@ -465,18 +465,19 @@ class _ScreensState extends State<_Screens> with WidgetsBindingObserver {
       _Form() => words['shareFeedback'],
       _Request() => thread?.title ?? requests?.where((x) => x.shortId == r.id).firstOrNull?.title ?? '',
     };
+    final theme = ThemeData(
+      brightness: look.dark ? Brightness.dark : Brightness.light, scaffoldBackgroundColor: look.ground,
+      textSelectionTheme: TextSelectionThemeData(cursorColor: look.ink, selectionColor: look.fill.withValues(alpha: 0.3), selectionHandleColor: look.fill),
+    );
     final page = PopScope(
       canPop: atFirst && menu == null,
       onPopInvokedWithResult: (did, _) { if (!did) _back(); },
       child: Theme(
-        data: ThemeData(
-          brightness: look.dark ? Brightness.dark : Brightness.light, scaffoldBackgroundColor: look.ground,
-          textSelectionTheme: TextSelectionThemeData(cursorColor: look.ink, selectionColor: look.fill.withValues(alpha: 0.3), selectionHandleColor: look.fill),
-        ),
+        data: theme,
         child: Scaffold(
           body: SafeArea(
             child: DefaultTextStyle(
-              style: _text.copyWith(color: look.ink),
+              style: theme.textTheme.bodyMedium!.merge(_text).copyWith(color: look.ink, letterSpacing: 0),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 ConstrainedBox(
                   constraints: const BoxConstraints(minHeight: 56),
@@ -542,7 +543,7 @@ class _ScreensState extends State<_Screens> with WidgetsBindingObserver {
               const SizedBox(height: 3),
               Text(line, style: (unread ? _strongSmall : _small).copyWith(color: unread ? look.ink : look.muted)),
             ])),
-            if (unread) Padding(padding: const EdgeInsetsDirectional.only(start: 12), child: _Dot(look.fill)),
+            if (unread) Padding(padding: const EdgeInsetsDirectional.only(start: 12), child: _Dot(look.mark)),
           ]),
         ),
       ),
@@ -695,17 +696,19 @@ class _ScreensState extends State<_Screens> with WidgetsBindingObserver {
         if (rec != null)
           removable(
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16), decoration: BoxDecoration(color: look.card, borderRadius: BorderRadius.circular(12)),
+              height: 72, padding: const EdgeInsets.symmetric(horizontal: 16), decoration: BoxDecoration(color: look.card, borderRadius: BorderRadius.circular(12)),
               child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.mic_none, size: 20, color: look.ink), const SizedBox(width: 6), Text(_time(voiceLength), style: _strongSmall)]),
             ),
             words['voiceNote'], () { voice = null; note = null; },
           ),
         for (final (i, f) in files.indexed)
           removable(
-            ClipRRect(borderRadius: BorderRadius.circular(12), child: ColoredBox(
-              color: look.card,
+            Container(
+              // The outline shows a white picture on a white form.
+              foregroundDecoration: BoxDecoration(border: Border.all(color: look.line), borderRadius: BorderRadius.circular(12)),
+              decoration: BoxDecoration(color: look.card, borderRadius: BorderRadius.circular(12)), clipBehavior: Clip.antiAlias,
               child: Image.file(File(f.path), width: 72, height: 72, cacheWidth: 288, fit: BoxFit.cover, semanticLabel: '${words['photoLibrary']} ${i + 1}', errorBuilder: (_, _, _) => const SizedBox.square(dimension: 72)),
-            )),
+            ),
             '${words['photoLibrary']} ${i + 1}', () => files.remove(f),
           ),
       ]),

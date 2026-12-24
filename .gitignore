@@ -56,3 +56,5 @@ sdks/demo/android/.gradle/
 sdks/demo/android/.kotlin/
 sdks/demo/android/local.properties
 xcuserdata/
+sdks/android/build/
+/.build/

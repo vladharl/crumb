@@ -1,0 +1,65 @@
+name: sdk-release
+
+# Publishes one mobile SDK, by hand. The iOS SDK needs no upload: Swift Package
+# Manager reads the repository's version tags.
+#   npm      secret NPM_TOKEN
+#   maven    secrets MAVEN_USERNAME, MAVEN_PASSWORD (a Central Portal token),
+#            SIGNING_KEY, SIGNING_PASSWORD
+#   pub.dev  the first version goes up by hand (`flutter pub publish`), then
+#            turn on publishing from this repository on pub.dev
+on:
+  workflow_dispatch:
+    inputs:
+      sdk:
+        description: Which SDK
+        type: choice
+        options: [react-native, android]
+      dry_run:
+        description: Build and check only
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  react-native:
+    if: inputs.sdk == 'react-native'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - run: npm publish --access public ${{ inputs.dry_run && '--dry-run' || '--provenance' }}
+        working-directory: sdks/react-native
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+  android:
+    if: inputs.sdk == 'android'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.14.3"
+      - run: gradle -p sdks/android :crumb-core:test publish --console=plain
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+      - run: cd sdks/android/build/maven && find . -name 'maven-metadata*' -delete && zip -r ../bundle.zip . && unzip -l ../bundle.zip
+      # The upload waits in the Central Portal until someone presses Publish there.
+      - if: ${{ !inputs.dry_run }}
+        run: |
+          curl --fail-with-body -H "Authorization: Bearer $(printf '%s:%s' "$MAVEN_USERNAME" "$MAVEN_PASSWORD" | base64 -w0)" \
+            -F bundle=@sdks/android/build/bundle.zip 'https://central.sonatype.com/api/v1/publisher/upload?publishingType=USER_MANAGED&name=crumb-android'
+        env:
+          MAVEN_USERNAME: ${{ secrets.MAVEN_USERNAME }}
+          MAVEN_PASSWORD: ${{ secrets.MAVEN_PASSWORD }}

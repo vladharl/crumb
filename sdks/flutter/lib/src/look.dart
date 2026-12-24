@@ -11,6 +11,9 @@ class Look {
   final Color fill, onFill, ground, card, ink, muted, line, alert;
   final bool dark;
 
+  /// The unread mark: the fill, unless that is hard to see on a card.
+  Color get mark => contrast(fill, card) >= 3 ? fill : ink;
+
   // Stored for every workspace that never picked a color (the widget has the same rule).
   static const _stock = Color(0xFF2F5BFF);
   static const _green = Color(0xFF1D5540);

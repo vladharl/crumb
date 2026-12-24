@@ -6,6 +6,8 @@ import Foundation
 /// The screens' colors, as 0xRRGGBB.
 struct Look: Equatable {
     let fill, onFill, ground, card, ink, muted, line, alert: Int
+    /// The unread mark: the fill, unless that is hard to see on a card.
+    var mark: Int { Self.contrast(fill, card) >= 3 ? fill : ink }
 
     // Stored for every workspace that never picked a color (the widget has the same rule).
     private static let stock = 0x2F5BFF

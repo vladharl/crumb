@@ -3,7 +3,7 @@
 import { CrumbError } from "./core";
 import { STRINGS } from "./strings";
 
-export type Look = { fill: string; onFill: string; ground: string; card: string; ink: string; muted: string; line: string; alert: string };
+export type Look = { fill: string; onFill: string; ground: string; card: string; ink: string; muted: string; line: string; alert: string; mark: string };
 
 // Stored for every workspace that never picked a color (the widget has the same rule).
 const STOCK = "#2F5BFF";
@@ -32,10 +32,13 @@ export function lookOf(accent: string | null | undefined, dark: boolean): Look {
   const ink = dark ? "#EDEFEA" : "#18211C";
   // A color that would vanish on this ground gives way to the ink.
   const fill = contrast(picked, ground) >= 1.25 ? picked : ink;
+  const card = dark ? "#212622" : "#F3F4F1";
   return {
     fill, onFill: contrast("#FFFFFF", fill) >= 4.5 ? "#FFFFFF" : "#18211C",
-    ground, card: dark ? "#212622" : "#F3F4F1", ink,
+    ground, card, ink,
     muted: dark ? "#A3ABA5" : "#5F6862", line: dark ? "#333A35" : "#DFE2DD", alert: dark ? "#F08A95" : "#B3283A",
+    // The unread mark: the fill, unless that is hard to see on a card.
+    mark: contrast(fill, card) >= 3 ? fill : ink,
   };
 }
 

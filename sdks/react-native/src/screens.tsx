@@ -289,7 +289,7 @@ function Row({ title, line, unread, look, onPress }: { title: string; line: stri
         <Text numberOfLines={2} style={[s.strong, { color: look.ink }]}>{title}</Text>
         <Text style={[unread ? s.strongSmall : s.small, { color: unread ? look.ink : look.muted, marginTop: 3 }]}>{line}</Text>
       </View>
-      {unread ? <View style={[s.dot, { backgroundColor: look.fill, marginLeft: 12 }]} /> : null}
+      {unread ? <View style={[s.dot, { backgroundColor: look.mark, marginLeft: 12 }]} /> : null}
     </Pressable>
   );
 }
@@ -454,7 +454,7 @@ function Choice({ label, picture, on, look, onPress }: { label: string; picture?
   return (
     <Pressable onPress={onPress} accessibilityRole="menuitem" accessibilityState={{ selected: !!on }}
       style={({ pressed }) => [s.choice, { backgroundColor: on || pressed ? look.card : look.ground }]}>
-      {picture ? <Image source={{ uri: picture }} style={s.peek} /> : null}
+      {picture ? <Image source={{ uri: picture }} style={[s.peek, { borderColor: look.line }]} /> : null}
       <Text style={[on ? s.strong : s.text, s.fill, { color: look.ink }]}>{label}</Text>
       {on ? <Icon name="check" color={look.ink} size={18} /> : null}
     </Pressable>
@@ -482,7 +482,7 @@ function Attachments({ look, words, pictures, voice, open, remove, removeVoice }
       ) : null}
       {pictures.map((x, i) => (
         <View key={x.uri} style={s.attached}>
-          <Image source={{ uri: x.uri }} accessibilityLabel={`${t("photoLibrary")} ${i + 1}`} style={[s.thumb, { backgroundColor: look.card }]} />
+          <Image source={{ uri: x.uri }} accessibilityLabel={`${t("photoLibrary")} ${i + 1}`} style={[s.thumb, { backgroundColor: look.card, borderColor: look.line }]} />
           {cross(`${t("photoLibrary")} ${i + 1}`, () => remove(i))}
         </View>
       ))}
@@ -651,10 +651,10 @@ const s = StyleSheet.create({
     shadowColor: "#000", shadowOpacity: 0.18, shadowRadius: 14, shadowOffset: { width: 0, height: 4 }, elevation: 8,
   },
   choice: { flexDirection: "row", alignItems: "center", minHeight: 50, paddingHorizontal: 12, borderRadius: 10 },
-  peek: { width: 24, height: 40, borderRadius: 5, marginRight: 12 },
+  peek: { width: 24, height: 40, borderRadius: 5, borderWidth: 1, marginRight: 12 },
   strip: { flexGrow: 0, marginTop: 4 },
   attached: { paddingTop: 14, paddingRight: 14 },
-  thumb: { width: 72, height: 72, borderRadius: 12 },
+  thumb: { width: 72, height: 72, borderRadius: 12, borderWidth: 1 },
   voice: { flexDirection: "row", alignItems: "center", height: 72, borderRadius: 12, paddingHorizontal: 16 },
   cross: { position: "absolute", top: -8, right: -8, width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   crossDot: { width: 24, height: 24, borderRadius: 12, alignItems: "center", justifyContent: "center" },

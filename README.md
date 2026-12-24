@@ -75,7 +75,7 @@ Crumb is free to self-host under AGPL-3.0. [Crumb Cloud](https://crumb.localhost
 - [REST API, OAuth apps and webhooks](docs/API.md), and an [MCP server](docs/API.md#mcp-server) for Claude, Cursor and other assistants.
 - Custom roles, an audit log, redaction, retention rules and data requests.
 - Single sign-on, SCIM and [health data protection](docs/HIPAA.md) with an Enterprise license.
-- [iOS, Android and React Native SDKs](sdks/README.md) and a [browser extension](integrations/browser-extension/README.md), all in beta.
+- [iOS, Android, React Native and Flutter SDKs](sdks/README.md) and a [browser extension](integrations/browser-extension/README.md), all in beta.
 
 "Beta" features are ready to try, and they can still change.
 
@@ -89,7 +89,7 @@ crumb/
 ├── packages/
 │   ├── db/             # Drizzle schema, Postgres client and sample data
 │   └── ui/             # Shared design system
-├── sdks/               # iOS, Android and React Native
+├── sdks/               # iOS, Android, React Native and Flutter
 ├── integrations/       # Salesforce app, Zendesk app, browser extension
 ├── docs/               # API reference, HIPAA guide
 └── demos/              # Playwright and Remotion scripts for the demo video

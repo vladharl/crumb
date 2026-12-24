@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { zip, files, SDKS, OUT_DIR } from "../../../../sdks/pack.mjs";
+import { outputs } from "../../../../sdks/strings.mjs";
 import { RESERVED_SLUGS } from "@/lib/provision";
 
 // The download zips on Settings > Install are built from sdks/ by
@@ -22,7 +23,12 @@ describe("mobile SDK download zips", () => {
     expect(files("android")).toEqual(expect.arrayContaining([
       "crumb-core/src/main/kotlin/com/crumb/sdk/Crumb.kt", "crumb/src/main/kotlin/com/crumb/sdk/android/CrumbAndroid.kt",
     ]));
-    expect(files("react-native")).toEqual(expect.arrayContaining(["src/core.ts", "src/index.ts", "package.json"]));
+    expect(files("react-native")).toEqual(expect.arrayContaining(["src/core.ts", "src/index.ts", "src/screens.tsx", "package.json"]));
+    expect(files("flutter")).toEqual(expect.arrayContaining(["pubspec.yaml", "lib/crumb_flutter.dart", "lib/src/core.dart"]));
+  });
+
+  it("has the screens' words up to date with the widget (node sdks/strings.mjs)", async () => {
+    for (const [path, text] of Object.entries(await outputs())) expect(readFileSync(join(__dirname, "../../../../sdks", path), "utf8") === text, path).toBe(true);
   });
 
   it("keeps /sdk out of workspace slugs", () => {

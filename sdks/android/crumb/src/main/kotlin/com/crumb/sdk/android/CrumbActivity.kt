@@ -302,7 +302,7 @@ class CrumbActivity : Activity() {
         words.addView(text(title, 16f, look.ink, MEDIUM).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END })
         words.addView(text(line, 14f, if (unread) look.ink else look.muted, if (unread) MEDIUM else null).apply { setPadding(0, kit.dp(3), 0, 0) })
         addView(words, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-        if (unread) addView(View(context).apply { background = kit.round(look.fill, 5f) }, LinearLayout.LayoutParams(kit.dp(10), kit.dp(10)).apply { marginStart = kit.dp(12) })
+        if (unread) addView(View(context).apply { background = kit.round(look.mark, 5f) }, LinearLayout.LayoutParams(kit.dp(10), kit.dp(10)).apply { marginStart = kit.dp(12) })
         if (open != null) setOnClickListener { open() }
     }
 
@@ -552,6 +552,8 @@ class CrumbActivity : Activity() {
                 scaleType = ImageView.ScaleType.CENTER_CROP
                 background = kit.round(look.card, 12f)
                 clipToOutline = true
+                // The outline shows a white picture on a white form.
+                foreground = kit.round(0, 12f, look.line)
                 setImageBitmap(BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply { inSampleSize = 4 }))
             }
             line.addView(removable(pic, kit.dp(72), "${words["photoLibrary"]} ${i + 1}", !busy) { files.remove(f); f.delete(); draw() })
@@ -642,6 +644,8 @@ class CrumbActivity : Activity() {
                 scaleType = ImageView.ScaleType.CENTER_CROP
                 background = kit.round(look.card, 14f)
                 clipToOutline = true
+                // The outline shows a white picture on a white form.
+                foreground = kit.round(0, 12f, look.line)
                 contentDescription = f.name
                 loadInto(this, f.url)
             } else LinearLayout(context).apply {

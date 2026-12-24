@@ -418,7 +418,7 @@ private struct Row: View {
                 Text(line).font(.subheadline.weight(unread ? .semibold : .regular)).foregroundColor(Color(rgb: unread ? look.ink : look.muted))
             }
             Spacer(minLength: 0)
-            if unread { Circle().fill(Color(rgb: look.fill)).frame(width: 10, height: 10) }
+            if unread { Circle().fill(Color(rgb: look.mark)).frame(width: 10, height: 10) }
         }
         .padding(.horizontal, 16).padding(.vertical, 14)
         .frame(maxWidth: .infinity, minHeight: 64)

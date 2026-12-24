@@ -7,6 +7,9 @@ import kotlin.math.pow
 
 /** The screens' colors, as 0xAARRGGBB. */
 data class Look(val fill: Int, val onFill: Int, val ground: Int, val card: Int, val ink: Int, val muted: Int, val line: Int, val alert: Int) {
+    /** The unread mark: the fill, unless that is hard to see on a card. */
+    val mark: Int get() = if (contrast(fill, card) >= 3) fill else ink
+
     companion object {
         // Stored for every workspace that never picked a color (the widget has the same rule).
         private const val STOCK = 0x2F5BFF

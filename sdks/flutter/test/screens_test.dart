@@ -179,7 +179,7 @@ void main() {
     expect(find.textContaining('Saved.'), findsOneWidget);
     await shot(t, '8-offline');
     server.online = true;
-    await t.runAsync(() => crumb.flush(force: true));
+    crumb.flush(force: true).ignore();
     await settle(t);
     expect(find.text('Waiting to send'), findsNothing);
     expect(find.text('Written in the tunnel'), findsOneWidget);
