@@ -1,9 +1,14 @@
 # Crumb for Flutter
 
-Add this folder to `pubspec.yaml` as a path package. Flutter 3.35+, iOS and Android.
+```sh
+flutter pub add crumb_flutter path_provider
+```
+
+Flutter 3.35+, iOS and Android.
 
 ```dart
 import 'package:crumb_flutter/crumb_flutter.dart';
+import 'package:path_provider/path_provider.dart';
 
 final crumb = Crumb(
   baseUrl: 'https://your-crumb-host',
