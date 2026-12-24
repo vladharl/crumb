@@ -22,7 +22,7 @@ export default async function InstallPage() {
   const { workspace, user } = await getActiveSession();
   const cloud = isCloud();
   const push = await connectedFirebase(workspace.id);
-  const s = installSnippets(headers(), workspace.slug);
+  const s = installSnippets(await headers(), workspace.slug);
   const inboundDomain = process.env.CRUMB_INBOUND_DOMAIN?.trim() || null;
   // The capture address only verifies when CRUMB_INBOUND_SECRET signs it.
   const captureAddress = inboundDomain && inboundSecret() ? buildInboxAddress(workspace.slug, inboundDomain) : null;

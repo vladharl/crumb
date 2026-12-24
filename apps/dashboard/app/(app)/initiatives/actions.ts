@@ -402,7 +402,7 @@ export async function reorderInitiatives(
   }
 
   if (column) {
-    const origin = originFromHeaders(headers());
+    const origin = originFromHeaders(await headers());
     for (const id of orderedIds) {
       const p = prevById.get(id);
       // A shipped initiative shows in Shipped, so a column change is no news.

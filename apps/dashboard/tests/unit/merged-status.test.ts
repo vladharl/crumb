@@ -55,7 +55,7 @@ describe.skipIf(!reachable && !process.env.CI)("a merged request, to its custome
   const get = (path: string) => new Request(`http://localhost${path}`, { headers: { authorization: `Bearer ${jwt}` } });
   const list = async () => (await (await listItems(get("/api/v1/items"))).json()) as { items: Array<Record<string, unknown>> };
   const thread = async () =>
-    (await (await getThread(get(`/api/v1/items/${dupShort}`), { params: { shortId: dupShort } })).json()) as { item: Record<string, unknown> };
+    (await (await getThread(get(`/api/v1/items/${dupShort}`), { params: Promise.resolve({ shortId: dupShort }) })).json()) as { item: Record<string, unknown> };
 
   it("reads with the status of the request it joined, and nothing else of it", async () => {
     const l = await list();

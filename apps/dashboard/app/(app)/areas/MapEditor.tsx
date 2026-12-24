@@ -36,7 +36,7 @@ export function MapEditor({ initial }: { initial: EditorRow[] }) {
   // The row being dragged, the row it will land before, and its height (the gap).
   const [drag, setDrag] = useState<{ id: string; over: string | null; h: number } | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  const saveTimer = useRef<ReturnType<typeof setTimeout>>();
+  const saveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const first = useRef(true);
 
   // Structural edits snapshot first, so ⌘Z steps back one action.

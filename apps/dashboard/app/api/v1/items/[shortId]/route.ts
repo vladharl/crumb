@@ -29,7 +29,8 @@ export function OPTIONS() {
 // ─── GET /api/v1/items/[shortId]?workspace=...&email=... ───────
 // Returns the thread (item + non-internal replies). The caller must be the
 // item's submitter (until auth lands).
-export async function GET(req: Request, { params }: { params: { shortId: string } }) {
+export async function GET(req: Request, props: { params: Promise<{ shortId: string }> }) {
+  const params = await props.params;
   const url = new URL(req.url);
   const r = await resolveCustomer(req, {
     workspaceSlug: url.searchParams.get("workspace"),
@@ -157,7 +158,7 @@ export async function GET(req: Request, { params }: { params: { shortId: string 
       status_reason: current?.reason ?? null,
       status_changed_at: current?.at ?? null,
       fix_step: customerStep(run),
-      fix_pending: !merged && !run && await fixPending(r.ctx.workspace, item),
+      fix_pending: !merged && !run && (await fixPending(r.ctx.workspace, item)),
     },
     workspace: {
       name: r.ctx.workspace.name,
@@ -183,7 +184,8 @@ export async function GET(req: Request, { params }: { params: { shortId: string 
 
 // ─── POST /api/v1/items/[shortId]/replies via this path ────────
 // Same shortId guarded by submitter; replies are always non-internal.
-export async function POST(req: Request, { params }: { params: { shortId: string } }) {
+export async function POST(req: Request, props: { params: Promise<{ shortId: string }> }) {
+  const params = await props.params;
   const rl = await checkRateLimitAsync(`reply:${callerIpFromRequest(req)}`);
   if (!rl.ok) return tooManyRequests(rl.retryAfterSeconds);
 

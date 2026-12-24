@@ -47,6 +47,6 @@ export async function POST(req: Request) {
     ws: f.ws,
     title: t.unsubscribedTitle,
     text: t.unsubscribedText(f.ws.name),
-    link: f.ws.pagesOn ? { href: `${publicBase(f.ws.slug)}/roadmap`, label: t.backToRoadmap } : undefined,
+    link: f.ws.pagesOn ? { href: `${await publicBase(f.ws.slug)}/roadmap`, label: t.backToRoadmap } : undefined,
   });
 }

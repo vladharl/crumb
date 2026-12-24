@@ -32,7 +32,10 @@ function humanDuration(seconds: number): string {
   return `${Math.round(h / 24)}d`;
 }
 
-export default async function QbrPage({ searchParams }: { searchParams?: Record<string, string | string[] | undefined> }) {
+export default async function QbrPage(
+  props: { searchParams?: Promise<Record<string, string | string[] | undefined>> }
+) {
+  const searchParams = await props.searchParams;
   const { workspace, user } = await requireSession();
   // The review is built on ARR, so a role that hides ARR does not get it.
   if (!can(await permsFor(user), "arr.view")) {

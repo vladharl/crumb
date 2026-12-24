@@ -53,7 +53,7 @@ export async function bootstrapWorkspace(formData: FormData): Promise<OnboardRes
   const { workspace: ws, user } = created;
 
   const { cookieValue, expiresAt } = await createSession(ws.id, user.id);
-  cookies().set(SESSION_COOKIE, cookieValue, {
+  (await cookies()).set(SESSION_COOKIE, cookieValue, {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",

@@ -23,8 +23,8 @@ export function NewInitiativeForm({ disabled }: { disabled?: boolean }) {
     if (!disabled) setOpen(true);
     const url = new URL(window.location.href);
     url.searchParams.delete("new");
-    window.history.replaceState(null, "", url.pathname + url.search + url.hash);
-  }, [asked, disabled]);
+    router.replace(url.pathname + url.search + url.hash, { scroll: false });
+  }, [asked, disabled, router]);
 
   if (!open) {
     return (

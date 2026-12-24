@@ -6,7 +6,8 @@ import { SpotChecker } from "./SpotChecker";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "PHI spot check · Settings" };
 
-export default async function SpotCheckPage({ params }: { params: { id: string } }) {
+export default async function SpotCheckPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const { workspace, user } = await getActiveSession();
   const r = await loadSpotCheck(workspace.id, user, params.id);
   if (!r.ok) {

@@ -34,7 +34,11 @@ function SplitList({ title, rows, label }: { title: string; rows: Split[]; label
   );
 }
 
-export default async function TopicPage({ params, searchParams }: { params: { id: string }; searchParams?: Record<string, string | undefined> }) {
+export default async function TopicPage(
+  props: { params: Promise<{ id: string }>; searchParams?: Promise<Record<string, string | undefined>> }
+) {
+  const searchParams = await props.searchParams;
+  const params = await props.params;
   const { workspace, user } = await getActiveSession();
   if (!UUID.test(params.id)) notFound();
   const [topic] = await db.select().from(signalTopics).where(and(eq(signalTopics.id, params.id), eq(signalTopics.workspaceId, workspace.id))).limit(1);

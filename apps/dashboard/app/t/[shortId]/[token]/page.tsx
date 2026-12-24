@@ -20,7 +20,8 @@ const TEXT = { margin: 0, lineHeight: 1.6, whiteSpace: "pre-wrap" } as const;
 // The read-only thread a customer email links to when the workspace has no
 // Product URL (lib/hosted-thread). It reads as the vendor's, like the email:
 // their name and dot lead, and replies happen in their Feedback tab.
-export default async function HostedThreadPage({ params }: { params: { shortId: string; token: string } }) {
+export default async function HostedThreadPage(props: { params: Promise<{ shortId: string; token: string }> }) {
+  const params = await props.params;
   const thread = await loadHostedThread(params.shortId, params.token);
   if (!thread) notFound();
   const { item, messages } = thread;

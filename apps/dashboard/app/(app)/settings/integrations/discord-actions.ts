@@ -21,7 +21,7 @@ export async function startDiscordInstall(): Promise<{ ok: false; error: string 
   if (!discordConfigured()) return { ok: false, error: "discord_not_configured" };
   let cb: string;
   try {
-    cb = callbackUrlFromHeaders("discord", DISCORD_REDIRECT_URL());
+    cb = await callbackUrlFromHeaders("discord", DISCORD_REDIRECT_URL());
   } catch {
     return { ok: false, error: "cannot_resolve_host" };
   }

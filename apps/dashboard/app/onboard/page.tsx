@@ -6,7 +6,8 @@ import { OnboardForm } from "./OnboardForm";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Set up" };
 
-export default async function OnboardPage({ searchParams }: { searchParams: { token?: string } }) {
+export default async function OnboardPage(props: { searchParams: Promise<{ token?: string }> }) {
+  const searchParams = await props.searchParams;
   // Onboarding creates a NEW workspace (+ its first admin). The one-time setup
   // link minted on the host (`cli setup-link`, or printed to the container logs
   // on a fresh instance) is the only gate — it works for the first use of ANY

@@ -216,7 +216,7 @@ export async function IntegrationsView({ searchParams, reviews, reviewKinds }: {
   const cloud = isCloud();
   const isAdmin = may(user, "connections.manage");
   // Origin for the self-host setup helper's callback/webhook URLs.
-  const origin = originFromHeaders(headers());
+  const origin = originFromHeaders(await headers());
   // Per-workspace entitlements. Self-host: integrations stay creds-gated
   // (integrationsAllowed → true); AI/session-record off. Cloud: plan-gated.
   const integrationsEntitled = integrationsAllowed(ws);

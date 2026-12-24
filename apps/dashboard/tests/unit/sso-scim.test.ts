@@ -92,7 +92,7 @@ describe.skipIf(!reachable && !process.env.CI)("SCIM endpoint", () => {
       method, headers: { authorization: `Bearer ${auth}`, "content-type": "application/scim+json" },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
-    const res = await (route as unknown as Record<string, (r: NextRequest, c: { params: { path: string[] } }) => Promise<Response>>)[method](req, { params: { path: path.split("?")[0].split("/").filter(Boolean) } });
+    const res = await (route as unknown as Record<string, (r: NextRequest, c: { params: Promise<{ path: string[] }> }) => Promise<Response>>)[method](req, { params: Promise.resolve({ path: path.split("?")[0].split("/").filter(Boolean) }) });
     return { status: res.status, json: res.status === 204 ? null : await res.json() };
   };
 

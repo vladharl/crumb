@@ -19,10 +19,10 @@ async function done<T extends { ok: boolean }>(r: T | Promise<T>): Promise<T> {
 }
 
 export async function inviteTeammate(input: { email: string; name: string; role: string; ends: string }) {
-  return done(access.invite(await requireSession(), input, originFromHeaders(headers())));
+  return done(access.invite(await requireSession(), input, originFromHeaders(await headers())));
 }
 export async function resendInvite(id: string) {
-  return done(access.resend(await requireSession(), id, originFromHeaders(headers())));
+  return done(access.resend(await requireSession(), id, originFromHeaders(await headers())));
 }
 export async function changeRole(id: string, role: string, takeBack = false) {
   return done(access.changeRole(await requireSession(), id, role, takeBack));

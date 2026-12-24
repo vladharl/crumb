@@ -11,7 +11,8 @@ export const dynamic = "force-dynamic";
 // "FB-12 · Export to CSV": one lookup on the (workspace, short id) unique index.
 // The short id is free text from the URL, so a failed lookup falls back to a
 // plain title instead of throwing; the page decides what to render.
-export async function generateMetadata({ params }: { params: { shortId: string } }) {
+export async function generateMetadata(props: { params: Promise<{ shortId: string }> }) {
+  const params = await props.params;
   const session = await getSession();
   if (!session) return {}; // the layout is about to redirect to /login
   const [item] = await db
@@ -23,7 +24,8 @@ export async function generateMetadata({ params }: { params: { shortId: string }
   return { title: item ? `${params.shortId} · ${item.title}` : "Not found" };
 }
 
-export default function ThreadPage({ params }: { params: { shortId: string } }) {
+export default async function ThreadPage(props: { params: Promise<{ shortId: string }> }) {
+  const params = await props.params;
   return (
     <Suspense fallback={<ThreadSkeleton shortId={params.shortId} />}>
       <Reveal><ThreadViewTile shortId={params.shortId} /></Reveal>

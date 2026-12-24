@@ -27,6 +27,8 @@ export function ComposePanel({ knownAccounts }: { knownAccounts: string[] }) {
 
   // The command palette's "Compose" lands on /inbox?compose=1: open, then drop
   // the param so a refresh or Back doesn't open it again.
+  // router.replace, not history.replaceState: Next.js keeps the old address in
+  // its own tree otherwise, and Back then reloads the whole page (Undo is lost).
   const searchParams = useSearchParams();
   useEffect(() => {
     if (searchParams.get("compose") !== "1") return;
@@ -34,8 +36,8 @@ export function ComposePanel({ knownAccounts }: { knownAccounts: string[] }) {
     const params = new URLSearchParams(window.location.search);
     params.delete("compose");
     const qs = params.toString();
-    window.history.replaceState(null, "", `${window.location.pathname}${qs ? `?${qs}` : ""}`);
-  }, [searchParams]);
+    router.replace(`${window.location.pathname}${qs ? `?${qs}` : ""}`, { scroll: false });
+  }, [searchParams, router]);
 
   // Closing keeps the draft — only a successful create clears it, so a stray
   // scrim click or Escape can't eat a half-typed email transcription.

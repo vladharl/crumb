@@ -25,7 +25,7 @@ export async function requestMagicLink(formData: FormData): Promise<LoginResult>
     return { ok: false, error: "Please enter a valid email." };
   }
 
-  const h = headers();
+  const h = await headers();
   const origin = originFromHeaders(h);
   if (!origin) return { ok: false, error: "Could not determine host." };
 

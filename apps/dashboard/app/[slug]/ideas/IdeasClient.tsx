@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useMemo, useRef, useState, useTransition } from "react";
-import { useFormState, useFormStatus } from "react-dom";
+import { useActionState, useEffect, useId, useMemo, useRef, useState, useTransition } from "react";
+import { useFormStatus } from "react-dom";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Dropdown } from "@crumb/ui";
 import { similarPosts } from "@/lib/portal/moderation";
@@ -108,7 +108,7 @@ export function VoteButton({ slug, itemId, votes, voted, signedIn, locale }: {
 // Email sign-in, in a disclosure the vote buttons open.
 export function SignIn({ slug, base, next, expired, github, locale }: { slug: string; base: string; next: string; expired: boolean; github?: boolean; locale: Locale }) {
   const t = publicStrings(locale);
-  const [state, action] = useFormState<FormResult, FormData>(requestSignIn, expired ? { ok: false, message: t.linkExpired } : null);
+  const [state, action] = useActionState<FormResult, FormData>(requestSignIn, expired ? { ok: false, message: t.linkExpired } : null);
   const id = useId();
   return (
     <details id="portal-signin" className="card portal-signin" open={expired || undefined}>
@@ -156,7 +156,7 @@ export function PostIdea({ slug, base, boards, posts, held, locale }: {
   posts: Array<{ shortId: string; title: string; body: string; votes: number }>;
   held: boolean;
 }) {
-  const [state, action] = useFormState<FormResult, FormData>(postIdea, null);
+  const [state, action] = useActionState<FormResult, FormData>(postIdea, null);
   const t = publicStrings(locale);
   const [title, setTitle] = useState("");
   const [board, setBoard] = useState<string>("");
@@ -215,7 +215,7 @@ export function PostIdea({ slug, base, boards, posts, held, locale }: {
 }
 
 export function CommentForm({ slug, itemId, shortId, locale }: { slug: string; itemId: string; shortId: string; locale: Locale }) {
-  const [state, action] = useFormState<FormResult, FormData>(comment, null);
+  const [state, action] = useActionState<FormResult, FormData>(comment, null);
   const t = publicStrings(locale);
   const form = useRef<HTMLFormElement>(null);
   const id = useId();

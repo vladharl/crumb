@@ -13,7 +13,7 @@ import { setLane, turnDownFix } from "@/lib/flow/run";
 export async function fixWithAi(itemShortId: string): Promise<StartFix> {
   const { workspace, user } = await getActiveSession();
   if (isDemo(workspace)) return { ok: false, error: "forbidden" };
-  const r = await startFix(workspace, user, itemShortId, originFromHeaders(headers()));
+  const r = await startFix(workspace, user, itemShortId, originFromHeaders(await headers()));
   if (r.ok) revalidatePath(`/thread/${itemShortId}`);
   return r;
 }
@@ -22,7 +22,7 @@ export async function fixWithAi(itemShortId: string): Promise<StartFix> {
 export async function decideFix(itemShortId: string, yes: boolean): Promise<StartFix> {
   const { workspace, user } = await getActiveSession();
   if (isDemo(workspace)) return { ok: false, error: "forbidden" };
-  const r = yes ? await publishFix(workspace, user, itemShortId, originFromHeaders(headers())) : await turnDownFix(workspace, user, itemShortId);
+  const r = yes ? await publishFix(workspace, user, itemShortId, originFromHeaders(await headers())) : await turnDownFix(workspace, user, itemShortId);
   if (r.ok) {
     if (yes) await auditAs(workspace.id, user, { action: "fix.published", meta: { repo: workspace.githubDefaultRepo, request: itemShortId } });
     revalidatePath(`/thread/${itemShortId}`);

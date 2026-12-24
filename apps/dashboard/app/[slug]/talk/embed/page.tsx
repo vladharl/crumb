@@ -12,9 +12,10 @@ import { TalkClient } from "../TalkClient";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { robots: { index: false } };
 
-export default async function TalkEmbedPage({ params }: { params: { slug: string } }) {
+export default async function TalkEmbedPage(props: { params: Promise<{ slug: string }> }) {
+  const params = await props.params;
   const ws = await lineWorkspace(params.slug);
   if (!ws) notFound();
-  const lang = lineLang(headers().get("accept-language"));
+  const lang = lineLang((await headers()).get("accept-language"));
   return <TalkClient slug={ws.slug} name={ws.name} lang={lang} embed />;
 }

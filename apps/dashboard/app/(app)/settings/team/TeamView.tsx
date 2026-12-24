@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Avatar, Btn, DatePicker, Dropdown, Pill } from "@crumb/ui";
 import { GROUPS, permName, PERMISSIONS, type Permission } from "@/lib/permissions";
 import { lengthLabel, type MemberView, type RequestView, type ReviewView, type TeamView as View } from "@/lib/team/types";
@@ -32,6 +32,7 @@ const FILTERS: Array<[string, string, (v: View, m: MemberView, now: string) => b
 
 /** `now` is the server's clock, so both renders count the same days. */
 export function TeamView({ view, now }: { view: View; now: string }) {
+  const router = useRouter();
   const q = useSearchParams();
   const tab = (TABS.find(([t]) => t === q.get("tab"))?.[0] ?? "people") as Tab;
   const person = view.members.find((m) => m.id === q.get("person"));
@@ -54,8 +55,8 @@ export function TeamView({ view, now }: { view: View; now: string }) {
   useEffect(() => {
     if (!asked) return;
     if (!view.readOnly) setOpen({ d: "invite" });
-    window.history.replaceState(null, "", window.location.pathname);
-  }, [asked, view.readOnly]);
+    router.replace(window.location.pathname, { scroll: false });
+  }, [asked, view.readOnly, router]);
 
   return (
     <div className="col gap-4">

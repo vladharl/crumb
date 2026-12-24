@@ -99,9 +99,12 @@ const ERR_NOTICE = {
   lineHeight: 1.55,
 } as const;
 
-export default async function BillingPage({ searchParams }: {
-  searchParams: { stripe?: string; plan?: string; interval?: string; program?: string };
-}) {
+export default async function BillingPage(
+  props: {
+    searchParams: Promise<{ stripe?: string; plan?: string; interval?: string; program?: string }>;
+  }
+) {
+  const searchParams = await props.searchParams;
   const cloud = isCloud();
   const { workspace, user } = await getActiveSession();
   const isAdmin = may(user, "billing.manage");

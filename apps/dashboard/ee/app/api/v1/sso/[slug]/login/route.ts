@@ -10,7 +10,8 @@ import { OIDC_COOKIE, oidcStart } from "@/ee/lib/sso/oidc";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-export async function GET(req: Request, { params }: { params: { slug: string } }) {
+export async function GET(req: Request, props: { params: Promise<{ slug: string }> }) {
+  const params = await props.params;
   const url = new URL(req.url);
   const next = safeNextPath(url.searchParams.get("next"));
   const hint = url.searchParams.get("login_hint");

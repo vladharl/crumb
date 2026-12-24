@@ -14,7 +14,8 @@ import s from "../insights.module.css";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Compare products" };
 
-export default async function Portfolio({ searchParams }: { searchParams?: Record<string, string | undefined> }) {
+export default async function Portfolio(props: { searchParams?: Promise<Record<string, string | undefined>> }) {
+  const searchParams = await props.searchParams;
   const { workspace, user } = await getActiveSession();
   const hideArr = !can(await getPerms(), "arr.view");
   const scope = parseScope({ t: searchParams?.t });

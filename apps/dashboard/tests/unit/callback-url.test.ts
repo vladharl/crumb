@@ -15,9 +15,9 @@ describe("OAuth redirect_uri", () => {
   beforeAll(() => vi.stubEnv("CRUMB_APP_URL", ""));
   afterAll(() => vi.unstubAllEnvs());
 
-  it("is the public URL at both steps behind a proxy, not the internal one", () => {
+  it("is the public URL at both steps behind a proxy, not the internal one", async () => {
     const req = new Request("http://0.0.0.0:3000/api/integrations/slack/callback?code=c", { headers: h.forwarded });
     expect(callbackUrlFromRequest("slack", null, req)).toBe("https://crumb.example.test/api/integrations/slack/callback");
-    expect(callbackUrlFromHeaders("slack", null)).toBe(callbackUrlFromRequest("slack", null, req));
+    expect(await callbackUrlFromHeaders("slack", null)).toBe(callbackUrlFromRequest("slack", null, req));
   });
 });

@@ -15,7 +15,8 @@ import { AccountsView, type AccountsViewKey } from "./AccountsView";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Customers" };
 
-export default async function AccountsListPage({ searchParams }: { searchParams?: { view?: string } }) {
+export default async function AccountsListPage(props: { searchParams?: Promise<{ view?: string }> }) {
+  const searchParams = await props.searchParams;
   const perms = await getPerms();
   const { workspace } = await getActiveSession();
   // Offered until any account has ARR: after that, the sources live in Settings.

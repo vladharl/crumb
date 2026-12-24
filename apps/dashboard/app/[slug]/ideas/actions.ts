@@ -18,8 +18,8 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const HOUR = 3600;
 
 // The form's language: the page's (a hidden field), else the request's.
-const strings = (form: FormData, wsDefault?: string | null) =>
-  publicStrings(cleanLocale(form.get("locale")) ?? requestLocale(wsDefault));
+const strings = async (form: FormData, wsDefault?: string | null) =>
+  publicStrings(cleanLocale(form.get("locale")) ?? await requestLocale(wsDefault));
 
 // lib/portal/server answers in English; these read in the visitor's language.
 const SERVER_ERRORS: Record<string, keyof PublicStrings> = {
@@ -40,14 +40,14 @@ const serverError = (t: PublicStrings, msg: string) => {
 export async function requestSignIn(_prev: FormResult, form: FormData): Promise<FormResult> {
   const email = String(form.get("email") ?? "").trim().toLowerCase();
   const name = String(form.get("name") ?? "").trim().slice(0, 80);
-  const locale = cleanLocale(form.get("locale")) ?? requestLocale(null);
+  const locale = cleanLocale(form.get("locale")) ?? await requestLocale(null);
   const t = publicStrings(locale);
   if (email.length > 254 || !EMAIL_RE.test(email)) return { ok: false, message: t.invalidEmail };
-  const h = headers();
+  const h = await headers();
   const ws = await portalWorkspace(String(form.get("slug") ?? ""));
   // The public demo keeps nobody's email and mails no one.
   if (ws && isDemo(ws)) return { ok: false, message: t.demoNoSignIn };
-  const { origin, base } = publicContext(ws?.slug ?? "");
+  const { origin, base } = await publicContext(ws?.slug ?? "");
   const next = String(form.get("next") ?? "");
   const [byIp, byAddress] = await Promise.all([
     checkRateLimitAsync(`portal-signin:ip:${callerIpFromHeaders(h)}`, { capacity: 20, refillPerSec: 20 / HOUR }),
@@ -64,7 +64,7 @@ export async function requestSignIn(_prev: FormResult, form: FormData): Promise<
 export async function postIdea(_prev: FormResult, form: FormData): Promise<FormResult> {
   const slug = String(form.get("slug") ?? "");
   const ws = await portalWorkspace(slug);
-  const t = strings(form, ws?.locale);
+  const t = await strings(form, ws?.locale);
   if (!ws) return { ok: false, message: t.pageClosed };
   const me = await viewer(ws);
   if (!me) return { ok: false, message: t.signInToPost };
@@ -94,7 +94,7 @@ export async function vote(slug: string, itemId: string): Promise<{ voted: boole
 export async function comment(_prev: FormResult, form: FormData): Promise<FormResult> {
   const slug = String(form.get("slug") ?? "");
   const ws = await portalWorkspace(slug);
-  const t = strings(form, ws?.locale);
+  const t = await strings(form, ws?.locale);
   if (!ws) return { ok: false, message: t.pageClosed };
   const me = await viewer(ws);
   if (!me) return { ok: false, message: t.signInToComment };
@@ -108,6 +108,6 @@ export async function comment(_prev: FormResult, form: FormData): Promise<FormRe
 
 export async function signOut(slug: string): Promise<void> {
   const ws = await portalWorkspace(slug);
-  if (ws) clearSession(ws);
+  if (ws) await clearSession(ws);
   revalidatePath(`/${slug}/ideas`);
 }

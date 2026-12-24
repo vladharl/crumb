@@ -28,7 +28,8 @@ function details(meta: Record<string, unknown>): string {
   return parts.join(" · ");
 }
 
-export default async function SecurityLogPage({ searchParams }: { searchParams?: Record<string, string | undefined> }) {
+export default async function SecurityLogPage(props: { searchParams?: Promise<Record<string, string | undefined>> }) {
+  const searchParams = await props.searchParams;
   const { workspace, user } = await getActiveSession();
   if (!may(user, "security.manage")) {
     return <Card><div className="card-body"><p className="text-sm muted" style={{ margin: 0 }}>Your role can't read the security log.</p></div></Card>;

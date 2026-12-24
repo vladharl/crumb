@@ -24,7 +24,8 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 // Tab title is the account name. The id is checked before the query because
 // Postgres throws on a malformed uuid, and generateMetadata must never throw.
-export async function generateMetadata({ params }: { params: { id: string } }) {
+export async function generateMetadata(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const session = await getSession();
   if (!session) return {}; // the layout is about to redirect to /login
   if (!UUID_RE.test(params.id)) return { title: "Not found" };
@@ -36,7 +37,8 @@ export async function generateMetadata({ params }: { params: { id: string } }) {
   return { title: account?.name ?? "Not found" };
 }
 
-export default function AccountDetailPage({ params }: { params: { id: string } }) {
+export default async function AccountDetailPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   if (!UUID_RE.test(params.id)) notFound();
 
   return (

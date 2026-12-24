@@ -19,7 +19,11 @@ export const metadata: Metadata = {
   referrer: "no-referrer",
 };
 
-export default async function PrivateRoadmapPage({ params, searchParams }: { params: { token: string }; searchParams: { view?: string } }) {
+export default async function PrivateRoadmapPage(
+  props: { params: Promise<{ token: string }>; searchParams: Promise<{ view?: string }> }
+) {
+  const searchParams = await props.searchParams;
+  const params = await props.params;
   const link = await viewByToken(params.token);
   if (!link) notFound();
   const entries = await listPublicRoadmap(link.ws.id, {
@@ -27,7 +31,7 @@ export default async function PrivateRoadmapPage({ params, searchParams }: { par
     askedByAccountId: link.accountId,
   });
   const view = searchParams.view === "timeline" ? "timeline" : "board";
-  const locale = requestLocale(link.ws.locale);
+  const locale = await requestLocale(link.ws.locale);
   const t = publicStrings(locale);
   return (
     <PublicShell ws={link.ws} locale={locale} page="roadmap" title={t.roadmapTitle} lede={t.sharedWith(link.name)} width={1120} privateLink>

@@ -15,7 +15,8 @@ type SearchParams = {
   ref?: string; utm_source?: string; utm_medium?: string; utm_campaign?: string;
 };
 
-export default async function SignupPage({ searchParams }: { searchParams: SearchParams }) {
+export default async function SignupPage(props: { searchParams: Promise<SearchParams> }) {
+  const searchParams = await props.searchParams;
   // Self-serve signup is a Cloud-only path. Self-host provisions its first
   // workspace via the operator setup link (/onboard).
   if (!isCloud()) redirect("/onboard");
@@ -23,7 +24,7 @@ export default async function SignupPage({ searchParams }: { searchParams: Searc
   // A pricing CTA's ?plan=&interval= ride along to billing (see billingParams).
   const billing = billingParams(searchParams.plan, searchParams.interval);
   // Where this visitor came from, for the growth scoreboard (lib/growth).
-  const source = signupSource(searchParams, headers().get("referer"));
+  const source = signupSource(searchParams, (await headers()).get("referer"));
   // The emailed link lands here with its token. Looking it up changes nothing
   // (mail scanners open links too); only the Create button's POST spends it.
   const token = typeof searchParams.token === "string" ? searchParams.token : "";

@@ -13,6 +13,9 @@ const IS_CLOUD = EDITION === "cloud";
 const nextConfig = {
   reactStrictMode: true,
   output: "standalone",
+  // The build checks the app's types only. The tests read folders that the
+  // Docker image leaves out, and `tsc --noEmit` checks them on GitHub.
+  typescript: { tsconfigPath: "tsconfig.build.json" },
   // The app has no next/image, so its resizing address (/_next/image) stays shut.
   images: { unoptimized: true },
   // Trace workspace packages from the monorepo root so the standalone bundle
@@ -22,19 +25,22 @@ const nextConfig = {
     // Next turns this off when there is a `webpack` function below, and then
     // one process holds all three: a 3.8 GB peak, against 2.3 GB with it.
     webpackBuildWorker: true,
-    outputFileTracingRoot: resolve(__dirname, "..", ".."),
-    // OCR for health information (lib/privacy/ocr): tesseract.js starts a
-    // worker thread from its own files, so it must load from node_modules,
-    // not from the webpack bundle. Its wasm core and the English model are
-    // read from disk, so the standalone trace must carry them.
-    serverComponentsExternalPackages: ["tesseract.js", "tesseract.js-core", "@tesseract.js-data/eng"],
-    outputFileTracingIncludes: {
-      "/api/v1/uploads": [
-        "../../node_modules/.pnpm/tesseract.js@*/node_modules/tesseract.js/src/**/*",
-        "../../node_modules/.pnpm/tesseract.js-core@*/node_modules/tesseract.js-core/*.{js,wasm}",
-        "../../node_modules/.pnpm/@tesseract.js-data+eng@*/node_modules/@tesseract.js-data/eng/4.0.0/*",
-      ],
-    },
+    // Going back to a page seen in the last 30 seconds shows it at once, then
+    // actions refresh it. Next 15 turned this off by default.
+    staleTimes: { dynamic: 30 },
+  },
+  outputFileTracingRoot: resolve(__dirname, "..", ".."),
+  // OCR for health information (lib/privacy/ocr): tesseract.js starts a
+  // worker thread from its own files, so it must load from node_modules,
+  // not from the webpack bundle. Its wasm core and the English model are
+  // read from disk, so the standalone trace must carry them.
+  serverExternalPackages: ["tesseract.js", "tesseract.js-core", "@tesseract.js-data/eng"],
+  outputFileTracingIncludes: {
+    "/api/v1/uploads": [
+      "../../node_modules/.pnpm/tesseract.js@*/node_modules/tesseract.js/src/**/*",
+      "../../node_modules/.pnpm/tesseract.js-core@*/node_modules/tesseract.js-core/*.{js,wasm}",
+      "../../node_modules/.pnpm/@tesseract.js-data+eng@*/node_modules/@tesseract.js-data/eng/4.0.0/*",
+    ],
   },
   transpilePackages: ["@crumb/ui", "@crumb/db"],
 

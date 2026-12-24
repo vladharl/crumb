@@ -13,7 +13,8 @@ import s from "./notices.module.css";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Message many customers" };
 
-export default async function Notices({ searchParams }: { searchParams?: Record<string, string | undefined> }) {
+export default async function Notices(props: { searchParams?: Promise<Record<string, string | undefined>> }) {
+  const searchParams = await props.searchParams;
   const { workspace, user } = await getActiveSession();
   const canManage = may(user, "requests.edit");
   const [list, requests] = await Promise.all([

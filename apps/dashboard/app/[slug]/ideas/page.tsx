@@ -17,20 +17,25 @@ export const dynamic = "force-dynamic";
 
 const snippet = (s: string) => (s.length > 180 ? `${s.slice(0, 179).trimEnd()}…` : s);
 
-export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
+export async function generateMetadata(props: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const params = await props.params;
   const ws = await portalWorkspace(params.slug);
-  return ws ? publicMetadata(ws, "ideas", publicStrings(requestLocale(ws.locale)).ideasMeta(ws.name)) : {};
+  return ws ? await publicMetadata(ws, "ideas", publicStrings(await requestLocale(ws.locale)).ideasMeta(ws.name)) : {};
 }
 
-export default async function IdeasPage({ params, searchParams }: {
-  params: { slug: string };
-  searchParams: { board?: string; sort?: string; q?: string; signin?: string };
-}) {
+export default async function IdeasPage(
+  props: {
+    params: Promise<{ slug: string }>;
+    searchParams: Promise<{ board?: string; sort?: string; q?: string; signin?: string }>;
+  }
+) {
+  const searchParams = await props.searchParams;
+  const params = await props.params;
   const ws = await portalWorkspace(params.slug);
   if (!ws) notFound();
-  const { base, onDomain } = publicContext(ws.slug);
+  const { base, onDomain } = await publicContext(ws.slug);
   const me = await viewer(ws);
-  const locale = requestLocale(ws.locale);
+  const locale = await requestLocale(ws.locale);
   const t = publicStrings(locale);
   const [themeBoards, team] = await Promise.all([portalBoards(ws), teamBoardAccount(ws, me?.id ?? null)]);
   // People at an account with a private board see it first.

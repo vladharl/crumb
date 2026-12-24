@@ -38,7 +38,7 @@ export type SignupResult = { ok: true } | { ok: false; error: string };
 export async function startSignup(formData: FormData): Promise<SignupResult> {
   if (!isCloud()) return { ok: false, error: "Self-serve signup isn't available on this deployment." };
 
-  const h = headers();
+  const h = await headers();
   const workspaceName = String(formData.get("workspaceName") ?? "").trim();
   const adminName     = String(formData.get("adminName") ?? "").trim();
   const adminEmail    = String(formData.get("adminEmail") ?? "").trim().toLowerCase();
@@ -110,7 +110,7 @@ export async function resendSignup(input: {
     return { ok: false, error: "We couldn't find that signup. If you already confirmed it, sign in. If not, fill in the form again." };
   }
 
-  const origin = originFromHeaders(headers());
+  const origin = originFromHeaders(await headers());
   if (!origin) return { ok: false, error: "Could not determine host." };
 
   // Same link while it still has time on it. Otherwise a fresh token: an

@@ -49,10 +49,10 @@ const openCards: HTMLElement[] = [];
  */
 export function useModal(
   open: boolean,
-  rootRef: RefObject<HTMLElement>,
-  cardRef: RefObject<HTMLElement>,
+  rootRef: RefObject<HTMLElement | null>,
+  cardRef: RefObject<HTMLElement | null>,
   onClose: () => void,
-  initialFocus?: RefObject<HTMLElement>,
+  initialFocus?: RefObject<HTMLElement | null>,
 ) {
   // The opener is read during render: an autoFocus child takes focus in the
   // commit, before any effect could look.

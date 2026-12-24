@@ -99,7 +99,7 @@ describe("the caller's own address", () => {
         started_at: "2026-10-08T10:00:00.000Z", ended_at: "2026-10-08T10:00:05.000Z",
       }),
     });
-    expect((await postReplayChunk(chunk, { params: { id: "a".repeat(32) } })).status).toBe(201);
+    expect((await postReplayChunk(chunk, { params: Promise.resolve({ id: "a".repeat(32) }) })).status).toBe(201);
     expect(seen.replay).toEqual([v6]);
 
     signup.headers = new Headers({ "cf-connecting-ip": v6 });

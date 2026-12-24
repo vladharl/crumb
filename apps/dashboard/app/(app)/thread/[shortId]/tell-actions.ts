@@ -12,7 +12,7 @@ export async function tell(input: { shortId: string; email: string[]; byHand: st
   const { workspace, user } = await getActiveSession();
   const r = await tellPeople(
     { workspaceId: workspace.id, actorWorkspaceUserId: user.id, role: user.role, perms: user.perms },
-    { itemShortId: input.shortId, email: input.email, byHand: input.byHand, origin: originFromHeaders(headers()) },
+    { itemShortId: input.shortId, email: input.email, byHand: input.byHand, origin: originFromHeaders(await headers()) },
   );
   if (r.ok) {
     revalidatePath("/thread/[shortId]", "page");

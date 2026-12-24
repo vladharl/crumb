@@ -11,28 +11,30 @@ import { publicStrings } from "@/lib/i18n/public";
 // Fresh on every request: turning the pages off takes effect at once.
 export const dynamic = "force-dynamic";
 
-export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
+export async function generateMetadata(props: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const params = await props.params;
   const ws = await loadPublicWorkspace(params.slug);
   if (!ws) return {};
-  const meta = publicMetadata(ws, "changelog", publicStrings(requestLocale(ws.locale)).changelogMeta(ws.name));
+  const meta = await publicMetadata(ws, "changelog", publicStrings(await requestLocale(ws.locale)).changelogMeta(ws.name));
   // Feed readers find the feeds from the page.
   return {
     ...meta,
     alternates: {
       ...meta.alternates,
       types: {
-        "application/rss+xml": [{ url: `${publicBase(ws.slug)}/changelog/rss.xml`, title: `${ws.name} changelog` }],
-        "application/atom+xml": [{ url: `${publicBase(ws.slug)}/changelog/atom.xml`, title: `${ws.name} changelog` }],
+        "application/rss+xml": [{ url: `${await publicBase(ws.slug)}/changelog/rss.xml`, title: `${ws.name} changelog` }],
+        "application/atom+xml": [{ url: `${await publicBase(ws.slug)}/changelog/atom.xml`, title: `${ws.name} changelog` }],
       },
     },
   };
 }
 
-export default async function PublicChangelogPage({ params }: { params: { slug: string } }) {
+export default async function PublicChangelogPage(props: { params: Promise<{ slug: string }> }) {
+  const params = await props.params;
   const ws = await loadPublicWorkspace(params.slug);
   if (!ws) notFound();
   const entries = await listPublicChangelog(ws.id);
-  const locale = requestLocale(ws.locale);
+  const locale = await requestLocale(ws.locale);
   const t = publicStrings(locale);
 
   return (
@@ -44,7 +46,7 @@ export default async function PublicChangelogPage({ params }: { params: { slug: 
         </div>
         <FollowForm slug={ws.slug} initiativeId={null} label={t.yourEmail} cta={t.emailMeUpdates} locale={locale} />
         <p className="text-xs muted" style={{ margin: 0 }}>
-          {t.feedReader} <a href={`${publicBase(ws.slug)}/changelog/rss.xml`} style={{ color: "var(--text)", textDecoration: "underline" }}>RSS</a>
+          {t.feedReader} <a href={`${await publicBase(ws.slug)}/changelog/rss.xml`} style={{ color: "var(--text)", textDecoration: "underline" }}>RSS</a>
         </p>
       </section>
 

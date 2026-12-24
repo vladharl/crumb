@@ -13,7 +13,8 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Why we said no" };
 
 
-export default async function DecisionLog({ searchParams }: { searchParams?: Record<string, string | undefined> }) {
+export default async function DecisionLog(props: { searchParams?: Promise<Record<string, string | undefined>> }) {
+  const searchParams = await props.searchParams;
   const { workspace } = await getActiveSession();
   const status = searchParams?.status ?? null;
   const owner = searchParams?.owner && /^[0-9a-f-]{36}$/i.test(searchParams.owner) ? searchParams.owner : null;

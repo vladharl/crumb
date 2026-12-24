@@ -203,7 +203,7 @@ describe.skipIf(!reachable && !process.env.CI)("Delete and Mark as spam", () => 
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${jwt}` },
       body: JSON.stringify({ body: "Buy now" }),
-    }), { params: { shortId: left.shortId } });
+    }), { params: Promise.resolve({ shortId: left.shortId }) });
     expect(reply.status).toBe(403);
     expect(await reply.json()).toEqual({ error: "submitter_blocked" });
 

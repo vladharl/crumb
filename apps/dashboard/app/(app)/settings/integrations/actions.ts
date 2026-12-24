@@ -47,7 +47,7 @@ export async function startSlackInstall(): Promise<StartResult> {
   if (!may(user, "connections.manage")) return { ok: false, error: "forbidden" };
   if (!slackAllowed(workspace)) return { ok: false, error: "plan_required" };
   if (!slackConfigured()) return { ok: false, error: "slack_not_configured" };
-  redirect(buildSlackAuthUrl(workspace.id, callbackUrlFromHeaders("slack", SLACK_REDIRECT_URL())));
+  redirect(buildSlackAuthUrl(workspace.id, await callbackUrlFromHeaders("slack", SLACK_REDIRECT_URL())));
 }
 
 export async function startLinearInstall(): Promise<StartResult> {
@@ -55,7 +55,7 @@ export async function startLinearInstall(): Promise<StartResult> {
   if (!may(user, "connections.manage")) return { ok: false, error: "forbidden" };
   if (!integrationsAllowed(workspace)) return { ok: false, error: "plan_required" };
   if (!linearConfigured()) return { ok: false, error: "linear_not_configured" };
-  redirect(buildLinearAuthUrl(workspace.id, callbackUrlFromHeaders("linear", LINEAR_REDIRECT_URL())));
+  redirect(buildLinearAuthUrl(workspace.id, await callbackUrlFromHeaders("linear", LINEAR_REDIRECT_URL())));
 }
 
 export async function disconnectLinear(): Promise<{ ok: true } | { ok: false; error: string }> {
@@ -88,7 +88,7 @@ export async function startJiraInstall(): Promise<StartResult> {
   if (!may(user, "connections.manage")) return { ok: false, error: "forbidden" };
   if (!integrationsAllowed(workspace)) return { ok: false, error: "plan_required" };
   if (!jiraConfigured()) return { ok: false, error: "jira_not_configured" };
-  redirect(buildJiraAuthUrl(workspace.id, callbackUrlFromHeaders("jira", JIRA_REDIRECT_URL())));
+  redirect(buildJiraAuthUrl(workspace.id, await callbackUrlFromHeaders("jira", JIRA_REDIRECT_URL())));
 }
 
 export async function disconnectJira(): Promise<{ ok: true } | { ok: false; error: string }> {
@@ -163,7 +163,7 @@ export async function setJiraSite(cloudId: string): Promise<{ ok: true } | { ok:
       ...(workspace.jiraCloudId !== site.id ? { jiraDefaultProjectKey: null } : {}),
     })
     .where(eq(workspaces.id, workspace.id));
-  await setUpSite(workspace.id, { accessToken: r.accessToken, cloudId: site.id }, originFromHeaders(headers()));
+  await setUpSite(workspace.id, { accessToken: r.accessToken, cloudId: site.id }, originFromHeaders(await headers()));
   revalidatePath("/settings", "layout");
   return { ok: true };
 }
@@ -236,7 +236,7 @@ export async function startHubspotInstall(): Promise<StartResult> {
   if (!integrationsAllowed(workspace)) return { ok: false, error: "plan_required" };
   const adapter = getCrmAdapter("hubspot");
   if (!adapter.configured()) return { ok: false, error: "hubspot_not_configured" };
-  redirect(adapter.buildAuthUrl(workspace.id, callbackUrlFromHeaders("hubspot", adapter.redirectOverride())));
+  redirect(adapter.buildAuthUrl(workspace.id, await callbackUrlFromHeaders("hubspot", adapter.redirectOverride())));
 }
 
 export async function disconnectHubspot(): Promise<{ ok: true } | { ok: false; error: string }> {
@@ -264,7 +264,7 @@ export async function startSalesforceInstall(): Promise<StartResult> {
   if (!integrationsAllowed(workspace)) return { ok: false, error: "plan_required" };
   const adapter = getCrmAdapter("salesforce");
   if (!adapter.configured()) return { ok: false, error: "salesforce_not_configured" };
-  redirect(adapter.buildAuthUrl(workspace.id, callbackUrlFromHeaders("salesforce", adapter.redirectOverride())));
+  redirect(adapter.buildAuthUrl(workspace.id, await callbackUrlFromHeaders("salesforce", adapter.redirectOverride())));
 }
 
 export async function disconnectSalesforce(): Promise<{ ok: true } | { ok: false; error: string }> {

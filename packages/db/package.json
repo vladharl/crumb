@@ -20,12 +20,12 @@
     "seed": "tsx src/seed.ts"
   },
   "dependencies": {
-    "drizzle-orm": "^0.36.4",
+    "drizzle-orm": "^0.45.4",
     "postgres": "^3.4.5"
   },
   "devDependencies": {
     "@types/node": "^20.14.0",
-    "drizzle-kit": "^0.28.1",
+    "drizzle-kit": "^0.31.11",
     "esbuild": "^0.24.0",
     "tsx": "^4.19.2",
     "typescript": "^5.5.4"

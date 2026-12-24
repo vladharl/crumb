@@ -35,7 +35,8 @@ const SSO_ERROR_COPY: Record<string, string> = {
   deactivated: "Your access to this workspace was turned off.",
 };
 
-export default async function LoginPage({ searchParams }: { searchParams: SearchParams }) {
+export default async function LoginPage(props: { searchParams: Promise<SearchParams> }) {
+  const searchParams = await props.searchParams;
   const next = safeNextPath(searchParams.next);
   const session = await getSession();
   // A demo visitor can still sign in to a workspace of their own.

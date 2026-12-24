@@ -30,7 +30,8 @@ function Row({ r, sub, q, noBefore }: { r: TopicRow; sub?: boolean; q: string; n
   );
 }
 
-export default async function Topics({ searchParams }: { searchParams?: Record<string, string | undefined> }) {
+export default async function Topics(props: { searchParams?: Promise<Record<string, string | undefined>> }) {
+  const searchParams = await props.searchParams;
   const { workspace, user } = await getActiveSession();
   const scope = { ...parseSignalScope(searchParams ?? {}), topic: null };
   const [table, options, ai] = await Promise.all([

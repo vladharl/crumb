@@ -26,7 +26,8 @@ function change(cur: number, prev: number): string {
   return `${pct > 0 ? "+" : pct < 0 ? "−" : ""}${Math.abs(pct)}% on the period before`;
 }
 
-export default async function Signals({ searchParams }: { searchParams?: Record<string, string | undefined> }) {
+export default async function Signals(props: { searchParams?: Promise<Record<string, string | undefined>> }) {
+  const searchParams = await props.searchParams;
   const { workspace, user } = await getActiveSession();
   const scope = parseSignalScope(searchParams ?? {});
   const shown = Math.min(Math.max(Number(searchParams?.n) || PAGE, PAGE), 500);

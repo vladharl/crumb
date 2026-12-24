@@ -10,14 +10,16 @@ import { TalkClient } from "./TalkClient";
 // printed sign. 404 while Crumb Line is off.
 export const dynamic = "force-dynamic";
 
-export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
+export async function generateMetadata(props: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const params = await props.params;
   const ws = await lineWorkspace(params.slug);
   return ws ? { title: { absolute: `Talk to ${ws.name}` }, robots: { index: false } } : {};
 }
 
-export default async function TalkPage({ params }: { params: { slug: string } }) {
+export default async function TalkPage(props: { params: Promise<{ slug: string }> }) {
+  const params = await props.params;
   const ws = await lineWorkspace(params.slug);
   if (!ws) notFound();
-  const lang = lineLang(headers().get("accept-language"));
+  const lang = lineLang((await headers()).get("accept-language"));
   return <TalkClient slug={ws.slug} name={ws.name} lang={lang} />;
 }
