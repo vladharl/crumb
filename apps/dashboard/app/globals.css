@@ -3419,7 +3419,7 @@ html:has(.sheet-scrim, .cmdk-scrim, .mobile-nav.open) { overflow: hidden; }
   color: inherit;
   text-decoration: none;
 }
-.side-brand-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
+.side-brand-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; line-height: 1.15; }
 .side-ws {
   font-size: var(--fs-xs);
   color: var(--mute);

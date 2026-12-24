@@ -1,38 +1,72 @@
 name: cloud-image
 
-# Builds the CLOUD edition (CRUMB_EDITION=cloud — includes the ee/ overlay and
-# real cloud SDKs) and uploads it as a docker-save artifact instead of pushing
-# to GHCR, so the proprietary cloud image is never published to a registry.
-# Download the artifact and `docker load` it where it needs to run.
+# Builds the CLOUD edition (CRUMB_EDITION=cloud) for the production server, so
+# the server needs no memory for builds. scripts/load-cloud-image.sh brings it there.
+#
+# This repository is public, so anyone with a GitHub account can download its
+# artifacts. The image is therefore encrypted before the upload: only the
+# server's private key opens it. It never goes to a registry, and it uses no
+# build cache, because pull requests from forks can read that cache.
+#
+# Set up once: scripts/load-cloud-image.sh --new-key
 on:
   workflow_dispatch:
+    inputs:
+      build_only:
+        description: Only check that it builds. Keeps nothing.
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
 
 jobs:
   cloud-image:
-    name: cloud image → artifact
-    runs-on: ubuntu-latest
+    name: cloud image, encrypted
+    # The production server has an ARM chip.
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    env:
+      CERT: ${{ vars.CRUMB_IMAGE_CERT }}
     steps:
+      - name: Check the encryption certificate
+        if: ${{ !inputs.build_only }}
+        run: |
+          [ -n "$CERT" ] || { echo "::error::Set the repository variable CRUMB_IMAGE_CERT first (scripts/load-cloud-image.sh --new-key)."; exit 1; }
+          printf '%s\n' "$CERT" > "$RUNNER_TEMP/cert.pem"
+          openssl x509 -in "$RUNNER_TEMP/cert.pem" -noout -fingerprint -sha256
+
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
 
-      - name: Build cloud image to a tarball
+      - name: Build
         uses: docker/build-push-action@v6
         with:
           context: .
           file: apps/dashboard/Dockerfile
           build-args: |
             CRUMB_EDITION=cloud
-          tags: crumb-dashboard:cloud
-          outputs: type=docker,dest=/tmp/crumb-cloud.tar
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          tags: crumb-dashboard:${{ github.sha }}
+          labels: |
+            org.opencontainers.image.revision=${{ github.sha }}
+          outputs: type=docker,dest=${{ runner.temp }}/image.tar
+          # Without this, the action adds a record of the build that anyone can download.
+          provenance: false
+        env:
+          DOCKER_BUILD_RECORD_UPLOAD: "false"
 
-      - name: Compress
-        run: gzip -9 /tmp/crumb-cloud.tar
+      - name: Encrypt
+        if: ${{ !inputs.build_only }}
+        run: |
+          cd "$RUNNER_TEMP"
+          gzip image.tar
+          openssl cms -encrypt -binary -stream -aes256 -outform DER -in image.tar.gz -out image.enc cert.pem
+          rm image.tar.gz
 
       - uses: actions/upload-artifact@v4
+        if: ${{ !inputs.build_only }}
         with:
           name: crumb-cloud-image
-          path: /tmp/crumb-cloud.tar.gz
+          path: ${{ runner.temp }}/image.enc
           retention-days: 1
           compression-level: 0
