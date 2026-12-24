@@ -54,6 +54,8 @@ export default defineConfig({
         CRUMB_INBOUND_SECRET: "e2e-inbound",
         CRUMB_INBOUND_DOMAIN: "crumb.test",
         CRUMB_WEBHOOK_ALLOW_ANY: "1",
+        // product-feedback.spec.ts makes this workspace; until then no widget loads.
+        CRUMB_FEEDBACK_WORKSPACE: "feedback-e2e",
       },
     },
   ],

@@ -57,6 +57,9 @@ type Config = {
   /** `data-capture-logs="false"` (or the older data-capture-errors): don't
    *  keep the page's recent logs (logs.ts). On unless the host turns it off. */
   captureLogs: boolean;
+  /** `data-page-details="false"`: a request carries only the page's origin and
+   *  path, not its title, query string, fragment or referrer. */
+  pageDetails: boolean;
   /** `data-app-version`: the host app's build, sent with each new request. */
   appVersion?: string;
   /** `data-locale`: the widget's language (BCP 47), ahead of the page's
@@ -314,6 +317,7 @@ function readConfig(): Config | null {
     recordNetworkBodies: d("recordNetworkBodies") !== "false",
     recordOff: d("record") === "off",
     captureLogs: d("captureLogs") !== "false" && d("captureErrors") !== "false",
+    pageDetails: d("pageDetails") !== "false",
     appVersion: d("appVersion") || undefined,
     locale: d("locale") || undefined,
   };
@@ -615,19 +619,23 @@ function getOrCreateSessionToken(): string {
 // signed in next on this tab starts unasked, with a session of their own.
 // "off" is an explicit no, which also keeps the pre-consent buffer off until
 // they turn it on again. Same sessionStorage scope as the replay token above.
+// A yes covers what the form said then: "on+contents" for the requests'
+// headers and contents, a plain "on" for their address, status and timing only.
+// Where contents are recorded (`contents`), a plain "on" counts as unasked.
 const CONSENT_KEY = "crumb_replay_consent";
-function recordChoice(owner: string): "on" | "off" | null {
+function recordChoice(owner: string, contents = false): "on" | "off" | null {
   try {
     const v = sessionStorage.getItem(CONSENT_KEY);
-    return v === `on:${owner}` ? "on" : v === `off:${owner}` ? "off" : null;
+    if (v === `on+contents:${owner}` || (v === `on:${owner}` && !contents)) return "on";
+    return v === `off:${owner}` ? "off" : null;
   } catch { return null; }
 }
-function writeRecordChoice(owner: string, on: boolean): void {
+function writeRecordChoice(owner: string, on: boolean, contents: boolean): void {
   try {
     // Withdrawn, or someone else's session on this tab: the next consent
     // starts a fresh one.
     if (!on || !sessionStorage.getItem(CONSENT_KEY)?.endsWith(`:${owner}`)) sessionStorage.removeItem(SESSION_TOKEN_KEY);
-    sessionStorage.setItem(CONSENT_KEY, `${on ? "on" : "off"}:${owner}`);
+    sessionStorage.setItem(CONSENT_KEY, `${on ? (contents ? "on+contents" : "on") : "off"}:${owner}`);
   } catch { /* sessionStorage may be blocked; recording just won't persist */ }
 }
 function clearRecordChoice(): void {
@@ -1152,7 +1160,7 @@ function init(config: Config) {
   // box, until that send succeeds. A sign-out or user switch drops them.
   type Drafts = { compose?: { type: ItemType; title: string; body: string }; replies?: Record<string, string> };
   function userKey(): string { return config.jwt ? jwtSub(config.jwt) : config.userEmail; }
-  function hasRecordConsent(): boolean { return recordChoice(userKey()) === "on"; }
+  function hasRecordConsent(): boolean { return recordChoice(userKey(), config.recordNetworkBodies) === "on"; }
   function draftKey(): string { return `crumb_draft:${config.workspace}:${userKey()}`; }
   function readDrafts(): Drafts {
     try { return JSON.parse(sessionStorage.getItem(draftKey()) || "{}") || {}; } catch { return {}; }
@@ -1246,7 +1254,7 @@ function init(config: Config) {
     const rec = window.__crumbRecord__;
     if (!rec || !me?.workspace.session_record_enabled || config.recordOff) return;
     const opts = { apiBase: config.apiBase, workspaceSlug: config.workspace, captureBodies: config.recordNetworkBodies };
-    const choice = recordChoice(userKey());
+    const choice = recordChoice(userKey(), config.recordNetworkBodies);
     if (choice === "on") rec.start({ ...opts, sessionToken: getOrCreateSessionToken() });
     // They said no: nothing is kept, not even in memory, until they turn it on again.
     else if (choice === "off") { try { rec.stop(); } catch { /* ignore */ } }
@@ -1585,9 +1593,9 @@ function init(config: Config) {
   // and again on the server.
   function submissionContext() {
     return {
-      page_url: redactUrl(location.href),
-      page_title: document.title || undefined,
-      referrer: document.referrer ? redactUrl(document.referrer) : undefined,
+      page_url: config.pageDetails ? redactUrl(location.href) : location.origin + location.pathname,
+      page_title: config.pageDetails ? document.title || undefined : undefined,
+      referrer: config.pageDetails && document.referrer ? redactUrl(document.referrer) : undefined,
       user_agent: navigator.userAgent,
       os: currentOs(),
       viewport: { w: window.innerWidth, h: window.innerHeight },
@@ -2774,7 +2782,7 @@ function init(config: Config) {
       // session_token links to whatever they submit). Off: it stops and
       // drops what it hadn't sent; on again starts a fresh session.
       const on = !hasRecordConsent();
-      writeRecordChoice(userKey(), on);
+      writeRecordChoice(userKey(), on, config.recordNetworkBodies);
       // Show what was kept: with sessionStorage blocked, it stays off.
       target.classList.toggle("on", hasRecordConsent());
       target.setAttribute("aria-checked", String(hasRecordConsent()));
@@ -2945,6 +2953,14 @@ function init(config: Config) {
       else if (isTwo()) panel.querySelector<HTMLElement>('.pane-main [data-act="back"]')?.click();
       else closeApi();
     }
+  });
+
+  // Typing in the widget stays in it. Outside the shadow root the key's target
+  // reads as the host element, not a text box, so a page's own one-key
+  // shortcuts (j, k, ?) would act on it and swallow the letter.
+  host.addEventListener("keydown", (e) => {
+    const from = e.composedPath()[0] as HTMLElement;
+    if (e.key.length === 1 && !e.metaKey && !e.ctrlKey && /^(INPUT|TEXTAREA)$/.test(from.tagName)) e.stopPropagation();
   });
 
   // Last-chance flush of buffered usage events when the page goes away.

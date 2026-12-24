@@ -13,6 +13,7 @@ import { TourProvider, TourLauncher, useTour } from "@/components/tour";
 import { CommandProvider, CommandButton, type CommandGroup, type CommandItem } from "@/components/CommandPalette";
 import { HelpProvider, HelpButton, useHelp } from "@/components/HelpPanel";
 import { NeedsYouProvider, NeedsCount } from "@/components/NeedsYou";
+import { ProductFeedback, openProductFeedback } from "@/components/ProductFeedback";
 import { NavGlide } from "@/components/NavGlide";
 import { RoomNav, type RoomPage } from "@/components/RoomNav";
 import type { NeedsItem } from "@/lib/needs-you";
@@ -168,7 +169,7 @@ function greetTheConsole() {
 const ANSWER_PAGES = ["/home", "/needs-you", "/inbox", "/thread", "/initiatives/tell", "/notices"];
 const BAR_IDS = new Set(["home", "inbox", "roadmap", "customers"]);
 
-export function AppShell({ user, showAsk = false, showAi = false, portalHref = null, tourDone = true, supportEnabled = false, demo = false, needs = [], needsReply = 0, off = [], sideMini = false, children }: { user: ShellUser; showAsk?: boolean; showAi?: boolean; portalHref?: string | null; tourDone?: boolean; supportEnabled?: boolean; demo?: boolean; needs?: NeedsItem[]; needsReply?: number; off?: OffNotice[]; sideMini?: boolean; children: ReactNode }) {
+export function AppShell({ user, showAsk = false, showAi = false, portalHref = null, tourDone = true, supportEnabled = false, demo = false, feedback = false, needs = [], needsReply = 0, off = [], sideMini = false, children }: { user: ShellUser; showAsk?: boolean; showAi?: boolean; portalHref?: string | null; tourDone?: boolean; supportEnabled?: boolean; demo?: boolean; feedback?: boolean; needs?: NeedsItem[]; needsReply?: number; off?: OffNotice[]; sideMini?: boolean; children: ReactNode }) {
   const pathname = usePathname();
   // On Home already, the logo has nowhere to go: it bounces instead.
   const [bounces, setBounces] = useState(0);
@@ -233,7 +234,7 @@ export function AppShell({ user, showAsk = false, showAi = false, portalHref = n
     <CommandProvider groups={paletteGroups}>
     <HelpProvider supportEnabled={supportEnabled} userEmail={user.email}>
     <NeedsYouProvider initial={needs} initialReply={needsReply}>
-    <div className="app" data-side={mini && !onSettings ? "mini" : undefined}>
+    <div className="app" data-feedback={feedback || undefined} data-side={mini && !onSettings ? "mini" : undefined}>
       <SkipLink />
 
       {/* Wide screens: one sidebar. Settings opens into its sections. */}
@@ -324,6 +325,12 @@ export function AppShell({ user, showAsk = false, showAi = false, portalHref = n
         </Link>
         {/* Focus goes to the More tab first: Help returns focus to what had it
             when it opened, and this item is about to go inert. */}
+        {feedback && (
+          <button type="button" className="nav-item" onClick={() => { setOpen(false); burgerRef.current?.focus(); openProductFeedback(); }}>
+            <Ic.send className="ic" />
+            <span>Send feedback</span>
+          </button>
+        )}
         <MobileHelpButton onSelect={() => { setOpen(false); burgerRef.current?.focus(); }} />
         <div className="row between" style={{ padding: "8px 6px", marginTop: 8, borderTop: "var(--border)" }}>
           <TourLauncher />
@@ -377,6 +384,7 @@ export function AppShell({ user, showAsk = false, showAi = false, portalHref = n
           <span>More</span>
         </button>
       </nav>
+      {feedback && <ProductFeedback />}
     </div>
     </NeedsYouProvider>
     </HelpProvider>
