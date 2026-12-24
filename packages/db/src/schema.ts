@@ -623,6 +623,7 @@ export const accountUsers = pgTable("account_users", {
   lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({
+  byAccount: index("account_users_account_idx").on(t.accountId),
   uniqEmail: unique().on(t.workspaceId, t.email),
   uniqPhone: uniqueIndex("account_users_ws_phone_uniq").on(t.workspaceId, t.phone).where(sql`phone IS NOT NULL`),
 }));
@@ -1064,6 +1065,11 @@ export const items = pgTable("items", {
   byPortal: index("items_portal_idx").on(t.workspaceId, t.portalState),
   // The reminder sweep reads only requests with a due date.
   byReplyDue: index("items_reply_due_idx").on(t.replyDueAt),
+  // The widget lists one person's own requests on every load.
+  bySubmitter: index("items_submitter_idx").on(t.submitterId, t.createdAt),
+  byInitiative: index("items_initiative_idx").on(t.initiativeId),
+  byAssignee: index("items_assignee_idx").on(t.assigneeId),
+  byWsCreated: index("items_workspace_created_idx").on(t.workspaceId, t.createdAt),
 }));
 
 // ─── replies ─────────────────────────────────────────────────
@@ -1081,6 +1087,7 @@ export const replies = pgTable("replies", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({
   byItem: index("replies_item_idx").on(t.itemId, t.createdAt),
+  byAccountUser: index("replies_account_user_idx").on(t.accountUserId),
   // NULLs are distinct in Postgres, so replies without a Message-ID never collide.
   uniqInboundMessage: uniqueIndex("replies_item_inbound_message_uniq").on(t.itemId, t.inboundMessageId),
 }));
@@ -1146,6 +1153,7 @@ export const customerNotifications = pgTable("customer_notifications", {
   sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({
   byItem: index("customer_notifications_item_idx").on(t.itemId, t.sentAt),
+  byAccountUser: index("customer_notifications_account_user_idx").on(t.accountUserId),
 }));
 
 // ─── mass notices ────────────────────────────────────────────
@@ -2647,6 +2655,9 @@ export const signals = pgTable("signals", {
   byWsVersion: index("signals_ws_version_idx").on(t.workspaceId, t.platform, t.appVersion),
   byWsTopic: index("signals_ws_topic_idx").on(t.workspaceId, t.topicId, t.occurredAt),
   byEvidence: index("signals_evidence_idx").on(t.evidenceItemId),
+  // Deleting a request or a customer looks its signals up.
+  byItem: index("signals_item_idx").on(t.itemId),
+  byAccount: index("signals_account_idx").on(t.accountId),
 }));
 export type Signal = typeof signals.$inferSelect;
 export type NewSignal = typeof signals.$inferInsert;

@@ -1,4 +1,4 @@
-import { itemReachSql } from "@/lib/asker-sql";
+import { itemArrSql, itemReachSql } from "@/lib/asker-sql";
 import { decisionLogOn } from "@/lib/workflow";
 import { listFields } from "@/lib/custom-fields-db";
 import { getPerms } from "@/lib/permissions-server";
@@ -118,8 +118,8 @@ export async function loadItems(workspaceId: string, usualHours = 24): Promise<I
   // DISTINCT so two dupes from one account don't double-count. ::bigint because
   // a portfolio sum can exceed int4 (~$21M); the mapper Number()s it.
   // Rolled up through the account hierarchy (location, account, parent) so
-  // nothing counts twice: crumb_item_impact, migration 0060.
-  const arrAtStake = sql<string>`(SELECT arr FROM crumb_item_impact(items.id))`.as("arr_at_stake");
+  // nothing counts twice: crumb_accounts_arr, migration 0092.
+  const arrAtStake = sql<string>`${itemArrSql(sql`items`)}`.as("arr_at_stake");
 
   // Reach: how many distinct accounts are asking (the merge group's account
   // count; a location counts as its billing account, as in Insights). Drives

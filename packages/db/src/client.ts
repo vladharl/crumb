@@ -19,8 +19,14 @@ export function envOrFile(name: string): string | undefined {
 
 const url = envOrFile("DATABASE_URL") ?? "postgres://crumb:crumb@localhost:5432/crumb";
 
+// On Cloud a query that runs for a minute is cancelled: the page that asked
+// has long gone, and it holds one of the eight connections every workspace
+// shares. Left out on self-host, where a pooler such as PgBouncer can refuse
+// the setting.
+const connection = process.env.CRUMB_TIER === "cloud" ? { statement_timeout: 60_000 } : {};
+
 // One postgres client per Node process; cached across HMR reloads in dev.
-const client = globalThis.__crumbPg ?? postgres(url, { max: 8, prepare: false });
+const client = globalThis.__crumbPg ?? postgres(url, { max: 8, prepare: false, connection });
 if (process.env.NODE_ENV !== "production") globalThis.__crumbPg = client;
 
 export const db = drizzle(client, { schema });
