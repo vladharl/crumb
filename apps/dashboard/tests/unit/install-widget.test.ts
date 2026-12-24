@@ -110,14 +110,16 @@ describe.skipIf(!reachable && !process.env.CI)("GET /api/v1/me first ping", () =
   it("stamps the first widget load once and never writes again", async () => {
     const ws = await workspace();
     const update = vi.spyOn(db, "update");
+    // The first load also records when the person was last seen (lib/public-api).
+    const stamps = () => update.mock.calls.filter(([table]) => (table as unknown) === workspaces).length;
     try {
       expect((await load(ws, "Acme")).status).toBe(200);
       const at = await firstPing(ws.id);
       expect(at).toBeInstanceOf(Date);
-      expect(update).toHaveBeenCalledTimes(1);
+      expect(stamps()).toBe(1);
 
       expect((await load(ws, "Acme")).status).toBe(200);
-      expect(update).toHaveBeenCalledTimes(1);
+      expect(stamps()).toBe(1);
       expect(await firstPing(ws.id)).toEqual(at);
     } finally {
       update.mockRestore();

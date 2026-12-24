@@ -5,9 +5,18 @@ import { revalidatePath } from "next/cache";
 import { db, accountUsers } from "@crumb/db";
 import { getActiveSession } from "@/lib/server";
 import { log } from "@/lib/log";
+import { loadPerson, type PersonDetails } from "@/lib/person";
 import { normalizeLang } from "@/lib/email/customer-i18n";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// One person's details, read when their row is opened.
+export async function getPerson(accountUserId: string): Promise<{ ok: true; person: PersonDetails } | { ok: false; error: string }> {
+  const { workspace } = await getActiveSession({ demoReads: true });
+  if (typeof accountUserId !== "string" || !UUID_RE.test(accountUserId)) return { ok: false, error: "not_found" };
+  const person = await loadPerson(workspace, accountUserId);
+  return person ? { ok: true, person } : { ok: false, error: "not_found" };
+}
 
 // Take back a spam mark's block (account_users.blocked_at, set by Mark as spam
 // in lib/items/delete.ts) once its Undo is gone: their new feedback and email

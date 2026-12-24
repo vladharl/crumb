@@ -28,6 +28,7 @@ function row(over: Partial<Row>): Row {
 vi.mock("next/headers", () => ({ headers: () => new Headers() }));
 vi.mock("@/lib/auth", () => ({
   SESSION_COOKIE: "crumb_session",
+  auditSession: async () => {},
   createSession: async () => ({ cookieValue: "fresh-session", expiresAt: new Date(Date.now() + 60_000) }),
 }));
 vi.mock("@/lib/provision", () => ({
