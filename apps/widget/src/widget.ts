@@ -7,6 +7,7 @@
 //           data-account-name="Acme Co"
 //           defer></script>
 
+import { ICONS } from "./icons";
 import { css } from "./styles"; // minified at build time (build.mjs)
 import { captureLogs, clearLogs, recentLogs } from "./logs";
 import { en, pickLocale, timeFormat, type Strings } from "./strings";
@@ -330,26 +331,6 @@ function readConfig(): Config | null {
 // dashboard's `BrandMark`. The launcher and the panel head share it; styles.ts
 // colors it (Crumb's own colors until a workspace picks its dot color).
 const MARK = `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M92 47A44 44 0 0 1 35.9 89.8C32 88.7 25 94 17.5 96.2C13.8 97.3 11.3 94.3 12.3 90.8C14 85 13.8 75.4 11.5 72.1A44 44 0 0 1 56.2 4.3A3 3 0 0 1 58.3 8.5A25.5 25.5 0 0 0 88.2 44.1A3 3 0 0 1 92 47Z"/><circle cx="81.3" cy="19.5" r="15.5"/></svg>`;
-
-// ─── icons ─────────────────────────────────────────────────
-const ICONS = {
-  bug:      `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="6" height="8" rx="3"/><path d="M3 6l2 1M3 10h2M3 13l2-1M13 6l-2 1M13 10h-2M13 13l-2-1M6 4l1-2h2l1 2"/></svg>`,
-  idea:     `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.5A4.5 4.5 0 0 0 3.5 6c0 2 1 3 2 4v1h5V10c1-1 2-2 2-4A4.5 4.5 0 0 0 8 1.5zM6 13.5h4M6.5 15h3"/></svg>`,
-  question: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.5"/><path d="M6 6.5a2 2 0 1 1 3 1.5L8 9.5M8 11.5v.01"/></svg>`,
-  chat:     `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 11.5a1.5 1.5 0 0 1-1.5 1.5H6l-3 2.5V13H3.5A1.5 1.5 0 0 1 2 11.5v-7A1.5 1.5 0 0 1 3.5 3h9A1.5 1.5 0 0 1 14 4.5z"/></svg>`,
-  send:     `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8l12-6-4 13-3-6z"/></svg>`,
-  x:        `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l10 10M13 3L3 13"/></svg>`,
-  check:    `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.5 3 7-7"/></svg>`,
-  plus:     `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v10M3 8h10"/></svg>`,
-  back:     `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4l-4 4 4 4"/></svg>`,
-  expand:   `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h4v4M13 3l-5 5M7 13H3v-4M3 13l5-5"/></svg>`,
-  collapse: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13 7H9V3M9 7l4-4M3 9h4v4M7 9l-4 4"/></svg>`,
-  attach:   `<svg viewBox="-0.27 -0.39 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13 7L7.5 12.5a3 3 0 0 1-4.24-4.24L9 2.5a2 2 0 0 1 2.83 2.83L6 10.78"/></svg>`,
-  screen:   `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.75" y="2.75" width="12.5" height="8.5" rx="1.5"/><path d="M5.5 14h5M8 11.25V14"/></svg>`,
-  gear:     `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="2.2"/><path d="M6.81 3.04L7.07 1.47L8.93 1.47L9.19 3.04L10.66 3.65L11.96 2.72L13.28 4.04L12.35 5.34L12.96 6.81L14.53 7.07L14.53 8.93L12.96 9.19L12.35 10.66L13.28 11.96L11.96 13.28L10.66 12.35L9.19 12.96L8.93 14.53L7.07 14.53L6.81 12.96L5.34 12.35L4.04 13.28L2.72 11.96L3.65 10.66L3.04 9.19L1.47 8.93L1.47 7.07L3.04 6.81L3.65 5.34L2.72 4.04L4.04 2.72L5.34 3.65Z"/></svg>`,
-  trash:    `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M5 4.5l.5 8h5l.5-8"/></svg>`,
-  alert:    `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8" r="6.5"/><path d="M8 4.75v4M8 11.25v.01"/></svg>`,
-};
 
 const TYPES: ItemType[] = ["bug", "idea", "question"];
 
@@ -2124,7 +2105,7 @@ function init(config: Config) {
       <div class="head">
         ${withBack ? back : `<span class="brand-mark">${MARK}</span>`}
         <div class="title"><span id="crumb-title">${escapeHtml(title)}</span></div>
-        ${gear ? `<button class="close" aria-label="${t.settings}" data-act="open-settings">${ICONS.gear}</button>` : ""}
+        ${gear ? `<button class="close" aria-label="${t.settings}" data-act="open-settings">${ICONS.settings}</button>` : ""}
         ${expandable && !wideScreen() ? `<button class="close" aria-label="${expanded ? t.collapse : t.expand}" data-act="toggle-expand">${expanded ? ICONS.collapse : ICONS.expand}</button>` : ""}
         <button class="close" aria-label="${t.close}" data-act="close">${ICONS.x}</button>
       </div>`;
