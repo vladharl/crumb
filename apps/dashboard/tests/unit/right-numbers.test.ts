@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import {
-  db, accounts, accountUsers, customerNotifications, initiatives, items, productAreas, replies, statusEvents, workspaces, workspaceUsers,
+  db, accounts, accountUsers, customerNotifications, initiatives, items, productAreas, replies, statusEvents, usageEvents, workspaces, workspaceUsers,
 } from "@crumb/db";
 import {
   loadAccountHead, loadAging, loadFunnel, loadKpis, loadNeeds, loadShipped, loadStatusArr, loadThemes, loadTimeline, loadTopAccounts, loadUntold, withScope, type Ctx,
@@ -11,6 +11,7 @@ import { parseScope } from "@/lib/insights/scope";
 import { accountRiskSignals } from "@/lib/insights/churn";
 import { untoldRequests } from "@/lib/items/untold";
 import { loadAreaTree } from "@/lib/areas";
+import { adoptionAround } from "@/lib/usage/signals";
 import { qbrActivity } from "@/app/qbr/activity";
 
 // One workspace made to expose wrong sums: a parent company and two accounts
@@ -147,5 +148,12 @@ describe.skipIf(!reachable && !process.env.CI)("numbers against a hand count (db
     expect((await loadKpis(withScope(ctx, { area: area.Product }), 24)).open).toBe(5);
     const build = (await loadNeeds(ctx)).build;
     expect(build.map(r => [r.n, r.reach, r.arr / K])).toEqual([[2, 2, 300]]);
+  });
+
+  it("counts the customers who used a feature before and after it shipped once per company", async () => {
+    const use = (who: string, at: number) => ({ workspaceId: ws, accountId: acct[who]!, accountUserId: user[who]!, name: "export", ts: ago(at) });
+    await db.insert(usageEvents).values([use("Solo", 12 * DAY), use("Solo", 3 * DAY), use("East", 2 * DAY), use("Shop1", 2 * DAY), use("Zero", 8 * DAY)]);
+    // Shipped 5 days ago, 5 days each side: before Zero; after Solo and East (Shop1 is its location).
+    expect(await adoptionAround({ workspaceId: ws, eventNames: ["export"], pivot: ago(5 * DAY), windowDays: 5 })).toEqual({ before: 1, after: 2 });
   });
 });

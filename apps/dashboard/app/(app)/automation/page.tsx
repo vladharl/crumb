@@ -53,7 +53,7 @@ export default async function WhoGetsWhat() {
               {pic.left > 0 && <PicBox box={{ key: "left", label: "No rule matched", n: pic.left }} tone={s.left!} />}
             </div>
           </div>
-          <p className={s.when}>Last {PAST_DAYS} days</p>
+          <p className={s.when}>{pic.capped ? `Last ${pic.total} requests` : `Last ${PAST_DAYS} days`}</p>
         </Card>
       )}
       <Card>
@@ -66,7 +66,7 @@ export default async function WhoGetsWhat() {
 
 function PicBox({ box, tone }: { box: Box; tone: string }) {
   const inner = <><span>{box.label}</span><span className={s.n}>{box.n}</span></>;
-  return box.href ? <Link href={box.href} className={`${s.box} ${tone}`}>{inner}</Link> : <div className={`${s.box} ${tone}`}>{inner}</div>;
+  return <div className={`${s.box} ${tone}`}>{inner}</div>;
 }
 
 // Dotted lines between a side's boxes and the middle. Boxes are 34px high with

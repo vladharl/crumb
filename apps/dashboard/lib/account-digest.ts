@@ -1,6 +1,7 @@
 import "server-only";
 import { customerLocale } from "./i18n/locales";
 import { and, eq, gte, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { db, workspaces, accounts, accountUsers, items, statusEvents } from "@crumb/db";
 import { sendAccountDigest } from "@/lib/email";
 import { WIDGET_SOURCE } from "@/lib/feedback/source";
@@ -23,6 +24,18 @@ const MAX_TITLES = 10;
 
 // Widget-sent or legacy (NULL source) items: the ones Crumb may email about.
 const notifiable = or(isNull(items.source), eq(items.source, WIDGET_SOURCE));
+
+// A request merged into another one has that one's status and news, under the
+// customer's own title (the other may be another customer's). Two of the
+// account's requests that became one are listed once.
+const main = alias(items, "main");
+const isMain = eq(main.id, sql`coalesce(${items.mergedIntoId}, ${items.id})`);
+type Line = { id: string; main: string; title: string };
+function oncePerMain(rows: Line[]): string[] {
+  const by = new Map<string, Line>();
+  for (const r of rows) if (!by.has(r.main) || r.id === r.main) by.set(r.main, r);
+  return [...by.values()].map(r => r.title);
+}
 
 export function isAccountDigestDue(lastSentAt: Date | null, cadence: Cadence, now: number): boolean {
   // A day of slack so a daily cron that runs a little early still sends.
@@ -48,21 +61,21 @@ export async function sendAccountDigests(now = Date.now()): Promise<{ sent: numb
         const mine = and(eq(items.workspaceId, ws.id), eq(items.accountId, a.id), notifiable);
         if (ws.newsOnly) {
           const [moved] = await db.select({ n: sql<number>`1` }).from(statusEvents)
-            .innerJoin(items, eq(items.id, statusEvents.itemId))
+            .innerJoin(items, eq(statusEvents.itemId, sql`coalesce(${items.mergedIntoId}, ${items.id})`))
             .where(and(mine, isNotNull(statusEvents.fromStatus), gte(statusEvents.at, since))).limit(1);
           if (!moved) { skipped++; continue; }
         }
         const [shipped, moving] = await Promise.all([
-          db.selectDistinct({ id: items.id, title: items.title }).from(items)
-            .innerJoin(statusEvents, eq(statusEvents.itemId, items.id))
-            .where(and(mine, eq(items.status, "shipped"), eq(statusEvents.toStatus, "shipped"), gte(statusEvents.at, since))),
-          db.select({ title: items.title, status: items.status }).from(items)
-            .where(and(mine, inArray(items.status, ["progress", "planned"]))).limit(40),
+          db.selectDistinct({ id: items.id, main: main.id, title: items.title }).from(items).innerJoin(main, isMain)
+            .innerJoin(statusEvents, eq(statusEvents.itemId, main.id))
+            .where(and(mine, eq(main.status, "shipped"), eq(statusEvents.toStatus, "shipped"), gte(statusEvents.at, since))),
+          db.select({ id: items.id, main: main.id, title: items.title, status: main.status }).from(items).innerJoin(main, isMain)
+            .where(and(mine, inArray(main.status, ["progress", "planned"]))),
         ]);
         const digest = {
-          shipped: shipped.map(s => s.title).slice(0, MAX_TITLES),
-          progress: moving.filter(m => m.status === "progress").map(m => m.title).slice(0, MAX_TITLES),
-          planned: moving.filter(m => m.status === "planned").map(m => m.title).slice(0, MAX_TITLES),
+          shipped: oncePerMain(shipped), // all of them: the subject says how many
+          progress: oncePerMain(moving.filter(m => m.status === "progress")).slice(0, MAX_TITLES),
+          planned: oncePerMain(moving.filter(m => m.status === "planned")).slice(0, MAX_TITLES),
         };
         if (!digest.shipped.length && !digest.progress.length && !digest.planned.length) { skipped++; continue; }
 
