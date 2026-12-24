@@ -47,6 +47,15 @@ def quiet(cmd):
     return [box, "-p", "(version 1)(allow default)(deny network*)", *cmd] if box else cmd
 
 
+def short_of_memory():
+    """macOS only: at "critical" (4) it starts to end programs, so don't load a model then."""
+    try:
+        r = subprocess.run(["/usr/sbin/sysctl", "-n", "kern.memorystatus_vm_pressure_level"], capture_output=True, text=True, timeout=2)
+        return r.stdout.strip() == "4"
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
 def hear(audio, kind):
     demuxer = DEMUXER.get(kind)
     if not demuxer:
@@ -117,8 +126,10 @@ class Handler(BaseHTTPRequestHandler):
         began = time.time()
         try:
             with line:
-                out = hear(part.get_payload(decode=True) or b"", part.get_content_subtype())
-            status = 200
+                if short_of_memory():
+                    status, out = 503, {"error": "short_of_memory"}
+                else:
+                    status, out = 200, hear(part.get_payload(decode=True) or b"", part.get_content_subtype())
         except ValueError as e:
             status, out = 415, {"error": str(e)}
         except Exception as e:  # a crash or a timeout in one of the two programs
