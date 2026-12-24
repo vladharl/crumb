@@ -38,7 +38,7 @@ demos/            Playwright → Remotion demo pipeline
 
 ### Editions
 
-Crumb ships from one repo as two builds. The default **community** build is open source under **AGPL-3.0**. The cloud-only routes live in `apps/dashboard/ee/` and are licensed under the **Business Source License 1.1** (see `apps/dashboard/ee/LICENSE`). `pnpm dev` builds the cloud edition so you can run every feature locally; `pnpm --filter dashboard build:community` builds the open-source edition.
+Crumb ships from one repo as two builds. The default **community** build is open source under **AGPL-3.0**. The cloud-only routes live in `apps/dashboard/ee/` and are licensed under the **Business Source License 1.1** (see `apps/dashboard/ee/LICENSE`). The widget (`apps/widget/`) and the mobile SDKs (`sdks/`) are **MIT**, because they run inside other companies' products. Don't import or copy code into them from the rest of the repo. `pnpm dev` builds the cloud edition so you can run every feature locally; `pnpm --filter dashboard build:community` builds the open-source edition.
 
 ## Before you open a PR
 
@@ -61,7 +61,7 @@ on the production model and commit `ai-gate.json`. The cloud build fails without
 
 ## Licensing of contributions
 
-By contributing, you agree that your contributions to the open-source parts of the project are licensed under **AGPL-3.0**, and contributions to files under `apps/dashboard/ee/` are licensed under the **BSL 1.1** that governs that directory.
+By contributing, you agree that your contributions to the open-source parts of the project are licensed under **AGPL-3.0**, contributions to `apps/widget/` and `sdks/` are licensed under **MIT**, and contributions to files under `apps/dashboard/ee/` are licensed under the **BSL 1.1** that governs that directory.
 
 ## Questions
 

@@ -1,5 +1,7 @@
 # Crumb mobile SDKs
 
+MIT licensed. Your app can be closed source.
+
 Native feedback for iOS, Android and React Native apps. Each SDK keeps reports
 in an offline queue and sends them when the network is back.
 

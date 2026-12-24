@@ -609,4 +609,9 @@ DEPLOY.md has crontab lines that read the secret from `.env`.
 
 ## License
 
-AGPL-3.0. If you offer Crumb as a service to others, the source of your fork has to stay open. Self-hosting for your own company is fully permitted.
+Crumb is AGPL-3.0. If you offer Crumb as a service to others, the source of your fork has to stay open. Self-hosting for your own company is fully permitted.
+
+Two parts have another license:
+
+- The code that runs inside your product is [MIT](sdks/LICENSE), so you can put it in a closed app: the mobile SDKs (`sdks/`) and the widget (`apps/widget/`).
+- `apps/dashboard/ee/` is under the [Business Source License 1.1](apps/dashboard/ee/LICENSE).

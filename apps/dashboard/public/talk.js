@@ -1,3 +1,4 @@
+/*! Crumb widget. MIT License. Copyright (c) 2026 Localhost Labs LLC. https://github.com/vladharl/crumb/blob/main/apps/widget/LICENSE */
 "use strict";(()=>{var y={en:{open:"Talk to us",close:"Close chat"},es:{open:"Hable con nosotros",close:"Cerrar chat"},pt:{open:"Fale com a gente",close:"Fechar chat"},fr:{open:"Parlez-nous",close:"Fermer le chat"}};function C(e){for(let t of e){let a=t.toLowerCase().split("-")[0];if(a==="en"||a==="es"||a==="pt"||a==="fr")return a}return"en"}function E(e){if(!e)return null;let t=e.trim();return/^#[0-9a-f]{3,8}$/i.test(t)||/^rgba?\(\s*[\d.\s,%]+\)$/i.test(t)?t:null}function S(e,t){return`${e.replace(/\/+$/,"")}/${encodeURIComponent(t)}/talk/embed`}var A=e=>`
 :host { all: initial; }
 .btn { position: fixed; right: 20px; bottom: 20px; z-index: 2147483646; display: inline-flex; align-items: center; gap: 8px;
