@@ -578,6 +578,10 @@ export const accountUsers = pgTable("account_users", {
   // email on the reserved .invalid domain (lib/line/contacts.ts), which the
   // email door refuses, so no path can mail them.
   phone: varchar("phone", { length: 20 }),
+  // When the widget last loaded for them, or sent anything as them, to within
+  // five minutes (lib/public-api). Null: not recorded, which is not "never":
+  // recording began with this column.
+  lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({
   uniqEmail: unique().on(t.workspaceId, t.email),

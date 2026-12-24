@@ -60,7 +60,7 @@ export type SubjectSummary = {
 
 async function people(workspaceId: string, email: string) {
   return db
-    .select({ id: accountUsers.id, name: accountUsers.name, email: accountUsers.email, accountName: accounts.name, createdAt: accountUsers.createdAt })
+    .select({ id: accountUsers.id, name: accountUsers.name, email: accountUsers.email, accountName: accounts.name, createdAt: accountUsers.createdAt, lastSeenAt: accountUsers.lastSeenAt })
     .from(accountUsers)
     .innerJoin(accounts, eq(accounts.id, accountUsers.accountId))
     .where(and(eq(accountUsers.workspaceId, workspaceId), sql`lower(${accountUsers.email}) = ${email}`));
@@ -136,7 +136,7 @@ export async function exportSubject(workspaceId: string, email: string) {
   return {
     subject: email,
     exportedAt: new Date().toISOString(),
-    profiles: who.map(p => ({ name: p.name, email: p.email, account: p.accountName, createdAt: p.createdAt })),
+    profiles: who.map(p => ({ name: p.name, email: p.email, account: p.accountName, createdAt: p.createdAt, lastSeenAt: p.lastSeenAt })),
     requests: reqs,
     messages: msgs,
     files,

@@ -1,10 +1,7 @@
-import { Avatar, Card, CardHead, Pill } from "@crumb/ui";
 import { db, accountUsers, accounts, items } from "@crumb/db";
 import { and, eq, sql } from "drizzle-orm";
 import { getActiveSession } from "@/lib/server";
-import { UnblockButton } from "./UnblockButton";
-import { LangPick } from "./LangPick";
-import { LANG_NAMES, type CustomerLang } from "@/lib/email/customer-i18n";
+import { PeopleCard } from "./PeopleCard";
 import { AccountHierarchyCard, type HierarchyData } from "./AccountHierarchyCard";
 import { getPerms } from "@/lib/permissions-server";
 import { can } from "@/lib/permissions";
@@ -39,7 +36,7 @@ async function loadHierarchy(workspaceId: string, accountId: string, hideArr: bo
 // A request merged into another one counts as that one, like the account hero. People blocked
 // by Mark as spam come first: their spam was deleted, so they'd otherwise sink
 // off the list, and their Unblock with them.
-// ponytail: past 5 blocked people on one account, the rest only unblock in SQL.
+// ponytail: the first 500 by requests; a customer with more needs a search here.
 async function loadRequesters(workspaceId: string, accountId: string) {
   return db
     .select({
@@ -47,16 +44,15 @@ async function loadRequesters(workspaceId: string, accountId: string) {
       name: accountUsers.name,
       initials: accountUsers.initials,
       role: accountUsers.role,
-      blockedAt: accountUsers.blockedAt,
-      locale: accountUsers.locale,
+      blocked: sql<boolean>`${accountUsers.blockedAt} IS NOT NULL`,
       count: sql<number>`COUNT(DISTINCT COALESCE(${items.mergedIntoId}, ${items.id}))::int`,
     })
     .from(accountUsers)
     .leftJoin(items, eq(items.submitterId, accountUsers.id))
     .where(and(eq(accountUsers.workspaceId, workspaceId), eq(accountUsers.accountId, accountId)))
     .groupBy(accountUsers.id)
-    .orderBy(sql`${accountUsers.blockedAt} IS NULL`, sql`COUNT(DISTINCT COALESCE(${items.mergedIntoId}, ${items.id})) DESC`)
-    .limit(5);
+    .orderBy(sql`${accountUsers.blockedAt} IS NULL`, sql`COUNT(DISTINCT COALESCE(${items.mergedIntoId}, ${items.id})) DESC`, accountUsers.name)
+    .limit(500);
 }
 
 export async function AccountSidebarTile({ accountId }: { accountId: string }) {
@@ -71,33 +67,7 @@ export async function AccountSidebarTile({ accountId }: { accountId: string }) {
   return (
     <div className="col gap-4">
       {hierarchy && <AccountHierarchyCard accountId={accountId} data={hierarchy} canEdit={user.role === "admin" || user.role === "pm"} />}
-      <Card>
-        <CardHead title="People" />
-        <div className="card-body col gap-3">
-          {requesters.length === 0 && (
-            <span className="text-sm muted">Nobody yet.</span>
-          )}
-          {requesters.map(r => (
-            <div key={r.id} className="row gap-3 center">
-              <Avatar size="sm">{r.initials}</Avatar>
-              <div className="col grow">
-                <span className="fw-med text-sm">{r.name}</span>
-                <span className="row gap-2 center">
-                  <span className="text-xs muted">{r.role === "admin" ? "Admin" : "Member"}</span>
-                  {r.blockedAt && (
-                    <Pill variant="rust" title="Marked as spam: their new feedback and email replies are turned away.">Blocked</Pill>
-                  )}
-                </span>
-              </div>
-              {r.blockedAt && user.role === "admin" && <UnblockButton accountUserId={r.id} name={r.name} />}
-              {user.role === "admin" || user.role === "pm"
-                ? <LangPick accountUserId={r.id} name={r.name} value={r.locale} />
-                : r.locale && <span className="text-xs muted">{LANG_NAMES[r.locale as CustomerLang] ?? r.locale}</span>}
-              <span className="text-xs muted">{r.count} {r.count === 1 ? "request" : "requests"}</span>
-            </div>
-          ))}
-        </div>
-      </Card>
+      <PeopleCard people={requesters} canUnblock={user.role === "admin"} canEdit={user.role === "admin" || user.role === "pm"} />
     </div>
   );
 }

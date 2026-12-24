@@ -5,7 +5,7 @@ import { expect, it } from "vitest";
 // A visitor of the public demo can run these server actions, and no others.
 // Each one only reads. Add one here after you check that it writes nothing,
 // sends nothing and calls no other service.
-const READS = ["getReplyContext", "getStripeStatus", "tryRules"];
+const READS = ["getPerson", "getReplyContext", "getStripeStatus", "tryRules"];
 
 it("only actions that read run for a visitor of the demo", () => {
   const files = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap(f =>

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { SESSION_COOKIE, createSession } from "@/lib/auth";
+import { SESSION_COOKIE, auditSession, createSession } from "@/lib/auth";
 import { createWorkspaceWithAdmin, ensureUniqueSlug } from "@/lib/provision";
 import { originFromHeaders } from "@/lib/origin";
 import { sendSignupNotification } from "@/lib/email";
@@ -83,6 +83,7 @@ export async function POST(req: Request) {
   }
 
   const { cookieValue, expiresAt } = await createSession(created.workspace.id, created.user.id);
+  await auditSession(created.workspace.id, created.user.id, "auth.signed_in", { method: "signup" });
   const dest = billing.plan ? `/settings/billing?${new URLSearchParams(billing)}` : "/inbox";
   const res = NextResponse.redirect(new URL(dest, base), 303);
   res.cookies.set(SESSION_COOKIE, cookieValue, {
