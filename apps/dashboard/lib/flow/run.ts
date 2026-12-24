@@ -312,6 +312,18 @@ export async function previewFlow(ws: Workspace): Promise<Preview> {
   return out;
 }
 
+const STARTS_WITHIN = 2 * 60_000;
+/**
+ * Just sent, and a fix that ships by itself may still start: Crumb AI reads
+ * the request first. The customer's open request then waits for its steps.
+ */
+export async function fixPending(ws: Workspace, item: typeof items.$inferSelect): Promise<boolean> {
+  const auto = readFixAuto(ws.fix, ws.githubDefaultRepo);
+  if (auto.dial !== "ship" || auto.paused || item.source !== WIDGET_SOURCE || Date.now() - item.createdAt.getTime() > STARTS_WITHIN) return false;
+  const [d] = await db.select({ lane: flowDecisions.lane }).from(flowDecisions).where(eq(flowDecisions.itemId, item.id)).limit(1);
+  return !d || d.lane === "fix";
+}
+
 export async function decisionFor(itemId: string): Promise<(FlowDecision & { movedBy: string | null }) | null> {
   const [r] = await db.select({ d: flowDecisions, movedBy: workspaceUsers.name }).from(flowDecisions)
     .leftJoin(workspaceUsers, eq(workspaceUsers.id, flowDecisions.correctedById)).where(eq(flowDecisions.itemId, itemId)).limit(1);

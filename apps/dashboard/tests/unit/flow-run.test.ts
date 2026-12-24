@@ -35,7 +35,7 @@ vi.mock("@/lib/integrations/github", async (orig) => ({
   githubApi: async () => (gh.pr ? Response.json(gh.pr) : new Response("{}", { status: 404 })),
 }));
 
-import { checkBrake, decisionFor, fixClosed, flowTally, previewFlow, setLane, settleItem, syncVerdicts, turnDownFix } from "@/lib/flow/run";
+import { checkBrake, decisionFor, fixClosed, fixPending, flowTally, previewFlow, setLane, settleItem, syncVerdicts, turnDownFix } from "@/lib/flow/run";
 import { routeItem } from "@/lib/routing-db";
 import { loadNeedsYou } from "@/lib/needs-you";
 import { readFixAuto } from "@/lib/fix/auto";
@@ -114,6 +114,20 @@ describe.skipIf(!reachable && !process.env.CI)("feedback flow", () => {
     expect(d).toMatchObject({ ruleName: "Small bugs", wanted: "fix", lane: "fix", stopped: null });
     expect(d.checks.length).toBeGreaterThan(8);
     expect(d.checks.every((c) => c.ok)).toBe(true);
+  });
+
+  it("tells the customer's open request to wait only while a fix that ships may start", async () => {
+    const it = await report();
+    expect(await fixPending(ws, it)).toBe(false); // a draft shows no steps
+    await set({ dial: "ship" });
+    expect(await fixPending(ws, it)).toBe(true);
+    expect(await fixPending(ws, { ...it, source: "slack" })).toBe(false);
+    expect(await fixPending(ws, { ...it, createdAt: new Date(Date.now() - 3 * 60_000) })).toBe(false);
+    await settleItem(ws.id, it.id);
+    expect(await fixPending(ws, it)).toBe(true); // decided, about to start
+    const idea = await report({ type: "idea" });
+    await settleItem(ws.id, idea.id);
+    expect(await fixPending(ws, idea)).toBe(false);
   });
 
   it("starts nothing on a model that didn't pass the AI tests", async () => {
