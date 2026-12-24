@@ -3,7 +3,7 @@ import { can, may } from "@/lib/permissions";
 import { permsFor } from "@/lib/permissions-db";
 import "server-only";
 import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, sql } from "drizzle-orm";
-import { accountUsers, db, dedupeSuggestions, fixRuns, flowDecisions, items, routingRules, workspaces, workspaceUsers, type FlowDecision, type RoutingRule, type Workspace, type WorkspaceUser } from "@crumb/db";
+import { accountUsers, db, dedupeSuggestions, fixRuns, flowDecisions, items, queues, routingRules, workspaces, workspaceUsers, type FlowDecision, type RoutingRule, type Workspace, type WorkspaceUser } from "@crumb/db";
 import { WIDGET_SOURCE } from "@/lib/feedback/source";
 import { originFromHeaders } from "@/lib/origin";
 import { aiAllowedFor } from "@/lib/privacy/policy";
@@ -23,6 +23,7 @@ import { brake } from "./brake";
 import { modelTested } from "./gate";
 import { needsPersonByModel } from "./topic";
 import { decide, type Decision, type Facts, type Lane } from "./decide";
+import { placeNames } from "./place";
 
 // Runs lib/flow/decide.ts on a new request, writes down what it said, and
 // starts the fix when that is the answer. Once per request: what a teammate
@@ -284,18 +285,23 @@ export async function flowTally(workspaceId: string): Promise<Tally> {
   return t;
 }
 
-export type Preview = { total: number; lanes: Record<Lane, number>; rows: Array<{ shortId: string; title: string; lane: Lane; rule: string | null; stopped: string | null }> };
+/** `place`: the team, lane or teammate it goes to, `who`: the teammate there. Null place: no rule matched. */
+export type PreviewRow = { shortId: string; title: string; lane: Lane; rule: string | null; stopped: string | null; place: string | null; who: string | null };
+export type Preview = { total: number; places: Array<{ place: string | null; n: number }>; rows: PreviewRow[] };
 
 /** Today's rules on requests that already came in. Starts and changes nothing. */
 export async function previewFlow(ws: Workspace): Promise<Preview> {
-  const [rules, past] = await Promise.all([
+  const [rules, teams, people, past] = await Promise.all([
     db.select().from(routingRules).where(eq(routingRules.workspaceId, ws.id)).orderBy(asc(routingRules.position)),
+    db.select({ id: queues.id, name: queues.name }).from(queues).where(eq(queues.workspaceId, ws.id)),
+    db.select({ id: workspaceUsers.id, name: workspaceUsers.name }).from(workspaceUsers).where(eq(workspaceUsers.workspaceId, ws.id)),
     db.select().from(items).where(and(eq(items.workspaceId, ws.id), isNull(items.mergedIntoId), gt(items.createdAt, new Date(Date.now() - 90 * DAY))))
       .orderBy(desc(items.createdAt)).limit(200),
   ]);
   const paths = new Map<string, string[]>();
   for (const id of new Set(past.map((i) => i.productAreaId).filter((v): v is string => !!v))) paths.set(id, await areaPath(ws.id, id));
-  const out: Preview = { total: past.length, lanes: { fix: 0, product: 0, person: 0 }, rows: [] };
+  const n = new Map<string | null, number>();
+  const rows: PreviewRow[] = [];
   for (const it of past) {
     const item = { title: it.title, body: it.body, type: it.type, source: it.source, areaPath: it.productAreaId ? paths.get(it.productAreaId)! : [] };
     const placed = firstMatch(rules, item);
@@ -306,10 +312,16 @@ export async function previewFlow(ws: Workspace): Promise<Preview> {
       dial: "draft", paused: false, test: false, repo: true, ai: aiAllowedFor(ws, it.source), sensitive: false,
       spoken: (it.context as { voice?: string } | null)?.voice === "recorded", same: false, today: 0, perDay: 1, byCustomer: 0, perCustomer: 1,
     });
-    out.lanes[d.lane]++;
-    if (out.rows.length < 60) out.rows.push({ shortId: it.shortId, title: it.title, lane: d.lane, rule: d.ruleName, stopped: d.stopped });
+    const rule = rules.find((r) => r.id === d.ruleId);
+    const person = people.find((u) => u.id === rule?.assigneeId)?.name;
+    const names = rule ? placeNames({ team: teams.find((t) => t.id === rule.queueId)?.name, lane: d.lane, person }) : [];
+    const place = names[0] ?? null;
+    n.set(place, (n.get(place) ?? 0) + 1);
+    rows.push({ shortId: it.shortId, title: it.title, lane: d.lane, rule: d.ruleName, stopped: d.stopped, place, who: person && person !== place ? person : null });
   }
-  return out;
+  // Biggest first, what no rule took last.
+  const places = [...n].map(([place, count]) => ({ place, n: count })).sort((a, b) => Number(!a.place) - Number(!b.place) || b.n - a.n);
+  return { total: past.length, places, rows };
 }
 
 const STARTS_WITHIN = 2 * 60_000;

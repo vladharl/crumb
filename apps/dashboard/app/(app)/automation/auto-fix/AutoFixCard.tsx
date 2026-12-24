@@ -149,7 +149,7 @@ export function AutoFixCard({ view, canEdit, canStop, auto, upgrade, steps }: {
         {tally.decided > 0 && (
           <p className="text-sm" style={{ margin: 0 }}>
             <span className="muted">30 days: </span>
-            {counts([[tally.lanes.fix, "to auto-fix"], [tally.lanes.product, "to product"], [tally.lanes.person, "to a person"]])}. {tally.right} of {tally.decided} never moved by a teammate.
+            {counts([[tally.lanes.fix, "to auto-fix"], [tally.lanes.product, "to the product team"], [tally.lanes.person, "to a teammate"]])}. {tally.right} of {tally.decided} never moved by a teammate.
             {tally.drafts > 0 && <> Fixes: {counts([[tally.merged, "merged"], [tally.rejected, "turned down"], [tally.waiting, "open"], [tally.noChange, "without a change"]])}.</>}
           </p>
         )}

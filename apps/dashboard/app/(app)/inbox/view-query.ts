@@ -1,6 +1,7 @@
 import { STATUS_LABELS } from "@crumb/ui";
 import { engDoneUntold, loopTurn, waitingSince } from "@/lib/loop";
-import { LANE_LABEL, LANES } from "@/lib/flow/decide";
+import { LANES } from "@/lib/flow/decide";
+import { LANE_NAME } from "@/lib/flow/place";
 import { answerDueMs } from "@/lib/reply-due";
 import type { FieldDef } from "@/lib/custom-fields";
 import type { InboxRow } from "./InboxTable";
@@ -153,7 +154,7 @@ export function inboxFields(l: InboxLists): Field[] {
     ...(l.initiatives.length ? [picks("item", request, "Roadmap item", [{ value: NONE, label: "No roadmap item" }, ...l.initiatives])] : []),
     ...(l.lines.length ? [picks("product", request, "Product", [...l.lines, { value: NONE, label: "No product" }])] : []),
     ...(l.queues.length ? [picks("team", request, "Team", [...l.queues, { value: NONE, label: "No team" }])] : []),
-    ...(l.lanes ? [picks("lane", request, "Goes to", LANES.map(x => ({ value: x, label: LANE_LABEL[x] })))] : []),
+    ...(l.lanes ? [picks("lane", request, "Goes to", LANES.map(x => ({ value: x, label: LANE_NAME[x] })))] : []),
     ...(l.tags.length ? [picks("tag", request, "Tag", l.tags.map(t => ({ value: t, label: t })))] : []),
     ...(l.severity ? [picks("severity", request, "Severity", [{ value: "critical", label: "Critical" }, { value: "high", label: "High" }, { value: "medium", label: "Medium" }, { value: "low", label: "Low" }])] : []),
     picks("customer", customer, "Customer", l.customers),

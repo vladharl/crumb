@@ -2,7 +2,8 @@ import "server-only";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { agentProposals, db, fixRuns, flowDecisions, initiatives, items, signalAlerts, workspaceUsers } from "@crumb/db";
-import { LANE_LABEL, type Lane } from "./decide";
+import type { Lane } from "./decide";
+import { laneWords } from "./place";
 import { stopText } from "./words";
 
 // Automation > What Crumb did: everything Crumb did on its own or after a
@@ -32,8 +33,8 @@ export async function crumbLog(workspaceId: string, only: LogKind | null): Promi
   const rows: LogRow[] = [
     ...sent.map((d): LogRow => ({
       key: `s${d.id}`, kind: "sent", at: d.at, href: `/thread/${d.shortId}`,
-      title: `Sent ${d.shortId} to ${place(d.lane as Lane)}: ${d.title}`,
-      why: [d.rule ? `Rule: ${d.rule}` : "No rule fits", stopText(d.stopped), d.moved && `${d.by ?? "A teammate"} moved it to ${place(d.moved as Lane)}`].filter(Boolean).join(". "),
+      title: `Sent ${d.shortId} to ${laneWords(d.lane as Lane)}: ${d.title}`,
+      why: [d.rule ? `Rule: ${d.rule}` : "No rule fits", stopText(d.stopped), d.moved && `${d.by ?? "A teammate"} moved it to ${laneWords(d.moved as Lane)}`].filter(Boolean).join(". "),
     })),
     ...fixes.map((f): LogRow => ({
       key: `f${f.id}`, kind: "fix", at: f.at, href: `/thread/${f.shortId}`,
@@ -56,8 +57,6 @@ export async function crumbLog(workspaceId: string, only: LogKind | null): Promi
   ];
   return rows.sort((a, b) => b.at.getTime() - a.at.getTime()).slice(0, 100);
 }
-
-const place = (l: Lane) => (l === "fix" ? "auto-fix" : LANE_LABEL[l].toLowerCase());
 
 function fixState(status: string, verdict: string | null): string {
   if (verdict === "merged") return "Merged";

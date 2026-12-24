@@ -4,7 +4,8 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardHead, Dropdown, Pill } from "@crumb/ui";
 import { errorMessage } from "@/lib/action-error";
-import { LANE_LABEL, LANES, type CheckKey, type Lane } from "@/lib/flow/decide";
+import { LANES, type CheckKey, type Lane } from "@/lib/flow/decide";
+import { LANE_NAME, laneWords } from "@/lib/flow/place";
 import { CHECK_TEXT, stopText } from "@/lib/flow/words";
 import { moveLane } from "./fix-actions";
 
@@ -35,8 +36,8 @@ export function RoutePanel({ itemShortId, route, canMove, canFix }: { itemShortI
     <Card>
       <CardHead title="Goes to" after={canMove
         ? <Dropdown size="sm" ariaLabel="Goes to" value={lane} disabled={pending} onChange={(v) => { if (v !== lane) move(v as Lane); }}
-            options={LANES.filter((l) => l !== "fix" || canFix || lane === "fix").map((l) => ({ value: l, label: LANE_LABEL[l] }))} />
-        : <Pill>{LANE_LABEL[lane]}</Pill>} />
+            options={LANES.filter((l) => l !== "fix" || canFix || lane === "fix").map((l) => ({ value: l, label: LANE_NAME[l] }))} />
+        : <Pill>{LANE_NAME[lane]}</Pill>} />
       <div className="card-body col gap-2 text-sm">
         {d && <Line label="Rule" at={d.at}>{d.rule ?? "No rule matched"}<span className="muted"> · read as {TYPE[d.type] ?? d.type}</span></Line>}
         {d && d.checks.length > 0 && (
@@ -50,7 +51,7 @@ export function RoutePanel({ itemShortId, route, canMove, canFix }: { itemShortI
             </details>
           </Line>
         )}
-        {d?.movedBy && <Line label="Moved">By {d.movedBy}, from {LANE_LABEL[d.first].toLowerCase()}</Line>}
+        {d?.movedBy && <Line label="Moved">By {d.movedBy}, from {laneWords(d.first)}</Line>}
         {verdict && <Line label={!verdict.merged ? "Turned down" : verdict.noReview ? "Shipped" : "Approved"} at={verdict.at}>{verdict.noReview ? "Without approval" : verdict.by ? `By ${verdict.by} on GitHub` : "On GitHub"}</Line>}
         {told && <Line label="Customer told" at={told}>By email</Line>}
         {error && <p role="alert" className="text-xs" style={{ margin: 0, color: "var(--err-text)" }}>{errorMessage(error)}</p>}
