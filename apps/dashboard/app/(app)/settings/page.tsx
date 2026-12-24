@@ -20,7 +20,7 @@ export default async function SettingsOverview() {
       <SetupChecklist workspace={workspace} isAdmin={isAdmin} hideWhenDone keepForSamples />
       {/* Anchor for the checklist's email step; the margin clears the sticky topbar. */}
       <div id="email-delivery" style={{ scrollMarginTop: 72 }}>
-        <EmailDeliveryCard isAdmin={isAdmin} />
+        <EmailDeliveryCard workspace={workspace} isAdmin={isAdmin} />
       </div>
       <AccountDigestCard initial={workspace.accountDigest} initialNewsOnly={workspace.accountDigestNewsOnly} isAdmin={isAdmin} />
     </>

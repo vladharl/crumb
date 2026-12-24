@@ -1,5 +1,6 @@
 import { Card, CardHead, Ic, Pill } from "@crumb/ui";
 import { activeEmailProvider, emailConfigured } from "@/lib/email";
+import { emailDown, unsentEmails } from "@/lib/email-health";
 import { log } from "@/lib/log";
 import { isCloud } from "@/lib/tier";
 
@@ -11,10 +12,14 @@ import { isCloud } from "@/lib/tier";
  * self-host admins, who run the server. A Cloud workspace can't set them, so
  * on Cloud they go to the server log instead.
  */
-export function EmailDeliveryCard({ isAdmin }: { isAdmin: boolean }) {
+export async function EmailDeliveryCard({ workspace, isAdmin }: { workspace: { id: string; slug: string }; isAdmin: boolean }) {
   const email = activeEmailProvider();
   const configured = emailConfigured();
   const cloud = isCloud();
+  // The service refuses everything right now (lib/email-health). How many it
+  // refused, and why, is for the people who run this server.
+  const down = configured && emailDown();
+  const unsent = configured && isAdmin ? await unsentEmails(workspace) : null;
   if (cloud && !configured) {
     log.warn("email delivery isn't configured on Cloud: set CRUMB_EMAIL_PROVIDER=resend, RESEND_API_KEY and CRUMB_EMAIL_FROM", { scope: "crumb/email" });
   }
@@ -22,23 +27,32 @@ export function EmailDeliveryCard({ isAdmin }: { isAdmin: boolean }) {
   return (
     <Card>
       <CardHead title="Email delivery" after={
-        configured
+        down
+          ? <Pill>Not sending</Pill>
+          : configured
           ? <Pill ring ringFill>On</Pill>
           : <Pill>Off</Pill>
       } />
       <div className="card-body col gap-3">
         {!isAdmin ? (
           <p className="text-sm muted" style={{ margin: 0 }}>
-            {configured ? "Crumb can email your customers." : "Crumb can't email your customers right now."}
+            {configured && !down ? "Crumb can email your customers." : "Crumb can't email your customers right now."}
           </p>
-        ) : configured ? (
+        ) : configured ? (<>
+          {down ? <p className="text-sm muted" style={{ margin: 0 }}>Crumb can't email your customers right now.</p> : (
           <div className="row gap-3 center" style={{ flexWrap: "wrap" }}>
             <Ic.check style={{ width: 14, height: 14, color: "var(--accent-deep)" }} />
             <span className="text-sm">
               Customers get email from <span className="mono">{email.from}</span>{cloud ? "" : `, sent through ${email.name}`}.
             </span>
           </div>
-        ) : cloud ? (
+          )}
+          {unsent && (
+            <p className="text-sm" style={{ margin: 0 }}>
+              {unsent.n} {unsent.n === 1 ? "email wasn't" : "emails weren't"} sent in the last 3 days: {unsent.why === "limit" ? "Crumb reached the sending limit of your email service" : "your email service refused them"}.
+            </p>
+          )}
+        </>) : cloud ? (
           <p className="text-sm muted note">
             Crumb can't email your customers right now. Contact support.
           </p>

@@ -33,6 +33,7 @@ import {
 import { customerStrings, type CustomerLang } from "./email/customer-i18n";
 import { isCloud } from "./tier";
 import { log } from "./log";
+import { noteSend } from "./email-health";
 
 let cached: { provider: EmailProvider; from: string } | null = null;
 
@@ -123,13 +124,15 @@ export function supportContactEnabled(): boolean {
 // Resend default). The stdout provider prints, so it isn't paced.
 // ponytail: per process. Several dashboard processes on one provider account
 // each get the full rate; divide it between them, or share a Redis bucket.
-let nextSendAt = 0;
+// On globalThis, because Next builds server actions and pages into separate
+// copies of this module.
+const pace = globalThis as typeof globalThis & { __crumbNextSendAt?: number };
 
 function waitForSendSlot(): Promise<void> {
   const perSec = Number(process.env.CRUMB_EMAIL_SENDS_PER_SEC?.trim() || 2);
   const now = Date.now();
-  const at = Math.max(now, nextSendAt);
-  nextSendAt = at + 1000 / (perSec > 0 ? perSec : 2);
+  const at = Math.max(now, pace.__crumbNextSendAt ?? 0);
+  pace.__crumbNextSendAt = at + 1000 / (perSec > 0 ? perSec : 2);
   return new Promise(r => setTimeout(r, at - now));
 }
 
@@ -144,7 +147,9 @@ async function deliver(kind: string, m: OutgoingEmail): Promise<SendResult> {
     return { ok: false, error: "invalid_recipient" };
   }
   if (provider !== stdoutProvider) await waitForSendSlot();
-  const result = await provider.send(m);
+  const result = await provider.send(m).catch((err): SendResult =>
+    ({ ok: false, error: "unreachable", detail: err instanceof Error ? err.message : String(err) }));
+  if (provider !== stdoutProvider) noteSend(result);
   if (!result.ok) {
     log.error(`${kind} send failed`, { scope: "crumb/email", provider: provider.name, error: result.error, detail: result.detail });
   }

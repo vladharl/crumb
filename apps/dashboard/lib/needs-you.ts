@@ -5,6 +5,7 @@ import { CLOSED_STATUSES } from "@crumb/ui";
 import { lastTurnSideSql, loopOpenSql, notMergedSql } from "./loop-sql";
 import { engDoneUntold } from "./loop";
 import { emailConfigured } from "./email";
+import { unsentEmails } from "./email-health";
 import { disconnectNotice } from "./integrations/revoke";
 import type { Provider } from "./integrations/state";
 import { permsFor } from "./permissions-db";
@@ -34,7 +35,7 @@ export type NeedsSection = "inbox" | "settings";
 
 export type NeedsItem = {
   key: string;
-  kind: "reply" | "mention" | "shipped" | "portal" | "integration" | "billing" | "phi" | "line" | "agent" | "fix" | "promise";
+  kind: "reply" | "mention" | "shipped" | "portal" | "integration" | "billing" | "phi" | "line" | "agent" | "fix" | "promise" | "email";
   section: NeedsSection;
   title: string;
   sub: string;
@@ -294,6 +295,18 @@ export async function loadNeedsYou(ws: Workspace, user: WorkspaceUser): Promise<
         href: `/settings/integrations#${provider}`,
         action: "Reconnect",
         at: iso(n.at),
+      });
+    }
+    const unsent = await unsentEmails(ws);
+    if (unsent) {
+      out.push({
+        key: `email:${iso(unsent.at).slice(0, 10)}`,
+        kind: "email", section: "settings",
+        title: `${unsent.n} ${unsent.n === 1 ? "email wasn't" : "emails weren't"} sent`,
+        sub: unsent.why === "limit" ? "Crumb reached the sending limit of your email service" : "Your email service refused them",
+        href: "/settings",
+        action: "Look",
+        at: iso(unsent.at),
       });
     }
     const { paused } = readFixAuto(ws.fix, ws.githubDefaultRepo);

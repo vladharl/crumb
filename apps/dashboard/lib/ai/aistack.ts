@@ -102,13 +102,16 @@ export function chatEndpoints(): AiEndpoint[] {
 // caller already treats null as "no suggestion", and embeddings are refilled by
 // the digest backfill). Move to a DB-backed job table if lost triage matters.
 // Two lines: live work (a customer chatting, a teammate clicking) and
-// background work (the reviewer's heartbeat, lib/agent). A freed slot always
-// goes to live work first, and background work starts only when no live
-// request waits, so the heartbeat never slows a chat by more than the one
-// call already running.
-const waiters: Array<() => void> = [];
-const bgWaiters: Array<() => void> = [];
-let active = 0;
+// background work (the reviewer's heartbeat, imported reviews, synced tickets,
+// refilled embeddings: lib/ai/scope). A freed slot always goes to live work
+// first, and background work starts only when no live request waits, so it
+// never slows a person by more than the one call already running.
+// On globalThis: Next builds server actions (someone clicks Ask) and routes
+// (the crons) into separate copies of this module, and with a queue in each,
+// neither would know that the other waits.
+type Queue = { waiters: Array<() => void>; bgWaiters: Array<() => void>; active: number };
+const q: Queue = ((globalThis as typeof globalThis & { __crumbAiQueue?: Queue }).__crumbAiQueue ??=
+  { waiters: [], bgWaiters: [], active: 0 });
 
 function concurrency(): number {
   const n = Number(env("AISTACK_CONCURRENCY"));
@@ -116,23 +119,23 @@ function concurrency(): number {
 }
 
 async function acquire(background = false): Promise<void> {
-  if (active < concurrency() && (!background || waiters.length === 0)) {
-    active++;
+  if (q.active < concurrency() && (!background || q.waiters.length === 0)) {
+    q.active++;
     return;
   }
-  await new Promise<void>((resolve) => (background ? bgWaiters : waiters).push(resolve));
+  await new Promise<void>((resolve) => (background ? q.bgWaiters : q.waiters).push(resolve));
 }
 
 function release(): void {
-  const next = waiters.shift() ?? bgWaiters.shift();
+  const next = q.waiters.shift() ?? q.bgWaiters.shift();
   if (next) next(); // hand the slot straight on; `active` stays the same
-  else active--;
+  else q.active--;
 }
 
 // Queue depth and running requests. `waiting` counts live work only; the
 // reviewer stops its run when live work waits.
 export function aiQueueStats(): { active: number; waiting: number; background: number } {
-  return { active, waiting: waiters.length, background: bgWaiters.length };
+  return { active: q.active, waiting: q.waiters.length, background: q.bgWaiters.length };
 }
 
 // ---- Retry -----------------------------------------------------------------
