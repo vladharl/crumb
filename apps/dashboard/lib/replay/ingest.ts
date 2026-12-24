@@ -6,6 +6,7 @@ import { deleteBytes, newStorageKey, putBytes } from "@/lib/storage";
 import { hasFeature } from "@/lib/entitlements";
 import { checkReplayBytesCap, incrementUsage } from "@/lib/usage";
 import { parseUserAgent } from "@/lib/replay/ua";
+import { cleanNetEvents } from "@/lib/replay/net";
 
 // Hard caps. Keep storage cost bounded; the recorder enforces matching
 // caps client-side so well-behaved widgets stop before the server has to
@@ -72,7 +73,7 @@ export async function recordChunk(input: ChunkInput): Promise<ChunkResult> {
   if (phiOn(ws)) return { ok: false, status: 403, error: "session_record_off_for_phi" };
 
   // Serialize the chunk early so we know the byte size for cap accounting.
-  const json = Buffer.from(JSON.stringify(input.events));
+  const json = Buffer.from(JSON.stringify(cleanNetEvents(input.events, ws.redactKinds)));
   const chunkSize = json.byteLength;
   const chunkEventCount = input.events.length;
 

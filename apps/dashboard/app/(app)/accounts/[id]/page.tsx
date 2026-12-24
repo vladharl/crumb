@@ -61,7 +61,7 @@ export default function AccountDetailPage({ params }: { params: { id: string } }
             <Reveal><AccountFieldsTile accountId={params.id} /></Reveal>
           </Suspense>
           <Suspense fallback={null}>
-            <Reveal><AiSummary kind="account" id={params.id} path={`/accounts/${params.id}`} /></Reveal>
+            <Reveal><AiSummary kind="account" id={params.id} /></Reveal>
           </Suspense>
           <Suspense fallback={null}>
             <Reveal><AccountRecapTile accountId={params.id} /></Reveal>

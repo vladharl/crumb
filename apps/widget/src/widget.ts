@@ -48,8 +48,8 @@ type Config = {
    *  (positive = down from center) so the tab clears anything the host
    *  renders mid-edge. */
   offsetY?: number;
-  /** `data-record-network-bodies="true"`: session record also keeps request
-   *  and response bodies (secrets redacted). Off unless the host sets it. */
+  /** `data-record-network-bodies="false"`: session record leaves out the
+   *  headers, payloads and responses of the page's requests (net.ts). */
   recordNetworkBodies: boolean;
   /** data-record="off": never load the session recorder on this page (the
    *  dashboard's sandboxed preview, where rrweb can't run). */
@@ -311,7 +311,7 @@ function readConfig(): Config | null {
     apiBase,
     launcherOverride,
     offsetY,
-    recordNetworkBodies: d("recordNetworkBodies") === "true",
+    recordNetworkBodies: d("recordNetworkBodies") !== "false",
     recordOff: d("record") === "off",
     captureLogs: d("captureLogs") !== "false" && d("captureErrors") !== "false",
     appVersion: d("appVersion") || undefined,

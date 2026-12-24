@@ -39,7 +39,7 @@ export default function InitiativeDetailPage({ params }: { params: { id: string 
         <Reveal><InitiativeImpactTile id={params.id} /></Reveal>
       </Suspense>
       <Suspense fallback={null}>
-        <Reveal><AiSummary kind="initiative" id={params.id} path={`/initiatives/${params.id}`} /></Reveal>
+        <Reveal><AiSummary kind="initiative" id={params.id} /></Reveal>
       </Suspense>
       <Suspense fallback={<InitiativeFeedbackSkeleton />}>
         <Reveal><InitiativeFeedbackTile id={params.id} /></Reveal>
