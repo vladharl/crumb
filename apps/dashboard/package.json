@@ -26,7 +26,7 @@
     "@crumb/ui": "workspace:*",
     "@node-saml/node-saml": "5.2.0",
     "@tesseract.js-data/eng": "^1.0.0",
-    "drizzle-orm": "^0.36.4",
+    "drizzle-orm": "^0.45.4",
     "jpeg-js": "^0.4.4",
     "next": "15.5.31",
     "nodemailer": "^10.1.4",
