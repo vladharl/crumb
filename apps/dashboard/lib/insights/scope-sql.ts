@@ -2,6 +2,7 @@ import "server-only";
 import { sql, type SQL } from "drizzle-orm";
 import { loopOpenSql } from "@/lib/loop-sql";
 import type { Scope } from "./scope";
+import { askedBySql, itemReachSql } from "@/lib/asker-sql";
 import { accountFiltersSql } from "@/lib/account-filters-sql";
 
 // SQL fragments for an Insights scope. Every query aliases items as `i`.
@@ -18,7 +19,7 @@ const TIER_SQL: Record<string, SQL> = {
 /** Unmerged items in the workspace that match every filter in `s`. */
 export function filtersSql(ws: string, s: Scope, meId: string): SQL {
   const parts: SQL[] = [sql`i.workspace_id = ${ws}::uuid`, sql`i.merged_into_id is null`];
-  if (s.account) parts.push(sql`i.account_id = ${s.account}::uuid`);
+  if (s.account) parts.push(askedBySql(sql`i`, sql`${s.account}::uuid`));
   if (s.tier) parts.push(sql`exists (select 1 from accounts a where a.id = i.account_id and ${TIER_SQL[s.tier]})`);
   if (s.type) parts.push(sql`i.type = ${s.type}`);
   if (s.source) parts.push(s.source === "native" ? sql`i.source is null` : sql`i.source = ${s.source}`);
@@ -30,7 +31,7 @@ export function filtersSql(ws: string, s: Scope, meId: string): SQL {
   else if (s.initiative) parts.push(sql`i.initiative_id = ${s.initiative}::uuid`);
   if (s.line === "none") parts.push(sql`(i.product_area_id is null or crumb_area_line(i.product_area_id) is null)`);
   else if (s.line) parts.push(sql`crumb_area_line(i.product_area_id) = ${s.line}::uuid`);
-  if (s.area) parts.push(sql`i.product_area_id in (select pa.id from product_areas pa where pa.id = ${s.area}::uuid or pa.parent_id = ${s.area}::uuid)`);
+  if (s.area) parts.push(sql`i.product_area_id in ${areaTreeSql(sql`${s.area}::uuid`)}`);
   for (const f of accountFiltersSql({ arr: null, cohort: s.cohort ?? null, fields: s.fields }, sql`0`,
     sql`((select a.custom_values from accounts a where a.id = i.account_id) || i.custom_values)`, sql`i.submitter_id`)) parts.push(f);
   return sql.join(parts, sql` and `);
@@ -45,6 +46,20 @@ export function inRange(col: SQL, since?: Date | null, until?: Date | null): SQL
 }
 
 export const isOpenSql = loopOpenSql(sql`i.status`);
+
+/** An area and everything under it (the map is three levels: product, area, sub-area). */
+export function areaTreeSql(root: SQL): SQL {
+  return sql`(with recursive tree as (
+    select pa.id, 0 as depth from product_areas pa where pa.id = ${root}
+    union all select pa.id, tree.depth + 1 from product_areas pa join tree on pa.parent_id = tree.id where tree.depth < 5
+  ) select id from tree)`;
+}
+
+/** It has a decision: every status but open and in review. */
+export const DECIDED_SQL = sql`i.status in ('planned','progress','shipped','declined','deferred','resolved')`;
+
+/** Shipped or declined now. One that was reopened is not closed, whatever its history says. */
+export const HAS_OUTCOME = sql`i.status in ('shipped','declined')`;
 
 /** First non-internal vendor reply per item. */
 export const FIRST_REPLY = sql`(
@@ -73,7 +88,4 @@ export const GROUP_ARR = sql`(select arr from crumb_item_impact(i.id))`;
 /** Locations behind each item (asking, or under an account or parent that asks). */
 export const GROUP_LOCATIONS = sql`(select locations from crumb_item_impact(i.id))`;
 /** Accounts behind each item; a location counts as its billing account. */
-export const GROUP_REACH = sql`(
-  select count(distinct case when ga.level = 'location' and ga.parent_account_id is not null then ga.parent_account_id else ga.id end)::int
-  from items g join accounts ga on ga.id = g.account_id where g.id = i.id or g.merged_into_id = i.id
-)`;
+export const GROUP_REACH = itemReachSql(sql`i`);

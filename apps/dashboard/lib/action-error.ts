@@ -21,8 +21,8 @@ export function errorMessage(code: string | undefined | null): string {
     case "bad_type":              return "That type isn't allowed.";
     case "bad_assignee":
     case "not_a_member":          return "That assignee isn't in this workspace.";
-    case "bad_initiative":        return "That initiative isn't in this workspace.";
-    case "no_initiatives":        return "Create an initiative first.";
+    case "bad_initiative":        return "That roadmap item isn't in this workspace.";
+    case "no_initiatives":        return "Create a roadmap item first.";
     case "no_suggestion":         return "There's no suggestion to accept.";
     case "reason_required":       return "Add a short reason first.";
     case "bad_owner":             return "Pick a teammate in this workspace as the owner.";
@@ -36,7 +36,7 @@ export function errorMessage(code: string | undefined | null): string {
     case "name_too_long":         return "That name is too long.";
     case "description_too_long":  return "That description is too long.";
     case "already_decided":       return "This was already handled.";
-    case "already_closed":        return "This loop is already closed.";
+    case "already_closed":        return "This request is already closed.";
     case "same_item":             return "A request can't be merged into itself.";
     case "target_is_duplicate":   return "That request is already merged into another one. Merge into that one instead.";
     case "not_merged":            return "This request isn't merged into anything.";
@@ -65,7 +65,7 @@ export function errorMessage(code: string | undefined | null): string {
     case "draft_failed":          return "Couldn't write a draft. Try again, or write it yourself.";
     case "translate_failed":      return "Couldn't translate that. Try again.";
     case "bad_input":             return "Something in the form isn't valid. Check it and try again.";
-    case "channel_not_set_up":    return "That tool isn't set up yet. An admin can add it under Notices → Set up.";
+    case "channel_not_set_up":    return "That tool isn't set up yet. An admin can add it in Tell customers, Message many customers, Set up.";
     case "nobody_to_tell":        return "Nobody is linked to that request yet.";
     case "bad_rate":              return "Pick a rate from 1 to 6,000 a minute.";
     case "bad_braze_url":         return "Use your Braze REST endpoint, like https://rest.iad-01.braze.com.";

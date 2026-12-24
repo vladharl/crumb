@@ -7,7 +7,8 @@ import { getActiveWorkspace } from "@/lib/server";
 import { hasFeature, usageAnalyticsAllowed } from "@/lib/entitlements";
 import { accountRiskSignals, highRiskArrCents } from "@/lib/insights/churn";
 import { riskReasons, riskWord } from "@/lib/insights/risk-words";
-import { daysUntil, renewingArr } from "@/lib/pipeline";
+import { daysUntil, withinDays } from "@/lib/pipeline";
+import { arrSums } from "@/lib/arr-sum";
 import { lastTurnSideSql, loopOpenSql } from "@/lib/loop-sql";
 import { formatArr } from "@/lib/priority";
 import { getPerms } from "@/lib/permissions-server";
@@ -47,12 +48,11 @@ async function loadAccounts(workspaceId: string) {
     SELECT COUNT(*)::int FROM account_users
     WHERE account_users.account_id = accounts.id
   )`.as("user_count");
-  // Item counts skip merged duplicates (each loop counts once). Open = not
+  // A request merged into another one counts as that one, once per customer. Open = not
   // closed, Set aside included: the same set as the inbox (lib/loop-sql).
   const openCount = sql<number>`(
-    SELECT COUNT(*)::int FROM items
-    WHERE items.account_id = accounts.id AND items.merged_into_id IS NULL
-      AND ${loopOpenSql(sql`items.status`)}
+    SELECT COUNT(DISTINCT h.id)::int FROM items g JOIN items h ON h.id = COALESCE(g.merged_into_id, g.id)
+    WHERE g.account_id = accounts.id AND ${loopOpenSql(sql`h.status`)}
   )`.as("open_count");
   // Open requests where the customer waits for an answer: the same rows as the
   // inbox's two "Needs ... reply" views together (lib/loop.ts), so the two pages agree.
@@ -87,7 +87,7 @@ async function loadAccounts(workspaceId: string) {
 function health(openCount: number, awaitingCount: number): { color: string; label: string } {
   if (awaitingCount > 0) return { color: "var(--err-text)", label: `${awaitingCount} ${awaitingCount === 1 ? "needs" : "need"} a reply` };
   if (openCount > 0) return { color: "var(--amber)", label: `${openCount} open` };
-  return { color: "var(--green)", label: "All addressed" };
+  return { color: "var(--green)", label: "Nothing open" };
 }
 
 function Kpi({ label, value }: { label: ReactNode; value: string }) {
@@ -140,13 +140,13 @@ export async function AccountsTableTile({ view = "flat" }: { view?: AccountsView
   // Without ARR the list goes by name, so its order shows no revenue rank.
   const rows = arrHidden ? maskArrDeep([...rawRows].sort((a, b) => a.name.localeCompare(b.name))) : rawRows;
 
-  // No accounts yet: point at the two ways they arrive, not a row of $0 KPIs
+  // No customers yet: point at the two ways they arrive, not a row of $0 KPIs
   // over a header-only table. (The .inbox-empty styles are the app's empty state.)
   if (rows.length === 0) {
     return (
       <Card>
         <div className="inbox-empty">
-          <p className="inbox-empty-head">No accounts yet</p>
+          <p className="inbox-empty-head">No customers yet</p>
           <p className="inbox-empty-sub">
             They appear when customers send feedback.
           </p>
@@ -171,7 +171,7 @@ export async function AccountsTableTile({ view = "flat" }: { view?: AccountsView
 
   // Roots' rolled-up ARR: a parent that carries its chain's total and the
   // accounts under it count once.
-  const totalArr = rows.reduce((n, r) => n + (r.parentId ? 0 : r.rollupCents), 0);
+  const totalArr = arrHidden ? maskOne(0) : rows.reduce((n, r) => n + (r.parentId ? 0 : r.rollupCents), 0);
   const hasTree = rows.some(r => r.parentId);
   // Renewal dates come from the CRM. Without any, the column says since when.
   const now = Date.now();
@@ -184,8 +184,11 @@ export async function AccountsTableTile({ view = "flat" }: { view?: AccountsView
     : view === "risk" && aiEntitled ? [...rows].sort((a, b) => riskRank(a.id) - riskRank(b.id))
     : rows;
   const shown = view === "tree" && hasTree ? treeOrder(rows) : sorted.map(r => ({ ...r, depth: 0 }));
-  const renewing = renewingArr(rows.flatMap(r => (r.renewalDate ? [{ accountName: r.name, renewalMs: r.renewalDate.getTime(), arrCents: r.arrCents }] : [])), now).d90ArrCents;
-  const atRiskArr = rows.reduce((n, r) => n + (r.awaitingCount > 0 ? r.arrCents : 0), 0);
+  // A parent and the accounts under it count once (lib/arr-sum).
+  const sums = arrSums(rows);
+  const arrOf = (pick: (r: (typeof rows)[number]) => boolean) => (arrHidden ? maskOne(0) : sums.arr(rows.filter(pick).map(r => r.id)));
+  const renewing = arrOf(r => withinDays(r.renewalDate?.getTime() ?? null, 90, now));
+  const atRiskArr = arrOf(r => r.awaitingCount > 0);
   // Sentiment-based at-risk ARR (feature 6) — only meaningful when AI sentiment
   // is populated (Cloud + AI); hidden on self-host where it'd always be $0.
   const highRiskArr = arrHidden ? maskOne(0) : highRiskArrCents(signals);
@@ -197,7 +200,7 @@ export async function AccountsTableTile({ view = "flat" }: { view?: AccountsView
       <Card>
         <div className="card-body row gap-6" style={{ flexWrap: "wrap", alignItems: "flex-end" }}>
           <Kpi label="Total ARR" value={formatArr(totalArr)} />
-          <Kpi label="Accounts" value={String(rows.length)} />
+          <Kpi label="Customers" value={String(rows.length)} />
           <Kpi label="ARR that needs a reply" value={formatArr(atRiskArr, "", "$0")} />
           {hasRenewals && <Kpi label="ARR renewing in 90 days" value={formatArr(renewing, "", "$0")} />}
           {aiEntitled && <Kpi label={<>ARR at high risk <Info label="What high risk means">Two or more serious problems open, clearly unhappy messages, or a customer who stopped using the product. The reason is beside each name.</Info></>} value={formatArr(highRiskArr, "", "$0")} />}
@@ -207,7 +210,7 @@ export async function AccountsTableTile({ view = "flat" }: { view?: AccountsView
       <Card style={{ padding: 0 }}>
         <div className="list">
           <div className={`list-row head accounts-row${usageClass}`}>
-            <span>Account</span>
+            <span>Customer</span>
             <span>ARR</span>
             <span>{hasRenewals ? "Renews" : "Since"}</span>
             <span>Open</span>
@@ -243,7 +246,7 @@ export async function AccountsTableTile({ view = "flat" }: { view?: AccountsView
                     </span>
                     <span className="row gap-2 center text-xs muted" style={{ minWidth: 0 }}>
                       <span aria-hidden style={{ width: 7, height: 7, borderRadius: 999, background: h.color, flexShrink: 0 }} title={h.label} />
-                      <span className="truncate">{[h.label, ...(showRisk ? riskReasons(risk!) : [`${r.userCount} ${r.userCount === 1 ? "user" : "users"}`])].join(" · ")}</span>
+                      <span className="truncate">{[h.label, ...(showRisk ? riskReasons(risk!) : [`${r.userCount} ${r.userCount === 1 ? "person" : "people"}`])].join(" · ")}</span>
                     </span>
                   </div>
                 </div>

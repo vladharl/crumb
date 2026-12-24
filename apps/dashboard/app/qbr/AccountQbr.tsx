@@ -29,7 +29,7 @@ export async function AccountQbr({ workspace, me, scope }: { workspace: Workspac
       select count(*)::int as n from items i
       where ${filtersSql(workspace.id, scope, me)} and ${inRange(sql`i.created_at`, scope.range.since, scope.range.until)}`),
   ]);
-  if (!head) return <main style={{ padding: 40 }}>Customer not found. <Link href="/insights">Back to Insights</Link></main>;
+  if (!head) return <main style={{ padding: 40 }}>Customer not found. <Link href="/insights">Back to Reports</Link></main>;
   const openRows = open as unknown as Array<{ short_id: string; title: string; status: string; arr: number | string }>;
   const n = (asked as unknown as Array<{ n: number }>)[0]?.n ?? 0;
   const generated = formatDate(new Date(), { year: true });
@@ -40,7 +40,7 @@ export async function AccountQbr({ workspace, me, scope }: { workspace: Workspac
     <main style={{ maxWidth: 860, margin: "0 auto", padding: "40px 28px", color: "var(--text)", fontFamily: "var(--font-body, system-ui)" }}>
       <style>{`@media print { .no-print { display: none !important; } main { padding: 0 !important; } @page { margin: 16mm; } }`}</style>
       <div className="no-print" style={{ display: "flex", gap: 12, justifyContent: "space-between", alignItems: "center", marginBottom: 24 }}>
-        <Link href={insightsHref(scope)} style={{ color: "var(--accent-deep)", textDecoration: "none", fontSize: 13 }}>← Back to Insights</Link>
+        <Link href={insightsHref(scope)} style={{ color: "var(--accent-deep)", textDecoration: "none", fontSize: 13 }}>← Back to Reports</Link>
         <PrintButton />
       </div>
       <header style={{ borderBottom: "3px solid var(--text)", paddingBottom: 16, marginBottom: 24 }}>
@@ -51,7 +51,7 @@ export async function AccountQbr({ workspace, me, scope }: { workspace: Workspac
       <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", gap: 16, marginBottom: 28 }}>
         {[
           { label: "Requests", value: String(n) },
-          { label: "Shipped for you", value: String(shipped.list.length) },
+          { label: "Shipped", value: String(shipped.list.length) },
           { label: "Open now", value: String(head.open) },
           { label: "Median time to outcome", value: dur(head.loop) },
           { label: "People who wrote in", value: String(head.people) },
@@ -66,8 +66,8 @@ export async function AccountQbr({ workspace, me, scope }: { workspace: Workspac
         <h2 style={{ fontSize: 18, margin: "0 0 8px" }}>Shipped for {head.name}</h2>
         {shipped.list.length === 0 ? <p style={{ fontSize: 13, color: "var(--mute)" }}>Nothing shipped in this period.</p> : (
           <table style={{ width: "100%", borderCollapse: "collapse" }}>
-            <thead><tr><th style={th}>Request</th><th style={th}>Accounts that asked</th></tr></thead>
-            <tbody>{shipped.list.map(r => <tr key={r.shortId}><td style={td}>{r.title}</td><td style={td}>{r.accounts}</td></tr>)}</tbody>
+            <thead><tr><th style={th}>Request</th></tr></thead>
+            <tbody>{shipped.list.map(r => <tr key={r.shortId}><td style={td}>{r.title}</td></tr>)}</tbody>
           </table>
         )}
       </section>

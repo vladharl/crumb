@@ -28,7 +28,7 @@ export default async function Accuracy() {
     <div className={sig.page}>
       <PageHead title="Topic accuracy" crumb={<Link href="/signals/topics">Topics</Link>}
         lede={`From your team's checks in the last ${rep.days} days. Topic tree version ${rep.version}.`}
-        actions={canEdit && ai ? <Link className="btn sm primary" href="/signals/topics/review">Check signals</Link> : undefined} />
+        actions={canEdit && ai ? <Link className="btn sm primary" href="/signals/topics/review">Check topics</Link> : undefined} />
       <div className={sig.kpis}>
         <div className={sig.kpi}>
           <span className="eyebrow">Topic precision</span>
@@ -43,12 +43,12 @@ export default async function Accuracy() {
         <div className={sig.kpi}>
           <span className="eyebrow">Corrections</span>
           <span className="serif">{rep.corrections.toLocaleString("en-US")}</span>
-          <span className="text-xs muted">Signals teammates moved on their own. Not in precision: people move the wrong ones more often.</span>
+          <span className="text-xs muted">Feedback teammates moved on their own. Not in precision: people move the wrong ones more often.</span>
         </div>
       </div>
       <Card>
         <CardHead title="By topic" />
-        {rep.topics.length === 0 ? <div className={s.note} style={{ borderTop: 0 }}>No checks yet.{canEdit && ai ? <> <Link href="/signals/topics/review">Check 20 signals</Link> to see how Crumb AI does.</> : null}</div> : (
+        {rep.topics.length === 0 ? <div className={s.note} style={{ borderTop: 0 }}>No checks yet.{canEdit && ai ? <> <Link href="/signals/topics/review">Check 20</Link> to see how Crumb AI does.</> : null}</div> : (
           <div className={s.tableWrap}>
             <table className={s.table}>
               <thead><tr><th scope="col">Topic</th><th scope="col" className={s.num}>Checked</th><th scope="col" className={s.num}>Right</th><th scope="col" className={s.num}>Precision</th><th scope="col" className={s.num}>Moved out</th><th scope="col" className={s.num}>Missed</th></tr></thead>
@@ -65,7 +65,7 @@ export default async function Accuracy() {
             </table>
           </div>
         )}
-        <div className={s.note}>Moved out: Crumb AI put a signal here and a teammate moved it. Missed: a teammate put a signal here that Crumb AI had elsewhere or nowhere.</div>
+        <div className={s.note}>Moved out: Crumb AI put feedback here and a teammate moved it. Missed: a teammate put feedback here that Crumb AI had elsewhere or nowhere.</div>
       </Card>
       <Card>
         <CardHead title="Gold-set tests" />

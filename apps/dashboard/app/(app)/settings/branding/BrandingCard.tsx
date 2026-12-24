@@ -411,7 +411,7 @@ export function BrandingCard({
     const ratio = contrastRatio(accent, launcherBg);
     if (ratio < 3.0) {
       setContrastWarning(
-        `Heads-up: your dot and launcher colors have a contrast ratio of ${ratio.toFixed(2)}. The mark may be hard to read. The preview on the right shows the live result.`,
+        "The dot and launcher colors are close, so the dot may be hard to see.",
       );
     }
     startTransition(async () => {
@@ -427,7 +427,7 @@ export function BrandingCard({
 
   return (
     <Card>
-      <CardHead title="Branding" after={<Pill ring>Live preview →</Pill>} />
+      <CardHead title="Look and feel" after={<Pill ring>Live preview →</Pill>} />
       <div
         className="card-body branding-grid"
         style={{

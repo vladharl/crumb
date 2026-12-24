@@ -30,6 +30,8 @@ const presetOf = (fields: EvidenceField[]) =>
 
 const SAMPLE = {
   requests: 7,
+  customers: 4,
+  arrCents: 100_200_000,
   accounts: [
     { name: "Northwind Logistics", arrCents: 42_000_000 },
     { name: "Halcyon Health", arrCents: 31_000_000 },

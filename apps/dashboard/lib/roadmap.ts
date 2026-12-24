@@ -69,13 +69,11 @@ export function followerCountSql() {
  * Fully-qualified refs for the same reason as followerCountSql.
  */
 export function voteArrSql() {
-  return sql<string>`(
-    SELECT COALESCE(SUM(a.arr_cents), 0)::bigint FROM (
-      SELECT DISTINCT au.account_id FROM roadmap_follows rf
-      JOIN account_users au ON au.id = rf.account_user_id
-      WHERE rf.initiative_id = initiatives.id
-    ) v JOIN accounts a ON a.id = v.account_id
-  )`;
+  return sql<string>`crumb_accounts_arr(ARRAY(
+    SELECT DISTINCT au.account_id FROM roadmap_follows rf
+    JOIN account_users au ON au.id = rf.account_user_id
+    WHERE rf.initiative_id = initiatives.id
+  ))`;
 }
 
 /**

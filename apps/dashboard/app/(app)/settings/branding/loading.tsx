@@ -6,7 +6,7 @@ export default function Loading() {
   return (
     <>
       <Card>
-        <CardHead title="Branding" after={<SkeletonPill width={96} />} />
+        <CardHead title="Look and feel" after={<SkeletonPill width={96} />} />
         <div
           className="card-body branding-grid"
           style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1.1fr)", gap: 28 }}

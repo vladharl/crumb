@@ -14,7 +14,7 @@ export function AccountsTableSkeleton() {
       <Card style={{ padding: 0 }}>
         <div className="list">
           <div className="list-row head accounts-row">
-            <span>Account</span>
+            <span>Customer</span>
             <span>ARR</span>
             <span>Renews</span>
             <span>Open</span>

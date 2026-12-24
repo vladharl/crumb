@@ -43,7 +43,7 @@ export function lifecycleCopy(step: LifecycleStep, d: { workspace: string; trial
       return {
         subject: `Your Crumb Team trial ends ${day(d.trialEndsAt)}`,
         paragraphs: [
-          `${d.workspace} has Team features on until ${day(d.trialEndsAt)}: AI clustering and drafts, Ask, Slack, Linear, Jira and GitHub, and CRM sync for ARR.`,
+          `${d.workspace} has Team features on until ${day(d.trialEndsAt)}: AI grouping and drafts, Ask, Slack, Linear, Jira and GitHub, and CRM sync for ARR.`,
           "To keep them, pick a plan. Team is $19 a month on the annual plan for your whole team. If you do nothing, the workspace moves to Free and keeps all its data.",
         ],
         button: { label: "Choose a plan", url: `${origin}/settings/billing?plan=team` },

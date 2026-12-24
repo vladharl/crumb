@@ -112,7 +112,7 @@ const ACTIONS: CommandItem[] = [
   { label: "Compose feedback", href: "/inbox?compose=1", keywords: "new create log on behalf customer email call", roles: ["admin", "pm"] },
   { label: "New roadmap item", href: "/initiatives?new=1", keywords: "create theme roadmap", roles: ["admin", "pm"] },
   { label: "Invite a teammate", href: "/settings/team?invite=1", keywords: "member add user team", roles: ["admin"] },
-  { label: "New notice", href: "/notices?new=1", keywords: "mass notify everyone shipped email braze marketing cloud announce", roles: ["admin", "pm"] },
+  { label: "Message many customers", href: "/notices?new=1", keywords: "mass notify everyone shipped email braze marketing cloud announce", roles: ["admin", "pm"] },
   { label: "New rule", href: "/automation/rules/new", keywords: "routing route assign team queue who gets what automation", roles: ["admin"] },
   { label: "Install the widget", href: "/settings/install", keywords: "embed snippet script setup" },
 ];

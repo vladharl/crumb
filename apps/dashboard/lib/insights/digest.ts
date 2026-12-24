@@ -14,7 +14,7 @@ export function insightSection(w: Week, origin: string | null): DigestSection | 
     const change = w.prev === 0 ? "" : diff === 0 ? " (same as the week before)" : ` (${diff > 0 ? "+" : ""}${diff} on the week before)`;
     lines.push({ shortId: "", title: `${w.cur} new ${w.cur === 1 ? "request" : "requests"}${change}`, url });
   }
-  if (w.closed) lines.push({ shortId: "", title: `${w.closed} shipped or declined`, url });
+  if (w.closed) lines.push({ shortId: "", title: `${w.closed} closed`, url });
   if (w.untold) {
     lines.push({
       shortId: "", title: `${w.untold} shipped but the customer was never told`,
@@ -23,11 +23,11 @@ export function insightSection(w: Week, origin: string | null): DigestSection | 
   }
   if (w.topShortId && w.topAccounts > 1) {
     lines.push({
-      shortId: w.topShortId, title: w.topTitle ?? "", detail: `most asked this week, ${w.topAccounts} accounts`,
+      shortId: w.topShortId, title: w.topTitle ?? "", detail: `most asked this week, ${w.topAccounts} customers`,
       url: origin ? `${origin}/thread/${w.topShortId}` : null,
     });
   }
-  return lines.length ? { heading: "Insights this week", total: lines.length, lines } : null;
+  return lines.length ? { heading: "This week in Reports", total: lines.length, lines } : null;
 }
 
 /** Pure: a spike is at least 5 new requests and twice the usual week. */

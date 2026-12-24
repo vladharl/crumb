@@ -26,9 +26,9 @@ export type CreateAccountResult = { ok: true; id: string; name: string } | { ok:
 
 export async function createAccount(formData: FormData): Promise<CreateAccountResult> {
   const { workspace, user } = await requireSession();
-  if (!canManage(user.role)) return { ok: false, error: "Only admins and PMs can manage accounts." };
+  if (!canManage(user.role)) return { ok: false, error: "Only admins and PMs can manage customers." };
   const name = String(formData.get("name") ?? "").trim();
-  if (!name) return { ok: false, error: "Account name is required." };
+  if (!name) return { ok: false, error: "Customer name is required." };
   if (name.length > MAX_NAME) return { ok: false, error: "Name is too long." };
 
   const [created] = await db
@@ -44,16 +44,16 @@ export type MutationResult = { ok: true } | { ok: false; error: string };
 
 export async function renameAccount(id: string, name: string): Promise<MutationResult> {
   const { workspace, user } = await requireSession();
-  if (!canManage(user.role)) return { ok: false, error: "Only admins and PMs can manage accounts." };
+  if (!canManage(user.role)) return { ok: false, error: "Only admins and PMs can manage customers." };
   const trimmed = name.trim();
-  if (!trimmed) return { ok: false, error: "Account name is required." };
+  if (!trimmed) return { ok: false, error: "Customer name is required." };
   if (trimmed.length > MAX_NAME) return { ok: false, error: "Name is too long." };
   const r = await db
     .update(accounts)
     .set({ name: trimmed })
     .where(and(eq(accounts.id, id), eq(accounts.workspaceId, workspace.id)))
     .returning({ id: accounts.id });
-  if (r.length === 0) return { ok: false, error: "Account not found." };
+  if (r.length === 0) return { ok: false, error: "Customer not found." };
   revalidatePath("/settings/account-mapping");
   revalidatePath("/accounts");
   return { ok: true };
@@ -61,7 +61,7 @@ export async function renameAccount(id: string, name: string): Promise<MutationR
 
 export async function deleteAccount(id: string): Promise<MutationResult> {
   const { workspace, user } = await requireSession();
-  if (!canManage(user.role)) return { ok: false, error: "Only admins and PMs can manage accounts." };
+  if (!canManage(user.role)) return { ok: false, error: "Only admins and PMs can manage customers." };
 
   // Deleting an account cascades to its items (FK on items.account_id) — refuse
   // when feedback exists so we never silently destroy a thread. Reassign or keep.
@@ -69,7 +69,7 @@ export async function deleteAccount(id: string): Promise<MutationResult> {
     .select({ n: sql<number>`count(*)::int` })
     .from(items)
     .where(and(eq(items.workspaceId, workspace.id), eq(items.accountId, id)));
-  if (n > 0) return { ok: false, error: `Account still has ${n} request${n === 1 ? "" : "s"}. Reassign or delete those first.` };
+  if (n > 0) return { ok: false, error: `This customer still has ${n} request${n === 1 ? "" : "s"}. Reassign or delete those first.` };
 
   await db.delete(accounts).where(and(eq(accounts.id, id), eq(accounts.workspaceId, workspace.id)));
   revalidatePath("/settings/account-mapping");
@@ -81,14 +81,14 @@ export async function deleteAccount(id: string): Promise<MutationResult> {
 // different account, fixing a mis-mapping from the widget's auto-create.
 export async function reassignUser(accountUserId: string, toAccountId: string): Promise<MutationResult> {
   const { workspace, user } = await requireSession();
-  if (!canManage(user.role)) return { ok: false, error: "Only admins and PMs can manage accounts." };
+  if (!canManage(user.role)) return { ok: false, error: "Only admins and PMs can manage customers." };
 
   const [target] = await db
     .select({ id: accounts.id })
     .from(accounts)
     .where(and(eq(accounts.id, toAccountId), eq(accounts.workspaceId, workspace.id)))
     .limit(1);
-  if (!target) return { ok: false, error: "Target account not found." };
+  if (!target) return { ok: false, error: "That customer is gone." };
 
   const r = await db
     .update(accountUsers)
@@ -117,7 +117,7 @@ export type ImportResult =
 // like a header) is skipped.
 export async function importAccountsCsv(text: string): Promise<ImportResult> {
   const { workspace, user } = await requireSession();
-  if (!canManage(user.role)) return { ok: false, error: "Only admins and PMs can manage accounts." };
+  if (!canManage(user.role)) return { ok: false, error: "Only admins and PMs can manage customers." };
   if (!can(await permsFor(user), "accounts.import")) return { ok: false, error: "Your role cannot import account data." };
 
   let rows = parseCsv(text);

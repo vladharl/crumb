@@ -27,7 +27,7 @@ function Column({ r, other }: { r: ReleaseStats; other: ReleaseStats | null }) {
   return (
     <div className={s.cmpCol}>
       <span className="eyebrow">{r.version}</span>
-      <div className={s.stat}><span>Signals</span><span>{r.n.toLocaleString("en-US")}</span></div>
+      <div className={s.stat}><span>Feedback</span><span>{r.n.toLocaleString("en-US")}</span></div>
       <div className={s.stat}><span>Average rating</span><span>{r.avg == null ? "—" : r.avg.toFixed(2)} {other && <Delta cur={r.avg} prev={other.avg} unit="" worseUp={false} />}</span></div>
       <div className={s.stat}><span>1 or 2 stars</span><span>{r.rated ? `${low}%` : "—"} {other && r.rated > 0 && other.rated > 0 && <Delta cur={low} prev={oLow} unit=" pts" worseUp />}</span></div>
       <div className={s.stat}><span>Beta feedback</span><span>{r.beta.toLocaleString("en-US")}</span></div>
@@ -77,7 +77,7 @@ export default async function Releases({ searchParams }: { searchParams?: Record
           </Card>
           {shifts.length > 0 && (
             <Card>
-              <CardHead title="Topics" after={<span className="text-xs muted">Share of each version&apos;s signals</span>} />
+              <CardHead title="Topics" after={<span className="text-xs muted">Share of each version&apos;s feedback</span>} />
               <div className={s.tableWrap}>
                 <table className={s.table}>
                   <thead><tr><th scope="col">Topic</th><th scope="col">{cur!.version}</th><th scope="col">{prevRel?.version ?? "Before"}</th><th scope="col">Change</th></tr></thead>
@@ -102,7 +102,7 @@ export default async function Releases({ searchParams }: { searchParams?: Record
             <CardHead title="Every version" />
             <div className={s.tableWrap}>
               <table className={s.table}>
-                <thead><tr><th scope="col">Version</th><th scope="col">First seen</th><th scope="col">Signals</th><th scope="col">Average rating</th><th scope="col">1 or 2 stars</th><th scope="col">Beta</th></tr></thead>
+                <thead><tr><th scope="col">Version</th><th scope="col">First seen</th><th scope="col">Feedback</th><th scope="col">Average rating</th><th scope="col">1 or 2 stars</th><th scope="col">Beta</th></tr></thead>
                 <tbody>
                   {releases.map(r => (
                     <tr key={r.version} aria-current={r.version === cur?.version ? "true" : undefined}>

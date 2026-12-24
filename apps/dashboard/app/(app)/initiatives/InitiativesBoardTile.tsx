@@ -8,10 +8,10 @@ import { loopOpenSql } from "@/lib/loop-sql";
 import { followerCountSql, shippedAtSql, voteArrSql } from "@/lib/roadmap";
 import { InitiativesBoard, type BoardItem } from "./InitiativesBoard";
 
-// The initiative's customers, once each: open requests' accounts and voters' accounts.
+// The initiative's customers, once each: open requests' accounts (merged ones too) and voters' accounts.
 function customersSql() {
   return sql`
-    SELECT it.account_id FROM items it
+    SELECT g.account_id FROM items it JOIN items g ON g.id = it.id OR g.merged_into_id = it.id
     WHERE it.initiative_id = initiatives.id
       AND it.merged_into_id IS NULL
       AND ${loopOpenSql(sql`it.status`)}
@@ -49,13 +49,11 @@ export async function InitiativesBoardTile() {
       // this initiative, plus the accounts whose people voted for it from the
       // widget. ARR at stake is summed over that one set, so a customer who
       // both asked and voted is not counted twice. Open loops only (not
-      // closed, Set aside included: lib/loop-sql); merged dupes excluded.
+      // closed, Set aside included: lib/loop-sql), with whoever was merged into them.
       // Same fully-qualified-ref caveat as `followers` above.
       // ::bigint → mapper Number()s it (a portfolio sum can exceed int4).
-      arrAtStake: sql<string>`(
-        SELECT COALESCE(SUM(a.arr_cents), 0)::bigint FROM (${customersSql()}) g JOIN accounts a ON a.id = g.account_id
-      )`,
-      accountCount: sql<number>`(SELECT COUNT(*)::int FROM (${customersSql()}) g)`,
+      arrAtStake: sql<string>`crumb_accounts_arr(ARRAY(${customersSql()}))`,
+      accountCount: sql<number>`crumb_accounts_count(ARRAY(${customersSql()}))`,
     })
     .from(initiatives)
     .leftJoin(workspaceUsers, eq(workspaceUsers.id, initiatives.ownerWorkspaceUserId))

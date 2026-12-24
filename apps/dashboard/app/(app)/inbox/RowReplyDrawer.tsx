@@ -36,7 +36,7 @@ function ConvoMessage({ m, accountName, i }: { m: ReplyDrawerMessage; accountNam
       <div className="col gap-1 grow" style={{ minWidth: 0 }}>
         <div className="row gap-2 center" style={{ flexWrap: "wrap" }}>
           <span className="text-sm fw-med">{m.authorName}</span>
-          {m.kind === "vendor" ? <Pill solid>Vendor</Pill> : m.kind === "customer" ? <Pill>{accountName}</Pill> : <Pill>System</Pill>}
+          {m.kind === "vendor" ? <Pill solid>Team</Pill> : m.kind === "customer" ? <Pill>{accountName}</Pill> : <Pill>Crumb</Pill>}
           <span className="text-2xs muted mono" style={{ marginLeft: "auto" }}>{relAge(m.createdAt)}</span>
         </div>
         {m.body && <p className="rd-body text-sm">{m.body}</p>}
@@ -177,7 +177,7 @@ export function RowReplyDrawer({
         </div>
         <div className="row gap-1 center" style={{ flexShrink: 0 }}>
           <Link href={`/thread/${row.shortId}`} className="rd-openthread">
-            Open thread <Ic.chevR style={{ width: 11, height: 11 }} />
+            Open request <Ic.chevR style={{ width: 11, height: 11 }} />
           </Link>
           <button type="button" className="rd-close" aria-label="Collapse reply" onClick={onCollapse}>
             <Ic.x style={{ width: 14, height: 14 }} />
@@ -238,7 +238,7 @@ export function RowReplyDrawer({
             {messages.map((m, i) => <ConvoMessage key={m.id} m={m} accountName={row.accountName} i={i} />)}
             {atCap && (
               <Link href={`/thread/${row.shortId}`} className="rd-link" style={{ alignSelf: "flex-start" }}>
-                Open the full thread
+                Open the request
               </Link>
             )}
           </>
@@ -278,7 +278,7 @@ export function RowReplyDrawer({
         closed ? (
           <div className="rd-foot rd-foot-closed">
             <Ic.check style={{ width: 13, height: 13, color: "var(--green)" }} />
-            <span className="text-xs muted">Closed as {statusLabel(shown)}. Reopen from the thread.</span>
+            <span className="text-xs muted">Closed as {statusLabel(shown)}. Reopen it on the request.</span>
           </div>
         ) : reasonOpen ? (
           <div className="rd-foot col gap-2" style={{ alignItems: "stretch" }}>

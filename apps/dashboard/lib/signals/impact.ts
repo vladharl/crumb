@@ -132,7 +132,7 @@ export async function impactReport(wsId: string, outcome: Outcome, days = 90, lo
              (SELECT sum(v) FROM outc WHERE outc.k = ft.k AND outc.at > ft.f AND outc.at <= ft.f + ${W}) AS v
       FROM first_topic ft),
     per AS (SELECT topic, count(*)::int AS n, count(v)::int AS x, coalesce(sum(v), 0)::bigint AS value,
-                   coalesce(sum(a.arr_cents) FILTER (WHERE v IS NOT NULL AND ht.k LIKE 'a:%'), 0)::bigint AS arr
+                   coalesce(crumb_accounts_arr(array_agg(a.id) FILTER (WHERE v IS NOT NULL)), 0) AS arr
             FROM hit_topic ht LEFT JOIN accounts a ON ht.k = 'a:' || a.id GROUP BY topic),
     tot AS (SELECT count(*)::int AS n, count(*) FILTER (WHERE hit)::int AS x FROM hit_any)
     SELECT t.id, t.name, per.n, per.x, per.value::text AS value, per.arr::text AS arr, tot.x AS tot_x,

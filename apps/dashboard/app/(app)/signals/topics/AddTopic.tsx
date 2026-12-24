@@ -22,7 +22,7 @@ export function AddTopic({ parents }: { parents: Array<{ id: string; name: strin
   const save = () => start(async () => {
     const r = await addTopic({ name, description, parentId: parent || null });
     if (!r.ok) { toast.show({ message: r.error, tone: "error" }); return; }
-    toast.show({ message: `Added ${name.trim()}. New signals that match go in it.` });
+    toast.show({ message: `Added ${name.trim()}. New feedback that matches goes in it.` });
     setOpen(false); setName(""); setDescription(""); setParent(TOP);
     if (r.id) router.push(`/signals/topics/${r.id}`);
   });

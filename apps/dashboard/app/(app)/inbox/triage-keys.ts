@@ -18,7 +18,7 @@ const KEYS: ReadonlyMap<string, TriageAction> = new Map([
 export const SHORTCUTS: ReadonlyArray<{ keys: string[]; does: string }> = [
   { keys: ["j", "↓"], does: "Next row" },
   { keys: ["k", "↑"], does: "Previous row" },
-  { keys: ["Enter"], does: "Open the thread" },
+  { keys: ["Enter"], does: "Open the request" },
   { keys: ["r"], does: "Reply in place" },
   { keys: ["s"], does: "Status and actions menu" },
   { keys: ["a"], does: "Assign to me" },

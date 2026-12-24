@@ -123,12 +123,12 @@ export async function adoptionAround(opts: {
   const pivot = sql`${opts.pivot.toISOString()}::timestamptz`;
   const rows = (await db.execute(sql`
     SELECT
-      COUNT(DISTINCT account_id) FILTER (
+      crumb_accounts_count(ARRAY_AGG(DISTINCT account_id) FILTER (
         WHERE ts >= ${pivot} - make_interval(days => ${days}) AND ts < ${pivot}
-      ) AS before_n,
-      COUNT(DISTINCT account_id) FILTER (
+      )) AS before_n,
+      crumb_accounts_count(ARRAY_AGG(DISTINCT account_id) FILTER (
         WHERE ts >= ${pivot} AND ts < ${pivot} + make_interval(days => ${days})
-      ) AS after_n
+      )) AS after_n
     FROM usage_events
     WHERE workspace_id = ${opts.workspaceId} AND name IN (${sql.join(opts.eventNames.map((n) => sql`${n}`), sql`, `)})
   `)) as unknown as Array<{ before_n: number | string; after_n: number | string }>;

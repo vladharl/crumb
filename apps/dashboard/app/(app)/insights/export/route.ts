@@ -33,7 +33,7 @@ export async function GET(req: Request) {
   const ws = workspace.id;
   const url = new URL(req.url);
   const what = url.searchParams.get("what") === "items" ? "insights_requests" : "qbr_metrics";
-  if (!isDemo(workspace)) await auditAs(ws, user, { action: "data.exported", target: { type: "export", label: what === "qbr_metrics" ? "Account metrics (CSV)" : "Insights requests (CSV)" }, meta: { query: url.search.slice(0, 500) } });
+  if (!isDemo(workspace)) await auditAs(ws, user, { action: "data.exported", target: { type: "export", label: what === "qbr_metrics" ? "Customer metrics (CSV)" : "Requests from Reports (CSV)" }, meta: { query: url.search.slice(0, 500) } });
   if (what === "insights_requests") return exportItems(workspace, user.id, url.searchParams, hideArr);
 
   const rows = (await db.execute(sql`
@@ -41,7 +41,8 @@ export async function GET(req: Request) {
       count(i.id) as total,
       count(i.id) filter (where ${loopOpenSql(sql`i.status`)}) as open,
       count(i.id) filter (where i.status = 'shipped') as shipped
-    from accounts a left join items i on i.account_id = a.id and i.merged_into_id is null
+    from accounts a left join (select distinct g.account_id, coalesce(g.merged_into_id, g.id) as id from items g where g.workspace_id = ${ws}::uuid) mine on mine.account_id = a.id
+    left join items i on i.id = mine.id
     where a.workspace_id = ${ws}::uuid
     group by a.id, a.name, a.arr_cents, a.arr_source
     order by ${hideArr ? sql`a.name` : sql`a.arr_cents desc`}

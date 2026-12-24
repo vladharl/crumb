@@ -40,16 +40,19 @@ export async function InitiativeImpactTile({ id }: { id: string }) {
 
   const pivot = ini.shippedAt;
   const at = sql`${pivot.toISOString()}::timestamptz`; // raw SQL takes no Date
-  const adoption = await adoptionAround({ workspaceId: workspace.id, eventNames: names, pivot, windowDays: 30 });
+  // Equal windows: an item that shipped 5 days ago is compared with the 5 days before it.
+  const days = Math.min(30, Math.floor((Date.now() - pivot.getTime()) / 86_400_000));
+  if (days < 1) return null;
+  const adoption = await adoptionAround({ workspaceId: workspace.id, eventNames: names, pivot, windowDays: days });
 
-  // Sentiment of this initiative's feedback, 30d before vs 30d after the ship.
+  // Sentiment of this initiative's feedback, the same days before vs after the ship.
   const sentRows = (await db.execute(sql`
     SELECT
       AVG(ai_sentiment) FILTER (
-        WHERE created_at >= ${at} - interval '30 days' AND created_at < ${at}
+        WHERE created_at >= ${at} - make_interval(days => ${days}) AND created_at < ${at}
       ) AS before_s,
       AVG(ai_sentiment) FILTER (
-        WHERE created_at >= ${at} AND created_at < ${at} + interval '30 days'
+        WHERE created_at >= ${at} AND created_at < ${at} + make_interval(days => ${days})
       ) AS after_s
     FROM items
     WHERE initiative_id = ${id} AND merged_into_id IS NULL
@@ -66,13 +69,13 @@ export async function InitiativeImpactTile({ id }: { id: string }) {
       <div className="card-body col gap-3">
         {adoption && (
           <div className="col gap-1">
-            <span className="eyebrow">Adoption · accounts active 30d before → after</span>
+            <span className="eyebrow">Adoption · customers active {days}d before → after</span>
             <span className="text-md">{pct(adoption.before, adoption.after)}</span>
           </div>
         )}
         {(beforeS != null || afterS != null) && (
           <div className="col gap-1">
-            <span className="eyebrow">Feedback sentiment · 30d before → after</span>
+            <span className="eyebrow">Feedback sentiment · {days}d before → after</span>
             <span className="text-md">
               {beforeS != null ? beforeS.toFixed(2) : "—"} → {afterS != null ? afterS.toFixed(2) : "—"}
             </span>

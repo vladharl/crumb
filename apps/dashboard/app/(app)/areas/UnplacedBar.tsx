@@ -8,7 +8,7 @@ import { placeRequestsWithAi } from "./actions";
 import s from "./areas.module.css";
 
 const ERRORS: Record<string, string> = {
-  ai_cap_reached: "This month's AI ops are used up.",
+  ai_cap_reached: "This month's AI limit is used up.",
   not_entitled: "Crumb AI isn't on this plan.",
   ai_failed: "Crumb AI didn't answer. Try again in a minute.",
   no_areas: "Add sub-areas under your areas first.",

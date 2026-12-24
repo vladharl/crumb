@@ -28,11 +28,11 @@ export const AI_SOURCES = [
   { key: "qualtrics", label: "Qualtrics" },
   { key: "github", label: "GitHub community" },
   { key: "discord", label: "Discord" },
-  { key: "appstore", label: "App Store and TestFlight (Signals)" },
-  { key: "googleplay", label: "Google Play (Signals)" },
-  { key: "reddit", label: "Reddit (Signals)" },
-  { key: "x", label: "X (Signals)" },
-  { key: "discourse", label: "Discourse (Signals)" },
+  { key: "appstore", label: "App Store and TestFlight" },
+  { key: "googleplay", label: "Google Play" },
+  { key: "reddit", label: "Reddit" },
+  { key: "x", label: "X" },
+  { key: "discourse", label: "Discourse" },
 ] as const;
 export type AiSourceKey = (typeof AI_SOURCES)[number]["key"];
 

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import type { OutgoingEmail } from "@/lib/email/provider";
 
 const sent = vi.hoisted(() => [] as OutgoingEmail[]);
@@ -78,5 +78,20 @@ describe("sendAccountDigests", () => {
     sent.splice(0);
     await sendAccountDigests(now + 7_200_000);
     expect(sent.map(m => m.to)).toEqual(["h@heard.test"]);
+  });
+
+  it("gives a request merged into another customer's that one's news, once, under its own title", async () => {
+    await db.update(workspaces).set({ accountDigestNewsOnly: true }).where(eq(workspaces.id, ws));
+    const [a] = await db.insert(accounts).values({ workspaceId: ws, name: "Merged" }).returning();
+    const [p] = await db.insert(accountUsers).values({ workspaceId: ws, accountId: a!.id, email: "m@merged.test", name: "M", initials: "M" }).returning();
+    const [dark] = await db.select({ id: items.id }).from(items).where(and(eq(items.workspaceId, ws), eq(items.title, "Dark mode")));
+    await db.insert(items).values(["Night theme", "Black background"].map((title, n) => ({
+      workspaceId: ws, accountId: a!.id, submitterId: p!.id, seq: 90 + n, shortId: `FB-${90 + n}`, title, body: "", type: "idea" as const, status: "duplicate" as const, source: "widget", mergedIntoId: dark!.id,
+    })));
+    sent.splice(0);
+    await sendAccountDigests(now + 7_200_000);
+    const mail = sent.find(m => m.to === "m@merged.test");
+    expect(mail?.subject).toBe("1 of Merged's requests shipped this week");
+    expect(mail!.text).not.toContain("Dark mode");
   });
 });

@@ -71,10 +71,15 @@ export function renewalLabel(ms: number | null, now: number): string | null {
   return `renews in ${d}d`;
 }
 
-// Renewal ARR at risk, per window: each account counted once, in the
-// tightest window it falls in and every wider one.
-export type RenewalRow = { accountName: string; renewalMs: number; arrCents: number };
+// Renewal ARR at risk, per window: each company once, in the tightest window
+// it falls in and every wider one. `above`: the accounts over this one; when
+// one of them renews in the same window, it covers this one.
+export type RenewalRow = { id?: string; above?: string[]; accountName: string; renewalMs: number; arrCents: number };
 export function renewingArr(rows: RenewalRow[], now: number): { d30ArrCents: number; d90ArrCents: number; d180ArrCents: number } {
-  const sum = (days: number) => rows.filter(r => withinDays(r.renewalMs, days, now)).reduce((n, r) => n + r.arrCents, 0);
+  const sum = (days: number) => {
+    const due = rows.filter(r => withinDays(r.renewalMs, days, now));
+    const ids = new Set(due.map(r => r.id));
+    return due.filter(r => !r.above?.some(id => id !== r.id && ids.has(id))).reduce((n, r) => n + r.arrCents, 0);
+  };
   return { d30ArrCents: sum(30), d90ArrCents: sum(90), d180ArrCents: sum(180) };
 }

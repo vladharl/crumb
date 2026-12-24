@@ -8,7 +8,7 @@ import { getActiveSession } from "@/lib/server";
 import { can } from "@/lib/permissions";
 import { permsFor } from "@/lib/permissions-db";
 import { originFromHeaders } from "@/lib/origin";
-import { notifyOutcome, type VendorRole } from "@/lib/items/mutations";
+import { tellList, tellPeople, type VendorRole } from "@/lib/items/mutations";
 import { parseScope, scopeQuery } from "@/lib/insights/scope";
 import { loadUntold } from "@/lib/insights/data";
 import { createInitiative, bulkSetInitiative } from "../initiatives/actions";
@@ -16,12 +16,22 @@ import { createInitiative, bulkSetInitiative } from "../initiatives/actions";
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 const canManage = (role: string) => role === "admin" || role === "pm";
 
-/** Email one customer the outcome they never heard. */
-export async function notifyUntoldOne(shortId: string): Promise<Result<{ emailed: boolean; reason?: string }>> {
+/** Email everyone who asked for this and hasn't heard, as Tell customers does. */
+async function tellWaiting(actor: Parameters<typeof tellPeople>[0], shortId: string, origin: string | null): Promise<Result<{ emailed: number; reason?: string }>> {
+  const waiting = (await tellList(actor.workspaceId, shortId))?.people.filter(p => !p.told) ?? [];
+  if (!waiting.length) return { ok: true, emailed: 0, reason: "already_told" };
+  const email = waiting.filter(p => p.how === "email").map(p => p.submitterId);
+  if (!email.length) return { ok: true, emailed: 0, reason: waiting[0]!.reason ?? "no_email" };
+  const r = await tellPeople(actor, { itemShortId: shortId, email, byHand: [], origin });
+  return r.ok ? { ok: true, emailed: r.emailed, reason: r.emailed ? undefined : "not_delivered" } : r;
+}
+
+export async function notifyUntoldOne(shortId: string): Promise<Result<{ emailed: number; reason?: string }>> {
   const { workspace, user } = await getActiveSession();
-  const r = await notifyOutcome(
+  if (!canManage(user.role)) return { ok: false, error: "forbidden" };
+  const r = await tellWaiting(
     { workspaceId: workspace.id, actorWorkspaceUserId: user.id, role: user.role as VendorRole },
-    { itemShortId: shortId, origin: originFromHeaders(headers()) },
+    shortId, originFromHeaders(headers()),
   );
   if (r.ok) revalidatePath("/insights");
   return r;
@@ -40,8 +50,8 @@ export async function notifyUntoldAll(query: string): Promise<Result<{ emailed: 
   const origin = originFromHeaders(headers());
   let emailed = 0, skipped = 0;
   for (const r of rows) {
-    const x = await notifyOutcome(actor, { itemShortId: r.shortId, origin });
-    if (x.ok && x.emailed) emailed++; else skipped++;
+    const x = await tellWaiting(actor, r.shortId, origin);
+    if (x.ok && x.emailed) emailed += x.emailed; else skipped++;
   }
   revalidatePath("/insights");
   return { ok: true, emailed, skipped };

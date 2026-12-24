@@ -2,7 +2,8 @@ import Link from "next/link";
 import { Card, CardHead, Ic, StatusPill, TypeChip } from "@crumb/ui";
 import type { Status, TypeKind } from "@crumb/ui";
 import { db, accountUsers, items, initiatives } from "@crumb/db";
-import { and, count, desc, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { ageFrom, getActiveSession } from "@/lib/server";
 import { InitiativeChip } from "../../initiatives/InitiativeChip";
 
@@ -11,8 +12,15 @@ const GRID = "60px minmax(0, 1fr) 110px 40px";
 // The newest few; the inbox, filtered to the account, has the rest.
 const SHOWN = 20;
 
+const main = alias(items, "main");
+
 async function loadFeedback(workspaceId: string, accountId: string) {
-  const where = and(eq(items.workspaceId, workspaceId), eq(items.accountId, accountId));
+  // A request merged into another one counts as that one, so two of theirs in
+  // one group are a single row, with the group's status. The numbers above
+  // count the same way.
+  const where = and(eq(items.workspaceId, workspaceId), eq(items.accountId, accountId), sql`NOT EXISTS (
+    SELECT 1 FROM items o WHERE o.account_id = items.account_id AND COALESCE(o.merged_into_id, o.id) = COALESCE(items.merged_into_id, items.id)
+      AND ((o.merged_into_id IS NOT NULL)::int, o.seq) < ((items.merged_into_id IS NOT NULL)::int, items.seq))`);
   const [rows, [{ total }]] = await Promise.all([
     db
       .select({
@@ -20,20 +28,21 @@ async function loadFeedback(workspaceId: string, accountId: string) {
         shortId: items.shortId,
         title: items.title,
         type: items.type,
-        status: items.status,
+        status: main.status,
         createdAt: items.createdAt,
         submitterName: accountUsers.name,
-        initiativeId: items.initiativeId,
+        initiativeId: main.initiativeId,
         initiativeName: initiatives.name,
         initiativeColor: initiatives.color,
       })
       .from(items)
       .innerJoin(accountUsers, eq(accountUsers.id, items.submitterId))
-      .leftJoin(initiatives, eq(initiatives.id, items.initiativeId))
+      .innerJoin(main, eq(main.id, sql`COALESCE(${items.mergedIntoId}, ${items.id})`))
+      .leftJoin(initiatives, eq(initiatives.id, main.initiativeId))
       .where(where)
       .orderBy(desc(items.createdAt))
       .limit(SHOWN),
-    db.select({ total: count() }).from(items).where(where),
+    db.select({ total: sql<number>`COUNT(*)::int` }).from(items).where(where),
   ]);
   return { rows, total };
 }
@@ -45,10 +54,9 @@ export async function AccountFeedbackTile({ accountId }: { accountId: string }) 
   return (
     <Card>
       <CardHead
-        title={`All feedback · ${total}`}
+        title={`Requests · ${total}`}
         after={total > 0 && (
           <Link href={`/inbox?tab=all&account=${accountId}`} className="rd-openthread">
-            {/* No count here: the inbox folds merged duplicates under their item. */}
             {total > SHOWN ? "View all in inbox" : "View in inbox"}
             <Ic.chevR style={{ width: 11, height: 11 }} />
           </Link>
@@ -57,7 +65,7 @@ export async function AccountFeedbackTile({ accountId }: { accountId: string }) 
       <div className="list embed-stack">
         {feedback.length === 0 && (
           <div className="card-body">
-            <p className="text-sm muted" style={{ margin: 0 }}>No feedback yet.</p>
+            <p className="text-sm muted" style={{ margin: 0 }}>No requests yet.</p>
           </div>
         )}
         {feedback.map(it => (

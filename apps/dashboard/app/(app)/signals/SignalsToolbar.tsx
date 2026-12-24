@@ -54,7 +54,7 @@ export function SignalsToolbar({ path, query, options, resultCount }: {
       />
       <div className={s.toolRight}>
         <form className={s.searchForm} onSubmit={e => { e.preventDefault(); go({ q: q.trim() || null }); }}>
-          <input className={s.search} type="search" placeholder="Search text" aria-label="Search signal text" value={q} onChange={e => setQ(e.target.value)} />
+          <input className={s.search} type="search" placeholder="Search text" aria-label="Search feedback text" value={q} onChange={e => setQ(e.target.value)} />
         </form>
         <Dropdown size="sm" ariaLabel="Date range" value={scope.t} options={RANGES.map(r => ({ value: r.key, label: r.label }))}
           onChange={v => go({ t: v })} buttonStyle={{ width: "auto" }} />

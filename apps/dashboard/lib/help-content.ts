@@ -64,7 +64,7 @@ export const HELP_GROUPS: HelpGroup[] = [
       },
       {
         q: "Can I reply to feedback?",
-        a: "Yes. Reply from the thread, or with Reply on any Inbox row. Customers who wrote in through the widget see your reply there and get it by email, unless they've turned reply emails off. Use Internal note for anything only your team should see.",
+        a: "Yes. Reply on the request, or with Reply on any Inbox row. Customers who wrote in through the widget see your reply there and get it by email, unless they've turned reply emails off. Use Internal note for anything only your team should see.",
         keywords: "reply respond message thread conversation email internal note",
       },
       {
@@ -90,13 +90,13 @@ export const HELP_GROUPS: HelpGroup[] = [
       },
       {
         q: "How does revenue get attached to feedback?",
-        a: "Connect HubSpot or Salesforce in Settings → Connections and choose the field that holds what each customer pays you. Crumb syncs your companies into Accounts with their ARR, and the Inbox can rank requests by the revenue behind them. You can also set ARR by hand on any account.",
+        a: "Connect HubSpot or Salesforce in Settings → Connections and choose the field that holds what each customer pays you. Crumb syncs your companies into Customers with their ARR, and the Inbox can rank requests by the revenue behind them. You can also set ARR by hand on any account.",
         keywords: "crm salesforce hubspot mrr arr revenue sync",
         link: { href: "/settings/integrations", label: "Connect a CRM" },
       },
       {
         q: "How do customers get grouped into accounts?",
-        a: "Accounts fill in on their own: the widget tells Crumb which company each customer belongs to. Settings → Account mapping is where you add, rename or delete accounts, move people between them, and import or export a CSV.",
+        a: "Accounts fill in on their own: the widget tells Crumb which company each customer belongs to. Settings → Customer matching is where you add, rename or delete accounts, move people between them, and import or export a CSV.",
         keywords: "account mapping csv import export move company",
         link: { href: "/settings/account-mapping", label: "Open account mapping" },
       },
@@ -118,7 +118,7 @@ export const HELP_GROUPS: HelpGroup[] = [
       },
       {
         q: "How do I change how the widget looks?",
-        a: "Settings → Branding controls the widget's colors, edge position, and launcher visibility, with a live preview against your site.",
+        a: "Settings → Widget → Look and feel controls the widget's colors, edge position, and launcher visibility, with a live preview against your site.",
         keywords: "branding theme color position launcher appearance",
         link: { href: "/settings/branding", label: "Customize branding" },
       },

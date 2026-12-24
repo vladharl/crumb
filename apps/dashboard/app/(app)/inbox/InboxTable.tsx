@@ -90,6 +90,8 @@ export type InboxRow = {
   targetHours?: number | null;
   createdAtIso: string;
   accountId: string;
+  /** The accounts of requests merged into this one; the account filter finds it for them too. */
+  mergedAccounts?: Array<{ id: string; name: string }>;
   accountName: string;
   // Who is asking, for the ARR band and custom-field filters.
   accountArrCents: number;
@@ -586,7 +588,10 @@ export function InboxTable({
   // Every account with feedback, for the account filter.
   const accountOptions = useMemo(() => {
     const byId = new Map<string, string>();
-    for (const r of rows) byId.set(r.accountId, r.accountName);
+    for (const r of rows) {
+      byId.set(r.accountId, r.accountName);
+      for (const a of r.mergedAccounts ?? []) byId.set(a.id, a.name);
+    }
     return [...byId].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label));
   }, [rows]);
   // Customers > Tell customers lists these now. The view shows only when a saved
@@ -1125,7 +1130,7 @@ export function InboxTable({
         clearSelection();
         router.refresh();
         toast.show({
-          message: name ? `${plural(ids.length, "request")} moved to ${name}.` : `${plural(ids.length, "request")} cleared of initiative.`,
+          message: name ? `${plural(ids.length, "request")} moved to ${name}.` : `${plural(ids.length, "request")} taken off the roadmap.`,
           action: { label: "Undo", onClick: () => undoInitiative(prev) },
         });
       } else {
@@ -1163,7 +1168,7 @@ export function InboxTable({
       if (res.ok) {
         clearSelection();
         router.refresh();
-        toast.show({ message: res.suggested > 0 ? `Clustered ${plural(res.suggested, "request")} into roadmap items.` : "No new clusters found." });
+        toast.show({ message: res.suggested > 0 ? `Grouped ${plural(res.suggested, "request")} into roadmap items.` : "No new groups found." });
       } else {
         toast.show({ message: errorMessage(res.error), tone: "error" });
       }
@@ -1273,10 +1278,10 @@ export function InboxTable({
                 options: [{ value: ANY, label: "Any type" }, ...TYPE_FILTER_OPTIONS],
               },
               {
-                key: "account", label: "Account", any: ANY, value: filters.account ?? ANY,
+                key: "account", label: "Customer", any: ANY, value: filters.account ?? ANY,
                 onChange: v => setFilters({ account: v === ANY ? null : v }),
                 searchable: accountOptions.length > 8,
-                options: [{ value: ANY, label: "Any account" }, ...accountOptions],
+                options: [{ value: ANY, label: "Any customer" }, ...accountOptions],
               },
               ...(initiatives.length > 0 ? [{
                 key: "initiative", label: "Roadmap item", any: ANY, value: filters.initiative ?? ANY,
@@ -1673,7 +1678,7 @@ export function InboxTable({
                     </span>
                     <span className="inbox-meta text-xs muted truncate">
                       <span>{it.submitterName}</span>
-                      {it.reachAccounts > 1 && <span>{it.reachAccounts} accounts ask</span>}
+                      {it.reachAccounts > 1 && <span>{it.reachAccounts} customers ask</span>}
                       {renewsSoon(it, nowMs) && <span className="inbox-soon">{renewalLabel(it.pipeline.nextRenewalMs, nowMs)}</span>}
                     </span>
                     {sort === "score" && scoring && (
@@ -1824,7 +1829,7 @@ export function InboxTable({
             aria-expanded={upgradeOpen}
             onClick={() => setUpgradeOpen(o => !o)}
           >
-            Cluster with AI
+            Group with AI
           </Btn>
         )}
         {upgradeOpen && <div style={{ flexBasis: "100%" }}>{aiUpgrade}</div>}
@@ -1836,11 +1841,11 @@ export function InboxTable({
               disabled={!clusterEnabled || pending || selected.size === 0}
               onClick={clusterSelected}
             >
-              {pending ? "Clustering…" : `Cluster selected${selected.size > 0 ? ` (${selected.size})` : ""}`}
+              {pending ? "Grouping…" : `Group selected${selected.size > 0 ? ` (${selected.size})` : ""}`}
             </Btn>
             {!clusterEnabled && (
               <Pill ring title={initiatives.length === 0 ? undefined : "The AI provider key isn't set on this deployment."}>
-                {initiatives.length === 0 ? "Add a roadmap item first" : "AI clustering not set up"}
+                {initiatives.length === 0 ? "Add a roadmap item first" : "AI not set up"}
               </Pill>
             )}
           </div>

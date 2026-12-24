@@ -7,7 +7,6 @@ export default function Loading() {
   return (
     <>
       <PageHead
-        crumb="Daily"
         title="Inbox"
         actions={<SkeletonPill width={92} />}
       />

@@ -249,15 +249,13 @@ async function findSimilar(
 
   const ids = openCandidates.map(c => c.itemId);
   const rows = (await db.execute(sql`
-    SELECT COALESCE(SUM(a.arr_cents), 0)::bigint AS combined_arr,
-           COUNT(*)::int AS account_count
+    SELECT crumb_accounts_arr(grp.ids) AS combined_arr, crumb_accounts_count(grp.ids) AS account_count
     FROM (
-      SELECT DISTINCT g.account_id FROM items g
+      SELECT ARRAY(SELECT DISTINCT g.account_id FROM items g
       WHERE g.workspace_id = ${workspaceId}
         AND g.account_id IS NOT NULL
-        AND (${inArray(sql`g.id`, ids)} OR ${inArray(sql`g.merged_into_id`, ids)})
+        AND (${inArray(sql`g.id`, ids)} OR ${inArray(sql`g.merged_into_id`, ids)})) AS ids
     ) grp
-    JOIN accounts a ON a.id = grp.account_id
   `)) as unknown as Array<{ combined_arr: string | number; account_count: number | string }>;
   const r = rows[0];
 

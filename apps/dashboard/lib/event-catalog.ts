@@ -37,15 +37,15 @@ export const EVENT_LABELS: Record<EventType, string> = {
   "ticket.linked": "Ticket linked",
   "ticket.unlinked": "Ticket unlinked",
   "customer.notified": "Customer notified",
-  "initiative.updated": "Initiative updated",
+  "initiative.updated": "Roadmap item updated",
   "initiative.voted": "Roadmap vote",
-  "initiative.shipped": "Initiative shipped",
+  "initiative.shipped": "Roadmap item shipped",
   "changelog.published": "Changelog published",
-  "capture.created": "Capture created",
+  "capture.created": "Message waiting in the Inbox",
   "audit.event": "Security log entry",
   "phi.quarantined": "Request quarantined for PHI",
   "phi.resolved": "PHI report resolved",
-  "signal.spike": "Signal spike",
+  "signal.spike": "Feedback spike",
 };
 
 export function isEventType(s: string): s is EventType {

@@ -61,7 +61,7 @@ export function DashboardEditor({ initial, startQuery, filters, members, channel
   const avail = CARDS.filter(c => !(hideArr && c.arr));
   const addable = avail.filter(c => !cards.includes(c.key)).map(c => ({ value: c.key, label: c.label }));
   const labelOf = (k: string) => CARDS.find(c => c.key === k)?.label ?? k;
-  const filterOpts = filters.some(f => f.value === filter) ? filters : [...filters, { value: filter, label: describeQuery(filter) ?? "Current Insights filter" }];
+  const filterOpts = filters.some(f => f.value === filter) ? filters : [...filters, { value: filter, label: describeQuery(filter) ?? "Current Reports filter" }];
   const move = (i: number, d: number) => setCards(cs => { const n = [...cs]; const [x] = n.splice(i, 1); n.splice(i + d, 0, x!); return n; });
 
   function save() {
@@ -87,7 +87,7 @@ export function DashboardEditor({ initial, startQuery, filters, members, channel
     <div className="wf-form col gap-2">
       <div className="wf-grid">
         <label className="text-xs muted" htmlFor="db-name">Name</label>
-        <input id="db-name" className="input" value={name} maxLength={80} onChange={e => setName(e.target.value)} placeholder="Weekly loop review" />
+        <input id="db-name" className="input" value={name} maxLength={80} onChange={e => setName(e.target.value)} placeholder="Weekly review" />
         <label className="text-xs muted">Requests</label>
         <Dropdown ariaLabel="Requests" value={filter} options={filterOpts} onChange={setFilter} />
         <label className="text-xs muted">Date range</label>

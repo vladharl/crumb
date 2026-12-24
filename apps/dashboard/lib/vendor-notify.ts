@@ -1,4 +1,5 @@
 import "server-only";
+import { itemArrSql, itemReachSql } from "@/lib/asker-sql";
 import { and, desc, eq, gt, inArray, sql, type SQL } from "drizzle-orm";
 import {
   db, accounts, accountUsers, items, notificationPreferences, statusEvents, workspaceUsers, workspaces,
@@ -158,7 +159,7 @@ function threadUrl(shortId: string): string | null {
 }
 
 const esc = escapeSlackText;
-const slackLink = (url: string | null) => (url ? `\n<${url}|Open thread →>` : "");
+const slackLink = (url: string | null) => (url ? `\n<${url}|Open request →>` : "");
 
 // ─── new submission ──────────────────────────────────────────
 // One alert per item (createItem calls this once, for items it announces) to
@@ -425,15 +426,8 @@ async function loadDigestData(workspaceId: string, since: Date, now: number) {
       )`,
       // ARR at stake and reach, as the inbox ranks them: the item plus the
       // duplicates merged into it, each account once.
-      arrAtStake: sql<string>`(
-        SELECT COALESCE(SUM(a.arr_cents), 0)::bigint
-        FROM (SELECT DISTINCT g.account_id FROM items g WHERE g.id = items.id OR g.merged_into_id = items.id) grp
-        JOIN accounts a ON a.id = grp.account_id
-      )`,
-      reachAccounts: sql<number>`(
-        SELECT COUNT(DISTINCT g.account_id)::int FROM items g
-        WHERE g.id = items.id OR g.merged_into_id = items.id
-      )`,
+      arrAtStake: sql<string>`${itemArrSql(sql`items`)}`,
+      reachAccounts: sql<number>`${itemReachSql(sql`items`)}`,
     })
     .from(items)
     .innerJoin(accounts, eq(accounts.id, items.accountId))

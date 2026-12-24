@@ -13,7 +13,7 @@ const itemExists = (title: string) =>
 
 async function composeItem(page: Page, title: string): Promise<string> {
   await page.goto("/inbox?compose=1");
-  const panel = page.getByRole("dialog", { name: "Compose on behalf" });
+  const panel = page.getByRole("dialog", { name: "Compose feedback" });
   await expect(panel).toBeVisible({ timeout: 15_000 });
   await panel.getByPlaceholder("Acme Co").fill("Triage Test Co");
   await panel.getByPlaceholder("maya@acme.co").fill(`triage+${Date.now()}@example.com`);

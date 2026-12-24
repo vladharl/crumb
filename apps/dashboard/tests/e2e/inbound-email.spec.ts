@@ -39,7 +39,7 @@ test("forwarded email creates a pending capture you can confirm", async ({ page,
   await expect(page.getByText(`quoted history ${tag}`)).toHaveCount(0);
 
   // Map to a seeded account via the inline picker and create the item.
-  await card.getByRole("button", { name: "Assign account" }).click();
+  await card.getByRole("button", { name: "Customer" }).click();
   await page.getByPlaceholder("Search…").fill("Acme Co");
   await page.getByRole("option", { name: "Acme Co" }).click();
   await card.getByRole("button", { name: /Create request/i }).click();

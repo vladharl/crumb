@@ -1,7 +1,7 @@
 /**
  * Revenue priority: Crumb's second design principle made computable —
  * "revenue is the unit of priority, not raw upvote count." Every open loop
- * carries an *ARR at stake*: the summed ARR of the distinct accounts asking
+ * carries an *ARR at stake*: the summed ARR of the distinct customers asking
  * for it (the item plus any duplicates merged into it). That dollar figure is
  * always the visible unit; the composite below only decides the *order*.
  *
@@ -27,7 +27,7 @@ import { loopTurn, waitingSince, waitingDays, type ReplySide } from "./loop";
 export type PriorityInput = {
   /** ARR summed over the distinct accounts in the merge group, in cents. */
   arrAtStakeCents: number;
-  /** Distinct accounts asking (the merge group's account count); >= 1. */
+  /** Distinct customers asking (the merge group's account count); >= 1. */
   reachAccounts: number;
   /** AI severity (low|medium|high|critical) or null when not triaged / self-host. */
   aiSeverity: string | null;
@@ -122,7 +122,7 @@ export function priority(input: PriorityInput, now: number): Priority {
     },
   ];
   if (input.reachAccounts > 1) {
-    factors.push({ key: "reach", label: `${input.reachAccounts} accounts asking`, delta: pct(reach) });
+    factors.push({ key: "reach", label: `${input.reachAccounts} customers asking`, delta: pct(reach) });
   }
   const severityActive = sev > 1;
   if (severityActive) {

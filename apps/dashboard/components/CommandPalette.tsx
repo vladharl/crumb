@@ -39,11 +39,11 @@ export type Fetched = PaletteResults & { q: string; failed?: boolean };
 const SEARCHED: Array<[keyof PaletteResults, string]> = [
   ["feedback", "Feedback"],
   ["people", "People"],
-  ["accounts", "Accounts"],
+  ["accounts", "Customers"],
   ["initiatives", "Roadmap items"],
   ["tags", "Tags"],
   ["changelog", "Changelog"],
-  ["captures", "Captures"],
+  ["captures", "Not a request yet"],
 ];
 const NONE: PaletteResults = { feedback: [], people: [], accounts: [], initiatives: [], tags: [], changelog: [], captures: [] };
 const DEBOUNCE_MS = 150;
@@ -220,7 +220,7 @@ export function CommandProvider({ groups, children }: { groups: CommandGroup[]; 
               aria-controls={`${id}-list`}
               aria-activedescendant={current >= 0 ? optionId(current) : undefined}
               aria-autocomplete="list"
-              aria-label="Search feedback, accounts and roadmap items, or jump to a page"
+              aria-label="Search feedback, customers and roadmap items, or jump to a page"
               placeholder="Search"
               autoComplete="off"
               spellCheck={false}

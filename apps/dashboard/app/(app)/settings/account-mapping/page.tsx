@@ -7,7 +7,7 @@ import { getPerms } from "@/lib/permissions-server";
 import { AccountMappingPanel, type AccountView } from "./AccountMappingPanel";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Account matching · Settings" };
+export const metadata = { title: "Customer matching · Settings" };
 
 export default async function AccountMappingPage() {
   const { workspace: ws, user } = await getActiveSession();
@@ -36,8 +36,8 @@ export default async function AccountMappingPage() {
   return (
     <Card>
       <CardHead
-        title="Account mapping"
-        after={<Pill>{initial.length} {initial.length === 1 ? "account" : "accounts"}</Pill>}
+        title="Customer matching"
+        after={<Pill>{initial.length} {initial.length === 1 ? "customer" : "customers"}</Pill>}
       />
       <div className="card-body col gap-4">
         <p className="text-sm muted" style={{ margin: 0 }}>

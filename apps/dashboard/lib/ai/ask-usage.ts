@@ -38,7 +38,7 @@ function tierClause(tier: ArrTier): ReturnType<typeof sql> | null {
   switch (tier) {
     case "enterprise": return sql`a.arr_cents >= 10000000`;
     case "mid": return sql`a.arr_cents >= 1000000 AND a.arr_cents < 10000000`;
-    case "smb": return sql`a.arr_cents < 1000000`;
+    case "smb": return sql`a.arr_cents > 0 AND a.arr_cents < 1000000`;
     default: return null;
   }
 }

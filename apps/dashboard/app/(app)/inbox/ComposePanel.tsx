@@ -129,9 +129,9 @@ function ComposeModal({
   // A modal Dialog: the page behind goes inert, Tab stays inside, Escape or
   // the scrim closes it (close() keeps the draft), and focus goes back.
   return (
-    <Dialog label="Compose on behalf" onClose={onClose} className="sheet" style={{ padding: 20 }}>
+    <Dialog label="Compose feedback" onClose={onClose} className="sheet" style={{ padding: 20 }}>
       <div className="row between center" style={{ marginBottom: 8 }}>
-        <h3 className="serif" style={{ margin: 0, fontSize: 18 }}>Compose on behalf</h3>
+        <h3 className="serif" style={{ margin: 0, fontSize: 18 }}>Compose feedback</h3>
         <button
           aria-label="Close"
           onClick={onClose}
@@ -143,7 +143,7 @@ function ComposeModal({
       </div>
 
       <div className="col gap-3">
-        <Field label="Customer account">
+        <Field label="Customer">
           <SuggestInput
             ref={accountRef}
             className="input"
@@ -154,18 +154,18 @@ function ComposeModal({
             onChange={e => fields.setAccountName(e.target.value)}
             disabled={pending}
             autoFocus
-            aria-label="Customer account"
+            aria-label="Customer"
             aria-describedby={typed && !existing ? "compose-new-account" : undefined}
           />
           {typed && !existing && (
             <div className="row gap-2 center" style={{ flexWrap: "wrap", marginTop: 6 }}>
               <span id="compose-new-account" className="text-xs fw-med">
-                This creates a new account, {typed}.
+                This adds a new customer, {typed}.
               </span>
               {knownAccounts.length > 0 && (
                 <Dropdown
                   size="sm"
-                  ariaLabel="Pick an existing account"
+                  ariaLabel="Pick an existing customer"
                   placeholder="Pick an existing one"
                   value={null}
                   disabled={pending}
@@ -182,7 +182,7 @@ function ComposeModal({
         </Field>
 
         <div className="row gap-2" style={{ flexWrap: "wrap" }}>
-          <Field label="Submitter email">
+          <Field label="Their email">
             <input
               className="input"
               type="email"
@@ -192,7 +192,7 @@ function ComposeModal({
               disabled={pending}
             />
           </Field>
-          <Field label="Submitter name (optional)">
+          <Field label="Their name (optional)">
             <input
               className="input"
               placeholder="Maya"

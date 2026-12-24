@@ -728,10 +728,10 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
                           <span className="serif text-lg">{m.authorName}</span>
                           <span className="text-xs muted">·</span>
                           {m.kind === "vendor"
-                            ? <Pill solid>Vendor</Pill>
+                            ? <Pill solid>Team</Pill>
                             : m.kind === "customer"
                               ? <Pill>{account.name}</Pill>
-                              : <Pill>System</Pill>}
+                              : <Pill>Crumb</Pill>}
                           {m.internal && <Pill solid><Ic.lock style={{ width: 10, height: 10 }} />Internal · private to your workspace</Pill>}
                           {m.id === unsentId && <Pill>Not emailed</Pill>}
                           <span className="text-xs muted mono" style={{ marginLeft: "auto" }}>{relAge(m.createdAt)}</span>
@@ -805,7 +805,7 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
                 <Avatar kind="ink">{account.name[0]}</Avatar>
                 <div className="col grow">
                   <span className="fw-med text-md">{account.name}</span>
-                  <span className="text-xs muted">{formatArr(account.arrCents, " ARR")}{merge.accountCount > 1 && ` · ${merge.accountCount} accounts ask, ${formatArr(merge.combinedArrCents, " ARR")}`}</span>
+                  <span className="text-xs muted">{formatArr(account.arrCents, " ARR")}{merge.accountCount > 1 && ` · ${merge.accountCount} customers ask, ${formatArr(merge.combinedArrCents, " ARR")}`}</span>
                   {(account.renewal || account.risk) && (
                     <span className="text-xs" style={{ color: account.risk?.high || account.renewal ? "var(--rust-deep)" : "var(--amber-deep)" }}>
                       {[account.renewal, account.risk && `${account.risk.word}: ${account.risk.why.join(", ")}`].filter(Boolean).join(" · ")}
@@ -900,7 +900,7 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
               ) : (
                 <span className="text-sm" style={{ textTransform: "capitalize" }}>{item.type}</span>
               )}
-              <span className="eyebrow">Submitter</span>
+              <span className="eyebrow">From</span>
               <div className="row gap-2 center" style={{ flexWrap: "wrap" }}>
                 <Avatar size="sm">{submitter.initials}</Avatar>
                 <span className="text-sm">{submitter.name}</span>

@@ -512,7 +512,7 @@ export function renderMentionHtml(v: MentionVars): string {
           ${v.dashboardThreadUrl ? `
           <tr><td style="padding:24px 8px 0">
             <table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="border-radius:8px;background:#18231D">
-              <a href="${escapeHtml(v.dashboardThreadUrl)}" style="display:inline-block;padding:9px 18px;font-size:13px;font-weight:500;color:#FAF9F4;text-decoration:none;border-radius:8px">Open thread →</a>
+              <a href="${escapeHtml(v.dashboardThreadUrl)}" style="display:inline-block;padding:9px 18px;font-size:13px;font-weight:500;color:#FAF9F4;text-decoration:none;border-radius:8px">Open request →</a>
             </td></tr></table>
           </td></tr>` : ""}
           <tr><td style="padding:32px 8px 0;border-top:1px solid rgba(24,35,29,0.08)">
@@ -535,7 +535,7 @@ ${v.itemTitle}
 ${truncate(v.noteBody, v.dashboardThreadUrl)}
 ---
 
-${v.dashboardThreadUrl ? `Open thread: ${v.dashboardThreadUrl}` : `Open Crumb to read the note.`}`;
+${v.dashboardThreadUrl ? `Open request: ${v.dashboardThreadUrl}` : `Open Crumb to read the note.`}`;
 }
 
 // ─── Customer-reply notification (to vendor) ─────────────────
@@ -629,7 +629,7 @@ ${v.itemTitle}
 ${truncate(v.replyBody, v.dashboardThreadUrl)}
 ---
 
-${v.dashboardThreadUrl ? `Open in Crumb: ${v.dashboardThreadUrl}` : `Open the thread in your Crumb dashboard to reply.`}`;
+${v.dashboardThreadUrl ? `Open in Crumb: ${v.dashboardThreadUrl}` : `Open the request in your Crumb dashboard to reply.`}`;
 }
 
 // ─── Vendor shell (teammate alerts and the digest) ───────────
@@ -696,7 +696,7 @@ export function renderVendorNudgeHtml(v: VendorNudgeVars): string {
             <p style="margin:0;font-size:14px;color:#37443D"><strong style="font-weight:500">${escapeHtml(v.itemTitle)}</strong></p>
           </td></tr>${body ? cardHtml(body) : ""}
           <tr><td style="padding:24px 8px 0">
-            ${v.dashboardThreadUrl ? buttonHtml(v.dashboardThreadUrl, "Open in Crumb") : noteHtml("Open the thread in Crumb to reply.")}
+            ${v.dashboardThreadUrl ? buttonHtml(v.dashboardThreadUrl, "Open in Crumb") : noteHtml("Open the request in Crumb to reply.")}
           </td></tr>`,
   });
 }
@@ -707,7 +707,7 @@ export function renderVendorNudgeText(v: VendorNudgeVars): string {
     v.headline,
     `${nudgeEyebrow(v)}\n${v.itemTitle}`,
     body ? `---\n${body}\n---` : "",
-    v.dashboardThreadUrl ? `Open in Crumb: ${v.dashboardThreadUrl}` : "Open the thread in Crumb to reply.",
+    v.dashboardThreadUrl ? `Open in Crumb: ${v.dashboardThreadUrl}` : "Open the request in Crumb to reply.",
     vendorFooter(v.workspaceName),
   ].filter(Boolean).join("\n\n");
 }

@@ -38,7 +38,7 @@ export async function reviewSignal(wsId: string, signalId: string, input: Review
   return db.transaction(async tx => {
     const [s] = await tx.select({ topicId: signals.topicId, topicSource: signals.topicSource, sentiment: signals.sentiment, sentimentSource: signals.sentimentSource, readAt: signals.readAt })
       .from(signals).where(and(eq(signals.id, signalId), eq(signals.workspaceId, wsId))).for("update").limit(1);
-    if (!s) return { ok: false as const, error: "That signal no longer exists." };
+    if (!s) return { ok: false as const, error: "That feedback no longer exists." };
     let humanName: string | null = null;
     if (input.topicId) {
       const [t] = await tx.select({ name: signalTopics.name, status: signalTopics.status }).from(signalTopics)

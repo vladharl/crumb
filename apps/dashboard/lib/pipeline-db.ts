@@ -97,7 +97,14 @@ export async function loadThreadPipeline(workspaceId: string, itemId: string): P
   const candidates = candidateRows.map(r => toView(r)).filter(d => !linkedIds.has(d.id));
 
   const renewalRows = await db
-    .select({ accountName: accounts.name, renewalDate: accounts.renewalDate, arrCents: accounts.arrCents })
+    .select({
+      id: accounts.id, accountName: accounts.name, renewalDate: accounts.renewalDate,
+      arrCents: sql<string>`crumb_account_rollup(accounts.id)`,
+      above: sql<string[] | null>`(WITH RECURSIVE up AS (
+        SELECT p.parent_account_id AS id, 1 AS depth FROM accounts p WHERE p.id = accounts.id
+        UNION ALL SELECT p.parent_account_id, up.depth + 1 FROM accounts p JOIN up ON p.id = up.id WHERE up.depth < 5
+      ) SELECT jsonb_agg(up.id) FROM up WHERE up.id IS NOT NULL)`,
+    })
     .from(accounts)
     .where(and(inArray(accounts.id, accountIds), sql`${accounts.renewalDate} >= date_trunc('day', now())`))
     .orderBy(asc(accounts.renewalDate));
@@ -109,7 +116,7 @@ export async function loadThreadPipeline(workspaceId: string, itemId: string): P
     pipelineOpenArrCents: sum("open"),
     pipelineWonArrCents: sum("won"),
     pipelineLostArrCents: sum("lost"),
-    renewals: renewalRows.map(r => ({ accountName: r.accountName, renewalMs: r.renewalDate!.getTime(), arrCents: Number(r.arrCents) })),
+    renewals: renewalRows.map(r => ({ id: r.id, above: r.above ?? [], accountName: r.accountName, renewalMs: r.renewalDate!.getTime(), arrCents: Number(r.arrCents) })),
   };
 }
 

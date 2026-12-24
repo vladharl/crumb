@@ -41,7 +41,7 @@ export default async function Topics({ searchParams }: { searchParams?: Record<s
   const emerging = table.rows.flatMap(r => [r, ...r.children]).filter(r => r.status === "emerging").length;
   return (
     <div className={sig.page}>
-      <PageHead title="Topics" crumb={<Link href={`/signals${query}`}>Signals</Link>}
+      <PageHead title="Topics" crumb={<Link href={`/signals${query}`}>All feedback</Link>}
         actions={<>
           <Link className="btn sm ghost" href="/signals/topics/accuracy">Accuracy</Link>
           <Link className="btn sm ghost" href="/signals/topics/history">Changes</Link>
@@ -51,19 +51,19 @@ export default async function Topics({ searchParams }: { searchParams?: Record<s
       {!ai && (
         <Card><div className={s.note} style={{ borderTop: 0 }}>
           {process.env.NEXT_PUBLIC_CRUMB_EDITION !== "cloud"
-            ? "Topics and sentiment run on Crumb Cloud. Self-hosted Crumb keeps every signal and its counts."
-            : "Crumb AI is off for this workspace, so new signals are not sorted into topics. An admin can turn it on in Settings."}
+            ? "Topics and sentiment run on Crumb Cloud. Self-hosted Crumb keeps all feedback and its counts."
+            : "Crumb AI is off for this workspace, so new feedback is not sorted into topics. An admin can turn it on in Settings."}
         </div></Card>
       )}
       <Card>
         {table.rows.length === 0 ? (
           <div className={s.note} style={{ borderTop: 0 }}>
-            {ai ? "No topics yet. Crumb finds them once about 50 signals have come in, or you can add your own." : "No topics yet."}
+            {ai ? "No topics yet. Crumb finds them once about 50 pieces of feedback have come in, or you can add your own." : "No topics yet."}
           </div>
         ) : (
           <div className={s.tree} role="table" aria-label="Topics">
             <div className={s.head} role="row">
-              <span>Topic</span><span className={s.num}>Signals</span><span className={s.num}>Change</span><span>Sentiment</span><span className={s.num}>Negative</span>
+              <span>Topic</span><span className={s.num}>Feedback</span><span className={s.num}>Change</span><span>Sentiment</span><span className={s.num}>Negative</span>
             </div>
             {table.rows.map(r => (
               <div key={r.id} role="rowgroup">
@@ -76,10 +76,10 @@ export default async function Topics({ searchParams }: { searchParams?: Record<s
         {table.total > 0 && (
           <div className={s.note}>
             {table.unsorted
-              ? <><Link href={`/signals${signalQuery(scope, { topic: "none" })}`}>{table.unsorted.toLocaleString("en-US")} of {table.total.toLocaleString("en-US")} signals</Link> fit no topic yet.</>
-              : "Every signal in this view is in a topic."}
+              ? <><Link href={`/signals${signalQuery(scope, { topic: "none" })}`}>{table.unsorted.toLocaleString("en-US")} of {table.total.toLocaleString("en-US")}</Link> fit no topic yet.</>
+              : "All feedback in this view is in a topic."}
             {emerging > 0 && <> {emerging} {emerging === 1 ? "topic is" : "topics are"} new: Crumb found {emerging === 1 ? "it" : "them"} in the last 14 days.</>}
-            {table.prevTotal ? " Change marked • is more than chance would explain." : " Change shows once the period before has signals."}
+            {table.prevTotal ? " Change marked • is more than chance would explain." : " Change shows once the period before has feedback."}
           </div>
         )}
       </Card>

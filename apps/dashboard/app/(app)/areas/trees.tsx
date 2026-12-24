@@ -52,7 +52,7 @@ function ownPart(a: Area): Area {
   const ini = new Set(a.subs.flatMap((x) => x.initiatives.map((i) => i.id)));
   const asks = new Set(a.subs.flatMap((x) => x.unplanned.map((r) => r.shortId)));
   const unplanned = a.unplanned.filter((r) => !asks.has(r.shortId));
-  return { ...a, initiatives: a.initiatives.filter((i) => !ini.has(i.id)), unplanned, unplannedArrCents: unplanned.reduce((n, r) => n + r.arrCents, 0) };
+  return { ...a, initiatives: a.initiatives.filter((i) => !ini.has(i.id)), unplanned, unplannedArrCents: a.ownUnplannedArrCents };
 }
 
 function Leaves({ a, href }: { a: Area; href: TreeProps["href"] }) {
@@ -216,7 +216,7 @@ export function RadialView({ themes, root, href, picked, by, filtered: f }: Tree
     <Card className={s.radialCard}>
       <ZoomCanvas width={W} height={H} focus={picked ?? null} label="Product map chart" contentKey={`${by}|${nodes.map((x) => x.key).join(",")}`}>
         <RadialChart nodes={nodes} width={W} height={H} cx={cx} cy={cy} root={root}
-          label={`Product areas grouped by theme, sized by ${by === "arr" ? "ARR asking" : f ? "requests" : "open requests"}`} />
+          label={`Product areas, sized by ${by === "arr" ? "ARR asking" : f ? "requests" : "open requests"}`} />
       </ZoomCanvas>
     </Card>
   );

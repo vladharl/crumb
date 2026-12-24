@@ -3,6 +3,7 @@ import { eq, sql } from "drizzle-orm";
 import { db, workspaces, workspaceUsers } from "@crumb/db";
 import { sendVendorNudge } from "../email";
 import type { DigestSection } from "../email/template";
+import { untoldSql } from "../asker-sql";
 import { insightSection, isSpike, type Week } from "./digest";
 import { originFromHeaders } from "../origin";
 import { SAMPLE_ACCOUNT_EXTERNAL_ID } from "../samples";
@@ -25,12 +26,10 @@ async function loadWeek(ws: string, now: number): Promise<Week> {
       (SELECT count(*)::int FROM items i WHERE ${realItems(ws)} AND i.created_at > ${prev} AND i.created_at <= ${cur}) AS prev,
       (SELECT count(DISTINCT i.id)::int FROM items i JOIN status_events e ON e.item_id = i.id
         WHERE ${realItems(ws)} AND i.status IN ('shipped','declined') AND e.to_status = i.status AND e.at > ${cur}) AS closed,
-      (SELECT count(*)::int FROM items i WHERE ${realItems(ws)} AND i.status = 'shipped'
-        AND NOT EXISTS (SELECT 1 FROM customer_notifications n WHERE n.item_id = i.id AND n.kind = 'status'
-          AND n.to_status = 'shipped')) AS untold
+      (SELECT count(*)::int FROM items i WHERE ${realItems(ws)} AND i.status = 'shipped' AND ${untoldSql(sql`i`)}) AS untold
   `);
   const top = await db.execute(sql`
-    SELECT i.short_id, i.title, count(DISTINCT g.account_id)::int AS n
+    SELECT i.short_id, i.title, crumb_accounts_count(array_agg(g.account_id)) AS n
     FROM items i JOIN items g ON (g.id = i.id OR g.merged_into_id = i.id)
     WHERE ${realItems(ws)} AND g.created_at > ${cur}
     GROUP BY i.id ORDER BY n DESC, i.created_at DESC LIMIT 1
@@ -81,11 +80,11 @@ export async function sendInsightAlerts(now = Date.now()): Promise<{ checked: nu
         workspaceId: ws.id,
         pref: "insightAlertsRealtime",
         pools: [eq(workspaceUsers.role, "admin")],
-        slack: { text: `*Feedback spike*\n${escapeSlackText(headline)}${url ? `\n<${url}|Open Insights →>` : ""}` },
+        slack: { text: `*Feedback spike*\n${escapeSlackText(headline)}${url ? `\n<${url}|Open Reports →>` : ""}` },
         email: (to, workspaceName) => sendVendorNudge({
           to, workspaceName,
           subject: `Feedback spike: ${cur} new requests this week · ${workspaceName}`,
-          headline, itemShortId: "Insights", itemTitle: "More feedback than usual this week",
+          headline, itemShortId: "Reports", itemTitle: "More feedback than usual this week",
           dashboardThreadUrl: url,
         }),
       });

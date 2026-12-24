@@ -7,7 +7,7 @@ import { NoticeSettings } from "./NoticeSettings";
 import s from "../notices.module.css";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Notices · Set up" };
+export const metadata = { title: "Message many customers · Set up" };
 
 // Secrets never leave the server: the form only learns whether one is saved.
 export default async function NoticeSetup() {

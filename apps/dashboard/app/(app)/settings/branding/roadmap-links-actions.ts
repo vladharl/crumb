@@ -24,7 +24,7 @@ export async function createRoadmapLink(input: { name: string; accountId: string
   if (input.accountId) {
     const [a] = await db.select({ id: accounts.id }).from(accounts)
       .where(and(eq(accounts.workspaceId, workspace.id), eq(accounts.id, input.accountId))).limit(1);
-    if (!a) return { ok: false, error: "That account isn't in this workspace." };
+    if (!a) return { ok: false, error: "That customer isn't in this workspace." };
     accountId = a.id;
   }
 
