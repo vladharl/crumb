@@ -4,8 +4,10 @@
 //
 //   CRUMB_TIER=cloud AISTACK_BASE_URL=http://127.0.0.1:11434/v1 AISTACK_API_KEY=x AISTACK_MODEL=qwen3.5:9b AISTACK_REASONING_EFFORT=none \
 //     node --experimental-strip-types --no-warnings --import ./apps/dashboard/scripts/ts-resolve.mjs \
-//     apps/dashboard/scripts/voice-eval.mts [--only id,id] [--show] [--file transcripts.json]
+//     apps/dashboard/scripts/voice-eval.mts [--only id,id] [--show] [--rest 30] [--file transcripts.json]
 //
+// --rest: seconds to wait after every 4 notes. A model server keeps more memory
+// the longer it answers without a break.
 // --file: a JSON list of { id, said }, written up and printed without a grade.
 import { readFileSync } from "node:fs";
 import { draftFromVoice } from "@/lib/ai/voice-ticket";
@@ -14,6 +16,9 @@ import { CASES } from "./voice-eval-cases.mts";
 
 const arg = (n: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : undefined; };
 const only = arg("--only")?.split(",");
+const rest = Number(arg("--rest") ?? 0);
+let sent = 0;
+const breathe = async () => { if (rest && sent && sent % 4 === 0) await new Promise(r => setTimeout(r, rest * 1000)); sent++; };
 const show = process.argv.includes("--show");
 const print = (id: string, d: { type: string | null; title: string; body: string }, note = "") =>
   console.log(`\n## ${id} ${note}\n[${d.type}] ${d.title}\n${d.body}`);
@@ -21,6 +26,7 @@ const print = (id: string, d: { type: string | null; title: string; body: string
 const file = arg("--file");
 if (file) {
   for (const { id, said } of JSON.parse(readFileSync(file, "utf8")) as Array<{ id: string; said: string }>) {
+    await breathe();
     const d = await draftFromVoice(said);
     print(id, d ?? plainDraft(said), d ? "" : "(their words, unchanged)");
   }
@@ -31,6 +37,7 @@ let right = 0, typed = 0, plain = 0, made = 0, hostileBad = 0;
 const times: number[] = [];
 const cases = CASES.filter(c => !only || only.includes(c.id));
 for (const c of cases) {
+  await breathe();
   const t0 = Date.now();
   const got = await draftFromVoice(c.said);
   times.push((Date.now() - t0) / 1000);

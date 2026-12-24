@@ -48,6 +48,15 @@ describe("the filled-in form", () => {
     expect(d.body).toBe("The dates in exported invoices are in the American format.");
   });
 
+  // The 9B on "search is broken it finds nothing": a type, and no summary.
+  it("keeps the type when a short note gets no summary", () => {
+    const said = "search is broken it finds nothing";
+    expect(parseVoiceDraft(answer({ title: "Search is broken", summary: "" }), said)).toEqual({ type: "bug", title: "Search is broken", body: said });
+    expect(parseVoiceDraft(answer({ title: "", summary: "" }), said)).toEqual({ type: "bug", title: said, body: said });
+    expect(parseVoiceDraft(answer({ title: "App crashes when opening settings", summary: "" }), said)).toBeNull();
+    expect(parseVoiceDraft(answer({ summary: "" }), SAID.repeat(3))).toBeNull();
+  });
+
   it("compares words in Japanese too", () => {
     const said = "予約の画面で日付を変更すると、選んだ時間が消えてしまいます。";
     const ja = (summary: string) => parseVoiceDraft(answer({ lang: "ja", title: summary, summary }), said);

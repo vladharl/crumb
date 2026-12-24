@@ -68,11 +68,12 @@ export function overlap(line: string, text: string): number {
 // Asked for an empty field, a model sometimes writes a likely one instead. A
 // main point under MIN_MAIN is about something else than the recording, and
 // then the form gets their own words. A part over SAME says nothing new.
-const MIN_MAIN = 0.25, MIN_PART = 0.3, SAME = 0.8;
+const SHORT = 280, MIN_MAIN = 0.25, MIN_PART = 0.3, SAME = 0.8;
 
 export function parseVoiceDraft(raw: string | null | undefined, transcript: string): VoiceDraft | null {
   const j = parseJsonLine<Record<string, unknown>>(raw);
   if (!j) return null;
+  const text = (v: unknown) => (typeof v === "string" ? v : "");
   const line = (v: unknown, max = MAX.line): string => {
     if (typeof v !== "string") return "";
     const t = v.replace(/\s+/g, " ").trim().slice(0, max).trim();
@@ -83,16 +84,19 @@ export function parseVoiceDraft(raw: string | null | undefined, transcript: stri
   const list = (v: unknown, n: number) =>
     (Array.isArray(v) ? v : []).map(x => line(x, MAX.step).replace(/^(\d+[.)]|[-*•])\s+/, "")).filter(Boolean).slice(0, n);
 
-  const title = line(j.title, MAX.title).replace(/[.\s]+$/, "");
-  const summary = line(j.summary);
-  if (!title || !summary || overlap(`${title} ${summary}`, transcript) < MIN_MAIN) return null;
+  // Asked to leave out what wasn't said, a model can leave out the main point
+  // of a short note. The note is its own summary then, and the type stays.
+  const given = `${text(j.title)} ${text(j.summary)}`;
+  if (overlap(given, transcript) < MIN_MAIN) return null;
+  const summary = line(j.summary) || (transcript.length <= SHORT ? transcript.trim() : "");
+  if (!summary) return null;
+  const title = line(j.title, MAX.title).replace(/[.\s]+$/, "") || titleFromTranscript(transcript);
   const type = TYPES.find(t => t === j.type) ?? null;
   const L = LABELS[typeof j.lang === "string" ? j.lang.slice(0, 2).toLowerCase() : "en"] ?? EN;
   const bug = type === "bug";
   // One step is the summary again.
   const listed = bug ? list(j.steps, MAX.steps) : [];
   const steps = listed.length > 1 ? listed : [];
-  const also = list(j.also, MAX.also);
   // The same thing under two headings reads like a form nobody checked.
   let seen = `${title} ${summary}`;
   const part = (label: string, v: unknown): string => {
@@ -107,6 +111,7 @@ export function parseVoiceDraft(raw: string | null | undefined, transcript: stri
     part(L.goal, j.goal),
     part(L.impact, j.impact),
   ].filter(Boolean);
+  const also = list(j.also, MAX.also).filter(s => overlap(s, seen) < SAME);
   const body = [
     summary,
     steps.length ? `${L.steps}:\n${steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}` : "",
