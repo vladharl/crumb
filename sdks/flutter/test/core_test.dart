@@ -116,6 +116,18 @@ void main() {
     expect(sent['title'], 'Voice note');
   });
 
+  test('registers the phone for push, and forgets it', () async {
+    final server = FakeCrumb()..expired = 1;
+    final c = Crumb(baseUrl: 'https://c.test', storage: CrumbMemoryStorage(), client: server.client,
+        context: const CrumbDeviceContext(platform: 'android', locale: 'fr-CA'));
+    c.identify(CrumbIdentity.token(() async => 'tok'));
+    await c.registerPush('fcm-1');
+    expect(jsonDecode(server.calls.last.body), {'token': 'fcm-1', 'platform': 'android', 'locale': 'fr-CA'});
+    await c.unregisterPush('fcm-1');
+    expect(server.calls.last.method, 'DELETE');
+    expect(jsonDecode(server.calls.last.body), {'token': 'fcm-1'});
+  });
+
   test('buttons are readable in any color', () {
     for (final accent in [null, '#2F5BFF', '#fff', '#000', '#FFD400', '#5B2EE5', 'nope']) {
       for (final dark in [false, true]) {

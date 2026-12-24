@@ -32,6 +32,21 @@ For voice notes, add `NSMicrophoneUsageDescription` to your Info.plist. Crumb
 turns the recording into a filled-in form, and the customer checks it and
 sends. The microphone shows only when your workspace can read recordings.
 
+## Push notifications
+
+With [Firebase set up](../README.md#push-notifications):
+
+```swift
+// MessagingDelegate, and again after sign-in
+func messaging(_ m: Messaging, didReceiveRegistrationToken token: String?) {
+    if let token { Task { try? await crumb.registerPush(token) } }
+}
+// UNUserNotificationCenterDelegate: the customer tapped it
+if let id = response.notification.request.content.userInfo["crumb_request"] as? String { CrumbUI.openRequest(id) }
+// at sign-out, before identify(nil)
+try? await crumb.unregisterPush(token)
+```
+
 ## Your own screens
 
 ```swift

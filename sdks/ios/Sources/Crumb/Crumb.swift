@@ -478,6 +478,20 @@ public actor Crumb {
         }
     }
 
+    /// Push notifications when your team replies. `token` is this phone's
+    /// Firebase Cloud Messaging token. Call it after identify(), at each start
+    /// and when Firebase hands out a new token.
+    public func registerPush(_ token: String) async throws {
+        var b: [String: Any] = ["token": token, "platform": context.platform ?? "ios"]
+        if let l = context.locale { b["locale"] = String(l.prefix(16)) }
+        _ = try await call("devices", body: b)
+    }
+
+    /// Call it at sign-out, before identify(nil).
+    public func unregisterPush(_ token: String) async throws {
+        _ = try await call("devices", body: ["token": token], method: "DELETE")
+    }
+
     private func uploadNow(_ f: QueuedFile) async throws -> Result<String, Stop> {
         let (headers, who) = try await auth()
         return await upload(f, headers, who)
@@ -492,7 +506,7 @@ public actor Crumb {
     }
 
     // One call as the customer: a fresh token once on 401.
-    private func call(_ path: String, body: [String: Any]? = nil) async throws -> [String: Any] {
+    private func call(_ path: String, body: [String: Any]? = nil, method: String = "POST") async throws -> [String: Any] {
         var again = false
         while true {
             let (headers, who) = try await auth()
@@ -505,7 +519,7 @@ public actor Crumb {
             var r = URLRequest(url: comps.url!)
             headers.forEach { r.setValue($1, forHTTPHeaderField: $0) }
             if let body {
-                r.httpMethod = "POST"
+                r.httpMethod = method
                 r.setValue("application/json", forHTTPHeaderField: "Content-Type")
                 r.httpBody = try JSONSerialization.data(withJSONObject: body.merging(who) { a, _ in a })
             }

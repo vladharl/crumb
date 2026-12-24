@@ -271,6 +271,17 @@ describe("mobile SDK screens: colors, words, outcome", () => {
     expect(await on("2026-12-20T00:00:00Z")).toBe(0);
   });
 
+  it("registers the phone for push, and forgets it", async () => {
+    const { f, calls } = fakeFetch((_c, n) => (n === 1 ? json(401, {}) : json(200, { ok: true })));
+    const c = new Crumb({ baseUrl: "https://c.test", storage: memoryStorage(), fetch: f, context: { platform: "ios", locale: "fr-CA" } });
+    await expect(c.registerPush("fcm-1")).rejects.toMatchObject({ code: "not_identified" });
+    c.identify({ token: () => "tok" });
+    await c.registerPush("fcm-1");
+    expect(bodyOf(calls[1]!)).toEqual({ token: "fcm-1", platform: "ios", locale: "fr-CA" });
+    await c.unregisterPush("fcm-1");
+    expect(calls[2]).toMatchObject({ url: "https://c.test/api/v1/devices", init: { method: "DELETE" } });
+  });
+
   it("keeps buttons readable in any color, light and dark", () => {
     for (const accent of [null, "#2F5BFF", "#fff", "#000", "#FFD400", "#5B2EE5", "nope"]) {
       for (const dark of [false, true]) {

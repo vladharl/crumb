@@ -13,6 +13,7 @@ import { notifyWorkspaceChannel } from "@/lib/notify/chat";
 import { notifyAccountChannels } from "@/lib/notify/account-channel";
 import { customerNotifyPlan, statusEmailsCustomer, type NotifyPlan } from "@/lib/notify/customer-plan";
 import { emailConfigured, sendReplyNotification, sendStatusChangeNotification } from "@/lib/email";
+import { pushReply } from "@/lib/push";
 import { notifyMentioned, parseMentionIds } from "@/lib/mention-notify";
 import { notifyAssigned } from "@/lib/vendor-notify";
 import { buildReplyAddress } from "@/lib/reply-token";
@@ -528,6 +529,12 @@ export async function createItemReply(
     } catch (err) {
       log.error("reply notification failed", { scope: "crumb/reply", err });
     }
+  }
+
+  // Their phone, when their app registered it. Also for a reply that closes
+  // the request (one email covers both there), and under the same mute.
+  if (!input.internal && row.submitterNotifyReplies && !row.submitterUnsub) {
+    void pushReply(workspace, { accountUserId: row.submitterId, locale: row.submitterLocale }, { shortId: input.itemShortId, title: row.title });
   }
 
   // Customer-side chat: post the vendor reply to the account's Slack/Teams

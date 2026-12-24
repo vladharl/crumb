@@ -2952,3 +2952,31 @@ export const fixPasses = pgTable("fix_passes", {
   usedAt: timestamp("used_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({ byItem: index("fix_passes_item_idx").on(t.itemId) }));
+
+// ─── push notifications (mobile SDKs) ────────────────────────
+// A customer's phone that hears about replies: the push token the app got from
+// Firebase. It belongs to whoever registered it last, so a shared phone never
+// rings for the person before.
+export const pushDevices = pgTable("push_devices", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  accountUserId: uuid("account_user_id").notNull().references(() => accountUsers.id, { onDelete: "cascade" }),
+  token: text("token").notNull(),
+  platform: varchar("platform", { length: 8 }).notNull(), // ios | android
+  locale: varchar("locale", { length: 16 }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  seenAt: timestamp("seen_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  uniqToken: unique("push_devices_ws_token_uniq").on(t.workspaceId, t.token),
+  byPerson: index("push_devices_person_idx").on(t.accountUserId),
+}));
+
+// The workspace's own Firebase project. key is its service account JSON,
+// sealed. brokenAt: Google refused the key, so pushes wait for a new one.
+export const pushKeys = pgTable("push_keys", {
+  workspaceId: uuid("workspace_id").primaryKey().references(() => workspaces.id, { onDelete: "cascade" }),
+  projectId: text("project_id").notNull(),
+  key: text("key").notNull(),
+  brokenAt: timestamp("broken_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});

@@ -38,6 +38,7 @@ class FakeCrumb {
     if (expired > 0) { expired--; return json(401, {'error': 'jwt_expired'}); }
     final path = r.url.path;
     if (path == '/api/v1/me') return json(200, {'workspace': {'name': 'Plateful', 'accent': '#5B2EE5', 'voice': voice}});
+    if (path == '/api/v1/devices') return json(200, {'ok': true});
     if (path == '/api/v1/uploads') return json(201, {'id': 'file-${calls.length}'});
     if (path == '/api/v1/voice-drafts') {
       await Future<void>.delayed(draft);

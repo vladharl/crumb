@@ -424,7 +424,7 @@ export class Crumb {
   }
 
   // One call as the customer: a fresh token once on 401, a CrumbError otherwise.
-  private async call<T>(path: string, body?: Record<string, unknown>): Promise<T> {
+  private async call<T>(path: string, body?: Record<string, unknown>, method = "POST"): Promise<T> {
     for (let again = false; ; again = true) {
       let auth: Awaited<ReturnType<Crumb["auth"]>>;
       try { auth = await this.auth(); } catch { throw new CrumbError(this.identity ? "token_unavailable" : "not_identified"); }
@@ -432,7 +432,7 @@ export class Crumb {
       let url = `${this.opts.baseUrl}${path}`;
       let init: RequestInit = { headers };
       if (body) {
-        init = { method: "POST", headers: { ...headers, "Content-Type": "application/json" }, body: JSON.stringify({ ...who, ...body }) };
+        init = { method, headers: { ...headers, "Content-Type": "application/json" }, body: JSON.stringify({ ...who, ...body }) };
       } else {
         const qs = [
           who.workspace_slug && `workspace=${encodeURIComponent(who.workspace_slug)}`,
@@ -535,6 +535,19 @@ export class Crumb {
       if (!res.ok) throw new CrumbError(j.error ?? `http_${res.status}`, res.status);
       return { type: j.type ?? null, title: j.title ?? "", body: j.body ?? "" };
     }
+  }
+
+  // Push notifications when your team replies. token: this phone's Firebase
+  // Cloud Messaging token. Call it after identify(), at each start and when
+  // Firebase hands out a new token.
+  async registerPush(token: string, platform = this.opts.context?.platform): Promise<void> {
+    if (!platform) throw new Error("Crumb: pass the platform, ios or android");
+    await this.call("/api/v1/devices", { token, platform, locale: this.opts.context?.locale?.slice(0, 16) });
+  }
+
+  // Call it at sign-out, before identify(null).
+  async unregisterPush(token: string): Promise<void> {
+    await this.call("/api/v1/devices", { token }, "DELETE");
   }
 
   private async form(f: FileInput, who: Record<string, string>): Promise<FormData> {

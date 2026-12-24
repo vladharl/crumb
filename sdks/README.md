@@ -38,6 +38,8 @@ Besides `submit()`, each SDK has:
 - `voiceDraft(file)`: turns a recording into a type, a title and a text for
   the customer to check. Nothing is stored. It can take over a minute.
 
+- `registerPush(token)`, `unregisterPush(token)`: a push notification when your
+  team replies. See Push notifications below.
 - `react(target, up/down, comment?)`: a one-tap thumbs up or down on a
   screen or feature. It lands in Signals as an in-app reaction.
 - `submitVoice(file)`: a recorded voice note, filed as a request with the
@@ -47,6 +49,21 @@ Besides `submit()`, each SDK has:
 
 The words in the screens come from the web widget. After a change there, run
 `node sdks/strings.mjs`.
+
+## Push notifications
+
+They go through your own Firebase project, for iPhones too.
+
+1. Add Firebase Cloud Messaging to your app. For iOS, upload your APNs key in
+   Firebase: Project settings, Cloud Messaging.
+2. In Firebase: Project settings, Service accounts, Generate new private key.
+   Add that file in Crumb: Settings, Widget, Mobile apps.
+3. Give the SDK the phone's Firebase token with `registerPush`.
+4. When the customer taps the notification, open the request named in its
+   `crumb_request` data.
+
+The notification shows your workspace's name and the request's title, never the
+message. It follows the same mute as the reply emails.
 
 ## Who the customer is
 
