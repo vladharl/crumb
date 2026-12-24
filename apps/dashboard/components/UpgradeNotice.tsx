@@ -17,8 +17,12 @@ type NoticeCopy = { text: string; hint: string | null; href: string | null; acti
 // Mid-sentence names for what each plan feature gets you, worded like the
 // billing page's PLAN_FEATURES lines.
 const FEATURE_NAME: Record<Feature, string> = {
-  ai: "the AI suite: grouping, Ask, ticket and reply drafts",
-  integrations: "one-click Slack, Linear, Jira and GitHub, plus CRM sync and feedback connectors",
+  ai: "2,000 AI actions a month",
+  ai_agents: "the chat assistant, topics and background reviewer",
+  fix: "Fix with AI",
+  auto_fix: "automatic code fixes",
+  slack: "Slack",
+  integrations: "one-click Linear, Jira and GitHub, plus CRM sync and feedback connectors",
   session_record: "session replay",
   usage_analytics: "product usage analytics",
 };
@@ -42,8 +46,8 @@ export function upgradeNoticeCopy(feature: Feature, isAdmin: boolean, subscribed
 }
 
 // This month's AI budget: a heads-up from 80%, "paused" at 100%, nothing below.
-// Team admins can move up a plan. Growth is the top plan, so its admins are
-// pointed at a person (`contact`, the support address) for higher limits.
+// Free and Team admins can move up a plan. Growth is the top plan, so its
+// admins are pointed at a person (`contact`, the support address) for higher limits.
 export function aiUsageCopy(
   percent: number, resetsAt: Date, isAdmin: boolean, plan: Plan, contact: string | null = null,
 ): NoticeCopy | null {
@@ -51,7 +55,8 @@ export function aiUsageCopy(
   const date = formatDate(resetsAt, { utc: true });
   const text = percent >= 100
     ? `AI is paused until ${date}.`
-    : `You've used ${percent}% of this month's AI operations. Resets ${date}.`;
+    : `You've used ${percent}% of this month's AI actions. Resets ${date}.`;
+  if (isAdmin && plan === "free") return { text, hint: null, href: BILLING, action: "See plans" };
   if (isAdmin && plan === "team") return { text, hint: null, href: BILLING, action: "Change plan" };
   if (isAdmin && plan === "growth") {
     return contact

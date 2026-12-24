@@ -3,6 +3,7 @@ import {
   hasFeature,
   workspacePlan,
   integrationsAllowed,
+  slackAllowed,
   usageAnalyticsAllowed,
 } from "@/lib/entitlements";
 
@@ -49,21 +50,23 @@ describe("lib/entitlements", () => {
   });
 
   describe("cloud", () => {
-    it("free plan unlocks nothing", () => {
+    it("free plan unlocks AI and Slack, nothing else", () => {
       setTier("cloud");
       const w = ws("free", "active");
       expect(workspacePlan(w)).toBe("free");
-      expect(hasFeature(w, "ai")).toBe(false);
-      expect(hasFeature(w, "session_record")).toBe(false);
+      expect(hasFeature(w, "ai")).toBe(true);
+      expect(slackAllowed(w)).toBe(true);
+      for (const f of ["ai_agents", "fix", "auto_fix", "session_record"] as const) expect(hasFeature(w, f)).toBe(false);
       expect(integrationsAllowed(w)).toBe(false);
     });
 
-    it("team plan unlocks ai + integrations but not session_record", () => {
+    it("team plan adds agents, Fix with AI and integrations, not auto-fix or session_record", () => {
       setTier("cloud");
       const w = ws("team", "active");
       expect(workspacePlan(w)).toBe("team");
       expect(hasFeature(w, "ai")).toBe(true);
-      expect(hasFeature(w, "integrations")).toBe(true);
+      for (const f of ["ai_agents", "fix", "integrations"] as const) expect(hasFeature(w, f)).toBe(true);
+      expect(hasFeature(w, "auto_fix")).toBe(false);
       expect(hasFeature(w, "session_record")).toBe(false);
       expect(integrationsAllowed(w)).toBe(true);
     });
@@ -71,7 +74,7 @@ describe("lib/entitlements", () => {
     it("growth plan unlocks everything", () => {
       setTier("cloud");
       const w = ws("growth", "active");
-      for (const f of ["ai", "integrations", "session_record", "usage_analytics"] as const) expect(hasFeature(w, f)).toBe(true);
+      for (const f of ["ai", "ai_agents", "fix", "auto_fix", "slack", "integrations", "session_record", "usage_analytics"] as const) expect(hasFeature(w, f)).toBe(true);
     });
 
     it("usage analytics requires the plan feature on cloud", () => {
@@ -97,7 +100,7 @@ describe("lib/entitlements", () => {
     it("fails closed on an unknown plan_id (raw price id, typo)", () => {
       setTier("cloud");
       expect(workspacePlan(ws("price_1QxYz", "active"))).toBe("free");
-      expect(hasFeature(ws("price_1QxYz", "active"), "ai")).toBe(false);
+      expect(hasFeature(ws("price_1QxYz", "active"), "integrations")).toBe(false);
     });
   });
 });

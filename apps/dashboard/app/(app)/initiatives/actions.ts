@@ -11,6 +11,7 @@ import { originFromHeaders } from "@/lib/origin";
 import { suggestInitiative, clusterConfigured, CLUSTER_MODEL } from "@/lib/ai/cluster";
 import { autoClusterItem } from "@/lib/ai/auto-cluster";
 import { aiCap, consumeAi } from "@/lib/usage";
+import { workspacePlan } from "@/lib/entitlements";
 import { runAiScoped } from "@/lib/ai/scope";
 import { notifyRoadmapFollowers, type RoadmapLane } from "@/lib/roadmap-notify";
 import { announcementAudience, draftChangelogForInitiative, type Announce } from "@/lib/changelog";
@@ -120,7 +121,8 @@ export async function createInitiative(input: {
 // + dup guard inside autoClusterItem keep cost in check. Never throws.
 async function reclusterUnassigned(ws: Pick<Workspace, "id" | "planId" | "subscriptionStatus" | "trialEndsAt">): Promise<void> {
   try {
-    if (!clusterConfigured() || aiCap(ws) <= 0) return;
+    // One action each: on Free a single batch could use up the month.
+    if (!clusterConfigured() || workspacePlan(ws) === "free") return;
     const rows = await db
       .select({ id: items.id, title: items.title, body: items.body, type: items.type })
       .from(items)

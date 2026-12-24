@@ -7,7 +7,7 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { db, workspaces, workspaceUsers } from "@crumb/db";
 import { getActiveSession } from "@/lib/server";
-import { integrationsAllowed } from "@/lib/entitlements";
+import { integrationsAllowed, slackAllowed } from "@/lib/entitlements";
 import { originFromHeaders } from "@/lib/origin";
 import { callbackUrlFromHeaders } from "@/lib/integrations/callback-url";
 import { buildAuthUrl as buildSlackAuthUrl, SLACK_REDIRECT_URL, slackConfigured } from "@/lib/slack/install";
@@ -45,7 +45,7 @@ type StartResult = { ok: false; error: string };
 export async function startSlackInstall(): Promise<StartResult> {
   const { workspace, user } = await getActiveSession();
   if (!may(user, "connections.manage")) return { ok: false, error: "forbidden" };
-  if (!integrationsAllowed(workspace)) return { ok: false, error: "plan_required" };
+  if (!slackAllowed(workspace)) return { ok: false, error: "plan_required" };
   if (!slackConfigured()) return { ok: false, error: "slack_not_configured" };
   redirect(buildSlackAuthUrl(workspace.id, callbackUrlFromHeaders("slack", SLACK_REDIRECT_URL())));
 }

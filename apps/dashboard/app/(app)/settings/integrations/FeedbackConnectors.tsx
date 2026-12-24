@@ -200,7 +200,7 @@ function ConnectorRow({
           const ok = await confirm({
             title: `Pull about ${est.count.toLocaleString()} ${def.noun}?`,
             body: `${aiEnabled
-              ? "Crumb reads each one with AI, from your monthly AI operations. When most of those are used, the rest wait in the Inbox for review."
+              ? "Crumb reads each one with AI, from your monthly AI actions. When most of those are used, the rest wait in the Inbox for review."
               : "Each one lands in the Inbox for review."} Pick a shorter window to start smaller.`,
             confirmLabel: "Connect",
           });

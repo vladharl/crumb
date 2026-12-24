@@ -15,6 +15,7 @@ import { suggestTriage, triageConfigured, TRIAGE_MODEL } from "@/lib/ai/triage";
 import { embedText, embeddingsConfigured, EMBEDDINGS_MODEL, EMBEDDINGS_DIM } from "@/lib/ai/embeddings";
 import { findDuplicateCandidates } from "@/lib/ai/dedup";
 import { withAiBudget } from "@/lib/ai/run";
+import { useVoiceCredit } from "@/lib/usage";
 import { aiAllowedFor, privacyFields, redactFor, stripUrlQuery } from "@/lib/privacy/policy";
 import { keepOriginals } from "@/lib/privacy/vault";
 import { log } from "@/lib/log";
@@ -66,6 +67,8 @@ export type CreateItemInput = {
   // false: skip AI triage + embedding. Autopilot already extracted and embedded
   // the item, counted as autopilot_ai.
   triage?: boolean;
+  // Its AI action was taken before this (a capture that was read on arrival).
+  counted?: boolean;
 };
 
 // Thrown by createItem when the submitter's feedback was marked as spam
@@ -226,12 +229,23 @@ export async function createItem(input: CreateItemInput): Promise<Item> {
   const settle = (type: string | null) => (announce ? settleItem(input.workspaceId, created.id, { type, placed }) : null);
   if (!reads) void settle(null);
   if (aiAllowedFor({ ...ws, ...privacy }, input.source)) {
-    // Initiative suggestion, its own metered unit.
-    if (announce && clusterConfigured()) {
-      void autoClusterItem(ws, { itemId: created.id, title, body, type: input.type });
-    }
+    // One action for the whole of it: read, embedded, matched to the roadmap,
+    // and routed (lib/flow). The read counts it, so the match comes after.
+    const match = async (counted: boolean) => {
+      if (announce && clusterConfigured()) await autoClusterItem(ws, { itemId: created.id, title, body, type: input.type }, counted);
+    };
     if (reads) {
-      void autoTriage(ws, created.id, title, body, input.type).then(settle);
+      void (async () => {
+        // A voice note Crumb filled in was counted when it did.
+        const counted = input.context?.voice === "transcribed" && await useVoiceCredit(input.workspaceId);
+        const read = await autoTriage(ws, created.id, title, body, input.type, input.counted || counted);
+        // Not read (the month is used up): not matched either.
+        if (read.ok) void match(true);
+        await settle(read.type);
+      })();
+    } else {
+      // Not read here: Autopilot read it, and counted it, before this.
+      void match(input.triage === false);
     }
   }
 
@@ -239,11 +253,13 @@ export async function createItem(input: CreateItemInput): Promise<Item> {
 }
 
 // Triage (advisory ai_* columns) + embedding (item_embeddings, for dedup and
-// search) under a single metered unit, to bound cost on a path that touches
-// every new item. Best-effort: any failure is swallowed, since the item is
-// already saved and these are enrichment.
-export async function autoTriage(ws: WsForAi, itemId: string, title: string, body: string, type: string): Promise<string | null> {
+// search) as one AI action, to bound cost on a path that touches every new
+// item. `counted`: that action was taken already. `ok`: the month had room for
+// it. Best-effort: any failure is swallowed, since the item is already saved
+// and these are enrichment.
+export async function autoTriage(ws: WsForAi, itemId: string, title: string, body: string, type: string, counted = false): Promise<{ ok: boolean; type: string | null }> {
   let readAs: string | null = null;
+  let ok = false;
   try {
     const members = await db
       .select({ id: workspaceUsers.id, name: workspaceUsers.name, role: workspaceUsers.role })
@@ -255,13 +271,14 @@ export async function autoTriage(ws: WsForAi, itemId: string, title: string, bod
       const triage = triageConfigured() ? await suggestTriage({ title, body, type }, members) : null;
       const embedding = embeddingsConfigured() ? await embedText(`${title}\n\n${body}`) : null;
       return { triage, embedding };
-    });
+    }, { n: counted ? 0 : 1 });
     if (!res.ok) {
       if (res.error === "ai_cap_reached") {
         log.warn("ai cap reached, skipping autoTriage", { scope: "crumb/ai", workspaceId: ws.id });
       }
-      return null;
+      return { ok, type: null };
     }
+    ok = true;
 
     const { triage, embedding } = res.value;
 
@@ -318,7 +335,7 @@ export async function autoTriage(ws: WsForAi, itemId: string, title: string, bod
   } catch (err) {
     log.error("autoTriage failed", { scope: "crumb/ai", err });
   }
-  return readAs;
+  return { ok, type: readAs };
 }
 
 // Only auto-flag a duplicate at capture when we're quite sure, which keeps the

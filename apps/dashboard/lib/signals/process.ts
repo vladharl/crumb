@@ -35,7 +35,7 @@ const EMERGING_DAYS = 14;
 export type ProcessResult = { embedded: number; placed: number; read: number; newTopics: string[]; skipped?: string };
 
 export function signalsAiReady(ws: Pick<Workspace, "planId" | "subscriptionStatus" | "trialEndsAt" | "aiDisabled">): boolean {
-  return hasFeature(ws, "ai") && signalsAiConfigured() && embeddingsConfigured();
+  return hasFeature(ws, "ai_agents") && signalsAiConfigured() && embeddingsConfigured();
 }
 
 export async function activeTopics(wsId: string): Promise<Array<TopicVec & { name: string; parentId: string | null; n: number }>> {

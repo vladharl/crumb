@@ -253,9 +253,7 @@ describe.skipIf(!reachable && !process.env.CI)("vendor notifications", () => {
     expect((await stamp())!.getTime()).toBeGreaterThan(moved!.getTime());
   });
 
-  it("on Cloud, DMs need a plan with integrations; without one the alert goes by email", async () => {
-    // A downgrade keeps the Slack install (and /crumb refuses), so the plan
-    // decides, not the token.
+  it("on Cloud, Free gets Slack DMs too, and nobody gets both", async () => {
     const [w] = await db.insert(workspaces)
       .values({ slug: `slack-plan-${randomUUID().slice(0, 8)}`, name: "Slack plan test", slackBotToken: "xoxb-test" })
       .returning({ id: workspaces.id });
@@ -276,11 +274,6 @@ describe.skipIf(!reachable && !process.env.CI)("vendor notifications", () => {
         .returning({ id: items.id });
 
       await notifyNewSubmission({ workspaceId: w.id, itemId: item.id }); // Free
-      expect(slack).not.toHaveBeenCalled();
-      expect(recipients()).toEqual(["al@plan.test"]);
-
-      await db.update(workspaces).set({ planId: "team", subscriptionStatus: "active" }).where(eq(workspaces.id, w.id));
-      await notifyNewSubmission({ workspaceId: w.id, itemId: item.id });
       expect(slack.mock.calls.map(([url]) => url)).toEqual(["https://slack.com/api/chat.postMessage"]);
       expect(recipients()).toEqual([]);
     } finally {

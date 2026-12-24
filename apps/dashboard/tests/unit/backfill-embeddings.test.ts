@@ -7,7 +7,7 @@ import { backfillEmbeddings } from "@/lib/ai/backfill-embeddings";
 // A workspace that gains AI has items with no embedding, so they never show up
 // in dedup or Similar items. The backfill embeds them newest first, capped per
 // run, skips duplicates and items that already have one, meters one AI unit
-// per batch request, and does nothing for a workspace without AI.
+// per batch request, and does nothing on Free.
 //
 // Runs against Postgres (DATABASE_URL, migrated via `pnpm db:migrate`).
 // Skipped locally when no database answers; CI has one, so there it fails.
@@ -79,7 +79,7 @@ describe.skipIf(!reachable && !process.env.CI)("backfillEmbeddings", () => {
     expect(used.count).toBe(2);
   });
 
-  it("does nothing for a workspace without AI", async () => {
+  it("leaves Free's small allowance alone", async () => {
     h.batches.length = 0;
     const ws = await workspaceWithItems("free", ["no plan"]);
     expect(await backfillEmbeddings(ws)).toEqual({ embedded: 0 });

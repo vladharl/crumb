@@ -90,14 +90,14 @@ export async function priceIdForPlan(plan: PaidPlan, interval: BillingInterval):
 }
 
 // Display prices for the in-app plan picker, in minor units. List prices from
-// the public pricing page ($19/mo billed annually or $24 monthly for Team,
-// $39 or $49 for Growth) stand in when Stripe isn't configured, a price is
+// the public pricing page ($29/mo billed annually or $36 monthly for Team,
+// $99 or $124 for Growth) stand in when Stripe isn't configured, a price is
 // missing, or the lookup fails. Checkout always charges the real Stripe price.
 export type PlanPrice = { amount: number; currency: string };
 export type PlanPrices = Record<PaidPlan, Record<BillingInterval, PlanPrice>>;
 const LIST_PRICES: PlanPrices = {
-  team: { month: { amount: 2_400, currency: "usd" }, year: { amount: 22_800, currency: "usd" } },
-  growth: { month: { amount: 4_900, currency: "usd" }, year: { amount: 46_800, currency: "usd" } },
+  team: { month: { amount: 3_600, currency: "usd" }, year: { amount: 34_800, currency: "usd" } },
+  growth: { month: { amount: 12_400, currency: "usd" }, year: { amount: 118_800, currency: "usd" } },
 };
 const PRICE_TTL_MS = 5 * 60_000;
 let pricesCache: { at: number; prices: PlanPrices } | null = null;

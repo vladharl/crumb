@@ -10,7 +10,7 @@ import { SelfHostSetup } from "./SelfHostSetup";
 import type { Provider } from "@/lib/integrations/state";
 import { originFromHeaders } from "@/lib/origin";
 import { formatDate } from "@/lib/timefmt";
-import { hasFeature, integrationsAllowed, workspacePlan } from "@/lib/entitlements";
+import { hasFeature, integrationsAllowed, slackAllowed, workspacePlan } from "@/lib/entitlements";
 import { slackConfigured } from "@/lib/slack/install";
 import { linearConfigured } from "@/lib/integrations/linear";
 import { jiraConfigured, statusSyncReady as jiraStatusSyncReady } from "@/lib/integrations/jira";
@@ -220,6 +220,7 @@ export async function IntegrationsView({ searchParams, reviews, reviewKinds }: {
   // Per-workspace entitlements. Self-host: integrations stay creds-gated
   // (integrationsAllowed → true); AI/session-record off. Cloud: plan-gated.
   const integrationsEntitled = integrationsAllowed(ws);
+  const slackEntitled = slackAllowed(ws);
   const sessionRecordEntitled = hasFeature(ws, "session_record");
   const replayRetentionDays = retentionDaysForPlan(workspacePlan(ws));
   // On Cloud, integrations need the plan; surface that distinctly from the
@@ -407,7 +408,7 @@ export async function IntegrationsView({ searchParams, reviews, reviewKinds }: {
         <CardHead
           title="Slack"
           after={
-            connectionPill(slackInstalled, slackCanInstall, !integrationsEntitled)
+            connectionPill(slackInstalled, slackCanInstall, !slackEntitled)
           }
         />
         <div className="card-body col gap-3">
@@ -421,7 +422,7 @@ export async function IntegrationsView({ searchParams, reviews, reviewKinds }: {
                   <> since {formatDate(ws.slackInstalledAt)}</>
                 )}.
               </p>
-              {integrationsEntitled ? (
+              {slackEntitled ? (
                 <p className="text-xs muted note">
                   Teammates who pick Slack in <a href="/settings/notifications" style={{ color: "var(--ink)" }}>notifications</a> get alerts as DMs. Type <span className="mono">/crumb</span> in Slack to capture feedback.
                 </p>
@@ -437,7 +438,7 @@ export async function IntegrationsView({ searchParams, reviews, reviewKinds }: {
               {notice("slack")}
               <ConnectNote name="Slack" provider="slack" canInstall={slackCanInstall} isAdmin={isAdmin} cloud={cloud} origin={origin} />
               <div className="row gap-2">
-                {isAdmin && slackCanInstall && integrationsEntitled
+                {isAdmin && slackCanInstall && slackEntitled
                   ? <ConnectSlackButton />
                   : null}
               </div>

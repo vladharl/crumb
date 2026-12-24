@@ -35,8 +35,10 @@ const counts = (list: Array<[number, string]>) => list.filter(([n]) => n > 0).ma
 // Everything about code fixes: the repository and its setup (`steps`), what a
 // customer's bug may start when a rule picks it (lib/flow), and the team's own
 // limits on it.
-export function AutoFixCard({ view, canEdit, canStop, steps }: {
+export function AutoFixCard({ view, canEdit, canStop, auto, upgrade, steps }: {
   view: AutoFixView; canEdit: boolean; canStop: boolean; steps: ReactNode;
+  /** The plan lets rules start fixes. Without it teammates still start them, and `upgrade` says which plan does. */
+  auto: boolean; upgrade: ReactNode;
 }) {
   const router = useRouter();
   const toast = useToast();
@@ -88,13 +90,13 @@ export function AutoFixCard({ view, canEdit, canStop, steps }: {
 
   return (
     <Card id="auto-fix">
-      <CardHead title="Code fixes" after={repo && paused ? <Pill>Paused</Pill> : null} />
+      <CardHead title="Code fixes" after={repo && auto && paused ? <Pill>Paused</Pill> : null} />
       <div className="card-body col gap-3">
         {!repo ? (
           <p className="text-sm muted" style={{ margin: 0 }}><Link href="/settings/integrations#github" style={{ color: "var(--ink)" }}>Connect GitHub</Link> and choose where new issues go.</p>
         ) : (
           <>
-            {paused && (
+            {auto && paused && (
               <div className="row gap-3 center" role="alert" style={{ flexWrap: "wrap" }}>
                 <span className="text-sm grow">{paused.of === 1 ? "The last fix went wrong while it shipped" : `${paused.bad} of the last ${paused.of} fixes failed or were turned down`}, so Crumb stopped.</span>
                 {canEdit && <Btn sm variant="primary" disabled={busy} onClick={() => run(resumeFlow, "Auto-fix is back on")}>Turn back on</Btn>}
@@ -109,7 +111,7 @@ export function AutoFixCard({ view, canEdit, canStop, steps }: {
                 </span>
                 {steps}
               </div>
-              <span className="text-xs muted">Customers&apos; bugs</span>
+              {auto && <><span className="text-xs muted">Customers&apos; bugs</span>
               <div className="col gap-2">
                 <Dropdown ariaLabel="Customers' bugs" value={dial} disabled={busy || !(canEdit || (canStop && dial !== "off"))}
                   options={canEdit ? DIAL_OPTIONS : DIAL_OPTIONS.slice(0, DIAL_OPTIONS.findIndex((o) => o.value === dial) + 1)}
@@ -123,8 +125,8 @@ export function AutoFixCard({ view, canEdit, canStop, steps }: {
                   <Fragment key={r.id}>{i > 0 && ", "}{canEdit ? <Link href={`/automation/rules/${r.id}`} style={{ color: "var(--ink)" }}>{r.name}</Link> : r.name}</Fragment>
                 ))}
                 {rules.length === 0 && canEdit && <Link href="/automation/rules/new" style={{ color: "var(--ink)" }}>Add rule</Link>}
-              </span>
-              {writes && (
+              </span></>}
+              {auto && writes && (
                 <>
                   <span className="text-xs muted">Size of each fix</span>
                   <div className="row gap-2">
@@ -143,6 +145,7 @@ export function AutoFixCard({ view, canEdit, canStop, steps }: {
             </div>
           </>
         )}
+        {upgrade}
         {tally.decided > 0 && (
           <p className="text-sm" style={{ margin: 0 }}>
             <span className="muted">30 days: </span>

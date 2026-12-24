@@ -106,7 +106,7 @@ export async function runEval(ws: Workspace, evalId: string, budgetMs = 90_000):
   // One operation per batch below: reserve all of it up front.
   const units = Math.ceil(ev.rows.length / 64) + Math.ceil(ev.rows.filter(r => r.sentiment != null).length / 20);
   const granted = await consumeAiUnits(ws, "signals_ai", units);
-  if (granted < units) return fail(`This test needs ${units.toLocaleString("en-US")} AI operations and this month has ${granted.toLocaleString("en-US")} left for background work.`);
+  if (granted < units) return fail(`This test needs ${units.toLocaleString("en-US")} AI actions and this month has ${granted.toLocaleString("en-US")} left for background work.`);
   const deadline = Date.now() + budgetMs;
   return runAiScoped({ noFallback: ws.aiFallbackDisabled === true, background: true }, async () => {
     const best: Array<{ topic: Topic; score: number } | null> = [];

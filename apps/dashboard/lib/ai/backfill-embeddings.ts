@@ -5,7 +5,7 @@ import { db, items, itemEmbeddings, workspaces } from "@crumb/db";
 import { runAiScoped } from "@/lib/ai/scope";
 import { embedBatch, embeddingsConfigured, EMBEDDINGS_MODEL, EMBEDDINGS_DIM } from "@/lib/ai/embeddings";
 import { withAiBudget } from "@/lib/ai/run";
-import { hasFeature } from "@/lib/entitlements";
+import { workspacePlan } from "@/lib/entitlements";
 import { log } from "@/lib/log";
 
 // Catch-up embeddings. An item with no item_embeddings row never shows up in
@@ -38,7 +38,9 @@ export async function backfillEmbeddings(workspaceId: string, limit = BACKFILL_L
       .from(workspaces)
       .where(eq(workspaces.id, workspaceId))
       .limit(1);
-    if (!ws || !hasFeature(ws, "ai")) return { embedded };
+    // Not on Free: its small allowance is for new requests and people. What it
+    // leaves out is embedded when the workspace upgrades.
+    if (!ws || workspacePlan(ws) === "free") return { embedded };
 
     // Duplicates are skipped: dedup never offers them as candidates.
     const missing = await db
@@ -59,7 +61,7 @@ export async function backfillEmbeddings(workspaceId: string, limit = BACKFILL_L
       // Same text as the capture-time embedding (lib/items/create.ts).
       const texts = batch.map((it) => `${it.title}\n\n${it.body}`);
       const res = await runAiScoped({ noFallback: false, background: true }, () =>
-        withAiBudget(ws, () => embedBatch(texts.map((t) => t.slice(0, MAX_CHARS)))));
+        withAiBudget(ws, () => embedBatch(texts.map((t) => t.slice(0, MAX_CHARS))), { background: true }));
       if (!res.ok || res.value.every((v) => !v)) break;
       const rows = batch.flatMap((it, j) => {
         const embedding = res.value[j];
@@ -89,7 +91,7 @@ export async function backfillAllEmbeddings(limit = BACKFILL_LIMIT): Promise<{ w
     .select({ id: workspaces.id, planId: workspaces.planId, subscriptionStatus: workspaces.subscriptionStatus, trialEndsAt: workspaces.trialEndsAt })
     .from(workspaces);
   for (const ws of all) {
-    if (!hasFeature(ws, "ai")) continue;
+    if (workspacePlan(ws) === "free") continue;
     out.workspaces++;
     out.embedded += (await backfillEmbeddings(ws.id, limit)).embedded;
   }

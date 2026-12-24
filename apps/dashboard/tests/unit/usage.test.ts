@@ -11,7 +11,7 @@ afterEach(() => {
   if (ORIGINAL_AI === undefined) delete process.env.CRUMB_AI_MONTHLY_CAP; else process.env.CRUMB_AI_MONTHLY_CAP = ORIGINAL_AI;
   if (ORIGINAL_MB === undefined) delete process.env.CRUMB_REPLAY_MONTHLY_MB; else process.env.CRUMB_REPLAY_MONTHLY_MB = ORIGINAL_MB;
 });
-const ws = (planId: string, subscriptionStatus: string | null) => ({ planId, subscriptionStatus, trialEndsAt: null });
+const ws = (planId: string, subscriptionStatus: string | null) => ({ planId, subscriptionStatus, trialEndsAt: null, programGrant: null });
 
 describe("lib/usage currentPeriod", () => {
   it("formats a UTC YYYY-MM key, zero-padded", () => {
@@ -30,14 +30,22 @@ describe("lib/usage caps", () => {
 
   it("applies per-plan AI caps on Cloud", () => {
     process.env.CRUMB_TIER = "cloud";
-    expect(aiCap(ws("free", null))).toBe(0);
+    expect(aiCap(ws("free", null))).toBe(50);
     expect(aiCap(ws("team", "active"))).toBe(2_000);
     expect(aiCap(ws("growth", "active"))).toBe(10_000);
   });
 
   it("collapses to free cap when the subscription is not active", () => {
     process.env.CRUMB_TIER = "cloud";
-    expect(aiCap(ws("growth", "canceled"))).toBe(0);
+    expect(aiCap(ws("growth", "canceled"))).toBe(50);
+  });
+
+  it("gives a trial 300, and the startup and open-source program the Team plan it promises", () => {
+    process.env.CRUMB_TIER = "cloud";
+    const trial = { ...ws("free", null), trialEndsAt: new Date(Date.now() + 86_400_000) };
+    expect(aiCap(trial)).toBe(300);
+    expect(aiCap({ ...trial, programGrant: "oss:acme/app" })).toBe(2_000);
+    expect(aiCap({ ...trial, programGrant: "oss:acme/app", trialEndsAt: new Date(0) })).toBe(50);
   });
 
   it("replay bytes cap is growth-only and in bytes", () => {
@@ -52,7 +60,7 @@ describe("lib/usage caps", () => {
     process.env.CRUMB_REPLAY_MONTHLY_MB = "1024";
     expect(aiCap(ws("team", "active"))).toBe(500);
     expect(aiCap(ws("growth", "active"))).toBe(500);
-    expect(aiCap(ws("free", null))).toBe(0); // free stays blocked
+    expect(aiCap(ws("free", null))).toBe(50); // Free keeps its own
     expect(replayBytesCap(ws("growth", "active"))).toBe(1024 * 1024 * 1024);
   });
 });

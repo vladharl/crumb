@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { db, inboundCaptures } from "@crumb/db";
 import { getActiveSession } from "@/lib/server";
 import { composeItem } from "@/lib/compose";
+import { isPulledConnectorSource } from "@/lib/feedback/source";
 import { linkCaptureSource } from "@/lib/capture-links";
 
 const canManage = (user: Parameters<typeof may>[0]) => may(user, "requests.edit");
@@ -29,7 +30,7 @@ export async function createItemFromCapture(input: {
   if (!canManage(user)) return { ok: false, error: "forbidden" };
 
   const [cap] = await db
-    .select({ id: inboundCaptures.id, status: inboundCaptures.status, source: inboundCaptures.source, rawMeta: inboundCaptures.rawMeta, externalId: inboundCaptures.externalId })
+    .select({ id: inboundCaptures.id, status: inboundCaptures.status, source: inboundCaptures.source, rawMeta: inboundCaptures.rawMeta, externalId: inboundCaptures.externalId, relevance: inboundCaptures.relevanceScore, confidence: inboundCaptures.suggestedConfidence })
     .from(inboundCaptures)
     .where(and(eq(inboundCaptures.workspaceId, workspace.id), eq(inboundCaptures.id, input.captureId)))
     .limit(1);
@@ -64,6 +65,9 @@ export async function createItemFromCapture(input: {
     source: cap.source,
     sourceUrl,
     captureId: cap.id,
+    // One request, one AI action: Autopilot scores what it read, and other
+    // captures were matched to a customer when they came in.
+    counted: (isPulledConnectorSource(cap.source) ? cap.relevance : cap.confidence) != null,
   });
   if (!r.ok) return { ok: false, error: r.error };
 

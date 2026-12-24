@@ -18,7 +18,7 @@ vi.mock("@/lib/ai/embeddings", () => ({
 vi.mock("@/lib/ai/triage", () => ({ triageConfigured: () => false, suggestTriage: async () => null, TRIAGE_MODEL: "t" }));
 vi.mock("@/lib/ai/cluster", () => ({ clusterConfigured: () => false }));
 
-const { consumeAi, consumeAiMetric, consumeAiUnits, currentPeriod, getAiUsage, getUsageSummary, replayBytesCap, usageEventsCap } = await import("@/lib/usage");
+const { addVoiceCredit, useVoiceCredit, takeAi, FIX_ACTIONS, consumeAi, consumeAiMetric, consumeAiUnits, currentPeriod, getAiUsage, getUsageSummary, replayBytesCap, usageEventsCap } = await import("@/lib/usage");
 const { recordChunk } = await import("@/lib/replay/ingest");
 const { createItem } = await import("@/lib/items/create");
 const { POST: track } = await import("@/app/api/v1/usage-events/route");
@@ -91,7 +91,7 @@ describe.skipIf(!reachable && !process.env.CI)("monthly usage meters", () => {
     await fill(ws, "signals_ai", 7);
     const [ai, ...rest] = await getUsageSummary(ws);
     expect(ai).toEqual({ metric: "ai", used: 14, cap: 10_000, parts: [
-      { metric: "ai", used: 5 }, { metric: "agent_ai", used: 2 }, { metric: "autopilot_ai", used: 0 }, { metric: "signals_ai", used: 7 },
+      { metric: "ai", used: 5 }, { metric: "line_ai", used: 0 }, { metric: "fix_ai", used: 0 }, { metric: "agent_ai", used: 2 }, { metric: "autopilot_ai", used: 0 }, { metric: "signals_ai", used: 7 },
     ] });
     expect(rest.map(l => l.metric)).toEqual(["replay_bytes", "usage_events"]);
     expect(await getAiUsage(ws)).toMatchObject({ used: 14, cap: 10_000 });
@@ -102,7 +102,7 @@ describe.skipIf(!reachable && !process.env.CI)("monthly usage meters", () => {
     await fill(ws, "ai", 3_000);
     await fill(ws, "signals_ai", 4_999);
     expect((await consumeAiMetric(ws, "autopilot_ai")).ok).toBe(true);
-    for (const m of ["agent_ai", "autopilot_ai", "signals_ai"] as const) expect((await consumeAiMetric(ws, m)).ok).toBe(false);
+    for (const m of ["line_ai", "agent_ai", "autopilot_ai", "signals_ai"] as const) expect((await consumeAiMetric(ws, m)).ok).toBe(false);
     expect(await consumeAiUnits(ws, "ai", 5_000)).toBe(2_000);
     expect((await consumeAi(ws)).ok).toBe(false);
   });
@@ -136,9 +136,47 @@ describe.skipIf(!reachable && !process.env.CI)("monthly usage meters", () => {
 
   it("unlimited usage does not turn AI back on, or add a feature the plan lacks", async () => {
     expect((await consumeAi(await make({ unlimitedUsage: true, aiDisabled: true }))).ok).toBe(false);
-    const free = await make({ unlimitedUsage: true, planId: "free", subscriptionStatus: null });
-    expect((await consumeAi(free)).ok).toBe(false);
-    expect(await getUsageSummary(free)).toEqual([]);
+    const free = await make({ planId: "free", subscriptionStatus: null });
+    expect((await getUsageSummary(free)).map(l => [l.metric, l.cap])).toEqual([["ai", 50]]);
+  });
+
+  it("needs room for a whole draft before a fix starts, and counts 20 for one", async () => {
+    const ws = await make({ planId: "team" });
+    const start = (background: boolean) => takeAi(ws, { metric: "fix_ai", background, need: FIX_ACTIONS });
+    await fill(ws, "ai", 1_590);
+    expect((await start(true)).ok).toBe(false); // rules stop at 80%
+    expect(await start(false)).toMatchObject({ ok: true, granted: 1 });
+    expect(await takeAi(ws, { metric: "fix_ai", n: FIX_ACTIONS - 1 })).toMatchObject({ granted: 19 });
+    expect((await lines(ws)).ai).toEqual([1_610, 2_000]);
+    await fill(ws, "agent_ai", 371); // 19 left
+    expect((await start(false)).ok).toBe(false);
+    expect((await consumeAi(ws)).ok).toBe(true);
+  });
+
+  it("takes nothing for a step already counted, even after the last action, unless it asks for room", async () => {
+    const ws = await make();
+    expect(await takeAi(ws, { n: 0 })).toMatchObject({ ok: true, granted: 0 });
+    expect((await lines(ws)).ai).toEqual([0, 10_000]);
+    await fill(ws, "ai", 10_000);
+    expect((await takeAi(ws, { n: 0 })).ok).toBe(true);
+    expect((await takeAi(ws, { n: 0, need: 1 })).ok).toBe(false);
+    expect((await consumeAi(ws)).ok).toBe(false);
+  });
+
+  it("gives the program Team's allowance even when the caller doesn't mention the grant", async () => {
+    const ws = await make({ planId: "free", subscriptionStatus: null, trialEndsAt: new Date(Date.now() + 86_400_000), programGrant: `oss:t/${randomUUID()}` });
+    await fill(ws, "ai", 1_999);
+    const { id, planId, subscriptionStatus, trialEndsAt } = ws;
+    expect((await consumeAi({ id, planId, subscriptionStatus, trialEndsAt })).ok).toBe(true);
+    expect((await consumeAi(ws)).ok).toBe(false);
+  });
+
+  it("counts a voice note once, sent or not, and gives nothing to one that was never drafted", async () => {
+    const ws = await make();
+    expect(await useVoiceCredit(ws.id)).toBe(false);
+    await addVoiceCredit(ws.id);
+    expect(await useVoiceCredit(ws.id)).toBe(true);
+    expect(await useVoiceCredit(ws.id)).toBe(false);
   });
 
   it("runs AI on a new request during the free trial, on the trial's allowance", async () => {

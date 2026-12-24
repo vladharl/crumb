@@ -41,18 +41,18 @@ test("a plan link preselects its plan and interval, at the list prices", async (
   expect(await picked(team)).toBe(true);
   expect(await picked(growth)).toBe(false);
 
-  // $24 and $49 a month; $19 and $39 a month billed annually.
-  await expect(team).toContainText("$24/mo");
+  // $36 and $124 a month; $29 and $99 a month billed annually.
+  await expect(team).toContainText("$36/mo");
   await expect(team).toContainText("Billed monthly.");
-  await expect(growth).toContainText("$49/mo");
-  await expect(page.getByText("Save 20% with annual billing")).toBeVisible();
+  await expect(growth).toContainText("$124/mo");
+  await expect(page.getByText("Save 19% with annual billing")).toBeVisible();
 
   await intervalMenu(page).click();
   await page.getByRole("option", { name: "Annual" }).click();
-  await expect(team).toContainText("$19/mo");
-  await expect(team).toContainText("Billed $228 a year, saving $60.");
-  await expect(growth).toContainText("$39/mo");
-  await expect(growth).toContainText("Billed $468 a year, saving $120.");
+  await expect(team).toContainText("$29/mo");
+  await expect(team).toContainText("Billed $348 a year, saving $84.");
+  await expect(growth).toContainText("$99/mo");
+  await expect(growth).toContainText("Billed $1,188 a year, saving $300.");
 });
 
 test("a canceled Checkout says so and keeps the pick", async ({ page }) => {
@@ -86,31 +86,32 @@ test("back from a paid Checkout, it says the plan is activating and polls until 
   );
 });
 
-test("on Free, AI shows locked with the way to upgrade, not hidden", async ({ page }) => {
-  const AI = "The Team plan adds the AI suite: grouping, Ask, ticket and reply drafts.";
+test("on Free, AI is on with its own allowance, and the plans above it show what they add", async ({ page }) => {
+  psql(`DELETE FROM usage_counters WHERE metric LIKE '%ai' AND workspace_id IN (SELECT id FROM workspaces WHERE ${WS})`);
+  psql(`INSERT INTO usage_counters (workspace_id, metric, period, count) SELECT id, 'ai', to_char(now() at time zone 'UTC', 'YYYY-MM'), 50 FROM workspaces WHERE ${WS}`);
+  try {
+    await page.goto("/settings/billing");
+    const main = page.getByRole("main");
+    await expect(main.getByText("50 / 50")).toBeVisible();
+    await expect(main.getByText("50 actions a month")).toBeVisible();
+    // Nothing the plan doesn't have, so there is nothing to break down.
+    await expect(main.getByRole("list", { name: "AI actions by kind" })).toHaveCount(0);
+    await expect(planCard(page, "Team")).toContainText("Fix with AI: code fixes your team starts");
+    await expect(planCard(page, "Team")).not.toContainText("Auto-fix");
+    await expect(planCard(page, "Growth")).toContainText("Auto-fix: code fixes your rules start");
 
-  await page.goto("/inbox");
-  const cluster = page.getByRole("button", { name: "Group with AI" });
-  await expect(cluster).toHaveAttribute("aria-expanded", "false");
-  await cluster.click();
-  await expect(cluster).toHaveAttribute("aria-expanded", "true");
-  const notice = page.getByRole("note").filter({ hasText: AI });
-  await expect(notice.getByRole("link", { name: "See plans" })).toHaveAttribute("href", "/settings/billing?plan=team");
-
-  // Ask stays in the Reports list and opens on the same notice.
-  await page.goto("/insights");
-  await page.getByText("Report:").click();
-  await page.getByRole("group", { name: "Reports" }).getByRole("link", { name: "Ask", exact: true }).click();
-  await expect(page).toHaveURL(/\/ask$/);
-  await page.getByRole("note").filter({ hasText: AI }).getByRole("link", { name: "See plans" }).click();
-  await expect(page).toHaveURL(/\/settings\/billing\?plan=team$/);
-  expect(await picked(planCard(page, "Team"))).toBe(true);
+    // Used up: Ask says so, with the way to a bigger allowance.
+    await page.goto("/ask");
+    await expect(page.getByRole("link", { name: "See plans" })).toHaveAttribute("href", "/settings/billing");
+  } finally {
+    psql(`DELETE FROM usage_counters WHERE metric = 'ai' AND workspace_id IN (SELECT id FROM workspaces WHERE ${WS})`);
+  }
 });
 
 test("integrations shows the admin a neutral upgrade notice with See plans", async ({ page }) => {
   await page.goto("/settings/integrations");
   const notice = page.getByRole("note").filter({
-    hasText: "The Team plan adds one-click Slack, Linear, Jira and GitHub, plus CRM sync and feedback connectors.",
+    hasText: "The Team plan adds one-click Linear, Jira and GitHub, plus CRM sync and feedback connectors.",
   });
   await expect(notice.getByRole("link", { name: "See plans" })).toHaveAttribute("href", "/settings/billing?plan=team");
   // Neutral: the card surface, not the success or error banner.
@@ -147,8 +148,8 @@ test("an Enterprise workspace with unlimited usage reads as that, with no subscr
     await expect(main.getByText("Growth", { exact: true })).toHaveCount(0);
     await expect(main.getByText("Single sign-on and SCIM")).toBeVisible();
     await expect(main.getByText("Health information protection")).toBeVisible();
-    await expect(main.getByRole("list", { name: "AI operations by kind" }).getByRole("listitem")).toHaveText([
-      "New requests, drafts and Ask0", "Background reviewer2", "Connected sources0", "Topics and reviews0",
+    await expect(main.getByRole("list", { name: "AI actions by kind" }).getByRole("listitem")).toHaveText([
+      "New requests, drafts and Ask0", "Chat assistant0", "Code fixes0", "Background reviewer2", "Connected sources0", "Topics and reviews0",
     ]);
     await expect(main.getByText("2 / Unlimited")).toBeVisible();
     await expect(main.getByText("10,000")).toHaveCount(0);
