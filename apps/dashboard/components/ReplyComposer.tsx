@@ -149,7 +149,7 @@ export function statusMovedMessage(status: string, first: string, emailed: boole
   const done = `Marked ${statusLabel(status)}.`;
   if (!statusEmailsCustomer(status)) return done;
   // A big merged group goes out as a notice (Notices page) at the workspace's rate.
-  if (queued > 0) return `${done} ${first} ${emailed ? "was" : "wasn't"} emailed. ${queued.toLocaleString("en-US")} others who asked are queued under Notices.`;
+  if (queued > 0) return `${done} ${first} ${emailed ? "was" : "wasn't"} emailed. ${queued.toLocaleString("en-US")} others who asked are queued to be emailed.`;
   if (othersEmailed === 0) return `${done} ${first} ${emailed ? "was" : "wasn't"} emailed.`;
   return emailed
     ? `${done} ${statusEmailees(first, true, othersEmailed)} were emailed.`

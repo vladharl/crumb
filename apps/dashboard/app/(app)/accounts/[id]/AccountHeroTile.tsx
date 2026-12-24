@@ -54,7 +54,7 @@ export async function AccountHeroTile({ accountId }: { accountId: string }) {
   return (
     <>
       <PageHead
-        crumb={<Link href="/accounts" style={{ color: "inherit" }}>Accounts</Link>}
+        crumb={<Link href="/accounts" style={{ color: "inherit" }}>Customers</Link>}
         title={account.name}
       />
 
@@ -70,12 +70,12 @@ export async function AccountHeroTile({ accountId }: { accountId: string }) {
               {account.renewalDate && <Pill>renews {formatDate(account.renewalDate, { utc: true })}</Pill>}
             </div>
             <div className="text-sm muted">
-              {requesterCount} {requesterCount === 1 ? "person" : "people"} have submitted feedback so far.{risk && risk.riskLevel !== "low" && <> <span style={{ color: risk.riskLevel === "high" ? "var(--rust-deep)" : "var(--amber-deep)" }}>{riskWord(risk.riskLevel)}: {riskReasons(risk).join(", ")}</span></>}
+              {requesterCount === 0 ? "Nobody has written in yet." : `${requesterCount} ${requesterCount === 1 ? "person" : "people"} wrote in.`}{risk && risk.riskLevel !== "low" && <> <span style={{ color: risk.riskLevel === "high" ? "var(--rust-deep)" : "var(--amber-deep)" }}>{riskWord(risk.riskLevel)}: {riskReasons(risk).join(", ")}</span></>}
             </div>
           </div>
           <div className="row gap-6 hero-stats" style={{ alignItems: "flex-end", flexWrap: "wrap" }}>
             {[
-              // statusMix buckets: two statuses each, named as the account sidebar names them.
+              // statusMix buckets: the first two hold two statuses each.
               [String(stats.open),     "Open / In review"],
               [String(stats.progress), "Planned / In progress"],
               [String(stats.shipped),  STATUS_LABELS.shipped],

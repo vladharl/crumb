@@ -41,7 +41,7 @@ export function NoticeRow({ n, langs, canManage }: { n: N; langs: Array<{ lang: 
   const when = new Date(n.createdAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
   const stop = async () => {
-    if (!(await confirm({ title: "Stop this notice?", body: `${fmt(left)} people won't get it.`, confirmLabel: "Stop", destructive: true }))) return;
+    if (!(await confirm({ title: "Stop this message?", body: `${fmt(left)} people won't get it.`, confirmLabel: "Stop", destructive: true }))) return;
     start(async () => {
       const r = await stopNotice(n.id).catch(() => null);
       if (!r?.ok) toast.show({ message: errorMessage(r?.error), tone: "error" });
@@ -57,7 +57,7 @@ export function NoticeRow({ n, langs, canManage }: { n: N; langs: Array<{ lang: 
           <Link href={`/thread/${n.shortId}`} className="fw-med truncate">{n.title}</Link>
         </span>
         <span className={s.meta}>
-          {n.shortId} · {n.audience === "accounts" ? "Everyone at their accounts" : "Everyone who asked"} · {CHANNEL_NAMES[n.channel as NoticeChannel] ?? n.channel} · {when}{n.by ? ` · ${n.by}` : ""}
+          {n.shortId} · {n.audience === "accounts" ? "Everyone at their companies" : "Everyone who asked"} · {CHANNEL_NAMES[n.channel as NoticeChannel] ?? n.channel} · {when}{n.by ? ` · ${n.by}` : ""}
         </span>
       </div>
       <div className={s.side}>

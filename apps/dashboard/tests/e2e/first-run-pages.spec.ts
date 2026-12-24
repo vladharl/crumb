@@ -74,7 +74,7 @@ test.describe("a brand-new workspace", () => {
     await expect(page.getByText(/Nothing.s landed yet/)).toBeVisible();
 
     await page.goto("/accounts");
-    await expect(page.getByText("No accounts yet")).toBeVisible();
+    await expect(page.getByText("No customers yet")).toBeVisible();
     await page.getByRole("link", { name: "Install the widget" }).click();
     await expect(page).toHaveURL(/\/settings\/install$/);
   });

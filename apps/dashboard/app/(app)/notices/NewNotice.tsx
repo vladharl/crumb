@@ -15,10 +15,10 @@ type Req = { id: string; label: string; status: string; asked: number };
 
 const AUDIENCE_OPTIONS = [
   { value: "requesters", label: "Everyone who asked" },
-  { value: "accounts", label: "Everyone at their accounts" },
+  { value: "accounts", label: "Everyone at their companies" },
 ];
 
-/** "New notice": pick a request, who hears, and how; check the count, then send. */
+/** "New message": pick a request, who hears, and how; check the count, then send. */
 export function NewNotice({ open: open0, startItem, requests, channels }: {
   open: boolean; startItem: string | null; requests: Req[]; channels: NoticeChannel[];
 }) {
@@ -42,7 +42,7 @@ export function NewNotice({ open: open0, startItem, requests, channels }: {
   // Any change makes the count stale.
   useEffect(() => { setPreview(null); }, [itemId, audience, channel]);
 
-  if (!open) return <Btn sm variant="primary" onClick={() => setOpen(true)}>New notice</Btn>;
+  if (!open) return <Btn sm variant="primary" onClick={() => setOpen(true)}>New message</Btn>;
 
   const check = () => start(async () => {
     if (!itemId) return;
@@ -67,7 +67,7 @@ export function NewNotice({ open: open0, startItem, requests, channels }: {
 
   return (
     <Card style={{ width: "100%" }}>
-      <CardHead title="New notice" />
+      <CardHead title="New message" />
       <div className="card-body">
         <div className={s.form}>
           <Field label="Request">

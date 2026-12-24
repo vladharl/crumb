@@ -50,7 +50,7 @@ export default async function Notices({ searchParams }: { searchParams?: Record<
       )}
       <Card>
         {list.length === 0 ? (
-          <div className="card-body"><p className="text-sm muted" style={{ margin: 0 }}>No notices yet. Tell everyone who asked for a request when it ships.</p></div>
+          <div className="card-body"><p className="text-sm muted" style={{ margin: 0 }}>Nothing sent yet.</p></div>
         ) : (
           <div className={s.list}>
             {list.map(n => (

@@ -9,7 +9,7 @@ export default function Loading() {
         actions={
           <>
             <Btn icon={<Ic.doc style={{ width: 12, height: 12 }} />}>Export</Btn>
-            <Btn variant="primary" icon={<Ic.plus style={{ width: 12, height: 12 }} />}>Add account</Btn>
+            <Btn variant="primary" icon={<Ic.plus style={{ width: 12, height: 12 }} />}>Add customer</Btn>
           </>
         }
       />

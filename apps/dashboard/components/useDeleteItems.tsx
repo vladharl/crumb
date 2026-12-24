@@ -32,7 +32,7 @@ function confirmCopy(list: Target[], mode: Mode) {
   if (mode === "spam") {
     return {
       title: one ? "Mark this as spam?" : `Mark ${n} requests as spam?`,
-      body: `${named} will be deleted and ${one ? "its submitter" : "their submitters"} blocked.${merged > 0 ? ` The ${mergedNoun} merged into ${one ? "it" : "them"} ${merged === 1 ? "goes" : "go"} back to the inbox.` : ""}`,
+      body: `${named} will be deleted and ${one ? "the person who sent it" : "the people who sent them"} blocked.${merged > 0 ? ` The ${mergedNoun} merged into ${one ? "it" : "them"} ${merged === 1 ? "goes" : "go"} back to the inbox.` : ""}`,
       confirmLabel: "Mark as spam",
       // Other people sent those, so spam never takes them along.
       optionLabel: null,

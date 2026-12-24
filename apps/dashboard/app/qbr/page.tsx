@@ -40,7 +40,7 @@ export default async function QbrPage({ searchParams }: { searchParams?: Record<
       <main style={{ maxWidth: 560, margin: "64px auto", padding: "0 24px", fontFamily: "system-ui, sans-serif" }}>
         <h1 style={{ fontSize: 20 }}>QBR not available</h1>
         <p>Your role does not show ARR, and this report is built on it. Ask an admin if you need it.</p>
-        <p><Link href="/insights">Back to Insights</Link></p>
+        <p><Link href="/insights">Back to Reports</Link></p>
       </main>
     );
   }
@@ -98,22 +98,22 @@ export default async function QbrPage({ searchParams }: { searchParams?: Record<
       <style>{`@media print { .no-print { display: none !important; } main { padding: 0 !important; } @page { margin: 16mm; } }`}</style>
 
       <div className="no-print" style={{ display: "flex", gap: 12, justifyContent: "space-between", alignItems: "center", marginBottom: 24 }}>
-        <Link href="/insights" style={{ color: "var(--accent-deep)", textDecoration: "none", fontSize: 13 }}>← Back to Insights</Link>
+        <Link href="/insights" style={{ color: "var(--accent-deep)", textDecoration: "none", fontSize: 13 }}>← Back to Reports</Link>
         <PrintButton />
       </div>
 
       <header style={{ borderBottom: "3px solid var(--text)", paddingBottom: 16, marginBottom: 24 }}>
         <div style={{ fontSize: 12, textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--mute)" }}>Quarterly Business Review</div>
         <h1 style={{ fontSize: 30, margin: "4px 0 2px", fontWeight: 600 }}>{workspace.name}</h1>
-        <div style={{ fontSize: 13, color: "var(--mute)" }}>Last 90 days · generated {generated}</div>
+        <div style={{ fontSize: 13, color: "var(--mute)" }}>Generated {generated}</div>
       </header>
 
       <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", gap: 16, marginBottom: 28 }}>
         {[
           { label: "Total ARR", value: arr(Number(pf.total_arr)) },
-          { label: "Accounts", value: String(pf.accounts) },
-          { label: "New feedback", value: String(act.new_90) },
-          { label: "Shipped", value: String(act.shipped_90) },
+          { label: "Customers", value: String(pf.accounts) },
+          { label: "New in 90 days", value: String(act.new_90) },
+          { label: "Shipped in 90 days", value: String(act.shipped_90) },
           { label: "Open now", value: String(act.open_now) },
           { label: "Avg time to close", value: humanDuration(close.avg_seconds) },
         ].map(k => (
@@ -126,12 +126,12 @@ export default async function QbrPage({ searchParams }: { searchParams?: Record<
 
       {aiEntitled && atRisk.length > 0 && (
         <section style={{ marginBottom: 28 }}>
-          <h2 style={{ fontSize: 18, margin: "0 0 8px" }}>Accounts at risk</h2>
+          <h2 style={{ fontSize: 18, margin: "0 0 8px" }}>Customers at risk</h2>
           <div style={{ fontSize: 12, color: "var(--mute)", marginBottom: 8 }}>
-            Trending negative on sentiment or with open severe issues. {arr(atRiskArrCents(signals), " ARR", "$0 ARR")}.
+            Serious problems open, less happy messages, or less use than last month. {arr(atRiskArrCents(signals), " ARR", "$0 ARR")}.
           </div>
           <table style={{ width: "100%", borderCollapse: "collapse" }}>
-            <thead><tr><th style={th}>Account</th><th style={th}>ARR</th><th style={th}>Sentiment</th><th style={th}>Trend</th><th style={th}>Open</th></tr></thead>
+            <thead><tr><th style={th}>Customer</th><th style={th}>ARR</th><th style={th}>Sentiment</th><th style={th}>Trend</th><th style={th}>Open</th></tr></thead>
             <tbody>
               {atRisk.slice(0, 10).map(a => (
                 <tr key={a.accountId}>
@@ -150,9 +150,9 @@ export default async function QbrPage({ searchParams }: { searchParams?: Record<
       )}
 
       <section style={{ marginBottom: 28 }}>
-        <h2 style={{ fontSize: 18, margin: "0 0 8px" }}>Top accounts by revenue</h2>
+        <h2 style={{ fontSize: 18, margin: "0 0 8px" }}>Top customers by ARR</h2>
         <table style={{ width: "100%", borderCollapse: "collapse" }}>
-          <thead><tr><th style={th}>Account</th><th style={th}>ARR</th><th style={th}>Total</th><th style={th}>Open</th><th style={th}>Shipped</th></tr></thead>
+          <thead><tr><th style={th}>Customer</th><th style={th}>ARR</th><th style={th}>Requests</th><th style={th}>Open</th><th style={th}>Shipped</th></tr></thead>
           <tbody>
             {top.map(t => (
               <tr key={t.id}>

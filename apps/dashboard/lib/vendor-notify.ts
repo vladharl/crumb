@@ -158,7 +158,7 @@ function threadUrl(shortId: string): string | null {
 }
 
 const esc = escapeSlackText;
-const slackLink = (url: string | null) => (url ? `\n<${url}|Open thread →>` : "");
+const slackLink = (url: string | null) => (url ? `\n<${url}|Open request →>` : "");
 
 // ─── new submission ──────────────────────────────────────────
 // One alert per item (createItem calls this once, for items it announces) to

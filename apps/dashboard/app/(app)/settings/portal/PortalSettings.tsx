@@ -98,14 +98,14 @@ export function PortalSettings({ initial, pagesOn, isAdmin, canModerate, url, th
           <div className="col gap-2">
             <div className="field-label">Private boards</div>
             <MultiPick
-              ariaLabel="Accounts with a private board"
+              ariaLabel="Customers with a private board"
               none="None"
               disabled={!isAdmin || pending || accounts.length === 0}
               value={cfg.privateAccounts}
               onChange={privateAccounts => save({ ...cfg, privateAccounts })}
               options={accounts.map(a => ({ value: a.id, label: a.name }))}
             />
-            <span className="text-2xs muted">People at these accounts get a board only their team can see.</span>
+            <span className="text-2xs muted">Each of these customers gets a board only their team can see.</span>
           </div>
           {error && <div role="alert" className="text-sm" style={{ color: "var(--err-text)" }}>{error}</div>}
         </div>

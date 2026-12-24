@@ -153,10 +153,10 @@ async function fire(ws: Workspace, rule: SignalAlertRule, f: Fired, now: Date): 
       .where(and(eq(workspaceUsers.workspaceId, ws.id), isNull(workspaceUsers.deactivatedAt), inArray(workspaceUsers.id, cfg.recipients)));
     for (const p of people) {
       const ok = await sendDigest({
-        to: p.email, subject: `Spike: ${head}`, workspaceName: ws.name, eyebrow: "Signals alert", heading: head,
+        to: p.email, subject: `Spike: ${head}`, workspaceName: ws.name, eyebrow: "Feedback alert", heading: head,
         sections: [{ heading: sub, total: lines.length, lines, noCount: true }],
-        cta: link ? { label: "Open these signals", url: link } : null,
-        footer: `You get this because you're on the alert "${rule.name}". An admin or PM can change it in Signals > Alerts.`,
+        cta: link ? { label: "See this feedback", url: link } : null,
+        footer: `You get this because you're on the alert "${rule.name}". An admin or PM can change it in Automation, Alerts.`,
       }).catch(() => false);
       if (ok) delivered.emails++;
     }

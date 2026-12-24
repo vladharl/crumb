@@ -58,7 +58,7 @@ describe("insight digest", () => {
 
   it("compares with the week before and names the most asked request", () => {
     const s = insightSection({ ...week, cur: 7, prev: 4, untold: 2, topShortId: "FB-9", topTitle: "SSO", topAccounts: 3 }, "https://x.test");
-    expect(s?.heading).toBe("Insights this week");
+    expect(s?.heading).toBe("This week in Reports");
     expect(s?.lines[0].title).toBe("7 new requests (+3 on the week before)");
     expect(s?.lines.some(l => l.shortId === "FB-9" && l.url === "https://x.test/thread/FB-9")).toBe(true);
   });

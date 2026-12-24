@@ -58,7 +58,7 @@ export const PLAN_FEATURES: readonly PlanFeature[] = [
   { label: "Feedback widget and in-app roadmap", plans: EVERY_PLAN, feature: null },
   { label: "Customer emails for replies and status changes", plans: EVERY_PLAN, feature: null },
   {
-    label: "AI suite: clustering, Ask, ticket and reply drafts",
+    label: "AI suite: grouping, Ask, ticket and reply drafts",
     plans: PAID_PLANS,
     feature: "ai",
     limits: { team: "2,000 operations a month", growth: "10,000 operations a month" },

@@ -85,7 +85,7 @@ export function TellPanel({ shortId, status, people, canWrite }: { shortId: stri
               </Btn>
             )}
             {status === "shipped" && <Link className="text-xs" href="/changelog">Add to the changelog</Link>}
-            <Link className="text-xs" href="/notices">Send a notice to more customers</Link>
+            <Link className="text-xs" href="/notices">Message more customers</Link>
           </div>
         )}
       </div>

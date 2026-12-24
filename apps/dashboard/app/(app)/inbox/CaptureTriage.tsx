@@ -103,7 +103,7 @@ function CaptureRowInline({ capture, accounts, canWrite }: { capture: CaptureRow
 
   async function dismiss() {
     const ok = await confirm({
-      title: "Dismiss this capture?",
+      title: "Dismiss this message?",
       body: "It won't become a request.",
       confirmLabel: "Dismiss",
       destructive: true,
@@ -117,13 +117,13 @@ function CaptureRowInline({ capture, accounts, canWrite }: { capture: CaptureRow
         // The row unmounts on refresh, so undo can't lean on this component's
         // transition — restoreCapture + refresh are safe to fire from the toast.
         toast.show({
-          message: "Capture dismissed.",
+          message: "Message dismissed.",
           action: {
             label: "Undo",
             onClick: () => {
               restoreCapture(capture.id).then(res => {
                 if (res.ok) router.refresh();
-                else toast.show({ message: "Couldn't restore the capture.", tone: "error" });
+                else toast.show({ message: "Couldn't restore the message.", tone: "error" });
               });
             },
           },
@@ -158,8 +158,8 @@ function CaptureRowInline({ capture, accounts, canWrite }: { capture: CaptureRow
                 problem and its fix sit in one place instead of across the row. */}
             <div className="col gap-1" style={{ flex: "0 1 220px", minWidth: 180 }}>
               <Dropdown
-                ariaLabel="Assign account"
-                placeholder="Map to a customer…"
+                ariaLabel="Customer"
+                placeholder="Pick a customer…"
                 value={accountName || null}
                 allowCreate
                 searchable
@@ -213,7 +213,7 @@ function CaptureRowInline({ capture, accounts, canWrite }: { capture: CaptureRow
           {error && <span className="text-xs" style={{ color: "var(--err-text)" }}>{error}</span>}
         </>
       ) : (
-        <span className="text-xs muted">Only admins and PMs can triage captures.</span>
+        <span className="text-xs muted">Only admins and PMs can sort messages.</span>
       )}
     </div>
   );

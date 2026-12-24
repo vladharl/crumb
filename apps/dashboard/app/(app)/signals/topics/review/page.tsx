@@ -21,10 +21,10 @@ export default async function Review() {
   return (
     <div className={sig.page}>
       <PageHead title="Check topics" crumb={<Link href="/signals/topics/accuracy">Accuracy</Link>}
-        lede="Signals picked at random from what Crumb AI sorted. Keep its answer or fix it. Your checks set the accuracy numbers, and fixes teach the topic." />
+        lede="Feedback picked at random from what Crumb AI sorted. Keep its answer or fix it. Your checks set the accuracy numbers, and fixes teach the topic." />
       <Card>
         {rows.length === 0
-          ? <div style={{ padding: 16 }} className="text-sm muted">Nothing to check. Crumb AI has not sorted new signals since the last check.</div>
+          ? <div style={{ padding: 16 }} className="text-sm muted">Nothing to check. Crumb AI has not sorted new feedback since the last check.</div>
           : <ReviewQueue rows={rows} topics={options.topics} />}
       </Card>
     </div>

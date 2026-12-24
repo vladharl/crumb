@@ -66,7 +66,7 @@ export async function InitiativeImpactTile({ id }: { id: string }) {
       <div className="card-body col gap-3">
         {adoption && (
           <div className="col gap-1">
-            <span className="eyebrow">Adoption · accounts active 30d before → after</span>
+            <span className="eyebrow">Adoption · customers active 30d before → after</span>
             <span className="text-md">{pct(adoption.before, adoption.after)}</span>
           </div>
         )}

@@ -8,9 +8,9 @@ test("account mapping exposes working add / import / export controls", async ({ 
   await page.goto("/settings/account-mapping");
   // Add is intentionally disabled until a name is typed — assert it's present,
   // then enables once the input is filled.
-  await expect(page.getByRole("button", { name: /Add account/i })).toBeVisible();
-  await page.getByPlaceholder(/New account name/i).fill("Probe");
-  await expect(page.getByRole("button", { name: /Add account/i })).toBeEnabled();
+  await expect(page.getByRole("button", { name: /Add customer/i })).toBeVisible();
+  await page.getByPlaceholder(/New customer name/i).fill("Probe");
+  await expect(page.getByRole("button", { name: /Add customer/i })).toBeEnabled();
   await expect(page.getByRole("button", { name: /Import CSV/i })).toBeEnabled();
   await expect(page.getByRole("link", { name: /Export/i })).toBeVisible();
   // The export link points at the real download route.
@@ -30,5 +30,5 @@ test("webhooks page has an enabled add-endpoint control", async ({ page }) => {
 test("accounts page Export + Add link to real destinations", async ({ page }) => {
   await page.goto("/accounts");
   await expect(page.getByRole("link", { name: /Export/i })).toHaveAttribute("href", /account-mapping\/export/);
-  await expect(page.getByRole("link", { name: /Add account/i })).toHaveAttribute("href", /\/settings\/account-mapping/);
+  await expect(page.getByRole("link", { name: /Add customer/i })).toHaveAttribute("href", /\/settings\/account-mapping/);
 });

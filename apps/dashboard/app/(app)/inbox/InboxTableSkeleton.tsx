@@ -54,7 +54,7 @@ export function InboxTableSkeleton() {
               <span className="inbox-col-initiative">Roadmap item</span>
               <span>Status</span>
               <span className="inbox-col-asg">Owner</span>
-              <span>Waiting</span>
+              <span>Due</span>
               <span />
             </div>
             {Array.from({ length: 12 }).map((_, i) => (

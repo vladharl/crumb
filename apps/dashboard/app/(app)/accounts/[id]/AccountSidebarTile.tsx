@@ -1,9 +1,8 @@
-import { Avatar, Card, CardHead, Pill, STATUS_LABELS } from "@crumb/ui";
+import { Avatar, Card, CardHead, Pill } from "@crumb/ui";
 import { db, accountUsers, accounts, items } from "@crumb/db";
 import { and, eq, sql } from "drizzle-orm";
 import { getActiveSession } from "@/lib/server";
 import { notMergedSql } from "@/lib/loop-sql";
-import { statusMix } from "@/lib/insights/status-mix";
 import { UnblockButton } from "./UnblockButton";
 import { LangPick } from "./LangPick";
 import { LANG_NAMES, type CustomerLang } from "@/lib/email/customer-i18n";
@@ -38,7 +37,7 @@ async function loadHierarchy(workspaceId: string, accountId: string, hideArr: bo
   };
 }
 
-// Both cards count unmerged items only, like the account hero. People blocked
+// Counts unmerged items only, like the account hero. People blocked
 // by Mark as spam come first: their spam was deleted, so they'd otherwise sink
 // off the list, and their Unblock with them.
 // ponytail: past 5 blocked people on one account, the rest only unblock in SQL.
@@ -61,21 +60,11 @@ async function loadRequesters(workspaceId: string, accountId: string) {
     .limit(5);
 }
 
-async function loadStatusMix(workspaceId: string, accountId: string) {
-  const rows = await db
-    .select({ status: items.status, count: sql<number>`COUNT(*)::int` })
-    .from(items)
-    .where(and(eq(items.workspaceId, workspaceId), eq(items.accountId, accountId), notMergedSql(items.mergedIntoId)))
-    .groupBy(items.status);
-  return statusMix(rows);
-}
-
 export async function AccountSidebarTile({ accountId }: { accountId: string }) {
   const { workspace, user } = await getActiveSession();
   const hideArr = !can(await getPerms(), "arr.view");
-  const [requesters, stats, rawHierarchy] = await Promise.all([
+  const [requesters, rawHierarchy] = await Promise.all([
     loadRequesters(workspace.id, accountId),
-    loadStatusMix(workspace.id, accountId),
     loadHierarchy(workspace.id, accountId, hideArr),
   ]);
   const hierarchy = rawHierarchy && hideArr ? maskArrDeep(rawHierarchy) : rawHierarchy;
@@ -84,10 +73,10 @@ export async function AccountSidebarTile({ accountId }: { accountId: string }) {
     <div className="col gap-4">
       {hierarchy && <AccountHierarchyCard accountId={accountId} data={hierarchy} canEdit={user.role === "admin" || user.role === "pm"} />}
       <Card>
-        <CardHead title="Top requesters" />
+        <CardHead title="People" />
         <div className="card-body col gap-3">
           {requesters.length === 0 && (
-            <span className="text-sm muted">No users yet from this account.</span>
+            <span className="text-sm muted">Nobody yet.</span>
           )}
           {requesters.map(r => (
             <div key={r.id} className="row gap-3 center">
@@ -105,25 +94,7 @@ export async function AccountSidebarTile({ accountId }: { accountId: string }) {
               {user.role === "admin" || user.role === "pm"
                 ? <LangPick accountUserId={r.id} name={r.name} value={r.locale} />
                 : r.locale && <span className="text-xs muted">{LANG_NAMES[r.locale as CustomerLang] ?? r.locale}</span>}
-              <span className="text-xs muted">{r.count} {r.count === 1 ? "item" : "items"}</span>
-            </div>
-          ))}
-        </div>
-      </Card>
-
-      <Card>
-        <CardHead title="Status mix" />
-        <div className="card-body col gap-2">
-          {[
-            ["Open / In review",  stats.open],
-            ["Planned / In progress", stats.progress],
-            [STATUS_LABELS.shipped,  stats.shipped],
-            [STATUS_LABELS.declined, stats.declined],
-            [STATUS_LABELS.deferred, stats.deferred],
-          ].map(([l, n]) => (
-            <div key={l as string} className="row gap-3 center">
-              <span className="text-sm grow">{l}</span>
-              <span className="text-xs muted mono">{n as number}</span>
+              <span className="text-xs muted">{r.count} {r.count === 1 ? "request" : "requests"}</span>
             </div>
           ))}
         </div>

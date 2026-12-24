@@ -34,8 +34,8 @@ const SYNC_ERROR: Record<string, string> = {
 };
 
 export async function saveSource(input: { id?: string; kind: string; name: string; config: Record<string, string>; secret: string }): Promise<Result> {
-  let ws; try { ws = await admin(); } catch { return { ok: false, error: "Only admins can change signal sources." }; }
-  if (!integrationsAllowed(ws)) return { ok: false, error: "Signal sources need a plan with integrations." };
+  let ws; try { ws = await admin(); } catch { return { ok: false, error: "Only admins can change sources." }; }
+  if (!integrationsAllowed(ws)) return { ok: false, error: "These sources need a plan with integrations." };
   const form = SOURCE_FORMS.find(f => f.kind === input.kind) as SourceKindForm | undefined;
   if (!form) return { ok: false, error: "Pick a source type." };
   const name = String(input.name ?? "").replace(/\s+/g, " ").trim().slice(0, 80) || form.label;
@@ -57,7 +57,7 @@ export async function saveSource(input: { id?: string; kind: string; name: strin
   } else {
     if (form.secretLabel && !form.secretOptional && !secret) return { ok: false, error: `Paste the ${form.secretLabel.toLowerCase()}.` };
     const count = (await db.select({ id: signalSources.id }).from(signalSources).where(eq(signalSources.workspaceId, ws.id))).length;
-    if (count >= LIMIT) return { ok: false, error: `A workspace can have ${LIMIT} signal sources.` };
+    if (count >= LIMIT) return { ok: false, error: `A workspace can have ${LIMIT} sources.` };
     await db.insert(signalSources).values({ workspaceId: ws.id, kind: form.kind, name, config, secret: secret ? seal(secret) : null });
   }
   done();
@@ -65,7 +65,7 @@ export async function saveSource(input: { id?: string; kind: string; name: strin
 }
 
 export async function removeSource(id: string): Promise<Result> {
-  let ws; try { ws = await admin(); } catch { return { ok: false, error: "Only admins can change signal sources." }; }
+  let ws; try { ws = await admin(); } catch { return { ok: false, error: "Only admins can change sources." }; }
   if (!UUID.test(id)) return { ok: false, error: "That source no longer exists." };
   // Its signals stay; they lose only the link to the source.
   await db.delete(signalSources).where(and(eq(signalSources.id, id), eq(signalSources.workspaceId, ws.id)));
@@ -74,7 +74,7 @@ export async function removeSource(id: string): Promise<Result> {
 }
 
 export async function syncSourceNow(id: string): Promise<Result> {
-  let ws; try { ws = await admin(); } catch { return { ok: false, error: "Only admins can sync signal sources." }; }
+  let ws; try { ws = await admin(); } catch { return { ok: false, error: "Only admins can sync sources." }; }
   if (!UUID.test(id)) return { ok: false, error: "That source no longer exists." };
   const [src] = await db.select({ id: signalSources.id }).from(signalSources)
     .where(and(eq(signalSources.id, id), eq(signalSources.workspaceId, ws.id))).limit(1);
@@ -82,15 +82,15 @@ export async function syncSourceNow(id: string): Promise<Result> {
   const r = await syncSignalSource(src.id);
   done();
   if (!r.ok) return { ok: false, error: SYNC_ERROR[r.error] ?? "The sync failed." };
-  return { ok: true, message: r.written ? `${r.written.toLocaleString("en-US")} signals written${r.more ? ", more next run" : ""}.` : "Nothing new." };
+  return { ok: true, message: r.written ? `${r.written.toLocaleString("en-US")} added${r.more ? ", more next run" : ""}.` : "Nothing new." };
 }
 
 export async function uploadSignals(text: string): Promise<Result> {
-  let ws; try { ws = await admin(); } catch { return { ok: false, error: "Only admins can upload signals." }; }
+  let ws; try { ws = await admin(); } catch { return { ok: false, error: "Only admins can upload feedback." }; }
   if (typeof text !== "string" || !text.trim()) return { ok: false, error: "Pick a file first." };
   if (text.length > 20 * 1024 * 1024) return { ok: false, error: "That file is over 20 MB. Split it, or send it to the API." };
   const r = await importSignals(ws.id, text);
   done();
   if (!r.ok) return { ok: false, error: r.error };
-  return { ok: true, message: `${r.written.toLocaleString("en-US")} signals written${r.skipped ? `, ${r.skipped.toLocaleString("en-US")} skipped (no text or repeated)` : ""}.` };
+  return { ok: true, message: `${r.written.toLocaleString("en-US")} added${r.skipped ? `, ${r.skipped.toLocaleString("en-US")} skipped (no text or repeated)` : ""}.` };
 }

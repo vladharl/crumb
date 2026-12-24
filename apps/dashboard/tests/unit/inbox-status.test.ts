@@ -46,14 +46,14 @@ describe("inbox status writes", () => {
 
   it("says plainly who gets emailed, without em or en dashes", () => {
     // One row's source is known: it came in through the widget.
-    expect(emailNote(1, true, widget)).toBe("The submitter gets an email about this, unless they opted out.");
+    expect(emailNote(1, true, widget)).toBe("The customer gets an email about this, unless they opted out.");
     // A selection can mix sources.
     expect(emailNote(4, true, widget)).toBe(
-      "Submitters get an email about this, unless they opted out or their request didn't come in through the widget.",
+      "Customers get an email about this, unless they opted out or their request didn't come in through the widget.",
     );
     // The customers merged in get the status, never the reason.
     expect(emailNote(1, true, mergedIntoWidget, true)).toBe(
-      "The submitter gets an email about this, unless they opted out. The email includes your reason. "
+      "The customer gets an email about this, unless they opted out. The email includes your reason. "
       + "Customers whose requests were merged into it may get the status email too, without your reason.",
     );
     expect(emailNote(3, true, mergedIntoGong)).toBe("Customers whose requests were merged into them may get the status email.");

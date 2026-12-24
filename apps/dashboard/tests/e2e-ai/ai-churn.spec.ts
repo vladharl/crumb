@@ -4,7 +4,7 @@ import { uniqueTag } from "../e2e/helpers/unique";
 
 // Churn-risk (#6): a frustrated item (the stub returns sentiment -0.7 / high
 // severity for negative wording) pushes its account into the Insights
-// "Accounts at risk" card. Fire-and-forget triage → poll by reloading.
+// "Customers at risk" card. Fire-and-forget triage → poll by reloading.
 
 test("a negative item surfaces its account in the at-risk card", async ({ page, request }) => {
   const tag = uniqueTag();
@@ -16,7 +16,7 @@ test("a negative item surfaces its account in the at-risk card", async ({ page, 
 
   await expect(async () => {
     await page.goto("/insights?v=revenue"); // the at-risk card lives in Revenue since the redesign
-    const card = page.locator(".card", { hasText: "Accounts at risk" });
+    const card = page.locator(".card", { hasText: "Customers at risk" });
     await expect(card).toBeVisible({ timeout: 3000 });
     await expect(card.getByText("Acme Co")).toBeVisible({ timeout: 3000 });
   }).toPass({ timeout: 45_000 });

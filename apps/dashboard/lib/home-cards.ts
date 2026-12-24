@@ -10,7 +10,7 @@ export const HOME_CARDS = [
   { id: "release", question: "Did a release hurt reviews?",       href: "/signals/releases" },
   { id: "risk",    question: "Which customers are at risk?",      href: "/accounts" },
   { id: "changed", question: "What changed?",                     href: "/insights" },
-  { id: "loop",    question: "How fast do we close the loop?",    href: "/insights?v=loop" },
+  { id: "loop",    question: "How long until customers hear back?",    href: "/insights?v=loop" },
   { id: "trend",   question: "How much is coming in?",            href: "/insights" },
   { id: "areas",   question: "Which areas are busiest?",          href: "/insights?v=themes" },
   { id: "quiet",   question: "Which big customers went quiet?",   href: "/insights?v=revenue" },

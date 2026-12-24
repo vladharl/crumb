@@ -18,7 +18,7 @@ export default async function FieldsPage() {
     <>
       {ENTITIES.map((e, i) => (
         <Card key={e.value}>
-          <CardHead title={e.value === "item" ? "Request fields" : "Account fields"} after={<Pill ring>{lists[i]!.length}</Pill>} />
+          <CardHead title={e.value === "item" ? "Request fields" : "Customer fields"} after={<Pill ring>{lists[i]!.length}</Pill>} />
           <div className="card-body">
             <FieldsPanel entity={e.value} fields={lists[i]!} canEdit={canEdit} />
           </div>

@@ -8,7 +8,7 @@ import { can } from "@/lib/permissions";
 import { getPerms } from "@/lib/permissions-server";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Import account data" };
+export const metadata = { title: "Import customer data" };
 
 export default async function ImportAttributesPage() {
   const { workspace, user } = await getActiveSession();
@@ -19,7 +19,7 @@ export default async function ImportAttributesPage() {
     <>
       <PageHead
         crumb="Customers"
-        title="Import account data"
+        title="Import customer data"
         actions={<Link href="/accounts" className="btn sm" style={{ textDecoration: "none" }}>Done</Link>}
       />
       <Card>
@@ -40,7 +40,7 @@ export default async function ImportAttributesPage() {
   -H "Content-Type: application/x-ndjson" \\
   --data-binary @accounts.ndjson
 
-# accounts.ndjson, one account per line:
+# accounts.ndjson, one customer per line:
 {"crm_id": "001Hs00002", "arr": 120000, ${fields.slice(0, 2).map((f) => `"${f.label}": "${f.options[0] ?? "…"}"`).join(", ")}}`}</pre>
         </div>
       </Card>

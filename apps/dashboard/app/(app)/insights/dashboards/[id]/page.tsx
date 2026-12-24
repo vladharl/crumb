@@ -34,7 +34,7 @@ export default async function DashboardPage({ params, searchParams }: { params: 
       <div className={s.reqHead}>
         <span className="text-sm muted">{filterName ?? describeQuery(d.query) ?? "Filtered requests"} · {rangeLabel(scope.range)} · {scheduleText(d.schedule)}</span>
         {d.shared && <Pill ring>Team</Pill>}
-        <Link className={s.linkBtn} href={`/insights?${d.query}`}>Open in Insights</Link>
+        <Link className={s.linkBtn} href={`/insights?${d.query}`}>Open in Reports</Link>
         {opts && (
           <DashboardMenu canDelete initial={{ id: d.id, name: d.name, query: d.query, cards: d.cards, shared: d.shared, schedule: d.schedule }}
               filters={opts.filters} members={opts.members} channels={opts.channels} me={user.id} canManage={canManage} hideArr={hideArr} />

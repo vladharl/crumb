@@ -36,7 +36,7 @@ export async function AccountRecapTile({ accountId }: { accountId: string }) {
 
   return (
     <Card>
-      <CardHead title="Loop recap" after={<CopySnippetButton snippet={text} label="Copy recap" />} />
+      <CardHead title="Update to send" after={<CopySnippetButton snippet={text} label="Copy update" />} />
       <div className="card-body">
         <pre className="text-sm" style={{ margin: 0, whiteSpace: "pre-wrap", fontFamily: "inherit" }}>{text}</pre>
       </div>

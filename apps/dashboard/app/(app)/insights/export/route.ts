@@ -33,7 +33,7 @@ export async function GET(req: Request) {
   const ws = workspace.id;
   const url = new URL(req.url);
   const what = url.searchParams.get("what") === "items" ? "insights_requests" : "qbr_metrics";
-  if (!isDemo(workspace)) await auditAs(ws, user, { action: "data.exported", target: { type: "export", label: what === "qbr_metrics" ? "Account metrics (CSV)" : "Insights requests (CSV)" }, meta: { query: url.search.slice(0, 500) } });
+  if (!isDemo(workspace)) await auditAs(ws, user, { action: "data.exported", target: { type: "export", label: what === "qbr_metrics" ? "Customer metrics (CSV)" : "Requests from Reports (CSV)" }, meta: { query: url.search.slice(0, 500) } });
   if (what === "insights_requests") return exportItems(workspace, user.id, url.searchParams, hideArr);
 
   const rows = (await db.execute(sql`

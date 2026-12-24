@@ -22,6 +22,7 @@ export function AccountMappingPanel({ initial, isManager, canImport = true, canE
   const [notice, setNotice] = useState<string | null>(null);
   const [pbOpen, setPbOpen] = useState(false);
   const [pending, startTransition] = useTransition();
+  const n = (k: number, one: string, many = `${one}s`) => `${k.toLocaleString("en-US")} ${k === 1 ? one : many}`;
   // Which import is running, so its own button shows the work.
   const [importing, setImporting] = useState<"accounts" | "requests" | null>(null);
   const importedAccounts = useDone(importing === "accounts", !!error);
@@ -51,7 +52,7 @@ export function AccountMappingPanel({ initial, isManager, canImport = true, canE
       startTransition(async () => {
         const r = await importRequestsCsv(text).finally(() => setImporting(null));
         if (!r.ok) setError(r.error);
-        else setNotice(`Imported ${r.created} request(s) and ${r.accountsCreated} new account(s); ${r.skipped} row(s) skipped. Nobody was emailed.`);
+        else setNotice(`Imported ${n(r.created, "request")} and ${n(r.accountsCreated, "new customer")}. ${n(r.skipped, "row")} skipped. Nobody was emailed.`);
         if (requestsRef.current) requestsRef.current.value = "";
         router.refresh();
       });
@@ -67,7 +68,7 @@ export function AccountMappingPanel({ initial, isManager, canImport = true, canE
       startTransition(async () => {
         const r = await importAccountsCsv(text).finally(() => setImporting(null));
         if (!r.ok) setError(r.error);
-        else setNotice(`Imported: ${r.accountsCreated} new account(s), ${r.usersCreated} new user(s), ${r.usersUpdated} updated, ${r.skipped} skipped.`);
+        else setNotice(`Imported ${n(r.accountsCreated, "new customer")} and ${n(r.usersCreated, "new person", "new people")}. ${r.usersUpdated} updated, ${r.skipped} skipped.`);
         if (fileRef.current) fileRef.current.value = "";
         router.refresh();
       });
@@ -83,11 +84,11 @@ export function AccountMappingPanel({ initial, isManager, canImport = true, canE
             value={newName}
             onChange={e => setNewName(e.target.value)}
             onKeyDown={e => { if (e.key === "Enter") add(); }}
-            aria-label="New account name"
-            placeholder="New account name"
+            aria-label="New customer name"
+            placeholder="New customer name"
             style={{ flex: 1, minWidth: 200 }}
           />
-          <Btn variant="primary" icon={<Ic.plus style={{ width: 11, height: 11 }} />} onClick={add} disabled={pending || !newName.trim()}>Add account</Btn>
+          <Btn variant="primary" icon={<Ic.plus style={{ width: 11, height: 11 }} />} onClick={add} disabled={pending || !newName.trim()}>Add customer</Btn>
           {canImport && <>
           <input ref={fileRef} type="file" accept=".csv,text/csv" onChange={onImportFile} style={{ display: "none" }} />
           <Btn variant="ghost" onClick={() => fileRef.current?.click()} disabled={pending || !!importing} aria-busy={importing === "accounts" || undefined} data-done={importedAccounts || undefined} icon={importedAccounts ? <Ic.check style={{ width: 12, height: 12 }} /> : undefined}>{importing === "accounts" ? "Importing…" : importedAccounts ? "Imported" : "Import CSV"}</Btn>
@@ -105,7 +106,7 @@ export function AccountMappingPanel({ initial, isManager, canImport = true, canE
       {notice && <span className="text-xs muted">{notice}</span>}
 
       {initial.length === 0 ? (
-        <p className="text-sm muted" style={{ margin: 0 }}>No accounts yet.</p>
+        <p className="text-sm muted" style={{ margin: 0 }}>No customers yet.</p>
       ) : (
         <div className="col gap-2">
           {initial.map(acc => (
@@ -115,7 +116,7 @@ export function AccountMappingPanel({ initial, isManager, canImport = true, canE
                   <div className="row gap-2 center" style={{ flex: 1 }}>
                     <input
                       className="input"
-                      aria-label="Account name"
+                      aria-label="Customer name"
                       value={editing.name}
                       onChange={e => setEditing({ id: acc.id, name: e.target.value })}
                       style={{ flex: 1 }}
@@ -132,14 +133,14 @@ export function AccountMappingPanel({ initial, isManager, canImport = true, canE
                     >
                       <Ic.chevR style={{ width: 12, height: 12, transform: expanded[acc.id] ? "rotate(90deg)" : "none", transition: "transform 120ms ease", color: "var(--mute)" }} />
                       <span className="fw-med text-md">{acc.name}</span>
-                      <span className="text-xs muted">{acc.users.length} {acc.users.length === 1 ? "user" : "users"}</span>
+                      <span className="text-xs muted">{acc.users.length} {acc.users.length === 1 ? "person" : "people"}</span>
                     </button>
                     {isManager && (
                       <div className="row gap-2 center">
                         <Btn sm variant="ghost" onClick={() => setEditing({ id: acc.id, name: acc.name })}>Rename</Btn>
                         {confirmDelete === acc.id ? (
                           <>
-                            <span className="text-xs" style={{ color: "var(--err-text)" }}>Delete account?</span>
+                            <span className="text-xs" style={{ color: "var(--err-text)" }}>Delete customer?</span>
                             <Btn sm variant="danger" onClick={() => run(() => deleteAccount(acc.id), () => setConfirmDelete(null))} disabled={pending}>Delete</Btn>
                             <Btn sm variant="ghost" onClick={() => setConfirmDelete(null)}>Cancel</Btn>
                           </>
@@ -155,14 +156,14 @@ export function AccountMappingPanel({ initial, isManager, canImport = true, canE
               {expanded[acc.id] && (
                 <div className="col gap-1" style={{ paddingLeft: 20 }}>
                   {acc.users.length === 0 ? (
-                    <span className="text-xs muted">No users on this account.</span>
+                    <span className="text-xs muted">Nobody here yet.</span>
                   ) : acc.users.map(u => (
                     <div key={u.id} className="row between center" style={{ gap: 12, flexWrap: "wrap" }}>
                       <span className="text-sm">{u.name} <span className="muted">· {u.email}</span></span>
                       {isManager && initial.length > 1 && (
                         <Dropdown
                           size="sm"
-                          ariaLabel={`Move ${u.email} to another account`}
+                          ariaLabel={`Move ${u.email} to another customer`}
                           placeholder="Move to…"
                           value={null}
                           disabled={pending}

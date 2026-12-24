@@ -56,7 +56,7 @@ export async function addTopic(input: { name: string; description: string; paren
 // A teammate puts one signal in a topic (or takes it out). The topic learns
 // from it, and the accuracy report counts it as a correction.
 export async function placeSignal(signalId: string, topicId: string | null): Promise<Result> {
-  let s; try { s = await editor(); } catch { return { ok: false, error: "Only admins and PMs can move signals." }; }
+  let s; try { s = await editor(); } catch { return { ok: false, error: "Only admins and PMs can move feedback." }; }
   if (!UUID.test(signalId) || (topicId && !UUID.test(topicId))) return { ok: false, error: "Pick a topic." };
   const r = await reviewSignal(s.workspace.id, signalId, { via: "correction", topicId }, s.user.id);
   if (!r.ok) return r;
@@ -72,7 +72,7 @@ async function learnFrom(signalId: string, topicId: string) {
 
 // A check from the review queue: the AI's topic and sentiment, kept or fixed.
 export async function reviewSample(signalId: string, topicId: string | null, sentiment: -1 | 0 | 1 | null): Promise<Result> {
-  let s; try { s = await editor(); } catch { return { ok: false, error: "Only admins and PMs can review signals." }; }
+  let s; try { s = await editor(); } catch { return { ok: false, error: "Only admins and PMs can check topics." }; }
   if (!UUID.test(signalId) || (topicId && !UUID.test(topicId))) return { ok: false, error: "Pick a topic." };
   if (sentiment != null && ![-1, 0, 1].includes(sentiment)) return { ok: false, error: "Pick a sentiment." };
   const r = await reviewSignal(s.workspace.id, signalId, { via: "sample", topicId, sentiment }, s.user.id);

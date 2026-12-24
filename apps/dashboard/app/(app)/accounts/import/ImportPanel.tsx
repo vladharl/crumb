@@ -40,7 +40,7 @@ export function ImportPanel({ columns, canEdit }: { columns: string[]; canEdit: 
       </p>
       <textarea
         className="input"
-        aria-label="Account data"
+        aria-label="Customer data"
         rows={8}
         spellCheck={false}
         style={{ fontFamily: "var(--mono, ui-monospace, monospace)", fontSize: 12 }}
@@ -60,7 +60,7 @@ export function ImportPanel({ columns, canEdit }: { columns: string[]; canEdit: 
         <Btn sm variant="ghost" disabled={!canEdit || pending} onClick={() => fileRef.current?.click()} icon={<Ic.doc style={{ width: 11, height: 11 }} />}>Choose file</Btn>
         <label className="row text-sm" style={{ gap: 8, alignItems: "center" }}>
           <Switch on={create} disabled={!canEdit || pending} onClick={() => { setCreate(!create); setResult(null); }} />
-          Add accounts for new names
+          Add customers for new names
         </label>
         <span style={{ flex: 1 }} />
         <Btn sm variant={result ? "ghost" : "primary"} disabled={!canEdit || pending || !text.trim()} onClick={() => run(false)}>
@@ -68,11 +68,11 @@ export function ImportPanel({ columns, canEdit }: { columns: string[]; canEdit: 
         </Btn>
         {result && (
           <Btn sm variant="primary" disabled={pending || changing === 0} onClick={() => run(true)}>
-            {pending ? "Applying…" : changing === 0 ? "Nothing to change" : `Apply to ${changing} account${changing === 1 ? "" : "s"}`}
+            {pending ? "Applying…" : changing === 0 ? "Nothing to change" : `Apply to ${changing} customer${changing === 1 ? "" : "s"}`}
           </Btn>
         )}
       </div>
-      {!canEdit && <p className="text-sm muted" style={{ margin: 0 }}>An admin or PM can import account data.</p>}
+      {!canEdit && <p className="text-sm muted" style={{ margin: 0 }}>An admin or PM can import customer data.</p>}
       {error && <p className="text-sm" role="alert" style={{ margin: 0, color: "var(--danger, #b42318)" }}>{error}</p>}
       {done && (
         <p className="text-sm" role="status" style={{ margin: 0 }}>
@@ -95,7 +95,7 @@ function Preview({ r }: { r: AttrResult }) {
       {r.changes.length > 0 && (
         <table className="text-sm" style={{ width: "100%", borderCollapse: "collapse" }}>
           <thead>
-            <tr className="eyebrow"><th style={cell}>Row</th><th style={cell}>Account</th><th style={cell}>Changes</th></tr>
+            <tr className="eyebrow"><th style={cell}>Row</th><th style={cell}>Customer</th><th style={cell}>Changes</th></tr>
           </thead>
           <tbody>
             {r.changes.map((c) => (

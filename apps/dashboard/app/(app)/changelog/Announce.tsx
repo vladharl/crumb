@@ -121,7 +121,7 @@ export function AnnounceControls({ entryId, title, audience, onPublished, childr
         <label className="row gap-2 text-xs" style={{ alignItems: "flex-start" }}>
           <input type="checkbox" checked={mark} disabled={pending} onChange={e => setMark(e.target.checked)} />
           <span>
-            Mark the initiative's {count(openItems, "open request")} Shipped too.{" "}
+            Mark the roadmap item's {count(openItems, "open request")} Shipped too.{" "}
             {toCustomers && (
               <span className="muted">
                 {mark

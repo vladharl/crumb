@@ -66,9 +66,9 @@ export default async function InsightsRequests({ searchParams }: { searchParams?
 
   return (
     <div className={s.page}>
-      <PageHead crumb={<Link href={insightsHref(scope)}>Insights</Link>} title={title} />
+      <PageHead crumb={<Link href={insightsHref(scope)}>Reports</Link>} title={title} />
       <div className={s.reqHead}>
-        <Link href={insightsHref(scope)} className={s.linkBtn}>← Back to Insights</Link>
+        <Link href={insightsHref(scope)} className={s.linkBtn}>← Back to Reports</Link>
         <span className="text-sm muted">{list.length}{more ? "+" : ""} {list.length === 1 ? "request" : "requests"} · {snapshot ? "right now" : rangeLabel(r)}</span>
       </div>
       <Card>

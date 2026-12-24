@@ -16,7 +16,7 @@ type NoticeCopy = { text: string; hint: string | null; href: string | null; acti
 // Mid-sentence names for what each plan feature gets you, worded like the
 // billing page's PLAN_FEATURES lines.
 const FEATURE_NAME: Record<Feature, string> = {
-  ai: "the AI suite: clustering, Ask, ticket and reply drafts",
+  ai: "the AI suite: grouping, Ask, ticket and reply drafts",
   integrations: "one-click Slack, Linear, Jira and GitHub, plus CRM sync and feedback connectors",
   session_record: "session replay",
   usage_analytics: "product usage analytics",

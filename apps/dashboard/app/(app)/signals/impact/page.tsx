@@ -44,7 +44,7 @@ export default async function Impact({ searchParams }: { searchParams?: Record<s
         <Card><div className={s.note}>
           {process.env.NEXT_PUBLIC_CRUMB_EDITION !== "cloud"
             ? "Impact reads topics, and topics run on Crumb Cloud."
-            : "Crumb AI is off for this workspace, so new signals are not sorted into topics. An admin can turn it on in Settings."}
+            : "Crumb AI is off for this workspace, so new feedback is not sorted into topics. An admin can turn it on in Settings."}
         </div></Card>
       )}
       <Card>
@@ -52,7 +52,7 @@ export default async function Impact({ searchParams }: { searchParams?: Record<s
         {sources === 0 ? (
           <div className={s.note}>No {outcome === "churn" ? "churn" : "conversion"} events yet. Upload them below, or connect a CRM: {outcome === "churn" ? "lost renewals count as churn" : "won new deals count as conversions"}.</div>
         ) : report.rows.length === 0 ? (
-          <div className={s.note}>No topics have customers on them yet. A signal counts when it has an account or an email address.</div>
+          <div className={s.note}>No topics have customers on them yet. Feedback counts when it has a customer or an email address.</div>
         ) : (
           <div className={s.tableWrap}>
             <table className={s.table}>
@@ -82,7 +82,7 @@ export default async function Impact({ searchParams }: { searchParams?: Record<s
           </div>
         )}
         <div className={s.note} style={{ borderTop: "1px solid var(--hair)" }}>
-          {report.customers.toLocaleString("en-US")} customers wrote in over the last year, and {report.withOutcome.toLocaleString("en-US")} {noun} within {days} days of their first signal.
+          {report.customers.toLocaleString("en-US")} customers wrote in over the last year, and {report.withOutcome.toLocaleString("en-US")} {noun} within {days} days of their first feedback.
           {" "}Outcomes: {report.outcomes.uploaded.toLocaleString("en-US")} uploaded, {report.outcomes.crm.toLocaleString("en-US")} from CRM deals.
           {" "}A reading needs {MIN_COHORT} customers on each side. &quot;Higher&quot; or &quot;Lower&quot; means the gap would happen by chance less than 1 time in 20.
           {" "}This shows which topics travel with {outcome === "churn" ? "churn" : "conversion"}. It does not show that a topic causes it.

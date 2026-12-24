@@ -99,7 +99,7 @@ export default async function InstallPage() {
         <CardHead title="Coexisting with another chat widget" after={<Pill ring>Intercom · Zendesk · …</Pill>} />
         <div className="card-body col gap-4">
           <p className="text-md muted note">
-            Hide the tab in <a href="/settings/branding" style={{ color: "var(--ink)" }}>Branding</a>, or per page:
+            Hide the tab in <a href="/settings/branding" style={{ color: "var(--ink)" }}>Look and feel</a>, or per page:
           </p>
 
           <Snippet title="Hidden launcher snippet" code={s.hidden} />
@@ -121,9 +121,9 @@ export default async function InstallPage() {
           <div className="card-body col gap-4">
             {captureAddress && (
               <div className="col gap-2">
-                <Snippet title="Capture address" code={captureAddress} />
+                <Snippet title="Forwarding address" code={captureAddress} />
                 <p className="text-sm muted note">
-                  Forwarded emails land in Needs triage.
+                  Forwarded emails wait in the Inbox, under Not a request yet.
                 </p>
               </div>
             )}
@@ -144,7 +144,7 @@ export default async function InstallPage() {
                     <p className="text-sm note">
                       Point your mail provider&apos;s inbound webhook at <span className="mono">{s.origin}/api/v1/inbound/reply</span> for replies and <span className="mono">{s.origin}/api/v1/inbound/email</span> for forwarded mail. The Reply-To header on every notification is{" "}
                       <span className="mono">reply+&lt;shortId&gt;.&lt;token&gt;@{inboundDomain}</span>.
-                      {!captureAddress && <> Set <span className="mono">CRUMB_INBOUND_SECRET</span> to get a capture address.</>}
+                      {!captureAddress && <> Set <span className="mono">CRUMB_INBOUND_SECRET</span> to get a forwarding address.</>}
                     </p>
                     <Snippet
                       title="Test the reply webhook"

@@ -81,11 +81,11 @@ export async function sendInsightAlerts(now = Date.now()): Promise<{ checked: nu
         workspaceId: ws.id,
         pref: "insightAlertsRealtime",
         pools: [eq(workspaceUsers.role, "admin")],
-        slack: { text: `*Feedback spike*\n${escapeSlackText(headline)}${url ? `\n<${url}|Open Insights →>` : ""}` },
+        slack: { text: `*Feedback spike*\n${escapeSlackText(headline)}${url ? `\n<${url}|Open Reports →>` : ""}` },
         email: (to, workspaceName) => sendVendorNudge({
           to, workspaceName,
           subject: `Feedback spike: ${cur} new requests this week · ${workspaceName}`,
-          headline, itemShortId: "Insights", itemTitle: "More feedback than usual this week",
+          headline, itemShortId: "Reports", itemTitle: "More feedback than usual this week",
           dashboardThreadUrl: url,
         }),
       });

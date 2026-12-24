@@ -322,7 +322,7 @@ Errors: `400 invalid_json`, `invalid_type`, `missing_title`, `title_too_long`, `
 
 ### `POST /api/v1/reactions`
 
-A one-tap reaction from an app: thumbs up or down on a screen or feature. Same auth as `POST /api/v1/items`. It shows in Signals as an in-app reaction, with the customer's account.
+A one-tap reaction from an app: thumbs up or down on a screen or feature. Same auth as `POST /api/v1/items`. It shows in Reports, All feedback as an in-app reaction, with the customer's account.
 
 ```json
 { "target": "Checkout", "reaction": "down", "comment": "Too many steps", "client_ref": "4b1d…", "context": { "platform": "ios", "app_version": "4.2.1" } }
@@ -1111,7 +1111,7 @@ app.post("/crumb-webhook", express.raw({ type: "application/json" }), (req, res)
 
 | Type | Sent when |
 | --- | --- |
-| [`item.created`](#itemcreated) | An item was created from the widget, the dashboard, Slack, MCP, an accepted capture or an Autopilot connector. |
+| [`item.created`](#itemcreated) | An item was created from the widget, the dashboard, Slack, MCP, a message accepted in the Inbox or a connected tool. |
 | [`item.status_changed`](#itemstatus_changed) | An item moved to a new status, including when the customer closes it. |
 | [`item.reply_created`](#itemreply_created) | Your team or the customer replied on an item. |
 | [`item.assigned`](#itemassigned) | An item was assigned or unassigned. |
@@ -1120,15 +1120,15 @@ app.post("/crumb-webhook", express.raw({ type: "application/json" }), (req, res)
 | [`ticket.linked`](#ticketlinked) | An item was linked to a tracker ticket. |
 | [`ticket.unlinked`](#ticketunlinked) | An item's tracker ticket was unlinked. |
 | [`customer.notified`](#customernotified) | The customer was emailed about an item. |
-| [`initiative.updated`](#initiativeupdated) | An initiative was edited, moved on the roadmap, or made public or private. |
+| [`initiative.updated`](#initiativeupdated) | A roadmap item was edited, moved on the roadmap, or made public or private. |
 | [`initiative.voted`](#initiativevoted) | A customer voted for a public roadmap initiative from the widget, or took the vote back. |
-| [`initiative.shipped`](#initiativeshipped) | An initiative moved to Shipped. |
+| [`initiative.shipped`](#initiativeshipped) | A roadmap item moved to Shipped. |
 | [`changelog.published`](#changelogpublished) | A changelog entry was published. |
 | [`capture.created`](#capturecreated) | Feedback was captured from email, Slack, the extension or a connector, ready for triage. |
 | [`audit.event`](#auditevent) | A new security log entry: a sign-in, a role change, an API key, an export and the like. Point a SIEM here. |
 | [`phi.quarantined`](#phiquarantined) | A teammate reported health information that redaction missed, and the request is quarantined. |
 | [`phi.resolved`](#phiresolved) | A reviewer confirmed a PHI report or released it as a false alarm. |
-| [`signal.spike`](#signalspike) | A Signals spike alert fired: more signals, or more negative ones, than usual. |
+| [`signal.spike`](#signalspike) | An alert fired: more feedback, or more complaints, than usual. |
 
 Many payloads share an item reference, `"item": { "short_id": "FB-42", "title": "…", "type": "bug" }`, and a ticket reference, `"ticket": { "provider": "linear", "id": "ENG-128", "url": "https://…" }` (`provider` is `linear`, `jira` or `github`; `url` can be `null`). The samples below leave out `id`, `workspace` and `at`.
 
@@ -1272,7 +1272,7 @@ Enterprise, with health information protection on. The payload never carries the
 { "type": "signal.spike", "alert": { "id": "3f8a1c2e-…", "rule": "Login problems", "metric": "volume", "topic": "Login crashes", "window_start": "2026-12-01T09:00:00.000Z", "window_end": "2026-12-01T10:00:00.000Z", "observed": 42, "expected": 3.1, "url": "https://…/signals/alerts" } }
 ```
 
-Sent when an alert rule in **Signals > Alerts** has webhooks on. `metric` is `volume` (more signals than usual) or `negative` (more negative ones). `topic` is `null` when the rule watches its slice as a whole. `expected` is the count the last 28 days predict for the window. The payload never carries signal text.
+Sent when an alert rule in **Automation > Alerts** has webhooks on. `metric` is `volume` (more signals than usual) or `negative` (more negative ones). `topic` is `null` when the rule watches its slice as a whole. `expected` is the count the last 28 days predict for the window. The payload never carries signal text.
 
 ---
 

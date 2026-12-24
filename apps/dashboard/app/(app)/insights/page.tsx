@@ -55,7 +55,7 @@ export default async function InsightsPage({ searchParams }: { searchParams?: Re
 
   // The Reports picker above the page names each section as a question.
   const REPORT_TITLE: Record<string, string> = { overview: "Overview", revenue: "What customers want", loop: "How fast we answer", themes: "Areas over time" };
-  const head = <PageHead crumb="Reports" title={REPORT_TITLE[scope.section] ?? "Overview"} />;
+  const head = <PageHead crumb="Reports" title={scope.account && scope.section === "revenue" ? "What this customer wants" : REPORT_TITLE[scope.section] ?? "Overview"} />;
 
   // Nothing has ever come in: name the next step instead of a page of zeros.
   if (!any) {
@@ -104,7 +104,7 @@ export default async function InsightsPage({ searchParams }: { searchParams?: Re
             <Suspense fallback={<SkeletonKpiStrip />}><Reveal><C.KpiGrid {...p} targetHours={targetHours} aiEntitled={ai} /></Reveal></Suspense>
             <Slot lines={2}><C.WhatChanged {...p} /></Slot>
             <div className={s.grid2}>
-              <Slot title="The loop"><C.FunnelCard {...p} /></Slot>
+              <Slot title="From request to told"><C.FunnelCard {...p} /></Slot>
               <Slot title="What should we build?"><C.BuildCard {...p} /></Slot>
             </div>
             <Slot><C.UntoldCard {...p} /></Slot>
@@ -116,7 +116,7 @@ export default async function InsightsPage({ searchParams }: { searchParams?: Re
           <>
             <Suspense fallback={<SkeletonKpiStrip />}><Reveal><C.KpiGrid {...p} targetHours={targetHours} aiEntitled={false} /></Reveal></Suspense>
             <div className={s.grid2}>
-              <Slot title="The loop"><C.FunnelCard {...p} /></Slot>
+              <Slot title="From request to told"><C.FunnelCard {...p} /></Slot>
               <Slot title="Reply target and decisions"><C.TargetCard {...p} targetHours={targetHours} /></Slot>
             </div>
             <Slot><C.UntoldCard {...p} /></Slot>
@@ -125,26 +125,27 @@ export default async function InsightsPage({ searchParams }: { searchParams?: Re
               <Slot title="Waiting longest for a first reply"><C.OldestCard {...p} /></Slot>
             </div>
             <div className={s.grid2}>
-              <Slot title="Loop time spread"><C.SpreadCard {...p} /></Slot>
+              <Slot title="Time to outcome, spread"><C.SpreadCard {...p} /></Slot>
               <Slot title="Status breakdown"><C.StatusCard {...p} /></Slot>
             </div>
-            <Slot title="Loop health by teammate"><C.TeamCard {...p} /></Slot>
-            <Slot title="Loop health by segment"><C.SegmentCard {...p} seg={seg} fields={segFields} /></Slot>
+            <Slot title="By teammate"><C.TeamCard {...p} /></Slot>
+            <Slot title="Reply speed by segment"><C.SegmentCard {...p} seg={seg} fields={segFields} /></Slot>
           </>
         )}
         {scope.section === "revenue" && (
           <>
             {scope.account && <Slot lines={2}><C.AccountHeadCard {...p} /></Slot>}
-            <div className={s.grid2}>
+            {/* One customer has one ARR, so splitting it by status, month or size says nothing. */}
+            {!scope.account && <div className={s.grid2}>
               <Slot title="ARR by status"><C.StatusArrCard {...p} /></Slot>
-              {!hideArr && <Slot title="Requests by account tier"><C.TierCard {...p} /></Slot>}
-            </div>
+              {!hideArr && <Slot title="Requests by customer size"><C.TierCard {...p} /></Slot>}
+            </div>}
             <Slot title="What should we build?"><C.BuildCard {...p} /></Slot>
-            {scope.account && <Slot title="Account timeline" lines={6}><C.TimelineCard {...p} /></Slot>}
-            {!scope.account && <Slot title="Top accounts" lines={6}><C.TopAccountsCard {...p} /></Slot>}
-            <div className={s.grid2}>
-              <Slot title="Shipped ARR by month"><C.ShippedMonthCard {...p} /></Slot>
-              <Slot title="Shipped for customers"><C.ShippedListCard {...p} /></Slot>
+            {scope.account && <Slot title="Timeline" lines={6}><C.TimelineCard {...p} /></Slot>}
+            {!scope.account && <Slot title="Top customers" lines={6}><C.TopAccountsCard {...p} /></Slot>}
+            <div className={scope.account ? undefined : s.grid2}>
+              {!scope.account && <Slot title="Shipped ARR by month"><C.ShippedMonthCard {...p} /></Slot>}
+              <Slot title={scope.account ? "Shipped for this customer" : "Shipped for customers"}><C.ShippedListCard {...p} /></Slot>
             </div>
             {!scope.account && (
               <div className={s.grid2}>
@@ -158,7 +159,7 @@ export default async function InsightsPage({ searchParams }: { searchParams?: Re
           <>
             <Slot title="Requests over time" lines={6}><C.TrendCard {...p} /></Slot>
             <div className={s.grid2}>
-              <Slot title="Top themes"><C.ThemesCard {...p} /></Slot>
+              <Slot title="Busiest areas"><C.ThemesCard {...p} /></Slot>
               <Slot title="Biggest changes"><C.MoversCard {...p} /></Slot>
             </div>
             <Slot title="By type and source"><C.MixCard {...p} /></Slot>

@@ -22,10 +22,10 @@ export function AccountDigestCard({ initial, initialNewsOnly, isAdmin }: { initi
 
   return (
     <Card>
-      <CardHead title="Account digests" after={<Pill>{cadence === "off" ? "Off" : cadence === "weekly" ? "Weekly" : "Monthly"}</Pill>} />
+      <CardHead title="Customer digests" after={<Pill>{cadence === "off" ? "Off" : cadence === "weekly" ? "Weekly" : "Monthly"}</Pill>} />
       <div className="card-body col gap-3">
         <p className="text-sm muted" style={{ margin: 0 }}>
-          Emails customers a recap of their requests. Skips accounts with no news.
+          Emails customers a recap of their requests. Skips customers with no news.
         </p>
         {isAdmin ? (
           <>
@@ -33,7 +33,7 @@ export function AccountDigestCard({ initial, initialNewsOnly, isAdmin }: { initi
               <span className="text-sm">Send</span>
               <Dropdown
                 size="sm"
-                ariaLabel="Account digest frequency"
+                ariaLabel="Customer digest frequency"
                 value={cadence}
                 disabled={pending}
                 onChange={v => { if (v) save(v, newsOnly); }}
