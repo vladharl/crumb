@@ -1,14 +1,9 @@
 import { isDemo } from "@/lib/demo";
 import { NextResponse } from "next/server";
-import { db, attachments } from "@crumb/db";
 import { cors, fail, preflight, resolveCustomer } from "@/lib/public-api";
 import { getSession } from "@/lib/auth";
-import { newStorageKey, putBytes } from "@/lib/storage";
+import { contentTypeAllowed, MAX_BYTES, storeFile } from "@/lib/attachments/store";
 import type { Workspace } from "@crumb/db";
-import { phiOn } from "@/lib/privacy/phi-gate";
-import { scanFile } from "@/lib/privacy/ocr";
-import { keepFile } from "@/lib/privacy/vault";
-import { seal } from "@/lib/crypto-at-rest";
 import { callerIpFromRequest, checkRateLimitAsync, tooManyRequests } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
@@ -16,25 +11,6 @@ export const runtime = "nodejs";
 
 export function OPTIONS() {
   return preflight();
-}
-
-const MAX_BYTES = 10 * 1024 * 1024; // 10MB
-const ALLOWED_PREFIXES = [
-  "image/",
-  // Voice notes from the mobile SDKs (m4a, aac, mp3, ogg, webm, wav).
-  "audio/",
-  "application/pdf",
-  "application/json",
-  "application/zip",
-  "application/vnd.openxmlformats-officedocument.",
-  "application/msword",
-  "application/vnd.ms-excel",
-  "text/",
-];
-
-function contentTypeAllowed(ct: string): boolean {
-  const lower = ct.toLowerCase();
-  return ALLOWED_PREFIXES.some(p => lower.startsWith(p));
 }
 
 // ─── POST /api/v1/uploads ──────────────────────────────────────
@@ -86,36 +62,18 @@ export async function POST(req: Request) {
   const contentType = file.type || "application/octet-stream";
   if (!contentTypeAllowed(contentType)) return fail(415, "unsupported_type");
 
-  const filename = (file.name || "upload").slice(0, 255);
-  const key = newStorageKey(filename);
-  const original = Buffer.from(await file.arrayBuffer());
-
-  // Health information on: OCR covers PHI in screenshots, text files are
-  // redacted, and files it can't read are held for a reviewer (stored
-  // sealed, opened only from the vault). lib/privacy/ocr.
-  const scan = phiOn(ws) && ws.phiScanFiles ? await scanFile(original, contentType) : null;
-  const held = scan?.action === "hold";
-  const bytes = scan?.action === "redacted" ? scan.bytes : original;
-  await putBytes({ key, bytes: held ? Buffer.from(seal(original.toString("base64")), "utf8") : bytes, contentType });
-
-  const [row] = await db.insert(attachments).values({
-    filename,
-    contentType,
-    sizeBytes: bytes.length,
-    storageKey: key,
-    uploadedByWorkspaceUserId: uploaderWorkspaceUserId,
-    uploadedByAccountUserId: uploaderAccountUserId,
-  }).returning();
-
-  if (scan?.action === "redacted") await keepFile(ws.id, row!.id, "redacted", original, contentType, scan.kinds);
-  if (held) await keepFile(ws.id, row!.id, "held", original, contentType, []);
+  const { row, phi } = await storeFile(
+    ws,
+    { filename: file.name || "upload", contentType, bytes: Buffer.from(await file.arrayBuffer()) },
+    { uploadedByWorkspaceUserId: uploaderWorkspaceUserId, uploadedByAccountUserId: uploaderAccountUserId },
+  );
 
   return cors(NextResponse.json({
-    id: row!.id,
-    filename: row!.filename,
-    content_type: row!.contentType,
-    size_bytes: row!.sizeBytes,
+    id: row.id,
+    filename: row.filename,
+    content_type: row.contentType,
+    size_bytes: row.sizeBytes,
     // "redacted": PHI was covered; "held": a reviewer must open it.
-    ...(scan && scan.action !== "clean" ? { phi: scan.action === "hold" ? "held" : "redacted" } : {}),
+    ...(phi ? { phi } : {}),
   }, { status: 201 }));
 }

@@ -6,9 +6,9 @@ import { can, may } from "@/lib/permissions";
 import { maskArrDeep } from "@/lib/arr-mask";
 import { filterable } from "@/lib/account-filters";
 import {
-  db, items, accounts, accountUsers, workspaceUsers, initiatives, initiativeSuggestions, inboundCaptures, inboxViews, queues, productLines,
+  db, items, accounts, accountUsers, workspaceUsers, initiatives, initiativeSuggestions, inboundCaptures, attachments, inboxViews, queues, productLines,
 } from "@crumb/db";
-import { and, asc, desc, eq, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { statusLabel } from "@crumb/ui";
 import { getActiveSession } from "@/lib/server";
@@ -317,6 +317,12 @@ async function loadPendingCaptures(workspaceId: string): Promise<{ captures: Cap
     .where(eq(accounts.workspaceId, workspaceId))
     .orderBy(asc(accounts.name));
 
+  const files = rows.length === 0 ? [] : await db
+    .select({ id: attachments.id, filename: attachments.filename, captureId: attachments.captureId })
+    .from(attachments)
+    .where(inArray(attachments.captureId, rows.map(r => r.id)))
+    .orderBy(asc(attachments.createdAt));
+
   const captures: CaptureRow[] = rows.map(r => ({
     id: r.id,
     source: r.source,
@@ -324,6 +330,7 @@ async function loadPendingCaptures(workspaceId: string): Promise<{ captures: Cap
     fromName: r.fromName,
     subject: r.subject,
     body: r.body,
+    files: files.filter(f => f.captureId === r.id).map(f => ({ id: f.id, filename: f.filename })),
     suggestedAccountId: r.suggestedAccountId,
     suggestedAccountName: r.sugName ?? r.suggestedAccountName,
     suggestedConfidence: r.suggestedConfidence,

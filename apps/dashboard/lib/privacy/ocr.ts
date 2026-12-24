@@ -131,6 +131,8 @@ export async function scanFile(bytes: Buffer, contentType: string): Promise<Scan
   if (!kind) return { action: "hold", reason: "unreadable" };
   try {
     if (kind === "text") {
+      // Not UTF-8 text, whatever its type says (a renamed image, UTF-16).
+      if (bytes.includes(0)) return { action: "hold", reason: "unreadable" };
       const r = redactPhi(bytes.toString("utf8"));
       return r.count ? { action: "redacted", bytes: Buffer.from(r.text, "utf8"), count: r.count, kinds: r.kinds } : { action: "clean", bytes };
     }

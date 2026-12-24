@@ -42,6 +42,8 @@ export async function composeItem(input: {
   announce?: boolean;
   // false: skip AI triage + embedding (Autopilot ran its own extraction).
   triage?: boolean;
+  // The capture it was made from, so its emailed files come along.
+  captureId?: string;
   // The teammate logging it, when there is one (see createItem).
   actorWorkspaceUserId?: string | null;
 }): Promise<ComposeItemResult> {
@@ -116,6 +118,7 @@ export async function composeItem(input: {
       sourceUrl: input.sourceUrl && /^https?:\/\//i.test(input.sourceUrl) ? input.sourceUrl : null,
       announce: input.announce,
       triage: input.triage,
+      captureId: input.captureId,
       actorWorkspaceUserId: input.actorWorkspaceUserId,
     });
   } catch (err) {

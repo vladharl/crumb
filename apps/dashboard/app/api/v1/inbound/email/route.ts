@@ -3,11 +3,11 @@ import { secretMatches } from "@/lib/secret-match";
 import { eq } from "drizzle-orm";
 import { db, workspaces } from "@crumb/db";
 import { parseInboxAddress, verifyInboxToken } from "@/lib/inbound-address";
-import { captureFromEmail, normalizeMessageId } from "@/lib/inbound-text";
+import { captureFromEmail, extractSender, normalizeMessageId } from "@/lib/inbound-text";
 import { createInboundCapture } from "@/lib/captures";
 import { isBlockedSender } from "@/lib/items/delete";
 import { callerIpFromRequest, checkRateLimitAsync, tooManyRequests } from "@/lib/rate-limit";
-import { LIMITS } from "@/lib/validation";
+import { keepCaptureFiles, limitMailFiles, readMailFiles, withSkipped } from "@/lib/attachments/inbound";
 import { log } from "@/lib/log";
 
 export const dynamic = "force-dynamic";
@@ -31,6 +31,7 @@ type InboundPayload = {
   html?: string;
   message_id?: string;
   messageId?: string;
+  attachments?: unknown; // [{ filename, content_type, content (base64) }]
 };
 
 function authorized(req: Request): boolean {
@@ -80,8 +81,9 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, accepted: false, reason: "blocked" });
   }
   const subject = mail.subject?.slice(0, 300) || null;
-  const body = mail.body.slice(0, LIMITS.reply);
-  if (!subject && !body) return NextResponse.json({ error: "empty" }, { status: 400 });
+  const files = await limitMailFiles(ws.id, extractSender(payload.from), readMailFiles(payload.attachments));
+  const body = withSkipped(mail.body, files.skipped);
+  if (!subject && !body && !files.keep.length) return NextResponse.json({ error: "empty" }, { status: 400 });
 
   const messageId = normalizeMessageId(payload.message_id ?? payload.messageId);
   const captureId = await createInboundCapture(ws, {
@@ -95,6 +97,7 @@ export async function POST(req: Request) {
     rawMeta: { message_id: messageId },
   });
   if (!captureId) return NextResponse.json({ ok: true, accepted: false, reason: "duplicate" });
+  await keepCaptureFiles(ws, captureId, files.keep);
 
   return NextResponse.json({ ok: true, captureId });
 }

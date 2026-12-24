@@ -1355,7 +1355,9 @@ Point your mail provider's inbound webhook (Resend Inbound, SendGrid Inbound Par
 Authorization: Bearer <CRUMB_INBOUND_SECRET>
 ```
 
-Both take the same JSON shape: `{ "to": string | string[], "from": string, "text": string, "subject"?: string, "html"?: string, "message_id"?: string }` (`messageId` works too). Quoted earlier messages are stripped from `text`, and bodies are cut to 20,000 characters. Rate limit 120 / 2 per IP.
+Both take the same JSON shape: `{ "to": string | string[], "from": string, "text": string, "subject"?: string, "html"?: string, "message_id"?: string, "attachments"?: [{ "filename": string, "content_type": string, "content": string, "content_id"?: string }] }` (`messageId` works too). Quoted earlier messages are stripped from `text`, and bodies are cut to 20,000 characters. Rate limit 120 / 2 per IP.
+
+`content` is the file in base64. Postmark's `Name`, `ContentType`, `Content` and `ContentID` work as they are. If your provider sends only a list of files without their content (Resend does), fetch each file from the provider's API first and add it here. Files follow the rules of [`POST /api/v1/uploads`](#post-apiv1uploads): the same types, 10 MB each, and at most 20 at once from one sender. With health information protection on, they are scanned, redacted or held in the same way. A file that breaks a rule isn't kept, and the message ends with a line that names it and says why. Inline images under 5 KB (signature logos) are dropped. A message can be only files, with no `text`.
 
 Always send `message_id`, the email's `Message-ID`: it's how a provider's retry is recognized. A retry of a message that already landed changes nothing and answers `reason: "duplicate"` (below). Without it, a retry posts or captures the message a second time.
 

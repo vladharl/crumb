@@ -1,7 +1,7 @@
 import "server-only";
 import { rolePerms } from "@/lib/permissions";
 import { and, eq, inArray, lt, sql, type SQL } from "drizzle-orm";
-import { db, inboundCaptures, itemLogs, items, replaySessions, replayChunks, retentionRules, deletionLog, type RetentionRule } from "@crumb/db";
+import { db, attachments, inboundCaptures, itemLogs, items, replaySessions, replayChunks, retentionRules, deletionLog, type RetentionRule } from "@crumb/db";
 import { deleteItems } from "@/lib/items/delete";
 import { deleteBytes } from "@/lib/storage";
 import { log } from "@/lib/log";
@@ -63,10 +63,14 @@ async function runRule(rule: RetentionRule, siblings: RetentionRule[], limit: nu
 
   if (rule.kind === "captures") {
     // Built with lt() so the cutoff goes out typed: postgres.js throws on a Date inside a raw sql template.
-    const doomed = db.select({ id: inboundCaptures.id }).from(inboundCaptures)
+    const doomed = await db.select({ id: inboundCaptures.id }).from(inboundCaptures)
       .where(and(eq(inboundCaptures.workspaceId, rule.workspaceId), lt(inboundCaptures.createdAt, before), sourceFilter(rule, others, sql`${inboundCaptures.source}`)))
       .limit(limit);
-    const rows = await db.delete(inboundCaptures).where(inArray(inboundCaptures.id, doomed)).returning({ id: inboundCaptures.id });
+    if (doomed.length === 0) return 0;
+    const ids = doomed.map(d => d.id);
+    const keys = await db.select({ key: attachments.storageKey }).from(attachments).where(inArray(attachments.captureId, ids));
+    const rows = await db.delete(inboundCaptures).where(inArray(inboundCaptures.id, ids)).returning({ id: inboundCaptures.id });
+    for (const k of keys) await deleteBytes(k.key).catch(() => undefined);
     return rows.length;
   }
 

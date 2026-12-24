@@ -1852,6 +1852,9 @@ export const accountUsersRelations = relations(accountUsers, ({ one }) => ({
 export const attachments = pgTable("attachments", {
   id: uuid("id").primaryKey().defaultRandom(),
   replyId: uuid("reply_id").references(() => replies.id, { onDelete: "cascade" }),
+  // Set while the file waits on an emailed capture; moves to reply_id when a
+  // teammate makes it a request (lib/items/create).
+  captureId: uuid("capture_id").references(() => inboundCaptures.id, { onDelete: "cascade" }),
   filename: text("filename").notNull(),
   contentType: varchar("content_type", { length: 128 }).notNull(),
   sizeBytes: integer("size_bytes").notNull(),
@@ -1864,6 +1867,7 @@ export const attachments = pgTable("attachments", {
   // (inArray(reply_id, …)); without this it's a seq scan that grows with the
   // workspace's total attachment count, not the thread's.
   byReply: index("attachments_reply_idx").on(t.replyId),
+  byCapture: index("attachments_capture_idx").on(t.captureId),
 }));
 
 export type Item = typeof items.$inferSelect;

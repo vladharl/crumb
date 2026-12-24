@@ -9,9 +9,10 @@ import { isBlockedSender } from "@/lib/items/delete";
 import { notifyVendorsOfCustomerReply, dashboardOriginFromHeaders } from "@/lib/customer-reply-notify";
 import { callerIpFromRequest, checkRateLimitAsync, tooManyRequests } from "@/lib/rate-limit";
 import { LIMITS } from "@/lib/validation";
+import { keepCaptureFiles, keepReplyFiles, limitMailFiles, readMailFiles, withSkipped } from "@/lib/attachments/inbound";
 import { emitEvent } from "@/lib/webhooks";
 import { log } from "@/lib/log";
-import { privacyFields, redactFor } from "@/lib/privacy/policy";
+import { redactFor } from "@/lib/privacy/policy";
 import { keepOriginals } from "@/lib/privacy/vault";
 
 export const dynamic = "force-dynamic";
@@ -45,6 +46,7 @@ type InboundPayload = {
   html?: string;
   message_id?: string;
   messageId?: string;
+  attachments?: unknown; // [{ filename, content_type, content (base64) }]
 };
 
 function pickReplyAddress(to: InboundPayload["to"]): { shortId: string; token: string } | null {
@@ -108,13 +110,13 @@ export async function POST(req: Request) {
   const senderEmail = extractSender(payload.from);
   if (!senderEmail) return NextResponse.json({ error: "no_sender" }, { status: 400 });
 
-  const bodyRaw = payload.text?.trim();
-  if (!bodyRaw) return NextResponse.json({ error: "empty_body" }, { status: 400 });
+  // A reply can be just a file, with no words.
+  const read = readMailFiles(payload.attachments);
+  const hasFiles = read.keep.length + read.skipped.length > 0;
+  const bodyRaw = payload.text?.trim() ?? "";
+  if (!bodyRaw && !hasFiles) return NextResponse.json({ error: "empty_body" }, { status: 400 });
   const stripped = stripQuotedTail(bodyRaw);
-  if (!stripped) return NextResponse.json({ error: "empty_after_quote_strip" }, { status: 400 });
-  // Cap to the same length as widget replies. Truncate (not reject) — a 4xx
-  // would just make the mail provider retry the same oversized payload.
-  const body = stripped.length > LIMITS.reply ? stripped.slice(0, LIMITS.reply) : stripped;
+  if (!stripped && !hasFiles) return NextResponse.json({ error: "empty_after_quote_strip" }, { status: 400 });
 
   // FB numbers are only unique per workspace, so on Cloud this shortId can name
   // an item in many workspaces. Load them all (joined to the workspace for its
@@ -162,6 +164,13 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, accepted: false, reason: "blocked" });
   }
 
+  const files = await limitMailFiles(row.itemWorkspaceId, senderEmail, read);
+  // Cap to the same length as widget replies. Truncate (not reject): a 4xx
+  // would just make the mail provider retry the same oversized payload.
+  const body = withSkipped(stripped, files.skipped);
+  const [ws] = await db.select().from(workspaces).where(eq(workspaces.id, row.itemWorkspaceId)).limit(1);
+  if (!ws) return NextResponse.json({ error: "item_not_found" }, { status: 404 });
+
   const messageId = normalizeMessageId(payload.message_id ?? payload.messageId);
   if (!messageId) {
     log.warn("inbound reply has no Message-ID, so a provider retry would post it twice", { scope: "crumb/inbound", shortId: parsed.shortId });
@@ -184,8 +193,6 @@ export async function POST(req: Request) {
   // auto-responder) waits in captures for a person to review, naming the
   // thread it answered, instead of vanishing. Still a 200: a 5xx would retry.
   if (!author) {
-    const [ws] = await db.select().from(workspaces).where(eq(workspaces.id, row.itemWorkspaceId)).limit(1);
-    if (!ws) return NextResponse.json({ error: "item_not_found" }, { status: 404 });
     const captureId = await createInboundCapture(ws, {
       source: "email",
       fromEmail: senderEmail,
@@ -195,12 +202,13 @@ export async function POST(req: Request) {
       externalId: messageId, // a retry is a no-op on the captures' unique index
       rawMeta: { message_id: messageId, reply_to: parsed.shortId },
     });
+    if (captureId) await keepCaptureFiles(ws, captureId, files.keep);
     return NextResponse.json(captureId
       ? { ok: true, accepted: false, reason: "unknown_sender", captureId }
       : { ok: true, accepted: false, reason: "duplicate" });
   }
 
-  const storedBody = redactFor(await privacyFields(row.itemWorkspaceId), body);
+  const storedBody = redactFor(ws, body);
   const [created] = await db.insert(replies).values({
     itemId: row.itemId,
     accountUserId: author.id,
@@ -213,6 +221,7 @@ export async function POST(req: Request) {
   // A retry of a message that already landed: nothing new to post or tell anyone.
   if (!created) return NextResponse.json({ ok: true, accepted: false, reason: "duplicate" });
   await keepOriginals(row.itemWorkspaceId, { itemId: row.itemId, replyId: created.id }, [["reply", body, storedBody]]);
+  await keepReplyFiles(ws, { id: created.id, body: storedBody, accountUserId: author.id }, files.keep);
 
   await db.update(items).set({ updatedAt: new Date() }).where(eq(items.id, row.itemId));
 
@@ -230,7 +239,7 @@ export async function POST(req: Request) {
   void notifyVendorsOfCustomerReply({
     itemId: row.itemId,
     customerName: author.name,
-    replyBody: body,
+    replyBody: body || `Sent ${files.keep.length === 1 ? "a file" : `${files.keep.length} files`}.`,
     dashboardOrigin: dashboardOriginFromHeaders(req),
   }).catch((err) => {
     log.error("inbound-reply notify failed", { scope: "crumb/inbound-reply", err });

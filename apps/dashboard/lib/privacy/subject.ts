@@ -1,7 +1,7 @@
 import "server-only";
 import { rolePerms } from "@/lib/permissions";
 import { createHash } from "node:crypto";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, or, sql } from "drizzle-orm";
 import {
   db, accountUsers, accounts, items, itemLogs, replies, attachments, inboundCaptures, replaySessions,
   usageEvents, publicFollows, replayChunks, roadmapFollows, customerNotifications, deletionLog,
@@ -76,6 +76,13 @@ const bySignalAuthor = (workspaceId: string, email: string) =>
 const byOutcomePerson = (workspaceId: string, email: string) =>
   and(eq(signalOutcomes.workspaceId, workspaceId), sql`lower(${signalOutcomes.person}) = ${email}`);
 
+// Files they sent: their uploads, and those on their emails still waiting as captures.
+const byFileSender = (workspaceId: string, email: string, ids: string[]) => or(
+  inArray(attachments.uploadedByAccountUserId, ids),
+  inArray(attachments.captureId, db.select({ id: inboundCaptures.id }).from(inboundCaptures)
+    .where(and(eq(inboundCaptures.workspaceId, workspaceId), sql`lower(${inboundCaptures.fromEmail}) = ${email}`))),
+);
+
 async function count(q: Promise<Array<{ n: number }>>): Promise<number> {
   const [row] = await q;
   return Number(row?.n ?? 0);
@@ -86,15 +93,15 @@ export async function findSubject(workspaceId: string, email: string): Promise<S
   const ids = who.map(p => p.id);
   const none = ids.length === 0;
   const n = sql<number>`count(*)::int`;
-  const [requests, messages, files, replays, events, roadmap] = none ? [0, 0, 0, 0, 0, 0] : await Promise.all([
+  const [requests, messages, replays, events, roadmap] = none ? [0, 0, 0, 0, 0] : await Promise.all([
     count(db.select({ n }).from(items).where(and(eq(items.workspaceId, workspaceId), inArray(items.submitterId, ids)))),
     count(db.select({ n }).from(replies).where(inArray(replies.accountUserId, ids))),
-    count(db.select({ n }).from(attachments).where(inArray(attachments.uploadedByAccountUserId, ids))),
     count(db.select({ n }).from(replaySessions).where(inArray(replaySessions.accountUserId, ids))),
     count(db.select({ n }).from(usageEvents).where(inArray(usageEvents.accountUserId, ids))),
     count(db.select({ n }).from(roadmapFollows).where(inArray(roadmapFollows.accountUserId, ids))),
   ]);
-  const [captures, publicF, sigs, outs] = await Promise.all([
+  const [files, captures, publicF, sigs, outs] = await Promise.all([
+    count(db.select({ n }).from(attachments).where(byFileSender(workspaceId, email, ids))),
     count(db.select({ n }).from(inboundCaptures).where(and(eq(inboundCaptures.workspaceId, workspaceId), sql`lower(${inboundCaptures.fromEmail}) = ${email}`))),
     count(db.select({ n }).from(publicFollows).where(and(eq(publicFollows.workspaceId, workspaceId), sql`lower(${publicFollows.email}) = ${email}`))),
     count(db.select({ n }).from(signals).where(bySignalAuthor(workspaceId, email))),
@@ -119,8 +126,8 @@ export async function exportSubject(workspaceId: string, email: string) {
       .from(items).leftJoin(itemLogs, eq(itemLogs.itemId, items.id)).where(and(eq(items.workspaceId, workspaceId), inArray(items.submitterId, ids))),
     none ? [] : db.select({ request: items.shortId, body: replies.body, createdAt: replies.createdAt })
       .from(replies).innerJoin(items, eq(items.id, replies.itemId)).where(and(inArray(replies.accountUserId, ids), eq(replies.internal, false))),
-    none ? [] : db.select({ name: attachments.filename, bytes: attachments.sizeBytes, createdAt: attachments.createdAt })
-      .from(attachments).where(inArray(attachments.uploadedByAccountUserId, ids)),
+    db.select({ name: attachments.filename, bytes: attachments.sizeBytes, createdAt: attachments.createdAt })
+      .from(attachments).where(byFileSender(workspaceId, email, ids)),
     none ? [] : db.select({ startedAt: replaySessions.startedAt })
       .from(replaySessions).where(inArray(replaySessions.accountUserId, ids)),
     none ? [] : db.select({ name: usageEvents.name, at: usageEvents.ts })
@@ -199,6 +206,9 @@ export async function deleteSubject(
     if (failed) log.warn("subject delete left files in storage", { scope: "crumb/privacy", workspaceId, failed });
     counts.people = (await db.delete(accountUsers).where(inArray(accountUsers.id, ids)).returning({ id: accountUsers.id })).length;
   }
+  const waiting = await db.delete(attachments).where(byFileSender(workspaceId, email, [])).returning({ key: attachments.storageKey });
+  for (const f of waiting) await deleteBytes(f.key).catch(() => log.warn("subject delete left a file in storage", { scope: "crumb/privacy", workspaceId }));
+  if (waiting.length) counts.files = (counts.files ?? 0) + waiting.length;
   counts.captures = (await db.delete(inboundCaptures)
     .where(and(eq(inboundCaptures.workspaceId, workspaceId), sql`lower(${inboundCaptures.fromEmail}) = ${email}`))
     .returning({ id: inboundCaptures.id })).length;

@@ -1,5 +1,5 @@
 import { byteRange } from "@/lib/byte-range";
-import { db, attachments, replies, items, workspaces } from "@crumb/db";
+import { db, attachments, inboundCaptures, replies, items, workspaces } from "@crumb/db";
 import { eq } from "drizzle-orm";
 import { CORS_HEADERS, fail, preflight, resolveCustomer } from "@/lib/public-api";
 import { getSession } from "@/lib/auth";
@@ -43,6 +43,7 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
       uploadedByWorkspaceUserId: attachments.uploadedByWorkspaceUserId,
       uploadedByAccountUserId: attachments.uploadedByAccountUserId,
       itemWorkspaceId: items.workspaceId,
+      captureWorkspaceId: inboundCaptures.workspaceId,
       itemSubmitterId: items.submitterId,
       itemQuarantinedAt: items.quarantinedAt,
       signingSecret: workspaces.signingSecret,
@@ -51,6 +52,7 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
     .leftJoin(replies, eq(replies.id, attachments.replyId))
     .leftJoin(items, eq(items.id, replies.itemId))
     .leftJoin(workspaces, eq(workspaces.id, items.workspaceId))
+    .leftJoin(inboundCaptures, eq(inboundCaptures.id, attachments.captureId))
     .where(eq(attachments.id, id))
     .limit(1);
   if (!row) return fail(404, "not_found");
@@ -66,6 +68,7 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
   if (session) {
     // Vendor: same workspace, or uploader.
     if (row.itemWorkspaceId && row.itemWorkspaceId === session.workspace.id) allowed = true;
+    if (row.captureWorkspaceId && row.captureWorkspaceId === session.workspace.id) allowed = true;
     if (!row.replyId && row.uploadedByWorkspaceUserId === session.user.id) allowed = true;
   }
 

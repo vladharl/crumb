@@ -63,6 +63,7 @@ export async function createItemFromCapture(input: {
     body: input.body,
     source: cap.source,
     sourceUrl,
+    captureId: cap.id,
   });
   if (!r.ok) return { ok: false, error: r.error };
 
