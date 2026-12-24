@@ -631,6 +631,24 @@ class Crumb {
         body: jsonEncode({...w, 'body': _cut(body.trim(), 20000), if (ids.isNotEmpty) 'attachment_ids': ids})).timeout(const Duration(seconds: 30)));
   }
 
+  /// Push notifications when your team replies. [token] is this phone's
+  /// Firebase Cloud Messaging token. Call it after [identify], at each start
+  /// and when Firebase hands out a new token.
+  Future<void> registerPush(String token) => _device('POST', {
+        'token': token, 'platform': context.platform ?? (Platform.isIOS ? 'ios' : 'android'),
+        if (context.locale case final l?) 'locale': _cut(l, 16),
+      });
+
+  /// Call it at sign-out, before identify(null).
+  Future<void> unregisterPush(String token) => _device('DELETE', {'token': token});
+
+  Future<void> _device(String method, Map<String, dynamic> body) => _ask((h, w) async {
+        final r = http.Request(method, Uri.parse('$_base/api/v1/devices'))
+          ..headers.addAll({...h, 'Content-Type': 'application/json'})
+          ..body = jsonEncode({...w, ...body});
+        return http.Response.fromStream(await _http.send(r).timeout(const Duration(seconds: 30)));
+      });
+
   /// Turns a recording into a filled-in form for the customer to check. Crumb
   /// stores nothing. It can take over a minute. When it fails, send the
   /// recording with [submitVoice] instead.

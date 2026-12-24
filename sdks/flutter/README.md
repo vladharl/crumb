@@ -59,6 +59,21 @@ CrumbScope(
 Crumb turns the recording into a filled-in form, and the customer checks it
 and sends. The microphone shows only when your workspace can read recordings.
 
+## Push notifications
+
+With [Firebase set up](../README.md#push-notifications) and `firebase_messaging`:
+
+```dart
+final fcm = FirebaseMessaging.instance;
+await crumb.registerPush((await fcm.getToken())!);        // after sign-in
+fcm.onTokenRefresh.listen(crumb.registerPush);
+FirebaseMessaging.onMessageOpenedApp.listen((m) {         // the customer tapped it
+  final id = m.data['crumb_request'];
+  if (id != null) CrumbScreens.openRequest(context, id);
+});
+await crumb.unregisterPush((await fcm.getToken())!);      // at sign-out, before identify(null)
+```
+
 ## Your own screens
 
 ```dart

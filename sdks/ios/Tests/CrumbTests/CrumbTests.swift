@@ -285,6 +285,18 @@ final class CrumbTests: XCTestCase {
         XCTAssertTrue(CrumbStrings.table.values.allSatisfy { Set($0.keys) == en })
     }
 
+    func testRegistersThePhoneForPush() async throws {
+        let tr = FakeTransport { _, n in n == 1 ? ok("{}", 401) : ok(#"{"ok":true}"#, 200) }
+        let c = Crumb(baseURL: "https://c.test", store: MemoryStore(), context: DeviceContext(platform: "ios", locale: "fr-CA"), transport: tr)
+        await c.identify(.token { "tok" })
+        try await c.registerPush("fcm-1")
+        XCTAssertEqual(tr.body(1) as? [String: String], ["token": "fcm-1", "platform": "ios", "locale": "fr-CA"])
+        try await c.unregisterPush("fcm-1")
+        XCTAssertEqual(tr.requests[2].httpMethod, "DELETE")
+        XCTAssertEqual(tr.requests[2].url?.path, "/api/v1/devices")
+        XCTAssertEqual(tr.body(2) as? [String: String], ["token": "fcm-1"])
+    }
+
     func testBackoff() {
         XCTAssertEqual([1, 2, 3, 20].map(Crumb.backoff), [5, 10, 20, 1800])
     }

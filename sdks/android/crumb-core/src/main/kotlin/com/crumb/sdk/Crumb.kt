@@ -354,6 +354,24 @@ class Crumb(
         }
     }
 
+    /**
+     * Push notifications when your team replies. [token] is this phone's
+     * Firebase Cloud Messaging token. Call it after identify(), at each start
+     * and in onNewToken. Waits for the network: call it off the main thread.
+     */
+    fun registerPush(token: String): Unit = blocking {
+        call("devices", buildJsonObject {
+            put("token", token)
+            put("platform", context.platform ?: "android")
+            context.locale?.let { put("locale", it.take(16)) }
+        })
+    }
+
+    /** Call it at sign-out, before identify(null). Waits for the network. */
+    fun unregisterPush(token: String): Unit = blocking {
+        call("devices", buildJsonObject { put("token", token) }, delete = true)
+    }
+
     private fun <T> blocking(f: () -> T): T = try {
         executor.submit<T> { f() }.get(90, TimeUnit.SECONDS)
     } catch (e: java.util.concurrent.ExecutionException) {
@@ -363,7 +381,7 @@ class Crumb(
     private fun authed() = try { auth() } catch (e: Exception) { throw CrumbException(if (identity == null) "not_identified" else "token_unavailable") }
 
     // One call as the customer: a fresh token once on 401.
-    private fun call(path: String, body: JsonObject? = null): JsonObject {
+    private fun call(path: String, body: JsonObject? = null, delete: Boolean = false): JsonObject {
         var again = false
         while (true) {
             val (headers, who) = authed()
@@ -376,7 +394,8 @@ class Crumb(
                     transport.get("$base/api/v1/$path" + if (qs.isEmpty()) "" else "?$qs", headers)
                 } else {
                     val full = JsonObject(who.mapValues { JsonPrimitive(it.value) } + body)
-                    transport.post("$base/api/v1/$path", headers + ("Content-Type" to "application/json"), full.toString())
+                    val h = headers + ("Content-Type" to "application/json")
+                    if (delete) transport.delete("$base/api/v1/$path", h, full.toString()) else transport.post("$base/api/v1/$path", h, full.toString())
                 }
             } catch (e: java.io.IOException) {
                 throw CrumbException("offline")
@@ -664,6 +683,7 @@ data class HttpResponse(val status: Int, val body: String)
 interface Transport {
     fun post(url: String, headers: Map<String, String>, body: String): HttpResponse
     fun get(url: String, headers: Map<String, String>): HttpResponse
+    fun delete(url: String, headers: Map<String, String>, body: String): HttpResponse = throw java.io.IOException("delete is not supported")
     /** multipart/form-data: the text fields, then one `file` part. */
     fun upload(url: String, headers: Map<String, String>, fields: Map<String, String>, fileName: String, mime: String, bytes: ByteArray): HttpResponse =
         throw UnsupportedOperationException("upload")
@@ -676,6 +696,7 @@ interface Transport {
 class HttpTransport(private val timeoutMs: Int = 15_000) : Transport {
     override fun post(url: String, headers: Map<String, String>, body: String) = call("POST", url, headers, body)
     override fun get(url: String, headers: Map<String, String>) = call("GET", url, headers, null as ByteArray?)
+    override fun delete(url: String, headers: Map<String, String>, body: String) = call("DELETE", url, headers, body)
 
     override fun upload(url: String, headers: Map<String, String>, fields: Map<String, String>, fileName: String, mime: String, bytes: ByteArray) =
         upload(url, headers, fields, fileName, mime, bytes, timeoutMs)

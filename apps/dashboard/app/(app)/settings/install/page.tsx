@@ -8,6 +8,8 @@ import { SecretReveal } from "./SecretReveal";
 import { Snippet } from "./CopySnippetButton";
 import { SigningExamples } from "./SigningExamples";
 import { MobileSdks } from "./MobileSdks";
+import { PushKey } from "./PushKey";
+import { connectedFirebase } from "@/lib/push";
 import { TryWidget } from "./TryWidget";
 import { WidgetStatus } from "./WidgetStatus";
 import { installSnippets } from "./snippets";
@@ -19,6 +21,7 @@ export const metadata = { title: "Widget · Settings" };
 export default async function InstallPage() {
   const { workspace, user } = await getActiveSession();
   const cloud = isCloud();
+  const push = await connectedFirebase(workspace.id);
   const s = installSnippets(headers(), workspace.slug);
   const inboundDomain = process.env.CRUMB_INBOUND_DOMAIN?.trim() || null;
   // The capture address only verifies when CRUMB_INBOUND_SECRET signs it.
@@ -93,6 +96,7 @@ export default async function InstallPage() {
             Reports wait on the phone until there is a network. Each one carries the device, OS and app version.
           </p>
           <MobileSdks sdks={s.mobile} />
+          <PushKey projectId={push?.projectId ?? null} broken={!!push?.brokenAt} canEdit={may(user, "connections.manage")} />
         </div>
       </Card>
 

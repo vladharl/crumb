@@ -11,6 +11,9 @@ import kotlin.test.assertTrue
 class FakeTransport(val respond: (url: String, headers: Map<String, String>, body: String?, n: Int) -> HttpResponse) : Transport {
     val calls = mutableListOf<Triple<String, Map<String, String>, String?>>()
     val uploads = mutableListOf<Pair<String, ByteArray>>()
+    override fun delete(url: String, headers: Map<String, String>, body: String): HttpResponse {
+        calls += Triple("DELETE $url", headers, body); return respond(url, headers, body, calls.size)
+    }
     override fun upload(url: String, headers: Map<String, String>, fields: Map<String, String>, fileName: String, mime: String, bytes: ByteArray): HttpResponse {
         calls += Triple(url, headers, null); uploads += "$fileName|$mime" to bytes
         return respond(url, headers, null, calls.size)
@@ -259,6 +262,19 @@ class CrumbTest {
         assertEquals<SubmitState>(SubmitState.Refused("submitter_blocked"), c.state(c.submit(FeedbackType.BUG, "one")))
         assertEquals<SubmitState>(SubmitState.Sent, c.state(c.submit(FeedbackType.BUG, "two")))
         assertEquals<SubmitState>(SubmitState.Waiting, c.state(c.submit(FeedbackType.BUG, "three")))
+        c.shutdown()
+    }
+
+    @Test
+    fun registersThePhoneForPush() {
+        val tr = FakeTransport { _, _, _, n -> if (n == 1) HttpResponse(401, "{}") else HttpResponse(200, """{"ok":true}""") }
+        val c = Crumb("https://c.test", MemoryStore(), DeviceContext(platform = "android", locale = "fr-CA"), transport = tr)
+        assertEquals("not_identified", runCatching { c.registerPush("fcm-1") }.exceptionOrNull().let { (it as CrumbException).code })
+        c.identify(Identity.Token { "tok" })
+        c.registerPush("fcm-1")
+        assertEquals("""{"token":"fcm-1","platform":"android","locale":"fr-CA"}""", tr.calls[1].third)
+        c.unregisterPush("fcm-1")
+        assertEquals("DELETE https://c.test/api/v1/devices", tr.calls[2].first)
         c.shutdown()
     }
 

@@ -66,6 +66,20 @@ const audio = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
 Crumb turns the recording into a filled-in form, and the customer checks it
 and sends. The microphone shows only when your workspace can read recordings.
 
+## Push notifications
+
+With [Firebase set up](../README.md#push-notifications) and
+`@react-native-firebase/messaging`:
+
+```ts
+await crumb.registerPush(await messaging().getToken());         // after sign-in
+messaging().onTokenRefresh(t => crumb.registerPush(t));
+messaging().onNotificationOpenedApp(m => {                      // the customer tapped it
+  if (m.data?.crumb_request) openRequest(String(m.data.crumb_request));
+});
+await crumb.unregisterPush(await messaging().getToken());       // at sign-out, before identify(null)
+```
+
 ## Your own screens
 
 ```ts

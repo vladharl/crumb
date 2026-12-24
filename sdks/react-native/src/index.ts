@@ -4,7 +4,7 @@
 //
 //   import AsyncStorage from "@react-native-async-storage/async-storage";
 //   import NetInfo from "@react-native-community/netinfo";   // optional
-//   import { startCrumb } from "@crumb/react-native";
+//   import { startCrumb } from "crumb-react-native";
 //
 //   export const crumb = startCrumb({
 //     baseUrl: "https://crumb.example.com",

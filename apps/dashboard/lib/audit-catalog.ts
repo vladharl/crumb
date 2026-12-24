@@ -36,6 +36,8 @@ export const AUDIT_ACTIONS = {
   "tracker.disconnected":    "Disconnected a tracker",
   "tracker.cases_updated":   "Changed ServiceNow case intake",
   "success.connected":       "Connected Gainsight",
+  "push.connected":          "Added a Firebase key",
+  "push.disconnected":       "Removed the Firebase key",
   "success.disconnected":    "Disconnected Gainsight",
   "analytics.connected":     "Connected a product analytics tool",
   "analytics.disconnected":  "Disconnected a product analytics tool",

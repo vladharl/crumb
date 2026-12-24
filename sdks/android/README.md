@@ -33,6 +33,21 @@ to your manifest. Crumb turns the recording into a filled-in form, and the
 customer checks it and sends. The microphone shows only when your workspace
 can read recordings.
 
+## Push notifications
+
+With [Firebase set up](../README.md#push-notifications):
+
+```kotlin
+// after sign-in, and in FirebaseMessagingService.onNewToken; off the main thread
+crumb.registerPush(token)
+// in your launcher activity: the customer tapped it
+intent.getStringExtra("crumb_request")?.let { CrumbUi.openRequest(this, it) }
+// at sign-out, before identify(null)
+crumb.unregisterPush(token)
+```
+
+Android 13 and newer ask the customer for `POST_NOTIFICATIONS`.
+
 ## Your own screens
 
 ```kotlin
