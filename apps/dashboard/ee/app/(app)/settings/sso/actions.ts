@@ -1,13 +1,15 @@
 "use server";
 
+import { builtInAllow, denied, GRANT_ERROR, may, mayGrant } from "@/lib/permissions";
 import { revalidatePath } from "next/cache";
 import { resolveTxt } from "node:dns/promises";
 import { and, eq, isNotNull, isNull } from "drizzle-orm";
-import { db, customRoles, scimGroups, scimTokens, ssoConnections, ssoDomains } from "@crumb/db";
+import { db, scimGroups, scimTokens, ssoConnections, ssoDomains } from "@crumb/db";
 import { auditAs } from "@/lib/audit-server";
 import { applyGroupRoles } from "@/ee/lib/sso/group-roles";
 import { requireSession } from "@/lib/auth";
 import { permsFor } from "@/lib/permissions-db";
+import { readRole } from "@/lib/team/access";
 import { scimEntitled, ssoEntitled } from "@/lib/sso-gate";
 import { seal } from "@/lib/crypto-at-rest";
 import { newScimToken } from "@/ee/lib/sso/scim";
@@ -16,14 +18,15 @@ import { cleanCert, normalizeDomain } from "@/ee/lib/sso/settings";
 // Licensed under the Business Source License 1.1 (see ee/LICENSE).
 
 type Result<T = undefined> = { ok: true; value?: T } | { ok: false; error: string };
-const NOPE = { ok: false as const, error: "Only admins with full access on Enterprise can change this." };
+const NOPE = { ok: false as const, error: "Your role can't change this." };
 
 async function admin(feature: "sso" | "scim" = "sso") {
   const s = await requireSession();
-  if (s.user.role !== "admin") return null;
+  if (!may(s.user, "security.manage")) return null;
   if (!(feature === "sso" ? ssoEntitled : scimEntitled)(s.workspace)) return null;
-  // Sign-in settings decide who gets which role, so they take full access.
-  if ((await permsFor(s.user)).deny.size) return null;
+  // Sign-in settings decide who gets which role, up to Admin, so they take
+  // everything an admin has.
+  if (!mayGrant(await permsFor(s.user), denied(builtInAllow("admin")))) return null;
   return s;
 }
 const done = () => revalidatePath("/settings/sso");
@@ -45,7 +48,8 @@ export type ConnectionInput = {
 export async function saveConnection(input: ConnectionInput): Promise<Result> {
   const s = await admin();
   if (!s) return NOPE;
-  const jitRole = input.jitRole === "pm" ? "pm" : "viewer";
+  const jitRole = ["pm", "support"].includes(input.jitRole) ? input.jitRole : "viewer";
+  if (!mayGrant(s.user.perms, denied((await readRole(s.workspace.id, jitRole))!.allow))) return { ok: false, error: GRANT_ERROR };
   const [prev] = await db.select().from(ssoConnections).where(eq(ssoConnections.workspaceId, s.workspace.id));
   let fields: Partial<typeof ssoConnections.$inferInsert>;
   if (input.protocol === "saml") {
@@ -167,18 +171,16 @@ export async function revokeScimToken(id: string): Promise<Result> {
 export async function setGroupRole(groupId: string, key: string): Promise<Result<number>> {
   const s = await admin("scim");
   if (!s) return NOPE;
-  let label = key;
-  if (key.startsWith("custom:")) {
-    const [cr] = await db.select({ name: customRoles.name }).from(customRoles)
-      .where(and(eq(customRoles.workspaceId, s.workspace.id), eq(customRoles.id, key.slice(7))));
-    if (!cr) return { ok: false, error: "That role is gone." };
-    label = cr.name;
-  } else if (key && !["admin", "pm", "viewer"].includes(key)) return { ok: false, error: "Pick a role." };
+  // Owners are made by owners, in Team & roles.
+  const role = key && key !== "owner" ? await readRole(s.workspace.id, key) : null;
+  if (key && !role) return { ok: false, error: "Pick a role." };
+  // Everyone in the group gets it, so nobody maps a role with more than they have.
+  if (role && !mayGrant(s.user.perms, denied(role.allow))) return { ok: false, error: GRANT_ERROR };
   const [g] = await db.update(scimGroups).set({ roleKey: key || null, updatedAt: new Date() })
     .where(and(eq(scimGroups.id, groupId), eq(scimGroups.workspaceId, s.workspace.id)))
     .returning();
   if (!g) return { ok: false, error: "Group not found." };
-  await auditAs(s.workspace.id, s.user, { action: "scim.group_mapped", target: { type: "scim_group", id: g.id, label: g.displayName }, meta: { role: key ? label : null } });
+  await auditAs(s.workspace.id, s.user, { action: "scim.group_mapped", target: { type: "scim_group", id: g.id, label: g.displayName }, meta: { role: role?.name ?? null } });
   const changed = await applyGroupRoles(s.workspace.id, g.memberIds);
   done();
   revalidatePath("/settings/team");

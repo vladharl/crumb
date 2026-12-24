@@ -848,7 +848,7 @@ Tool failure reasons. Over MCP, a sentence on what to do follows the code (`not_
 
 | Reason | Meaning |
 | --- | --- |
-| `forbidden` | The key's creator is a viewer. Writes need an admin or PM; viewers can still post internal notes. |
+| `forbidden` | The role of the key's creator doesn't allow this. A key can do no more than the person who made it. Anyone can still post internal notes. |
 | `not_found` | No item with that `short_id` in this workspace. |
 | `bad_status` | Not a status your team can set (customers alone set `resolved`). |
 | `reason_required` | `declined`, `deferred` and `duplicate` need a `reason`, and so does `planned` when the workspace keeps a decision log. |
@@ -1298,7 +1298,7 @@ Set up in **Settings > SSO and SCIM**. On Crumb Cloud they come with an Enterpri
 - **OIDC**: the redirect URI is `/api/v1/sso/<workspace>/oidc/callback`. Crumb uses PKCE and checks `email_verified`.
 - **Domains**: an IdP may sign in only addresses on a domain the workspace verified with a DNS TXT record `crumb-verify=<token>`.
 - **Require SSO**: teammates must use the IdP. Admins can still use an email link.
-- **SCIM**: base URL `/api/scim/v2`, bearer token from the settings page. Supports `Users` (GET with `eq` filters on `userName`, `externalId`, `emails.value`; POST; PUT; PATCH; DELETE) and `Groups` (GET, POST, PUT, PATCH, DELETE), plus `ServiceProviderConfig`, `ResourceTypes` and `Schemas`. DELETE or `active: false` turns a teammate off: their sessions end and their API keys stop working. SCIM can't turn off the last admin. Groups are stored with their members. In Settings, map a group to a role (Admin, PM, Viewer or a custom role): members get the strongest role of their mapped groups. The last admin is never demoted.
+- **SCIM**: base URL `/api/scim/v2`, bearer token from the settings page. Supports `Users` (GET with `eq` filters on `userName`, `externalId`, `emails.value`; POST; PUT; PATCH; DELETE) and `Groups` (GET, POST, PUT, PATCH, DELETE), plus `ServiceProviderConfig`, `ResourceTypes` and `Schemas`. DELETE or `active: false` turns a teammate off: their sessions end and their API keys stop working. SCIM can't turn off the last owner. Groups are stored with their members. In Settings, map a group to a role (Admin, PM, Support, Viewer or a custom role): members get the strongest role of their mapped groups. A group never changes an owner, or someone whose role was set in Crumb.
 
 ## Operator endpoints
 

@@ -1,3 +1,4 @@
+import { may } from "@/lib/permissions";
 import { NextResponse } from "next/server";
 import { getActiveSession } from "@/lib/server";
 import { getChunk } from "@/lib/replay/read";
@@ -13,6 +14,7 @@ export async function GET(
   { params }: { params: { id: string; seq: string } },
 ) {
   const session = await getActiveSession();
+  if (!may(session.user, "recordings.view")) return NextResponse.json({ error: "forbidden" }, { status: 403 });
   const seq = Number.parseInt(params.seq, 10);
   if (!Number.isFinite(seq) || seq < 0) {
     return NextResponse.json({ error: "bad_sequence" }, { status: 400 });

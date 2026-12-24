@@ -1,8 +1,10 @@
+import type { SessionUser } from "@/lib/auth";
+import { may } from "@/lib/permissions";
 import "server-only";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import {
   db, items, agentProposals, conversations, conversationMessages, dedupeSuggestions, roadmapFollows, initiatives, productAreas,
-  type Workspace, type WorkspaceUser,
+  type Workspace,
 } from "@crumb/db";
 import { routeItem } from "@/lib/routing-db";
 import { settleItem } from "@/lib/flow/run";
@@ -15,8 +17,8 @@ import { mergeItems } from "@/app/(app)/thread/[shortId]/actions";
 
 export type DecideResult = { ok: true; status: "accepted" | "rejected" | "stale" } | { ok: false; error: string };
 
-export async function decideProposal(ws: Workspace, user: WorkspaceUser, id: string, yes: boolean): Promise<DecideResult> {
-  if (user.role !== "admin" && user.role !== "pm") return { ok: false, error: "forbidden" };
+export async function decideProposal(ws: Workspace, user: SessionUser, id: string, yes: boolean): Promise<DecideResult> {
+  if (!may(user, "requests.edit")) return { ok: false, error: "forbidden" };
   const [p] = await db.select().from(agentProposals)
     .where(and(eq(agentProposals.id, id), eq(agentProposals.workspaceId, ws.id))).limit(1);
   if (!p) return { ok: false, error: "not_found" };

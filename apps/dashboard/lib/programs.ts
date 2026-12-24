@@ -28,7 +28,7 @@ export const PROGRAM_MESSAGES = {
   work_email: "Sign in with your work email on your startup's domain to apply.",
   domain: "Your sign-in email must be on your startup's domain to apply.",
   cloud: "The program is for Crumb Cloud.",
-  admin: "Only admins can apply.",
+  admin: "Your role can't apply for this.",
   paid: "This workspace already has a paid plan.",
   joined: "This workspace is already in the program.",
   kind: "Pick open source or startup.",

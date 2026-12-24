@@ -1,3 +1,4 @@
+import { may } from "@/lib/permissions";
 import { desc, eq } from "drizzle-orm";
 import { db, signalSources } from "@crumb/db";
 import { getActiveSession } from "@/lib/server";
@@ -21,7 +22,7 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
       reviewKinds={{ on: new Set(rows.map((r) => r.kind)), fix: new Set(rows.filter(broken).map((r) => r.kind)) }}
       reviews={
         <SourcesPanel
-          canEdit={user.role === "admin" && !isDemo(workspace)}
+          canEdit={may(user, "connections.manage") && !isDemo(workspace)}
           allowed={integrationsAllowed(workspace)}
           sources={rows.map((r) => ({
             id: r.id, kind: r.kind, name: r.name, config: r.config as Record<string, string>, status: r.status, error: r.error,

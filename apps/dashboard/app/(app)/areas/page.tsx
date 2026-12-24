@@ -22,7 +22,7 @@ import { filterable, hasAccountFilters, readAccountFilters } from "@/lib/account
 import { filterCohorts } from "@/lib/integrations/analytics/cohorts";
 import { listFields } from "@/lib/custom-fields-db";
 import { getPerms } from "@/lib/permissions-server";
-import { can } from "@/lib/permissions";
+import { can, may } from "@/lib/permissions";
 import { maskArrDeep } from "@/lib/arr-mask";
 
 export const dynamic = "force-dynamic";
@@ -31,7 +31,7 @@ export const metadata = { title: "Areas" };
 export default async function AreasPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const { workspace, user } = await getActiveSession();
-  const canEdit = user.role === "admin" || user.role === "pm";
+  const canEdit = may(user, "roadmap.edit");
   // ?s=shipped,planned picks the statuses to count; none means open ones.
   const asked = (sp.s ?? "").split(",").filter((x) => (MAP_STATUSES as string[]).includes(x));
   const statusList = asked.length && !isDefaultStatuses(asked) ? asked : null;

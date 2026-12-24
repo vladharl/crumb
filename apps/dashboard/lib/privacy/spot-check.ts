@@ -1,4 +1,5 @@
 import "server-only";
+import type { Perms } from "@/lib/permissions";
 import { and, asc, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { db, items, replies, phiSpotChecks, workspaces } from "@crumb/db";
 import { auditAs } from "@/lib/audit-server";
@@ -14,15 +15,15 @@ import { reportPhi } from "./vault";
 export const SPOT_SIZES = [100, 500, 1000] as const;
 const WINDOW_DAYS = 90;
 
-type Actor = { id: string; name: string; email?: string | null; role: string };
+type Actor = { id: string; name: string; email?: string | null; role: string; perms: Perms };
 type Fail = { ok: false; error: string };
 
 async function reviewerWs(workspaceId: string, user: Actor) {
   const [ws] = await db.select({
-    id: workspaces.id, enterprise: workspaces.enterprise, redactKinds: workspaces.redactKinds, phiReviewerIds: workspaces.phiReviewerIds,
+    id: workspaces.id, enterprise: workspaces.enterprise, redactKinds: workspaces.redactKinds,
   }).from(workspaces).where(eq(workspaces.id, workspaceId)).limit(1);
   if (!ws || !phiOn(ws)) return { ok: false, error: "Health information protection is off for this workspace." } as Fail;
-  if (!isPhiReviewer(ws, user)) return { ok: false, error: "Only PHI reviewers run spot checks." } as Fail;
+  if (!isPhiReviewer(user)) return { ok: false, error: "Only PHI reviewers run spot checks." } as Fail;
   return { ok: true as const, ws };
 }
 

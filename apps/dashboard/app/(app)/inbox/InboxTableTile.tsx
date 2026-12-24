@@ -2,7 +2,7 @@ import { itemReachSql } from "@/lib/asker-sql";
 import { decisionLogOn } from "@/lib/workflow";
 import { listFields } from "@/lib/custom-fields-db";
 import { getPerms } from "@/lib/permissions-server";
-import { can } from "@/lib/permissions";
+import { can, may } from "@/lib/permissions";
 import { maskArrDeep } from "@/lib/arr-mask";
 import { filterable } from "@/lib/account-filters";
 import {
@@ -370,11 +370,11 @@ export async function InboxTableTile() {
   // A role without "See ARR" gets ranked stand-ins (lib/arr-mask).
   const arrHidden = !can(perms, "arr.view");
   const rows = arrHidden ? maskArrDeep(rawRows) : rawRows;
-  const isAdmin = me.role === "admin";
-  const canManageInitiatives = me.role === "admin" || me.role === "pm";
+  const isAdmin = may(me, "settings.manage");
+  const canManageInitiatives = may(me, "requests.edit");
   // Viewers are read-only — gates the bulk status/assign bar. (Same expr as
   // canManageInitiatives today, but kept distinct for clarity of intent.)
-  const canWrite = me.role === "admin" || me.role === "pm";
+  const canWrite = may(me, "requests.edit");
   // AI clustering is gated on the workspace's plan entitlement (cloud-only
   // by construction) — controls whether the "Cluster selected" UI shows.
   const aiEntitled = hasFeature(workspace, "ai");

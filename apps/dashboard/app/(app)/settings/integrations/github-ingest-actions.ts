@@ -1,5 +1,6 @@
 "use server";
 
+import { may } from "@/lib/permissions";
 import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 import { db, workspaces } from "@crumb/db";
@@ -13,7 +14,7 @@ export type Result = { ok: true } | { ok: false; error: string };
 
 export async function listIngestRepos(): Promise<{ ok: true; repos: string[] } | { ok: false; error: string }> {
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin") return { ok: false, error: "Only admins can change this." };
+  if (!may(user, "connections.manage")) return { ok: false, error: "Your role can't change this." };
   const access = githubAccess(workspace);
   if (!access) return { ok: false, error: "Connect GitHub first." };
   try {
@@ -25,7 +26,7 @@ export async function listIngestRepos(): Promise<{ ok: true; repos: string[] } |
 
 export async function saveGithubIngest(input: { repos: string[]; read: "both" | "issues" | "discussions"; label: string; writeBack: boolean }): Promise<Result> {
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin" || isDemo(workspace)) return { ok: false, error: "Only admins can change this." };
+  if (!may(user, "connections.manage") || isDemo(workspace)) return { ok: false, error: "Your role can't change this." };
   const before = readGithubIngest(workspace.githubIngest);
   const next = readGithubIngest({
     repos: input.repos.filter(r => nameInScope(workspace.githubRepos, r)),

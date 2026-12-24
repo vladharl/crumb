@@ -1,5 +1,6 @@
 "use server";
 
+import { may } from "@/lib/permissions";
 import { revalidatePath } from "next/cache";
 import { and, eq } from "drizzle-orm";
 import { db, workspaces, retentionRules, workspaceUsers } from "@crumb/db";
@@ -17,7 +18,7 @@ type Result<T = undefined> = { ok: true; value?: T } | { ok: false; error: strin
 
 async function admin() {
   const s = await requireSession();
-  if (s.user.role !== "admin") return null;
+  if (!may(s.user, "security.manage")) return null;
   return s;
 }
 const ADMIN_ONLY = { ok: false as const, error: "Only workspace admins can change privacy settings." };
@@ -107,15 +108,12 @@ export async function deletePerson(email: string): Promise<Result<{ counts: Reco
 
 const VAULT_DAYS = [7, 30, 90, 365];
 
-export async function savePhi(input: { on: boolean; scanFiles: boolean; vault: boolean; vaultDays: number; reviewerIds: string[] }): Promise<Result> {
+export async function savePhi(input: { on: boolean; scanFiles: boolean; vault: boolean; vaultDays: number }): Promise<Result> {
   const s = await admin();
   if (!s) return ADMIN_ONLY;
   if (!phiEntitled(s.workspace)) return { ok: false, error: "Health information protection is part of Crumb Enterprise." };
   if (!VAULT_DAYS.includes(Number(input.vaultDays))) return { ok: false, error: "Pick how long to keep originals." };
   if (input.vault && !vaultReady()) return { ok: false, error: "The vault needs CRUMB_ENCRYPTION_KEY on the server." };
-  const members = await db.select({ id: workspaceUsers.id }).from(workspaceUsers).where(eq(workspaceUsers.workspaceId, s.workspace.id));
-  const known = new Set(members.map(m => m.id));
-  const reviewerIds = [...new Set((input.reviewerIds ?? []).filter(id => known.has(id)))];
   const kinds = s.workspace.redactKinds.filter(k => k !== "phi");
   if (input.on) kinds.push("phi");
   await db.update(workspaces).set({
@@ -123,11 +121,10 @@ export async function savePhi(input: { on: boolean; scanFiles: boolean; vault: b
     phiScanFiles: input.scanFiles === true,
     phiVault: input.vault === true,
     phiVaultDays: Number(input.vaultDays),
-    phiReviewerIds: reviewerIds,
   }).where(eq(workspaces.id, s.workspace.id));
   await auditAs(s.workspace.id, s.user, {
     action: "privacy.updated",
-    meta: { phi: input.on === true, phi_scan_files: input.scanFiles === true, phi_vault: input.vault === true, phi_vault_days: Number(input.vaultDays), phi_reviewers: reviewerIds.length },
+    meta: { phi: input.on === true, phi_scan_files: input.scanFiles === true, phi_vault: input.vault === true, phi_vault_days: Number(input.vaultDays) },
   });
   revalidatePath("/settings/privacy");
   return { ok: true };

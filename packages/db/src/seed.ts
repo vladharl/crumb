@@ -29,8 +29,8 @@ async function main() {
   if (!southbeam) throw new Error("workspace insert failed");
 
   const wsUsers = await db.insert(workspaceUsers).values([
-    { workspaceId: southbeam.id, email: "lina@southbeam.io",  name: "Lina Rivers", role: "admin", initials: "LR" },
-    { workspaceId: southbeam.id, email: "sarah@southbeam.io", name: "Sarah Klein", role: "admin", initials: "SK" },
+    { workspaceId: southbeam.id, email: "lina@southbeam.io",  name: "Lina Rivers", role: "admin", isOwner: true, initials: "LR" },
+    { workspaceId: southbeam.id, email: "sarah@southbeam.io", name: "Sarah Klein", role: "admin", isOwner: true, initials: "SK" },
     { workspaceId: southbeam.id, email: "jamie@southbeam.io", name: "Jamie Kim",   role: "pm",    initials: "JK" },
     { workspaceId: southbeam.id, email: "ravi@southbeam.io",  name: "Ravi Patel",  role: "pm",    initials: "RP" },
   ]).returning();

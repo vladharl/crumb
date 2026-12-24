@@ -1,3 +1,4 @@
+import { may } from "@/lib/permissions";
 import "server-only";
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
@@ -45,7 +46,7 @@ export async function verifyCallback(
     return { ok: false, redirect: redirectToSettings(req, provider, "error_wrong_workspace") };
   }
   // Same gate as the start*Install actions (settings/integrations/actions.ts).
-  if (session.user.role !== "admin") {
+  if (!may(session.user, "connections.manage")) {
     return { ok: false, redirect: redirectToSettings(req, provider, "error_forbidden") };
   }
   return { ok: true, workspaceId: v.workspaceId, userId: session.user.id, data: v.data };

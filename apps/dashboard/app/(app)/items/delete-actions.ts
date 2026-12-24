@@ -1,5 +1,6 @@
 "use server";
 
+import { may } from "@/lib/permissions";
 import { revalidatePath } from "next/cache";
 import { getActiveSession } from "@/lib/server";
 import { deleteItems as deleteItemsCore, type DeleteMode } from "@/lib/items/delete";
@@ -17,7 +18,7 @@ export async function deleteItems(
   const { workspace, user } = await getActiveSession();
   try {
     const r = await deleteItemsCore(
-      { workspaceId: workspace.id, actorWorkspaceUserId: user.id, role: user.role as VendorRole },
+      { workspaceId: workspace.id, actorWorkspaceUserId: user.id, role: user.role, perms: user.perms },
       { shortIds, mode, withMerged: withMerged === true },
     );
     // Items count everywhere: inbox, threads, accounts, initiatives, Insights.

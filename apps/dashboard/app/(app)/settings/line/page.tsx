@@ -1,3 +1,4 @@
+import { may } from "@/lib/permissions";
 import { headers } from "next/headers";
 import QRCode from "qrcode";
 import { buildLineAddress, inboundSecret } from "@/lib/inbound-address";
@@ -25,7 +26,7 @@ export default async function LineSettingsPage() {
   return (
     <LineSettings
       initial={readLine(ws.line)}
-      isAdmin={user.role === "admin"}
+      isAdmin={may(user, "settings.manage")}
       cloud={isCloud()}
       entitled={hasFeature(ws, "ai")}
       modelReady={lineAgentConfigured()}

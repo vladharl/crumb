@@ -1,3 +1,4 @@
+import { may } from "@/lib/permissions";
 import { getActiveSession } from "@/lib/server";
 import { announcementAudience, listChangelogEntries, type Audience, type ChangelogListEntry } from "@/lib/changelog";
 import { replyConfigured } from "@/lib/ai/reply";
@@ -8,7 +9,7 @@ import { ChangelogList } from "./ChangelogList";
 // each draft who publishing it would email (editors only).
 export async function ChangelogTile() {
   const { workspace, user } = await getActiveSession();
-  const canManage = user.role === "admin" || user.role === "pm";
+  const canManage = may(user, "roadmap.edit");
   const entries = await listChangelogEntries(workspace.id);
   const audiences = new Map(canManage
     ? await Promise.all(entries

@@ -22,3 +22,9 @@ export function parseCsv(text: string): string[][] {
   if (field.length > 0 || row.length > 0) { row.push(field); rows.push(row); }
   return rows.filter(r => r.some(f => f.trim() !== ""));
 }
+
+/** A spreadsheet cell. People type names and titles, so a leading = + - @ gets a '. */
+export function csvCell(raw: string): string {
+  const v = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  return /[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+}

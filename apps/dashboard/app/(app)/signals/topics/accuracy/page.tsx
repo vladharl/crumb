@@ -1,3 +1,4 @@
+import { may } from "@/lib/permissions";
 import Link from "next/link";
 import { desc, eq } from "drizzle-orm";
 import { Card, CardHead, PageHead, Pill } from "@crumb/ui";
@@ -17,7 +18,7 @@ const pct = (x: number) => `${Math.round(x * 100)}%`;
 
 export default async function Accuracy() {
   const { workspace, user } = await getActiveSession();
-  const canEdit = user.role === "admin" || user.role === "pm";
+  const canEdit = may(user, "requests.edit");
   const [rep, evals] = await Promise.all([
     accuracyReport(workspace.id, 90),
     db.select({ id: signalEvals.id, name: signalEvals.name, status: signalEvals.status, result: signalEvals.result, error: signalEvals.error, createdAt: signalEvals.createdAt, version: signalEvals.taxonomyVersion })

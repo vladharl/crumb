@@ -1,5 +1,6 @@
 "use server";
 
+import { may } from "@/lib/permissions";
 import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 import { db, workspaces, type ScoringConfig } from "@crumb/db";
@@ -13,7 +14,7 @@ export type Result = { ok: true } | { ok: false; error: string };
 
 export async function saveScoring(input: ScoringConfig): Promise<Result> {
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin" || isDemo(workspace)) return { ok: false, error: "Only admins can change scoring." };
+  if (!may(user, "settings.manage") || isDemo(workspace)) return { ok: false, error: "Your role can't change scoring." };
   let next: ScoringConfig | null;
   if (input.preset === "revenue") next = null;
   else if (input.preset === "rice") next = { preset: "rice" };

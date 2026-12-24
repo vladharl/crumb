@@ -1,5 +1,6 @@
 "use server";
 
+import { may } from "@/lib/permissions";
 import { and, eq, sql } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -36,7 +37,7 @@ async function choices(ws: Workspace, growFor?: number): Promise<ScopedRepo[]> {
 
 export async function listGithubRepos(): Promise<{ ok: true; repos: ScopedRepo[] } | Fail> {
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin") return { ok: false, error: "forbidden" };
+  if (!may(user, "connections.manage")) return { ok: false, error: "forbidden" };
   if (!workspace.githubAppInstallId) return { ok: false, error: "github_not_connected" };
   try {
     return { ok: true, repos: await choices(workspace, workspace.githubRepos?.by?.[user.id]) };
@@ -49,7 +50,7 @@ export async function listGithubRepos(): Promise<{ ok: true; repos: ScopedRepo[]
 /** The repositories this workspace uses. Null: all of them, for the workspace that isn't limited. */
 export async function saveGithubRepos(ids: number[] | null): Promise<{ ok: true } | Fail> {
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin") return { ok: false, error: "forbidden" };
+  if (!may(user, "connections.manage")) return { ok: false, error: "forbidden" };
   if (!workspace.githubAppInstallId) return { ok: false, error: "github_not_connected" };
   const allowed = workspace.githubRepos?.allowed;
   let scope: GithubRepoScope | null = null;
@@ -84,7 +85,7 @@ export async function saveGithubRepos(ids: number[] | null): Promise<{ ok: true 
 /** Sends an admin Crumb doesn't know on GitHub yet to sign in there, once. */
 export async function refreshGithubRepos(): Promise<Fail> {
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin") return { ok: false, error: "forbidden" };
+  if (!may(user, "connections.manage")) return { ok: false, error: "forbidden" };
   if (!workspace.githubAppInstallId) return { ok: false, error: "github_not_connected" };
   const url = userAuthorizeUrl(workspace.id, workspace.githubAppInstallId, callbackUrlFromHeaders("github", GITHUB_REDIRECT_URL()));
   if (!url) return { ok: false, error: "github_not_configured" };

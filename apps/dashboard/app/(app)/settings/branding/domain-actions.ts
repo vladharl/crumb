@@ -1,5 +1,6 @@
 "use server";
 
+import { may } from "@/lib/permissions";
 import { eq } from "drizzle-orm";
 import { db, workspaces } from "@crumb/db";
 import { revalidatePath } from "next/cache";
@@ -11,12 +12,12 @@ export type DomainResult = { ok: true } | { ok: false; error: string };
 
 async function admin() {
   const s = await requireSession();
-  return s.user.role === "admin" ? s : null;
+  return may(s.user, "settings.manage") ? s : null;
 }
 
 export async function saveCustomDomain(input: string): Promise<DomainResult> {
   const s = await admin();
-  if (!s) return { ok: false, error: "Only admins can change the domain." };
+  if (!s) return { ok: false, error: "Your role can't change the domain." };
   const domain = normalizeDomain(input);
   if (!domain) return { ok: false, error: "Enter a domain you own, like feedback.example.com." };
   const [taken] = await db.select({ id: workspaces.id }).from(workspaces).where(eq(workspaces.customDomain, domain)).limit(1);
@@ -40,7 +41,7 @@ export async function saveCustomDomain(input: string): Promise<DomainResult> {
 
 export async function checkCustomDomain(): Promise<DomainResult> {
   const s = await admin();
-  if (!s) return { ok: false, error: "Only admins can change the domain." };
+  if (!s) return { ok: false, error: "Your role can't change the domain." };
   const [ws] = await db.select().from(workspaces).where(eq(workspaces.id, s.workspace.id));
   if (ws) await checkDomain(ws);
   revalidatePath("/settings/branding");
@@ -49,7 +50,7 @@ export async function checkCustomDomain(): Promise<DomainResult> {
 
 export async function removeCustomDomain(): Promise<DomainResult> {
   const s = await admin();
-  if (!s) return { ok: false, error: "Only admins can change the domain." };
+  if (!s) return { ok: false, error: "Your role can't change the domain." };
   const { customDomain, customDomainCfId } = s.workspace;
   await db.update(workspaces).set({
     customDomain: null, customDomainStatus: null, customDomainToken: null,

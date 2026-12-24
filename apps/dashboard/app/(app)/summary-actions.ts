@@ -1,5 +1,6 @@
 "use server";
 
+import { may } from "@/lib/permissions";
 import { getActiveSession } from "@/lib/server";
 import { isDemo } from "@/lib/demo";
 import { getSummary, startSummary, summaryDue, summaryRequests, summaryState, type SummaryKind, type SummaryState } from "@/lib/summaries";
@@ -15,7 +16,7 @@ export async function runSummary(kind: string, id: string, auto: boolean): Promi
   const { workspace, user } = await getActiveSession();
   const k = kind as SummaryKind;
   if (!KINDS.includes(k)) return no("Not found.");
-  if (isDemo(workspace) || (!auto && user.role === "viewer")) return no("Viewers can read summaries but not make them.");
+  if (isDemo(workspace) || (!auto && !may(user, "requests.edit"))) return no("Viewers can read summaries but not make them.");
   if (auto) {
     const state = summaryState(workspace.id, k, id);
     if (state.running || state.error) return state;

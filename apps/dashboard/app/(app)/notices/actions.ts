@@ -1,5 +1,6 @@
 "use server";
 
+import { may } from "@/lib/permissions";
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db, items, workspaces, type NoticeConfig } from "@crumb/db";
@@ -12,7 +13,7 @@ import {
 } from "@/lib/notices/core";
 
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
-const canManage = (role: string) => role === "admin" || role === "pm";
+const canManage = (user: Parameters<typeof may>[0]) => may(user, "requests.edit");
 const AUDIENCES: NoticeAudience[] = ["requesters", "accounts"];
 const CHANNELS: NoticeChannel[] = ["email", "braze", "sfmc"];
 
@@ -24,7 +25,7 @@ async function itemIn(workspaceId: string, id: string) {
 
 export async function checkNotice(input: { itemId: string; audience: string; channel: string }): Promise<Result<{ preview: NoticePreview }>> {
   const { workspace, user } = await getActiveSession();
-  if (!canManage(user.role)) return { ok: false, error: "forbidden" };
+  if (!canManage(user)) return { ok: false, error: "forbidden" };
   if (!AUDIENCES.includes(input.audience as NoticeAudience) || !CHANNELS.includes(input.channel as NoticeChannel)) return { ok: false, error: "bad_input" };
   if (!(await itemIn(workspace.id, input.itemId))) return { ok: false, error: "not_found" };
   return { ok: true, preview: await previewNotice(workspace.id, input.itemId, input.audience as NoticeAudience, input.channel as NoticeChannel) };
@@ -32,7 +33,7 @@ export async function checkNotice(input: { itemId: string; audience: string; cha
 
 export async function sendNotice(input: { itemId: string; toStatus: string; audience: string; channel: string; message: string }): Promise<Result<{ id: string; queued: number }>> {
   const { workspace, user } = await getActiveSession();
-  if (!canManage(user.role)) return { ok: false, error: "forbidden" };
+  if (!canManage(user)) return { ok: false, error: "forbidden" };
   if (!(NOTICE_STATUSES as readonly string[]).includes(input.toStatus)) return { ok: false, error: "bad_status" };
   if (!AUDIENCES.includes(input.audience as NoticeAudience) || !CHANNELS.includes(input.channel as NoticeChannel)) return { ok: false, error: "bad_input" };
   if (!(await itemIn(workspace.id, input.itemId))) return { ok: false, error: "not_found" };
@@ -48,7 +49,7 @@ export async function sendNotice(input: { itemId: string; toStatus: string; audi
 
 export async function stopNotice(id: string): Promise<Result> {
   const { workspace, user } = await getActiveSession();
-  if (!canManage(user.role)) return { ok: false, error: "forbidden" };
+  if (!canManage(user)) return { ok: false, error: "forbidden" };
   if (!(await cancelNotice(workspace.id, id))) return { ok: false, error: "not_found" };
   revalidatePath("/notices");
   return { ok: true };
@@ -61,7 +62,7 @@ export async function saveNoticeSettings(input: {
   sfmc: { subdomain: string; clientId: string; clientSecret: string; eventKey: string; accountId: string } | "remove" | null;
 }): Promise<Result> {
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin") return { ok: false, error: "admin_only" };
+  if (!may(user, "settings.manage")) return { ok: false, error: "admin_only" };
   const cur: NoticeConfig = workspace.notices ?? {};
   const next: NoticeConfig = { ...cur };
   const pm = Math.floor(Number(input.perMinute));

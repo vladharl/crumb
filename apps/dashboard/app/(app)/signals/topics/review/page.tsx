@@ -1,3 +1,4 @@
+import { may } from "@/lib/permissions";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Card, PageHead } from "@crumb/ui";
@@ -13,7 +14,7 @@ export const metadata = { title: "Check topics" };
 
 export default async function Review() {
   const { workspace, user } = await getActiveSession();
-  if (user.role !== "admin" && user.role !== "pm") redirect("/signals/topics/accuracy");
+  if (!may(user, "requests.edit")) redirect("/signals/topics/accuracy");
   const [rows, options] = await Promise.all([
     reviewSample(workspace.id, 20),
     signalOptions(workspace.id, parseSignalScope({ t: "1y", channel: "all" })),

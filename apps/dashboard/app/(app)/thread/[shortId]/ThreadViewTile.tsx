@@ -9,7 +9,7 @@ import { alias } from "drizzle-orm/pg-core";
 import { getActiveSession } from "@/lib/server";
 import { decisionLogOn } from "@/lib/workflow";
 import { getPerms } from "@/lib/permissions-server";
-import { can } from "@/lib/permissions";
+import { can, may } from "@/lib/permissions";
 import { maskArrDeep } from "@/lib/arr-mask";
 import { loadThreadPipeline } from "@/lib/pipeline-db";
 import { renewalLabel, withinDays } from "@/lib/pipeline";
@@ -715,13 +715,14 @@ export async function ThreadViewTile({ shortId }: { shortId: string }) {
   const perf = process.env.CRUMB_PERF_LOG ? performance.now() : 0;
   const { workspace, user } = await getActiveSession();
   const sessionAt = perf ? performance.now() : 0;
-  const canManageInitiatives = user.role === "admin" || user.role === "pm";
+  const canManageInitiatives = may(user, "requests.edit");
   const [loaded, perms, phi] = await Promise.all([loadThread(workspace, shortId, canManageInitiatives), getPerms(), loadPhiPanel(workspace, user, shortId)]);
   // A role without "See ARR" gets stand-ins (lib/arr-mask).
   const arrHidden = !can(perms, "arr.view");
-  const data = loaded && arrHidden
-    ? maskArrDeep({ ...loaded, score: loaded.score?.usesRevenue ? null : loaded.score })
-    : loaded;
+  const seen = loaded && !can(perms, "recordings.view") ? { ...loaded, replay: null } : loaded;
+  const data = seen && arrHidden
+    ? maskArrDeep({ ...seen, score: seen.score?.usesRevenue ? null : seen.score })
+    : seen;
   if (perf) {
     const now = performance.now();
     console.log(
@@ -729,8 +730,8 @@ export async function ThreadViewTile({ shortId }: { shortId: string }) {
     );
   }
   if (!data) notFound();
-  const canWrite = user.role === "admin" || user.role === "pm";
-  const isAdmin = user.role === "admin";
+  const canWrite = may(user, "requests.edit");
+  const isAdmin = may(user, "settings.manage");
   // AI drafting set up (Cloud) but not in this plan: the drafts show locked
   // with the upgrade notice. Self-host has no plan to sell, so nothing shows.
   // Reply and ticket drafts each gate on their own setup.

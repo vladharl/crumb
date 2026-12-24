@@ -1,3 +1,4 @@
+import { may } from "@/lib/permissions";
 import { headers } from "next/headers";
 import { Card, CardHead, Pill } from "@crumb/ui";
 import { getActiveSession } from "@/lib/server";
@@ -31,7 +32,7 @@ export default async function InstallPage() {
           <p className="text-md muted note">
             You sign in as a test customer. What you send lands in your Inbox under {TEST_CUSTOMER_ACCOUNT}.
           </p>
-          <TryWidget origin={s.origin} slug={workspace.slug} canTry={user.role === "admin" || user.role === "pm"} />
+          <TryWidget origin={s.origin} slug={workspace.slug} canTry={may(user, "customers.edit")} />
         </div>
       </Card>
 
@@ -58,7 +59,7 @@ export default async function InstallPage() {
             Optional on the tag: <span className="mono">data-app-version</span> sends your build with each new request (it shows in the request&apos;s Details), and <span className="mono">data-locale</span> sets the widget&apos;s language, ahead of the page&apos;s and the browser&apos;s.
           </p>
 
-          <SecretReveal isAdmin={user.role === "admin"} />
+          <SecretReveal isAdmin={may(user, "connections.manage")} />
         </div>
       </Card>
 
@@ -136,7 +137,7 @@ export default async function InstallPage() {
 
             {/* Env var names and webhook steps are for whoever runs the
                 server: admins only, like Settings, Connections. */}
-            {!cloud && user.role === "admin" && (
+            {!cloud && may(user, "connections.manage") && (
               <div className="col gap-3">
                 <span className="eyebrow">Server setup (self-host)</span>
                 {inboundDomain ? (

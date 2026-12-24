@@ -1,7 +1,8 @@
 import "server-only";
 import { createHash, timingSafeEqual } from "node:crypto";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db, workspaces, workspaceUsers } from "@crumb/db";
+import { hasAccess } from "./permissions-db";
 import { auditSession, createSession } from "./auth";
 
 // The AI app directories (Claude, ChatGPT) need a test account their reviewers
@@ -28,13 +29,13 @@ export async function reviewSignIn(email: string, password: string): Promise<{ c
   const got = createHash("sha256").update(password).digest();
   if (!timingSafeEqual(got, Buffer.from(c.hash, "hex"))) return null;
 
-  const [u] = await db.select({ id: workspaceUsers.id, workspaceId: workspaceUsers.workspaceId, role: workspaceUsers.role })
+  const [u] = await db.select({ id: workspaceUsers.id, workspaceId: workspaceUsers.workspaceId, role: workspaceUsers.role, isOwner: workspaceUsers.isOwner })
     .from(workspaceUsers).innerJoin(workspaces, eq(workspaces.id, workspaceUsers.workspaceId))
     .where(and(
       eq(workspaces.slug, c.slug), eq(workspaces.name, SAMPLE_NAME),
-      eq(workspaceUsers.email, c.email), isNull(workspaceUsers.deactivatedAt),
+      eq(workspaceUsers.email, c.email), hasAccess(),
     )).limit(1);
-  if (!u || u.role === "admin") return null;
+  if (!u || u.isOwner || u.role === "admin") return null;
 
   const s = await createSession(u.workspaceId, u.id);
   await auditSession(u.workspaceId, u.id, "auth.signed_in", { method: "review_password" });

@@ -1,3 +1,5 @@
+import { withPerms } from "./_perms";
+import type { SessionUser } from "@/lib/auth";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
@@ -59,7 +61,7 @@ const reachable = await db.execute(sql`select 1`).then(() => true, () => false);
 
 describe.skipIf(!reachable && !process.env.CI)("background reviewer heartbeat", () => {
   let ws: Workspace;
-  let lead: WorkspaceUser;
+  let lead: SessionUser;
   const id: Record<string, string> = {};
   let areaId = "", entryId = "", chatId = "";
   const old = new Date(Date.now() - 3 * 3_600_000);
@@ -69,7 +71,7 @@ describe.skipIf(!reachable && !process.env.CI)("background reviewer heartbeat", 
 
   beforeAll(async () => {
     [ws] = await db.insert(workspaces).values({ slug: `agent-${randomUUID().slice(0, 8)}`, name: "Agent test", planId: "team", subscriptionStatus: "active" }).returning();
-    [lead] = await db.insert(workspaceUsers).values({ workspaceId: ws.id, email: "lead@vendor.test", name: "Lead", initials: "L", role: "admin" }).returning();
+    [lead] = (await db.insert(workspaceUsers).values({ workspaceId: ws.id, email: "lead@vendor.test", name: "Lead", initials: "L", role: "admin" }).returning()).map(withPerms);
     h.session = { workspace: ws, user: lead };
     const [acct] = await db.insert(accounts).values({ workspaceId: ws.id, name: "Initech" }).returning({ id: accounts.id });
     const [pat] = await db.insert(accountUsers).values({ workspaceId: ws.id, accountId: acct.id, email: "pat@initech.test", name: "Pat", initials: "P" }).returning({ id: accountUsers.id });
@@ -196,7 +198,7 @@ describe.skipIf(!reachable && !process.env.CI)("background reviewer heartbeat", 
 
   it("only lets admins and PMs answer, and only in their own workspace", async () => {
     const [p] = await db.insert(agentProposals).values({ workspaceId: ws.id, kind: "place", key: `place:${randomUUID()}`, itemId: id["FB-1"], areaId, reason: "x" }).returning();
-    expect(await decideProposal(ws, { ...lead, role: "member" }, p.id, true)).toEqual({ ok: false, error: "forbidden" });
+    expect(await decideProposal(ws, withPerms({ ...lead, role: "member" }), p.id, true)).toEqual({ ok: false, error: "forbidden" });
     const other = { ...ws, id: randomUUID() };
     expect(await decideProposal(other, lead, p.id, true)).toEqual({ ok: false, error: "not_found" });
     // FB-1 is already on the map, so a yes finds nothing to do.

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Card, CardHead, PageHead, Pill } from "@crumb/ui";
 import { getActiveSession } from "@/lib/server";
-import { can } from "@/lib/permissions";
+import { can, may } from "@/lib/permissions";
 import { getPerms } from "@/lib/permissions-server";
 import { formatArr } from "@/lib/priority";
 import { maskOne } from "@/lib/arr-mask";
@@ -27,7 +27,7 @@ function Reading({ r, outcome }: { r: ImpactRow; outcome: Outcome }) {
 
 export default async function Impact({ searchParams }: { searchParams?: Record<string, string | undefined> }) {
   const { workspace, user } = await getActiveSession();
-  const canEdit = user.role === "admin" || user.role === "pm";
+  const canEdit = may(user, "requests.edit");
   const outcome: Outcome = searchParams?.outcome === "convert" ? "convert" : "churn";
   const days = [30, 90, 180].includes(Number(searchParams?.days)) ? Number(searchParams?.days) : 90;
   const [report, perms, ai] = await Promise.all([impactReport(workspace.id, outcome, days), getPerms(), signalsAiReady(workspace)]);

@@ -1,3 +1,6 @@
+import { withPerms } from "./_perms";
+import type { SessionUser } from "@/lib/auth";
+import { permsOf } from "@/lib/permissions-db";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createHmac, randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
@@ -36,7 +39,7 @@ const TEAM = `T-arr-${tag}`;
 const KEYS = { pm: `crumb_sk_pm${tag}`, support: `crumb_sk_su${tag}` };
 const vec = Array.from({ length: 1024 }, (_, i) => (i === 0 ? 1 : 0));
 type Who = "pm" | "support";
-const as = {} as Record<Who, typeof workspaceUsers.$inferSelect>;
+const as = {} as Record<Who, SessionUser>;
 let ws: typeof workspaces.$inferSelect;
 const signIn = (who: Who) => { session.current = { workspace: ws, user: as[who] }; };
 
@@ -75,7 +78,7 @@ describe.skipIf(!reachable && !process.env.CI)("surfaces that show ARR, for a ro
       { workspaceId: ws.id, email: "pm@arr.test", name: "PM", initials: "PM", role: "pm" },
       { workspaceId: ws.id, email: "s@arr.test", name: "S", initials: "S", role: "pm", customRoleId: role!.id },
     ]).returning();
-    as.pm = pm!; as.support = support!;
+    as.pm = withPerms(pm!); as.support = { ...support!, perms: permsOf(support!, role!) };
     for (const who of ["pm", "support"] as const) {
       await db.insert(apiKeys).values({ workspaceId: ws.id, name: who, tokenHash: hashKey(KEYS[who]), prefix: KEYS[who].slice(0, 12), createdByWorkspaceUserId: as[who].id });
     }

@@ -1,4 +1,5 @@
 import "server-only";
+import { hasAccess } from "@/lib/permissions-db";
 import { and, eq, sql } from "drizzle-orm";
 import { db, workspaceUsers } from "@crumb/db";
 
@@ -114,14 +115,14 @@ export async function slackTeammate(opts: {
   botToken: string;
   slackUserId: string | undefined;
   userTeamId: string | undefined;
-}): Promise<{ id: string; email: string; workspaceId: string; role: string; customRoleId: string | null } | null> {
+}): Promise<{ id: string; email: string; workspaceId: string } | null> {
   if (!opts.slackUserId || opts.userTeamId !== opts.installTeamId) return null;
   const email = await getSlackUserEmail(opts.botToken, opts.slackUserId);
   if (!email) return null;
   const [member] = await db
-    .select({ id: workspaceUsers.id, slackUserId: workspaceUsers.slackUserId, role: workspaceUsers.role, customRoleId: workspaceUsers.customRoleId })
+    .select({ id: workspaceUsers.id, slackUserId: workspaceUsers.slackUserId })
     .from(workspaceUsers)
-    .where(and(eq(workspaceUsers.workspaceId, opts.workspaceId), sql`lower(${workspaceUsers.email}) = ${email.toLowerCase()}`))
+    .where(and(eq(workspaceUsers.workspaceId, opts.workspaceId), hasAccess(), sql`lower(${workspaceUsers.email}) = ${email.toLowerCase()}`))
     .limit(1);
   if (!member) return null;
   if (member.slackUserId !== opts.slackUserId) {
@@ -130,7 +131,7 @@ export async function slackTeammate(opts: {
       .set({ slackUserId: opts.slackUserId, slackLookupFailedAt: null })
       .where(eq(workspaceUsers.id, member.id));
   }
-  return { id: member.id, email, workspaceId: opts.workspaceId, role: member.role, customRoleId: member.customRoleId };
+  return { id: member.id, email, workspaceId: opts.workspaceId };
 }
 
 // ─── message composers (one per notification kind) ──────────

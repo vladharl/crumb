@@ -130,7 +130,7 @@ const CREATE = "__create";
 function humanError(code: string): string {
   switch (code) {
     case "name_required": return "Name is required.";
-    case "forbidden":     return "Only admins and PMs can change roadmap items.";
+    case "forbidden":     return "Your role can't change roadmap items.";
     default:              return "Something went wrong. Please try again.";
   }
 }

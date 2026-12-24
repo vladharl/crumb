@@ -156,7 +156,7 @@ export function InitiativesBoard({ initial, canManage }: { initial: BoardItem[];
       // back like a refusal instead of leaving the move on screen.
       const r: { ok: boolean; error?: string } = await fn().catch(() => ({ ok: false }));
       if (!r.ok) {
-        setError(r.error === "forbidden" ? "Only admins and PMs can edit the board." : "Something went wrong. The board wasn't changed. Try again.");
+        setError(r.error === "forbidden" ? "Your role can't edit the board." : "Something went wrong. The board wasn't changed. Try again.");
         setItems(serverView());
       } else {
         router.refresh();

@@ -1,3 +1,4 @@
+import { may } from "@/lib/permissions";
 import { NextResponse } from "next/server";
 import { getActiveSession } from "@/lib/server";
 import { getManifest } from "@/lib/replay/read";
@@ -10,6 +11,7 @@ export const runtime = "nodejs";
 // content from a sibling tenant.
 export async function GET(_req: Request, { params }: { params: { id: string } }) {
   const session = await getActiveSession();
+  if (!may(session.user, "recordings.view")) return NextResponse.json({ error: "forbidden" }, { status: 403 });
   const manifest = await getManifest(params.id, session.workspace.id);
   if (!manifest) return NextResponse.json({ error: "not_found" }, { status: 404 });
   return NextResponse.json(manifest);

@@ -1,3 +1,4 @@
+import { may } from "@/lib/permissions";
 import { getActiveSession } from "@/lib/server";
 import { SetupChecklist } from "@/components/SetupChecklist";
 import { EmailDeliveryCard } from "./EmailDeliveryCard";
@@ -13,7 +14,7 @@ export const metadata = { title: "Settings" };
  */
 export default async function SettingsOverview() {
   const { workspace, user } = await getActiveSession();
-  const isAdmin = user.role === "admin";
+  const isAdmin = may(user, "settings.manage");
 
   return (
     <>

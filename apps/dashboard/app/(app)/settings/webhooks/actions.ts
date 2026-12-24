@@ -1,5 +1,6 @@
 "use server";
 
+import { may } from "@/lib/permissions";
 import { auditAs } from "@/lib/audit-server";
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
@@ -38,7 +39,7 @@ function validUrl(raw: string): string | null {
 
 export async function createWebhook(formData: FormData): Promise<CreateResult> {
   const { workspace, user } = await requireSession();
-  if (user.role !== "admin") return { ok: false, error: "Only admins can manage webhooks." };
+  if (!may(user, "connections.manage")) return { ok: false, error: "Your role can't manage webhooks." };
 
   const url = validUrl(String(formData.get("url") ?? ""));
   if (!url) return { ok: false, error: "Enter a valid http(s) URL." };
@@ -72,7 +73,7 @@ export type MutationResult = { ok: true } | { ok: false; error: string };
 
 export async function setWebhookActive(id: string, active: boolean): Promise<MutationResult> {
   const { workspace, user } = await requireSession();
-  if (user.role !== "admin") return { ok: false, error: "Only admins can manage webhooks." };
+  if (!may(user, "connections.manage")) return { ok: false, error: "Your role can't manage webhooks." };
   const r = await db
     .update(webhookEndpoints)
     // Re-enabling resets the failure counter so a recovered endpoint isn't
@@ -88,7 +89,7 @@ export async function setWebhookActive(id: string, active: boolean): Promise<Mut
 
 export async function setWebhookEvents(id: string, events: string[]): Promise<MutationResult> {
   const { workspace, user } = await requireSession();
-  if (user.role !== "admin") return { ok: false, error: "Only admins can manage webhooks." };
+  if (!may(user, "connections.manage")) return { ok: false, error: "Your role can't manage webhooks." };
   const valid = [...new Set(events.filter(isEventType))];
   if (valid.length === 0) return { ok: false, error: "Pick at least one event." };
   const r = await db
@@ -104,7 +105,7 @@ export async function setWebhookEvents(id: string, events: string[]): Promise<Mu
 
 export async function deleteWebhook(id: string): Promise<MutationResult> {
   const { workspace, user } = await requireSession();
-  if (user.role !== "admin") return { ok: false, error: "Only admins can manage webhooks." };
+  if (!may(user, "connections.manage")) return { ok: false, error: "Your role can't manage webhooks." };
   const gone = await db
     .delete(webhookEndpoints)
     .where(and(eq(webhookEndpoints.id, id), eq(webhookEndpoints.workspaceId, workspace.id)))
@@ -116,7 +117,7 @@ export async function deleteWebhook(id: string): Promise<MutationResult> {
 
 export async function revealWebhookSecret(id: string): Promise<{ ok: true; secret: string } | { ok: false; error: string }> {
   const { workspace, user } = await requireSession();
-  if (user.role !== "admin") return { ok: false, error: "Only admins can view secrets." };
+  if (!may(user, "connections.manage")) return { ok: false, error: "Your role can't view secrets." };
   const [row] = await db
     .select({ secret: webhookEndpoints.secret })
     .from(webhookEndpoints)
@@ -130,7 +131,7 @@ export async function revealWebhookSecret(id: string): Promise<{ ok: true; secre
 // confirms first and shows the new one (once, with Copy) for the receiver.
 export async function rotateWebhookSecret(id: string): Promise<{ ok: true; secret: string } | { ok: false; error: string }> {
   const { workspace, user } = await requireSession();
-  if (user.role !== "admin") return { ok: false, error: "Only admins can manage webhooks." };
+  if (!may(user, "connections.manage")) return { ok: false, error: "Your role can't manage webhooks." };
   const secret = newWebhookSecret();
   const r = await db
     .update(webhookEndpoints)
@@ -145,7 +146,7 @@ export async function rotateWebhookSecret(id: string): Promise<{ ok: true; secre
 // "Send test": one signed sample event, awaited so the panel can say how it went.
 export async function sendTestWebhook(id: string): Promise<{ ok: true; delivered: boolean; message: string } | { ok: false; error: string }> {
   const { workspace, user } = await requireSession();
-  if (user.role !== "admin") return { ok: false, error: "Only admins can manage webhooks." };
+  if (!may(user, "connections.manage")) return { ok: false, error: "Your role can't manage webhooks." };
   const [ep] = await db
     .select()
     .from(webhookEndpoints)

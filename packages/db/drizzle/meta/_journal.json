@@ -673,6 +673,13 @@
       "when": 1798075621969,
       "tag": "0095_person_last_seen",
       "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1798081570891,
+      "tag": "0096_access_control",
+      "breakpoints": true
     }
   ]
 }
