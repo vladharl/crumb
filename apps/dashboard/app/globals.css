@@ -3828,3 +3828,29 @@ a.needs-text:focus-visible { outline: 2px solid var(--focus-ring); outline-offse
 .tell-row a:not(.btn) { color: inherit; text-decoration: none; }
 .tell-row a:not(.btn):hover { text-decoration: underline; }
 .tell-row .btn { flex-shrink: 0; }
+
+/* ── A customer's people: a row that opens the person, and their facts ── */
+.person-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  margin: 0 -8px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--r-md);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+@media (hover: hover) { .person-row:hover { background: var(--hover); } }
+.person-facts { margin: 0; display: grid; gap: 12px; }
+.person-fact { display: grid; grid-template-columns: 120px minmax(0, 1fr); align-items: center; gap: 12px; }
+.person-fact dd { margin: 0; overflow-wrap: anywhere; }
+/* The dialog clips its edges, and the facts above always leave this much room. */
+.person-fact .dd-menu { top: auto; bottom: calc(100% + 4px); max-height: 190px; }

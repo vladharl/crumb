@@ -84,13 +84,26 @@ export async function resolveCustomer(
     .where(and(eq(accountUsers.workspaceId, ws.id), eq(accountUsers.email, email)))
     .limit(1);
 
-  if (user) return { ok: true, ctx: { workspace: ws, user, auth: "trusted_email" } };
+  if (user) {
+    await markSeen(user);
+    return { ok: true, ctx: { workspace: ws, user, auth: "trusted_email" } };
+  }
 
   // Upsert the user (and account) when we have enough info — keeps the
   // legacy widget flow working without two round-trips.
   if (!accountName) return { ok: false, status: 404, error: "user_not_found" };
   const ctx = await upsertAccountAndUser(ws.id, email, userName ?? null, accountName);
+  await markSeen(ctx.user);
   return { ok: true, ctx: { workspace: ws, user: ctx.user, auth: "trusted_email" } };
+}
+
+// The person's "last seen" on their customer's page (lib/person). At most one
+// write per person every five minutes, and a failed one never fails the call.
+const SEEN_EVERY_MS = 5 * 60 * 1000;
+async function markSeen(user: { id: string; lastSeenAt: Date | null }): Promise<void> {
+  const now = new Date();
+  if (user.lastSeenAt && now.getTime() - user.lastSeenAt.getTime() < SEEN_EVERY_MS) return;
+  await db.update(accountUsers).set({ lastSeenAt: now }).where(eq(accountUsers.id, user.id)).catch(() => {});
 }
 
 // A widget token's locale claim is the vendor's record of the customer's
@@ -131,6 +144,7 @@ async function resolveFromJwt(token: string): Promise<{ ok: true; ctx: CustomerC
   const { sub: email, name, account_name, role, arr, locale, fix_pass } = result.claims;
   const ctx = await upsertAccountAndUser(ws.id, email, name ?? null, account_name, role ?? null);
   await applyTokenArr(ws.id, ctx.account, arr);
+  await markSeen(ctx.user);
   return { ok: true, ctx: { workspace: ws, user: await keepLocale(ctx.user, locale), auth: "jwt", ...(typeof fix_pass === "string" && fix_pass.length <= 100 ? { fixPass: fix_pass } : {}) } };
 }
 

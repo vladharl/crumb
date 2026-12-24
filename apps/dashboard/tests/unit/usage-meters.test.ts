@@ -4,8 +4,8 @@ import { eq, sql } from "drizzle-orm";
 import { db, accounts, accountUsers, replaySessions, usageCounters, usageEvents, workspaces, type Workspace } from "@crumb/db";
 import { sign } from "@/lib/jwt";
 
-// The billing page's "This month": each meter equals what was stored, the
-// background AI allowances show, a full meter refuses, and a workspace with
+// The billing page's "This month": each meter equals what was stored, every
+// kind of AI adds up to one total, a full meter refuses, and a workspace with
 // unlimited_usage is never refused but still counted.
 //
 // Runs against Postgres (DATABASE_URL, migrated). Skipped locally without one.
@@ -18,7 +18,7 @@ vi.mock("@/lib/ai/embeddings", () => ({
 vi.mock("@/lib/ai/triage", () => ({ triageConfigured: () => false, suggestTriage: async () => null, TRIAGE_MODEL: "t" }));
 vi.mock("@/lib/ai/cluster", () => ({ clusterConfigured: () => false }));
 
-const { consumeAi, consumeAiUnits, currentPeriod, getAiUsage, getUsageSummary, replayBytesCap, usageEventsCap } = await import("@/lib/usage");
+const { consumeAi, consumeAiMetric, consumeAiUnits, currentPeriod, getAiUsage, getUsageSummary, replayBytesCap, usageEventsCap } = await import("@/lib/usage");
 const { recordChunk } = await import("@/lib/replay/ingest");
 const { createItem } = await import("@/lib/items/create");
 const { POST: track } = await import("@/app/api/v1/usage-events/route");
@@ -84,12 +84,36 @@ describe.skipIf(!reachable && !process.env.CI)("monthly usage meters", () => {
     expect((await send(ws, 1)).status).toBe(429);
   });
 
-  it("shows a background AI allowance once it is used", async () => {
+  it("adds every kind of AI into one total, with its parts below", async () => {
     const ws = await make();
+    await fill(ws, "ai", 5);
     await fill(ws, "agent_ai", 2);
     await fill(ws, "signals_ai", 7);
-    expect(await lines(ws)).toMatchObject({ ai: [0, 10_000], agent_ai: [2, 10_000], signals_ai: [7, 250_000] });
-    expect(await lines(ws)).not.toHaveProperty("autopilot_ai");
+    const [ai, ...rest] = await getUsageSummary(ws);
+    expect(ai).toEqual({ metric: "ai", used: 14, cap: 10_000, parts: [
+      { metric: "ai", used: 5 }, { metric: "agent_ai", used: 2 }, { metric: "autopilot_ai", used: 0 }, { metric: "signals_ai", used: 7 },
+    ] });
+    expect(rest.map(l => l.metric)).toEqual(["replay_bytes", "usage_events"]);
+    expect(await getAiUsage(ws)).toMatchObject({ used: 14, cap: 10_000 });
+  });
+
+  it("holds one allowance across kinds, and keeps the last fifth for people", async () => {
+    const ws = await make();
+    await fill(ws, "ai", 3_000);
+    await fill(ws, "signals_ai", 4_999);
+    expect((await consumeAiMetric(ws, "autopilot_ai")).ok).toBe(true);
+    for (const m of ["agent_ai", "autopilot_ai", "signals_ai"] as const) expect((await consumeAiMetric(ws, m)).ok).toBe(false);
+    expect(await consumeAiUnits(ws, "ai", 5_000)).toBe(2_000);
+    expect((await consumeAi(ws)).ok).toBe(false);
+  });
+
+  it("never passes the total when different kinds run at once", async () => {
+    const ws = await make();
+    await fill(ws, "ai", 7_990);
+    const kinds = ["ai", "agent_ai", "autopilot_ai", "signals_ai"] as const;
+    const got = await Promise.all(Array.from({ length: 40 }, (_, i) => consumeAiMetric(ws, kinds[1 + (i % 3)]!)));
+    expect(got.filter(g => g.ok)).toHaveLength(10);
+    expect((await lines(ws)).ai).toEqual([8_000, 10_000]);
   });
 
   it("never refuses a workspace with unlimited usage, and still counts it", async () => {
@@ -101,11 +125,11 @@ describe.skipIf(!reachable && !process.env.CI)("monthly usage meters", () => {
     // As callers pass it: without the unlimited flag.
     const { id, planId, subscriptionStatus, trialEndsAt } = ws;
     expect((await consumeAi({ id, planId, subscriptionStatus, trialEndsAt })).ok).toBe(true);
-    expect(await consumeAiUnits(ws, "signals_ai", 250_000, 30)).toBe(30);
+    expect(await consumeAiUnits(ws, "signals_ai", 30)).toBe(30);
     expect((await chunk(ws, 0)).ok).toBe(true);
     expect((await send(ws, 4)).status).toBe(202);
     const l = await lines(ws);
-    expect(l).toMatchObject({ ai: [10_001, null], signals_ai: [250_030, null], usage_events: [2_000_004, null] });
+    expect(l).toMatchObject({ ai: [260_031, null], usage_events: [2_000_004, null] });
     expect(l.replay_bytes![0]).toBeGreaterThan(replayBytesCap(ws));
     expect(await getAiUsage(ws)).toBeNull();
   });
