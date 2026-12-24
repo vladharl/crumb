@@ -12,6 +12,7 @@ import { customerStatusSql, mergedSql } from "@/lib/customer-status";
 import { redactFor } from "@/lib/privacy/policy";
 import { latestFix } from "@/lib/fix/run";
 import { customerStep } from "@/lib/fix/auto";
+import { fixPending } from "@/lib/flow/run";
 import { keepOriginals } from "@/lib/privacy/vault";
 
 export const dynamic = "force-dynamic";
@@ -142,6 +143,8 @@ export async function GET(req: Request, { params }: { params: { shortId: string 
   // tab, which can't send the JWT, and the customer's email stays out of URLs.
   const origin = dashboardOriginFromHeaders(req) ?? "";
 
+  const run = merged ? null : await latestFix(item.id);
+
   return cors(NextResponse.json({
     item: {
       short_id: item.shortId,
@@ -153,7 +156,8 @@ export async function GET(req: Request, { params }: { params: { shortId: string 
       updated_at: item.updatedAt,
       status_reason: current?.reason ?? null,
       status_changed_at: current?.at ?? null,
-      fix_step: merged ? null : customerStep(await latestFix(item.id)),
+      fix_step: customerStep(run),
+      fix_pending: !merged && !run && await fixPending(r.ctx.workspace, item),
     },
     workspace: {
       name: r.ctx.workspace.name,
