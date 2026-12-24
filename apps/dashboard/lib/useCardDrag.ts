@@ -11,6 +11,8 @@ import { tick } from "@/lib/haptics";
  *                         when its cards wrap in a grid (it then takes the
  *                         card at its start).
  *   [data-card="<id>"]    a card in a lane, a direct child of it.
+ *   [data-grip]           optional, a handle in a card (give it touch-action:
+ *                         none): touch drags from it at once, without the hold.
  *   [data-slot]           where the dragged card will land (the board renders it).
  *
  * Mouse and pen pick a card up after a 5px move. Touch picks it up after a
@@ -220,7 +222,7 @@ export function useCardDrag<K extends string>({ root, lanes, canDrop, onDrop, be
     const pointerType = e.pointerType;
     const x0 = e.clientX;
     const y0 = e.clientY;
-    const touch = pointerType === "touch";
+    const touch = pointerType === "touch" && !(e.target as HTMLElement).closest("[data-grip]");
     let timer = 0;
 
     const stop = () => {

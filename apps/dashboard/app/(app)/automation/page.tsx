@@ -33,7 +33,10 @@ export default async function WhoGetsWhat() {
   const rows = rules.map(r => {
     const lane = readLane(r.outcome);
     // Team first, then the lane, then the person: the main place in bold.
-    const to = [team.get(r.queueId ?? ""), lane && LANE_LABEL[lane], person.get(r.assigneeId ?? "")].filter((x): x is string => !!x);
+    // A team named like its lane ("Product") is said once.
+    const inTeam = team.get(r.queueId ?? "");
+    const laneName = lane ? LANE_LABEL[lane] : undefined;
+    const to = [inTeam, laneName === inTeam ? undefined : laneName, person.get(r.assigneeId ?? "")].filter((x): x is string => !!x);
     return { id: r.id, when: ruleWhen(r.match, areas), to: to[0] ?? "Its type changes", sub: to.slice(1).join(", "), n: pic.byRule[r.id] ?? 0, enabled: r.enabled };
   });
   return (
@@ -57,9 +60,7 @@ export default async function WhoGetsWhat() {
           <p className={s.when}>{pic.capped ? `Last ${pic.total} requests` : `Last ${PAST_DAYS} days`}</p>
         </Card>
       )}
-      <Card>
-        <RuleList rows={rows} left={pic.left} canEdit={canEdit} />
-      </Card>
+      <RuleList rows={rows} left={pic.left} counts={pic.total > 0} canEdit={canEdit} demo={isDemo(workspace)} />
       {rules.length > 0 && (may(user, "requests.edit") || isDemo(workspace)) && <TryRules />}
     </>
   );

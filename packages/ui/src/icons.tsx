@@ -37,6 +37,8 @@ export const Ic = {
   chat: small(<path d="M2 2h12v10H7l-3 2.4V12H2z" />),
   send: small(<path d="M1.8 7.7 14 2l-3.7 12-2.7-5.2zM7.6 8.8 14 2" />),
   bell: small(<path d="M3 12h10l-1.5-2V7a3.5 3.5 0 1 0-7 0v3zM6 14.3h4" />),
+  /** Drag from here. */
+  grip: small(<path d="M6 3.5h.01M10 3.5h.01M6 8h.01M10 8h.01M6 12.5h.01M10 12.5h.01" strokeLinecap="round" />, 2),
   pencil: small(<path d="M10.7 2.2l3.1 3.1-8.3 8.2h-3v-3zM8.6 4.3l3.1 3.1" />),
   user: small(<path d="M8 2.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6zM2.5 14a5.5 4.5 0 0 1 11 0z" />),
   plug: small(<path d="M6 1v3.5M10 1v3.5M3.5 4.5h9V8L10 11H6L3.5 8zM8 11v4" />),
