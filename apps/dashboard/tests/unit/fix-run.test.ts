@@ -143,8 +143,11 @@ describe.skipIf(!reachable && !process.env.CI)("fix with AI", () => {
     expect(JSON.stringify(issue.body)).not.toMatch(/Zebra|Quincy/);
     expect(issue.body.body).toContain("+  return list.map((n) => n);");
     expect(issue.body.body).toContain("~~~~~~~test\ndiff --git a/tests/list.test.ts");
-    const [link] = await db.select().from(itemTickets).where(eq(itemTickets.itemId, it.id));
-    expect(link!.ticketKey).toBe(run.issueKey);
+    // The link is saved just after the run says "testing".
+    await vi.waitFor(async () => {
+      const [link] = await db.select().from(itemTickets).where(eq(itemTickets.itemId, it.id));
+      expect(link?.ticketKey).toBe(run.issueKey);
+    }, { timeout: 5000 });
 
     // Another workspace's installation says the same thing: nothing moves.
     gh.comments = [{ user: { login: "github-actions[bot]" }, body: "Pull request: https://github.com/acme/app/pull/41" }];
