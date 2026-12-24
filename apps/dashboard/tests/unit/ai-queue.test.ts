@@ -105,6 +105,28 @@ describe("aistack queue, retry and failover", () => {
     expect(order).toEqual(["live-1", "live-2", "bg-1", "bg-2"]);
   });
 
+  it("serves a person before bulk work: reviews, synced tickets, refilled embeddings", async () => {
+    const order: string[] = [];
+    stub(async (_url, body) => {
+      await new Promise((r) => setTimeout(r, 5));
+      const p = (body.messages as Array<{ content: string }>)[0].content;
+      order.push(p);
+      return chat(p);
+    });
+    const { aistackChat, aiQueueStats } = await import("@/lib/ai/aistack");
+    const { runAiScoped, aiScope } = await import("@/lib/ai/scope");
+    // A metered call inside bulk work opens its own scope, and stays bulk.
+    const bulk = (p: string) => runAiScoped({ noFallback: false, background: true }, () =>
+      runAiScoped({ noFallback: true }, () => {
+        expect(aiScope()).toEqual({ noFallback: true, background: true });
+        return aistackChat(p, opts);
+      }));
+    const all = [bulk("review-1"), bulk("review-2"), bulk("review-3"), runAiScoped({ noFallback: false }, () => aistackChat("click", opts))];
+    expect(aiQueueStats()).toEqual({ active: 1, waiting: 1, background: 2 });
+    await Promise.all(all);
+    expect(order).toEqual(["review-1", "click", "review-2", "review-3"]);
+  });
+
   it("holds a background request while live work waits, even with a free slot", async () => {
     process.env.AISTACK_CONCURRENCY = "2";
     const order: string[] = [];

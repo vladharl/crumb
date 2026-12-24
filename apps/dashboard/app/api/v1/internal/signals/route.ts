@@ -23,6 +23,11 @@ export const runtime = "nodejs";
 //
 // Same CRUMB_INTERNAL_SWEEP_SECRET auth as the other internal crons.
 
+// The AI part waits behind people's AI work, so on a busy day a run can last
+// past the next one's start. That one leaves the AI part to it, or both would
+// pay for the same batch. ponytail: per process, like the AI queue itself.
+let aiRunning = false;
+
 function secretMatches(provided: string | null, expected: string): boolean {
   if (provided === null) return false;
   const a = Buffer.from(provided), b = Buffer.from(expected);
@@ -46,11 +51,29 @@ export async function POST(req: Request) {
     const r = await syncSignalSource(src.id);
     results.push({ workspace: ws.slug, kind: src.kind, source: src.name, ...r });
   }
+  const ai: Array<Record<string, unknown>> = [];
+  const evals: Array<Record<string, unknown>> = [];
+  let alerts: Awaited<ReturnType<typeof runAlerts>> | null = null;
+  const deadline = Date.now() + 4 * 60_000;
+  const mine = !aiRunning;
+  if (mine) aiRunning = true;
+  try {
+    if (mine) await sortNew(ai, deadline);
+    // Spike alerts, every run, on what was just sorted.
+    alerts = await runAlerts().catch(err => { log.error("signal alerts failed", { scope: "crumb/signals", err: String(err) }); return null; });
+    if (mine) await runEvals(evals, deadline);
+  } finally {
+    if (mine) aiRunning = false;
+  }
+  log.info("signals sweep ran", { scope: "crumb/signals", mirrored, sources: results.length, ai: ai.length, evals: evals.length });
+  return NextResponse.json({ mirrored, sources: results, ai, alerts, evals });
+}
+
+async function sortNew(ai: Array<Record<string, unknown>>, deadline: number): Promise<void> {
   // Crumb AI (Cloud): embed, place, read and find topics, within a shared
   // 4-minute budget so runs 5 minutes apart never overlap. The workspace whose
   // signals have waited longest goes first, and each gets a fair share of what
   // is left, so one big backlog can't starve the rest.
-  const deadline = Date.now() + 4 * 60_000;
   const order = await db.execute<{ id: string }>(sql`
     SELECT w.id FROM workspaces w
     CROSS JOIN LATERAL (
@@ -62,7 +85,6 @@ export async function POST(req: Request) {
     ORDER BY q.waiting ASC NULLS LAST`);
   const byId = new Map((order.length ? await db.select().from(workspaces).where(inArray(workspaces.id, order.map(o => o.id))) : []).map(w => [w.id, w]));
   const due = order.map(o => byId.get(o.id)).filter((w): w is NonNullable<typeof w> => !!w && signalsAiReady(w));
-  const ai: Array<Record<string, unknown>> = [];
   for (let i = 0; i < due.length; i++) {
     const ws = due[i]!;
     const left = deadline - Date.now();
@@ -74,18 +96,16 @@ export async function POST(req: Request) {
     });
     if (r) ai.push({ workspace: ws.slug, ...r });
   }
-  // Spike alerts, every run, on what was just sorted.
-  const alerts = await runAlerts().catch(err => { log.error("signal alerts failed", { scope: "crumb/signals", err: String(err) }); return null; });
+}
+
+async function runEvals(evals: Array<Record<string, unknown>>, deadline: number): Promise<void> {
   // Gold-set tests teammates uploaded, one per workspace per run.
   const evalWs = await db.select().from(workspaces).where(sql`EXISTS (
     SELECT 1 FROM signal_evals e WHERE e.workspace_id = ${workspaces.id}
       AND (e.status = 'queued' OR (e.status = 'running' AND e.started_at < now() - interval '15 minutes')))`);
-  const evals: Array<Record<string, unknown>> = [];
   for (const ws of evalWs) {
     const left = deadline - Date.now();
     if (left < 10_000) break;
     evals.push({ workspace: ws.slug, result: await runQueuedEval(ws, Math.min(left, 120_000)) });
   }
-  log.info("signals sweep ran", { scope: "crumb/signals", mirrored, sources: results.length, ai: ai.length, evals: evals.length });
-  return NextResponse.json({ mirrored, sources: results, ai, alerts, evals });
 }
