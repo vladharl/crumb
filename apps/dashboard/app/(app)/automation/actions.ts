@@ -9,7 +9,10 @@ import { isDemo } from "@/lib/demo";
 import { ITEM_TYPES, KEYWORD_LIMIT, RULE_LIMIT } from "@/lib/routing";
 import { writeAgent } from "@/lib/agent/config";
 import { auditAs } from "@/lib/audit-server";
-import { readDial, readFixAuto, readLimits, SHIP_PER_DAY } from "@/lib/fix/auto";
+import { NEVER_LIMIT, readDial, readFixAuto, readLimits, SHIP_PER_DAY } from "@/lib/fix/auto";
+import { listRepo, type RepoTree } from "@/lib/fix/repo";
+import { githubAccess } from "@/lib/integrations/github-scope";
+import { log } from "@/lib/log";
 import { fixAvailable, fixProblem } from "@/lib/fix/run";
 import { errorMessage } from "@/lib/action-error";
 import { readLane } from "@/lib/flow/decide";
@@ -52,6 +55,8 @@ export async function saveFlow(input: { dial: string; lines: number; files: numb
     await db.update(workspaces).set({ fix: { ...ws.fix, repo, dial } }).where(eq(workspaces.id, ws.id));
   } else {
     limits = readLimits(input);
+    // Never drop a path quietly: the team would think it is protected.
+    if (Array.isArray(input.never) && limits.never.length < input.never.length) return { ok: false, error: `That is more than Crumb can keep. Choose at most ${NEVER_LIMIT}, or a whole folder.` };
     if ((dial === "draft" || dial === "ship") && before.dial !== dial) {
       const problem = await fixProblem(ws, dial === "ship");
       if (problem) return { ok: false, error: errorMessage(problem) };
@@ -63,6 +68,20 @@ export async function saveFlow(input: { dial: string; lines: number; files: numb
   await auditAs(ws.id, user, { action: "fix.updated", meta: { repo, from: before.dial, to: dial, ...limits } });
   done();
   return { ok: true };
+}
+
+/** The default repository's folders and files, for "Files it never changes". */
+export async function listFixFiles(): Promise<{ ok: true; tree: RepoTree } | { ok: false; error: string }> {
+  let ws; try { ws = await admin(); } catch { return { ok: false, error: "Your role can't change this." }; }
+  const repo = ws.githubDefaultRepo;
+  const access = githubAccess(ws);
+  if (!repo || !access || !fixAvailable(ws)) return { ok: false, error: "Connect GitHub and choose where new issues go first." };
+  try {
+    return { ok: true, tree: await listRepo(access, repo, readFixAuto(ws.fix, repo).limits.never) };
+  } catch (err) {
+    log.error("fix file list failed", { scope: "crumb/fix", err });
+    return { ok: false, error: "Couldn't load the files from GitHub. Try again in a few minutes." };
+  }
 }
 
 /** After the brake (lib/flow/brake.ts): an admin looked, and counting starts again. */

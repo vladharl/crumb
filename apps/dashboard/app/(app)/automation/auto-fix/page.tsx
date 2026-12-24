@@ -9,7 +9,7 @@ import { isDemo } from "@/lib/demo";
 import { hasFeature } from "@/lib/entitlements";
 import { readAgent } from "@/lib/agent/config";
 import { fixConfigured } from "@/lib/ai/fix";
-import { readFixAuto } from "@/lib/fix/auto";
+import { readFixAuto, type Dial } from "@/lib/fix/auto";
 import { fixAvailable, fixSetup } from "@/lib/fix/run";
 import { flowTally } from "@/lib/flow/run";
 import { Info } from "../../insights/charts";
@@ -20,8 +20,8 @@ import { ReviewerCard } from "./ReviewerCard";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Auto-fix · Automation" };
 
-async function Steps({ ws, repo, ship }: { ws: Workspace; repo: string; ship: boolean }) {
-  return <RepoSteps repo={repo} setup={await fixSetup(ws)} ship={ship} />;
+async function Steps({ ws, repo, dial }: { ws: Workspace; repo: string; dial: Dial }) {
+  return <RepoSteps repo={repo} setup={await fixSetup(ws)} dial={dial} />;
 }
 
 export default async function AutoFix() {
@@ -42,10 +42,10 @@ export default async function AutoFix() {
     <>
       <PageHead title={<>Auto-fix <Info label="How auto-fix works">Crumb writes small code fixes on GitHub. A teammate approves each one, unless you let fixes ship without approval.</Info></>} />
       {fixConfigured() && (
-        <AutoFixCard key={`${repo} ${fix.limits.never.join()}`} canEdit={canEdit} canStop={!canEdit && may(user, "requests.edit") && !isDemo(workspace)} view={{
+        <AutoFixCard key={repo} canEdit={canEdit} canStop={!canEdit && may(user, "requests.edit") && !isDemo(workspace)} view={{
           repo, rules, dial: fix.dial, limits: fix.limits, paused: fix.paused, tally,
         }}
-          steps={setUp && <Suspense fallback={<SkeletonLine width={140} />}><Steps ws={workspace} repo={setUp} ship={fix.dial === "ship"} /></Suspense>} />
+          steps={setUp && <Suspense fallback={<SkeletonLine width={140} />}><Steps ws={workspace} repo={setUp} dial={fix.dial} /></Suspense>} />
       )}
       <ReviewerCard canEdit={canEdit} on={agent.on} checks={[...agent.checks]} lastRunAt={last?.at ? new Date(last.at).toISOString() : null} />
     </>
