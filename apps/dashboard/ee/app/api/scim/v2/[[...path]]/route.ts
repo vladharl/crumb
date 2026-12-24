@@ -94,10 +94,10 @@ function meta(ws: Workspace) {
   } as const;
 }
 
-async function handle(req: NextRequest, ctx: { params: { path?: string[] } }) {
+async function handle(req: NextRequest, ctx: { params: Promise<{ path?: string[] }> }) {
   const ws = await resolveScimToken(req.headers.get("authorization"));
   if (!ws) return err(401, "Invalid or revoked SCIM token");
-  const [kind, id, extra] = ctx.params.path ?? [];
+  const [kind, id, extra] = (await ctx.params).path ?? [];
   const method = req.method;
   const url = new URL(req.url);
   const slug = ws.slug;
