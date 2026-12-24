@@ -1,9 +1,10 @@
 import "server-only";
 import { and, asc, desc, eq, gt, isNull } from "drizzle-orm";
-import { db, items, queues, routingRules, type RoutingMatch } from "@crumb/db";
+import { db, items, queues, routingRules, workspaceUsers, type RoutingMatch } from "@crumb/db";
 import { firstMatch, type RoutableItem } from "@/lib/routing";
 import { areaPath } from "@/lib/routing-db";
-import { LANE_LABEL, readLane } from "./decide";
+import { readLane } from "./decide";
+import { LANE_NAME, placeNames } from "./place";
 import { SOURCE_OPTIONS, labelOf } from "./sentence";
 
 // Automation > Who gets what: today's rules on the requests that already came
@@ -34,9 +35,10 @@ export type Box = { key: string; label: string; n: number };
 export type FlowPicture = { total: number; capped: boolean; byRule: Record<string, number>; left: number; from: Box[]; to: Box[] };
 
 export async function flowPicture(workspaceId: string): Promise<FlowPicture> {
-  const [past, rules, teams] = await Promise.all([
+  const [past, rules, teams, people] = await Promise.all([
     loadPast(workspaceId), loadRules(workspaceId),
     db.select({ id: queues.id, name: queues.name }).from(queues).where(eq(queues.workspaceId, workspaceId)),
+    db.select({ id: workspaceUsers.id, name: workspaceUsers.name }).from(workspaceUsers).where(eq(workspaceUsers.workspaceId, workspaceId)),
   ]);
   const byRule: Record<string, number> = {};
   const from = new Map<string, number>();
@@ -50,10 +52,12 @@ export async function flowPicture(workspaceId: string): Promise<FlowPicture> {
     byRule[rule.id] = (byRule[rule.id] ?? 0) + 1;
     const team = teams.find(t => t.id === rule.queueId);
     const lane = readLane(rule.outcome);
-    const key = team?.id ?? lane ?? "person";
-    const box = to.get(key) ?? { key, label: team?.name ?? LANE_LABEL[lane ?? "person"], n: 0 };
+    const person = people.find(p => p.id === rule.assigneeId);
+    // The same main place as the rule's own tile shows in bold.
+    const label = placeNames({ team: team?.name, lane, person: person?.name })[0] ?? LANE_NAME.person;
+    const box = to.get(label) ?? { key: label, label, n: 0 };
     box.n++;
-    to.set(key, box);
+    to.set(label, box);
   }
   const ranked = [...from].sort((a, b) => b[1] - a[1]);
   const shown = ranked.length > TOP_SOURCES + 1 ? ranked.slice(0, TOP_SOURCES) : ranked;

@@ -6,8 +6,9 @@ import { db, queues, routingRules, workspaceUsers } from "@crumb/db";
 import { getActiveSession } from "@/lib/server";
 import { isDemo } from "@/lib/demo";
 import { areaOptions } from "@/lib/flow/areas";
-import { LANE_LABEL, readLane } from "@/lib/flow/decide";
+import { readLane } from "@/lib/flow/decide";
 import { flowPicture, PAST_DAYS, type Box } from "@/lib/flow/picture";
+import { placeNames } from "@/lib/flow/place";
 import { ruleWhen } from "@/lib/flow/sentence";
 import { Info } from "../insights/charts";
 import { RuleList } from "./RuleList";
@@ -31,12 +32,7 @@ export default async function WhoGetsWhat() {
   const person = new Map(people.map(p => [p.id, p.name]));
   const on = rules.filter(r => r.enabled).length;
   const rows = rules.map(r => {
-    const lane = readLane(r.outcome);
-    // Team first, then the lane, then the person: the main place in bold.
-    // A team named like its lane ("Product") is said once.
-    const inTeam = team.get(r.queueId ?? "");
-    const laneName = lane ? LANE_LABEL[lane] : undefined;
-    const to = [inTeam, laneName === inTeam ? undefined : laneName, person.get(r.assigneeId ?? "")].filter((x): x is string => !!x);
+    const to = placeNames({ team: team.get(r.queueId ?? ""), lane: readLane(r.outcome), person: person.get(r.assigneeId ?? "") });
     return { id: r.id, when: ruleWhen(r.match, areas), to: to[0] ?? "Its type changes", sub: to.slice(1).join(", "), n: pic.byRule[r.id] ?? 0, enabled: r.enabled };
   });
   return (

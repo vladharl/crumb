@@ -308,8 +308,8 @@ describe.skipIf(!reachable && !process.env.CI)("feedback flow", () => {
   it("tries the rules on past requests without starting anything", async () => {
     const it = await report();
     const p = await previewFlow(ws);
-    expect(p.rows.find((r) => r.shortId === it.shortId)).toMatchObject({ lane: "fix", rule: "Small bugs" });
-    expect(p.lanes.fix + p.lanes.product + p.lanes.person).toBe(p.total);
+    expect(p.rows.find((r) => r.shortId === it.shortId)).toMatchObject({ lane: "fix", rule: "Small bugs", place: "Auto-fix" });
+    expect(p.places.reduce((n, x) => n + x.n, 0)).toBe(p.total);
     expect(fix.asked).toEqual([]);
     expect(await db.select().from(flowDecisions).where(eq(flowDecisions.itemId, it.id))).toEqual([]);
   });

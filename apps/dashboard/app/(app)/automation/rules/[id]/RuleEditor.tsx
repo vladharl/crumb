@@ -8,7 +8,8 @@ import { MultiPick } from "@/components/MultiPick";
 import { useToast } from "@/components/toast";
 import { useConfirm } from "@/components/confirm";
 import { parseKeywords } from "@/lib/routing";
-import { LANE_LABEL, readLane } from "@/lib/flow/decide";
+import { readLane } from "@/lib/flow/decide";
+import { LANE_NAME } from "@/lib/flow/place";
 import type { Caught } from "@/lib/flow/picture";
 import { labelOf, ruleName, SOURCE_OPTIONS, TYPE_OPTIONS, type Opt } from "@/lib/flow/sentence";
 import { deleteRule, saveRule, tryRule, type RuleInput } from "../../actions";
@@ -18,8 +19,8 @@ const NONE = "__none";
 const ALSO: Opt[] = [
   { value: NONE, label: "nothing more" },
   { value: "fix", label: "let Crumb write a fix" },
-  { value: "product", label: "mark it for product" },
-  { value: "person", label: "mark it for a person" },
+  { value: "product", label: "mark it for the product team" },
+  { value: "person", label: "mark it for a teammate" },
 ];
 
 /** One rule as a sentence, with what it would have caught below it. */
@@ -42,7 +43,7 @@ export function RuleEditor({ initial, teams, people, areas, canFix }: {
 
   const match = { types, sources, areaIds, keywords: parseKeywords(words) };
   const lane = readLane(outcome);
-  const auto = ruleName(match, labelOf(teams, team) ?? (lane ? LANE_LABEL[lane] : null) ?? labelOf(people, person));
+  const auto = ruleName(match, labelOf(teams, team) ?? (lane ? LANE_NAME[lane] : null) ?? labelOf(people, person));
   // Named by hand once it differs from what Crumb would call it.
   const [named, setNamed] = useState<string | null>(initial && initial.name !== auto ? initial.name : null);
   const name = named ?? auto;

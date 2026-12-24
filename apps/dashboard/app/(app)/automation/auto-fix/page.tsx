@@ -38,7 +38,8 @@ export default async function AutoFix() {
   const fix = readFixAuto(workspace.fix, workspace.githubDefaultRepo);
   const agent = readAgent(workspace.agent);
   const canEdit = may(user, "rules.manage") && !isDemo(workspace);
-  const repo = workspace.githubAppInstallId ? workspace.githubDefaultRepo : null;
+  // The demo shows a repository; nothing is connected behind it.
+  const repo = workspace.githubAppInstallId || isDemo(workspace) ? workspace.githubDefaultRepo : null;
   const setUp = canEdit && repo && fixAvailable(workspace) ? repo : null;
   const auto = hasFeature(workspace, "auto_fix");
   return (

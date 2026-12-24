@@ -22,7 +22,7 @@ test.afterAll(() => {
   psql("UPDATE workspaces SET github_app_install_id=NULL, github_default_repo=NULL, fix='{}' WHERE slug='southbeam'");
 });
 
-// A dropdown's name is its label and what it shows ("Goes to: Product").
+// A dropdown's name is its label and what it shows ("Goes to: Product team").
 const drop = (page: Page, label: string) => page.getByRole("button", { name: new RegExp(`^${label}(:|$)`) }).first();
 async function pick(page: Page, label: string, option: string) {
   await drop(page, label).click();
@@ -47,7 +47,7 @@ test("rules send reports to a fix, to product or to a person, and say why", asyn
   const from = { email: `cara+${tag}@acme.co`, accountName: "Acme Co", name: "Cara" };
 
   await addRule(page, "Small bugs", "Bug", "let Crumb write a fix");
-  await addRule(page, "Ideas", "Idea", "mark it for product");
+  await addRule(page, "Ideas", "Idea", "mark it for the product team");
   await page.goto("/automation/auto-fix");
   await expect(page.locator("#auto-fix").getByRole("link", { name: "Small bugs" })).toBeVisible();
   await pick(page, "Customers' bugs", "Only mark the ones it would fix");
@@ -75,15 +75,15 @@ test("rules send reports to a fix, to product or to a person, and say why", asyn
   // A teammate corrects one, and it stays on record.
   await page.goto(`/thread/${idea}`);
   await expect(card).toContainText("Ideas");
-  await pick(page, "Goes to", "A person");
-  await expect(card).toContainText(/from product/);
+  await pick(page, "Goes to", "A teammate");
+  await expect(card).toContainText(/from the product team/);
   await expect.poll(() => lane(idea)).toBe("person");
 
   await page.goto("/automation");
   await page.getByRole("button", { name: "Try on past requests" }).click();
   await expect(page.getByText(`Dark theme ${tag}`)).toBeVisible();
   await page.goto("/automation/log");
-  await expect(page.getByText(new RegExp(`to product: Dark theme ${tag}`))).toBeVisible();
+  await expect(page.getByText(new RegExp(`to the product team: Dark theme ${tag}`))).toBeVisible();
   await page.goto("/automation/auto-fix");
   await expect(page.locator("#auto-fix")).toContainText("never moved by a teammate");
 });
