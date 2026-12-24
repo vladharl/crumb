@@ -75,4 +75,31 @@ describe.skipIf(!reachable && !process.env.CI)("AI summary input (db)", () => {
     expect(acc.map(r => r.shortId).sort()).toEqual(["FB-1", "FB-3"]);
     expect(acc[0]!.account).toBeNull();
   });
+
+  it("reads a request merged into another customer's once, in the customer's own words", async () => {
+    const [ws] = await db.insert(workspaces).values({ slug: `sum-${randomUUID().slice(0, 8)}`, name: "Acme" }).returning();
+    made.push(ws!.id);
+    const who = async (name: string) => {
+      const [a] = await db.insert(accounts).values({ workspaceId: ws!.id, name }).returning();
+      const [u] = await db.insert(accountUsers).values({ workspaceId: ws!.id, accountId: a!.id, email: `${name}@sum.test`, name, initials: "X" }).returning();
+      return { workspaceId: ws!.id, accountId: a!.id, submitterId: u!.id, type: "idea" };
+    };
+    const [globex, initech] = [await who("globex"), await who("initech")];
+    const [theirs, own] = await db.insert(items).values([
+      { ...initech, shortId: "FB-1", seq: 1, title: "Initech secret plan", body: "private", status: "planned" },
+      { ...globex, shortId: "FB-2", seq: 2, title: "Dark mode", body: "" },
+    ]).returning();
+    await db.insert(items).values([
+      { ...globex, shortId: "FB-3", seq: 3, title: "CSV export", body: "", status: "duplicate", mergedIntoId: theirs!.id },
+      { ...globex, shortId: "FB-4", seq: 4, title: "Export again", body: "", status: "duplicate", mergedIntoId: theirs!.id },
+      { ...globex, shortId: "FB-5", seq: 5, title: "Night theme", body: "", status: "duplicate", mergedIntoId: own!.id },
+    ]);
+    const full = (await db.select().from(workspaces).where(eq(workspaces.id, ws!.id)))[0]!;
+    const got = await summaryRequests(full, "account", globex.accountId);
+    expect(got).toHaveLength(2);
+    expect(got.map(r => r.status).sort()).toEqual(["open", "planned"]);
+    expect(JSON.stringify(got)).not.toMatch(/secret|private|Initech/);
+    // The customer it was merged into: only their own request.
+    expect((await summaryRequests(full, "account", initech.accountId)).map(r => r.shortId)).toEqual(["FB-1"]);
+  });
 });
