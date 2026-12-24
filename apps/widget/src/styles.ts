@@ -535,7 +535,8 @@ textarea.field.details { flex: 0 1 200px; min-height: 120px; }
 .voice-name, .voice-wait { flex: 1; min-width: 0; }
 .voice.busy { flex-wrap: wrap; flex-shrink: 0; }
 .voice > .voice-scene { width: 100%; height: 76px; margin: 8px 0 2px; }
-.voice-scene * { transform-box: fill-box; }
+/* Not on the bubble's path: its own placement would then scale from the wrong corner. */
+.vs-bubble, .vs-crumb, .vs-dot, .vs-ticket { transform-box: fill-box; }
 .vs-bubble { fill: var(--mark-body); transform-origin: 50% 100%; animation: vs-bubble 4s ease-in-out var(--at) infinite; }
 .vs-crumb { fill: var(--mark-crumb); transform-origin: 50% 100%; animation: vs-crumb 4s linear var(--at) infinite; }
 .vs-x { transform: translate(125.5px, 1px); animation: vs-x 4s linear var(--at) infinite; }
