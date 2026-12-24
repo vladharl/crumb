@@ -11,7 +11,7 @@ import {
 import { composeItem, COMPOSE_ALLOWED_TYPES } from "@/lib/compose";
 import { MCP_SOURCE } from "@/lib/feedback/source";
 import { likeContains } from "@/lib/like";
-import { itemSearchText } from "@/lib/search";
+import { itemsMatching } from "@/lib/search";
 import { shippedAtSql } from "@/lib/roadmap";
 import { can, may } from "@/lib/permissions";
 import { keyPerms } from "@/lib/permissions-db";
@@ -166,8 +166,7 @@ export const TOOLS: ToolDef[] = [
     },
     async handler(args, ctx) {
       const q = str(args.query) ?? fail("query is required");
-      const like = likeContains(q);
-      const conds = [eq(items.workspaceId, ctx.workspaceId), ilike(itemSearchText, like)];
+      const conds = [eq(items.workspaceId, ctx.workspaceId), itemsMatching(ctx.workspaceId, [q.replace(/\s+/g, " ")])];
       const after = readCursor(args.cursor);
       if (after) conds.push(itemsAfter(after));
       const limit = clampLimit(args.limit, 25);

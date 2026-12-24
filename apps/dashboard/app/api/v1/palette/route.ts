@@ -8,7 +8,7 @@ import { likeContains } from "@/lib/like";
 import { formatArr } from "@/lib/priority";
 import { ALL, can } from "@/lib/permissions";
 import { permsFor } from "@/lib/permissions-db";
-import { itemSearchText } from "@/lib/search";
+import { itemsMatching } from "@/lib/search";
 import type { PaletteResponse, PaletteResults } from "@/components/CommandPalette";
 
 export const dynamic = "force-dynamic";
@@ -40,15 +40,15 @@ export async function GET(req: Request) {
   }
 
   // Each term in at least one of `cols`.
-  // ponytail: ILIKE scans the workspace's rows; add pg_trgm indexes on the
-  // searched columns if a large workspace makes ⌘K feel slow.
+  // Short columns, so ILIKE over the workspace's rows is fast enough; feedback,
+  // with its long texts, goes through the search index (lib/search).
   const matchAll = (...cols: Array<AnyColumn | SQL>) =>
     and(...terms.map(t => or(...cols.map(c => ilike(c, likeContains(t))))));
   // "FB-12", "fb12" or "12" names one item; it matches even without the dash
   // and ranks first.
   const m = /^(?:fb-?)?(\d{1,9})$/i.exec(q);
   const exact = m ? `FB-${Number(m[1])}` : null;
-  const itemMatch = matchAll(itemSearchText);
+  const itemMatch = itemsMatching(workspace.id, terms);
 
   const [feedback, people, accts, inits, tagRows, notes, caps] = await Promise.all([
     db.select({ shortId: items.shortId, title: items.title, status: items.status })

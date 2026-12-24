@@ -1072,6 +1072,21 @@ export const items = pgTable("items", {
   byWsCreated: index("items_workspace_created_idx").on(t.workspaceId, t.createdAt),
 }));
 
+// ─── item search ─────────────────────────────────────────────
+// Everything a person can search a request by, as one lowercased string per
+// request. Database triggers keep it current (migration 0101), so app code
+// only reads it (lib/search.ts). workspace_id has no foreign key: a trigger can
+// still write a row while its workspace is being deleted, and the row goes with
+// its request.
+export const itemSearch = pgTable("item_search", {
+  itemId: uuid("item_id").primaryKey().references(() => items.id, { onDelete: "cascade" }),
+  workspaceId: uuid("workspace_id").notNull(),
+  text: text("text").notNull(),
+}, (t) => ({
+  byWorkspace: index("item_search_workspace_idx").on(t.workspaceId),
+  byText: index("item_search_text_idx").using("gin", t.text.op("gin_trgm_ops")),
+}));
+
 // ─── replies ─────────────────────────────────────────────────
 export const replies = pgTable("replies", {
   id: uuid("id").primaryKey().defaultRandom(),
