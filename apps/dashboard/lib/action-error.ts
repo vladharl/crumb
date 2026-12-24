@@ -60,6 +60,7 @@ export function errorMessage(code: string | undefined | null): string {
     // Cloud only (the cap is a plan's). "Check", not "raise": Growth, the top
     // plan, has nothing bigger to move to in Billing.
     case "ai_cap_reached":        return "You've reached this month's AI usage limit. It resets on the 1st. An admin can check your plan's limit under Settings → Billing.";
+    case "ai_off_source":         return "An admin turned AI off for the source this came from.";
     case "not_entitled":          return "This isn't available on your workspace.";
     case "plan_required":         return "Your current plan doesn't include this.";
     case "not_configured":        return "This isn't set up on this deployment.";

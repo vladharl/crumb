@@ -6,6 +6,7 @@ import { settleItem } from "@/lib/flow/run";
 import { revalidatePath } from "next/cache";
 import { and, eq, inArray, isNull, notInArray, sql } from "drizzle-orm";
 import { db, items, productAreas, workspaceUsers } from "@crumb/db";
+import { aiSourceFilter } from "@/lib/privacy/policy";
 import { CLOSED_STATUSES } from "@crumb/ui";
 import { getActiveSession } from "@/lib/server";
 import { withAiBudget } from "@/lib/ai/run";
@@ -180,7 +181,7 @@ async function placeOpenRequests(workspace: Awaited<ReturnType<typeof editor>>):
   const targets = nodes.filter((n) => n.parentId).map((n) => ({ id: n.id, path: pathOf(n) }));
   if (!targets.length) return { ok: false, error: "no_areas" };
   const open = await db.select({ id: items.id, title: items.title, summary: items.aiSummary }).from(items)
-    .where(and(eq(items.workspaceId, workspace.id), isNull(items.productAreaId), isNull(items.mergedIntoId), notInArray(items.status, [...CLOSED_STATUSES])))
+    .where(and(eq(items.workspaceId, workspace.id), isNull(items.productAreaId), isNull(items.mergedIntoId), notInArray(items.status, [...CLOSED_STATUSES]), aiSourceFilter(workspace.aiOffSources)))
     .orderBy(sql`${items.createdAt} desc`).limit(PLACE_BATCH);
   if (!open.length) return { ok: true, placed: 0, tried: 0 };
   const run = await withAiBudget(workspace, () => placeRequests(open, targets));
