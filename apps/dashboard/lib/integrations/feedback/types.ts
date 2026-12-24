@@ -1,4 +1,5 @@
 import "server-only";
+import type { publicFetch } from "@/lib/public-fetch";
 import type { IntegrationConnection } from "@crumb/db";
 
 // Shared abstraction for inbound feedback connectors (Autopilot): pull records
@@ -124,11 +125,12 @@ const FETCH_TIMEOUT_MS = 30_000;
 
 // Every vendor request goes through here: redirects off (see the host guards
 // below), a timeout so a hung provider can't hold the sync, and anything but a
-// 2xx thrown as a FeedbackSyncError.
-export async function vendorFetch(url: string | URL, init: RequestInit = {}): Promise<Response> {
+// 2xx thrown as a FeedbackSyncError. `call` is publicFetch where the host is one
+// the customer typed in.
+export async function vendorFetch(url: string | URL, init: RequestInit = {}, call: typeof publicFetch = fetch): Promise<Response> {
   let resp: Response;
   try {
-    resp = await fetch(url, { ...init, redirect: "manual", signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+    resp = await call(url, { ...init, redirect: "manual", signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
   } catch (err) {
     throw new FeedbackSyncError("transient", String(err));
   }

@@ -1,3 +1,4 @@
+import { isCloud } from "@/lib/tier";
 import { NextResponse } from "next/server";
 import { secretMatches } from "@/lib/secret-match";
 import { and, desc, eq, gt, sql } from "drizzle-orm";
@@ -80,7 +81,7 @@ async function deletedFrom(shortId: string) {
 
 function authorized(req: Request): boolean {
   const required = process.env.CRUMB_INBOUND_SECRET?.trim();
-  if (!required) return true;
+  if (!required) return !isCloud(); // self-host may leave it out, Cloud may not
   const auth = req.headers.get("authorization");
   if (!auth || !auth.startsWith("Bearer ")) return false;
   return secretMatches(auth.slice(7).trim(), required);

@@ -62,9 +62,10 @@ COPY --from=builder --chown=crumb:crumb /repo/packages/db/dist ./packages/db/dis
 COPY --from=builder --chown=crumb:crumb /repo/packages/db/drizzle ./packages/db/drizzle
 
 COPY --chown=crumb:crumb apps/dashboard/docker-entrypoint.sh ./docker-entrypoint.sh
+COPY --chown=crumb:crumb apps/dashboard/server-guard.cjs ./server-guard.cjs
 RUN chmod +x ./docker-entrypoint.sh
 
 USER crumb
 EXPOSE 3000
 ENTRYPOINT ["./docker-entrypoint.sh"]
-CMD ["node", "apps/dashboard/server.js"]
+CMD ["node", "-r", "./server-guard.cjs", "apps/dashboard/server.js"]

@@ -6,7 +6,8 @@ import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db, webhookEndpoints } from "@crumb/db";
 import { requireSession } from "@/lib/auth";
-import { newWebhookSecret, isDeliverableUrl, sendTestEvent, EVENT_TYPES, isEventType, type EventType } from "@/lib/webhooks";
+import { isDeliverableUrl } from "@/lib/public-fetch";
+import { newWebhookSecret, sendTestEvent, EVENT_TYPES, isEventType, type EventType } from "@/lib/webhooks";
 
 const MAX_ENDPOINTS = 10;
 
