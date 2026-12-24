@@ -175,6 +175,8 @@ type ItemSummary = {
   merged?: boolean;
   // Thread only: where an automatic fix is.
   fix_step?: FixStep | null;
+  // Thread only, just after sending: a fix may still start by itself.
+  fix_pending?: boolean;
 };
 
 type ThreadAttachment = {
@@ -1403,14 +1405,14 @@ function init(config: Config) {
     watchFix();
   }
 
-  // While a fix is on its way, the open thread follows it. A failed look is
+  // While a fix is on its way, or may be about to start, the open thread follows it. A failed look is
   // skipped: the next one tries again.
   const FIX_POLL_MS = 4000;
   let fixTimer: ReturnType<typeof setTimeout> | undefined;
   function watchFix() {
     clearTimeout(fixTimer);
     const step = thread?.item.fix_step;
-    if (!step || step === "shipped") return;
+    if (step ? step === "shipped" : !thread?.item.fix_pending) return;
     const shortId = thread!.item.short_id;
     const here = () => open && view.kind === "thread" && view.shortId === shortId && thread?.item.short_id === shortId;
     fixTimer = setTimeout(async () => {
@@ -1426,7 +1428,7 @@ function init(config: Config) {
           items = items?.map(it => (it.short_id === shortId ? { ...it, status: next.item.status } : it)) ?? null;
           if (next.item.fix_step) say(t.fixSteps[next.item.fix_step]);
           render();
-        }
+        } else if (next) now.item.fix_pending = next.item.fix_pending;
       }
       watchFix();
     }, FIX_POLL_MS);
