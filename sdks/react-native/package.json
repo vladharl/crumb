@@ -1,5 +1,5 @@
 {
-  "name": "@crumb/react-native",
+  "name": "crumb-react-native",
   "version": "0.2.0",
   "description": "Crumb feedback for React Native apps: ready-made screens, screenshots, replies, voice notes and an offline queue",
   "license": "MIT",
