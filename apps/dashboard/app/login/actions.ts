@@ -2,6 +2,7 @@
 
 import { headers } from "next/headers";
 import { issueMagicLink, safeNextPath } from "@/lib/auth";
+import { emailDown } from "@/lib/email-health";
 import { log } from "@/lib/log";
 import { isReviewEmail } from "@/lib/review-login";
 import { ssoRouteFor } from "@/lib/sso-gate";
@@ -50,10 +51,15 @@ export async function requestMagicLink(formData: FormData): Promise<LoginResult>
     !(await checkRateLimitAsync(`login:to:${email}`, { capacity: 5, refillPerSec: 5 / HOUR })).ok ? "address"
     : ip !== "anon" && !(await checkRateLimitAsync(`login:ip:${ip}`, { capacity: 200, refillPerSec: 200 / HOUR })).ok ? "ip"
     : null;
+  // While the email service refuses everything, everyone hears it, account or
+  // not, so this doesn't say who has one either.
+  const sent = (): LoginResult => (emailDown()
+    ? { ok: false, error: "We can't send email right now, so your sign-in link didn't go out. Please try again later." }
+    : { ok: true });
   if (by) {
     // Looks sent on purpose (no account probing); the log is the only trace.
     log.info("sign-in link rate limited", { scope: "crumb/login", by });
-    return { ok: true };
+    return sent();
   }
 
   // A verified company domain with SSO signs in at its identity provider.
@@ -66,5 +72,5 @@ export async function requestMagicLink(formData: FormData): Promise<LoginResult>
   }
 
   await issueMagicLink(email, origin, next);
-  return { ok: true };
+  return sent();
 }
