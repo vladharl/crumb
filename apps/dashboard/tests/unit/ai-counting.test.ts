@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
-import { eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import {
-  accounts, accountUsers, db, fixRuns, inboundCaptures, initiatives, items, productAreas, signals, usageCounters, workspaces, workspaceUsers, type Workspace,
+  accounts, accountUsers, changelogEntries, db, fixRuns, inboundCaptures, initiatives, items, productAreas, replaySessions, signals, statusEvents, usageCounters, workspaces, workspaceUsers, type Workspace,
 } from "@crumb/db";
 import { withPerms } from "./_perms";
 import type { SessionUser } from "@/lib/auth";
@@ -75,7 +75,10 @@ const { draftVoiceNote } = await import("@/lib/voice");
 const { openConversation, customerSays } = await import("@/lib/line/engine");
 const { refreshSummary } = await import("@/lib/summaries");
 const { askFeedback } = await import("@/lib/ai/ask");
-const { draftReplyAction } = await import("@/app/(app)/thread/[shortId]/actions");
+const { draftReplyAction, suggestExternalTicket, translateItem } = await import("@/app/(app)/thread/[shortId]/actions");
+const { clusterItems } = await import("@/app/(app)/initiatives/actions");
+const { draftFromShipped } = await import("@/app/(app)/changelog/actions");
+const { POST: summarizeRecording } = await import("@/ee/app/api/v1/replay-sessions/[id]/summary/route");
 const { runWorkspace } = await import("@/lib/agent/heartbeat");
 const { processWorkspace } = await import("@/lib/signals/process");
 const { startFix, latestFix } = await import("@/lib/fix/run");
@@ -127,6 +130,44 @@ describe.skipIf(!reachable && !process.env.CI)("what one thing adds to the month
     expect((await request(ws)).ok).toBe(true);
     expect(await quiet()).toEqual(["embed", "match", "triage"]);
     expect(await counted(ws)).toEqual({ ai: 1 });
+  });
+
+  it("AI off for a source: the buttons a teammate presses refuse its requests too", async () => {
+    const ws = await make({ aiOffSources: ["zendesk"], linearAccessToken: "t", linearTeamId: "T" });
+    const mk = async (title: string, source: string | null) => {
+      const r = await request(ws, { title });
+      if (!r.ok) throw new Error("not made");
+      const [row] = await db.update(items).set({ source }).where(and(eq(items.workspaceId, ws.id), eq(items.shortId, r.shortId))).returning();
+      return row!;
+    };
+    const off = await mk("From Zendesk", "zendesk");
+    const on = await mk("From the widget", null);
+    await quiet();
+    h.calls.length = 0;
+
+    const refused = { ok: false, error: "ai_off_source" };
+    expect(await draftReplyAction(off.shortId)).toEqual(refused);
+    expect(await translateItem(off.shortId)).toEqual(refused);
+    expect(await suggestExternalTicket(off.shortId, "linear")).toEqual(refused);
+    expect(await startFix(ws, admin, off.shortId, null)).toEqual(refused);
+    const [rec] = await db.insert(replaySessions).values({ workspaceId: ws.id, sessionToken: randomUUID(), itemId: off.id }).returning();
+    const res = await summarizeRecording(new Request("http://localhost/x"), { params: { id: rec!.id } });
+    expect([res.status, await res.json()]).toEqual([403, { error: "ai_off_source" }]);
+    expect(await clusterItems([off.id])).toMatchObject({ ok: true, suggested: 0, skipped: 1 });
+    expect(h.calls).toEqual([]);
+
+    // The other sources still work, also next to one that is off.
+    expect(await draftReplyAction(on.shortId)).toMatchObject({ ok: true });
+    await clusterItems([off.id, on.id]);
+    expect(h.calls).toEqual(["reply", "match"]);
+
+    // Release notes: the AI's text, then a plain line for what it may not read.
+    await db.update(items).set({ status: "shipped" }).where(inArray(items.id, [off.id, on.id]));
+    await db.insert(statusEvents).values([off, on].map((i) => ({ itemId: i.id, fromStatus: "new" as const, toStatus: "shipped" as const })));
+    expect(await draftFromShipped()).toMatchObject({ ok: true });
+    const [entry] = await db.select().from(changelogEntries).where(eq(changelogEntries.workspaceId, ws.id));
+    expect(entry!.body).toMatch(/- From Zendesk$/);
+    expect(entry!.body).not.toContain("From the widget");
   });
 
   it("the month's last action still covers all of its request, and the next one gets nothing", async () => {

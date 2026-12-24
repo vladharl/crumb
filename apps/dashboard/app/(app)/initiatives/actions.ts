@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { db, initiatives, workspaces, items, accounts, workspaceUsers, initiativeSuggestions } from "@crumb/db";
 import type { Workspace } from "@crumb/db";
+import { aiSourceFilter } from "@/lib/privacy/policy";
 import { headers } from "next/headers";
 import { getActiveSession } from "@/lib/server";
 import { originFromHeaders } from "@/lib/origin";
@@ -633,6 +634,7 @@ export async function clusterItems(itemIds: string[]): Promise<{ ok: true; sugge
       eq(items.workspaceId, workspace.id),
       inArray(items.id, itemIds),
       isNull(items.initiativeId),
+      aiSourceFilter(workspace.aiOffSources),
     ))
     .limit(CLUSTER_BATCH_MAX);
 

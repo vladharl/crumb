@@ -516,18 +516,18 @@ export async function listPublicChangelog(workspaceId: string): Promise<Changelo
 // Requests moved to Shipped since the last published entry (or the last 30
 // days), newest first: what a release note for "everything since last time"
 // covers. Titles only. Duplicates folded into another request are left out.
-export async function shippedSinceLastEntry(workspaceId: string): Promise<{ since: Date; titles: string[] }> {
+export async function shippedSinceLastEntry(workspaceId: string): Promise<{ since: Date; shipped: Array<{ title: string; source: string | null }> }> {
   const [last] = await db
     .select({ at: sql<Date | null>`MAX(${changelogEntries.publishedAt})` })
     .from(changelogEntries)
     .where(eq(changelogEntries.workspaceId, workspaceId));
   const floor = new Date(Date.now() - 30 * 86400_000);
   const since = last?.at ? new Date(last.at) : floor;
-  const rows = await db.execute<{ title: string }>(sql`
-    SELECT i.title, MAX(se.at) AS at
+  const rows = await db.execute<{ title: string; source: string | null }>(sql`
+    SELECT i.title, i.source, MAX(se.at) AS at
     FROM status_events se JOIN items i ON i.id = se.item_id
     WHERE i.workspace_id = ${workspaceId} AND se.to_status = 'shipped' AND se.at > ${since.toISOString()}::timestamptz
       AND i.status = 'shipped' AND i.merged_into_id IS NULL
-    GROUP BY i.id, i.title ORDER BY at DESC LIMIT 60`);
-  return { since, titles: [...rows].map(r => r.title) };
+    GROUP BY i.id, i.title, i.source ORDER BY at DESC LIMIT 60`);
+  return { since, shipped: [...rows].map(r => ({ title: r.title, source: r.source })) };
 }

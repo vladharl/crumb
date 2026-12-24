@@ -4,6 +4,7 @@ import { hasAccess, permsFor } from "@/lib/permissions-db";
 import "server-only";
 import { and, desc, eq, inArray, isNotNull, isNull, lt, ne } from "drizzle-orm";
 import { db, fixRuns, items, workspaceUsers, type FixRun, type Workspace } from "@crumb/db";
+import { aiAllowedFor } from "@/lib/privacy/policy";
 import { createIssue, githubApi, issueTicketRef } from "@/lib/integrations/github";
 import { githubAccess } from "@/lib/integrations/github-scope";
 import { fixChat, fixConfigured, FIX_MODEL } from "@/lib/ai/fix";
@@ -61,6 +62,7 @@ export async function startFix(ws: Workspace, user: SessionUser, itemShortId: st
   const [item] = await db.select({ id: items.id, title: items.title, body: items.body, type: items.type, source: items.source })
     .from(items).where(and(eq(items.workspaceId, ws.id), eq(items.shortId, itemShortId))).limit(1);
   if (!item) return { ok: false, error: "not_found" };
+  if (!aiAllowedFor(ws, item.source)) return { ok: false, error: "ai_off_source" };
   await expire(item.id);
 
   // Only what a rule picked while an admin allows shipping may skip review:

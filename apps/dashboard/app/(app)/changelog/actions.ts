@@ -9,6 +9,7 @@ import { draftChangelog, draftReleaseNotes, replyConfigured } from "@/lib/ai/rep
 import { hasFeature } from "@/lib/entitlements";
 import { cleanLinks, cleanVersion } from "@/lib/changelog-release";
 import type { ChangelogLink } from "@crumb/db";
+import { aiAllowedFor, aiSourceFilter } from "@/lib/privacy/policy";
 import { withAiBudget } from "@/lib/ai/run";
 import { getActiveSession } from "@/lib/server";
 import { originFromHeaders } from "@/lib/origin";
@@ -121,7 +122,7 @@ export async function draftChangelogBody(id: string): Promise<{ ok: true; body: 
   if (!row) return { ok: false, error: "not_found" };
   const asks = row.initiativeId
     ? await db.select({ title: items.title }).from(items)
-      .where(and(eq(items.workspaceId, workspace.id), eq(items.initiativeId, row.initiativeId))).limit(15)
+      .where(and(eq(items.workspaceId, workspace.id), eq(items.initiativeId, row.initiativeId), aiSourceFilter(workspace.aiOffSources))).limit(15)
     : [];
   const r = await withAiBudget(workspace, () =>
     draftChangelog({ title: row.title, description: row.description ?? "", requests: asks.map((a) => a.title) }));
@@ -136,13 +137,16 @@ export async function draftChangelogBody(id: string): Promise<{ ok: true; body: 
 export async function draftFromShipped(): Promise<{ ok: true; count: number } | { ok: false; error: string }> {
   const { workspace, user } = await getActiveSession();
   if (!canManage(user)) return { ok: false, error: "forbidden" };
-  const { since, titles } = await shippedSinceLastEntry(workspace.id);
-  if (titles.length === 0) return { ok: false, error: "nothing_shipped" };
+  const { since, shipped } = await shippedSinceLastEntry(workspace.id);
+  if (shipped.length === 0) return { ok: false, error: "nothing_shipped" };
 
-  let body = titles.map((t) => `- ${t}`).join("\n");
-  if (replyConfigured() && hasFeature(workspace, "ai")) {
-    const r = await withAiBudget(workspace, () => draftReleaseNotes({ version: null, shipped: titles }));
-    if (r.ok && r.value) body = r.value;
+  const list = (rows: typeof shipped) => rows.map((s) => `- ${s.title}`).join("\n");
+  let body = list(shipped);
+  // A source with AI off keeps its plain lines, below what the AI wrote.
+  const forAi = shipped.filter((s) => aiAllowedFor(workspace, s.source));
+  if (replyConfigured() && hasFeature(workspace, "ai") && forAi.length) {
+    const r = await withAiBudget(workspace, () => draftReleaseNotes({ version: null, shipped: forAi.map((s) => s.title) }));
+    if (r.ok && r.value) body = [r.value, list(shipped.filter((s) => !forAi.includes(s)))].filter(Boolean).join("\n\n");
   }
   const day = (d: Date) => d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
   await db.insert(changelogEntries).values({
@@ -153,5 +157,5 @@ export async function draftFromShipped(): Promise<{ ok: true; count: number } | 
     createdByWorkspaceUserId: user.id,
   });
   revalidatePath("/changelog");
-  return { ok: true, count: titles.length };
+  return { ok: true, count: shipped.length };
 }

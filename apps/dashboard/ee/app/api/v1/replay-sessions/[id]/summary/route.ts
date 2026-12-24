@@ -1,7 +1,9 @@
 import { may } from "@/lib/permissions";
 import { isDemo } from "@/lib/demo";
 import { NextResponse } from "next/server";
-import { db, replaySummaries } from "@crumb/db";
+import { eq } from "drizzle-orm";
+import { db, items, replaySummaries } from "@crumb/db";
+import { aiAllowedFor } from "@/lib/privacy/policy";
 import { getActiveSession } from "@/lib/server";
 import { hasFeature } from "@/lib/entitlements";
 import { getManifest } from "@/lib/replay/read";
@@ -26,6 +28,10 @@ export async function POST(_req: Request, { params }: { params: { id: string } }
   const sessionId = params.id;
   const manifest = await getManifest(sessionId, workspace.id);
   if (!manifest) return NextResponse.json({ error: "not_found" }, { status: 404 });
+
+  // The widget records, so a session with no request yet counts as its source.
+  const [item] = manifest.itemId ? await db.select({ source: items.source }).from(items).where(eq(items.id, manifest.itemId)).limit(1) : [];
+  if (!aiAllowedFor(workspace, item?.source)) return NextResponse.json({ error: "ai_off_source" }, { status: 403 });
 
   const trace = await extractActionTrace(sessionId, workspace.id);
   if (!trace) return NextResponse.json({ error: "no_events" }, { status: 400 });

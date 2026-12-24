@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { db, accounts, accountUsers, type GithubRepoScope } from "@crumb/db";
+import { aiAllowedFor } from "@/lib/privacy/policy";
+import { errorMessage } from "@/lib/action-error";
 import { CLOSED_STATUSES } from "@crumb/ui";
 import { verifySlackSignature } from "@/lib/slack/verify";
 import { sendDirectMessage, slackTeammate, escapeSlackText } from "@/lib/slack/notify";
@@ -137,6 +139,10 @@ async function processAppMention(teamId: string | undefined, event: SlackMention
       return;
     }
 
+    if (!aiAllowedFor(ws, "slack")) {
+      await post(errorMessage("ai_off_source"));
+      return;
+    }
     const gated = await withAiBudget(ws, () => analyzeAndSize(ws, teammate.email, requestText));
     if (!gated.ok) {
       await post(

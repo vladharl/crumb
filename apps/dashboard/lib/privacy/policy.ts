@@ -1,6 +1,6 @@
 import "server-only";
-import { eq } from "drizzle-orm";
-import { db, workspaces, type Workspace } from "@crumb/db";
+import { eq, sql, type SQL } from "drizzle-orm";
+import { db, items, workspaces, type Workspace } from "@crumb/db";
 import { hasFeature } from "@/lib/entitlements";
 import { redactText, type RedactResult } from "./redact";
 
@@ -48,6 +48,16 @@ export type PrivacyFields = Pick<Workspace, "planId" | "subscriptionStatus" | "t
 export function aiAllowedFor(ws: PrivacyFields, source: string | null | undefined): boolean {
   if (!hasFeature(ws, "ai")) return false;
   return !(ws.aiOffSources ?? []).includes(sourceKey(source));
+}
+
+/**
+ * The same off list as a condition on a query over items, for AI paths that
+ * read stored requests in bulk. Undefined when no source is off.
+ */
+export function aiSourceFilter(off: string[] | null | undefined, col: SQL | typeof items.source = items.source): SQL | undefined {
+  if (!off?.length) return undefined;
+  const key = sql`coalesce(nullif(nullif(${col}, ''), 'widget'), 'native')`;
+  return sql`${key} not in (${sql.join(off.map(s => sql`${s}`), sql`, `)})`;
 }
 
 export async function privacyFields(workspaceId: string): Promise<Pick<Workspace, "aiDisabled" | "aiOffSources" | "redactKinds">> {

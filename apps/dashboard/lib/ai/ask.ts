@@ -9,6 +9,7 @@ import { withAiBudget } from "@/lib/ai/run";
 import { formatArr } from "@/lib/priority";
 import { log } from "@/lib/log";
 import { newGuard } from "@/lib/ai/guard";
+import { aiSourceFilter } from "@/lib/privacy/policy";
 
 // "Ask your feedback" (feature 5): retrieval-augmented Q&A over the corpus.
 // Embed the question → pgvector top-K → ground an answer in those items with
@@ -119,13 +120,15 @@ export async function askFeedback(
       const since = intent.windowDays
         ? sql`AND i.created_at > now() - (${intent.windowDays} || ' days')::interval`
         : sql``;
+      // Requests embedded before an admin turned AI off for their source stay out too.
+      const allowed = aiSourceFilter(workspace.aiOffSources, sql`i.source`);
       const cols = sql`i.id, i.short_id, i.title, i.body, i.status, to_char(i.created_at, 'YYYY-MM-DD') AS day,
         a.name AS account, a.arr_cents AS arr, ${dist} AS dist`;
       const from = sql`FROM item_embeddings e
         JOIN items i ON i.id = e.item_id
         JOIN accounts a ON a.id = i.account_id
         WHERE e.workspace_id = ${workspace.id} AND i.workspace_id = ${workspace.id} AND a.workspace_id = ${workspace.id}
-          AND i.merged_into_id IS NULL ${since}`;
+          AND i.merged_into_id IS NULL ${since} ${allowed ? sql`AND ${allowed}` : sql``}`;
       // The twelve closest items (a plain ORDER BY, so the HNSW index serves it).
       const nearest = sql`SELECT ${cols} ${from} ORDER BY ${dist} ASC LIMIT 12`;
       // Revenue questions add each account's three closest items, highest ARR

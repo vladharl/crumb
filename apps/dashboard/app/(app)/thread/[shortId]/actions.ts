@@ -39,6 +39,7 @@ import type { NotifyPlan } from "@/lib/notify/customer-plan";
 import { cleanPromise } from "@/lib/promise";
 import { log } from "@/lib/log";
 import { setItemQueue } from "@/lib/routing-db";
+import { aiAllowedFor, aiSourceFilter } from "@/lib/privacy/policy";
 
 // On a provider auth failure (revoked/expired token), clear the install so
 // Settings shows "disconnected", and return a typed `<provider>_revoked`
@@ -561,6 +562,7 @@ export async function suggestExternalTicket(
       title: items.title,
       body: items.body,
       type: items.type,
+      source: items.source,
       accountName: accounts.name,
       arrCents: accounts.arrCents,
     })
@@ -569,6 +571,7 @@ export async function suggestExternalTicket(
     .where(and(eq(items.workspaceId, workspace.id), eq(items.shortId, itemShortId)))
     .limit(1);
   if (!item) return { ok: false, error: "not_found" };
+  if (!aiAllowedFor(workspace, item.source)) return { ok: false, error: "ai_off_source" };
   const origin = originFromHeaders(headers());
   // A teammate who can't see ARR gets a draft without it.
   const showArr = can(await permsFor(user), "arr.view");
@@ -1009,11 +1012,13 @@ export async function draftReplyAction(
       type: items.type,
       status: items.status,
       lang: items.detectedLang,
+      source: items.source,
     })
     .from(items)
     .where(and(eq(items.workspaceId, workspace.id), eq(items.shortId, itemShortId)))
     .limit(1);
   if (!item) return { ok: false, error: "not_found" };
+  if (!aiAllowedFor(workspace, item.source)) return { ok: false, error: "ai_off_source" };
 
   const [thread, style] = await Promise.all([
     // This thread's customer-visible messages, the latest ten. Internal notes
@@ -1040,6 +1045,7 @@ export async function draftReplyAction(
         ne(items.id, item.id),
         isNotNull(replies.workspaceUserId),
         eq(replies.internal, false),
+        aiSourceFilter(workspace.aiOffSources),
       ))
       .orderBy(desc(replies.createdAt))
       .limit(5),
@@ -1068,11 +1074,12 @@ export async function translateItem(
   if (!replyConfigured()) return { ok: false, error: "not_configured" };
 
   const [item] = await db
-    .select({ id: items.id, title: items.title, body: items.body })
+    .select({ id: items.id, title: items.title, body: items.body, source: items.source })
     .from(items)
     .where(and(eq(items.workspaceId, workspace.id), eq(items.shortId, itemShortId)))
     .limit(1);
   if (!item) return { ok: false, error: "not_found" };
+  if (!aiAllowedFor(workspace, item.source)) return { ok: false, error: "ai_off_source" };
 
   const budget = await withAiBudget(workspace, async () => {
     const [title, body] = await Promise.all([

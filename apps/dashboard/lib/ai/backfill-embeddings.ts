@@ -6,11 +6,13 @@ import { runAiScoped } from "@/lib/ai/scope";
 import { embedBatch, embeddingsConfigured, EMBEDDINGS_MODEL, EMBEDDINGS_DIM } from "@/lib/ai/embeddings";
 import { withAiBudget } from "@/lib/ai/run";
 import { workspacePlan } from "@/lib/entitlements";
+import { aiSourceFilter } from "@/lib/privacy/policy";
 import { log } from "@/lib/log";
 
 // Catch-up embeddings. An item with no item_embeddings row never shows up in
 // dedup or Similar items: everything captured before a workspace gained AI (an
 // upgrade), or whose capture-time embedding failed. Embeddings only, no triage.
+// Never a request from a source an admin turned AI off for.
 // Newest first, at most `limit` items per run, sent to the embedder in batches.
 // Run for every AI-entitled workspace by the daily digest cron
 // (api/v1/internal/digest), and once by the Stripe webhook when a plan change
@@ -34,7 +36,7 @@ export async function backfillEmbeddings(workspaceId: string, limit = BACKFILL_L
   try {
     if (!embeddingsConfigured()) return { embedded };
     const [ws] = await db
-      .select({ id: workspaces.id, planId: workspaces.planId, subscriptionStatus: workspaces.subscriptionStatus, trialEndsAt: workspaces.trialEndsAt })
+      .select({ id: workspaces.id, planId: workspaces.planId, subscriptionStatus: workspaces.subscriptionStatus, trialEndsAt: workspaces.trialEndsAt, aiOffSources: workspaces.aiOffSources })
       .from(workspaces)
       .where(eq(workspaces.id, workspaceId))
       .limit(1);
@@ -52,6 +54,7 @@ export async function backfillEmbeddings(workspaceId: string, limit = BACKFILL_L
         isNull(itemEmbeddings.itemId),
         isNull(items.mergedIntoId),
         ne(items.status, "duplicate"),
+        aiSourceFilter(ws.aiOffSources),
       ))
       .orderBy(desc(items.createdAt))
       .limit(limit);

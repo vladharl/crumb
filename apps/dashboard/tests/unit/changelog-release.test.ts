@@ -92,7 +92,7 @@ describe("feed routes and what shipped", () => {
   });
   it("lists what shipped since the last published entry", async () => {
     const r = await shippedSinceLastEntry(ws.id);
-    expect(r.titles).toEqual(["CSV export", "Dark mode"]);
+    expect(r.shipped.map((s) => s.title)).toEqual(["CSV export", "Dark mode"]);
   });
 });
 
