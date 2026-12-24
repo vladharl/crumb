@@ -17,6 +17,7 @@ import { jiraConfigured, statusSyncReady as jiraStatusSyncReady } from "@/lib/in
 import { githubConfigured } from "@/lib/integrations/github";
 import { readGithubIngest } from "@/lib/integrations/github-ingest-config";
 import { GithubIngestCard } from "./GithubIngestCard";
+import { GithubRepoPicker } from "./GithubRepoPicker";
 import { StatusPicker, type IntegrationShow } from "./StatusPicker";
 import { ToolView } from "./ToolView";
 import { IntegrationTiles, type Tile, type TileApp } from "./IntegrationTiles";
@@ -113,7 +114,9 @@ const GITHUB_BANNER: Record<string, BannerCopy> = {
   connected:           { kind: "ok",  text: "GitHub connected. Create issues from any request, and choose the repository new issues start in below." },
   error_missing_params:{ kind: "err", text: "GitHub didn't send back everything Crumb needs. Please try again." },
   error_meta_failed:   { kind: "err", text: "Crumb couldn't read that GitHub installation. Please try again.", operator: "If it keeps failing, check the GitHub App's private key." },
-  error_install_taken: { kind: "err", text: "That GitHub installation is already connected to another Crumb workspace." },
+  connected_pick:      { kind: "ok",  text: "GitHub connected. Choose the repositories this workspace uses." },
+  error_install_taken: { kind: "err", text: "Another Crumb workspace connected this GitHub account. Please try again.", operator: "Sharing an account between workspaces needs the GitHub App's client ID and secret, with user authorization during installation turned on." },
+  error_no_admin_repos: { kind: "err", text: "Another Crumb workspace uses this GitHub account. To use it here too, you need admin access on GitHub to at least one of its repositories." },
   error_not_owner:     { kind: "err", text: "GitHub couldn't confirm you can access that installation. Start again from this page, and if the app was installed before, reinstall it.", operator: "This check needs the GitHub App's client ID and secret, with user authorization during installation turned on." },
   // GitHub's setup_action=request: a member asked an organization owner to install the app.
   error_request:       { kind: "ok",  text: "GitHub sent your install request to an organization owner. Once they approve it, connect again from this page." },
@@ -509,7 +512,7 @@ export async function IntegrationsView({ searchParams, reviews, reviewKinds }: {
         </div>
       </Card>
       {githubInstalled && isAdmin && integrationsEntitled && (
-        <GithubIngestCard initial={readGithubIngest(ws.githubIngest)} account={ws.githubAppInstallAccount} />
+        <GithubIngestCard key={ws.githubRepos?.picked.map(r => r.id).join() ?? "all"} initial={readGithubIngest(ws.githubIngest)} account={ws.githubAppInstallAccount} />
       )}
       {/* ─── Inbound feedback connectors (Autopilot) ─────────── */}
       {(integrationsEntitled || feedbackConnections.length > 0) && (
@@ -736,15 +739,18 @@ export async function IntegrationsView({ searchParams, reviews, reviewKinds }: {
                 )}.
               </p>
               {!integrationsEntitled && <PausedNote>requests can&apos;t create GitHub issues</PausedNote>}
-              <p className="text-xs muted note">
+              {isAdmin && integrationsEntitled && ws.githubAppInstallId && (
+                <GithubRepoPicker key={ws.githubInstalledAt?.getTime()} scope={ws.githubRepos} />
+              )}
+              {ws.githubRepos?.picked.length !== 0 && <p className="text-xs muted note">
                 {ws.githubDefaultRepo
                   ? "New issues start in this repo."
                   : "Choose a default repository."}
-              </p>
+              </p>}
               {isAdmin
                 ? (
                   <div className="row gap-2 center" style={{ flexWrap: "wrap" }}>
-                    {integrationsEntitled && <TrackerDefaultPicker provider="github" current={ws.githubDefaultRepo} />}
+                    {integrationsEntitled && ws.githubRepos?.picked.length !== 0 && <TrackerDefaultPicker provider="github" current={ws.githubDefaultRepo} />}
                     <DisconnectGithubButton account={ws.githubAppInstallAccount} />
                   </div>
                 )

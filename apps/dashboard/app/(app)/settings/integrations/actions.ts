@@ -187,6 +187,7 @@ export async function disconnectGithub(): Promise<{ ok: true } | { ok: false; er
       githubAppInstallId:      null,
       githubAppInstallAccount: null,
       githubDefaultRepo:       null,
+      githubRepos:             null,
       githubInstalledAt:       null,
       integrationAlerts:       withoutAlert("github"),
     })

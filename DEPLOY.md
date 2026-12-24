@@ -43,7 +43,7 @@ Fill in at minimum:
 - `CRUMB_INTERNAL_SWEEP_SECRET` → `openssl rand -hex 32`
 - `SLACK_CLIENT_ID` / `SLACK_CLIENT_SECRET` / `SLACK_SIGNING_SECRET` (and any other integrations you've registered). `SLACK_SIGNING_SECRET` verifies Slack request signatures on the `/crumb` command and the events endpoint.
 - *(optional)* CRM sync — `HUBSPOT_CLIENT_ID`/`HUBSPOT_CLIENT_SECRET` and/or `SALESFORCE_CLIENT_ID`/`SALESFORCE_CLIENT_SECRET` to pull accounts + ARR. Redirect URLs: `…/api/integrations/hubspot/callback` and `…/api/integrations/salesforce/callback`.
-- *(GitHub App)* also `GITHUB_APP_CLIENT_ID`/`GITHUB_APP_CLIENT_SECRET`, with **Request user authorization (OAuth) during installation** turned on in the App. Required on Cloud: without them no installation binds. On self-host, without them Crumb only accepts an installation created or updated in the last 10 minutes, so reconnecting an older one means reinstalling the App.
+- *(GitHub App)* also `GITHUB_APP_CLIENT_ID`/`GITHUB_APP_CLIENT_SECRET`, with **Request user authorization (OAuth) during installation** turned on in the App. Required on Cloud: without them no installation binds. On self-host, without them Crumb only accepts an installation created or updated in the last 10 minutes, so reconnecting an older one means reinstalling the App. They are also what lets several workspaces use one GitHub account: each one after the first is limited to repositories its admin picks, out of those they administer on GitHub.
 - `CLOUDFLARE_TUNNEL_TOKEN` → from step 5
 
 `.env` is gitignored: never commit it. Compose passes every variable in it to

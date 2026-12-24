@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { and, eq, inArray, sql } from "drizzle-orm";
-import { db, accounts, accountUsers } from "@crumb/db";
+import { db, accounts, accountUsers, type GithubRepoScope } from "@crumb/db";
 import { CLOSED_STATUSES } from "@crumb/ui";
 import { verifySlackSignature } from "@/lib/slack/verify";
 import { sendDirectMessage, slackTeammate, escapeSlackText } from "@/lib/slack/notify";
@@ -11,6 +11,7 @@ import { embedText } from "@/lib/ai/embeddings";
 import { findDuplicatesForVector } from "@/lib/ai/dedup";
 import { suggestAccount } from "@/lib/ai/match-account";
 import { sizeRequest, type SizeRequestResult } from "@/lib/ai/size-request";
+import { githubAccess } from "@/lib/integrations/github-scope";
 import { getRepoContext } from "@/lib/integrations/github";
 import { formatArr } from "@/lib/priority";
 import { can } from "@/lib/permissions";
@@ -163,6 +164,7 @@ type WsForSizing = {
   id: string;
   githubAppInstallId: string | null;
   githubDefaultRepo: string | null;
+  githubRepos: GithubRepoScope | null;
 };
 
 type Analysis = {
@@ -181,7 +183,7 @@ async function analyzeAndSize(
     resolveAccount(ws.id, email, requestText),
     findSimilar(ws.id, requestText),
     ws.githubAppInstallId && ws.githubDefaultRepo
-      ? getRepoContext(ws.githubAppInstallId, ws.githubDefaultRepo).catch(() => null)
+      ? getRepoContext(githubAccess(ws)!, ws.githubDefaultRepo).catch(() => null)
       : Promise.resolve(null),
   ]);
 

@@ -8,6 +8,7 @@ import { COMMUNITY_ACCOUNT } from "@/lib/portal/server";
 import { log } from "@/lib/log";
 import { integrationsAllowed } from "@/lib/entitlements";
 import { githubApi, githubGraphql, issueTicketRef } from "./github";
+import { githubAccess, nameInScope, type GithubAccess } from "./github-scope";
 import { STATUS_LABEL, TEAM_ASSOCIATIONS, readGithubIngest, statusComment, type GithubIngest } from "./github-ingest-config";
 
 // GitHub community ingest: issues and discussions people open on the
@@ -155,19 +156,19 @@ type DiscussionNode = {
   author: { login: string; databaseId?: number; __typename: string } | null; reactions: { totalCount: number };
 };
 
-async function recentPosts(installId: string, repo: string, cfg: GithubIngest, since: string): Promise<GithubPost[]> {
+async function recentPosts(access: GithubAccess, repo: string, cfg: GithubIngest, since: string): Promise<GithubPost[]> {
   const out: GithubPost[] = [];
   if (cfg.issues) {
     const q = new URLSearchParams({ state: "all", sort: "created", direction: "desc", per_page: "100", since });
     if (cfg.label) q.set("labels", cfg.label);
-    const r = await githubApi(installId, `/repos/${repo}/issues?${q}`);
+    const r = await githubApi(access, `/repos/${repo}/issues?${q}`);
     if (!r.ok) throw new Error(`github_issues_failed: ${r.status}`);
     for (const i of (await r.json()) as IssuePayload[]) if (i.created_at > since) out.push(fromIssue(repo, i));
   }
   if (cfg.discussions) {
     const [owner, name] = repo.split("/");
     try {
-      const d = await githubGraphql<{ repository: { discussions: { nodes: DiscussionNode[] } } | null }>(installId, DISCUSSIONS_QUERY, { owner, name });
+      const d = await githubGraphql<{ repository: { discussions: { nodes: DiscussionNode[] } } | null }>(access, DISCUSSIONS_QUERY, { owner, name });
       for (const n of d.repository?.discussions.nodes ?? []) {
         if (n.createdAt <= since) continue;
         out.push({
@@ -190,13 +191,15 @@ export async function sweepGithubIngest(): Promise<{ workspaces: number; ingeste
   let ingested = 0, count = 0;
   for (const ws of rows) {
     const cfg = readGithubIngest(ws.githubIngest);
-    if (!cfg.repos.length || !ws.githubAppInstallId || !integrationsAllowed(ws)) continue;
+    const access = githubAccess(ws);
+    const repos = cfg.repos.filter(r => nameInScope(ws.githubRepos, r));
+    if (!repos.length || !access || !integrationsAllowed(ws)) continue;
     count++;
     const cursors = { ...cfg.cursors };
-    for (const repo of cfg.repos) {
+    for (const repo of repos) {
       const since = cursors[repo] ?? new Date(Date.now() - FIRST_LOOKBACK_DAYS * 86400_000).toISOString();
       try {
-        for (const p of await recentPosts(ws.githubAppInstallId, repo, cfg, since)) {
+        for (const p of await recentPosts(access, repo, cfg, since)) {
           if ((await ingestGithubPost(ws, p)) === "ingested") ingested++;
           cursors[repo] = p.createdAt;
         }
@@ -215,12 +218,12 @@ export async function sweepGithubIngest(): Promise<{ workspaces: number; ingeste
 // Label and comment on a linked issue or discussion when a request's status
 // moves, as the Crumb GitHub App. Off unless an admin turns it on.
 export async function writeBackStatus(
-  ws: Pick<Workspace, "id" | "name" | "githubAppInstallId" | "githubIngest">,
+  ws: Pick<Workspace, "id" | "name" | "githubAppInstallId" | "githubRepos" | "githubIngest">,
   ticket: { ticketKey: string; ticketUid: string | null },
   status: string,
 ): Promise<void> {
   const cfg = readGithubIngest(ws.githubIngest);
-  const install = ws.githubAppInstallId;
+  const install = githubAccess(ws);
   const text = statusComment(ws.name, status);
   if (!cfg.writeBack || !install || !text) return;
   const disc = ticket.ticketKey.match(/^(.+\/.+)\/discussions\/(\d+)$/);

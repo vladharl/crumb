@@ -58,7 +58,7 @@ describe("tracker lists follow every page", () => {
       const repositories = Array.from({ length: page === "1" ? 100 : 20 }, (_, i) => ({ full_name: `acme/r${page}-${i}` }));
       return Response.json({ total_count: 120, repositories });
     }));
-    expect(await listInstallationRepos("4242")).toHaveLength(120);
+    expect(await listInstallationRepos({ installId: "4242", repoIds: null })).toHaveLength(120);
     expect(pages).toEqual(["1", "2"]);
   });
 });

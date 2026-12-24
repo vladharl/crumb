@@ -163,6 +163,10 @@ export const workspaces = pgTable("workspaces", {
   githubAppInstallId:      text("github_app_install_id"),
   githubAppInstallAccount: text("github_app_install_account"),
   githubDefaultRepo:       text("github_default_repo"),
+  // The repositories this workspace may use. Null: every one the installation
+  // reaches. Several workspaces can hold one installation; each one that joined
+  // later is limited to its picks (apps/dashboard/lib/integrations/github-scope.ts).
+  githubRepos:             jsonb("github_repos").$type<GithubRepoScope>(),
   githubInstalledAt:       timestamp("github_installed_at", { withTimezone: true }),
   // Community ingest from GitHub issues and discussions, and status written
   // back to them. Shape and defaults in apps/dashboard/lib/integrations/github-ingest-config.ts.
@@ -582,6 +586,13 @@ export const accountUsers = pgTable("account_users", {
 // amount in integer cents; stage_kind folds the CRM's stages into open, won
 // and lost (IsClosed / IsWon on Salesforce) so pipeline sums never depend on
 // stage names.
+export type GithubRepoScope = {
+  picked: Array<{ id: number; name: string }>;
+  // What an admin proved on GitHub that they administer: picks come from here
+  // only. Absent for the workspace that connected the installation first.
+  allowed?: Array<{ id: number; name: string }>;
+};
+
 export type GithubIngestConfig = {
   // owner/repo names to read. Empty: ingest is off.
   repos?: string[];

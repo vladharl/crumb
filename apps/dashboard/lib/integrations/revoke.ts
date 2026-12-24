@@ -38,7 +38,7 @@ const COLUMNS_BY_PROVIDER: Record<Provider, Partial<typeof workspaces.$inferInse
     jiraAccessToken: null, jiraRefreshToken: null, jiraTokenExpiresAt: null,
     jiraCloudId: null, jiraSiteUrl: null, jiraDefaultProjectKey: null, jiraInstalledAt: null,
   },
-  github: { githubAppInstallId: null, githubAppInstallAccount: null, githubDefaultRepo: null, githubInstalledAt: null },
+  github: { githubAppInstallId: null, githubAppInstallAccount: null, githubDefaultRepo: null, githubRepos: null, githubInstalledAt: null },
   hubspot: {
     hubspotAccessToken: null, hubspotRefreshToken: null, hubspotTokenExpiresAt: null,
     hubspotPortalId: null, hubspotInstalledAt: null, hubspotArrField: null,

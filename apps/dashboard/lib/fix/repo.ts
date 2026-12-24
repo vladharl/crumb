@@ -2,6 +2,7 @@ import "server-only";
 import { gunzip } from "node:zlib";
 import { promisify } from "node:util";
 import { githubApi } from "@/lib/integrations/github";
+import type { GithubAccess } from "@/lib/integrations/github-scope";
 import type { RepoFile } from "./find";
 import { sourcePath, testPath } from "./rules";
 import { checkWorkflow } from "./workflow";
@@ -27,9 +28,9 @@ type Rule = { type?: string; parameters?: { required_approving_review_count?: nu
  * older branch protection, and a guess is no guardrail. Throws when GitHub
  * doesn't answer.
  */
-export async function checkRepo(installationId: string, repo: string, ship: boolean): Promise<{ ok: true; isPublic: boolean } | { ok: false; error: RepoProblem }> {
+export async function checkRepo(access: GithubAccess, repo: string, ship: boolean): Promise<{ ok: true; isPublic: boolean } | { ok: false; error: RepoProblem }> {
   const get = async (path: string) => {
-    const r = await githubApi(installationId, `/repos/${repo}${path}`);
+    const r = await githubApi(access, `/repos/${repo}${path}`);
     if (!r.ok && r.status !== 404) throw new Error(`github_repo_check_failed: ${r.status}`);
     return r.ok ? ((await r.json()) as unknown) : null;
   };
@@ -48,8 +49,8 @@ export async function checkRepo(installationId: string, repo: string, ship: bool
   return { ok: true, isPublic: about.private !== true };
 }
 
-export async function loadRepo(installationId: string, repo: string): Promise<RepoFile[]> {
-  const r = await githubApi(installationId, `/repos/${repo}/tarball`);
+export async function loadRepo(access: GithubAccess, repo: string): Promise<RepoFile[]> {
+  const r = await githubApi(access, `/repos/${repo}/tarball`);
   if (!r.ok || !r.body) throw new Error(`github_tarball_failed: ${r.status}`);
   const chunks: Buffer[] = [];
   let size = 0;

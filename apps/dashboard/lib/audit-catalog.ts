@@ -56,6 +56,7 @@ export const AUDIT_ACTIONS = {
   "fix.published":           "Sent a fix to a public repository",
   "fix.paused":              "Auto-fix paused itself",
   "fix.resumed":             "Turned auto-fix back on",
+  "github.repos_updated":    "Changed which GitHub repositories the workspace uses",
   "fix.updated":             "Changed when Fix with AI starts and ships",
   "privacy.updated":         "Changed privacy and AI settings",
   "retention.rule_added":    "Added a retention rule",

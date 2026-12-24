@@ -8,7 +8,7 @@ import { Ic, keepInView } from "@crumb/ui";
 // many are picked, or `none` when the set is empty. Rows are checkbox menu
 // items: Space or Enter toggles, arrows move, Escape closes.
 export function MultiPick({
-  options, value, onChange, ariaLabel, none, disabled, size,
+  options, value, onChange, ariaLabel, none, disabled, size, align = "end",
 }: {
   options: ReadonlyArray<{ value: string; label: string }>;
   value: readonly string[];
@@ -17,6 +17,8 @@ export function MultiPick({
   none: string;
   disabled?: boolean;
   size?: "sm";
+  /** The edge of the trigger the menu lines up with. */
+  align?: "start" | "end";
 }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -66,7 +68,7 @@ export function MultiPick({
         <Ic.chevD className="dd-chev" />
       </button>
       {open && (
-        <div className="dd-menu" role="menu" id={`${id}-menu`} aria-label={ariaLabel} style={{ left: "auto", right: 0 }}>
+        <div className="dd-menu" role="menu" id={`${id}-menu`} aria-label={ariaLabel} style={align === "end" ? { left: "auto", right: 0 } : { left: 0, right: "auto" }}>
           {options.map(o => {
             const on = value.includes(o.value);
             return (
