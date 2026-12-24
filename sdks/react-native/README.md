@@ -1,14 +1,16 @@
 # Crumb for React Native
 
-Copy this folder into your app, or add it as a local package. Install
-`@react-native-async-storage/async-storage`, and
-`@react-native-community/netinfo` to send as soon as the network is back.
+```sh
+npm install crumb-react-native @react-native-async-storage/async-storage @react-native-community/netinfo
+```
+
+NetInfo is optional: with it, feedback is sent as soon as the network is back.
 React Native 0.72+. No native module of its own.
 
 ```tsx
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import NetInfo from "@react-native-community/netinfo";
-import { CrumbButton, CrumbProvider, startCrumb } from "./crumb-react-native/src";
+import { CrumbButton, CrumbProvider, startCrumb } from "crumb-react-native";
 
 export const crumb = startCrumb({
   baseUrl: "https://your-crumb-host",
