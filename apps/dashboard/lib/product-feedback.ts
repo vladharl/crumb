@@ -18,8 +18,11 @@ export function feedbackSlug(): string | null {
 }
 
 // The public demo's one viewer is shared by every visitor, so it gets none.
+// Nor does the feedback workspace itself: opening the widget makes its company
+// an account, and Crumb would show up as its own customer.
 export function feedbackOn(ws: { slug: string }): boolean {
-  return feedbackSlug() !== null && !isDemo(ws);
+  const slug = feedbackSlug();
+  return slug !== null && ws.slug !== slug && !isDemo(ws);
 }
 
 // A name no two workspaces share: an account's admin sees its people, so two
