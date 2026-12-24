@@ -34,7 +34,7 @@ class ScreensTest {
 
     @Before fun reset() {
         network(true)
-        (URL("http://10.0.2.2:4700/__reset").openConnection() as HttpURLConnection).run { check(responseCode == 200); disconnect() }
+        server("reset")
         device.executeShellCommand("cmd uimode night no")
         val i = app.packageManager.getLaunchIntentForPackage(app.packageName)!!
         app.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -46,6 +46,9 @@ class ScreensTest {
         device.executeShellCommand("settings put system font_scale 1.0")
     }
 
+    private fun server(ask: String) =
+        (URL("http://10.0.2.2:4700/__$ask").openConnection() as HttpURLConnection).run { check(responseCode == 200); disconnect() }
+
     private fun network(on: Boolean) {
         val s = if (on) "enable" else "disable"
         device.executeShellCommand("svc wifi $s")
@@ -54,7 +57,9 @@ class ScreensTest {
         val cm = app.getSystemService(ConnectivityManager::class.java)
         val until = System.currentTimeMillis() + 10_000
         while ((cm.activeNetwork != null) != on && System.currentTimeMillis() < until) Thread.sleep(200)
-        assertEquals("network on", on, cm.activeNetwork != null)
+        // The Android 7 emulator can't turn its network off: the server drops the calls there.
+        if (Build.VERSION.SDK_INT < 26) server(if (on) "up" else "down")
+        else assertEquals("network on", on, cm.activeNetwork != null)
         if (on) Thread.sleep(1500)
     }
 

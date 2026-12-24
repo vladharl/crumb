@@ -30,6 +30,7 @@ function seed() {
 export function start(port = 4700, { accent = "#5B2EE5", draftMs = 2500 } = {}) {
   let db = seed();
   const log = [];
+  let down = false;
   const server = createServer(async (req, res) => {
     const chunks = [];
     for await (const c of req) chunks.push(c);
@@ -42,7 +43,11 @@ export function start(port = 4700, { accent = "#5B2EE5", draftMs = 2500 } = {}) 
       res.end(JSON.stringify(body));
     };
     if (req.method === "OPTIONS") return json(200, {});
-    if (path === "/__reset") { db = seed(); log.length = 0; return json(200, {}); }
+    if (path === "/__reset") { db = seed(); log.length = 0; down = false; return json(200, {}); }
+    // Drops every connection, for a device that can't turn its network off.
+    if (path === "/__down") { down = true; return json(200, {}); }
+    if (path === "/__up") { down = false; return json(200, {}); }
+    if (down) return req.socket.destroy();
     if (path === "/__log") return json(200, log);
     if (path === "/__reply") { // the team answers: { short_id, body }
       const b = JSON.parse(raw);
