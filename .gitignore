@@ -52,3 +52,7 @@ sdks/android/.kotlin/
 sdks/android/local.properties
 sdks/ios/.build/
 sdks/ios/.swiftpm/
+sdks/demo/android/.gradle/
+sdks/demo/android/.kotlin/
+sdks/demo/android/local.properties
+xcuserdata/

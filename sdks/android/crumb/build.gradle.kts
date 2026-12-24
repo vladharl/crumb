@@ -5,7 +5,7 @@ plugins {
 
 android {
     namespace = "com.crumb.sdk.android"
-    compileSdk = 35
+    compileSdk = 34
     defaultConfig {
         minSdk = 24
         consumerProguardFiles("consumer-rules.pro")
