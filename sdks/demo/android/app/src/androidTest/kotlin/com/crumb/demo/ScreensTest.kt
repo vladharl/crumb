@@ -1,6 +1,7 @@
 package com.crumb.demo
 
 import android.content.Intent
+import android.os.Build
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -57,7 +58,9 @@ class ScreensTest {
     }
     private fun openHome() { see(By.descStartsWith("Feedback")).click(); see(By.text("Your feedback")) }
     private fun openForm() { openHome(); see(By.text("Share feedback")).click(); see(By.descStartsWith("Type:")) }
-    private fun type(hint: String, words: String) { see(By.hint(hint)).text = words }
+    // Android 7 shows a test the hint as the empty field's text.
+    private fun field(hint: String) = if (Build.VERSION.SDK_INT >= 26) By.hint(hint) else By.text(hint)
+    private fun type(hint: String, words: String) { see(field(hint)).text = words }
 
     @Test fun readAndAnswer() {
         see(By.desc("Feedback, New reply"))
@@ -68,7 +71,7 @@ class ScreensTest {
         see(By.textContains("The order screen freezes")).click()
         see(By.textContains("Does it also happen"))
         shot("3-conversation")
-        val box = see(By.hint("Reply…"))
+        val box = see(field("Reply…"))
         box.click()
         box.text = "Yes, also with half of it."
         shot("4-reply-typed")
