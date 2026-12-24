@@ -259,6 +259,32 @@ final class CrumbTests: XCTestCase {
         print("LIVE sent \(sent.ids)")
     }
 
+    func testSaysWhatBecameOfAReport() async {
+        let tr = FakeTransport { _, n in
+            if n == 1 { return ok(#"{"error":"submitter_blocked"}"#, 403) }
+            if n == 2 { return ok() }
+            throw Offline()
+        }
+        let c = Crumb(baseURL: "https://c.test", store: MemoryStore(), transport: tr)
+        await c.identify(.token { "t" })
+        var states: [SubmitState] = []
+        for t in ["one", "two", "three"] { let ref = await c.submit(.bug, title: t); states.append(await c.state(ref)) }
+        XCTAssertEqual(states, [.refused("submitter_blocked"), .sent, .waiting])
+    }
+
+    func testPicksReadableColorsAndWords() {
+        XCTAssertEqual(Look.of(accent: "#2F5BFF", dark: false).fill, 0x1D5540) // never picked
+        XCTAssertEqual(Look.of(accent: "nonsense", dark: false).fill, 0x1D5540)
+        XCTAssertEqual(Look.of(accent: "#112233", dark: false).onFill, 0xFFFFFF)
+        XCTAssertEqual(Look.of(accent: "#FFD400", dark: false).onFill, 0x18211C)
+        XCTAssertEqual(Look.of(accent: "#fff", dark: false).fill, Look.of(accent: "#fff", dark: false).ink)
+        XCTAssertEqual(Words("pt-BR").tag, "pt")
+        XCTAssertEqual(Words("fr_CA").tag, "fr-CA")
+        XCTAssertEqual(Words("xx")["send"], "Send")
+        let en = Set(CrumbStrings.table["en"]!.keys)
+        XCTAssertTrue(CrumbStrings.table.values.allSatisfy { Set($0.keys) == en })
+    }
+
     func testBackoff() {
         XCTAssertEqual([1, 2, 3, 20].map(Crumb.backoff), [5, 10, 20, 1800])
     }

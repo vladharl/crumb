@@ -80,6 +80,12 @@ data class Profile(val team: String, val accent: String?, val voice: Boolean = f
 
 /** What Crumb heard in a recording, for the customer to check. type is null when it couldn't tell. */
 data class VoiceDraft(val type: FeedbackType?, val title: String, val body: String)
+sealed interface SubmitState {
+    data object Sent : SubmitState
+    data object Waiting : SubmitState
+    data class Refused(val code: String) : SubmitState
+}
+
 data class WaitingReport(val ref: String, val title: String, val writtenAt: String)
 
 /** code: Crumb's error code ("submitter_blocked"), or "offline", or "http_500". */
@@ -123,6 +129,7 @@ class Crumb(
     private val base = baseUrl.trimEnd('/')
     @Volatile private var identity: Identity? = null
     private var owner: String? = null // executor only
+    private val refused = mutableMapOf<String, String>() // executor only; this run of the app
     private val listeners = java.util.concurrent.CopyOnWriteArraySet<() -> Unit>()
     private var token: String? = null // touched on the executor only
     private var queue: MutableList<Queued>? = null
@@ -238,6 +245,16 @@ class Crumb(
     /** Requests still on this phone, newest first, for a "waiting to send" list. */
     fun waiting(): List<WaitingReport> = blocking {
         load().filter { it.kind != "reaction" && mine(it) }.map { WaitingReport(it.ref, it.title, it.writtenAt) }.asReversed().toList()
+    }
+
+    /** What became of a report: still waiting, sent, or refused with Crumb's error code. */
+    fun state(ref: String): SubmitState = blocking {
+        val code = refused[ref]
+        when {
+            code != null -> SubmitState.Refused(code)
+            load().any { it.ref == ref } -> SubmitState.Waiting
+            else -> SubmitState.Sent
+        }
     }
 
     private fun mine(item: Queued) = item.owner == null || owner == null || item.owner == owner
@@ -487,6 +504,7 @@ class Crumb(
     }
 
     private fun drop(item: Queued, error: String): Outcome {
+        refused[item.ref] = error
         queue?.removeAll { it.ref == item.ref }
         forget(item)
         onDropped?.invoke(item.ref, error)

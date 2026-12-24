@@ -25,12 +25,14 @@ const PHONE = {
   waiting: ["Waiting to send", "Pendiente de envío", "En attente d’envoi", null, "Wartet auf Versand", "Aguardando envio", "送信待ち", "等待发送"],
   savedOffline: ["Saved. It will be sent when you’re online.", "Guardado. Se enviará cuando tengas conexión.", "Enregistré. L’envoi se fera une fois en ligne.", null, "Gespeichert. Wird gesendet, sobald du online bist.", "Salvo. Será enviado quando você estiver online.", "保存しました。オンラインになると送信されます。", "已保存，联网后会自动发送。"],
   noRequests: ["No feedback yet.", "Aún no hay comentarios.", "Aucun avis pour l’instant.", null, "Noch kein Feedback.", "Nenhum feedback ainda.", "まだフィードバックはありません。", "暂无反馈。"],
+  voiceWorking: ["Turning your recording into text…", "Convirtiendo tu grabación en texto…", "Transcription de votre enregistrement…", null, "Aufnahme wird in Text umgewandelt…", "Transformando sua gravação em texto…", "録音をテキストに変換しています…", "正在将录音转为文字…"],
+  voiceKept: ["Your recording is attached. You can add a few words or send it as it is.", "Tu grabación está adjunta. Puedes añadir unas palabras o enviarla así.", "Votre enregistrement est joint. Ajoutez quelques mots ou envoyez-le tel quel.", null, "Deine Aufnahme ist angehängt. Du kannst etwas dazuschreiben oder sie so senden.", "Sua gravação está anexada. Você pode escrever algo ou enviar assim.", "録音を添付しました。言葉を添えるか、このまま送信できます。", "录音已附上。你可以补充几句，也可以直接发送。"],
   micDenied: ["Allow the microphone in Settings to record.", "Permite el micrófono en Ajustes para grabar.", "Autorisez le micro dans les réglages pour enregistrer.", null, "Erlaube das Mikrofon in den Einstellungen, um aufzunehmen.", "Permita o microfone nos Ajustes para gravar.", "録音するには設定でマイクを許可してください。", "请在设置中允许使用麦克风后再录音。"],
 };
 const SHARED = [
   "feedback", "shareFeedback", "yourFeedback", "back", "close", "type", "title", "details", "send", "sending",
-  "feedbackSent", "newReply", "noMessages", "replyHint", "tryAgain", "remove", "you", "combined",
-  "errOffline", "errNoTitle", "errServer", "errTooBig", "errBlocked", "errSignIn",
+  "feedbackSent", "newReply", "noMessages", "replyHint", "tryAgain", "remove", "cancel", "combined",
+  "errOffline", "errNoTitle", "errNoBody", "errServer", "errTooBig", "errBlocked", "errSignIn",
 ];
 
 export async function table() {

@@ -251,6 +251,31 @@ class CrumbTest {
         c.shutdown()
     }
 
+    @Test
+    fun saysWhatBecameOfAReport() {
+        val tr = FakeTransport { _, _, _, n -> if (n == 1) HttpResponse(403, """{"error":"submitter_blocked"}""") else if (n == 2) HttpResponse(201, "{}") else throw java.io.IOException() }
+        val c = Crumb("https://c.test", MemoryStore(), transport = tr)
+        c.identify(Identity.Token { "t" })
+        assertEquals<SubmitState>(SubmitState.Refused("submitter_blocked"), c.state(c.submit(FeedbackType.BUG, "one")))
+        assertEquals<SubmitState>(SubmitState.Sent, c.state(c.submit(FeedbackType.BUG, "two")))
+        assertEquals<SubmitState>(SubmitState.Waiting, c.state(c.submit(FeedbackType.BUG, "three")))
+        c.shutdown()
+    }
+
+    @Test
+    fun picksReadableColorsAndWords() {
+        val green = 0xFF1D5540.toInt()
+        assertEquals(green, Look.of("#2F5BFF", dark = false).fill) // never picked
+        assertEquals(green, Look.of("nonsense", dark = false).fill)
+        assertEquals(0xFFFFFFFF.toInt(), Look.of("#112233", dark = false).onFill)
+        assertEquals(0xFF18211C.toInt(), Look.of("#FFD400", dark = false).onFill)
+        assertEquals(Look.of("#fff", dark = false).ink, Look.of("#fff", dark = false).fill) // white on white
+        assertEquals("pt", Words("pt-BR").tag)
+        assertEquals("fr-CA", Words("fr_CA").tag)
+        assertEquals("Send", Words("xx")["send"])
+        assertTrue(CrumbStrings.table.values.all { it.keys == CrumbStrings.table.getValue("en").keys })
+    }
+
     // Against a running Crumb (local dev server): CRUMB_TEST_URL + CRUMB_TEST_TOKEN.
     @Test
     fun liveRoundTrip() {

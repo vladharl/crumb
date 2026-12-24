@@ -108,6 +108,11 @@ public struct VoiceDraft: Sendable, Equatable {
     public let body: String
 }
 
+public enum SubmitState: Sendable, Equatable {
+    case sent, waiting
+    case refused(String)
+}
+
 public struct WaitingReport: Sendable, Equatable, Identifiable {
     public var id: String { ref }
     public let ref: String
@@ -216,6 +221,7 @@ public actor Crumb {
     private var queue: [Queued]?
     private var timer: Task<Void, Never>?
     private var sending: Set<String> = []
+    private var refused: [String: String] = [:] // this run of the app
 
     public var onSent: (@Sendable (_ ref: String, _ shortId: String) -> Void)?
     public var onDropped: (@Sendable (_ ref: String, _ error: String) -> Void)?
@@ -331,6 +337,12 @@ public actor Crumb {
     public func waiting() -> [WaitingReport] {
         load().filter { $0.kind != "reaction" && mine($0) }
             .map { WaitingReport(ref: $0.ref, title: $0.title, writtenAt: $0.writtenAt) }.reversed()
+    }
+
+    /// What became of a report: still waiting, sent, or refused with Crumb's error code.
+    public func state(_ ref: String) -> SubmitState {
+        if let code = refused[ref] { return .refused(code) }
+        return load().contains { $0.ref == ref } ? .waiting : .sent
     }
 
     private func mine(_ item: Queued) -> Bool { item.owner == nil || owner == nil || item.owner == owner }
@@ -600,6 +612,7 @@ public actor Crumb {
     }
 
     private func drop(_ item: Queued, _ error: String) -> Outcome {
+        refused[item.ref] = error
         remove(item.ref)
         forget(item)
         onDropped?(item.ref, error)
