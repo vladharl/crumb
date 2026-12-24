@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ALL, builtInAllow, can, customAllow, denied, isPermission, may, mayGrant, permName, permWord, rolePerms, type Perms } from "@/lib/permissions";
+import { ALL, builtInAllow, can, customAllow, denied, isPermission, may, mayGrant, permName, rolePerms, type Perms } from "@/lib/permissions";
 import { permsOf } from "@/lib/permissions-db";
 
 const row = (over: object = {}) => ({ role: "pm", isOwner: false, customRoleId: null, ...over });
@@ -58,8 +58,7 @@ describe("mayGrant", () => {
   it("keeps an admin from making an owner", () => expect(mayGrant(rolePerms("admin"), denied(ALL))).toBe(false));
 });
 
-it("names what a cell and a sentence say", () => {
-  expect([permWord("roadmap.edit", false), permWord("roadmap.edit", true), permWord("arr.view", true)]).toEqual(["See", "Edit", "Yes"]);
+it("names each permission as an action", () => {
   expect([permName("roadmap.edit"), permName("arr.view")]).toEqual(["Edit roadmap", "See ARR"]);
   expect([isPermission("arr.view"), isPermission("root")]).toEqual([true, false]);
 });

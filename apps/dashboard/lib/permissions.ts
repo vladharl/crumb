@@ -6,12 +6,11 @@
 
 export const GROUPS = ["Everyday work", "Sensitive data", "Admin"] as const;
 
-type Def = { key: string; group: 0 | 1 | 2; label: string; hint?: string; level?: true };
+type Def = { key: string; group: 0 | 1 | 2; label: string; hint?: string };
 export const PERMISSIONS = [
-  // `level`: without it the person still sees the page, so the UI says See or Edit.
-  { key: "requests.edit",      group: 0, label: "Requests", hint: "Edit includes replying to customers.", level: true },
-  { key: "roadmap.edit",       group: 0, label: "Roadmap", level: true },
-  { key: "customers.edit",     group: 0, label: "Customers", level: true },
+  { key: "requests.edit",      group: 0, label: "Edit requests", hint: "Includes replying to customers." },
+  { key: "roadmap.edit",       group: 0, label: "Edit roadmap" },
+  { key: "customers.edit",     group: 0, label: "Edit customers" },
   { key: "accounts.import",    group: 0, label: "Import customers" },
   { key: "arr.view",           group: 1, label: "See ARR", hint: "Without it ARR is gone everywhere: pages, AI answers, emails, downloads, API keys and connected apps." },
   { key: "data.export",        group: 1, label: "Download data" },
@@ -31,10 +30,9 @@ export type Permission = (typeof PERMISSIONS)[number]["key"];
 export const ALL: readonly Permission[] = PERMISSIONS.map((p) => p.key);
 export const isPermission = (s: string): s is Permission => (ALL as readonly string[]).includes(s);
 export const permission = (k: Permission): Def => PERMISSIONS.find((p) => p.key === k)!;
-/** What one cell says: Edit or See for everyday work, Yes or No for the rest. */
-export const permWord = (k: Permission, on: boolean) => (permission(k).level ? (on ? "Edit" : "See") : on ? "Yes" : "No");
-/** The permission as an action, for sentences: "Edit roadmap", "See ARR". */
-export const permName = (k: Permission) => (permission(k).level ? `Edit ${permission(k).label.toLowerCase()}` : permission(k).label);
+export const permName = (k: Permission) => permission(k).label;
+/** What nobody needs a permission for. */
+export const EVERYONE = "see requests, roadmap, customers and reports";
 
 const without = (...no: Permission[]) => ALL.filter((p) => !no.includes(p));
 export const BUILT_IN = [

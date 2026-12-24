@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Avatar, Btn, Dropdown, Pill } from "@crumb/ui";
 import { useConfirm } from "@/components/confirm";
-import { PERMISSIONS, permWord } from "@/lib/permissions";
+import { PERMISSIONS } from "@/lib/permissions";
 import { periodLabel, type MemberView, type TeamView } from "@/lib/team/types";
 import { decideAccess, finishReview, keepAll } from "./actions";
 import { active, day, daysSince, extraFor, has, people, Problem, roleOf, seen, source, useRun } from "./parts";
@@ -89,7 +89,6 @@ export function ReviewTab({ view, now, open, onPerson }: { view: TeamView; now: 
                 const d = view.decisions[m.id];
                 const self = m.id === view.me;
                 const ownerOnly = m.roleKey === "owner" && !view.iAmOwner;
-                const edits = PERMISSIONS.filter((p) => "level" in p && permWord(p.key, has(view, m, p.key)) === "Edit").map((p) => p.label.toLowerCase());
                 return (
                   <div key={m.id} className={s.line}>
                     <Avatar>{m.initials}</Avatar>
@@ -97,7 +96,7 @@ export function ReviewTab({ view, now, open, onPerson }: { view: TeamView; now: 
                       <button type="button" className={s.name} onClick={() => onPerson(m.id)}>{m.name}</button> <span className="muted">{roleOf(view, m).name}{source(m) ? `, ${lower(source(m))}` : ""}</span>{" "}
                       {m.outside && <Pill>Outside your company</Pill>} {m.endsAt && <Pill variant="amber">Ends {day(m.endsAt)}</Pill>} {old(m) ? <Pill variant="rust">{seen(m, now)}</Pill> : <span className="text-xs muted">{seen(m, now)}</span>}
                       <span className={`text-xs muted ${s.facts}`}>
-                        Sensitive: {inGroup(view, m, 1)}. Admin: {inGroup(view, m, 2)}. Edits: {edits.join(", ") || "none"}.
+                        Everyday: {inGroup(view, m, 0)}. Sensitive: {inGroup(view, m, 1)}. Admin: {inGroup(view, m, 2)}.
                         {(m.keys.length > 0 || m.apps.length > 0) && ` Keys and apps: ${[...m.keys, ...m.apps].join(", ")}.`}
                       </span>
                       {d?.note && noting !== m.id && <span className={`text-xs ${s.facts}`}>“{d.note}”</span>}

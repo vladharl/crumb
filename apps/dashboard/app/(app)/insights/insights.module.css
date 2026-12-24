@@ -64,13 +64,11 @@ a.kpiLink:hover { background: var(--hover); }
 .infoBtn::after { content: ""; position: absolute; inset: -9px; }
 .infoBtn:hover { color: var(--text); border-color: var(--brown-50); }
 .infoTip {
-  position: absolute; z-index: 70; top: calc(100% + 6px); right: -8px; width: 240px; max-width: 70vw;
+  position: fixed; z-index: 95; top: 0; left: 0; width: max-content; max-width: min(260px, calc(100vw - 16px));
   padding: 8px 10px; border-radius: 8px; background: var(--text); color: var(--cream);
   font: 400 var(--fs-sm)/1.45 var(--font-body); text-transform: none; letter-spacing: 0; white-space: normal; text-align: left;
   box-shadow: var(--sh-soft);
 }
-/* Under a page title, below the title's own words. */
-h1 .infoTip { top: calc(100% + 26px); }
 
 /* ── Rows, bars, lists ───────────────────────────────────── */
 .row {
@@ -273,7 +271,6 @@ a.column:hover .columnBar > span { filter: brightness(0.92); }
   .timeline li { grid-template-columns: 12px 4rem minmax(0, 1fr); }
   .timeline li > a { grid-column: 2 / -1; }
   .columns { gap: 4px; }
-  .infoTip { right: auto; left: -110px; }
   .menu { position: fixed; left: 8px; right: 8px; top: auto; bottom: 8px; min-width: 0; }
   .reqRow { grid-template-columns: minmax(0, 1fr) auto; padding: 10px 12px; }
   .reqRow > :first-child { display: none; }

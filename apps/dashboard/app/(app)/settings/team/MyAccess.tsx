@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Btn, Pill } from "@crumb/ui";
-import { GROUPS, PERMISSIONS, permWord, type Permission } from "@/lib/permissions";
+import { EVERYONE, GROUPS, PERMISSIONS, type Permission } from "@/lib/permissions";
 import type { MineView } from "@/lib/team/load";
 import { AskDialog } from "./dialogs";
 import { day, PermName } from "./parts";
@@ -14,7 +14,7 @@ export function MyAccess({ mine }: { mine: MineView }) {
   return (
     <div className={`card ${s.card}`}>
       <div className={s.head}>
-        <span className={s.grow}><span className="muted">Your role</span> <b>{mine.role}</b>{mine.group && <span className="text-sm muted"> Set by the group {mine.group}</span>}</span>
+        <span className={s.grow}><span className="muted">Your role</span> <b>{mine.role}</b>{mine.group && <span className="text-sm muted"> Set by the group {mine.group}</span>}<br /><span className="text-sm muted">Everyone can {EVERYONE}</span></span>
         {mine.endsAt && <Pill variant="amber">Your access ends {day(mine.endsAt)}</Pill>}
       </div>
       {GROUPS.map((g, i) => (
@@ -27,8 +27,8 @@ export function MyAccess({ mine }: { mine: MineView }) {
               <div key={p.key} className={s.own}>
                 <PermName p={p.key} />
                 {until && <Pill variant="amber">Until {day(until)}</Pill>}
-                <span className={on ? s.up : "muted"}>{permWord(p.key, on)}</span>
-                <span className={s.askSpot}>{!on && (mine.asked.includes(p.key) ? <Pill>Asked</Pill> : <Btn sm onClick={() => setAsk(p.key)} aria-label={`Ask for ${p.label}`}>{"level" in p ? "Ask to edit" : "Ask"}</Btn>)}</span>
+                <span className={on ? s.up : "muted"}>{on ? "Yes" : "No"}</span>
+                <span className={s.askSpot}>{!on && (mine.asked.includes(p.key) ? <Pill>Asked</Pill> : <Btn sm onClick={() => setAsk(p.key)} aria-label={`Ask for ${p.label}`}>Ask</Btn>)}</span>
               </div>
             );
           })}
