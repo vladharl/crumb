@@ -7,15 +7,19 @@ import {
   acceptSuggestion, bulkSetInitiative, clusterItems, createInitiative, dismissSuggestion, moveInitiative, reorderInitiatives,
   setInitiativePublic, updateInitiative,
 } from "@/app/(app)/initiatives/actions";
-import { loadBoardRows } from "@/app/(app)/initiatives/load";
+import { loadBoard } from "@/app/(app)/initiatives/load";
 import type { Session } from "@/lib/auth";
 import type { Audience } from "@/lib/changelog";
 import { can, may } from "@/lib/permissions";
 import { cleanPromise } from "@/lib/promise";
 import { followerCountSql } from "@/lib/roadmap";
 import { CONFIDENCE, cleanQuarter } from "@/lib/roadmap-timeline";
+import { active } from "@/lib/views/query";
+import { compare, passes, readRoadmap, roadmapFields, SORTS as BOARD_SORTS, type GroupBy, type RoadmapLists, type RoadmapView, type Sort } from "@/lib/views/roadmap";
 import { appTool, bad, findItems, findTeammate, ok, text, usd, type Args } from "./app-session";
 import { findArea } from "./map-tools";
+import { readCond } from "./request-read-tools";
+import { findView } from "./views";
 
 // The roadmap: its items, where they stand, and the requests behind them.
 // Only move_roadmap_item can email anyone, and it asks first.
@@ -91,31 +95,52 @@ async function readPatch(session: Session, args: Args): Promise<Patch> {
   return patch;
 }
 
+/** The board state in a call's arguments, on top of `base`. What the call leaves out stays as it is there. */
+export function readBoard(args: Args, lists: RoadmapLists, arrHidden: boolean, base = new URLSearchParams()): RoadmapView {
+  const was = readRoadmap(base);
+  if (args.sort === "arr" && arrHidden) bad("Your role can't see ARR, so the roadmap can't be sorted by it.");
+  return {
+    as: args.layout === undefined ? was.as : args.layout as RoadmapView["as"],
+    group: args.group === undefined ? was.group : args.group as GroupBy,
+    sort: args.sort === undefined ? was.sort : args.sort as Sort,
+    q: args.filters === undefined ? was.q : { join: args.match === "any" ? "or" : "and", of: (args.filters as unknown[]).map(c => readCond(c, roadmapFields(lists), arrHidden)) },
+  };
+}
+
 export const ROADMAP_READ_TOOLS = [
   appTool({
     name: "list_roadmap_items",
     description:
       "List roadmap items with what the board and the timeline show: column, owner, target, confidence, followers, how many requests and customers ask, the revenue at stake and the product areas. In board order. Parked ones only when you ask for that status. Amounts are US dollars, and null when your role hides ARR.",
-    input: { properties: { column: COLUMN, status: { type: "string", enum: STATUSES }, owner: { type: "string", description: "A teammate's email, \"me\" or \"nobody\"." } } },
+    input: {
+      properties: {
+        view: { type: "string", description: "A saved view's name or id, from list_saved_views." },
+        column: COLUMN, status: { type: "string", enum: STATUSES }, owner: { type: "string", description: "A teammate's email, \"me\" or \"nobody\"." },
+        sort: { type: "string", enum: BOARD_SORTS.map(o => o.value), description: "Default the board's order." },
+        filters: { type: "array", maxItems: 20, items: { type: "object" }, description: "Conditions like {\"field\": \"Target date\", \"op\": \"late\"} or {\"field\": \"Number of customers\", \"op\": \"min\", \"value\": 5}. list_saved_views with page roadmap has the fields." },
+        match: { type: "string", enum: ["all", "any"], description: "Whether every filter must hold or one is enough. Default all." },
+      },
+    },
     async run({ session, args, link }) {
-      const show = can(session.user.perms!, "arr.view");
+      const show = can(session.user.perms!, "arr.view"), now = Date.now();
       const who = text(args.owner);
       const owner = !who ? undefined : /^nobody$/i.test(who) ? null : (await findTeammate(session, who)).id;
-      const [rows, areas] = await Promise.all([
-        loadBoardRows(session.workspace.id),
-        db.select({ id: productAreas.id, name: productAreas.name }).from(productAreas).where(eq(productAreas.workspaceId, session.workspace.id)),
-      ]);
-      const areaName = new Map(areas.map(a => [a.id, a.name]));
-      const list = rows.filter(r => (args.status ? r.status === args.status : r.status !== "parked")
+      const [{ items: rows, lists }, saved] = await Promise.all([loadBoard(session, now), args.view === undefined ? null : findView(session, "roadmap", args.view)]);
+      const view = readBoard(args, lists, !show, new URLSearchParams(saved?.query));
+      const fields = roadmapFields(lists), { q, skippedArr } = active(view.q, fields, !show);
+      const areaName = new Map(lists.areas.map(a => [a.value, a.label]));
+      const list = rows.filter(r => (args.status ? r.status === args.status : saved || r.status !== "parked")
         && (owner === undefined || r.ownerId === owner)
         // Shipped is a status, not a column, as on the board.
-        && (!args.column || (r.status !== "shipped" && (r.roadmapColumn ?? "unscheduled") === args.column)));
+        && (!args.column || (r.status !== "shipped" && (r.column ?? "unscheduled") === args.column))
+        && passes(r, q, fields, session.user.id, now)).sort(compare(view.sort === "arr" && !show ? "order" : view.sort));
       return {
         total: list.length,
+        ...(skippedArr ? { note: "The view also filters by ARR, which your role can't see, so that part was left out." } : {}),
         items: list.map(r => ({
-          short_id: r.shortId, name: r.name, status: r.status, column: r.status === "shipped" ? "shipped" : r.roadmapColumn ?? "unscheduled",
-          public: r.isPublic, owner: r.ownerName, target: day(r.targetDate) ?? r.targetQuarter, confidence: r.confidence, shipped_at: r.shippedAt?.toISOString() ?? null,
-          followers: r.followers, open_requests: r.requestCount, customers: r.accountCount, arr_at_stake_usd: usd(Number(r.arrAtStake), show), votes_arr_usd: usd(Number(r.voteArr), show),
+          short_id: r.shortId, name: r.name, status: r.status, column: r.status === "shipped" ? "shipped" : r.column ?? "unscheduled",
+          public: r.isPublic, owner: r.ownerName, target: r.targetDate ?? r.targetQuarter, confidence: r.confidence, shipped_at: r.shippedAt,
+          followers: r.followers, open_requests: r.requestCount, customers: r.accountCount, arr_at_stake_usd: usd(r.arrAtStakeCents, show), votes_arr_usd: usd(r.voteArrCents, show),
           areas: r.areaIds.flatMap(id => areaName.get(id) ?? []), link: link(`/initiatives/${r.id}`),
         })),
       };

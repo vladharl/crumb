@@ -997,6 +997,20 @@ These do what the Roadmap, Areas, Changelog and Message many customers pages do.
 | `start_fix` | write | Crumb's AI writes a code fix, on Cloud. Up to 20 AI actions |
 | `turn_down_fix` | write | Say no to a fix that waits in Crumb |
 | `route_request` | write | Correct who handles a request: `auto_fix`, `product_team` or `teammate` |
+| `get_report` | read | The numbers of the Reports pages: pick parts, a range and filters, or a saved report view or dashboard |
+| `export_report` | read | The CSV files of Reports: customers, requests or decisions. Needs the right to export data |
+| `list_dashboards`, `list_saved_views` | read | Dashboards with their cards and schedule. Saved views of the Inbox, the roadmap and Reports, with the fields a filter can use |
+| `get_summary` | read | The AI summary of a customer, roadmap item or product area, and whether it is out of date |
+| `save_dashboard`, `delete_dashboard` | write | Dashboards, with who gets them by email or in Slack |
+| `save_view`, `delete_view` | write | Saved views, for you, some teammates or everyone |
+| `set_reply_target` | write | How fast the team wants to send a first reply |
+| `refresh_summary` | write | Crumb's AI writes a new summary, on Cloud. One AI action |
+| `list_topics`, `list_feedback`, `compare_releases` | read | Reviews and comments that aren't requests, the topics they sit in, and one app version next to the one before |
+| `get_topic_impact`, `get_topic_accuracy` | read | Whether customers who raised a topic left or bought more often, and how often the AI sorts right |
+| `add_topic`, `update_topic` | write | The topic tree. Merging or retiring a topic that holds feedback returns the link where a person does it |
+| `place_feedback` | write | Put feedback in the right topic, or answer the AI's sample |
+| `import_outcomes` | write | Load who left or bought. Without `apply: true` it only previews |
+| `test_topics` | write | Test the topic AI on feedback you labeled, on Cloud |
 
 Amounts are `null` when the key's creator can't see ARR, and nothing is then sorted or filtered by revenue. ChatGPT sees only the first nine tools while OpenAI reviews the listing.
 

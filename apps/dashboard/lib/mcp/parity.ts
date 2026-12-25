@@ -32,7 +32,7 @@ const GAP: Parity = { kind: "gap" };
 
 /** How many actions MCP can't do yet, wholly or in part. Lower it when a tool
  *  closes one. Raising it needs a reason in the pull request. */
-export const OPEN_GAPS = 153;
+export const OPEN_GAPS = 134;
 
 /** By file, then by exported action. */
 export const PARITY: Record<string, Record<string, Parity>> = {
@@ -147,20 +147,20 @@ export const PARITY: Record<string, Record<string, Parity>> = {
   "app/(app)/insights/actions.ts": {
     notifyUntoldOne: tool("tell_customers"),
     notifyUntoldAll: part("tell_customers", "every request in one call: it takes one call per request"),
-    saveInsightView: GAP,
-    deleteInsightView: GAP,
-    setReplyTarget: GAP,
-    makeInitiativeFromTopic: GAP,
+    saveInsightView: tool("save_view"),
+    deleteInsightView: tool("delete_view"),
+    setReplyTarget: tool("set_reply_target"),
+    makeInitiativeFromTopic: tool("create_roadmap_item"),
   },
   "app/(app)/insights/dashboards/actions.ts": {
-    saveDashboard: GAP,
-    deleteDashboard: GAP,
+    saveDashboard: tool("save_dashboard"),
+    deleteDashboard: tool("delete_dashboard"),
   },
   "app/(app)/insights/decisions/export/route.ts": {
-    GET: GAP,
+    GET: tool("export_report"),
   },
   "app/(app)/insights/export/route.ts": {
-    GET: GAP,
+    GET: tool("export_report"),
   },
   "app/(app)/items/delete-actions.ts": {
     deleteItems: approve("prepare_delete"),
@@ -384,17 +384,18 @@ export const PARITY: Record<string, Record<string, Parity>> = {
     sendTestWebhook: GAP,
   },
   "app/(app)/signals/impact/actions.ts": {
-    uploadOutcomes: GAP,
+    uploadOutcomes: tool("import_outcomes"),
   },
+  // Merging or retiring a topic that holds feedback is done on the topic's page.
   "app/(app)/signals/topics/actions.ts": {
-    changeTopic: GAP,
-    addTopic: GAP,
-    placeSignal: GAP,
-    reviewSample: GAP,
-    uploadGoldSet: GAP,
+    changeTopic: tool("update_topic"),
+    addTopic: tool("add_topic"),
+    placeSignal: tool("place_feedback"),
+    reviewSample: tool("place_feedback"),
+    uploadGoldSet: tool("test_topics"),
   },
   "app/(app)/summary-actions.ts": {
-    runSummary: GAP,
+    runSummary: tool("refresh_summary"),
     checkSummary: SCREEN,
   },
   "app/(app)/thread/[shortId]/actions.ts": {
@@ -468,9 +469,9 @@ export const PARITY: Record<string, Record<string, Parity>> = {
     getCrmCardStatus: SCREEN,
   },
   "lib/views/actions.ts": {
-    createView: GAP,
-    updateView: GAP,
-    shareView: GAP,
-    deleteView: GAP,
+    createView: tool("save_view"),
+    updateView: tool("save_view"),
+    shareView: tool("save_view"),
+    deleteView: tool("delete_view"),
   },
 };

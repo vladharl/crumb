@@ -41,7 +41,7 @@ const EMAIL = { type: "string", description: "The person's email." };
 const APPLY = { type: "boolean", description: "true writes it. Leave it out for a preview that changes nothing." };
 const seesArr = ({ user }: Session) => can(user.perms!, "arr.view");
 
-async function findCustomer({ workspace }: Session, who: unknown): Promise<{ id: string; name: string }> {
+export async function findCustomer({ workspace }: Session, who: unknown): Promise<{ id: string; name: string }> {
   const q = text(who) ?? bad("customer is required");
   const rows = await db.select({ id: accounts.id, name: accounts.name }).from(accounts)
     .where(and(eq(accounts.workspaceId, workspace.id), UUID.test(q) ? eq(accounts.id, q) : sql`lower(${accounts.name}) = lower(${q})`))

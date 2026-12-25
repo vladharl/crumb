@@ -1,8 +1,13 @@
 import "server-only";
-import { db, initiatives, workspaceUsers } from "@crumb/db";
-import { asc, eq, sql } from "drizzle-orm";
+import { accounts, db, initiatives, productAreas, workspaceUsers } from "@crumb/db";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { filterable } from "@/lib/account-filters";
+import type { Session } from "@/lib/auth";
+import { listFields } from "@/lib/custom-fields-db";
 import { loopOpenSql } from "@/lib/loop-sql";
 import { followerCountSql, shippedAtSql, voteArrSql } from "@/lib/roadmap";
+import { valuesOf, type RoadmapLists } from "@/lib/views/roadmap";
+import type { BoardItem } from "./InitiativesBoard";
 
 // The initiative's customers, once each: open requests' accounts (merged ones too) and voters' accounts.
 function customersSql() {
@@ -64,4 +69,74 @@ export function loadBoardRows(workspaceId: string) {
     .leftJoin(workspaceUsers, eq(workspaceUsers.id, initiatives.ownerWorkspaceUserId))
     .where(eq(initiatives.workspaceId, workspaceId))
     .orderBy(asc(initiatives.roadmapOrder), asc(initiatives.seq));
+}
+
+/** The board as its page gets it: every item, and what the filter can offer. Amounts are the real ones: the caller hides them. */
+export async function loadBoard({ workspace, user }: Session, nowMs = Date.now()): Promise<{ items: BoardItem[]; lists: RoadmapLists }> {
+  const [rows, areas, everyone, accountFields] = await Promise.all([
+    loadBoardRows(workspace.id),
+    db.select({ id: productAreas.id, name: productAreas.name, parentId: productAreas.parentId }).from(productAreas)
+      .where(eq(productAreas.workspaceId, workspace.id)).orderBy(asc(productAreas.position), asc(productAreas.name)),
+    db.select({ id: workspaceUsers.id, name: workspaceUsers.name }).from(workspaceUsers)
+      .where(eq(workspaceUsers.workspaceId, workspace.id)).orderBy(asc(workspaceUsers.name)),
+    listFields(workspace.id, "account"),
+  ]);
+  const askingIds = [...new Set(rows.flatMap(r => r.customerIds))];
+  const asking = askingIds.length === 0 ? [] : await db
+    .select({ id: accounts.id, name: accounts.name, renewalDate: accounts.renewalDate, customValues: accounts.customValues })
+    .from(accounts).where(and(eq(accounts.workspaceId, workspace.id), inArray(accounts.id, askingIds))).orderBy(asc(accounts.name));
+
+  const today = new Date(nowMs).toISOString().slice(0, 10);
+  const customer = new Map(asking.map(a => [a.id, a]));
+  const area = new Map(areas.map(a => [a.id, a]));
+  const fields = accountFields.filter(filterable);
+  // A request in an area is in the areas above it too.
+  const withParents = (ids: string[]) => {
+    const out = new Set<string>();
+    for (const id of ids) for (let a = area.get(id); a && !out.has(a.id); a = a.parentId ? area.get(a.parentId) : undefined) out.add(a.id);
+    return [...out];
+  };
+  const soonest = (ids: string[]) => {
+    const ms = ids.flatMap(id => {
+      const d = customer.get(id)?.renewalDate;
+      return d && d.toISOString().slice(0, 10) >= today ? [d.getTime()] : [];
+    });
+    return ms.length ? Math.min(...ms) : null;
+  };
+
+  const items: BoardItem[] = rows.map(r => ({
+    id: r.id,
+    shortId: r.shortId,
+    name: r.name,
+    status: r.status,
+    color: r.color,
+    column: (r.roadmapColumn as BoardItem["column"]) ?? null,
+    order: r.roadmapOrder ?? 0,
+    isPublic: r.isPublic,
+    followers: r.followers,
+    voteArrCents: Number(r.voteArr),
+    arrAtStakeCents: Number(r.arrAtStake),
+    accountCount: r.accountCount,
+    ownerId: r.ownerId,
+    ownerName: r.ownerName ?? null,
+    confidence: r.confidence,
+    requestCount: r.requestCount,
+    customerIds: r.customerIds,
+    areaIds: withParents(r.areaIds),
+    nextRenewalMs: soonest(r.customerIds),
+    fields: r.customerIds.length === 0 ? {} : Object.fromEntries(fields.map(f => [f.id, valuesOf(r.customerIds.map(id => customer.get(id)?.customValues?.[f.id]))])),
+    createdAt: r.createdAt.toISOString(),
+    targetDate: r.targetDate?.toISOString().slice(0, 10) ?? null,
+    targetQuarter: r.targetQuarter,
+    shippedAt: r.shippedAt?.toISOString() ?? null,
+  }));
+
+  const lists: RoadmapLists = {
+    people: everyone.filter(p => p.id !== user.id).map(p => ({ value: p.id, label: p.name })),
+    areas: areas.map(a => ({ value: a.id, label: a.parentId && area.has(a.parentId) ? `${area.get(a.parentId)!.name}: ${a.name}` : a.name })),
+    customers: asking.map(a => ({ value: a.id, label: a.name })),
+    fields,
+    renewals: asking.some(a => a.renewalDate !== null),
+  };
+  return { items, lists };
 }

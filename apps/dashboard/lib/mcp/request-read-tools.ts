@@ -5,9 +5,10 @@ import { STATUS_LABELS } from "@crumb/ui";
 import { loadPendingCaptures } from "@/app/(app)/inbox/captures";
 import { loadSetup, loadView } from "@/app/(app)/inbox/load";
 import { askKey, shownSort } from "@/app/(app)/inbox/view";
-import { withFilters, rowDueMs, type InboxFilters, type SortMode, type Tab } from "@/app/(app)/inbox/view-query";
+import { readFilters, withFilters, rowDueMs, type InboxFilters, type SortMode, type Tab } from "@/app/(app)/inbox/view-query";
 import { loadThread } from "@/app/(app)/thread/[shortId]/load";
 import { listDuplicateCandidates, mergeNotice } from "@/app/(app)/thread/[shortId]/actions";
+import type { Session } from "@/lib/auth";
 import { listFields } from "@/lib/custom-fields-db";
 import { ticketDoneUntold, untoldRequests } from "@/lib/items/untold";
 import { tellList, type TellPerson } from "@/lib/items/mutations";
@@ -17,12 +18,13 @@ import { can, may } from "@/lib/permissions";
 import { approvalQueue } from "@/lib/portal/server";
 import { loadUnsorted } from "@/lib/signals/evidence";
 import { ME, NONE, opOf, opsFor, type Cond, type Field } from "@/lib/views/query";
-import { appTool, bad, findItems, findTeammate, text, usd } from "./app-session";
+import { appTool, bad, findItems, findTeammate, text, usd, type Args } from "./app-session";
+import { findView } from "./views";
 
 // Reading requests the way the Inbox and a request's page show them.
 
 export const TABS = { to_answer: "yours", colleagues: "others", waiting_on_customer: "waiting", closed: "closed", my_open: "mine", all: "all", ticket_done_not_told: "eng-done" } as const;
-const SORTS = ["newest", "revenue", "pipeline", "score"] as const;
+export const SORTS = ["newest", "revenue", "pipeline", "score"] as const;
 const SHORT_ID = { type: "string", description: "The request's short id, e.g. FB-42." };
 
 // Labels carry typographic quotes ("Won’t ship"), an assistant types plain ones.
@@ -50,6 +52,19 @@ export function readCond(raw: unknown, fields: readonly Field[], arrHidden: bool
   return { f: field.id, op: op.value, v: picks };
 }
 
+/** The Inbox state in a call's arguments, on top of `base`. What the call leaves out stays as it is there. */
+export async function readInbox(session: Session, args: Args, setup: Pick<Awaited<ReturnType<typeof loadSetup>>, "fields" | "arrHidden">, base = new URLSearchParams()): Promise<{ params: URLSearchParams; filters: InboxFilters }> {
+  const was = readFilters(base), who = text(args.assignee), words = text(args.query) ?? text(base.get("q"));
+  const filters: InboxFilters = {
+    tab: args.tab === undefined ? was.tab : TABS[args.tab as keyof typeof TABS] as Tab,
+    sort: args.sort === undefined ? was.sort : args.sort as SortMode,
+    group: args.group === undefined ? was.group : args.group as InboxFilters["group"],
+    assignee: !who ? was.assignee : /^nobody$/i.test(who) ? "none" : /^me$/i.test(who) ? ME : (await findTeammate(session, who)).id,
+    q: args.filters === undefined ? was.q : { join: args.match === "any" ? "or" : "and", of: (args.filters as unknown[]).map(c => readCond(c, setup.fields, setup.arrHidden)) },
+  };
+  return { params: withFilters(new URLSearchParams(words ? { q: words } : {}), filters), filters };
+}
+
 const person = (p: TellPerson) => ({
   person_id: p.submitterId, name: p.name, account: p.accountName, asked_on: p.shortId, told: p.told,
   can_email: p.how === "email", why_not: p.reason ?? null, link: p.sourceUrl,
@@ -62,6 +77,7 @@ export const REQUEST_READ_TOOLS = [
       "List requests as the Inbox shows them: by tab, sorted, searched and filtered, with who owns each one, whose turn it is, when the answer is due, the revenue at stake and what Crumb suggests. Tabs: to_answer (the customer waits, and you or nobody owns it), colleagues (the customer waits on a teammate), waiting_on_customer, closed, my_open, all, ticket_done_not_told. Call list_workspace_options for the filter fields and their values. Amounts are US dollars, and null when your role hides ARR.",
     input: {
       properties: {
+        view: { type: "string", description: "A saved view's name or id, from list_saved_views. The other arguments change it for this call only." },
         tab: { type: "string", enum: Object.keys(TABS), description: "Default to_answer." },
         sort: { type: "string", enum: SORTS, description: "Default newest, which puts the answer that is due first at the top of to_answer. pipeline needs CRM deals, score needs a scoring formula." },
         assignee: { type: "string", description: "A teammate's email, \"me\" or \"nobody\"." },
@@ -78,15 +94,8 @@ export const REQUEST_READ_TOOLS = [
     },
     async run({ session, args, link }) {
       const setup = await loadSetup(session);
-      const who = text(args.assignee);
-      const filters: InboxFilters = {
-        tab: TABS[(args.tab ?? "to_answer") as keyof typeof TABS] as Tab,
-        sort: (args.sort ?? "newest") as SortMode,
-        group: "none",
-        assignee: !who ? null : /^nobody$/i.test(who) ? "none" : /^me$/i.test(who) ? ME : (await findTeammate(session, who)).id,
-        q: { join: args.match === "any" ? "or" : "and", of: ((args.filters ?? []) as unknown[]).map(c => readCond(c, setup.fields, setup.arrHidden)) },
-      };
-      const params = withFilters(new URLSearchParams(text(args.query) ? { q: text(args.query)! } : {}), filters);
+      const base = args.view === undefined ? undefined : new URLSearchParams((await findView(session, "inbox", args.view)).query);
+      const { params, filters } = await readInbox(session, args, setup, base);
       const limit = Math.min(Math.max(1, Number(args.limit ?? 25)), 100);
       const offset = Math.max(0, Number(args.offset ?? 0));
       const view = await loadView(session, setup, askKey(params, args.include_merged === true, false), offset, limit);
