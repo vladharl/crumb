@@ -1,4 +1,4 @@
-import type { Provider } from "@/lib/integrations/state";
+import type { OAuthProvider } from "@/lib/integrations/state";
 
 // What a callback's ?{provider}={code} means, in words. `operator` is the next
 // step for whoever runs the server, added on self-host only: Cloud admins
@@ -61,6 +61,14 @@ export const DISCORD_BANNER: Record<string, BannerCopy> = {
   error_install_taken:  { kind: "err", text: "That Discord server is already connected to another Crumb workspace." },
 };
 
+export const ZENDESK_BANNER: Record<string, BannerCopy> = {
+  ...SESSION_BANNER,
+  connected:             { kind: "ok",  text: "Zendesk connected. The first sync is running." },
+  error_missing_params:  { kind: "err", text: "Zendesk didn't send back everything Crumb needs. Please try again." },
+  error_exchange_failed: { kind: "err", text: "Zendesk didn't accept the connection. Please try again.", operator: "If it keeps failing, check ZENDESK_CLIENT_SECRET and the client's redirect URL." },
+  error_not_admin:       { kind: "err", text: "Zendesk only lets admins export tickets. Ask a Zendesk admin to sign in here." },
+};
+
 export const CRM_BANNER: Record<string, BannerCopy> = {
   ...SESSION_BANNER,
   connected:             { kind: "ok",  text: "CRM connected. Accounts are syncing to Customers. ARR syncs from the field chosen below, and manually set ARR is never overwritten." },
@@ -81,19 +89,20 @@ export function bannerFor(map: Record<string, BannerCopy>, code: string | undefi
   return { kind: b.kind, text: !cloud && b.operator ? `${b.text} ${b.operator}` : b.text };
 }
 
-const BY_PROVIDER: Record<Provider, { map: Record<string, BannerCopy>; name: string }> = {
+const BY_PROVIDER: Record<OAuthProvider, { map: Record<string, BannerCopy>; name: string }> = {
   slack: { map: SLACK_BANNER, name: "Slack" },
   linear: { map: LINEAR_BANNER, name: "Linear" },
   jira: { map: JIRA_BANNER, name: "Jira" },
   github: { map: GITHUB_BANNER, name: "GitHub" },
   discord: { map: DISCORD_BANNER, name: "Discord" },
+  zendesk: { map: ZENDESK_BANNER, name: "Zendesk" },
   hubspot: { map: CRM_BANNER, name: "HubSpot" },
   salesforce: { map: CRM_BANNER, name: "Salesforce" },
 };
 
 // Why a connection started from the get started guide failed, or null when it
 // worked: the guide shows that itself.
-export function connectProblem(provider: Provider, code: string | undefined, cloud: boolean): string | null {
+export function connectProblem(provider: OAuthProvider, code: string | undefined, cloud: boolean): string | null {
   const { map, name } = BY_PROVIDER[provider];
   const b = bannerFor(map, code, name, cloud);
   return b?.kind === "err" ? b.text : null;

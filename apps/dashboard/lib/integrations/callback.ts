@@ -4,7 +4,7 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { originFromHeaders } from "@/lib/origin";
 import { RETURN_COOKIE, returnStep } from "@/lib/setup";
-import { verifyState, type Provider } from "./state";
+import { verifyState, type OAuthProvider } from "./state";
 
 // Shared state/session/redirect handling for the integration OAuth and
 // App-install callbacks (app/api/integrations/*/callback).
@@ -28,7 +28,7 @@ function publicUrl(req: Request, path: string): URL {
 // `/settings/integrations?{provider}={slug}`. Callers encode any provider-supplied
 // part of the slug. A connection started from the get started guide goes back to
 // its step there instead.
-export function redirectToSettings(req: Request, provider: Provider, slug: string): Response {
+export function redirectToSettings(req: Request, provider: OAuthProvider, slug: string): Response {
   const step = returnStep(req.headers.get("cookie"));
   const url = publicUrl(req, step ? "/start" : "/settings/integrations");
   url.search = `?${step ? `step=${step}&` : ""}${provider}=${slug}`;
@@ -39,7 +39,7 @@ export function redirectToSettings(req: Request, provider: Provider, slug: strin
 
 export async function verifyCallback(
   req: Request,
-  provider: Provider,
+  provider: OAuthProvider,
   state: string,
 ): Promise<{ ok: true; workspaceId: string; userId: string; data?: string } | { ok: false; redirect: Response }> {
   const v = verifyState(provider, state);

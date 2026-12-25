@@ -44,19 +44,21 @@ export async function listConnections(workspaceId: string): Promise<ConnectionVi
 export async function upsertConnection(
   workspaceId: string,
   provider: FeedbackProvider,
-  input: { accessToken?: string | null; refreshToken?: string | null; config?: ConnectionConfig },
+  input: { accessToken?: string | null; refreshToken?: string | null; tokenExpiresAt?: Date | null; config?: ConnectionConfig },
   startCursor: string,
 ): Promise<void> {
   const accessToken = input.accessToken ? seal(input.accessToken) : null;
   const refreshToken = input.refreshToken ? seal(input.refreshToken) : null;
+  const tokenExpiresAt = input.tokenExpiresAt ?? null;
   await db
     .insert(integrationConnections)
-    .values({ workspaceId, provider, accessToken, refreshToken, config: input.config ?? {}, status: "active", syncCursor: startCursor })
+    .values({ workspaceId, provider, accessToken, refreshToken, tokenExpiresAt, config: input.config ?? {}, status: "active", syncCursor: startCursor })
     .onConflictDoUpdate({
       target: [integrationConnections.workspaceId, integrationConnections.provider],
       set: {
         accessToken,
         refreshToken,
+        tokenExpiresAt,
         config: sql`${JSON.stringify(input.config ?? {})}::jsonb || jsonb_strip_nulls(jsonb_build_object('syncingSince', ${integrationConnections.config}->'syncingSince'))`,
         status: "active",
         error: null,

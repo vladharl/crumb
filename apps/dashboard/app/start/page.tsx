@@ -18,7 +18,8 @@ import { matchesEverything } from "@/lib/routing";
 import { SAMPLE_ACCOUNT_EXTERNAL_ID } from "@/lib/samples";
 import { buildInboxAddress, inboundSecret } from "@/lib/inbound-address";
 import { OPTIONS, QUESTIONS, readSetup, replyPlace, stepFrom, type SetupQuestion, type SetupStepNo } from "@/lib/setup";
-import type { Provider } from "@/lib/integrations/state";
+import type { OAuthProvider } from "@/lib/integrations/state";
+import { zendeskSignInReady } from "@/lib/integrations/feedback/zendesk-oauth";
 import type { ConnectionView } from "@/lib/integrations/feedback/connections";
 import { listConnections } from "@/lib/integrations/feedback/connections";
 import { slackConfigured } from "@/lib/slack/install";
@@ -53,7 +54,7 @@ import s from "./start.module.css";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Get started" };
 
-const PROVIDERS: readonly Provider[] = ["slack", "linear", "jira", "github", "hubspot", "salesforce", "discord"];
+const PROVIDERS: readonly OAuthProvider[] = ["zendesk", "slack", "linear", "jira", "github", "hubspot", "salesforce", "discord"];
 const FEEDBACK_KEYS = new Set(["zendesk", "intercom", "freshdesk", "gong"]);
 
 const ASK: Record<SetupQuestion, { title: string; sub: string; placeholder: string }> = {
@@ -240,7 +241,8 @@ function Connect({ q, pick, step, ws, userId, on, cloud, origin, conns, showArr 
         {q === "revenue" && <p className="text-sm">Crumb uses each company&apos;s monthly spend in Intercom.</p>}
       </>);
     }
-    return box(<><How pick={pick} /><ConnectSource key={pick} provider={pick as "zendesk"} aiEnabled={hasFeature(ws, "ai")} /></>);
+    const signIn = pick === "zendesk" && zendeskSignInReady();
+    return box(<>{!signIn && <How pick={pick} />}<ConnectSource key={pick} provider={pick as "zendesk"} aiEnabled={hasFeature(ws, "ai")} signIn={signIn} /></>);
   }
   switch (pick) {
     case "email": return box(<>

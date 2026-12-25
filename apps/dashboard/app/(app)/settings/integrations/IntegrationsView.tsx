@@ -18,7 +18,7 @@ import { githubConfigured } from "@/lib/integrations/github";
 import { readGithubIngest } from "@/lib/integrations/github-ingest-config";
 import { GithubIngestCard } from "./GithubIngestCard";
 import { GithubRepoPicker } from "./GithubRepoPicker";
-import { bannerFor, CRM_BANNER, DISCORD_BANNER, GITHUB_BANNER, JIRA_BANNER, LINEAR_BANNER, SLACK_BANNER } from "./banners";
+import { bannerFor, CRM_BANNER, DISCORD_BANNER, GITHUB_BANNER, JIRA_BANNER, LINEAR_BANNER, SLACK_BANNER, ZENDESK_BANNER } from "./banners";
 import { StatusPicker, type IntegrationShow } from "./StatusPicker";
 import { ToolView } from "./ToolView";
 import { IntegrationTiles, type Tile, type TileApp } from "./IntegrationTiles";
@@ -40,6 +40,7 @@ import { ConnectTeamsForm, TeamsConnectedActions } from "./TeamsActions";
 import { SessionRecordToggle } from "./SessionRecordToggle";
 import { retentionDaysForPlan } from "@/lib/replay/sweep";
 import { FeedbackConnectors } from "./FeedbackConnectors";
+import { zendeskSignInReady } from "@/lib/integrations/feedback/zendesk-oauth";
 import { listConnections } from "@/lib/integrations/feedback/connections";
 import { disconnectNotice } from "@/lib/integrations/revoke";
 import { UpgradeNotice } from "@/components/UpgradeNotice";
@@ -122,7 +123,7 @@ function Banner({ kind, text }: { kind: "ok" | "err"; text: string }) {
   );
 }
 
-export type IntegrationsSearch = { slack?: string; linear?: string; jira?: string; github?: string; hubspot?: string; salesforce?: string; discord?: string; show?: string };
+export type IntegrationsSearch = { slack?: string; linear?: string; jira?: string; github?: string; hubspot?: string; salesforce?: string; discord?: string; zendesk?: string; show?: string };
 
 // Settings > Connections: three tiles hold every tool by what it does, and
 // picking one opens its card (ToolView). `reviews` is the app stores and
@@ -311,7 +312,7 @@ export async function IntegrationsView({ searchParams, reviews, reviewKinds }: {
     .map((t) => ({ ...t, apps: t.apps.filter((a) => a.state === show) }))
     .filter((t) => t.apps.length > 0);
   // Back from a provider's sign-in page: open the card with its result.
-  const returned = (["slack", "linear", "jira", "github", "hubspot", "salesforce", "discord"] as const).find((p) => searchParams[p]) ?? null;
+  const returned = (["slack", "linear", "jira", "github", "hubspot", "salesforce", "discord", "zendesk"] as const).find((p) => searchParams[p]) ?? null;
 
   return (
     <>
@@ -439,6 +440,8 @@ export async function IntegrationsView({ searchParams, reviews, reviewKinds }: {
           canManage={isAdmin}
           aiEnabled={aiEnabled}
           paused={!integrationsEntitled}
+          zendeskSignIn={zendeskSignInReady()}
+          zendeskBanner={bannerFor(ZENDESK_BANNER, searchParams.zendesk, "Zendesk", cloud)}
         />
       )}
       {/* ─── Session record (Cloud) ────────────────────────── */}

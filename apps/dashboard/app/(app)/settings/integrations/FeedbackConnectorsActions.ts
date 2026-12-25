@@ -3,6 +3,7 @@
 import { may } from "@/lib/permissions";
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { db, integrationConnections } from "@crumb/db";
 import { getActiveSession } from "@/lib/server";
 import { integrationsAllowed } from "@/lib/entitlements";
@@ -16,6 +17,8 @@ import {
 import type { IngestOutcome } from "@/lib/feedback/ingest";
 import { syncIntercomArr } from "@/lib/integrations/feedback/intercom-revenue";
 import { syncPendoUsage } from "@/lib/integrations/feedback/pendo-usage";
+import { callbackUrlFromHeaders } from "@/lib/integrations/callback-url";
+import { zendeskAuthUrl, zendeskRedirectOverride, zendeskSignInReady } from "@/lib/integrations/feedback/zendesk-oauth";
 import { validQid, validSurveyId } from "@/lib/integrations/feedback/qualtrics";
 
 // Errors are codes (FeedbackConnectors.tsx words them): unknown_provider,
@@ -103,6 +106,19 @@ export async function connectFeedbackSource(
   if (provider === "pendo") void syncPendoUsage(g.workspace);
   revalidatePath("/settings", "layout");
   return { ok: true, message: "Connected. Feedback will sync on the next pull." };
+}
+
+// Leaves for Zendesk's own sign-in page. app/api/integrations/zendesk/callback
+// finishes the connection.
+export async function startZendeskSignIn(subdomain: string, lookbackDays: number): Promise<{ ok: false; error: string }> {
+  const g = await gate();
+  if (!g.ok) return g;
+  if (!zendeskSignInReady()) return { ok: false, error: "unknown_provider" };
+  // People paste the whole address.
+  const sub = vendorSubdomain(String(subdomain).trim().replace(/^https?:\/\//i, "").replace(/\.zendesk\.com(\/.*)?$/i, ""));
+  if (!sub) return { ok: false, error: "invalid_host" };
+  const days = (LOOKBACK_CHOICES as readonly number[]).includes(lookbackDays) ? lookbackDays : DEFAULT_LOOKBACK_DAYS;
+  redirect(zendeskAuthUrl(g.workspace.id, sub, days, await callbackUrlFromHeaders("zendesk", zendeskRedirectOverride())));
 }
 
 // Before a first connect: check the credentials and count what the chosen
