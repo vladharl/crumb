@@ -51,6 +51,7 @@ Crumb ships from one repo as two builds. The default **community** build is open
 - **One logical change per PR.** Smaller PRs get reviewed faster.
 - **Reference the issue** your PR addresses (e.g. "Closes #123") and describe what changed and why.
 - **Schema changes** go in `packages/db/src/schema.ts`; then run `pnpm db:generate` and commit the new migration under `packages/db/drizzle/`.
+- **Give a new team action an MCP tool.** Everything a team member can do in the app, an AI assistant must be able to do over MCP. List the action in `apps/dashboard/lib/mcp/parity.ts` with its tool. A unit test fails if it isn't there. The widget, the portal and the public pages are outside this rule.
 - **Update docs** if you changed behavior, env vars, or the API. A new env var belongs in `apps/dashboard/.env.local.example`; Docker Compose passes everything in `.env` to the container, so there's no compose allowlist to update.
 
 CI runs type-checks, unit tests, and a both-edition build on every PR, plus a secrets scan — please make sure those pass.
