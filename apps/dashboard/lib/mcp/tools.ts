@@ -24,6 +24,7 @@ import { CUSTOMER_READ_TOOLS, CUSTOMER_WRITE_TOOLS } from "./customer-tools";
 import { MAP_READ_TOOLS, MAP_WRITE_TOOLS } from "./map-tools";
 import { REPORT_READ_TOOLS, REPORT_WRITE_TOOLS } from "./report-tools";
 import { SETTINGS_READ_TOOLS, SETTINGS_WRITE_TOOLS } from "./settings-tools";
+import { CONNECTION_READ_TOOLS, CONNECTION_WRITE_TOOLS } from "./connection-tools";
 import { TOPIC_READ_TOOLS, TOPIC_WRITE_TOOLS } from "./topic-tools";
 import { VIEW_READ_TOOLS, VIEW_WRITE_TOOLS } from "./view-tools";
 import { WORK_READ_TOOLS, WORK_WRITE_TOOLS } from "./work-tools";
@@ -109,8 +110,8 @@ const CURSOR_PROP = { type: "string", description: "next_cursor from the previou
 
 /** The scope a tool needs: the read tools need read, those that change the workspace's settings need settings, the rest write. */
 const WRITE_TOOLS = new Set(["update_item_status", "reply_to_item", "create_item", "assign_item", "salesforce_log_feedback", "zendesk_log_feedback", "outlook_log_feedback", "extension_log_feedback",
-  ...[...REQUEST_WRITE_TOOLS, ...CUSTOMER_WRITE_TOOLS, ...ROADMAP_WRITE_TOOLS, ...MAP_WRITE_TOOLS, ...ANNOUNCE_WRITE_TOOLS, ...WORK_WRITE_TOOLS, ...REPORT_WRITE_TOOLS, ...VIEW_WRITE_TOOLS, ...TOPIC_WRITE_TOOLS, ...AUTOMATION_WRITE_TOOLS, ...ALERT_WRITE_TOOLS, ...SETTINGS_WRITE_TOOLS.filter(t => !t.settings)].map(t => t.name)]);
-const SETTINGS_TOOLS = new Set(SETTINGS_WRITE_TOOLS.filter(t => t.settings).map(t => t.name));
+  ...[...REQUEST_WRITE_TOOLS, ...CUSTOMER_WRITE_TOOLS, ...ROADMAP_WRITE_TOOLS, ...MAP_WRITE_TOOLS, ...ANNOUNCE_WRITE_TOOLS, ...WORK_WRITE_TOOLS, ...REPORT_WRITE_TOOLS, ...VIEW_WRITE_TOOLS, ...TOPIC_WRITE_TOOLS, ...AUTOMATION_WRITE_TOOLS, ...ALERT_WRITE_TOOLS, ...[...SETTINGS_WRITE_TOOLS, ...CONNECTION_WRITE_TOOLS].filter(t => !t.settings)].map(t => t.name)]);
+const SETTINGS_TOOLS = new Set([...SETTINGS_WRITE_TOOLS, ...CONNECTION_WRITE_TOOLS].filter(t => t.settings).map(t => t.name));
 export const toolScope = (name: string): "read" | "write" | "settings" => (SETTINGS_TOOLS.has(name) ? "settings" : WRITE_TOOLS.has(name) ? "write" : "read");
 
 // Made for the Crumb apps in Salesforce, Zendesk, Outlook and the browser, which
@@ -509,6 +510,8 @@ export const TOOLS: ToolDef[] = [
   ...ALERT_WRITE_TOOLS,
   ...SETTINGS_READ_TOOLS,
   ...SETTINGS_WRITE_TOOLS,
+  ...CONNECTION_READ_TOOLS,
+  ...CONNECTION_WRITE_TOOLS,
   ...APP_TOOLS,
 ];
 

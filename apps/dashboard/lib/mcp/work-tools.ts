@@ -39,7 +39,7 @@ function connected({ workspace: w }: Session): TicketProvider[] {
 }
 
 /** The id of a target the assistant named, checked against what the tool really has. */
-async function findTarget(tool: TicketProvider, named: unknown): Promise<string | null> {
+export async function findTarget(tool: TicketProvider, named: unknown): Promise<string | null> {
   const q = text(named)?.toLowerCase();
   if (!q) return null;
   const { targets } = ticket(await listProviderTargets(tool), tool);
