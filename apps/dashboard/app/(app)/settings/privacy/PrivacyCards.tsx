@@ -7,6 +7,7 @@ import { MultiPick } from "@/components/MultiPick";
 import { useConfirm } from "@/components/confirm";
 import { BASIC_REDACT_KINDS, redactText, type RedactKind } from "@/lib/privacy/redact";
 import { FIELD_LABEL, PhiOriginal, WHY_LABEL } from "@/components/PhiOriginal";
+import { offeredOptions } from "@/lib/integrations/feedback/offered";
 import {
   addRetentionRule, deletePerson, exportPerson, findPerson, removeRetentionRule, saveAiSettings, savePhi, saveRedaction,
   startSpotCheckAction,
@@ -52,7 +53,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 // ─── AI ─────────────────────────────────────────────────────
 type AiState = { aiDisabled: boolean; aiFallbackDisabled: boolean; aiOffSources: string[] };
 
-export function AiCard({ initial, isAdmin }: { initial: AiState; isAdmin: boolean }) {
+export function AiCard({ initial, isAdmin, inUse }: { initial: AiState; isAdmin: boolean; inUse: string[] }) {
   const [s, setS] = useState(initial);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -84,7 +85,7 @@ export function AiCard({ initial, isAdmin }: { initial: AiState; isAdmin: boolea
                 ariaLabel="Turn AI off for"
                 none="No sources"
                 disabled={pending || s.aiDisabled}
-                options={SOURCES}
+                options={offeredOptions(SOURCES, [...inUse, ...s.aiOffSources])}
                 value={s.aiOffSources}
                 onChange={v => save({ ...s, aiOffSources: v })}
               />
@@ -185,7 +186,7 @@ function countsText(c: Record<string, number>): string {
   return parts.length ? parts.join(", ") : "nothing found";
 }
 
-export function RetentionCard({ rules, log, isAdmin }: { rules: Rule[]; log: LogRow[]; isAdmin: boolean }) {
+export function RetentionCard({ rules, log, isAdmin, inUse }: { rules: Rule[]; log: LogRow[]; isAdmin: boolean; inUse: string[] }) {
   const [kind, setKind] = useState("feedback");
   const [source, setSource] = useState("*");
   const [days, setDays] = useState("365");
@@ -228,7 +229,7 @@ export function RetentionCard({ rules, log, isAdmin }: { rules: Rule[]; log: Log
           <div className="row gap-2 center" style={{ flexWrap: "wrap" }}>
             <Dropdown size="sm" ariaLabel="Delete" value={kind} options={KINDS} onChange={setKind} disabled={pending} />
             {hasSource(kind) && (
-              <Dropdown size="sm" ariaLabel="From" value={source} options={[{ value: "*", label: "All sources" }, ...SOURCES]} onChange={setSource} disabled={pending} />
+              <Dropdown size="sm" ariaLabel="From" value={source} options={[{ value: "*", label: "All sources" }, ...offeredOptions(SOURCES, inUse)]} onChange={setSource} disabled={pending} />
             )}
             <span className="text-sm muted">after</span>
             <Dropdown size="sm" ariaLabel="After" value={days} options={DAY_PRESETS} onChange={setDays} disabled={pending} />

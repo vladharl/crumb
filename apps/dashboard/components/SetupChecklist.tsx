@@ -74,7 +74,7 @@ export function setupSteps(f: SetupFacts): SetupStep[] {
       done: f.toolConnected,
       detail: f.toolConnected
         ? "Connected."
-        : "Slack, Zendesk, Jira and more.",
+        : "Slack, Intercom, Jira and more.",
     },
     {
       title: "Publish your roadmap",

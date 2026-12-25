@@ -13,6 +13,7 @@ import {
 } from "./FeedbackConnectorsActions";
 import type { ConnectionView } from "@/lib/integrations/feedback/connections";
 import type { FeedbackProvider } from "@/lib/integrations/feedback/types";
+import { NOT_OFFERED } from "@/lib/integrations/feedback/offered";
 
 type Field = { key: string; label: string; secret?: boolean; placeholder?: string; configKey?: keyof ConnectionView["config"] };
 type ProviderDef = {
@@ -128,6 +129,7 @@ function connectorError(code: string | null | undefined, def: ProviderDef, conne
     case "missing_fields": return "Fill in every field.";
     case "invalid_host":   return def.hostHint ?? errorMessage(code);
     case "not_connected":  return `${def.name} isn't connected.`;
+    case "not_offered":    return `${def.name} can't be connected right now.`;
     case "not_entitled":   return "Your plan doesn't include feedback connectors.";
     default:               return errorMessage(code);
   }
@@ -157,7 +159,7 @@ export function FeedbackConnectors({
   paused?: boolean;
 }) {
   const byProvider = new Map(connections.map((c) => [c.provider, c]));
-  const shown = paused ? PROVIDERS.filter((p) => byProvider.has(p.id)) : PROVIDERS;
+  const shown = PROVIDERS.filter((p) => byProvider.has(p.id) || !(paused || NOT_OFFERED.has(p.id)));
   return (
     <>
       {shown.map((p) => (
@@ -286,7 +288,11 @@ function ConnectorRow({
                   disabled={pending}
                   onClick={() =>
                     start(async () => {
-                      if (!(await confirm({ title: `Disconnect ${def.name}?`, confirmLabel: "Disconnect" }))) return;
+                      if (!(await confirm({
+                        title: `Disconnect ${def.name}?`,
+                        body: NOT_OFFERED.has(def.id) ? `${def.name} can't be connected again right now.` : undefined,
+                        confirmLabel: "Disconnect",
+                      }))) return;
                       const r = await disconnectFeedbackSource(def.id);
                       toast.show({ message: r.ok ? "Disconnected." : connectorError(r.error, def), tone: r.ok ? "default" : "error" });
                     })

@@ -74,7 +74,7 @@ export const PLAN_FEATURES: readonly PlanFeature[] = [
   { label: "Auto-fix: code fixes your rules start", plans: ["growth"], feature: "auto_fix" },
   { label: "One-click Linear, Jira and GitHub", plans: PAID_PLANS, feature: "integrations" },
   { label: "CRM sync for HubSpot and Salesforce", plans: PAID_PLANS, feature: "integrations" },
-  { label: "Feedback connectors for Zendesk, Intercom, Gong and more", plans: PAID_PLANS, feature: "integrations" },
+  { label: "Feedback connectors for Intercom, Freshdesk, Gong and more", plans: PAID_PLANS, feature: "integrations" },
   {
     label: "Product usage analytics",
     plans: PAID_PLANS,

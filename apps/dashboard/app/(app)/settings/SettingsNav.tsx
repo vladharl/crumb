@@ -37,7 +37,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
   ] },
   { title: "Your tools", items: [
     { href: "/settings/integrations", label: "Connections",
-      keywords: "integrations sources feedback inbound capture slack discord intercom zendesk freshdesk gong pendo qualtrics outlook browser extension session record app store google play testflight reviews ratings reddit x twitter discourse upload csv signal github jira linear azure devops servicenow salesforce hubspot stripe gainsight posthog amplitude cohorts teams" },
+      keywords: "integrations sources feedback inbound capture slack discord intercom freshdesk gong pendo qualtrics outlook browser extension session record app store google play testflight reviews ratings reddit x twitter discourse upload csv signal github jira linear azure devops servicenow salesforce hubspot stripe gainsight posthog amplitude cohorts teams" },
     { href: "/settings/webhooks", label: "Webhooks", keywords: "events endpoint integrations" },
     { href: "/settings/api-keys", label: "API keys", keywords: "token mcp oauth integrations" },
   ] },

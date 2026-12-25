@@ -6,6 +6,7 @@ import { isPhiReviewer, phiEntitled, phiOn } from "@/lib/privacy/phi-gate";
 import { vaultReady } from "@/lib/privacy/vault";
 import { listSpotChecks } from "@/lib/privacy/spot-check";
 import { getActiveSession } from "@/lib/server";
+import { notOfferedInUse } from "@/lib/integrations/feedback/in-use";
 import { backupWindowDays } from "@/lib/privacy/subject";
 import { AiCard, PhiCard, PhiReviewCard, RedactionCard, RetentionCard, SubjectCard } from "./PrivacyCards";
 
@@ -19,7 +20,8 @@ export default async function PrivacySettings() {
   const isAdmin = may(user, "security.manage");
   const entitled = phiEntitled(workspace);
   const reviewer = phiOn(workspace) && isPhiReviewer(user);
-  const [rules, log, members, reports, vault] = await Promise.all([
+  const [inUse, rules, log, members, reports, vault] = await Promise.all([
+    notOfferedInUse(workspace.id),
     db.select().from(retentionRules).where(eq(retentionRules.workspaceId, workspace.id)).orderBy(retentionRules.kind, retentionRules.source),
     db.select({ id: deletionLog.id, reason: deletionLog.reason, counts: deletionLog.counts, at: deletionLog.at, by: workspaceUsers.name, byApiKeyId: deletionLog.byApiKeyId })
       .from(deletionLog)
@@ -57,6 +59,7 @@ export default async function PrivacySettings() {
     <>
       <AiCard
         isAdmin={isAdmin}
+        inUse={inUse}
         initial={{ aiDisabled: workspace.aiDisabled, aiFallbackDisabled: workspace.aiFallbackDisabled, aiOffSources: workspace.aiOffSources ?? [] }}
       />
       <RedactionCard isAdmin={isAdmin} initial={workspace.redactKinds} />
@@ -80,6 +83,7 @@ export default async function PrivacySettings() {
       )}
       <RetentionCard
         isAdmin={isAdmin}
+        inUse={inUse}
         rules={rules.map(r => ({ id: r.id, kind: r.kind, source: r.source, days: r.days }))}
         log={log.map(l => ({ id: l.id, reason: l.reason, counts: l.counts, at: l.at.toISOString(), by: l.by ?? (l.byApiKeyId ? "API key" : null) }))}
       />
