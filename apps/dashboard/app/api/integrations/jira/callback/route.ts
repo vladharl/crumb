@@ -17,8 +17,8 @@ import { log } from "@/lib/log";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-function redirectBack(req: Request, slug: string): Response {
-  return redirectToSettings(req, "jira", slug);
+function redirectBack(req: Request, slug: string, err?: unknown): Response {
+  return redirectToSettings(req, "jira", slug, err);
 }
 
 export async function GET(req: Request) {
@@ -45,7 +45,7 @@ export async function GET(req: Request) {
     token = await exchangeCode(code, callbackUrlFromRequest("jira", JIRA_REDIRECT_URL(), req));
   } catch (err) {
     log.error("jira code exchange failed", { scope: "crumb/jira", err });
-    return redirectBack(req, "error_exchange_failed");
+    return redirectBack(req, "error_exchange_failed", err);
   }
 
   // Discover the cloud_id + site URL. This is the Jira-specific extra
@@ -55,7 +55,7 @@ export async function GET(req: Request) {
     resources = await fetchAccessibleResources(token.access_token);
   } catch (err) {
     log.error("jira accessible-resources failed", { scope: "crumb/jira", err });
-    return redirectBack(req, "error_resources_failed");
+    return redirectBack(req, "error_resources_failed", err);
   }
   if (resources.length === 0) return redirectBack(req, "error_no_resources");
   // A reconnect keeps its site while the login still reaches it. Otherwise a

@@ -20,8 +20,8 @@ export const runtime = "nodejs";
 // repositories an admin picks (github-scope.ts), out of those the person
 // administers on GitHub.
 
-function redirectBack(req: Request, slug: string): Response {
-  return redirectToSettings(req, "github", slug);
+function redirectBack(req: Request, slug: string, err?: unknown): Response {
+  return redirectToSettings(req, "github", slug, err);
 }
 
 export async function GET(req: Request) {
@@ -74,7 +74,7 @@ export async function GET(req: Request) {
     meta = await fetchInstallationMeta(installationId);
   } catch (err) {
     log.error("github fetchInstallationMeta failed", { scope: "crumb/github", err });
-    return redirectBack(req, "error_meta_failed");
+    return redirectBack(req, "error_meta_failed", err);
   }
 
   const owned = await verifyInstallOwnership(installationId, meta, { code, setupAction }, limited);

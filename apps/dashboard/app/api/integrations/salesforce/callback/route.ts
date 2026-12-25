@@ -16,8 +16,8 @@ export const runtime = "nodejs";
 // automatic-disconnect alert, starts the first account sync in the background
 // and redirects straight back. The settings card shows "Syncing…" until it ends.
 
-function redirectBack(req: Request, slug: string): Response {
-  return redirectToSettings(req, "salesforce", slug);
+function redirectBack(req: Request, slug: string, err?: unknown): Response {
+  return redirectToSettings(req, "salesforce", slug, err);
 }
 
 export async function GET(req: Request) {
@@ -40,7 +40,7 @@ export async function GET(req: Request) {
     tokens = await salesforce.exchangeCode(code, callbackUrlFromRequest("salesforce", salesforce.redirectOverride(), req), state);
   } catch (err) {
     log.error("salesforce code exchange failed", { scope: "crumb/salesforce", err });
-    return redirectBack(req, "error_exchange_failed");
+    return redirectBack(req, "error_exchange_failed", err);
   }
 
   const [fresh] = await db

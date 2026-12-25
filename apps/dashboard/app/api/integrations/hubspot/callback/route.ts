@@ -16,8 +16,8 @@ export const runtime = "nodejs";
 // disconnect alert), start the first account sync in the background and
 // redirect straight back. The settings card shows "Syncing…" until it ends.
 
-function redirectBack(req: Request, slug: string): Response {
-  return redirectToSettings(req, "hubspot", slug);
+function redirectBack(req: Request, slug: string, err?: unknown): Response {
+  return redirectToSettings(req, "hubspot", slug, err);
 }
 
 export async function GET(req: Request) {
@@ -40,7 +40,7 @@ export async function GET(req: Request) {
     tokens = await hubspot.exchangeCode(code, callbackUrlFromRequest("hubspot", hubspot.redirectOverride(), req), state);
   } catch (err) {
     log.error("hubspot code exchange failed", { scope: "crumb/hubspot", err });
-    return redirectBack(req, "error_exchange_failed");
+    return redirectBack(req, "error_exchange_failed", err);
   }
 
   const [fresh] = await db

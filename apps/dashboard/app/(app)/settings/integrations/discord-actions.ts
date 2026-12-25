@@ -1,5 +1,6 @@
 "use server";
 
+import { connectStarted } from "@/lib/integrations/connect-log";
 import { may } from "@/lib/permissions";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -25,6 +26,7 @@ export async function startDiscordInstall(): Promise<{ ok: false; error: string 
   } catch {
     return { ok: false, error: "cannot_resolve_host" };
   }
+  await connectStarted(workspace.id, user, "discord");
   redirect(buildDiscordInstallUrl(workspace.id, cb));
 }
 

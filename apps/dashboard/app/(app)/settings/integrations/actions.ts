@@ -9,6 +9,7 @@ import { db, workspaces, workspaceUsers } from "@crumb/db";
 import { getActiveSession } from "@/lib/server";
 import { integrationsAllowed, slackAllowed } from "@/lib/entitlements";
 import { originFromHeaders } from "@/lib/origin";
+import { connectFailed, connectStarted } from "@/lib/integrations/connect-log";
 import { callbackUrlFromHeaders } from "@/lib/integrations/callback-url";
 import { buildAuthUrl as buildSlackAuthUrl, SLACK_REDIRECT_URL, slackConfigured } from "@/lib/slack/install";
 import {
@@ -47,6 +48,7 @@ export async function startSlackInstall(): Promise<StartResult> {
   if (!may(user, "connections.manage")) return { ok: false, error: "forbidden" };
   if (!slackAllowed(workspace)) return { ok: false, error: "plan_required" };
   if (!slackConfigured()) return { ok: false, error: "slack_not_configured" };
+  await connectStarted(workspace.id, user, "slack");
   redirect(buildSlackAuthUrl(workspace.id, await callbackUrlFromHeaders("slack", SLACK_REDIRECT_URL())));
 }
 
@@ -55,6 +57,7 @@ export async function startLinearInstall(): Promise<StartResult> {
   if (!may(user, "connections.manage")) return { ok: false, error: "forbidden" };
   if (!integrationsAllowed(workspace)) return { ok: false, error: "plan_required" };
   if (!linearConfigured()) return { ok: false, error: "linear_not_configured" };
+  await connectStarted(workspace.id, user, "linear");
   redirect(buildLinearAuthUrl(workspace.id, await callbackUrlFromHeaders("linear", LINEAR_REDIRECT_URL())));
 }
 
@@ -88,6 +91,7 @@ export async function startJiraInstall(): Promise<StartResult> {
   if (!may(user, "connections.manage")) return { ok: false, error: "forbidden" };
   if (!integrationsAllowed(workspace)) return { ok: false, error: "plan_required" };
   if (!jiraConfigured()) return { ok: false, error: "jira_not_configured" };
+  await connectStarted(workspace.id, user, "jira");
   redirect(buildJiraAuthUrl(workspace.id, await callbackUrlFromHeaders("jira", JIRA_REDIRECT_URL())));
 }
 
@@ -173,6 +177,7 @@ export async function startGithubInstall(): Promise<StartResult> {
   if (!may(user, "connections.manage")) return { ok: false, error: "forbidden" };
   if (!integrationsAllowed(workspace)) return { ok: false, error: "plan_required" };
   if (!githubConfigured()) return { ok: false, error: "github_not_configured" };
+  await connectStarted(workspace.id, user, "github");
   // GitHub Apps use a slug-based install URL (no redirect_uri arg — the
   // app's setup URL on GitHub holds the callback config).
   redirect(buildGithubAuthUrl(workspace.id));
@@ -236,6 +241,7 @@ export async function startHubspotInstall(): Promise<StartResult> {
   if (!integrationsAllowed(workspace)) return { ok: false, error: "plan_required" };
   const adapter = getCrmAdapter("hubspot");
   if (!adapter.configured()) return { ok: false, error: "hubspot_not_configured" };
+  await connectStarted(workspace.id, user, "hubspot");
   redirect(adapter.buildAuthUrl(workspace.id, await callbackUrlFromHeaders("hubspot", adapter.redirectOverride())));
 }
 
@@ -264,6 +270,7 @@ export async function startSalesforceInstall(): Promise<StartResult> {
   if (!integrationsAllowed(workspace)) return { ok: false, error: "plan_required" };
   const adapter = getCrmAdapter("salesforce");
   if (!adapter.configured()) return { ok: false, error: "salesforce_not_configured" };
+  await connectStarted(workspace.id, user, "salesforce");
   redirect(adapter.buildAuthUrl(workspace.id, await callbackUrlFromHeaders("salesforce", adapter.redirectOverride())));
 }
 
@@ -391,6 +398,7 @@ export async function testTeamsWebhook(): Promise<{ ok: true } | { ok: false; er
     kind: "status_change", shortId: "FB-0", title: "Crumb test card",
     fromStatus: null, toStatus: "open", reason: "This is a test from Crumb.", url: null,
   }));
+  if (!r.ok) connectFailed("teams", "test_failed", { workspaceId: workspace.id, err: r.error });
   return r.ok ? { ok: true } : { ok: false, error: r.error ?? "post_failed" };
 }
 

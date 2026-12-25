@@ -17,7 +17,7 @@ export const runtime = "nodejs";
 // verify the state, exchange the code, save the sealed tokens, then start the
 // first sync after the redirect. The code lasts 120 seconds.
 export async function GET(req: Request) {
-  const back = (slug: string) => redirectToSettings(req, "zendesk", slug);
+  const back = (slug: string, err?: unknown) => redirectToSettings(req, "zendesk", slug, err);
   const params = new URL(req.url).searchParams;
   const error = params.get("error");
   if (error) return back(`error_${encodeURIComponent(error)}`);
@@ -41,7 +41,7 @@ export async function GET(req: Request) {
     if (!(await isZendeskAdmin(from.sub, tokens.accessToken))) return back("error_not_admin");
   } catch (err) {
     log.error("zendesk code exchange failed", { scope: "crumb/zendesk", err });
-    return back("error_exchange_failed");
+    return back("error_exchange_failed", err);
   }
 
   await upsertConnection(ws.id, "zendesk", {

@@ -20,8 +20,8 @@ export const runtime = "nodejs";
 // org (the status webhook is scoped by it) and the default team, so the
 // workspace lands in a usable state.
 
-function redirectBack(req: Request, slug: string): Response {
-  return redirectToSettings(req, "linear", slug);
+function redirectBack(req: Request, slug: string, err?: unknown): Response {
+  return redirectToSettings(req, "linear", slug, err);
 }
 
 export async function GET(req: Request) {
@@ -50,7 +50,7 @@ export async function GET(req: Request) {
     token = await exchangeCode(code, callbackUrlFromRequest("linear", LINEAR_REDIRECT_URL(), req));
   } catch (err) {
     log.error("linear code exchange failed", { scope: "crumb/linear", err });
-    return redirectBack(req, "error_exchange_failed");
+    return redirectBack(req, "error_exchange_failed", err);
   }
 
   // Non-fatal: with no Linear teams the install still completes (vendors pick

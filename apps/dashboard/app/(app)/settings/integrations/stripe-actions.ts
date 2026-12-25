@@ -1,5 +1,6 @@
 "use server";
 
+import { connectFailed } from "@/lib/integrations/connect-log";
 import { may, type Permission } from "@/lib/permissions";
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
@@ -37,6 +38,7 @@ export async function connectStripe(rawKey: string): Promise<StripeResult> {
   try {
     await checkStripeKey(key);
   } catch (err) {
+    connectFailed("stripe", err instanceof StripeKeyError ? err.reason : "unreachable", { workspaceId: s.workspace.id, err });
     if (err instanceof StripeKeyError) return { ok: false, error: err.reason === "auth" ? "key_rejected" : "key_permission" };
     log.warn("stripe key check failed", { scope: "crumb/stripe", workspaceId: s.workspace.id, err });
     return { ok: false, error: "unreachable" };
