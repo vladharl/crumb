@@ -29,13 +29,13 @@ export async function createChangelogEntry(input: {
   isPublic?: boolean;
   version?: string | null;
   links?: ChangelogLink[];
-}): Promise<ChangelogActionResult> {
+}): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
   const { workspace, user } = await getActiveSession();
   if (!canManage(user)) return { ok: false, error: "forbidden" };
   const title = input.title.trim().slice(0, TITLE_MAX);
   if (!title) return { ok: false, error: "title_required" };
 
-  await db.insert(changelogEntries).values({
+  const [made] = await db.insert(changelogEntries).values({
     workspaceId: workspace.id,
     title,
     body: (input.body ?? "").trim().slice(0, BODY_MAX),
@@ -43,9 +43,9 @@ export async function createChangelogEntry(input: {
     version: cleanVersion(input.version),
     links: cleanLinks(input.links),
     createdByWorkspaceUserId: user.id,
-  });
+  }).returning({ id: changelogEntries.id });
   revalidatePath("/changelog");
-  return { ok: true };
+  return { ok: true, id: made!.id };
 }
 
 export async function updateChangelogEntry(
@@ -134,7 +134,7 @@ export async function draftChangelogBody(id: string): Promise<{ ok: true; body: 
 // A draft entry covering every request moved to Shipped since the last
 // published entry. With AI, the body is written release notes; without it,
 // a plain list of the requests to edit. Saved as a draft, never published.
-export async function draftFromShipped(): Promise<{ ok: true; count: number } | { ok: false; error: string }> {
+export async function draftFromShipped(): Promise<{ ok: true; count: number; id: string } | { ok: false; error: string }> {
   const { workspace, user } = await getActiveSession();
   if (!canManage(user)) return { ok: false, error: "forbidden" };
   const { since, shipped } = await shippedSinceLastEntry(workspace.id);
@@ -149,13 +149,13 @@ export async function draftFromShipped(): Promise<{ ok: true; count: number } | 
     if (r.ok && r.value) body = [r.value, list(shipped.filter((s) => !forAi.includes(s)))].filter(Boolean).join("\n\n");
   }
   const day = (d: Date) => d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
-  await db.insert(changelogEntries).values({
+  const [made] = await db.insert(changelogEntries).values({
     workspaceId: workspace.id,
     title: `What's new since ${day(since)}`,
     body: body.slice(0, BODY_MAX),
     isPublic: true,
     createdByWorkspaceUserId: user.id,
-  });
+  }).returning({ id: changelogEntries.id });
   revalidatePath("/changelog");
-  return { ok: true, count: shipped.length };
+  return { ok: true, count: shipped.length, id: made!.id };
 }

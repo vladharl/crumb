@@ -25,9 +25,15 @@ export type ChangelogRow = {
   audience: Audience | null;
 };
 
-export function ChangelogList({ entries, canManage, aiDraft = false }: { entries: ChangelogRow[]; canManage: boolean; aiDraft?: boolean }) {
+export function ChangelogList({ entries, canManage, aiDraft = false, only = false }: { entries: ChangelogRow[]; canManage: boolean; aiDraft?: boolean; only?: boolean }) {
   const drafts = entries.filter((e) => !e.publishedAt);
   const published = entries.filter((e) => e.publishedAt);
+
+  if (only) {
+    return entries.length > 0
+      ? <>{entries.map((e) => <EntryCard key={e.id} entry={e} canManage={canManage} aiDraft={aiDraft} />)}</>
+      : <div className="card"><div className="card-body"><p className="text-sm muted" style={{ margin: 0 }}>This entry is gone.</p></div></div>;
+  }
 
   return (
     <div className="col gap-4">

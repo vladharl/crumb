@@ -967,6 +967,26 @@ The `import_*` tools only preview until you pass `apply: true`, and email nobody
 - `import_requests` needs each request's `id` or `url` in the other tool, and skips the ones it brought in before.
 - Revenue from `import_customers` shows as "imported". It never replaces an amount somebody typed or a connected tool set, and a tool connected later takes it over.
 
+These do what the Roadmap, Areas, Changelog and Message many customers pages do.
+
+| Tool | Kind | What it does |
+| --- | --- | --- |
+| `list_roadmap_items`, `get_roadmap_item` | read | The board and timeline with owner, target, followers, demand and revenue, and everything on one item's page |
+| `list_product_map` | read | Themes, areas and sub-areas with demand, revenue and plans, or one area in detail |
+| `list_changelog` | read | Drafts and published entries, and who publishing a draft would email |
+| `list_mass_messages` | read | Messages to everyone who asked, with how far each one is |
+| `prepare_mass_message` | read | Counts who would get a message and returns the link where a person sends it. The tool sends nothing |
+| `prepare_changelog_delete` | read | A link where a person deletes an entry. The tool deletes nothing |
+| `create_roadmap_item`, `update_roadmap_item` | write | Every field of a roadmap item. Emails nobody |
+| `move_roadmap_item` | write | Column and order. It moves a public item that has followers only with `email_followers: true` |
+| `place_requests` | write | Put up to 50 requests on a roadmap item or in a product area, or answer Crumb's suggestion |
+| `update_product_map` | write | Add, rename, move and remove areas, and set owners. An area that holds requests stays |
+| `import_product_map` | write | Add a whole map from an outline, a Mermaid mindmap or JSON. Removes nothing |
+| `save_changelog_entry` | write | Write or change an entry. Emails nobody |
+| `publish_changelog_entry` | write | Publishes an entry that emails nobody. For the others it returns the numbers and the link where a person publishes |
+| `update_mass_messages` | write | Stop a message that is going out. For admins: the sending speed, and disconnecting Braze or Marketing Cloud |
+| `suggest_roadmap_items`, `scan_repo_for_map`, `place_requests_with_ai`, `draft_changelog` | write | Crumb's AI, on Cloud. `suggest_roadmap_items` uses one AI action per request, the others one per call |
+
 Amounts are `null` when the key's creator can't see ARR, and nothing is then sorted or filtered by revenue. ChatGPT sees only the first nine tools while OpenAI reviews the listing.
 
 Write tools need the key's creator to be an admin or PM (internal notes and `ask_crumb` excepted). They run the same code as the dashboard, so [webhooks](#webhooks), Slack and Teams notifications and customer emails fire exactly as they would there.

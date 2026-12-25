@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Btn, Card, CardHead, Dropdown, Field, statusLabel } from "@crumb/ui";
 import { useToast } from "@/components/toast";
 import { errorMessage } from "@/lib/action-error";
 import { LANG_NAMES, type CustomerLang } from "@/lib/email/customer-i18n";
-import { CHANNEL_NAMES, NOTICE_STATUSES, SKIP_TEXT, type NoticeChannel, type SkipReason } from "@/lib/notices/core";
+import { CHANNEL_NAMES, NOTICE_STATUSES, SKIP_TEXT, type NoticeChannel, type NoticeStart, type SkipReason } from "@/lib/notices/core";
 import type { NoticePreview } from "@/lib/notices/db";
 import { checkNotice, sendNotice } from "./actions";
 import s from "./notices.module.css";
@@ -19,22 +19,26 @@ const AUDIENCE_OPTIONS = [
 ];
 
 /** "New message": pick a request, who hears, and how; check the count, then send. */
-export function NewNotice({ open: open0, startItem, requests, channels }: {
-  open: boolean; startItem: string | null; requests: Req[]; channels: NoticeChannel[];
+export function NewNotice({ open: open0, startItem, start: ahead, requests, channels }: {
+  open: boolean; startItem: string | null; start: NoticeStart; requests: Req[]; channels: NoticeChannel[];
 }) {
   const [open, setOpen] = useState(open0);
   const [itemId, setItemId] = useState<string | null>(startItem);
-  const [status, setStatus] = useState<string>("shipped");
-  const [audience, setAudience] = useState("requesters");
-  const [channel, setChannel] = useState<NoticeChannel>("email");
-  const [message, setMessage] = useState("");
+  const [status, setStatus] = useState<string>(ahead.status ?? "shipped");
+  const [audience, setAudience] = useState<string>(ahead.audience ?? "requesters");
+  const [channel, setChannel] = useState<NoticeChannel>(ahead.channel ?? "email");
+  const [message, setMessage] = useState(ahead.message ?? "");
   const [preview, setPreview] = useState<NoticePreview | null>(null);
   const [busy, start] = useTransition();
   const toast = useToast();
   const router = useRouter();
 
-  // The status the request reads now, when a notice can carry it.
+  // The status the request reads now, when a notice can carry it. One the link
+  // named stays until another request is picked.
+  const named = useRef(ahead.status ? startItem : null);
   useEffect(() => {
+    if (named.current && named.current === itemId) return;
+    named.current = null;
     const r = requests.find(x => x.id === itemId);
     if (r && (NOTICE_STATUSES as readonly string[]).includes(r.status)) setStatus(r.status);
   }, [itemId, requests]);

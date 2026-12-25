@@ -281,6 +281,14 @@ export async function announcementAudience(workspaceId: string, initiativeId: st
   };
 }
 
+// Who publishing this draft emails, or null when it just publishes: public
+// followers only get public entries, and a hand-written one emails no customer.
+export async function draftAudience(workspaceId: string, e: Pick<ChangelogListEntry, "initiativeId" | "isPublic">): Promise<Audience | null> {
+  const a = await announcementAudience(workspaceId, e.initiativeId);
+  const audience = e.isPublic ? a : { ...a, followers: 0 };
+  return e.initiativeId || audience.followers > 0 ? audience : null;
+}
+
 export type PublishResult =
   | { ok: true; announced: false; followers: number }
   | {

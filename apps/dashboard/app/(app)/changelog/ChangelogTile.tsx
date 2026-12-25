@@ -1,23 +1,25 @@
 import { may } from "@/lib/permissions";
 import { getActiveSession } from "@/lib/server";
-import { announcementAudience, listChangelogEntries, type Audience, type ChangelogListEntry } from "@/lib/changelog";
+import { draftAudience, listChangelogEntries } from "@/lib/changelog";
 import { replyConfigured } from "@/lib/ai/reply";
 import { hasFeature } from "@/lib/entitlements";
 import { ChangelogList } from "./ChangelogList";
 
 // Server tile: load every entry (drafts + published) for the team view, and for
-// each draft who publishing it would email (editors only).
-export async function ChangelogTile() {
+// each draft who publishing it would email (editors only). `only` shows one
+// entry: where an assistant sends a person to publish or delete it (lib/mcp).
+export async function ChangelogTile({ only }: { only?: string }) {
   const { workspace, user } = await getActiveSession();
   const canManage = may(user, "roadmap.edit");
-  const entries = await listChangelogEntries(workspace.id);
+  const entries = (await listChangelogEntries(workspace.id)).filter(e => !only || e.id === only);
   const audiences = new Map(canManage
     ? await Promise.all(entries
       .filter(e => !e.publishedAt)
-      .map(async e => [e.id, await announcementAudience(workspace.id, e.initiativeId)] as const))
+      .map(async e => [e.id, await draftAudience(workspace.id, e)] as const))
     : []);
   return (
     <ChangelogList
+      only={!!only}
       canManage={canManage}
       aiDraft={canManage && replyConfigured() && hasFeature(workspace, "ai")}
       entries={entries.map((e) => ({
@@ -28,16 +30,8 @@ export async function ChangelogTile() {
         publishedAt: e.publishedAt ? e.publishedAt.toISOString() : null,
         version: e.version,
         links: e.links,
-        audience: draftAudience(e, audiences.get(e.id)),
+        audience: audiences.get(e.id) ?? null,
       }))}
     />
   );
-}
-
-// Public followers only get public entries, and a hand-written draft that
-// emails no one just publishes.
-function draftAudience(e: ChangelogListEntry, a: Audience | undefined): Audience | null {
-  if (!a) return null;
-  const audience = e.isPublic ? a : { ...a, followers: 0 };
-  return e.initiativeId || audience.followers > 0 ? audience : null;
 }

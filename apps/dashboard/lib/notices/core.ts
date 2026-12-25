@@ -15,6 +15,19 @@ export const CHANNEL_NAMES: Record<NoticeChannel, string> = {
   sfmc: "Marketing Cloud",
 };
 
+/** What a link to /notices can fill in ahead. A person still checks who gets it and sends. */
+export type NoticeStart = { status?: string; audience?: NoticeAudience; channel?: NoticeChannel; message?: string };
+
+export function noticeStart(q: Record<string, unknown>): NoticeStart {
+  const one = <T extends string>(v: unknown, of: readonly T[]) => of.find(x => x === v);
+  return {
+    status: one(q.status, NOTICE_STATUSES),
+    audience: one(q.audience, ["requesters", "accounts"] as const),
+    channel: one(q.channel, ["email", "braze", "sfmc"] as const),
+    message: typeof q.message === "string" ? q.message.slice(0, 2000) : undefined,
+  };
+}
+
 export const DEFAULT_PER_MINUTE = 600;
 export const MAX_PER_MINUTE = 6000;
 

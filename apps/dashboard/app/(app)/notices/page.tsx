@@ -5,7 +5,7 @@ import { Card, PageHead } from "@crumb/ui";
 import { db, items } from "@crumb/db";
 import { getActiveSession } from "@/lib/server";
 import { listNotices } from "@/lib/notices/db";
-import { channelsReady, perMinute } from "@/lib/notices/core";
+import { channelsReady, noticeStart, perMinute } from "@/lib/notices/core";
 import { NewNotice } from "./NewNotice";
 import { NoticeRow } from "./NoticeRow";
 import s from "./notices.module.css";
@@ -17,14 +17,13 @@ export default async function Notices(props: { searchParams?: Promise<Record<str
   const searchParams = await props.searchParams;
   const { workspace, user } = await getActiveSession();
   const canManage = may(user, "requests.edit");
-  const [list, requests] = await Promise.all([
+  const cols = { id: items.id, shortId: items.shortId, title: items.title, status: items.status,
+    asked: sql<number>`(SELECT count(*)::int FROM items m WHERE m.merged_into_id = ${items.id} AND m.status = 'duplicate') + 1` };
+  const live = and(eq(items.workspaceId, workspace.id), isNull(items.mergedIntoId));
+  const [list, recent] = await Promise.all([
     listNotices(workspace.id),
     canManage
-      ? db.select({ id: items.id, shortId: items.shortId, title: items.title, status: items.status,
-          asked: sql<number>`(SELECT count(*)::int FROM items m WHERE m.merged_into_id = ${items.id} AND m.status = 'duplicate') + 1` })
-        .from(items)
-        .where(and(eq(items.workspaceId, workspace.id), isNull(items.mergedIntoId)))
-        .orderBy(desc(items.updatedAt)).limit(400)
+      ? db.select(cols).from(items).where(live).orderBy(desc(items.updatedAt)).limit(400)
       : Promise.resolve([]),
   ]);
   const langs = list.length ? await db.execute<{ notice_id: string; lang: string; n: number }>(sql`
@@ -33,7 +32,12 @@ export default async function Notices(props: { searchParams?: Promise<Record<str
     GROUP BY notice_id, lang ORDER BY n DESC`) : [];
   const byNotice = new Map<string, Array<{ lang: string; n: number }>>();
   for (const r of langs) byNotice.set(r.notice_id, [...(byNotice.get(r.notice_id) ?? []), { lang: r.lang, n: r.n }]);
-  const start = searchParams?.item ? requests.find(r => r.shortId === searchParams.item) : undefined;
+  // A link can name an older request than the list holds.
+  const wanted = canManage ? searchParams?.item : undefined;
+  const older = wanted && !recent.some(r => r.shortId === wanted)
+    ? await db.select(cols).from(items).where(and(live, eq(items.shortId, wanted))).limit(1) : [];
+  const requests = [...older, ...recent];
+  const start = wanted ? requests.find(r => r.shortId === wanted) : undefined;
 
   return (
     <div className={s.page}>
@@ -43,6 +47,7 @@ export default async function Notices(props: { searchParams?: Promise<Record<str
           <NewNotice
             open={!!start || searchParams?.new === "1"}
             startItem={start?.id ?? null}
+            start={noticeStart(searchParams ?? {})}
             requests={requests.map(r => ({ id: r.id, label: `${r.shortId} ${r.title}`, status: r.status, asked: r.asked }))}
             channels={channelsReady(workspace.notices)}
           />

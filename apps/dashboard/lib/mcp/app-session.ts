@@ -90,3 +90,15 @@ export async function findTeammate({ workspace, user }: Session, who: string): P
     .where(and(eq(workspaceUsers.workspaceId, workspace.id), eq(workspaceUsers.email, who.trim().toLowerCase()))).limit(1);
   return m ?? bad("assignee_not_found");
 }
+
+// One import at a time per workspace: two calls with the same rows side by side
+// would both find nothing and both write.
+// ponytail: in-process, like the CRM sync. One dashboard process is the deployment shape.
+const g = globalThis as typeof globalThis & { __crumbImports?: Map<string, Promise<unknown>> };
+const queue = (g.__crumbImports ??= new Map());
+export function inTurn<T>(workspaceId: string, run: () => Promise<T>): Promise<T> {
+  const mine = (queue.get(workspaceId) ?? Promise.resolve()).then(run, run);
+  const settled = mine.catch(() => {}).then(() => { if (queue.get(workspaceId) === settled) queue.delete(workspaceId); });
+  queue.set(workspaceId, settled);
+  return mine;
+}
