@@ -39,7 +39,7 @@ describe("setupSteps", () => {
     expect(optional({ assistant: true })).toEqual(["Connect your tools"]);
     expect(optional({ assistant: true, guideDone: true })).toEqual(["Connect your tools"]);
     // A team that connected its tools isn't sent back to add an assistant.
-    expect(optional({ guideDone: true })).toEqual(["Add Crumb to Claude"]);
+    expect(optional({ guideDone: true })).toEqual(["Add Crumb to your AI assistant"]);
     expect(setupSteps({ ...fresh, guideDone: true })[0]).toMatchObject({ title: "Set up in Crumb", done: true });
   });
 

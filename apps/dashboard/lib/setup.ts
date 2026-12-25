@@ -90,9 +90,9 @@ export function returnStep(cookieHeader: string | null): "1" | "2" | "3" | null 
 
 export type Assistant = "claude" | "claude_code" | "chatgpt" | "other";
 export const ASSISTANTS: readonly { value: Assistant; label: string }[] = [
+  { value: "chatgpt", label: "ChatGPT" },
   { value: "claude", label: "Claude" },
   { value: "claude_code", label: "Claude Code" },
-  { value: "chatgpt", label: "ChatGPT" },
   { value: "other", label: "Cursor or another app" },
 ];
 

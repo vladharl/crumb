@@ -91,8 +91,8 @@ test("an admin who skips every step is told that nothing comes in yet", async ({
 test("an admin adds an assistant, and the page moves on by itself", async ({ page }) => {
   await signIn(page, ADMIN);
   await page.getByRole("link", { name: /Choose how to use Crumb/ }).click();
-  await page.getByRole("link", { name: "Add to Claude" }).click();
-  await expect(page.getByRole("heading", { name: "Add Crumb to Claude" })).toBeVisible();
+  await page.getByRole("link", { name: "Add to your assistant" }).click();
+  await expect(page.getByRole("heading", { name: "Add Crumb to your AI assistant" })).toBeVisible();
   await page.waitForLoadState("networkidle");
   await page.getByRole("button", { name: /Assistant/ }).click();
   await page.getByRole("option", { name: "ChatGPT" }).click();
@@ -109,7 +109,7 @@ test("an admin adds an assistant, and the page moves on by itself", async ({ pag
   await expect(page.getByRole("heading", { name: "Now ask ChatGPT" })).toBeVisible({ timeout: 15_000 });
   await page.getByRole("button", { name: "Go to Home" }).click();
   await expect(page).toHaveURL(/\/home$/);
-  await expect(page.getByRole("link", { name: /Add Crumb to Claude/ })).toContainText("Done");
+  await expect(page.getByRole("link", { name: /Add Crumb to your AI assistant/ })).toContainText("Done");
   await expect(page.getByRole("link", { name: /Connect your tools/ })).toContainText("Optional");
   psql(`DELETE FROM oauth_clients WHERE client_id = 'e2e-${tag}'`);
 });

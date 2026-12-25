@@ -42,10 +42,10 @@ export function setupSteps(f: SetupFacts): SetupStep[] {
   // Two ways in, and either one is enough. Until the team takes one, a single
   // step opens /start, which asks. After that the other goes last, as optional.
   const assistant: SetupStep = {
-    title: "Add Crumb to Claude",
+    title: "Add Crumb to your AI assistant",
     href: "/start?path=assistant",
     done: f.assistant,
-    detail: f.assistant ? "Connected." : "Or to ChatGPT, Cursor and others.",
+    detail: f.assistant ? "Connected." : "ChatGPT, Claude, Cursor and others.",
   };
   const tools: SetupStep = {
     title: f.assistant ? "Connect your tools" : "Set up in Crumb",
@@ -56,7 +56,7 @@ export function setupSteps(f: SetupFacts): SetupStep[] {
       : "Where feedback, revenue and tickets are today.",
   };
   const [way, other]: [SetupStep, SetupStep?] = f.assistant ? [assistant, tools] : f.guideDone ? [tools, assistant]
-    : [{ title: "Choose how to use Crumb", href: "/start", done: false, detail: "From Claude or another assistant, or in Crumb." }];
+    : [{ title: "Choose how to use Crumb", href: "/start", done: false, detail: "From your AI assistant, or in Crumb." }];
   const steps: SetupStep[] = [
     way,
     {

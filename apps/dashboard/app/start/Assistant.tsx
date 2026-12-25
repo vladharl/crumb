@@ -9,19 +9,19 @@ import s from "./start.module.css";
 
 /** Connect an assistant. The page follows the connection itself, so it moves on once Crumb sees it. */
 export function AddAssistant({ address, cloud }: { address: string; cloud: boolean }) {
-  const [app, setApp] = useState<Assistant>("claude");
+  const [app, setApp] = useState<Assistant | null>(null);
   const [waiting, setWaiting] = useState(false);
   useAutoRefresh(true, 4_000, 20 * 60_000);
-  const name = assistantName(app);
+  const name = app ? assistantName(app) : "your AI assistant";
   const listed = app === "claude" && cloud;
   return (
     <>
       <h1>Add Crumb to {name}</h1>
       <div className={s.body}>
-        <Dropdown ariaLabel="Assistant" value={app} options={[...ASSISTANTS]} buttonStyle={{ width: "100%", minHeight: 44 }}
+        <Dropdown ariaLabel="Assistant" placeholder="Which one do you use?" value={app} options={[...ASSISTANTS]} buttonStyle={{ width: "100%", minHeight: 44 }}
           onChange={v => { setApp(v as Assistant); setWaiting(false); }} />
         {/* Copying the address counts as a start too. */}
-        <div className={s.box} onClickCapture={e => { if ((e.target as Element).closest("a, button")) setWaiting(true); }}>
+        {app && <div className={s.box} onClickCapture={e => { if ((e.target as Element).closest("a, button")) setWaiting(true); }}>
           {listed ? (
             <>
               <ol className={s.how}><li>Open Crumb in Claude and choose <b>Connect</b>.</li><li>Sign in to Crumb and choose <b>Allow</b>.</li></ol>
@@ -51,7 +51,7 @@ export function AddAssistant({ address, cloud }: { address: string; cloud: boole
               <CopyLine text={address} label="Copy the address" />
             </>
           )}
-        </div>
+        </div>}
         {waiting && <p className={s.wait} role="status"><i aria-hidden="true" />Waiting for {name}</p>}
         {waiting && listed && <p className={s.note}>On a Claude Team or Enterprise plan, an owner adds Crumb first.</p>}
       </div>

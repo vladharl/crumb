@@ -204,16 +204,16 @@ function Frame({ later, see, children }: { later: boolean; see: ReactNode; child
 }
 
 function Ways({ assistant }: { assistant: Assistant | null }) {
-  const name = assistant ? assistantName(assistant) : "Claude";
+  const name = assistant ? assistantName(assistant) : "your AI assistant";
   return (
     <>
       <h1>Get started with Crumb</h1>
       <div className={s.body}>
         <section className={s.way}>
           <h2>Use it from {name}</h2>
-          <p>{assistant ? `Read, answer and plan customer requests by asking ${name}.` : "Add Crumb to Claude, ChatGPT or another assistant and ask it for what you need."}</p>
+          <p>{assistant ? `Read, answer and plan customer requests by asking ${name}.` : "Add Crumb to ChatGPT, Claude, Cursor or another assistant and ask for what you need."}</p>
           {assistant && <Good>Connected</Good>}
-          <Link href="/start?path=assistant" className="btn lg primary">{assistant ? "See what to ask" : "Add to Claude"}</Link>
+          <Link href="/start?path=assistant" className="btn lg primary">{assistant ? "See what to ask" : "Add to your assistant"}</Link>
         </section>
         {assistant ? (
           <section className={s.tools}>
