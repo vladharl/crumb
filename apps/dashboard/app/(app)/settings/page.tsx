@@ -2,6 +2,7 @@ import { may } from "@/lib/permissions";
 import { getActiveSession } from "@/lib/server";
 import { SetupChecklist } from "@/components/SetupChecklist";
 import { EmailDeliveryCard } from "./EmailDeliveryCard";
+import { EmailOthersCard } from "./EmailOthersCard";
 import { AccountDigestCard } from "./AccountDigestCard";
 
 export const dynamic = "force-dynamic";
@@ -23,6 +24,7 @@ export default async function SettingsOverview() {
       <div id="email-delivery" style={{ scrollMarginTop: 72 }}>
         <EmailDeliveryCard workspace={workspace} isAdmin={isAdmin} />
       </div>
+      <EmailOthersCard initial={workspace.emailOtherSources} isAdmin={isAdmin} />
       <AccountDigestCard initial={workspace.accountDigest} initialNewsOnly={workspace.accountDigestNewsOnly} isAdmin={isAdmin} />
     </>
   );

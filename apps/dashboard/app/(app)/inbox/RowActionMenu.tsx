@@ -34,15 +34,16 @@ type Pane = "root" | "assign" | "status" | "initiative" | "reason";
 
 // Who an outcome email (statusEmailsCustomer) on these requests can reach, as
 // updateItemStatus sends it: each request's own submitter when it came in
-// through the widget (autoNotifiesSubmitter), and the customers whose requests
+// through the widget (autoNotifiesSubmitter) or the workspace emails the
+// others too (`emailOthers`), and the customers whose requests
 // were merged into it, each under that same rule and never with the reason.
 // Opt-outs and the merged requests' own sources aren't on the row, so the
 // copy hedges on those.
 export type EmailReach = { submitter: boolean; merged: boolean };
 
-export function emailReach(rows: ReadonlyArray<{ source: string | null; mergedCount: number }>): EmailReach {
+export function emailReach(rows: ReadonlyArray<{ source: string | null; mergedCount: number }>, emailOthers = false): EmailReach {
   return {
-    submitter: rows.some(r => autoNotifiesSubmitter(r.source)),
+    submitter: rows.some(r => autoNotifiesSubmitter(r.source, emailOthers)),
     merged: rows.some(r => r.mergedCount > 0),
   };
 }
@@ -144,7 +145,7 @@ export function openRowMenu(row: HTMLElement, req: RowMenuRequest) {
 
 export function RowActionMenu({
   itemId, shortId, assigneeId, status, initiativeId, merged = false, source, mergedCount,
-  assignees, initiatives, canWrite, canManageInitiatives, emailConfigured, onStatusOptimistic, onDelete,
+  assignees, initiatives, canWrite, canManageInitiatives, emailConfigured, emailOthers = false, onStatusOptimistic, onDelete,
   decisionLog = false,
 }: {
   decisionLog?: boolean;
@@ -165,6 +166,7 @@ export function RowActionMenu({
   canWrite: boolean;
   canManageInitiatives: boolean;
   emailConfigured: boolean;
+  emailOthers?: boolean;
   // Lets the inbox paint a single-row status change on the same frame it's
   // chosen (optimistic overlay), reverting with `null` if the write fails.
   onStatusOptimistic?: (status: string | null) => void;
@@ -188,7 +190,7 @@ export function RowActionMenu({
   const [reasonFor, setReasonFor] = useState<VendorStatus | null>(null);
   const [copied, setCopied] = useState(false);
   const [pending, startTransition] = useTransition();
-  const reach = emailReach([{ source, mergedCount }]);
+  const reach = emailReach([{ source, mergedCount }], emailOthers);
   // The demo's viewer may try a status: it shows on the row and isn't saved.
   const demo = useIsDemo();
   const canStatus = canWrite || demo;

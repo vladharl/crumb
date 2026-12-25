@@ -32,7 +32,7 @@ const WHAT: Record<Tool, string> = {
 
 const n = (k: number, word: string) => `${k} ${word}${k === 1 ? "" : "s"}`;
 
-export function ToolImport({ onClose }: { onClose: () => void }) {
+export function ToolImport({ onClose }: { onClose?: () => void }) {
   const router = useRouter();
   const [tool, setTool] = useState<Tool>("productboard");
   const [key, setKey] = useState("");
@@ -122,7 +122,7 @@ export function ToolImport({ onClose }: { onClose: () => void }) {
           : <Btn variant="primary" sm onClick={runPreview} disabled={busy || !ready} aria-busy={step === "preview" || undefined}>
               {step === "preview" ? `Reading ${label}…` : "Preview"}
             </Btn>}
-        <Btn sm onClick={onClose} disabled={busy}>Close</Btn>
+        {onClose && <Btn sm onClick={onClose} disabled={busy}>Close</Btn>}
       </div>
     </section>
   );

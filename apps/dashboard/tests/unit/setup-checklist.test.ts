@@ -13,7 +13,7 @@ const fresh: SetupFacts = {
   teammates: 1,
   cloud: false,
   emailProvider: null,
-  toolConnected: false,
+  guideDone: false,
   roadmapPublished: false,
 };
 
@@ -22,11 +22,11 @@ const step = (f: SetupFacts, title: string) => setupSteps(f).find(s => s.title =
 describe("setupSteps", () => {
   it("lists the journey in order, each step linking to where it's done", () => {
     expect(setupSteps(fresh).map(s => [s.title, s.href, s.done])).toEqual([
+      ["Connect your tools", "/start", false],
       ["Install the widget", "/settings/install", false],
       ["Set your Product URL", "/settings/branding", false],
       ["Invite your team", "/settings/team?invite=1", false],
       ["Wire email delivery", "/settings#email-delivery", false],
-      ["Connect a tool", "/settings/integrations", false],
       ["Publish your roadmap", "/initiatives", false],
     ]);
   });
@@ -38,7 +38,7 @@ describe("setupSteps", () => {
       productUrl: true,
       teammates: 3,
       emailProvider: { name: "smtp", from: "loops@acme.test" },
-      toolConnected: true,
+      guideDone: true,
       roadmapPublished: true,
     });
     expect(done.every(s => s.done)).toBe(true);
@@ -62,7 +62,7 @@ describe("setupSteps", () => {
   });
 
   it("never uses an em-dash in step copy", () => {
-    const all = [fresh, { ...fresh, widgetInstalled: true, productUrl: true, teammates: 2, cloud: true, toolConnected: true, roadmapPublished: true }];
+    const all = [fresh, { ...fresh, widgetInstalled: true, productUrl: true, teammates: 2, cloud: true, guideDone: true, roadmapPublished: true }];
     for (const f of all) {
       for (const s of setupSteps(f)) expect(`${s.title} ${s.detail}`).not.toContain("—");
     }

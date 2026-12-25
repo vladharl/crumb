@@ -8,7 +8,7 @@ test("a support tool counts as a connected tool in Setup", async ({ page }) => {
   const id = psql(`INSERT INTO integration_connections (workspace_id, provider, status) VALUES (${WS}, 'zendesk', 'active') RETURNING id`).split("\n")[0]!;
   try {
     await page.goto("/settings");
-    await expect(page.getByRole("link", { name: /Connect a tool/ })).toContainText("Done");
+    await expect(page.getByRole("link", { name: /Connect your tools/ })).toContainText("Done");
     await page.goto("/settings/integrations");
     await expect(page.locator(".int-tile-row", { hasText: "Zendesk" })).toContainText("On");
   } finally {

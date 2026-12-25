@@ -18,11 +18,13 @@ export function customerNotifyPlan(input: {
   notifyReplies: boolean;         // account_users.notify_replies
   notifyStatus: boolean;          // account_users.notify_status
   emailConfigured: boolean;       // emailConfigured() from lib/email (false on stdout)
+  emailOthers?: boolean;          // workspaces.email_other_sources
 }): { replies: NotifyPlan; status: NotifyPlan } {
   const email = input.submitterEmail?.trim().toLowerCase() ?? "";
   const plan = (kindOn: boolean): NotifyPlan => {
-    // Only widget-origin submitters opted into Crumb's loop (lib/feedback/source).
-    if (!autoNotifiesSubmitter(input.source)) return { willEmail: false, reason: "source" };
+    // Only widget-origin submitters opted into Crumb's loop (lib/feedback/source),
+    // unless the workspace chose to email the others too.
+    if (!autoNotifiesSubmitter(input.source, input.emailOthers)) return { willEmail: false, reason: "source" };
     // Captures with no real address get a reserved-TLD placeholder (x@slack.invalid).
     if (!email || email.endsWith(".invalid")) return { willEmail: false, reason: "no_email" };
     if (input.unsubscribedAll) return { willEmail: false, reason: "unsubscribed" };

@@ -20,6 +20,7 @@ export type RoadmapLane = "now" | "next" | "later";
 export function roadmapEmailPlan(
   p: { email: string; unsubscribedAll: boolean; notifyRoadmap: boolean },
   source: string | null = WIDGET_SOURCE,
+  emailOthers = false, // workspaces.email_other_sources
 ): NotifyPlan {
   return customerNotifyPlan({
     source,
@@ -28,6 +29,7 @@ export function roadmapEmailPlan(
     notifyReplies: p.notifyRoadmap,
     notifyStatus: p.notifyRoadmap,
     emailConfigured: true,
+    emailOthers,
   }).status;
 }
 

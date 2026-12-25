@@ -10,7 +10,7 @@ import s from "./insights.module.css";
 
 const WHY: Record<string, string> = {
   no_email: "The customer has no email on file.",
-  source: "This request didn't come in through the widget, so there's no one to email.",
+  source: "This request came in through another tool, and Crumb doesn't email those customers. An admin can change that in Settings.",
   unsubscribed: "The customer turned off status emails.",
   muted: "The customer muted status emails.",
   not_configured: "Email isn't set up on this server yet.",

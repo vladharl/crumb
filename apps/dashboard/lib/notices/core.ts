@@ -57,13 +57,14 @@ export function skipReason(p: {
   unsubscribedAll: boolean;
   notifyStatus: boolean;
   blocked: boolean;
+  emailOthers?: boolean; // workspaces.email_other_sources
 }): SkipReason | null {
   const email = p.email?.trim().toLowerCase() ?? "";
   if (p.blocked) return "blocked";
   if (!email || email.endsWith(".invalid") || !email.includes("@")) return "no_email";
   if (p.unsubscribedAll) return "unsubscribed";
   if (!p.notifyStatus) return "muted";
-  if (p.channel === "email" && p.ownSource !== undefined && !autoNotifiesSubmitter(p.ownSource)) return "source";
+  if (p.channel === "email" && p.ownSource !== undefined && !autoNotifiesSubmitter(p.ownSource, p.emailOthers)) return "source";
   return null;
 }
 

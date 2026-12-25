@@ -17,7 +17,7 @@ test("settings overview shows the setup checklist with derived states", async ({
     "Set your Product URL",
     "Invite your team",
     "Wire email delivery",
-    "Connect a tool",
+    "Connect your tools",
     "Publish your roadmap",
   ]) {
     await expect(page.getByText(label, { exact: true })).toBeVisible();
@@ -30,7 +30,7 @@ test("settings overview shows the setup checklist with derived states", async ({
   await expect(checklist.locator("a", { hasText: "Install the widget" })).toContainText("Done");
   await expect(checklist.locator("a", { hasText: "Invite your team" })).toContainText("Done");
   await expect(checklist.locator("a", { hasText: "Wire email delivery" })).toContainText("Set up");
-  await expect(checklist.locator("a", { hasText: "Connect a tool" })).toContainText("Set up");
+  await expect(checklist.locator("a", { hasText: "Connect your tools" })).toContainText("Set up");
 
   // The email delivery card moved here from Audit (admin sees the guidance).
   await expect(page.getByText("Email delivery", { exact: true })).toBeVisible();

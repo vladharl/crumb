@@ -171,6 +171,7 @@ export async function getReplyContext(
         notifyReplies: head.submitterNotifyReplies,
         notifyStatus: head.submitterNotifyStatus,
         emailConfigured: emailConfigured(),
+        emailOthers: workspace.emailOtherSources,
       }),
       mergedReach: reach,
     },

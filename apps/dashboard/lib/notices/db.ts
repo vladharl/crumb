@@ -32,27 +32,29 @@ type Person = {
   unsubscribedAll: boolean;
   notifyStatus: boolean;
   blocked: boolean;
+  emailOthers: boolean;
 };
 
 async function loadPeople(workspaceId: string, itemId: string, audience: NoticeAudience): Promise<Person[]> {
   const asked = await db.execute<{
     id: string; own: string; source: string | null; bl: string | null; dl: string | null;
-    email: string; name: string; locale: string | null; unsub: boolean; ns: boolean; blocked: boolean; account: string; account_id: string;
+    email: string; name: string; locale: string | null; unsub: boolean; ns: boolean; blocked: boolean; account: string; account_id: string; others: boolean;
   }>(sql`
     SELECT DISTINCT ON (u.id)
       u.id, i.id AS own, i.source, i.context->>'locale' AS bl, i.detected_lang AS dl,
       u.email, u.name, u.locale, u.unsubscribed_all AS unsub, u.notify_status AS ns,
-      (u.blocked_at IS NOT NULL) AS blocked, a.name AS account, a.id AS account_id
+      (u.blocked_at IS NOT NULL) AS blocked, a.name AS account, a.id AS account_id, w.email_other_sources AS others
     FROM items i
     JOIN account_users u ON u.id = i.submitter_id
     JOIN accounts a ON a.id = u.account_id
+    JOIN workspaces w ON w.id = i.workspace_id
     WHERE i.workspace_id = ${workspaceId}
       AND (i.id = ${itemId} OR (i.merged_into_id = ${itemId} AND i.status = 'duplicate'))
     ORDER BY u.id, (i.id = ${itemId}) DESC, i.created_at`);
   const people: Person[] = asked.map(r => ({
     id: r.id, ownItemId: r.own, ownSource: r.source, email: r.email, name: r.name, accountName: r.account,
     lang: pickCustomerLang(r.locale, r.bl, r.dl),
-    unsubscribedAll: r.unsub, notifyStatus: r.ns, blocked: r.blocked,
+    unsubscribedAll: r.unsub, notifyStatus: r.ns, blocked: r.blocked, emailOthers: r.others,
   }));
   if (audience !== "accounts" || !asked.length) return people;
 
@@ -74,7 +76,7 @@ async function loadPeople(workspaceId: string, itemId: string, audience: NoticeA
     seen.add(m.id);
     people.push({
       id: m.id, ownItemId: null, ownSource: undefined, email: m.email, name: m.name, accountName: m.account,
-      lang: pickCustomerLang(m.locale), unsubscribedAll: m.unsub, notifyStatus: m.ns, blocked: !!m.blockedAt,
+      lang: pickCustomerLang(m.locale), unsubscribedAll: m.unsub, notifyStatus: m.ns, blocked: !!m.blockedAt, emailOthers: false,
     });
   }
   return people;
@@ -89,7 +91,7 @@ export type NoticePreview = {
 };
 
 function judge(people: Person[], channel: NoticeChannel) {
-  return people.map(p => ({ p, skip: skipReason({ channel, email: p.email, ownSource: p.ownSource, unsubscribedAll: p.unsubscribedAll, notifyStatus: p.notifyStatus, blocked: p.blocked }) }));
+  return people.map(p => ({ p, skip: skipReason({ channel, email: p.email, ownSource: p.ownSource, unsubscribedAll: p.unsubscribedAll, notifyStatus: p.notifyStatus, blocked: p.blocked, emailOthers: p.emailOthers }) }));
 }
 
 export async function previewNotice(workspaceId: string, itemId: string, audience: NoticeAudience, channel: NoticeChannel): Promise<NoticePreview> {

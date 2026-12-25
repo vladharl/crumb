@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { Dropdown, Pill } from "@crumb/ui";
 import { Info } from "../../insights/charts";
 import { useToast } from "@/components/toast";
@@ -175,12 +176,6 @@ function ConnectorRow({
   const toast = useToast();
   const confirm = useConfirm();
   const [open, setOpen] = useState(false);
-  const [vals, setVals] = useState<Record<string, string>>(() => {
-    const init: Record<string, string> = {};
-    for (const f of def.fields) if (f.configKey) init[f.key] = (conn?.config?.[f.configKey] as string) ?? "";
-    return init;
-  });
-  const [days, setDays] = useState("7");
   const [pending, start] = useTransition();
   // Another sync has this source: follow the page until its result shows.
   const [following, setFollowing] = useState(false);
@@ -188,35 +183,6 @@ function ConnectorRow({
   const connected = !!conn;
   const note = conn ? stateNote(conn, def) : null;
   const canEdit = canManage && !paused;
-
-  const connect = () =>
-    start(async () => {
-      if (!connected) {
-        // Checks the credentials where the provider can count, before saving.
-        const est = await estimateFeedbackBacklog(def.id, vals, Number(days));
-        if (!est.ok) {
-          toast.show({ message: connectorError(est.error, def, true), tone: "error" });
-          return;
-        }
-        if (days !== "0" && est.count) {
-          const ok = await confirm({
-            title: `Pull about ${est.count.toLocaleString()} ${def.noun}?`,
-            body: `${aiEnabled
-              ? "Crumb reads each one with AI, from your monthly AI actions. When most of those are used, the rest wait in the Inbox for review."
-              : "Each one lands in the Inbox for review."} Pick a shorter window to start smaller.`,
-            confirmLabel: "Connect",
-          });
-          if (!ok) return;
-        }
-      }
-      const r = await connectFeedbackSource(def.id, vals, Number(days));
-      if (r.ok) {
-        toast.show({ message: r.message ?? "Connected." });
-        setOpen(false);
-      } else {
-        toast.show({ message: connectorError(r.error, def), tone: "error" });
-      }
-    });
 
   return (
     <div id={def.id} className="card">
@@ -306,42 +272,104 @@ function ConnectorRow({
         )}
 
         {open && canEdit && (
-          <div className="col gap-2" style={{ marginTop: 4 }}>
-            {def.fields.map((f) => (
-              <label key={f.key} className="col gap-1">
-                <span className="eyebrow">{f.label}</span>
-                <input
-                  className="input"
-                  type={f.secret ? "password" : "text"}
-                  value={vals[f.key] ?? ""}
-                  placeholder={f.secret && connected ? "Enter it again to update" : f.placeholder}
-                  onChange={(e) => setVals((v) => ({ ...v, [f.key]: e.target.value }))}
-                  disabled={pending}
-                  autoComplete="off"
-                />
-              </label>
-            ))}
-            {!connected && (
-              <div className="col gap-1">
-                <span className="eyebrow">First sync</span>
-                <Dropdown
-                  ariaLabel="How far back the first sync goes"
-                  value={days}
-                  onChange={setDays}
-                  disabled={pending}
-                  buttonStyle={{ width: "100%" }}
-                  options={LOOKBACK_OPTIONS}
-                />
-              </div>
-            )}
-            <div className="row gap-2">
-              <button type="button" className="btn sm" disabled={pending} onClick={connect}>
-                {connected ? "Update connection" : "Connect"}
-              </button>
-            </div>
-          </div>
+          <ConnectForm def={def} conn={conn} aiEnabled={aiEnabled} onConnected={() => setOpen(false)} />
         )}
       </div>
     </div>
+  );
+}
+
+// The fields a source needs, how far back to read, and the Connect button. A
+// first connection says how much it will read before it saves anything.
+function ConnectForm({ def, conn, aiEnabled, onConnected }: {
+  def: ProviderDef; conn?: ConnectionView; aiEnabled: boolean; onConnected: () => void;
+}) {
+  const toast = useToast();
+  const confirm = useConfirm();
+  const [vals, setVals] = useState<Record<string, string>>(() => {
+    const init: Record<string, string> = {};
+    for (const f of def.fields) if (f.configKey) init[f.key] = (conn?.config?.[f.configKey] as string) ?? "";
+    return init;
+  });
+  const [days, setDays] = useState("7");
+  const [pending, start] = useTransition();
+  const connected = !!conn;
+
+  const connect = () =>
+    start(async () => {
+      if (!connected) {
+        // Checks the credentials where the provider can count, before saving.
+        const est = await estimateFeedbackBacklog(def.id, vals, Number(days));
+        if (!est.ok) {
+          toast.show({ message: connectorError(est.error, def, true), tone: "error" });
+          return;
+        }
+        if (days !== "0" && est.count) {
+          const ok = await confirm({
+            title: `Pull about ${est.count.toLocaleString()} ${def.noun}?`,
+            body: `${aiEnabled
+              ? "Crumb reads each one with AI, from your monthly AI actions. When most of those are used, the rest wait in the Inbox for review."
+              : "Each one lands in the Inbox for review."} Pick a shorter window to start smaller.`,
+            confirmLabel: "Connect",
+          });
+          if (!ok) return;
+        }
+      }
+      const r = await connectFeedbackSource(def.id, vals, Number(days));
+      if (r.ok) {
+        toast.show({ message: r.message ?? "Connected." });
+        onConnected();
+      } else {
+        toast.show({ message: connectorError(r.error, def), tone: "error" });
+      }
+    });
+
+  return (
+    <div className="col gap-2" style={{ marginTop: 4 }}>
+      {def.fields.map((f) => (
+        <label key={f.key} className="col gap-1">
+          <span className="eyebrow">{f.label}</span>
+          <input
+            className="input"
+            type={f.secret ? "password" : "text"}
+            value={vals[f.key] ?? ""}
+            placeholder={f.secret && connected ? "Enter it again to update" : f.placeholder}
+            onChange={(e) => setVals((v) => ({ ...v, [f.key]: e.target.value }))}
+            disabled={pending}
+            autoComplete="off"
+          />
+        </label>
+      ))}
+      {!connected && (
+        <div className="col gap-1">
+          <span className="eyebrow">First sync</span>
+          <Dropdown
+            ariaLabel="How far back the first sync goes"
+            value={days}
+            onChange={setDays}
+            disabled={pending}
+            buttonStyle={{ width: "100%" }}
+            options={LOOKBACK_OPTIONS}
+          />
+        </div>
+      )}
+      <div className="row gap-2">
+        <button type="button" className="btn sm" disabled={pending} onClick={connect}>
+          {connected ? "Update connection" : "Connect"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** One source's form on its own, for the get started guide. The first sync starts right after. */
+export function ConnectSource({ provider, aiEnabled }: { provider: FeedbackProvider; aiEnabled: boolean }) {
+  const router = useRouter();
+  const def = PROVIDERS.find(p => p.id === provider)!;
+  return (
+    <ConnectForm def={def} aiEnabled={aiEnabled} onConnected={() => {
+      router.refresh();
+      void syncFeedbackNow(provider).then(() => router.refresh(), () => {});
+    }} />
   );
 }
