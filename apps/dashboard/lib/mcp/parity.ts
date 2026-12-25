@@ -11,6 +11,8 @@ export type Parity =
   | { kind: "tool"; tool: string }
   /** A tool does it, except for `lacks`. */
   | { kind: "part"; tool: string; lacks: string }
+  /** A tool prepares it, and a person approves it on a Crumb page, because nobody can undo it. */
+  | { kind: "approve"; tool: string }
   /** It ends on a page a person opens: a secret, a payment, or signing in to another tool. */
   | { kind: "browser" }
   /** It only arranges, refreshes or explains a screen. */
@@ -20,13 +22,14 @@ export type Parity =
 
 const tool = (name: string): Parity => ({ kind: "tool", tool: name });
 const part = (name: string, lacks: string): Parity => ({ kind: "part", tool: name, lacks });
+const approve = (name: string): Parity => ({ kind: "approve", tool: name });
 const BROWSER: Parity = { kind: "browser" };
 const SCREEN: Parity = { kind: "screen" };
 const GAP: Parity = { kind: "gap" };
 
 /** How many actions MCP can't do yet, wholly or in part. Lower it when a tool
  *  closes one. Raising it needs a reason in the pull request. */
-export const OPEN_GAPS = 239;
+export const OPEN_GAPS = 214;
 
 /** By file, then by exported action. */
 export const PARITY: Record<string, Record<string, Parity>> = {
@@ -78,9 +81,9 @@ export const PARITY: Record<string, Record<string, Parity>> = {
     deleteAlert: GAP,
   },
   "app/(app)/captures/actions.ts": {
-    createItemFromCapture: GAP,
-    dismissCapture: GAP,
-    restoreCapture: GAP,
+    createItemFromCapture: tool("review_capture"),
+    dismissCapture: tool("review_capture"),
+    restoreCapture: tool("review_capture"),
   },
   "app/(app)/changelog/actions.ts": {
     createChangelogEntry: GAP,
@@ -91,7 +94,7 @@ export const PARITY: Record<string, Record<string, Parity>> = {
     draftFromShipped: GAP,
   },
   "app/(app)/field-values-actions.ts": {
-    setCustomValue: GAP,
+    setCustomValue: part("update_items", "custom fields on accounts"),
   },
   "app/(app)/help-actions.ts": {
     submitSupportRequest: GAP,
@@ -103,18 +106,18 @@ export const PARITY: Record<string, Record<string, Parity>> = {
     skipSetup: SCREEN,
   },
   "app/(app)/inbox/actions.ts": {
-    bulkUpdateStatus: part("update_item_status", "many requests in one call"),
-    bulkAssign: part("assign_item", "many requests in one call"),
-    acceptTriageAssignee: GAP,
-    dismissTriage: GAP,
+    bulkUpdateStatus: tool("update_statuses"),
+    bulkAssign: tool("update_items"),
+    acceptTriageAssignee: tool("update_items"),
+    dismissTriage: tool("update_items"),
   },
   "app/(app)/inbox/compose-actions.ts": {
     composeOnBehalf: tool("create_item"),
   },
   "app/(app)/inbox/evidence-actions.ts": {
-    addEvidence: GAP,
-    dismissEvidence: GAP,
-    unsortEvidence: GAP,
+    addEvidence: tool("sort_reviews"),
+    dismissEvidence: tool("sort_reviews"),
+    unsortEvidence: tool("sort_reviews"),
   },
   "app/(app)/inbox/reply-actions.ts": {
     getReplyContext: SCREEN,
@@ -137,8 +140,8 @@ export const PARITY: Record<string, Record<string, Parity>> = {
     clusterItems: GAP,
   },
   "app/(app)/insights/actions.ts": {
-    notifyUntoldOne: GAP,
-    notifyUntoldAll: GAP,
+    notifyUntoldOne: tool("tell_customers"),
+    notifyUntoldAll: part("tell_customers", "every request in one call: it takes one call per request"),
     saveInsightView: GAP,
     deleteInsightView: GAP,
     setReplyTarget: GAP,
@@ -155,7 +158,7 @@ export const PARITY: Record<string, Record<string, Parity>> = {
     GET: GAP,
   },
   "app/(app)/items/delete-actions.ts": {
-    deleteItems: GAP,
+    deleteItems: approve("prepare_delete"),
   },
   "app/(app)/notices/actions.ts": {
     checkNotice: GAP,
@@ -387,12 +390,12 @@ export const PARITY: Record<string, Record<string, Parity>> = {
     checkSummary: SCREEN,
   },
   "app/(app)/thread/[shortId]/actions.ts": {
-    createReply: part("reply_to_item", "files and the reminder to write again"),
-    updateStatus: part("update_item_status", "who decided"),
-    replyAndSetStatus: part("reply_to_item", "one email for the reply and the outcome: it takes two calls, so two emails"),
+    createReply: part("reply_to_item", "files"),
+    updateStatus: tool("update_statuses"),
+    replyAndSetStatus: part("reply_and_close", "files"),
     assignItem: tool("assign_item"),
-    changePromise: GAP,
-    updateType: GAP,
+    changePromise: tool("update_items"),
+    updateType: tool("update_items"),
     createExternalTicket: GAP,
     unlinkExternalTicket: GAP,
     linkExistingTicket: GAP,
@@ -400,14 +403,14 @@ export const PARITY: Record<string, Record<string, Parity>> = {
     listProviderTargets: GAP,
     suggestExternalTicket: GAP,
     updateProviderDefault: GAP,
-    listDuplicateCandidates: GAP,
-    mergeNotice: GAP,
-    mergeItems: GAP,
-    unmergeItem: GAP,
-    dismissDuplicateSuggestion: GAP,
-    draftReplyAction: GAP,
-    translateItem: GAP,
-    setQueue: GAP,
+    listDuplicateCandidates: tool("find_duplicates"),
+    mergeNotice: tool("find_duplicates"),
+    mergeItems: tool("merge_items"),
+    unmergeItem: tool("unmerge_item"),
+    dismissDuplicateSuggestion: tool("update_items"),
+    draftReplyAction: tool("draft_reply"),
+    translateItem: tool("translate_item"),
+    setQueue: tool("update_items"),
   },
   "app/(app)/thread/[shortId]/fix-actions.ts": {
     fixWithAi: GAP,
@@ -424,10 +427,10 @@ export const PARITY: Record<string, Record<string, Parity>> = {
     unlinkOpportunity: GAP,
   },
   "app/(app)/thread/[shortId]/portal-actions.ts": {
-    moderate: GAP,
+    moderate: tool("moderate_post"),
   },
   "app/(app)/thread/[shortId]/tell-actions.ts": {
-    tell: GAP,
+    tell: tool("tell_customers"),
   },
   "app/start/actions.ts": {
     saveAnswer: SCREEN,

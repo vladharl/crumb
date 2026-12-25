@@ -1,8 +1,9 @@
 import "server-only";
 import { normalizeScopes, type Scope } from "./api-scopes";
+import { redirectPlace } from "./oauth-core";
 import { createHash, randomBytes } from "node:crypto";
 import { and, eq, gt, isNull, or, sql } from "drizzle-orm";
-import { db, apiKeys, customRoles, workspaces, workspaceUsers } from "@crumb/db";
+import { db, apiKeys, customRoles, oauthClients, workspaces, workspaceUsers } from "@crumb/db";
 import { demoAllow, extraOf, hasAccess, permsOf, theirRole } from "./permissions-db";
 import type { Perms } from "./permissions";
 
@@ -44,6 +45,8 @@ export type ResolvedApiKey = {
   perms: Perms;
   /** What the key may do (lib/api-scopes). */
   scopes: Scope[];
+  /** Made by signing in from ChatGPT. */
+  chatgpt?: boolean;
 };
 
 // Resolve a raw bearer token to its workspace + actor, or null if it's not a
@@ -65,11 +68,13 @@ export async function resolveApiKey(raw: string | null | undefined): Promise<Res
       custom: customRoles,
       extra: extraOf,
       scopes: apiKeys.scopes,
+      redirects: oauthClients.redirectUris,
     })
     .from(apiKeys)
     .innerJoin(workspaces, eq(workspaces.id, apiKeys.workspaceId))
     .innerJoin(workspaceUsers, eq(workspaceUsers.id, apiKeys.createdByWorkspaceUserId))
     .leftJoin(customRoles, theirRole())
+    .leftJoin(oauthClients, eq(oauthClients.id, apiKeys.oauthClientId))
     .where(and(
       eq(apiKeys.tokenHash, hashKey(token)),
       isNull(apiKeys.revokedAt),
@@ -96,6 +101,7 @@ export async function resolveApiKey(raw: string | null | undefined): Promise<Res
     role: row.user.role,
     perms: permsOf(row.user, row.custom, [...row.extra, ...demoAllow({ slug: row.workspaceSlug })]),
     scopes: normalizeScopes(row.scopes),
+    chatgpt: (row.redirects ?? []).some(u => redirectPlace(u) === "chatgpt.com"),
   };
 }
 
