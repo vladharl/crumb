@@ -659,7 +659,7 @@ export async function clusterItems(itemIds: string[]): Promise<{ ok: true; sugge
     const consumed = await consumeAi(workspace);
     if (!consumed.ok) { skipped += eligible.length - idx; break; }
 
-    const guess = await runAiScoped({ noFallback: consumed.noFallback }, () => suggestInitiative(
+    const guess = await runAiScoped(consumed.scope, () => suggestInitiative(
       { title: it.title, body: it.body, type: it.type },
       initiativeRows.map(i => ({ id: i.id, name: i.name, description: i.description })),
     ));

@@ -31,6 +31,8 @@ export default defineConfig({
       ...(process.env.CRUMB_AI_REDTEAM === "1" ? ["tests/redteam/**/*.test.ts"] : []),
     ],
     environment: "node",
+    // Model calls for no workspace are fine in a test (lib/ai/aistack isAiTool).
+    env: { CRUMB_AI_TOOL: "1" },
     globals: false,
   },
 });

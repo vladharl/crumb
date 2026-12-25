@@ -2,6 +2,7 @@ import "server-only";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { db, usageCounters, workspaces, type Workspace } from "@crumb/db";
 import { isCloud } from "./tier";
+import { scopeOf, type AiScope } from "./ai/scope";
 import { inTrial, workspacePlan, type Plan, type PlanFields } from "./entitlements";
 
 // Per-workspace monthly usage metering + caps — the cost-control layer for
@@ -143,7 +144,7 @@ export type TakeAi = {
   // caller can't tell if the first one was counted passes 1.
   need?: number;
 };
-export type AiGrant = { ok: boolean; granted: number; noFallback: boolean };
+export type AiGrant = { ok: boolean; granted: number; scope: AiScope };
 
 // Takes up to `n` actions if the month's total across every AI metric leaves
 // room, and says how many it took. The lock (one per workspace, held for these
@@ -154,10 +155,10 @@ export type AiGrant = { ok: boolean; granted: number; noFallback: boolean };
 //
 // Takes nothing when the workspace turned AI off (workspaces.ai_disabled).
 // This is the one gate every AI call passes, so the off switch holds even
-// where a page still offers an AI button. noFallback carries
-// workspaces.ai_fallback_disabled to runAiScoped (lib/ai/scope).
+// where a page still offers an AI button. `scope` goes to runAiScoped around
+// the model calls: whose they are and where they may go (lib/ai/scope).
 export async function takeAi(ws: AiWorkspace, { metric = "ai", background = isBackground(metric), n = 1, need = n > 0 ? 1 : 0 }: TakeAi = {}): Promise<AiGrant> {
-  const none = { ok: false, granted: 0, noFallback: false };
+  const none = { ok: false, granted: 0, scope: {} };
   if (n < 0 || !isCloud()) return none;
   const period = currentPeriod();
   return db.transaction(async tx => {
@@ -181,7 +182,7 @@ export async function takeAi(ws: AiWorkspace, { metric = "ai", background = isBa
           set: { count: sql`${usageCounters.count} + ${granted}`, updatedAt: new Date() },
         });
     }
-    return { ok: true, granted, noFallback: w.noFallback };
+    return { ok: true, granted, scope: scopeOf({ id: ws.id, aiFallbackDisabled: w.noFallback }) };
   });
 }
 

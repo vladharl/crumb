@@ -65,7 +65,7 @@ describe.skipIf(!reachable && !process.env.CI)("privacy and AI controls", () => 
   it("consumeAi refuses every unit once AI is off, and reports the backup-server setting", async () => {
     await db.update(workspaces).set({ aiFallbackDisabled: true }).where(eq(workspaces.id, wsId));
     const on = await consumeAi({ id: wsId, planId: "team", subscriptionStatus: "active", trialEndsAt: null });
-    expect(on).toMatchObject({ ok: true, noFallback: true });
+    expect(on).toMatchObject({ ok: true, scope: { noFallback: true, workspace: { id: wsId, route: "crumb" } } });
     await db.update(workspaces).set({ aiDisabled: true }).where(eq(workspaces.id, wsId));
     const off = await consumeAi({ id: wsId, planId: "team", subscriptionStatus: "active", trialEndsAt: null });
     expect(off.ok).toBe(false);

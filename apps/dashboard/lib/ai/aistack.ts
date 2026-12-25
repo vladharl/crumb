@@ -1,6 +1,7 @@
 import "server-only";
 import { log } from "@/lib/log";
-import { aiScope } from "@/lib/ai/scope";
+import { aiScope, type OwnEndpoint } from "@/lib/ai/scope";
+import { recordTokens, type ServerUsage } from "@/lib/ai/tokens";
 import { cleanOutput, type Guard } from "@/lib/ai/guard";
 
 // Shared client for the aistack OpenAI-compatible chat endpoint. Both
@@ -57,7 +58,12 @@ export type AiEndpoint = {
   key: string;
   model: string;
   reasoningEffort?: string;
-};
+} | OwnEndpoint;
+
+function ownEndpoint(): OwnEndpoint | null {
+  const route = aiScope()?.workspace?.route;
+  return route && route !== "crumb" ? route.own : null;
+}
 
 function env(name: string): string | undefined {
   return process.env[name]?.trim() || undefined;
@@ -66,7 +72,10 @@ function env(name: string): string | undefined {
 // Chat endpoints, in the order to try them. The primary is the AISTACK_* set
 // (the Mac mini's Ollama after the move); the fallback is the AISTACK_FALLBACK_*
 // set (aistack, while it exists). A fallback needs its own base URL and key.
+// A workspace with its own server gets that one and nothing else.
 export function chatEndpoints(): AiEndpoint[] {
+  const own = ownEndpoint();
+  if (own) return [own];
   const out: AiEndpoint[] = [];
   const key = env("AISTACK_API_KEY");
   if (key) {
@@ -109,32 +118,45 @@ export function chatEndpoints(): AiEndpoint[] {
 // On globalThis: Next builds server actions (someone clicks Ask) and routes
 // (the crons) into separate copies of this module, and with a queue in each,
 // neither would know that the other waits.
+// A workspace with its own server has a line of its own, so it never waits for
+// Crumb's model and never holds anyone else up.
 type Queue = { waiters: Array<() => void>; bgWaiters: Array<() => void>; active: number };
-const q: Queue = ((globalThis as typeof globalThis & { __crumbAiQueue?: Queue }).__crumbAiQueue ??=
-  { waiters: [], bgWaiters: [], active: 0 });
+const CRUMB = "crumb";
+const OWN_CONCURRENCY = 4;
+const queues = ((globalThis as typeof globalThis & { __crumbAiQueues?: Map<string, Queue> }).__crumbAiQueues ??= new Map());
 
-function concurrency(): number {
+function queue(line: string): Queue {
+  let q = queues.get(line);
+  if (!q) queues.set(line, q = { waiters: [], bgWaiters: [], active: 0 });
+  return q;
+}
+
+function concurrency(line: string): number {
+  if (line !== CRUMB) return OWN_CONCURRENCY;
   const n = Number(env("AISTACK_CONCURRENCY"));
   return Number.isFinite(n) && n >= 1 ? Math.floor(n) : 1;
 }
 
-async function acquire(background = false): Promise<void> {
-  if (q.active < concurrency() && (!background || q.waiters.length === 0)) {
+async function acquire(line: string, background = false): Promise<void> {
+  const q = queue(line);
+  if (q.active < concurrency(line) && (!background || q.waiters.length === 0)) {
     q.active++;
     return;
   }
   await new Promise<void>((resolve) => (background ? q.bgWaiters : q.waiters).push(resolve));
 }
 
-function release(): void {
+function release(line: string): void {
+  const q = queue(line);
   const next = q.waiters.shift() ?? q.bgWaiters.shift();
   if (next) next(); // hand the slot straight on; `active` stays the same
-  else q.active--;
+  else if (--q.active === 0 && line !== CRUMB) queues.delete(line);
 }
 
-// Queue depth and running requests. `waiting` counts live work only; the
+// Queue depth and running requests on Crumb's own models. `waiting` counts live work only; the
 // reviewer stops its run when live work waits.
 export function aiQueueStats(): { active: number; waiting: number; background: number } {
+  const q = queue(CRUMB);
   return { active: q.active, waiting: q.waiters.length, background: q.bgWaiters.length };
 }
 
@@ -142,8 +164,8 @@ export function aiQueueStats(): { active: number; waiting: number; background: n
 // to text, lib/ai/transcribe): it waits its turn in the same line, so two
 // models never run at once.
 export async function inAiLine<T>(fn: () => Promise<T>): Promise<T> {
-  await acquire(!!aiScope()?.background);
-  try { return await fn(); } finally { release(); }
+  await acquire(CRUMB, !!aiScope()?.background);
+  try { return await fn(); } finally { release(CRUMB); }
 }
 
 // ---- Retry -----------------------------------------------------------------
@@ -167,9 +189,16 @@ function backoffMs(attempt: number, retryAfter: string | null): number {
   return Math.min(base * 2 ** attempt, 30_000);
 }
 
+// The AI tests (scripts/, vitest) call the model for no workspace. Never true
+// in a running app.
+function isAiTool(): boolean {
+  return process.env.CRUMB_AI_TOOL === "1" && process.env.NODE_ENV !== "production";
+}
+
 // POST `body(endpoint)` to `path` on each endpoint in order, retrying the
 // retryable failures until the deadline. Returns the parsed JSON of the first
-// 2xx answer, or null. Never throws.
+// 2xx answer, or null. Never throws. Refuses a call that belongs to no
+// workspace: nobody could say where its text may go (lib/ai/scope).
 export async function aiPost<T>(
   path: string,
   endpoints: AiEndpoint[],
@@ -177,8 +206,14 @@ export async function aiPost<T>(
   opts: { timeoutMs: number; scope: string },
 ): Promise<{ data: T; endpoint: AiEndpoint } | null> {
   if (endpoints.length === 0) return null;
+  const ws = aiScope()?.workspace;
+  if (!ws && !isAiTool()) {
+    log.error("ai call without a workspace refused", { scope: opts.scope, path });
+    return null;
+  }
   let live = endpoints.slice();
-  await acquire(!!aiScope()?.background);
+  const line = ws && endpoints[0]!.name === "own" ? ws.id : CRUMB;
+  await acquire(line, !!aiScope()?.background);
   // The deadline starts at the front of the line: waiting in the queue never
   // expires a request, only failing to get an answer once it is its turn.
   const until = Date.now() + deadlineMs();
@@ -196,10 +231,12 @@ export async function aiPost<T>(
             signal: ctrl.signal,
           });
           if (resp.ok) {
-            if (attempt > 0 || ep.name !== "primary") {
+            if (attempt > 0 || ep.name === "fallback") {
               log.info("aistack request recovered", { scope: opts.scope, path, endpoint: ep.name, attempt });
             }
-            return { data: (await resp.json()) as T, endpoint: ep };
+            const data = (await resp.json()) as T & { usage?: ServerUsage };
+            if (ws) void recordTokens(ws.id, ep.model, data?.usage);
+            return { data, endpoint: ep };
           }
           log.error("aistack request failed", { scope: opts.scope, path, endpoint: ep.name, status: resp.status, attempt });
           if (!RETRYABLE.has(resp.status)) live = live.filter((e) => e !== ep);
@@ -217,7 +254,7 @@ export async function aiPost<T>(
     log.error("aistack request gave up", { scope: opts.scope, path });
     return null;
   } finally {
-    release();
+    release(line);
   }
 }
 
@@ -235,7 +272,8 @@ export async function aistackChat(
 ): Promise<string | null> {
   const res = await aiPost<{ choices?: Array<{ message?: { content?: string } }> }>(
     "/chat/completions",
-    opts.endpoints ?? chatEndpoints(),
+    // `endpoints` only reorders Crumb's servers: it can't leave a workspace's own.
+    ownEndpoint() ? chatEndpoints() : opts.endpoints ?? chatEndpoints(),
     (ep) => ({
       model: ep.model,
       max_tokens: opts.maxTokens,

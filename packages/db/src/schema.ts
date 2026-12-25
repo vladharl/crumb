@@ -12,6 +12,7 @@ import {
   uniqueIndex,
   doublePrecision,
   bigint,
+  date,
   jsonb,
   primaryKey,
   customType,
@@ -1986,6 +1987,19 @@ export const usageCounters = pgTable("usage_counters", {
 }));
 
 export type UsageCounter = typeof usageCounters.$inferSelect;
+
+// Tokens the AI servers report, per workspace, UTC day and model
+// (lib/ai/tokens). Counts only, never text.
+export const aiTokens = pgTable("ai_tokens", {
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  day: date("day").notNull(),
+  model: text("model").notNull(),
+  calls: integer("calls").notNull().default(0),
+  input: bigint("input", { mode: "number" }).notNull().default(0),
+  output: bigint("output", { mode: "number" }).notNull().default(0),
+}, (t) => ({
+  pk: primaryKey({ columns: [t.workspaceId, t.day, t.model] }),
+}));
 
 // ─── webhook endpoints (outbound event subscriptions) ────────
 // Vendors register HTTPS endpoints to receive signed events when an item's

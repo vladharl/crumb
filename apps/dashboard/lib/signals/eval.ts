@@ -4,7 +4,7 @@ import { db, signalEvals, type EvalResult, type GoldRow, type Workspace } from "
 import { embedBatch, EMBEDDINGS_MODEL } from "@/lib/ai/embeddings";
 import { readSignals } from "@/lib/ai/signals";
 import { consumeAiUnits } from "@/lib/usage";
-import { runAiScoped } from "@/lib/ai/scope";
+import { runAiScoped, scopeOf } from "@/lib/ai/scope";
 import { log } from "@/lib/log";
 import { parseObjects } from "./parse";
 import { dot } from "./cluster";
@@ -108,7 +108,7 @@ export async function runEval(ws: Workspace, evalId: string, budgetMs = 90_000):
   const granted = await consumeAiUnits(ws, "signals_ai", units);
   if (granted < units) return fail(`This test needs ${units.toLocaleString("en-US")} AI actions and this month has ${granted.toLocaleString("en-US")} left for background work.`);
   const deadline = Date.now() + budgetMs;
-  return runAiScoped({ noFallback: ws.aiFallbackDisabled === true, background: true }, async () => {
+  return runAiScoped({ ...scopeOf(ws), background: true }, async () => {
     const best: Array<{ topic: Topic; score: number } | null> = [];
     for (let i = 0; i < ev.rows.length; i += 64) {
       if (Date.now() > deadline) return fail("The test ran out of time. Try fewer rows.");
