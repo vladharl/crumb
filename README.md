@@ -34,7 +34,7 @@ Crumb is free to self-host under AGPL-3.0. [Crumb Cloud](https://crumb.localhost
 
 - **Widget:** one script tag, in 8 languages. Customers can add screenshots, voice notes and one-tap reactions.
 - **Ideas portal:** customers post, vote and comment. A board can be public or private to one account.
-- **Your other tools:** email, Slack, Discord, GitHub, Zendesk, Intercom, Freshdesk and Gong. App Store, Google Play, Reddit, X and Discourse are in beta.
+- **Your other tools:** email, Slack, Discord, GitHub, Intercom, Freshdesk and Gong. App Store, Google Play, Reddit, X and Discourse are in beta.
 - **Crumb Line** (Cloud): an AI assistant customers can talk to. It files the request, and it is off until an admin turns it on.
 
 ### Sort
@@ -90,7 +90,7 @@ crumb/
 │   ├── db/             # Drizzle schema, Postgres client and sample data
 │   └── ui/             # Shared design system
 ├── sdks/               # iOS, Android, React Native and Flutter
-├── integrations/       # Salesforce app, Zendesk app, browser extension
+├── integrations/       # Salesforce app, browser extension
 ├── docs/               # API reference, HIPAA guide
 └── demos/              # Playwright and Remotion scripts for the demo video
 ```
@@ -131,7 +131,7 @@ Crumb ships from one repo to two deployment shapes, a **community** build for se
 | Slack | your own Slack app | ✅ |
 | Linear, Jira, GitHub, ServiceNow, Azure DevOps | your own apps | Team plan |
 | Salesforce, HubSpot, Stripe | your own apps and keys | Team plan |
-| Zendesk, Intercom, Freshdesk, Gong, app reviews | your own keys | Team plan |
+| Intercom, Freshdesk, Gong, app reviews | your own keys | Team plan |
 | Usage analytics | ✅ | Team plan |
 | AI: sorting, drafts, Ask, summaries | no | ✅ (50 actions a month on Free) |
 | Crumb Line, topics, background reviewer, Fix with AI | no | Team plan |

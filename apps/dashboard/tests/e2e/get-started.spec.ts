@@ -37,6 +37,9 @@ test("an admin goes from a file of past requests to the one to start with", asyn
   await expect(page.getByRole("heading", { name: "Where do customers tell you things today?" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Skip for now" })).toBeVisible();
   await page.getByRole("button", { name: /Where do customers tell you things today/ }).click();
+  await expect(page.getByRole("option", { name: "Intercom" })).toBeVisible();
+  // Not offered for now (lib/integrations/feedback/offered.ts).
+  await expect(page.getByRole("option", { name: "Zendesk" })).toHaveCount(0);
   await page.getByRole("option", { name: /spreadsheet/i }).click();
   await page.locator('input[type="file"]').setInputFiles({
     name: "requests.csv", mimeType: "text/csv",

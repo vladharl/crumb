@@ -16,6 +16,23 @@ test("a support tool counts as a connected tool in Setup", async ({ page }) => {
   }
 });
 
+test("Zendesk shows only in a workspace that has it connected", async ({ page }) => {
+  await page.goto("/settings/integrations");
+  await expect(page.locator(".int-tile-row", { hasText: "Freshdesk" })).toBeVisible();
+  await expect(page.locator(".int-tile-row", { hasText: "Zendesk" })).toHaveCount(0);
+  await expect(page.locator("#zendesk")).toHaveCount(0);
+
+  const id = psql(`INSERT INTO integration_connections (workspace_id, provider, status) VALUES (${WS}, 'zendesk', 'active') RETURNING id`).split("\n")[0]!;
+  try {
+    // A change of hash alone does not load the page again.
+    await page.goto("/settings/integrations?show=all#zendesk");
+    await expect(page.locator("#zendesk").getByRole("button", { name: "Update" })).toBeVisible();
+    await expect(page.locator("#zendesk").getByRole("button", { name: "Disconnect" })).toBeVisible();
+  } finally {
+    psql(`DELETE FROM integration_connections WHERE id = '${id}'`);
+  }
+});
+
 test("a ticket in a tool that is no longer connected says its status can be old", async ({ page }) => {
   const [id, shortId] = psql(`SELECT id || ' ' || short_id FROM items WHERE workspace_id = ${WS} AND merged_into_id IS NULL ORDER BY seq LIMIT 1`).split(" ");
   psql(`INSERT INTO item_tickets (workspace_id, item_id, provider, ticket_key, status) VALUES (${WS}, '${id}', 'linear', 'E2E-901', 'In Progress')`);
