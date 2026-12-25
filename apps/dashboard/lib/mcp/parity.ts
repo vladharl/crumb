@@ -32,7 +32,7 @@ const GAP: Parity = { kind: "gap" };
 
 /** How many actions MCP can't do yet, wholly or in part. Lower it when a tool
  *  closes one. Raising it needs a reason in the pull request. */
-export const OPEN_GAPS = 193;
+export const OPEN_GAPS = 164;
 
 /** By file, then by exported action. */
 export const PARITY: Record<string, Record<string, Parity>> = {
@@ -55,14 +55,16 @@ export const PARITY: Record<string, Record<string, Parity>> = {
   "app/(app)/actions.ts": {
     completeTour: SCREEN,
   },
+  // Replacing a whole map, and removing an area that holds requests, drops
+  // where they sit, so a person does those on the map's pages.
   "app/(app)/areas/actions.ts": {
-    saveProductMap: GAP,
-    importProductMap: GAP,
-    scanRepoForMap: GAP,
-    listScanRepos: GAP,
-    placeRequestsWithAi: GAP,
-    setItemArea: GAP,
-    setAreaOwner: GAP,
+    saveProductMap: tool("update_product_map"),
+    importProductMap: tool("import_product_map"),
+    scanRepoForMap: tool("scan_repo_for_map"),
+    listScanRepos: tool("scan_repo_for_map"),
+    placeRequestsWithAi: tool("place_requests_with_ai"),
+    setItemArea: tool("place_requests"),
+    setAreaOwner: tool("update_product_map"),
   },
   "app/(app)/automation/actions.ts": {
     saveFlow: GAP,
@@ -89,12 +91,12 @@ export const PARITY: Record<string, Record<string, Parity>> = {
     restoreCapture: tool("review_capture"),
   },
   "app/(app)/changelog/actions.ts": {
-    createChangelogEntry: GAP,
-    updateChangelogEntry: GAP,
-    publishEntry: GAP,
-    deleteChangelogEntry: GAP,
-    draftChangelogBody: GAP,
-    draftFromShipped: GAP,
+    createChangelogEntry: tool("save_changelog_entry"),
+    updateChangelogEntry: tool("save_changelog_entry"),
+    publishEntry: approve("publish_changelog_entry"),
+    deleteChangelogEntry: approve("prepare_changelog_delete"),
+    draftChangelogBody: tool("draft_changelog"),
+    draftFromShipped: tool("draft_changelog"),
   },
   "app/(app)/field-values-actions.ts": {
     setCustomValue: tool("update_items"),
@@ -129,18 +131,18 @@ export const PARITY: Record<string, Record<string, Parity>> = {
     GET: SCREEN,
   },
   "app/(app)/initiatives/actions.ts": {
-    createInitiative: GAP,
-    updateInitiative: GAP,
-    archiveInitiative: GAP,
-    bulkSetInitiative: GAP,
-    reorderInitiatives: GAP,
-    moveInitiative: GAP,
-    setInitiativePublic: GAP,
-    listUnassignedItems: GAP,
-    setItemInitiative: GAP,
-    acceptSuggestion: GAP,
-    dismissSuggestion: GAP,
-    clusterItems: GAP,
+    createInitiative: tool("create_roadmap_item"),
+    updateInitiative: tool("update_roadmap_item"),
+    archiveInitiative: tool("update_roadmap_item"),
+    bulkSetInitiative: tool("place_requests"),
+    reorderInitiatives: tool("move_roadmap_item"),
+    moveInitiative: tool("move_roadmap_item"),
+    setInitiativePublic: tool("update_roadmap_item"),
+    listUnassignedItems: tool("list_inbox"),
+    setItemInitiative: tool("place_requests"),
+    acceptSuggestion: tool("place_requests"),
+    dismissSuggestion: tool("place_requests"),
+    clusterItems: tool("suggest_roadmap_items"),
   },
   "app/(app)/insights/actions.ts": {
     notifyUntoldOne: tool("tell_customers"),
@@ -163,11 +165,12 @@ export const PARITY: Record<string, Record<string, Parity>> = {
   "app/(app)/items/delete-actions.ts": {
     deleteItems: approve("prepare_delete"),
   },
+  // The Braze and Marketing Cloud keys are typed on the settings page.
   "app/(app)/notices/actions.ts": {
-    checkNotice: GAP,
-    sendNotice: GAP,
-    stopNotice: GAP,
-    saveNoticeSettings: GAP,
+    checkNotice: tool("prepare_mass_message"),
+    sendNotice: approve("prepare_mass_message"),
+    stopNotice: tool("update_mass_messages"),
+    saveNoticeSettings: tool("update_mass_messages"),
   },
   "app/(app)/notifications/actions.ts": {
     markAllRead: GAP,

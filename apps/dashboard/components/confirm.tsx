@@ -37,7 +37,10 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
   const [pending, setPending] = useState<Pending | null>(null);
 
   const confirm = useCallback(
-    (opts: ConfirmOptions) => new Promise<boolean>(resolve => setPending({ ...opts, resolve })),
+    // Opens a microtask later, so it is an urgent update even when the caller
+    // asks inside startTransition(async …): React holds a transition's updates
+    // until its action ends, and that action waits for this answer.
+    (opts: ConfirmOptions) => new Promise<boolean>(resolve => queueMicrotask(() => setPending({ ...opts, resolve }))),
     [],
   );
 

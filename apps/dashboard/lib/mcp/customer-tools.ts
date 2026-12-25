@@ -29,7 +29,7 @@ import { readDiscord } from "@/lib/integrations/discord-config";
 import { can, may } from "@/lib/permissions";
 import { accountTopEvents, accountUsageSignals } from "@/lib/usage/signals";
 import { revalidatePath } from "next/cache";
-import { appTool, bad, ok, text, usd } from "./app-session";
+import { appTool, bad, inTurn, ok, text, usd } from "./app-session";
 
 // Customers, their people and their revenue, and bringing them in from
 // somewhere else. The assistant may have read them in a tool Crumb isn't
@@ -59,18 +59,6 @@ async function findPerson({ workspace }: Session, email: unknown): Promise<{ id:
 const importer = ({ user }: Session) => {
   if (!may(user, "customers.edit") || !can(user.perms!, "accounts.import")) bad("Your role can't import customer data.");
 };
-
-// One import at a time per workspace: two calls with the same rows side by side
-// would both find nothing and both write.
-// ponytail: in-process, like the CRM sync. One dashboard process is the deployment shape.
-const g = globalThis as typeof globalThis & { __crumbImports?: Map<string, Promise<unknown>> };
-const queue = (g.__crumbImports ??= new Map());
-function inTurn<T>(workspaceId: string, run: () => Promise<T>): Promise<T> {
-  const mine = (queue.get(workspaceId) ?? Promise.resolve()).then(run, run);
-  const settled = mine.catch(() => {}).then(() => { if (queue.get(workspaceId) === settled) queue.delete(workspaceId); });
-  queue.set(workspaceId, settled);
-  return mine;
-}
 
 const csv = (v: string) => `"${v.replace(/"/g, '""')}"`;
 

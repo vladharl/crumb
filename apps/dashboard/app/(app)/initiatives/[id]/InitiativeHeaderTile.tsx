@@ -3,58 +3,15 @@ import { targetText } from "@/lib/roadmap-timeline";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Card, PageHead, Pill, STATUS_LABELS } from "@crumb/ui";
-import { db, initiatives, items, workspaceUsers } from "@crumb/db";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { db, workspaceUsers } from "@crumb/db";
+import { asc, eq } from "drizzle-orm";
 import { getActiveSession } from "@/lib/server";
-import { notMergedSql } from "@/lib/loop-sql";
-import { statusMix } from "@/lib/insights/status-mix";
 import { usageAnalyticsAllowed } from "@/lib/entitlements";
 import { knownEventNames } from "@/lib/usage/signals";
-import { followerCountSql } from "@/lib/roadmap";
 import { InitiativeStatusPill } from "../InitiativeChip";
 import type { BoardCol } from "../InitiativesBoard";
 import { EditPanel } from "./EditPanel";
-
-async function loadHeader(workspaceId: string, id: string) {
-  const [row] = await db
-    .select({
-      id: initiatives.id,
-      shortId: initiatives.shortId,
-      name: initiatives.name,
-      description: initiatives.description,
-      internalNotes: initiatives.internalNotes,
-      status: initiatives.status,
-      color: initiatives.color,
-      createdAt: initiatives.createdAt,
-      updatedAt: initiatives.updatedAt,
-      ownerWorkspaceUserId: initiatives.ownerWorkspaceUserId,
-      trackedEventNames: initiatives.trackedEventNames,
-      roadmapColumn: initiatives.roadmapColumn,
-      isPublic: initiatives.isPublic,
-      targetQuarter: initiatives.targetQuarter,
-      targetDate: initiatives.targetDate,
-      confidence: initiatives.confidence,
-      // Everyone a public move emails, as on the board.
-      followers: followerCountSql(),
-      ownerName: workspaceUsers.name,
-      ownerInitials: workspaceUsers.initials,
-    })
-    .from(initiatives)
-    .leftJoin(workspaceUsers, eq(workspaceUsers.id, initiatives.ownerWorkspaceUserId))
-    .where(and(eq(initiatives.workspaceId, workspaceId), eq(initiatives.id, id)))
-    .limit(1);
-  if (!row) return null;
-
-  // Unmerged items only; the KPIs below add up to the total.
-  const statsRows = await db
-    .select({ status: items.status, count: sql<number>`COUNT(*)::int` })
-    .from(items)
-    .where(and(eq(items.initiativeId, id), notMergedSql(items.mergedIntoId)))
-    .groupBy(items.status);
-  const stats = statusMix(statsRows);
-
-  return { initiative: row, stats, total: stats.total };
-}
+import { loadHeader } from "./load";
 
 export async function InitiativeHeaderTile({ id }: { id: string }) {
   const { workspace, user } = await getActiveSession();
