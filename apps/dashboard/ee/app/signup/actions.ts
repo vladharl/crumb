@@ -10,7 +10,7 @@ import { verifyTurnstile } from "@/lib/turnstile";
 import { sendSignupVerify } from "@/lib/email";
 import { callerIpFromHeaders, checkRateLimitAsync, clientIpFromHeaders } from "@/lib/rate-limit";
 import { log } from "@/lib/log";
-import { billingParams, findOpenPendingSignup } from "./pending";
+import { carried, findOpenPendingSignup } from "./pending";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const SIGNUP_TTL_MIN = 30;
@@ -77,8 +77,8 @@ export async function startSignup(formData: FormData): Promise<SignupResult> {
   const slug = await ensureUniqueSlug(slugify(workspaceName));
   const source = cleanSignupSource(formData.get("source"));
   const token = await createPendingSignup({ workspaceName, slug, adminName, adminEmail, ip, source });
-  const billing = billingParams(formData.get("plan"), formData.get("interval"));
-  return sendLink(origin, token, { to: adminEmail, workspaceName, ttlMinutes: SIGNUP_TTL_MIN }, billing);
+  const carry = carried({ plan: formData.get("plan"), interval: formData.get("interval"), next: formData.get("next") });
+  return sendLink(origin, token, { to: adminEmail, workspaceName, ttlMinutes: SIGNUP_TTL_MIN }, carry);
 }
 
 // "Resend the link" after signing up, and "Send a new link" from an expired
@@ -90,6 +90,7 @@ export async function resendSignup(input: {
   adminEmail: string;
   plan?: string;
   interval?: string;
+  next?: string;
 }): Promise<SignupResult> {
   if (!isCloud()) return { ok: false, error: "Self-serve signup isn't available on this deployment." };
 
@@ -129,7 +130,7 @@ export async function resendSignup(input: {
     origin,
     token,
     { to: pending.adminEmail, workspaceName: pending.workspaceName, ttlMinutes: reuse ? minutesLeft : SIGNUP_TTL_MIN },
-    billingParams(input?.plan, input?.interval),
+    carried({ plan: input?.plan, interval: input?.interval, next: input?.next }),
   );
 }
 
@@ -137,11 +138,11 @@ async function sendLink(
   origin: string,
   token: string,
   mail: { to: string; workspaceName: string; ttlMinutes: number },
-  billing: Record<string, string>,
+  carry: Record<string, string>,
 ): Promise<SignupResult> {
   // Lands on /signup, which shows a Create button. Only that button's POST
   // spends the token, so a mail scanner opening the link changes nothing.
-  const link = `${origin}/signup?${new URLSearchParams({ token, ...billing })}`;
+  const link = `${origin}/signup?${new URLSearchParams({ token, ...carry })}`;
   // A refused send (bad address, unverified domain, rate limit) or a thrown one
   // both land on the same error, never on "Check your email".
   try {

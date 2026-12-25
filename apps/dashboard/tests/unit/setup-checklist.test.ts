@@ -14,6 +14,7 @@ const fresh: SetupFacts = {
   cloud: false,
   emailProvider: null,
   guideDone: false,
+  assistant: false,
   roadmapPublished: false,
 };
 
@@ -22,13 +23,24 @@ const step = (f: SetupFacts, title: string) => setupSteps(f).find(s => s.title =
 describe("setupSteps", () => {
   it("lists the journey in order, each step linking to where it's done", () => {
     expect(setupSteps(fresh).map(s => [s.title, s.href, s.done])).toEqual([
-      ["Connect your tools", "/start", false],
+      ["Choose how to use Crumb", "/start", false],
       ["Install the widget", "/settings/install", false],
       ["Set your Product URL", "/settings/branding", false],
       ["Invite your team", "/settings/team?invite=1", false],
       ["Wire email delivery", "/settings#email-delivery", false],
       ["Publish your roadmap", "/initiatives", false],
     ]);
+  });
+
+  it("needs one way in, and puts the other last as optional", () => {
+    const optional = (f: Partial<SetupFacts>) => setupSteps({ ...fresh, ...f }).filter(s => s.optional).map(s => s.title);
+    // Nobody has to add an assistant: until a way is taken, both are open.
+    expect(optional({})).toEqual([]);
+    expect(optional({ assistant: true })).toEqual(["Connect your tools"]);
+    expect(optional({ assistant: true, guideDone: true })).toEqual(["Connect your tools"]);
+    // A team that connected its tools isn't sent back to add an assistant.
+    expect(optional({ guideDone: true })).toEqual(["Add Crumb to your AI assistant"]);
+    expect(setupSteps({ ...fresh, guideDone: true })[0]).toMatchObject({ title: "Set up in Crumb", done: true });
   });
 
   it("marks each step done from its fact", () => {
@@ -39,6 +51,7 @@ describe("setupSteps", () => {
       teammates: 3,
       emailProvider: { name: "smtp", from: "loops@acme.test" },
       guideDone: true,
+      assistant: true,
       roadmapPublished: true,
     });
     expect(done.every(s => s.done)).toBe(true);

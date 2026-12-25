@@ -7,6 +7,7 @@ import { readDiscord } from "@/lib/integrations/discord-config";
 import { trackersConnected } from "@/lib/tracker-sync";
 import { isCloud } from "@/lib/tier";
 import { readPortal } from "@/lib/portal/config";
+import { teamHasAssistant } from "@/lib/assistants";
 import { hasSampleData, SAMPLE_ACCOUNT_EXTERNAL_ID } from "@/lib/samples";
 import { onPublicRoadmapSql } from "@/lib/roadmap";
 import { clearSampleData } from "@/app/(app)/settings/sample-actions";
@@ -21,9 +22,11 @@ import { skipSetup } from "@/app/(app)/home/actions";
  */
 
 export type SetupFacts = {
-  // A tool is connected, or the get started guide (/start) ended with requests
-  // coming in some other way.
+  // The team works in Crumb itself: a tool is connected, the widget is live, or
+  // the get started guide (/start) ended with requests coming in some other way.
   guideDone: boolean;
+  // Someone on the team works with Crumb from Claude, ChatGPT or the like.
+  assistant: boolean;
   widgetInstalled: boolean;
   productUrl: boolean;
   teammates: number;
@@ -33,18 +36,29 @@ export type SetupFacts = {
   roadmapPublished: boolean;
 };
 
-export type SetupStep = { title: string; detail: string; href: string; done: boolean };
+export type SetupStep = { title: string; detail: string; href: string; done: boolean; optional?: boolean };
 
 export function setupSteps(f: SetupFacts): SetupStep[] {
+  // Two ways in, and either one is enough. Until the team takes one, a single
+  // step opens /start, which asks. After that the other goes last, as optional.
+  const assistant: SetupStep = {
+    title: "Add Crumb to your AI assistant",
+    href: "/start?path=assistant",
+    done: f.assistant,
+    detail: f.assistant ? "Connected." : "ChatGPT, Claude, Cursor and others.",
+  };
+  const tools: SetupStep = {
+    title: f.assistant ? "Connect your tools" : "Set up in Crumb",
+    href: "/start?path=tools",
+    done: f.guideDone,
+    detail: f.guideDone
+      ? "Done."
+      : "Where feedback, revenue and tickets are today.",
+  };
+  const [way, other]: [SetupStep, SetupStep?] = f.assistant ? [assistant, tools] : f.guideDone ? [tools, assistant]
+    : [{ title: "Choose how to use Crumb", href: "/start", done: false, detail: "From your AI assistant, or in Crumb." }];
   const steps: SetupStep[] = [
-    {
-      title: "Connect your tools",
-      href: "/start",
-      done: f.guideDone,
-      detail: f.guideDone
-        ? "Done."
-        : "Where feedback, revenue and tickets are today.",
-    },
+    way,
     {
       title: "Install the widget",
       href: "/settings/install",
@@ -87,6 +101,7 @@ export function setupSteps(f: SetupFacts): SetupStep[] {
         ? "Published."
         : "Make a roadmap item public.",
     },
+    ...(other ? [{ ...other, optional: true }] : []),
   ];
   // Crumb runs email on Cloud, so it is never a step for the customer.
   return f.cloud ? steps.filter(s => s.href !== "/settings#email-delivery") : steps;
@@ -120,7 +135,7 @@ export async function SetupChecklist({ workspace, isAdmin, hasSamples, hideWhenD
   hasSamples?: boolean;
 }) {
   const ws = workspace.id;
-  const [[team], [roadmap], samples, otherTools] = await Promise.all([
+  const [[team], [roadmap], samples, otherTools, assistant] = await Promise.all([
     db.select({ n: sql<number>`count(*)::int` }).from(workspaceUsers).where(eq(workspaceUsers.workspaceId, ws)),
     // Only a public initiative customers can see (scheduled or shipped) counts.
     db.select({ n: sql<number>`count(*)::int` }).from(initiatives).where(and(
@@ -135,6 +150,7 @@ export async function SetupChecklist({ workspace, isAdmin, hasSamples, hideWhenD
       OR EXISTS (SELECT 1 FROM signal_sources WHERE workspace_id = ${ws}) AS on,
       EXISTS (SELECT 1 FROM items i JOIN accounts a ON a.id = i.account_id
         WHERE i.workspace_id = ${ws} AND a.external_crm_id IS DISTINCT FROM ${SAMPLE_ACCOUNT_EXTERNAL_ID}) AS requests`),
+    teamHasAssistant(ws),
   ]);
 
   const steps = setupSteps({
@@ -144,9 +160,12 @@ export async function SetupChecklist({ workspace, isAdmin, hasSamples, hideWhenD
     teammates: team?.n ?? 0,
     cloud: isCloud(),
     emailProvider: emailConfigured() ? activeEmailProvider() : null,
+    assistant,
     guideDone: Boolean(
-      // Finished without a tool counts once requests have a way in.
-      (workspace.setup?.finishedAt && (otherTools[0]?.requests || readPortal(workspace.portal).enabled)) ||
+      // Finished without a tool counts once requests have a way in, unless the
+      // team took the other way.
+      (!assistant && workspace.widgetFirstPingAt) ||
+      (!assistant && workspace.setup?.finishedAt && (otherTools[0]?.requests || readPortal(workspace.portal).enabled)) ||
       workspace.linearInstalledAt || workspace.jiraInstalledAt || workspace.githubInstalledAt ||
       workspace.slackInstalledAt || workspace.hubspotInstalledAt || workspace.salesforceInstalledAt ||
       workspace.teamsWebhookUrl || workspace.billingStripeKey || readDiscord(workspace.discord).guildId ||
@@ -154,8 +173,9 @@ export async function SetupChecklist({ workspace, isAdmin, hasSamples, hideWhenD
     ),
     roadmapPublished: (roadmap?.n ?? 0) > 0,
   });
-  const doneCount = steps.filter(s => s.done).length;
-  if (hideWhenDone && !(keepForSamples && samples) && doneCount === steps.length) return null;
+  const needed = steps.filter(s => !s.optional);
+  const doneCount = needed.filter(s => s.done).length;
+  if (hideWhenDone && !(keepForSamples && samples) && doneCount === needed.length) return null;
 
   return (
     <Card>
@@ -163,7 +183,7 @@ export async function SetupChecklist({ workspace, isAdmin, hasSamples, hideWhenD
         title="Setup"
         after={
           <span className="row gap-2 center">
-            <Pill ring>{doneCount} of {steps.length} done</Pill>
+            <Pill ring>{doneCount} of {needed.length} done</Pill>
             {skippable && isAdmin && (
               <form action={skipSetupAction}>
                 <Btn sm variant="ghost" type="submit">Skip setup</Btn>
@@ -198,7 +218,7 @@ export async function SetupChecklist({ workspace, isAdmin, hasSamples, hideWhenD
               }} />
             )}
             <div className="col gap-1 grow">
-              <span className="text-sm fw-med">{s.title}</span>
+              <span className="row gap-2 center text-sm fw-med">{s.title}{s.optional && !s.done && <Pill>Optional</Pill>}</span>
               <span className="text-xs muted" style={{ lineHeight: 1.5 }}>{s.detail}</span>
             </div>
             <span className="text-xs muted row gap-1 center" style={{ flexShrink: 0, marginTop: 2 }}>

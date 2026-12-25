@@ -4,14 +4,14 @@ import { isCloud } from "@/lib/tier";
 import { signupSource } from "@/lib/growth";
 import { BadgeFrame } from "@/components/badge/BadgeFrame";
 import { ConfirmSignup, SignupForm } from "./SignupForm";
-import { billingParams, findOpenPendingSignup } from "./pending";
+import { carried, findOpenPendingSignup } from "./pending";
 import css from "@/components/badge/badge.module.css";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Sign up" };
 
 type SearchParams = {
-  e?: string; token?: string; plan?: string; interval?: string;
+  e?: string; token?: string; plan?: string; interval?: string; next?: string;
   ref?: string; utm_source?: string; utm_medium?: string; utm_campaign?: string;
 };
 
@@ -21,8 +21,8 @@ export default async function SignupPage(props: { searchParams: Promise<SearchPa
   // workspace via the operator setup link (/onboard).
   if (!isCloud()) redirect("/onboard");
 
-  // A pricing CTA's ?plan=&interval= ride along to billing (see billingParams).
-  const billing = billingParams(searchParams.plan, searchParams.interval);
+  // A pricing CTA's ?plan=&interval= and an AI app's ?next= ride along (see carried).
+  const carry = carried(searchParams);
   // Where this visitor came from, for the growth scoreboard (lib/growth).
   const source = signupSource(searchParams, (await headers()).get("referer"));
   // The emailed link lands here with its token. Looking it up changes nothing
@@ -46,14 +46,14 @@ export default async function SignupPage(props: { searchParams: Promise<SearchPa
         <>
           <h1>Create {live.workspaceName}</h1>
           {error && <div className={css.error} role="alert">{error}</div>}
-          <ConfirmSignup token={token} billing={billing}>
+          <ConfirmSignup token={token} carry={carry}>
             <p>You'll be its admin, signed in as <strong>{live.adminEmail}</strong>.</p>
           </ConfirmSignup>
         </>
       ) : (
         <SignupForm
           turnstileSiteKey={turnstileSiteKey}
-          billing={billing}
+          carry={carry}
           source={source}
           problem={error}
           expired={signup ? {

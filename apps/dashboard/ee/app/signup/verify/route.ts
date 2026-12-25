@@ -4,7 +4,7 @@ import { createWorkspaceWithAdmin, ensureUniqueSlug } from "@/lib/provision";
 import { originFromHeaders } from "@/lib/origin";
 import { sendSignupNotification } from "@/lib/email";
 import { log } from "@/lib/log";
-import { billingParams, claimPendingSignup, releasePendingSignup } from "../pending";
+import { carried, claimPendingSignup, releasePendingSignup } from "../pending";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -18,9 +18,10 @@ export async function GET(req: Request) {
   return NextResponse.redirect(to, 303);
 }
 
-// POST /signup/verify (token, optional plan + interval) — the Create button.
+// POST /signup/verify (token, optional plan, interval and next) — the Create button.
 // Burns the token, creates the workspace + first admin, signs them in, and
-// lands them on billing (when they came from a pricing CTA) or the inbox.
+// lands them back on the consent screen (when an AI app sent them), on billing
+// (when they came from a pricing CTA) or in the get started guide.
 // Mirrors the magic-link verify route's cookie handling; 303s so the browser
 // follows with a GET.
 export async function POST(req: Request) {
@@ -29,10 +30,10 @@ export async function POST(req: Request) {
   const base = originFromHeaders(req.headers) ?? req.url;
   const form = await req.formData().catch(() => new FormData());
   const token = String(form.get("token") ?? "");
-  const billing = billingParams(form.get("plan"), form.get("interval"));
+  const carry = carried({ plan: form.get("plan"), interval: form.get("interval"), next: form.get("next") });
   const backToSignup = (e?: string) => {
     const to = new URL("/signup", base);
-    to.search = new URLSearchParams({ ...(e ? { e } : {}), token, ...billing }).toString();
+    to.search = new URLSearchParams({ ...(e ? { e } : {}), token, ...carry }).toString();
     return NextResponse.redirect(to, 303);
   };
 
@@ -84,7 +85,8 @@ export async function POST(req: Request) {
 
   const { cookieValue, expiresAt } = await createSession(created.workspace.id, created.user.id);
   await auditSession(created.workspace.id, created.user.id, "auth.signed_in", { method: "signup" });
-  const dest = billing.plan ? `/settings/billing?${new URLSearchParams(billing)}` : "/start";
+  const { next, ...billing } = carry;
+  const dest = next ?? (billing.plan ? `/settings/billing?${new URLSearchParams(billing)}` : "/start");
   const res = NextResponse.redirect(new URL(dest, base), 303);
   res.cookies.set(SESSION_COOKIE, cookieValue, {
     httpOnly: true,

@@ -53,7 +53,7 @@ export default async function LoginPage(props: { searchParams: Promise<SearchPar
   return (
     <BadgeFrame site={cloud} role="On the team">
       <LoginForm next={next} stdoutHint={!cloud && !emailConfigured()} problem={error}>
-        {cloud ? <>New to Crumb? <a href="/signup">Start free</a></>
+        {cloud ? <>New to Crumb? <a href={next ? `/signup?next=${encodeURIComponent(next)}` : "/signup"}>Start free</a></>
           : fresh ? <>New server? Create the first admin with a <a href="/onboard">setup link</a>.</>
           : "No account yet? Ask an admin to invite you."}
       </LoginForm>

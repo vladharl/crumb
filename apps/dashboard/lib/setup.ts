@@ -85,3 +85,33 @@ export function returnStep(cookieHeader: string | null): "1" | "2" | "3" | null 
   const m = /(?:^|;\s*)crumb_start_step=([123])(?:;|$)/.exec(cookieHeader ?? "");
   return (m?.[1] as "1" | "2" | "3" | undefined) ?? null;
 }
+
+// ─── The short way in: an AI assistant ──────────────────────
+
+export type Assistant = "claude" | "claude_code" | "chatgpt" | "other";
+export const ASSISTANTS: readonly { value: Assistant; label: string }[] = [
+  { value: "chatgpt", label: "ChatGPT" },
+  { value: "claude", label: "Claude" },
+  { value: "claude_code", label: "Claude Code" },
+  { value: "other", label: "Cursor or another app" },
+];
+
+/** Its name in a sentence: "Now ask Claude", "Your assistant is connected". */
+export const assistantName = (a: Assistant): string => (a === "other" ? "your assistant" : ASSISTANTS.find(x => x.value === a)!.label);
+
+/** Which assistant a self-registered app is. The address it returns to counts, because an app picks its own name. */
+export function assistantOf(name: string, redirectUris: readonly string[]): Assistant {
+  const hosts = redirectUris.map(u => { try { return new URL(u).hostname; } catch { return ""; } });
+  if (hosts.some(h => h === "claude.ai" || h === "claude.com")) return "claude";
+  if (hosts.includes("chatgpt.com")) return "chatgpt";
+  return /^claude code\b/i.test(name) ? "claude_code" : "other";
+}
+
+/** Crumb's page in Claude's directory. It connects to Crumb Cloud only. */
+export const CLAUDE_LISTING = "https://claude.ai/directory/connectors/crumb-feedback";
+
+// ChatGPT has no tools that import or invite while OpenAI reviews the listing
+// (CHATGPT_TOOLS in lib/mcp/tools.ts).
+export const firstAsks = (a: Assistant): readonly string[] => (a === "chatgpt"
+  ? ["Which open requests came in this week?", "Find everything customers said about exports in Crumb.", "What is next on our roadmap in Crumb?"]
+  : ["Import the requests in this file to Crumb.", "Invite my teammate to Crumb.", "What do our biggest customers want?"]);

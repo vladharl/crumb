@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { and, asc, desc, eq, isNull, ne, or, sql } from "drizzle-orm";
 import { accounts, accountUsers, db, inboundCaptures, items, routingRules, workspaceUsers, type Workspace } from "@crumb/db";
-import { BrandMark, BrandName, Ic } from "@crumb/ui";
+import { BrandMark, BrandName, Ic, Pill } from "@crumb/ui";
 import { getActiveSession } from "@/lib/server";
 import { can, may } from "@/lib/permissions";
 import { getPerms } from "@/lib/permissions-server";
@@ -17,7 +17,8 @@ import { formatArr } from "@/lib/priority";
 import { matchesEverything } from "@/lib/routing";
 import { SAMPLE_ACCOUNT_EXTERNAL_ID } from "@/lib/samples";
 import { buildInboxAddress, inboundSecret } from "@/lib/inbound-address";
-import { OPTIONS, QUESTIONS, readSetup, replyPlace, stepFrom, type SetupQuestion, type SetupStepNo } from "@/lib/setup";
+import { assistantName, firstAsks, OPTIONS, QUESTIONS, readSetup, replyPlace, stepFrom, type Assistant, type SetupQuestion, type SetupStepNo } from "@/lib/setup";
+import { connectedAssistant } from "@/lib/assistants";
 import type { OAuthProvider } from "@/lib/integrations/state";
 import { zendeskSignInReady } from "@/lib/integrations/feedback/zendesk-oauth";
 import type { ConnectionView } from "@/lib/integrations/feedback/connections";
@@ -49,6 +50,7 @@ import { TrackerDefaultPicker } from "@/app/(app)/settings/integrations/TrackerD
 import { AzureDevopsConnectForm, ServicenowConnectForm } from "@/app/(app)/settings/integrations/TrackerCards";
 import { ToolImport } from "@/app/(app)/settings/account-mapping/ToolImport";
 import { ImportPanel } from "@/app/(app)/accounts/import/ImportPanel";
+import { AddAssistant, Asks } from "./Assistant";
 import { Choices, ConnectBox, CopyLine, FinishButton, Follow, PublishIdeas, Question, RequestsFile } from "./Guide";
 import s from "./start.module.css";
 
@@ -130,6 +132,22 @@ export default async function StartPage(props: { searchParams: Promise<Record<st
 
   const cloud = isCloud();
   const showArr = can(await getPerms(), "arr.view");
+  const origin = originFromHeaders(await headers()) ?? "";
+
+  // Two ways in, and either is enough: from an assistant, or in Crumb itself with
+  // the four questions below. ?path=tools opens the first question still open.
+  if (search.path === "assistant" || (!search.step && search.path !== "tools")) {
+    const assistant = await connectedAssistant(user.id);
+    const adding = search.path === "assistant";
+    return (
+      <Frame later={adding && !assistant} see={<Chat showArr={showArr} />}>
+        {!adding ? <Ways assistant={assistant} />
+          : assistant ? <Connected assistant={assistant} />
+          : <><AddAssistant address={`${origin}/api/mcp`} cloud={cloud} /><div className={s.nav} style={{ marginTop: 0 }}><Link href="/start" className={`btn lg ghost ${s.flush}`}>Back</Link></div></>}
+      </Frame>
+    );
+  }
+
   const conns = await listConnections(ws.id);
   const inUse = conns.map(c => c.provider);
   const answers = readSetup(ws.setup);
@@ -143,19 +161,12 @@ export default async function StartPage(props: { searchParams: Promise<Record<st
   // in before the next question.
   if (search.step !== String(step)) redirect(`/start?step=${step}`);
   const question = QUESTIONS[step - 1] ?? null;
-  const origin = originFromHeaders(await headers()) ?? "";
 
   const back = PROVIDERS.find(p => search[p]);
   const problem = back ? connectProblem(back, search[back], cloud) : null;
 
   return (
-    <div className={s.app}>
-      <header className={s.top}>
-        <Link href="/home" className={s.brand} aria-label="Crumb home"><BrandMark width={28} height={28} /><BrandName height={15} /></Link>
-        {step < 5 && <Link href="/home" className="btn ghost" style={{ textDecoration: "none" }}>Finish later</Link>}
-      </header>
-      <main className={s.main}>
-        <section className={s.ask}>
+    <Frame later={step < 5} see={<See step={step} answers={answers} done={done} mine={mine} showArr={showArr} emailOthers={ws.emailOtherSources} slug={ws.slug} origin={origin} />}>
           {step < 5 && <Progress step={step} />}
           {question ? (
             <>
@@ -173,14 +184,85 @@ export default async function StartPage(props: { searchParams: Promise<Record<st
             </>
           ) : step === 4 ? <Settings ws={ws} userId={user.id} place={replyPlace(answers.feedback)} perms={{ rules: may(user, "rules.manage"), reply: may(user, "requests.edit") }} />
             : <Finish mine={mine} wayIn={done.feedback} money={wantsRevenue && mine.paying > 0} />}
-        </section>
-        <section className={s.see} aria-label="What this does">
-          <See step={step} answers={answers} done={done} mine={mine} showArr={showArr} emailOthers={ws.emailOtherSources} slug={ws.slug} origin={origin} />
-        </section>
+    </Frame>
+  );
+}
+
+function Frame({ later, see, children }: { later: boolean; see: ReactNode; children: ReactNode }) {
+  return (
+    <div className={s.app}>
+      <header className={s.top}>
+        <Link href="/home" className={s.brand} aria-label="Crumb home"><BrandMark width={28} height={28} /><BrandName height={15} /></Link>
+        {later && <Link href="/home" className="btn ghost" style={{ textDecoration: "none" }}>Finish later</Link>}
+      </header>
+      <main className={s.main}>
+        <section className={s.ask}>{children}</section>
+        <section className={s.see} aria-label="What this does">{see}</section>
       </main>
     </div>
   );
 }
+
+function Ways({ assistant }: { assistant: Assistant | null }) {
+  const name = assistant ? assistantName(assistant) : "your AI assistant";
+  return (
+    <>
+      <h1>Get started with Crumb</h1>
+      <div className={s.body}>
+        <section className={s.way}>
+          <h2>Use it from {name}</h2>
+          <p>{assistant ? `Read, answer and plan customer requests by asking ${name}.` : "Add Crumb to ChatGPT, Claude, Cursor or another assistant and ask for what you need."}</p>
+          {assistant && <Good>Connected</Good>}
+          <Link href="/start?path=assistant" className="btn lg primary">{assistant ? "See what to ask" : "Add to your assistant"}</Link>
+        </section>
+        {assistant ? (
+          <section className={s.tools}>
+            <div><h2>Connect your tools <Pill>Optional</Pill></h2><p>Intercom, HubSpot, Linear and more.</p></div>
+            <Link href="/start?path=tools" className="btn lg">Connect</Link>
+          </section>
+        ) : (
+          <section className={s.way}>
+            <h2>Use it in Crumb</h2>
+            <p>Import past requests or connect Intercom, HubSpot, Linear and more.</p>
+            <Link href="/start?path=tools" className="btn lg">Set up in Crumb</Link>
+          </section>
+        )}
+      </div>
+      <div className={s.nav} style={{ marginTop: 0 }}><Link href="/home" className={`btn lg ghost ${s.flush}`}>{assistant ? "Go to Home" : "Skip for now"}</Link></div>
+    </>
+  );
+}
+
+function Connected({ assistant }: { assistant: Assistant }) {
+  const name = assistantName(assistant);
+  return (
+    <>
+      <div><Good>{name[0]!.toUpperCase() + name.slice(1)} is connected</Good><h1 style={{ marginTop: 12 }}>Now ask {name}</h1></div>
+      <div className={s.body}>
+        <Asks asks={firstAsks(assistant)} />
+        <section className={s.tools}>
+          <div><h2>Put the widget in your app</h2><p>Customers send you requests from there.</p></div>
+          <Link href="/settings/install" className="btn lg">Get the code</Link>
+        </section>
+      </div>
+      <div className={s.nav} style={{ marginTop: 0 }}>
+        <FinishButton href="/home">Go to Home</FinishButton>
+        <Link href="/start?path=tools" className="btn lg ghost">Connect your tools</Link>
+      </div>
+    </>
+  );
+}
+
+// An example of asking an assistant. Revenue is left out for a role that can't see it.
+const Chat = ({ showArr }: { showArr: boolean }) => (
+  <div className={s.chat} role="img" aria-label="Example: a chat with an assistant about what customers want">
+    <p>What do our customers want most?</p>
+    <div>Three companies asked for XLOOKUP in Tables.{showArr && " Together they pay you $540k a year."}</div>
+    <p>Put it next on the roadmap and tell them.</p>
+    <div>Here is the message. Should I send it?</div>
+    <blockquote>Good news. XLOOKUP in Tables is next on our roadmap. We&apos;ll write again when it&apos;s live.</blockquote>
+  </div>
+);
 
 function Progress({ step }: { step: SetupStepNo }) {
   return (
@@ -204,7 +286,7 @@ function Nav({ step, next, primary }: { step: SetupStepNo; next: string; primary
   return (
     <div className={s.nav}>
       <Link href={`/start?step=${step + 1}`} className={`btn lg ${primary ? "primary" : `ghost ${s.flush}`}`}>{next}</Link>
-      {step > 1 && <Link href={`/start?step=${step - 1}`} className="btn lg ghost">Back</Link>}
+      <Link href={step > 1 ? `/start?step=${step - 1}` : "/start"} className="btn lg ghost">Back</Link>
     </div>
   );
 }

@@ -9,12 +9,12 @@ import { TurnstileWidget } from "./TurnstileWidget";
 
 type Details = { workspaceName: string; adminName: string; adminEmail: string };
 
-export function SignupForm({ turnstileSiteKey, billing, source, problem, expired }: {
+export function SignupForm({ turnstileSiteKey, carry, source, problem, expired }: {
   turnstileSiteKey?: string | null;
   // Where the visitor came from (lib/growth signupSource), re-checked on the server.
   source?: string | null;
-  // A pricing CTA's ?plan=&interval= (vetted by the page), carried into the emailed link.
-  billing: Record<string, string>;
+  // A pricing CTA's ?plan=&interval= or an AI app's ?next= (vetted by the page), carried into the emailed link.
+  carry: Record<string, string>;
   // What went wrong with the link the visitor came from, if anything did.
   problem?: string | null;
   // A signup whose link expired: it prefills the form, and one click sends a fresh link.
@@ -41,7 +41,7 @@ export function SignupForm({ turnstileSiteKey, billing, source, problem, expired
     setError(null);
     setNotice(null);
     startTransition(async () => {
-      const res = await resendSignup({ workspaceName, adminEmail, ...billing });
+      const res = await resendSignup({ workspaceName, adminEmail, ...carry });
       if (!res.ok) {
         setError(res.error);
         return;
@@ -103,7 +103,7 @@ export function SignupForm({ turnstileSiteKey, billing, source, problem, expired
       <div className={css.steps} hidden={view !== "form"}>
         <div className={css.head}>
           <h1>Start free.</h1>
-          <p>Already have a workspace? <a href="/login">Sign in</a></p>
+          <p>Already have a workspace? <a href={carry.next ? `/login?next=${encodeURIComponent(carry.next)}` : "/login"}>Sign in</a></p>
         </div>
         {problem && <div className={css.error} role="alert">{problem}</div>}
         <form
@@ -168,7 +168,7 @@ export function SignupForm({ turnstileSiteKey, billing, source, problem, expired
             />
           </Field>
 
-          {Object.entries(billing).map(([name, value]) => (
+          {Object.entries(carry).map(([name, value]) => (
             <input key={name} type="hidden" name={name} value={value} />
           ))}
           {source && <input type="hidden" name="source" value={source} />}
@@ -205,9 +205,9 @@ export function SignupForm({ turnstileSiteKey, billing, source, problem, expired
 // The confirm step on /signup?token=…. A plain POST form, so it works before
 // hydration too; once hydrated, the button locks after the first press so a
 // double click doesn't land on "already used".
-export function ConfirmSignup({ token, billing, children }: {
+export function ConfirmSignup({ token, carry, children }: {
   token: string;
-  billing: Record<string, string>;
+  carry: Record<string, string>;
   children: ReactNode;
 }) {
   const [sending, setSending] = useState(false);
@@ -215,7 +215,7 @@ export function ConfirmSignup({ token, billing, children }: {
     <form method="post" action="/signup/verify" className={css.steps} onSubmit={() => setSending(true)}>
       {children}
       <input type="hidden" name="token" value={token} />
-      {Object.entries(billing).map(([name, value]) => (
+      {Object.entries(carry).map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
       ))}
       <Btn type="submit" variant="primary" lg full disabled={sending}>
