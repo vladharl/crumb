@@ -80,7 +80,7 @@ export const ANNOUNCE_READ_TOOLS = [
     async run({ session, args, link }) {
       editor(session);
       const e = await findEntry(session, args.entry_id);
-      return { nothing_deleted_yet: true, title: e.title, published_at: e.publishedAt?.toISOString() ?? null, code: codeOf("delete_changelog_entry", e.id, e.title), next: "delete_changelog_entry with this code", open_to_confirm: link(entryPage(e.id)) };
+      return { nothing_deleted_yet: true, title: e.title, published_at: e.publishedAt?.toISOString() ?? null, code: deleteCode(e), next: "delete_changelog_entry with this code", open_to_confirm: link(entryPage(e.id)) };
     },
   }),
   appTool({
@@ -118,6 +118,8 @@ export const ANNOUNCE_READ_TOOLS = [
   }),
 ];
 
+const deleteCode = (e: Awaited<ReturnType<typeof findEntry>>) => codeOf("delete_changelog_entry", e.id, e.title, e.body, e.publishedAt);
+
 export const ANNOUNCE_WRITE_TOOLS = [
   appTool({
     name: "send_mass_message",
@@ -139,7 +141,7 @@ export const ANNOUNCE_WRITE_TOOLS = [
     async run({ session, args }) {
       editor(session);
       const e = await findEntry(session, args.entry_id);
-      needCode(args.code, codeOf("delete_changelog_entry", e.id, e.title), "prepare_changelog_delete");
+      needCode(args.code, deleteCode(e), "prepare_changelog_delete");
       ok(await deleteChangelogEntry(e.id));
       return { ok: true, deleted: e.title };
     },

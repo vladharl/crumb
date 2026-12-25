@@ -137,7 +137,10 @@ describe.skipIf(!reachable && !process.env.CI)("signing in", () => {
     expect((await rpc(t2.access_token, "ping")).status).toBe(401);
     expect((await rpc(t.access_token, "ping")).status).toBe(200);
 
+    const signedIn = async () => (await listGrants(wsIds[0]!)).map(g => new Date(g.since).getTime()), since = await signedIn();
     const r = await redeemRefresh({ clientId: client.clientId, secret: null, refreshToken: t.refresh_token });
+    // The list says when Ada signed in, however often the app renews its token.
+    expect(await signedIn()).toEqual(since);
     expect(r.ok).toBe(true);
     // A refresh token works once.
     expect((await redeemRefresh({ clientId: client.clientId, secret: null, refreshToken: t.refresh_token })).ok).toBe(false);
