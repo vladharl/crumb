@@ -5,6 +5,7 @@ import { open } from "@/lib/crypto-at-rest";
 import { integrationsAllowed } from "@/lib/entitlements";
 import { buildMatchIndex, matchAccount } from "@/lib/account-match";
 import { writeArr } from "@/lib/arr-sources";
+import { syncFailed } from "@/lib/integrations/connect-log";
 import { log } from "@/lib/log";
 import { arrByCustomer, listBilledSubscriptions, StripeKeyError } from "./stripe";
 
@@ -95,6 +96,7 @@ async function sweep(ws: Workspace): Promise<BillingSyncResult> {
     log.info("stripe arr sync ran", { scope: "crumb/stripe", workspaceId: ws.id, customers: rows.length, matched, changed });
     return { ok: true, customers: rows.length, matched, unmatched: rows.length - matched, changed };
   } catch (err) {
+    syncFailed("stripe", err instanceof StripeKeyError ? err.reason : "sync_failed", ws.id, err);
     if (err instanceof StripeKeyError) return { ok: false, error: err.reason === "auth" ? "key_rejected" : "key_permission" };
     log.error("stripe arr sync failed", { scope: "crumb/stripe", workspaceId: ws.id, err });
     return { ok: false, error: "failed" };

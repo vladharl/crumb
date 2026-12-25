@@ -6,6 +6,7 @@ import { IntegrationAuthError } from "../revoke";
 import { getCrmAdapter } from "./index";
 import type { CrmCompany, CrmProvider } from "./types";
 import { syncSalesforceTwoWay, type TwoWayResult } from "./salesforce-two-way";
+import { syncFailed } from "@/lib/integrations/connect-log";
 import { log } from "@/lib/log";
 
 // Why a sync didn't complete. The settings card maps each to a sentence.
@@ -93,6 +94,7 @@ async function sweep(workspace: Workspace, provider: CrmProvider): Promise<SyncR
   } catch (err) {
     if (err instanceof IntegrationAuthError) return { ok: false, error: "disconnected", upserted };
     log.error("crm sync failed", { scope: `crumb/${provider}`, workspaceId: workspace.id, upserted, err });
+    syncFailed(provider, "sync_failed", workspace.id, err);
     return { ok: false, error: upserted > 0 ? "partial" : "failed", upserted };
   }
 }

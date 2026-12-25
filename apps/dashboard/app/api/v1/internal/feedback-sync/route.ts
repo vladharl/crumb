@@ -7,6 +7,7 @@ import { syncDue, syncFeedbackSource } from "@/lib/integrations/feedback/sync";
 import { log } from "@/lib/log";
 import { isDemo } from "@/lib/demo";
 import { sweepGithubIngest } from "@/lib/integrations/github-ingest";
+import { reportUnfinished } from "@/lib/integrations/connect-log";
 import { sweepDiscord } from "@/lib/integrations/discord";
 
 export const dynamic = "force-dynamic";
@@ -83,6 +84,12 @@ export async function POST(req: Request) {
   });
   results.push({ provider: "discord", ...discord });
 
-  log.info("feedback-sync cron ran", { scope: "crumb/autopilot", connections: rows.length, synced: results.length, skipped, pulled });
+  // Sign-ins an admin started and never came back from.
+  const unfinished = await reportUnfinished().catch(err => {
+    log.warn("unfinished connections not checked", { scope: "crumb/connect", err: String(err) });
+    return 0;
+  });
+
+  log.info("feedback-sync cron ran", { scope: "crumb/autopilot", connections: rows.length, synced: results.length, skipped, pulled, unfinished });
   return NextResponse.json({ connections: rows.length, skipped, pulled, results });
 }
