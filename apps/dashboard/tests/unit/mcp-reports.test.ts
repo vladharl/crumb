@@ -154,7 +154,7 @@ describe.skipIf(!reachable && !process.env.CI)("reports over MCP (db)", () => {
     expect(await call("pm", "save_dashboard", { name: "Weekly", cards: ["kpis", "topAccounts"], filters: { customer: "Acme" }, schedule: weekly, shared: true })).toMatchObject({ ok: true });
     const made = await row();
     expect(made.schedule).toMatchObject({ freq: "weekly", weekday: 5, hour: 8, tz: "America/New_York", slack: { id: "C0123ABCD" } });
-    expect(made.schedule.recipients!.sort()).toEqual([users.pm, users.admin].sort());
+    expect([...made.schedule.recipients!].sort()).toEqual([users.pm, users.admin].sort());
 
     await call("pm", "save_dashboard", { dashboard: "weekly", name: "Fridays" });
     expect(await row()).toMatchObject({ name: "Fridays", cards: made.cards, query: made.query, shared: true, schedule: made.schedule });
