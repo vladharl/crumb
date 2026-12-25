@@ -745,7 +745,7 @@ The security log, oldest first, for a SIEM that pulls. Auth: a [workspace API ke
 }
 ```
 
-Actions: `auth.signed_in`, `auth.signed_out`, `member.invited`, `member.role_changed`, `member.removed`, `api_key.created`, `api_key.revoked`, `webhook.created`, `webhook.updated`, `webhook.deleted`, `field.created`, `field.updated`, `field.deleted`, `accounts.imported`, `data.exported`, `audit.exported`. `actor.type` is `user`, `api_key` or `system`.
+Actions: `auth.signed_in`, `auth.signed_out`, `member.invited`, `member.role_changed`, `member.removed`, `api_key.created`, `api_key.revoked`, `webhook.created`, `webhook.updated`, `webhook.deleted`, `field.created`, `field.updated`, `field.deleted`, `accounts.imported`, `integration.connect_started`, `integration.connected`, `integration.connect_failed` (`meta.reason` says why), `data.exported`, `audit.exported`. `actor.type` is `user`, `api_key` or `system`.
 
 Each entry's `hash` is SHA-256 over the previous entry's hash and the entry's own fields, so a changed, missing or reordered entry breaks every hash after it. The database refuses edits and deletes. Entries are kept for at least 6 years. For push delivery, subscribe a webhook to `audit.event`. Errors: `401 unauthorized`, `403 forbidden` (not an admin's key), `429 rate_limited`.
 

@@ -1,5 +1,6 @@
 "use server";
 
+import { connectFailed, connectStarted, connectSucceeded } from "@/lib/integrations/connect-log";
 import { may } from "@/lib/permissions";
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
@@ -77,7 +78,7 @@ async function gate(needsPlan = true) {
   const { workspace, user } = await getActiveSession();
   if (!may(user, "connections.manage")) return { ok: false as const, error: "forbidden" };
   if (needsPlan && !integrationsAllowed(workspace)) return { ok: false as const, error: "not_entitled" };
-  return { ok: true as const, workspace };
+  return { ok: true as const, workspace, user };
 }
 
 // Where the first sync starts: `days` back from now (one of LOOKBACK_CHOICES,
@@ -102,6 +103,7 @@ export async function connectFeedbackSource(
 
   // The start only applies to a new connection; a reconnect keeps its cursor.
   await upsertConnection(g.workspace.id, provider, mapped, firstSyncStart(lookbackDays).toISOString());
+  connectSucceeded(provider, "saved", g.workspace.id);
   // Intercom also fills ARR from company monthly spend; start it now rather
   // than at the next hourly run. Never rejects.
   if (provider === "intercom") void syncIntercomArr(g.workspace);
@@ -121,6 +123,7 @@ export async function startZendeskSignIn(subdomain: string, lookbackDays: number
   const sub = vendorSubdomain(String(subdomain).trim().replace(/^https?:\/\//i, "").replace(/\.zendesk\.com(\/.*)?$/i, ""));
   if (!sub) return { ok: false, error: "invalid_host" };
   const days = (LOOKBACK_CHOICES as readonly number[]).includes(lookbackDays) ? lookbackDays : DEFAULT_LOOKBACK_DAYS;
+  await connectStarted(g.workspace.id, g.user, "zendesk");
   redirect(zendeskAuthUrl(g.workspace.id, sub, days, await callbackUrlFromHeaders("zendesk", zendeskRedirectOverride())));
 }
 
@@ -152,6 +155,7 @@ export async function estimateFeedbackBacklog(
   try {
     return { ok: true, count: await adapter.count(creds, firstSyncStart(lookbackDays)) };
   } catch (err) {
+    connectFailed(provider, err instanceof FeedbackSyncError ? err.reason : "transient", { workspaceId: g.workspace.id, err });
     // A refused token or account is worth stopping for; a slow provider isn't.
     if (err instanceof FeedbackSyncError && err.reason !== "transient") return { ok: false, error: err.reason };
     return { ok: true, count: null };

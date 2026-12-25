@@ -19,8 +19,8 @@ export const runtime = "nodejs";
 //      drops the cached Slack user ids)
 //   5. send the admin back to /settings/integrations with a result flag
 
-function redirectBack(req: Request, slug: string): Response {
-  return redirectToSettings(req, "slack", slug);
+function redirectBack(req: Request, slug: string, err?: unknown): Response {
+  return redirectToSettings(req, "slack", slug, err);
 }
 
 export async function GET(req: Request) {
@@ -52,7 +52,7 @@ export async function GET(req: Request) {
     result = await exchangeCode(code, callbackUrlFromRequest("slack", SLACK_REDIRECT_URL(), req));
   } catch (err) {
     log.error("slack code exchange failed", { scope: "crumb/slack", err });
-    return redirectBack(req, "error_exchange_failed");
+    return redirectBack(req, "error_exchange_failed", err);
   }
 
   // One Crumb workspace per Slack team: the events, commands and interactivity

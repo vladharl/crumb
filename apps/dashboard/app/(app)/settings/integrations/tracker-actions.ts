@@ -1,5 +1,6 @@
 "use server";
 
+import { connectFailed } from "@/lib/integrations/connect-log";
 import { may } from "@/lib/permissions";
 import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
@@ -48,6 +49,7 @@ export async function connectAzureDevops(input: { org: string; pat: string }): P
     cfg.type = ADO_TYPES.find(t => types.includes(t)) ?? types[0] ?? "Issue";
     cfg.states = { [project]: await adoStateMap(cfg, project).catch(() => ({})) };
   } catch (err) {
+    connectFailed("azure_devops", err instanceof TrackerAuthError ? "auth" : "unreachable", { workspaceId: s.workspace.id, err });
     if (err instanceof TrackerAuthError) return { ok: false, error: "tracker_rejected" };
     log.warn("azure devops connect failed", { scope: "crumb/trackers", workspaceId: s.workspace.id, err: String(err) });
     return { ok: false, error: "tracker_unreachable" };
@@ -75,6 +77,7 @@ export async function connectServicenow(input: { instance: string; user: string;
       await Sn.listRecent(cfg, cfg.table, 1);
     });
   } catch (err) {
+    connectFailed("servicenow", err instanceof TrackerAuthError ? "auth" : "unreachable", { workspaceId: s.workspace.id, err });
     if (err instanceof TrackerAuthError) return { ok: false, error: "tracker_rejected" };
     log.warn("servicenow connect failed", { scope: "crumb/trackers", workspaceId: s.workspace.id, err: String(err) });
     return { ok: false, error: "tracker_unreachable" };

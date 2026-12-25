@@ -1,5 +1,6 @@
 "use server";
 
+import { connectFailed } from "@/lib/integrations/connect-log";
 import { may } from "@/lib/permissions";
 import { and, count, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
@@ -57,6 +58,7 @@ export async function connectAnalytics(input: {
       secret = `${key}:${secretKey}`;
     }
   } catch (err) {
+    connectFailed(provider, err instanceof FeedbackSyncError ? err.reason : "unreachable", { workspaceId: s.workspace.id, err });
     if (err instanceof FeedbackSyncError && err.reason === "auth") return { ok: false, error: "key_rejected" };
     if (err instanceof FeedbackSyncError && err.reason === "config") return { ok: false, error: "not_found" };
     log.warn("analytics key check failed", { scope: "crumb/cohorts", workspaceId: s.workspace.id, provider, err: String(err) });

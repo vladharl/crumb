@@ -1,5 +1,6 @@
 "use server";
 
+import { connectFailed } from "@/lib/integrations/connect-log";
 import { may } from "@/lib/permissions";
 import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
@@ -55,6 +56,7 @@ export async function connectGainsight(input: GainsightInput): Promise<SuccessRe
   try {
     await listCompanies(cfg, 1);
   } catch (err) {
+    connectFailed("gainsight", err instanceof GainsightAuthError ? "auth" : "unreachable", { workspaceId: s.workspace.id, err });
     if (err instanceof GainsightAuthError) return { ok: false, error: "gs_rejected" };
     log.warn("gainsight connect failed", { scope: "crumb/gainsight", workspaceId: s.workspace.id, err: String(err) });
     return { ok: false, error: "gs_unreachable" };
