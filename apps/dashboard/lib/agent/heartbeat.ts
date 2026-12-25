@@ -7,7 +7,7 @@ import {
 import { CLOSED_STATUSES } from "@crumb/ui";
 import { log } from "@/lib/log";
 import { consumeAiMetric } from "@/lib/usage";
-import { runAiScoped } from "@/lib/ai/scope";
+import { runAiScoped, type AiScope } from "@/lib/ai/scope";
 import { aiQueueStats } from "@/lib/ai/aistack";
 import { AGENT_MODEL, agentAiConfigured, agentAsk } from "@/lib/ai/agent";
 import { placeRequests } from "@/lib/ai/product-map";
@@ -86,7 +86,7 @@ export async function runWorkspace(ws: Ws, deadline: number): Promise<RunResult>
   // run that asks counts one operation ("agent_ai"). It stops
   // before the shared allowance is gone (aiCapFor).
   let metered = false;
-  let noFallback = false;
+  let aiFor: AiScope = {};
   // `build` makes the prompt with a fresh guard (lib/ai/guard.ts); the answer
   // is checked against that same guard.
   const ask = async (build: (g: Guard) => string, maxTokens: number, scope: string): Promise<string | null> => {
@@ -97,11 +97,11 @@ export async function runWorkspace(ws: Ws, deadline: number): Promise<RunResult>
       const c = await consumeAiMetric(ws, "agent_ai");
       if (!c.ok) throw new Stop("cap");
       metered = true;
-      noFallback = c.noFallback;
+      aiFor = c.scope;
     }
     res.modelCalls++;
     const { prompt, g } = guarded(build);
-    return runAiScoped({ noFallback, background: true }, () => agentAsk(prompt, g, maxTokens, scope));
+    return runAiScoped({ ...aiFor, background: true }, () => agentAsk(prompt, g, maxTokens, scope));
   };
   const place = async (reqs: Parameters<typeof placeRequests>[0], areas: Parameters<typeof placeRequests>[1]) => {
     if (Date.now() > deadline || res.modelCalls >= MAX_CALLS) throw new Stop("budget");
@@ -110,10 +110,10 @@ export async function runWorkspace(ws: Ws, deadline: number): Promise<RunResult>
       const c = await consumeAiMetric(ws, "agent_ai");
       if (!c.ok) throw new Stop("cap");
       metered = true;
-      noFallback = c.noFallback;
+      aiFor = c.scope;
     }
     res.modelCalls++;
-    return runAiScoped({ noFallback, background: true }, () => placeRequests(reqs, areas));
+    return runAiScoped({ ...aiFor, background: true }, () => placeRequests(reqs, areas));
   };
 
   try {

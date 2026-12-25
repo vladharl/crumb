@@ -51,7 +51,7 @@ export async function autoClusterItem(
       return;
     }
 
-    const guess = await runAiScoped({ noFallback: consumed.noFallback }, () =>
+    const guess = await runAiScoped(consumed.scope, () =>
       suggestInitiative({ title: item.title, body: item.body, type: item.type }, candidates));
     if (!guess) return;
 

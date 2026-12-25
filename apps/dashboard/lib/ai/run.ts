@@ -32,7 +32,7 @@ export async function withAiBudget<T>(
   if (!isCloud() || !hasFeature(ws, "ai")) return { ok: false, error: "not_entitled" };
   const consumed = await takeAi(ws, take);
   if (!consumed.ok) return { ok: false, error: "ai_cap_reached" };
-  const value = await runAiScoped({ noFallback: consumed.noFallback }, fn);
+  const value = await runAiScoped(consumed.scope, fn);
   return { ok: true, value };
 }
 

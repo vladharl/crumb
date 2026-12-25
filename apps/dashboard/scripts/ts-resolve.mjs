@@ -5,6 +5,9 @@
 // scripts/fix-eval.mts.
 import { register } from "node:module";
 
+// These scripts call the model for no workspace (lib/ai/aistack isAiTool).
+process.env.CRUMB_AI_TOOL = "1";
+
 const root = new URL("../", import.meta.url).href;
 
 register("data:text/javascript," + encodeURIComponent(`

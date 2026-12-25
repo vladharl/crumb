@@ -63,7 +63,7 @@ export async function backfillEmbeddings(workspaceId: string, limit = BACKFILL_L
       const batch = missing.slice(i, i + BATCH);
       // Same text as the capture-time embedding (lib/items/create.ts).
       const texts = batch.map((it) => `${it.title}\n\n${it.body}`);
-      const res = await runAiScoped({ noFallback: false, background: true }, () =>
+      const res = await runAiScoped({ background: true }, () =>
         withAiBudget(ws, () => embedBatch(texts.map((t) => t.slice(0, MAX_CHARS))), { background: true }));
       if (!res.ok || res.value.every((v) => !v)) break;
       const rows = batch.flatMap((it, j) => {

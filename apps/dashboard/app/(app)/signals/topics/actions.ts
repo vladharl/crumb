@@ -10,6 +10,7 @@ import { createTopic, currentTaxonomyVersion, editTopic, type TopicEdit } from "
 import { reviewSignal } from "@/lib/signals/accuracy";
 import { parseGold } from "@/lib/signals/eval";
 import { learnPlacement, placeLoose, signalsAiReady } from "@/lib/signals/process";
+import { runAiScoped, scopeOf } from "@/lib/ai/scope";
 import { embedText } from "@/lib/ai/embeddings";
 import { consumeAiUnits } from "@/lib/usage";
 import { hasFeature } from "@/lib/entitlements";
@@ -48,7 +49,7 @@ export async function addTopic(input: { name: string; description: string; paren
   // Its starting point: the name and description, embedded like a signal (Cloud AI).
   const text = [input.name, input.description].filter(Boolean).join(". ");
   const paid = hasFeature(s.workspace, "ai_agents") && await consumeAiUnits(s.workspace, "signals_ai", 1);
-  const centroid = paid ? await embedText(text) : null;
+  const centroid = paid ? await runAiScoped(scopeOf(s.workspace), () => embedText(text)) : null;
   const r = await createTopic(s.workspace.id, { name: input.name, description: input.description || null, parentId: input.parentId, centroid }, s.user.id);
   if (!r.ok) return r;
   if (centroid) await placeLoose(s.workspace.id);

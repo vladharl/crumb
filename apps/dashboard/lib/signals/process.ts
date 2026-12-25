@@ -5,7 +5,7 @@ import { embedBatch, embeddingsConfigured, EMBEDDINGS_MODEL } from "@/lib/ai/emb
 import { nameTopic, readSignals, signalsAiConfigured } from "@/lib/ai/signals";
 import { hasFeature } from "@/lib/entitlements";
 import { consumeAiUnits } from "@/lib/usage";
-import { runAiScoped } from "@/lib/ai/scope";
+import { runAiScoped, scopeOf } from "@/lib/ai/scope";
 import { log } from "@/lib/log";
 import { addToCentroid, greedyClusters, nearest, type TopicVec } from "./cluster";
 import { bumpTaxonomy } from "./taxonomy";
@@ -51,7 +51,7 @@ export async function processWorkspace(ws: Workspace, budgetMs = 60_000): Promis
   // Sources an admin turned AI off for (Settings > Privacy and AI) are never sent.
   const offKinds = [...new Set((ws.aiOffSources ?? []).flatMap(s => (s === "native" ? ["crumb", "api", "reaction"] : s === "appstore" ? ["appstore", "testflight"] : [s])))];
   const notOff = offKinds.length ? sql`${signals.kind} NOT IN (${sql.join(offKinds.map(k => sql`${k}`), sql`, `)})` : sql`true`;
-  return runAiScoped({ noFallback: ws.aiFallbackDisabled === true, background: true }, async () => {
+  return runAiScoped({ ...scopeOf(ws), background: true }, async () => {
     const topics = await activeTopics(ws.id);
 
     // 1 + 2. Embed and place.
