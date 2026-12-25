@@ -56,9 +56,11 @@ describe("tool labels", () => {
     for (const t of TOOLS) {
       const a = TOOL_ANNOTATIONS[t.name];
       expect(a?.title, t.name).toBeTruthy();
-      expect(a!.readOnlyHint, t.name).toBe(toolScope(t.name) === "read");
+      // Two tools only read, and need the settings scope for what they show.
+      const reads = toolScope(t.name) === "read" || ["read_security_log", "find_person_data"].includes(t.name);
+      expect(a!.readOnlyHint, t.name).toBe(reads);
       // Every setting change asks the person first, unless they allow it for good in their assistant.
-      if (toolScope(t.name) === "settings") expect(a!.destructiveHint, t.name).toBe(true);
+      if (!reads && toolScope(t.name) === "settings") expect(a!.destructiveHint, t.name).toBe(true);
     }
     expect(Object.keys(TOOL_ANNOTATIONS).sort()).toEqual(TOOLS.map(t => t.name).sort());
   });

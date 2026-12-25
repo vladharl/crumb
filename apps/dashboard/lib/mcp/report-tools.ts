@@ -3,7 +3,7 @@ import { and, desc, eq, or } from "drizzle-orm";
 import { db, insightViews } from "@crumb/db";
 import { GET as decisionsCsv } from "@/app/(app)/insights/decisions/export/route";
 import { GET as reportCsv } from "@/app/(app)/insights/export/route";
-import { setReplyTarget } from "@/app/(app)/insights/actions";
+import { notifyUntoldAll, setReplyTarget } from "@/app/(app)/insights/actions";
 import { deleteDashboard, saveDashboard } from "@/app/(app)/insights/dashboards/actions";
 import { runSummary } from "@/app/(app)/summary-actions";
 import { ARR_KEY } from "@/lib/arr-mask";
@@ -16,6 +16,7 @@ import { accountRiskSignals, atRiskAccounts } from "@/lib/insights/churn";
 import * as D from "@/lib/insights/data";
 import { compareScope, parseScope, rangeLabel, scopeQuery, SECTIONS, TIERS, TYPES, type Scope } from "@/lib/insights/scope";
 import { rankMovers } from "@/lib/insights/trends";
+import { tellList } from "@/lib/items/mutations";
 import { can, may } from "@/lib/permissions";
 import { getSummary, summaryDue, summaryRequests, summaryState, type SummaryKind } from "@/lib/summaries";
 import { appTool, bad, checkArgs, findTeammate, ok, text, usd, type Args } from "./app-session";
@@ -301,7 +302,29 @@ const SCHEDULE = {
   email: { type: "array", items: { type: "string" }, maxItems: 50 }, slack_channel: { type: "string" },
 };
 
+/** The shipped requests in a report whose customers still wait to hear, and how many of those people Crumb may email. */
+async function untoldIn(session: Session, query: URLSearchParams) {
+  const hideArr = !seesArr(session), { rows } = await D.loadUntold({ ws: session.workspace.id, s: parseScope(Object.fromEntries(query)), me: session.user.id, now: new Date(), hideArr }, 200);
+  let emails = 0;
+  for (const r of rows) emails += (await tellList(session.workspace.id, r.shortId))?.people.filter(p => !p.told && p.how === "email").length ?? 0;
+  return { requests: rows.map(r => ({ short_id: r.shortId, title: r.title })), emails };
+}
+
 export const REPORT_WRITE_TOOLS = [
+  appTool({
+    name: "tell_everyone_waiting",
+    writes: true,
+    description: "Email every customer who asked for something that shipped and was never told, for up to 200 requests in a report's filter. The first call sends nothing and says who would hear and how many emails that is. Show that to the person, then call again with emails set to that number. tell_customers does one request.",
+    input: { properties: { ...REPORT_FILTERS, emails: { type: "integer", description: "The number of emails from the first call." } } },
+    async run({ session, args }) {
+      if (!may(session.user, "requests.edit")) bad("forbidden");
+      const { emails: agreed, ...filter } = args, q = await reportQuery(session, filter), now = await untoldIn(session, q);
+      if (!now.emails) return { ok: true, emailed: 0, note: "Nobody Crumb may email is waiting to hear." };
+      if (agreed !== now.emails) return { ok: false, sent: false, would_email: now.emails, requests: now.requests, note: `Nothing was sent. Show this to the person, then call again with emails: ${now.emails}.` };
+      const r = ok(await notifyUntoldAll(q.toString()));
+      return { ok: true, emailed: r.emailed, requests_without_an_email: r.skipped };
+    },
+  }),
   appTool({
     name: "save_dashboard",
     writes: true,

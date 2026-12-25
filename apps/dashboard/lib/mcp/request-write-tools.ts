@@ -7,7 +7,7 @@ import { setCustomValue } from "@/app/(app)/field-values-actions";
 import { acceptTriageAssignee, bulkAssign, bulkUpdateStatus, dismissTriage } from "@/app/(app)/inbox/actions";
 import { addEvidence, dismissEvidence, unsortEvidence } from "@/app/(app)/inbox/evidence-actions";
 import {
-  changePromise, dismissDuplicateSuggestion, draftReplyAction, mergeItems, replyAndSetStatus, setQueue, translateItem, unmergeItem, updateType,
+  changePromise, createReply, dismissDuplicateSuggestion, draftReplyAction, mergeItems, replyAndSetStatus, setQueue, translateItem, unmergeItem, updateType,
 } from "@/app/(app)/thread/[shortId]/actions";
 import { moderate } from "@/app/(app)/thread/[shortId]/portal-actions";
 import { tell } from "@/app/(app)/thread/[shortId]/tell-actions";
@@ -17,6 +17,8 @@ import { coerceValue } from "@/lib/custom-fields";
 import { listFields } from "@/lib/custom-fields-db";
 import { tellList } from "@/lib/items/mutations";
 import { loadThread } from "@/app/(app)/thread/[shortId]/load";
+import { contentTypeAllowed, storeFile } from "@/lib/attachments/store";
+import type { Session } from "@/lib/auth";
 import { may } from "@/lib/permissions";
 import { cleanPromise } from "@/lib/promise";
 import { appTool, bad, findItems, findTeammate, ok, text } from "./app-session";
@@ -27,6 +29,24 @@ import { appTool, bad, findItems, findTeammate, ok, text } from "./app-session";
 
 const TYPES = ["bug", "idea", "question"] as const;
 const SHORT_ID = { type: "string", description: "The request's short id, e.g. FB-42." };
+const FILES_MAX = 7 * 1024 * 1024;
+const FILES = {
+  type: "array", maxItems: 5, description: "Up to 5 files, 7 MB together.",
+  items: { type: "object", required: ["name", "content_type", "base64"], properties: { name: { type: "string" }, content_type: { type: "string", description: "Like image/png, application/pdf or text/csv." }, base64: { type: "string", description: "The file itself, as base64." } } },
+};
+/** Stores files the way the reply box does, for the reply that comes next. All are read before one is kept. */
+async function keepFiles({ workspace, user }: Session, given: unknown): Promise<string[]> {
+  const files = ((given ?? []) as Record<string, string>[]).map(f => {
+    const b64 = f.base64!.replace(/^data:[^,]*,/, "").replace(/\s/g, "");
+    if (!/^[A-Za-z0-9+/]+={0,2}$/.test(b64)) bad(`${f.name} isn't base64.`);
+    if (!contentTypeAllowed(f.content_type!)) bad(`Crumb doesn't take files of type ${f.content_type}.`);
+    return { filename: f.name!, contentType: f.content_type!, bytes: Buffer.from(b64, "base64") };
+  });
+  if (files.reduce((n, f) => n + f.bytes.length, 0) > FILES_MAX) bad("The files are over 7 MB together.");
+  const ids: string[] = [];
+  for (const f of files) ids.push((await storeFile(workspace, f, { uploadedByWorkspaceUserId: user.id })).row.id);
+  return ids;
+}
 const SHORT_IDS = { type: "array", items: { type: "string" }, maxItems: 50, description: "Up to 50 short ids, e.g. [\"FB-42\"]." };
 const UUID = /^[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const uuid = (v: unknown, name: string): string => (typeof v === "string" && UUID.test(v) ? v : bad(`${name} isn't an id Crumb gave you.`));
@@ -121,16 +141,30 @@ export const REQUEST_WRITE_TOOLS = [
     },
   }),
   appTool({
+    name: "reply_with_files",
+    writes: true,
+    description: "Reply to a request with files attached. The customer gets it by email when they can be emailed. internal: true makes it a note only the team sees. Show the person the text before you send it. Without files, use reply_to_item.",
+    input: { properties: { short_id: SHORT_ID, body: { type: "string", description: "May be left out when the files say it all." }, files: FILES, internal: { type: "boolean" } }, required: ["short_id", "files"] },
+    async run({ session, args }) {
+      if (args.internal !== true) editor(session.user);
+      if (!(args.files as unknown[]).length) bad("files is empty. reply_to_item sends a reply without files.");
+      const [it] = await findItems(session.workspace.id, [String(args.short_id)]), ids = await keepFiles(session, args.files);
+      const r = ok(await createReply({ itemShortId: it!.shortId, body: text(args.body) ?? "", internal: args.internal === true, attachmentIds: ids }));
+      return { ok: true, short_id: it!.shortId, reply_id: r.replyId, files: ids.length, internal: args.internal === true, emailed: r.emailed };
+    },
+  }),
+  appTool({
     name: "reply_and_close",
     writes: true,
     description: "Answer the customer and close the request as shipped or declined in one step, so they get one email with the outcome and your words. For declined, the reply is the reason. Show the person the text before you send it.",
     input: {
-      properties: { short_id: SHORT_ID, body: { type: "string", description: "The reply the customer reads." }, outcome: { type: "string", enum: ["shipped", "declined"] } },
+      properties: { short_id: SHORT_ID, body: { type: "string", description: "The reply the customer reads." }, outcome: { type: "string", enum: ["shipped", "declined"] }, files: FILES },
       required: ["short_id", "body", "outcome"],
     },
-    async run({ session: { workspace }, args }) {
-      const [it] = await findItems(workspace.id, [String(args.short_id)]);
-      const r = ok(await replyAndSetStatus({ itemShortId: it!.shortId, body: String(args.body), status: args.outcome as "shipped" | "declined" }));
+    async run({ session, args }) {
+      editor(session.user);
+      const [it] = await findItems(session.workspace.id, [String(args.short_id)]);
+      const r = ok(await replyAndSetStatus({ itemShortId: it!.shortId, body: String(args.body), status: args.outcome as "shipped" | "declined", attachmentIds: await keepFiles(session, args.files) }));
       return { ok: true, short_id: it!.shortId, status: args.outcome, emailed: r.emailed, merged_emailed: r.mergedEmailed };
     },
   }),

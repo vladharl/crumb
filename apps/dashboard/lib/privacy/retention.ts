@@ -36,19 +36,42 @@ function cutoff(days: number): Date {
 
 // The source filter for a rule: its own source, or for "*" every source that
 // has no rule of its own in this workspace.
-function sourceFilter(rule: RetentionRule, others: string[], col: SQL) {
+function sourceFilter(rule: Pick<RetentionRule, "source">, others: string[], col: SQL) {
   if (rule.source !== "*") return sql`${col} = ${rule.source}`;
   if (others.length === 0) return sql`true`;
   return sql`${col} not in (${sql.join(others.map(o => sql`${o}`), sql`, `)})`;
 }
 
+/** What a rule deletes now: the rows of its kind that are past its days. */
+function due(rule: Pick<RetentionRule, "workspaceId" | "kind" | "source" | "days">, siblings: Pick<RetentionRule, "kind" | "source">[]): SQL {
+  const others = siblings.filter(s => s.kind === rule.kind && s.source !== "*").map(s => s.source), before = cutoff(rule.days);
+  // Built with lt() so the cutoff goes out typed: postgres.js throws on a Date inside a raw sql template.
+  switch (rule.kind) {
+    case "feedback": return and(eq(items.workspaceId, rule.workspaceId), lt(items.updatedAt, before), sourceFilter(rule, others, ITEM_SOURCE_KEY))!;
+    case "captures": return and(eq(inboundCaptures.workspaceId, rule.workspaceId), lt(inboundCaptures.createdAt, before), sourceFilter(rule, others, sql`${inboundCaptures.source}`))!;
+    case "replays": return and(eq(replaySessions.workspaceId, rule.workspaceId), lt(replaySessions.startedAt, before))!;
+    case "logs": return and(eq(items.workspaceId, rule.workspaceId), lt(itemLogs.createdAt, before))!;
+    default: return sql`false`;
+  }
+}
+
+/** How many records a rule would delete if it ran now. */
+export async function countDue(rule: Pick<RetentionRule, "workspaceId" | "kind" | "source" | "days">): Promise<number> {
+  const siblings = await db.select().from(retentionRules).where(eq(retentionRules.workspaceId, rule.workspaceId));
+  const n = { n: sql<number>`count(*)::int` }, where = due(rule, siblings);
+  const [row] = rule.kind === "feedback" ? await db.select(n).from(items).where(where)
+    : rule.kind === "captures" ? await db.select(n).from(inboundCaptures).where(where)
+      : rule.kind === "replays" ? await db.select(n).from(replaySessions).where(where)
+        : await db.select(n).from(itemLogs).innerJoin(items, eq(items.id, itemLogs.itemId)).where(where);
+  return row?.n ?? 0;
+}
+
 async function runRule(rule: RetentionRule, siblings: RetentionRule[], limit: number): Promise<number> {
-  const others = siblings.filter(s => s.kind === rule.kind && s.source !== "*").map(s => s.source);
-  const before = cutoff(rule.days);
+  const past = due(rule, siblings);
 
   if (rule.kind === "feedback") {
     const doomed = await db.select({ shortId: items.shortId }).from(items)
-      .where(and(eq(items.workspaceId, rule.workspaceId), lt(items.updatedAt, before), sourceFilter(rule, others, ITEM_SOURCE_KEY)))
+      .where(past)
       .limit(limit);
     let n = 0;
     for (let i = 0; i < doomed.length; i += 50) {
@@ -62,9 +85,8 @@ async function runRule(rule: RetentionRule, siblings: RetentionRule[], limit: nu
   }
 
   if (rule.kind === "captures") {
-    // Built with lt() so the cutoff goes out typed: postgres.js throws on a Date inside a raw sql template.
     const doomed = await db.select({ id: inboundCaptures.id }).from(inboundCaptures)
-      .where(and(eq(inboundCaptures.workspaceId, rule.workspaceId), lt(inboundCaptures.createdAt, before), sourceFilter(rule, others, sql`${inboundCaptures.source}`)))
+      .where(past)
       .limit(limit);
     if (doomed.length === 0) return 0;
     const ids = doomed.map(d => d.id);
@@ -76,7 +98,7 @@ async function runRule(rule: RetentionRule, siblings: RetentionRule[], limit: nu
 
   if (rule.kind === "replays") {
     const doomed = await db.select({ id: replaySessions.id }).from(replaySessions)
-      .where(and(eq(replaySessions.workspaceId, rule.workspaceId), lt(replaySessions.startedAt, before)))
+      .where(past)
       .limit(limit);
     if (doomed.length === 0) return 0;
     const ids = doomed.map(d => d.id);
@@ -89,7 +111,7 @@ async function runRule(rule: RetentionRule, siblings: RetentionRule[], limit: nu
   if (rule.kind === "logs") {
     const doomed = db.select({ id: itemLogs.itemId }).from(itemLogs)
       .innerJoin(items, eq(items.id, itemLogs.itemId))
-      .where(and(eq(items.workspaceId, rule.workspaceId), lt(itemLogs.createdAt, before)))
+      .where(past)
       .limit(limit);
     const rows = await db.delete(itemLogs).where(inArray(itemLogs.itemId, doomed)).returning({ id: itemLogs.itemId });
     return rows.length;
