@@ -26,7 +26,7 @@ const GAP: Parity = { kind: "gap" };
 
 /** How many actions MCP can't do yet, wholly or in part. Lower it when a tool
  *  closes one. Raising it needs a reason in the pull request. */
-export const OPEN_GAPS = 236;
+export const OPEN_GAPS = 239;
 
 /** By file, then by exported action. */
 export const PARITY: Record<string, Record<string, Parity>> = {
@@ -229,6 +229,7 @@ export const PARITY: Record<string, Record<string, Parity>> = {
   },
   "app/(app)/settings/integrations/FeedbackConnectorsActions.ts": {
     connectFeedbackSource: BROWSER,
+    startZendeskSignIn: BROWSER,
     estimateFeedbackBacklog: GAP,
     disconnectFeedbackSource: GAP,
     syncFeedbackNow: GAP,
@@ -427,6 +428,13 @@ export const PARITY: Record<string, Record<string, Parity>> = {
   },
   "app/(app)/thread/[shortId]/tell-actions.ts": {
     tell: GAP,
+  },
+  "app/start/actions.ts": {
+    saveAnswer: SCREEN,
+    finishSetup: SCREEN,
+    publishIdeasPage: GAP,
+    setEmailOthers: GAP,
+    setNewRequestsTo: GAP,
   },
   "ee/app/(app)/settings/billing/actions.ts": {
     createCheckoutSession: BROWSER,
