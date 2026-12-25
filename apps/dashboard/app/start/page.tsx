@@ -21,6 +21,7 @@ import { OPTIONS, QUESTIONS, readSetup, replyPlace, stepFrom, type SetupQuestion
 import type { Provider } from "@/lib/integrations/state";
 import type { ConnectionView } from "@/lib/integrations/feedback/connections";
 import { listConnections } from "@/lib/integrations/feedback/connections";
+import { offeredOptions } from "@/lib/integrations/feedback/offered";
 import { slackConfigured } from "@/lib/slack/install";
 import { linearConfigured } from "@/lib/integrations/linear";
 import { jiraConfigured } from "@/lib/integrations/jira";
@@ -128,8 +129,11 @@ export default async function StartPage(props: { searchParams: Promise<Record<st
 
   const cloud = isCloud();
   const showArr = can(await getPerms(), "arr.view");
-  const answers = readSetup(ws.setup);
   const conns = await listConnections(ws.id);
+  const inUse = conns.map(c => c.provider);
+  const answers = readSetup(ws.setup);
+  // A tool that isn't offered any more is no answer, unless it is connected.
+  if (answers.feedback && !offeredOptions([{ value: answers.feedback }], inUse).length) delete answers.feedback;
   const wantsRevenue = showArr && answers.revenue !== "none";
   const mine = await ownRequests(ws.id, wantsRevenue);
   const done = Object.fromEntries(QUESTIONS.map(q => [q, connectedTo(q, answers[q], ws, conns, mine)])) as Record<SetupQuestion, boolean>;
@@ -159,7 +163,7 @@ export default async function StartPage(props: { searchParams: Promise<Record<st
                 <Question
                   key={question} question={question} value={answers[question] ?? null} label={ASK[question].title} placeholder={ASK[question].placeholder}
                   // Forwarded email needs a mail domain on this server.
-                  options={OPTIONS[question].filter(o => o.value !== "email" || (process.env.CRUMB_INBOUND_DOMAIN?.trim() && inboundSecret()))}
+                  options={offeredOptions(OPTIONS[question], inUse).filter(o => o.value !== "email" || (process.env.CRUMB_INBOUND_DOMAIN?.trim() && inboundSecret()))}
                 />
                 {problem && <p className={s.problem} role="alert">{problem}</p>}
                 {answers[question] && <Connect q={question} pick={answers[question]!} step={step as 1 | 2 | 3} ws={ws} userId={user.id} on={done[question]} cloud={cloud} origin={origin} conns={conns} showArr={showArr} />}

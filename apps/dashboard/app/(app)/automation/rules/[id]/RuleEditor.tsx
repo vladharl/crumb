@@ -12,6 +12,7 @@ import { readLane } from "@/lib/flow/decide";
 import { LANE_NAME } from "@/lib/flow/place";
 import type { Caught } from "@/lib/flow/picture";
 import { labelOf, ruleName, SOURCE_OPTIONS, TYPE_OPTIONS, type Opt } from "@/lib/flow/sentence";
+import { offeredOptions } from "@/lib/integrations/feedback/offered";
 import { deleteRule, saveRule, tryRule, type RuleInput } from "../../actions";
 import s from "../../automation.module.css";
 
@@ -24,8 +25,8 @@ const ALSO: Opt[] = [
 ];
 
 /** One rule as a sentence, with what it would have caught below it. */
-export function RuleEditor({ initial, teams, people, areas, canFix }: {
-  initial: (RuleInput & { id: string }) | null; teams: Opt[]; people: Opt[]; areas: Opt[]; canFix: boolean;
+export function RuleEditor({ initial, teams, people, areas, sourcesInUse, canFix }: {
+  initial: (RuleInput & { id: string }) | null; teams: Opt[]; people: Opt[]; areas: Opt[]; sourcesInUse: string[]; canFix: boolean;
 }) {
   const router = useRouter();
   const toast = useToast();
@@ -85,7 +86,7 @@ export function RuleEditor({ initial, teams, people, areas, canFix }: {
           <span>When</span>
           <MultiPick ariaLabel="Type" none="anything" value={types} options={TYPE_OPTIONS} onChange={setTypes} />
           <span>comes from</span>
-          <MultiPick ariaLabel="Source" none="anywhere" value={sources} options={SOURCE_OPTIONS} onChange={setSources} />
+          <MultiPick ariaLabel="Source" none="anywhere" value={sources} options={offeredOptions(SOURCE_OPTIONS, [...sourcesInUse, ...sources])} onChange={setSources} />
           {areas.length > 0 && (
             <>
               <span>about</span>
