@@ -6,7 +6,8 @@ import { activeEmailProvider, emailConfigured } from "@/lib/email";
 import { readDiscord } from "@/lib/integrations/discord-config";
 import { trackersConnected } from "@/lib/tracker-sync";
 import { isCloud } from "@/lib/tier";
-import { hasSampleData } from "@/lib/samples";
+import { readPortal } from "@/lib/portal/config";
+import { hasSampleData, SAMPLE_ACCOUNT_EXTERNAL_ID } from "@/lib/samples";
 import { onPublicRoadmapSql } from "@/lib/roadmap";
 import { clearSampleData } from "@/app/(app)/settings/sample-actions";
 import { skipSetup } from "@/app/(app)/home/actions";
@@ -20,13 +21,15 @@ import { skipSetup } from "@/app/(app)/home/actions";
  */
 
 export type SetupFacts = {
+  // A tool is connected, or the get started guide (/start) ended with requests
+  // coming in some other way.
+  guideDone: boolean;
   widgetInstalled: boolean;
   productUrl: boolean;
   teammates: number;
   cloud: boolean;
   // A real provider (resend/smtp); null means the stdout fallback.
   emailProvider: { name: string; from: string } | null;
-  toolConnected: boolean;
   roadmapPublished: boolean;
 };
 
@@ -34,6 +37,14 @@ export type SetupStep = { title: string; detail: string; href: string; done: boo
 
 export function setupSteps(f: SetupFacts): SetupStep[] {
   const steps: SetupStep[] = [
+    {
+      title: "Connect your tools",
+      href: "/start",
+      done: f.guideDone,
+      detail: f.guideDone
+        ? "Done."
+        : "Where feedback, revenue and tickets are today.",
+    },
     {
       title: "Install the widget",
       href: "/settings/install",
@@ -67,14 +78,6 @@ export function setupSteps(f: SetupFacts): SetupStep[] {
       detail: f.emailProvider
         ? `Via ${f.emailProvider.name} (${f.emailProvider.from}).`
         : "Customers can't get email replies yet.",
-    },
-    {
-      title: "Connect a tool",
-      href: "/settings/integrations",
-      done: f.toolConnected,
-      detail: f.toolConnected
-        ? "Connected."
-        : "Slack, Zendesk, Jira and more.",
     },
     {
       title: "Publish your roadmap",
@@ -126,10 +129,12 @@ export async function SetupChecklist({ workspace, isAdmin, hasSamples, hideWhenD
     )),
     hasSamples ?? hasSampleData(ws),
     // Tools kept in their own tables; the rest are columns on the workspace.
-    db.execute<{ on: boolean }>(sql`SELECT
+    db.execute<{ on: boolean; requests: boolean }>(sql`SELECT
       EXISTS (SELECT 1 FROM integration_connections WHERE workspace_id = ${ws})
       OR EXISTS (SELECT 1 FROM analytics_connections WHERE workspace_id = ${ws})
-      OR EXISTS (SELECT 1 FROM signal_sources WHERE workspace_id = ${ws}) AS on`),
+      OR EXISTS (SELECT 1 FROM signal_sources WHERE workspace_id = ${ws}) AS on,
+      EXISTS (SELECT 1 FROM items i JOIN accounts a ON a.id = i.account_id
+        WHERE i.workspace_id = ${ws} AND a.external_crm_id IS DISTINCT FROM ${SAMPLE_ACCOUNT_EXTERNAL_ID}) AS requests`),
   ]);
 
   const steps = setupSteps({
@@ -139,7 +144,9 @@ export async function SetupChecklist({ workspace, isAdmin, hasSamples, hideWhenD
     teammates: team?.n ?? 0,
     cloud: isCloud(),
     emailProvider: emailConfigured() ? activeEmailProvider() : null,
-    toolConnected: Boolean(
+    guideDone: Boolean(
+      // Finished without a tool counts once requests have a way in.
+      (workspace.setup?.finishedAt && (otherTools[0]?.requests || readPortal(workspace.portal).enabled)) ||
       workspace.linearInstalledAt || workspace.jiraInstalledAt || workspace.githubInstalledAt ||
       workspace.slackInstalledAt || workspace.hubspotInstalledAt || workspace.salesforceInstalledAt ||
       workspace.teamsWebhookUrl || workspace.billingStripeKey || readDiscord(workspace.discord).guildId ||

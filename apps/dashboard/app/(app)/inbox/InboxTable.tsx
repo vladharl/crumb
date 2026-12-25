@@ -256,7 +256,7 @@ function renewsSoon(r: InboxRow, now: number): boolean {
 }
 
 export function InboxTable({
-  page: firstPage, setup, assignees, canWrite, isAdmin, views: savedViews, team, canShare, aiEntitled, initiatives, canManageInitiatives, clusterEnabled, emailConfigured,
+  page: firstPage, setup, assignees, canWrite, isAdmin, views: savedViews, team, canShare, aiEntitled, initiatives, canManageInitiatives, clusterEnabled, emailConfigured, emailOthers,
   nowMs: serverNowMs, aiUpgrade, decisionLog = false, unknownSenders = 0, unknownPanel = null,
 }: {
   // Messages from someone Crumb can't match to a customer, and the list that files them.
@@ -282,6 +282,8 @@ export function InboxTable({
   // A real email provider is set up (emailConfigured() in lib/email). Without
   // one, the status notes never promise an email.
   emailConfigured: boolean;
+  // workspaces.email_other_sources
+  emailOthers: boolean;
   nowMs: number;
   // Cloud Free only: the upgrade notice the locked cluster control reveals
   // (rendered on the server, where the plan + role live). Null hides it.
@@ -854,7 +856,7 @@ export function InboxTable({
     if (!status || selected.size === 0) return;
     if (needsReason(status, decisionLog)) { setBulkReason(status); return; }
     setBulkReason(null);
-    const reach = emailReach(movingRows);
+    const reach = emailReach(movingRows, emailOthers);
     if (!mayEmail(status, reach)) { applyStatus(status); return; }
     const label = statusLabel(status);
     void confirm({
@@ -1250,7 +1252,7 @@ export function InboxTable({
                 status={bulkReason}
                 count={movingRows.length}
                 emailConfigured={emailConfigured}
-                reach={emailReach(movingRows)}
+                reach={emailReach(movingRows, emailOthers)}
                 pending={pending}
                 onCancel={() => setBulkReason(null)}
                 onSubmit={reason => applyStatus(bulkReason, reason)}
@@ -1501,6 +1503,7 @@ export function InboxTable({
                         canWrite={canWrite}
                         canManageInitiatives={canManageInitiatives}
                         emailConfigured={emailConfigured}
+                        emailOthers={emailOthers}
                         merged={it.mergedIntoId !== null}
                         source={it.source}
                         mergedCount={it.mergedCount}

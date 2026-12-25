@@ -2,11 +2,11 @@
 
 import { may } from "@/lib/permissions";
 import { revalidatePath } from "next/cache";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { db, productAreas, queues, routingRules, workspaceUsers, workspaces, type RoutingMatch } from "@crumb/db";
 import { getActiveSession } from "@/lib/server";
 import { isDemo } from "@/lib/demo";
-import { ITEM_TYPES, KEYWORD_LIMIT, RULE_LIMIT } from "@/lib/routing";
+import { ITEM_TYPES, KEYWORD_LIMIT, matchesEverything, RULE_LIMIT } from "@/lib/routing";
 import { writeAgent } from "@/lib/agent/config";
 import { auditAs } from "@/lib/audit-server";
 import { NEVER_LIMIT, readDial, readFixAuto, readLimits, SHIP_PER_DAY } from "@/lib/fix/auto";
@@ -208,10 +208,17 @@ export async function saveRule(input: RuleInput): Promise<Result> {
   if (input.id) {
     await db.update(routingRules).set(values).where(and(eq(routingRules.id, input.id), eq(routingRules.workspaceId, ws.id)));
   } else {
-    const existing = await db.select({ position: routingRules.position }).from(routingRules).where(eq(routingRules.workspaceId, ws.id));
+    const existing = await db.select({ id: routingRules.id, position: routingRules.position, match: routingRules.match }).from(routingRules)
+      .where(eq(routingRules.workspaceId, ws.id)).orderBy(asc(routingRules.position));
     if (existing.length >= RULE_LIMIT) return { ok: false, error: `A workspace can have ${RULE_LIMIT} rules.` };
-    const position = existing.reduce((mx, r) => Math.max(mx, r.position), -1) + 1;
-    await db.insert(routingRules).values({ workspaceId: ws.id, position, ...values });
+    const last = existing.at(-1);
+    const next = (last?.position ?? -1) + 1;
+    // A rule under one that takes everything would never run, so it goes above it.
+    const above = last && matchesEverything(last.match) && !matchesEverything(match);
+    await db.transaction(async tx => {
+      if (above) await tx.update(routingRules).set({ position: next }).where(eq(routingRules.id, last.id));
+      await tx.insert(routingRules).values({ workspaceId: ws.id, position: above ? last.position : next, ...values });
+    });
   }
   await logRules(ws.id, input.id ? "changed" : "added", name);
   done();

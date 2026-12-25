@@ -43,7 +43,7 @@ export function OnboardForm({ token }: { token: string }) {
           }
           // Cookie was set by the action's response; navigate now that the
           // browser has it.
-          router.replace("/home");
+          router.replace("/start");
           router.refresh();
         });
       }}

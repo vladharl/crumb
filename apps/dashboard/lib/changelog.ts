@@ -154,8 +154,9 @@ async function audienceOf(
   };
   const [asked, follows, toldBefore] = await Promise.all([
     db
-      .select({ ...person, source: items.source })
+      .select({ ...person, source: items.source, others: workspaces.emailOtherSources })
       .from(items)
+      .innerJoin(workspaces, eq(workspaces.id, items.workspaceId))
       .innerJoin(accountUsers, eq(accountUsers.id, items.submitterId))
       .where(and(eq(items.workspaceId, workspaceId), eq(items.initiativeId, initiativeId))),
     db
@@ -171,7 +172,7 @@ async function audienceOf(
   const missed: Array<{ key: string; why: NotifySkipReason; source: string | null }> = [];
   for (const p of [
     ...asked.map(a => ({ ...a, reason: "asked" as const })),
-    ...follows.map(f => ({ ...f, source: WIDGET_SOURCE, reason: "follow" as const })),
+    ...follows.map(f => ({ ...f, source: WIDGET_SOURCE, others: false, reason: "follow" as const })),
   ]) {
     const key = addr(p.email);
     if (toldBefore.has(key)) {
@@ -179,8 +180,8 @@ async function audienceOf(
       continue;
     }
     // Askers by their item's source (only widget-origin ones opted into
-    // Crumb's loop, lib/feedback/source); everyone by their own prefs.
-    const plan = roadmapEmailPlan(p, p.source);
+    // Crumb's loop, lib/feedback/source, unless the workspace emails the others too); everyone by their own prefs.
+    const plan = roadmapEmailPlan(p, p.source, p.others);
     if (!plan.willEmail) missed.push({ key, why: plan.reason, source: p.source });
     else if (reached.get(key)?.reason !== "asked") {
       reached.set(key, { id: p.id, email: p.email, unsubToken: p.unsubToken, locale: p.locale, reason: p.reason });

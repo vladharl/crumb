@@ -123,6 +123,7 @@ function contextView(c: ItemContext | null, createdAt: Date | string = new Date(
 }
 
 type WorkspaceForThread = {
+  emailOtherSources: boolean;
   id: string;
   slug: string;
   trialEndsAt: Date | null;
@@ -577,6 +578,7 @@ async function loadThread(workspace: WorkspaceForThread, shortId: string, canMan
       notifyReplies: head.submitterNotifyReplies,
       notifyStatus: head.submitterNotifyStatus,
       emailConfigured: emailConfigured(),
+      emailOthers: workspace.emailOtherSources,
     }),
     mergedReach: reach,
     account: {
