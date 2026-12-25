@@ -108,12 +108,12 @@ export async function reassignUser(accountUserId: string, toAccountId: string): 
 
 // ─── CSV import ──────────────────────────────────────────────
 export type ImportResult =
-  | { ok: true; accountsCreated: number; usersCreated: number; usersUpdated: number; skipped: number }
+  | { ok: true; accountsCreated: number; usersCreated: number; usersUpdated: number; skipped: number; moved: Array<{ email: string; from: string; to: string }> }
   | { ok: false; error: string };
 
 // Columns: account_name, email, [name]. A header row (if its first cell looks
-// like a header) is skipped.
-export async function importAccountsCsv(text: string): Promise<ImportResult> {
+// like a header) is skipped. dryRun counts and changes nothing.
+export async function importAccountsCsv(text: string, opts: { dryRun?: boolean } = {}): Promise<ImportResult> {
   const { workspace, user } = await requireSession();
   if (!canManage(user)) return { ok: false, error: "Your role can't manage customers." };
   if (!can(await permsFor(user), "accounts.import")) return { ok: false, error: "Your role cannot import account data." };
@@ -133,6 +133,8 @@ export async function importAccountsCsv(text: string): Promise<ImportResult> {
   const accountByName = new Map(existingAccounts.map(a => [a.name.toLowerCase(), a.id]));
 
   let accountsCreated = 0, usersCreated = 0, usersUpdated = 0, skipped = 0;
+  const moved: Array<{ email: string; from: string; to: string }> = [];
+  const seen = new Set<string>();
   for (const cols of rows) {
     const accountName = (cols[0] ?? "").trim();
     const email = (cols[1] ?? "").trim().toLowerCase();
@@ -141,23 +143,28 @@ export async function importAccountsCsv(text: string): Promise<ImportResult> {
 
     let accountId = accountByName.get(accountName.toLowerCase());
     if (!accountId) {
-      const [a] = await db.insert(accounts).values({ workspaceId: workspace.id, name: accountName }).returning({ id: accounts.id });
-      accountId = a!.id;
+      accountId = opts.dryRun ? `new:${accountsCreated}`
+        : (await db.insert(accounts).values({ workspaceId: workspace.id, name: accountName }).returning({ id: accounts.id }))[0]!.id;
       accountByName.set(accountName.toLowerCase(), accountId);
       accountsCreated++;
     }
 
     const display = name || email.split("@")[0]!;
     const [existing] = await db
-      .select({ id: accountUsers.id })
-      .from(accountUsers)
+      .select({ id: accountUsers.id, accountId: accountUsers.accountId, accountName: accounts.name })
+      .from(accountUsers).innerJoin(accounts, eq(accounts.id, accountUsers.accountId))
       .where(and(eq(accountUsers.workspaceId, workspace.id), eq(accountUsers.email, email)))
       .limit(1);
     if (existing) {
-      await db.update(accountUsers).set({ accountId, name: display }).where(eq(accountUsers.id, existing.id));
+      if (existing.accountId !== accountId) moved.push({ email, from: existing.accountName, to: accountName });
+      // A row without a name keeps the one they have.
+      if (!opts.dryRun) await db.update(accountUsers).set({ accountId, ...(name ? { name } : {}) }).where(eq(accountUsers.id, existing.id));
       usersUpdated++;
     } else {
-      await db.insert(accountUsers).values({
+      // The same address twice in a preview is one new person.
+      if (seen.has(email)) { usersUpdated++; continue; }
+      seen.add(email);
+      if (!opts.dryRun) await db.insert(accountUsers).values({
         workspaceId: workspace.id,
         accountId,
         email,
@@ -168,9 +175,11 @@ export async function importAccountsCsv(text: string): Promise<ImportResult> {
     }
   }
 
-  revalidatePath("/settings/account-mapping");
-  revalidatePath("/accounts");
-  return { ok: true, accountsCreated, usersCreated, usersUpdated, skipped };
+  if (!opts.dryRun) {
+    revalidatePath("/settings/account-mapping");
+    revalidatePath("/accounts");
+  }
+  return { ok: true, accountsCreated, usersCreated, usersUpdated, skipped, moved };
 }
 
 // ─── Import requests from another tool ──────────────────────

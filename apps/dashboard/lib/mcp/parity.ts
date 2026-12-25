@@ -17,6 +17,8 @@ export type Parity =
   | { kind: "browser" }
   /** It only arranges, refreshes or explains a screen. */
   | { kind: "screen" }
+  /** No page shows it: the code stays, a team member can't reach it. */
+  | { kind: "unused" }
   /** Nothing does it yet. */
   | { kind: "gap" };
 
@@ -25,29 +27,30 @@ const part = (name: string, lacks: string): Parity => ({ kind: "part", tool: nam
 const approve = (name: string): Parity => ({ kind: "approve", tool: name });
 const BROWSER: Parity = { kind: "browser" };
 const SCREEN: Parity = { kind: "screen" };
+const UNUSED: Parity = { kind: "unused" };
 const GAP: Parity = { kind: "gap" };
 
 /** How many actions MCP can't do yet, wholly or in part. Lower it when a tool
  *  closes one. Raising it needs a reason in the pull request. */
-export const OPEN_GAPS = 214;
+export const OPEN_GAPS = 193;
 
 /** By file, then by exported action. */
 export const PARITY: Record<string, Record<string, Parity>> = {
   "app/(app)/accounts/[id]/actions.ts": {
-    setAccountChannels: GAP,
-    testAccountChannel: GAP,
-    setAccountHierarchy: GAP,
+    setAccountChannels: UNUSED,
+    testAccountChannel: UNUSED,
+    setAccountHierarchy: tool("update_customer"),
   },
   "app/(app)/accounts/[id]/people-actions.ts": {
-    getPerson: GAP,
-    unblockPerson: GAP,
-    setPersonLang: GAP,
+    getPerson: tool("get_person"),
+    unblockPerson: tool("update_person"),
+    setPersonLang: tool("update_person"),
   },
   "app/(app)/accounts/actions.ts": {
-    setAccountArr: GAP,
+    setAccountArr: tool("update_customer"),
   },
   "app/(app)/accounts/import/actions.ts": {
-    runAttributeImport: GAP,
+    runAttributeImport: tool("import_customers"),
   },
   "app/(app)/actions.ts": {
     completeTour: SCREEN,
@@ -94,7 +97,7 @@ export const PARITY: Record<string, Record<string, Parity>> = {
     draftFromShipped: GAP,
   },
   "app/(app)/field-values-actions.ts": {
-    setCustomValue: part("update_items", "custom fields on accounts"),
+    setCustomValue: tool("update_items"),
   },
   "app/(app)/help-actions.ts": {
     submitSupportRequest: GAP,
@@ -171,23 +174,25 @@ export const PARITY: Record<string, Record<string, Parity>> = {
     savePreferences: GAP,
   },
   "app/(app)/settings/account-mapping/actions.ts": {
-    createAccount: GAP,
-    renameAccount: GAP,
-    deleteAccount: GAP,
-    reassignUser: GAP,
-    importAccountsCsv: GAP,
-    importRequestsCsv: GAP,
+    createAccount: tool("update_customer"),
+    renameAccount: tool("update_customer"),
+    deleteAccount: approve("prepare_customer_delete"),
+    reassignUser: tool("update_person"),
+    importAccountsCsv: tool("import_people"),
+    importRequestsCsv: tool("import_requests"),
   },
   "app/(app)/settings/account-mapping/export/route.ts": {
-    GET: GAP,
+    GET: tool("list_people"),
   },
+  // Canny, Aha! and Productboard take a pasted key, so those imports stay on
+  // the page (connect_tool links to it).
   "app/(app)/settings/account-mapping/ideas-actions.ts": {
-    previewIdeas: GAP,
-    importIdeas: GAP,
+    previewIdeas: tool("import_salesforce_ideas"),
+    importIdeas: tool("import_salesforce_ideas"),
   },
   "app/(app)/settings/account-mapping/productboard-actions.ts": {
-    previewProductboard: GAP,
-    importProductboard: GAP,
+    previewProductboard: BROWSER,
+    importProductboard: BROWSER,
   },
   "app/(app)/settings/api-keys/actions.ts": {
     createApiKey: BROWSER,
@@ -334,7 +339,7 @@ export const PARITY: Record<string, Record<string, Parity>> = {
     deleteLine: GAP,
   },
   "app/(app)/settings/sample-actions.ts": {
-    clearSampleData: GAP,
+    clearSampleData: tool("clear_sample_data"),
   },
   "app/(app)/settings/scoring/actions.ts": {
     saveScoring: GAP,

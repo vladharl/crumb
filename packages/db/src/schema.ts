@@ -546,7 +546,7 @@ export const accounts = pgTable("accounts", {
   // are kept fresh on each sync. Billing and identity sources rank below both
   // (lib/arr-sources.ts): stripe, then the widget token, then intercom. Shown
   // as "from Stripe" and the like beside the ARR pill.
-  arrSource: varchar("arr_source", { length: 16 }).notNull().default("manual"), // manual | crm | stripe | token | intercom
+  arrSource: varchar("arr_source", { length: 16 }).notNull().default("manual"), // manual | crm | stripe | import | token | intercom
   // Last account digest sent to this account's people (workspaces.accountDigest).
   digestSentAt: timestamp("digest_sent_at", { withTimezone: true }),
   // CRM linkage (feature 1). Set when an account is matched to / created from a

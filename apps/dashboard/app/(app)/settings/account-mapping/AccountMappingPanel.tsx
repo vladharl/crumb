@@ -10,14 +10,14 @@ import { createAccount, renameAccount, deleteAccount, reassignUser, importAccoun
 export type UserView = { id: string; email: string; name: string };
 export type AccountView = { id: string; name: string; users: UserView[] };
 
-export function AccountMappingPanel({ initial, isManager, canImport = true, canExport = true }: { initial: AccountView[]; isManager: boolean; canImport?: boolean; canExport?: boolean }) {
+export function AccountMappingPanel({ initial, isManager, canImport = true, canExport = true, deleting }: { initial: AccountView[]; isManager: boolean; canImport?: boolean; canExport?: boolean; /** Opened to delete this one: it comes alone, asking. */ deleting?: string }) {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
   const requestsRef = useRef<HTMLInputElement>(null);
   const [newName, setNewName] = useState("");
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
-  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(deleting ?? null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [pbOpen, setPbOpen] = useState(false);
@@ -77,7 +77,7 @@ export function AccountMappingPanel({ initial, isManager, canImport = true, canE
 
   return (
     <div className="col gap-4">
-      {isManager && (
+      {isManager && !deleting && (
         <div className="row gap-2 center" style={{ flexWrap: "wrap" }}>
           <input
             className="input minw-relax"
@@ -109,7 +109,7 @@ export function AccountMappingPanel({ initial, isManager, canImport = true, canE
         <p className="text-sm muted" style={{ margin: 0 }}>No customers yet.</p>
       ) : (
         <div className="col gap-2">
-          {initial.map(acc => (
+          {initial.filter(a => !deleting || a.id === deleting).map(acc => (
             <div key={acc.id} style={{ border: "var(--border)", borderRadius: "var(--r-sm)", padding: "10px 12px" }} className="col gap-2">
               <div className="row between center" style={{ gap: 12, flexWrap: "wrap" }}>
                 {editing?.id === acc.id ? (
@@ -141,8 +141,8 @@ export function AccountMappingPanel({ initial, isManager, canImport = true, canE
                         {confirmDelete === acc.id ? (
                           <>
                             <span className="text-xs" style={{ color: "var(--err-text)" }}>Delete customer?</span>
-                            <Btn sm variant="danger" onClick={() => run(() => deleteAccount(acc.id), () => setConfirmDelete(null))} disabled={pending}>Delete</Btn>
-                            <Btn sm variant="ghost" onClick={() => setConfirmDelete(null)}>Cancel</Btn>
+                            <Btn sm variant="danger" onClick={() => run(() => deleteAccount(acc.id), () => { setConfirmDelete(null); if (deleting) router.replace("/settings/account-mapping"); })} disabled={pending}>Delete</Btn>
+                            <Btn sm variant="ghost" onClick={() => { setConfirmDelete(null); if (deleting) router.replace("/settings/account-mapping"); }}>Cancel</Btn>
                           </>
                         ) : (
                           <Btn sm variant="ghost" onClick={() => { setConfirmDelete(acc.id); setError(null); }}>Delete</Btn>

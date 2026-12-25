@@ -1,12 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Avatar, Card, PageHead, Pill, STATUS_LABELS } from "@crumb/ui";
-import { db, accounts, accountUsers, items } from "@crumb/db";
-import { and, eq, sql } from "drizzle-orm";
-import { alias } from "drizzle-orm/pg-core";
 import { getActiveSession } from "@/lib/server";
-import { statusMix } from "@/lib/insights/status-mix";
 import { formatDate, formatMonth } from "@/lib/timefmt";
+import { loadHero } from "./load";
 import { AccountArrEdit } from "./AccountArrEdit";
 import { getPerms } from "@/lib/permissions-server";
 import { can, may } from "@/lib/permissions";
@@ -15,35 +12,6 @@ import { arrSourceLabel } from "@/lib/arr-sources";
 import { hasFeature } from "@/lib/entitlements";
 import { accountRiskSignals } from "@/lib/insights/churn";
 import { riskReasons, riskWord } from "@/lib/insights/risk-words";
-
-const main = alias(items, "main");
-
-async function loadHero(workspaceId: string, accountId: string) {
-  const [account] = await db
-    .select()
-    .from(accounts)
-    .where(and(eq(accounts.workspaceId, workspaceId), eq(accounts.id, accountId)))
-    .limit(1);
-  if (!account) return null;
-
-  const [statsRows, [{ count: requesterCount }]] = await Promise.all([
-    db
-      .select({ status: main.status, count: sql<number>`COUNT(DISTINCT ${main.id})::int` })
-      .from(items)
-      // A request merged into another one counts as that one, once.
-      .innerJoin(main, eq(main.id, sql`COALESCE(${items.mergedIntoId}, ${items.id})`))
-      .where(eq(items.accountId, accountId))
-      .groupBy(main.status),
-    db
-      .select({ count: sql<number>`COUNT(*)::int` })
-      .from(accountUsers)
-      // Someone imported from a CRM who never wrote doesn't count.
-      .where(and(eq(accountUsers.accountId, accountId), sql`(EXISTS (SELECT 1 FROM items w WHERE w.submitter_id = account_users.id)
-        OR EXISTS (SELECT 1 FROM replies w WHERE w.account_user_id = account_users.id))`)),
-  ]);
-
-  return { account, stats: statusMix(statsRows), requesterCount };
-}
 
 export async function AccountHeroTile({ accountId }: { accountId: string }) {
   const { workspace: ws, user } = await getActiveSession();

@@ -17,6 +17,7 @@ import { can, may } from "@/lib/permissions";
 import { keyPerms } from "@/lib/permissions-db";
 import { SALESFORCE_TOOLS } from "./salesforce-tools";
 import { EXTENSION_TOOLS, OUTLOOK_TOOLS, ZENDESK_TOOLS } from "./app-tools";
+import { CUSTOMER_READ_TOOLS, CUSTOMER_WRITE_TOOLS } from "./customer-tools";
 import { REQUEST_READ_TOOLS } from "./request-read-tools";
 import { REQUEST_WRITE_TOOLS } from "./request-write-tools";
 import { errorMessage } from "@/lib/action-error";
@@ -98,7 +99,7 @@ const CURSOR_PROP = { type: "string", description: "next_cursor from the previou
 
 /** The scope a tool needs: the read tools need read, the rest write. */
 const WRITE_TOOLS = new Set(["update_item_status", "reply_to_item", "create_item", "assign_item", "salesforce_log_feedback", "zendesk_log_feedback", "outlook_log_feedback", "extension_log_feedback",
-  ...REQUEST_WRITE_TOOLS.map(t => t.name)]);
+  ...REQUEST_WRITE_TOOLS.map(t => t.name), ...CUSTOMER_WRITE_TOOLS.map(t => t.name)]);
 export const toolScope = (name: string): "read" | "write" => (WRITE_TOOLS.has(name) ? "write" : "read");
 
 // Made for the Crumb apps in Salesforce, Zendesk, Outlook and the browser, which
@@ -475,6 +476,8 @@ export const TOOLS: ToolDef[] = [
   },
   ...REQUEST_READ_TOOLS,
   ...REQUEST_WRITE_TOOLS,
+  ...CUSTOMER_READ_TOOLS,
+  ...CUSTOMER_WRITE_TOOLS,
   ...APP_TOOLS,
 ];
 

@@ -108,6 +108,12 @@ export type PlannedRequest = {
   status: VendorStatus;
   url: string | null;
   createdAt: string | null;
+  /** A product area of its own. Unset: the initiative's. */
+  areaKey?: string | null;
+  /** Default idea. */
+  type?: "bug" | "idea" | "question";
+  /** Names the record in the tool it came from (lib/import/assistant). Kept with the request, so the same one never comes in twice. */
+  record?: { tool: string; key: string };
 };
 export type PlannedInitiative = { featureId: string; name: string; description: string; status: "open" | "in_progress" | "shipped" | "parked"; areaKey: string | null };
 export type PlannedArea = { key: string; name: string; parentKey: string | null };
