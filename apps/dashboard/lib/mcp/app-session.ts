@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { and, eq, inArray } from "drizzle-orm";
 import { db, items, workspaces, workspaceUsers } from "@crumb/db";
 import type { Session } from "@/lib/auth";
@@ -18,9 +19,20 @@ type Prop = { type?: string; enum?: readonly string[]; items?: { type?: string; 
 type Schema = { properties: Record<string, Prop & Record<string, unknown>>; required?: readonly string[] };
 
 /** What a connection without the settings scope is told. */
-export const SETTINGS_SCOPE_HELP = "forbidden: this connection can't change settings. Connect Crumb again to allow it, or use an API key with Full admin access.";
+export const SETTINGS_SCOPE_HELP = "forbidden: this connection can't change settings or delete requests. Connect Crumb again to allow it, or use an API key with Full admin access.";
 
 export const bad = (msg: string): never => { throw new Error(msg); };
+
+// What nobody can undo takes two calls. The first changes nothing: it says what
+// would happen and gives a code. The second passes that code. The code is made
+// from what the first call showed, so it stops working when any of it changes,
+// and a repeated call doesn't do it twice. It is no secret: roles and scopes
+// decide who may, and the assistant asks the person.
+export const CODE = { type: "string", description: "The code from the call that showed what would happen. Pass it only after the person saw that and said yes." };
+export const codeOf = (...shown: unknown[]) => createHash("sha256").update(JSON.stringify(shown)).digest("hex").slice(0, 10);
+export const needCode = (given: unknown, code: string, from: string) => {
+  if (text(given) !== code) bad(`Nothing happened. That code doesn't fit, or something changed since. Call ${from} again and show the person what it says now.`);
+};
 
 const isA = (type: string | undefined, v: unknown) =>
   type === undefined || (type === "array" ? Array.isArray(v) : type === "integer" ? Number.isInteger(v)

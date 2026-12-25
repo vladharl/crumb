@@ -1,6 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { db, items, productAreas } from "@crumb/db";
 import { importProductMap, listScanRepos, placeRequestsWithAi, saveProductMap, scanRepoForMap, setAreaOwner } from "@/app/(app)/areas/actions";
 import { loadAreaTree, type Area } from "@/lib/areas";
@@ -9,7 +9,7 @@ import type { Session } from "@/lib/auth";
 import { flatten, subtreeEnd, type EditorRow } from "@/lib/map-outline";
 import { can, may } from "@/lib/permissions";
 import { cleanName, parseMapText } from "@/lib/product-map-parse";
-import { appTool, bad, findTeammate, inTurn, ok, text, usd } from "./app-session";
+import { appTool, bad, CODE, codeOf, findTeammate, inTurn, needCode, ok, text, usd } from "./app-session";
 
 // The product map: themes, their areas and sub-areas, by name. The page's
 // editor saves the whole map at once; these tools read it, change what was
@@ -121,7 +121,7 @@ export const MAP_WRITE_TOOLS = [
     name: "update_product_map",
     writes: true,
     description:
-      "Change the product map: add, rename, move and remove areas, and say who owns them. Everything you don't name stays. The steps run in the order add, rename, move, remove, owners, and nothing is saved when one of them can't be done. An area that holds requests isn't removed here, because they would lose their place: move the requests first with place_requests, or a person removes it on the map's page.",
+      "Change the product map: add, rename, move and remove areas, and say who owns them. Everything you don't name stays. The steps run in the order add, rename, move, remove, owners, and nothing is saved when one of them can't be done. Requests in an area you remove lose their place, so then the first call saves nothing and gives their number and a code. Move them first with place_requests, or call again with the same arguments and the code after the person's yes.",
     input: {
       properties: {
         add: { type: "array", maxItems: 100, items: { type: "string" }, description: `Paths like "${NAMES}". Missing levels above are made too, and one that exists is left alone.` },
@@ -129,6 +129,7 @@ export const MAP_WRITE_TOOLS = [
         move: { type: "array", maxItems: 100, items: pair({ area: AREA, under: "The theme or area to put it under, or \"top\" to make it a theme.", before: "Put it right above this one instead, at the same level." }, ["area"]) },
         remove: { type: "array", maxItems: 100, items: { type: "string" }, description: "Areas to take off, with what is under them." },
         owners: { type: "array", maxItems: 100, items: pair({ area: AREA, owner: "A teammate's email, \"me\" or \"nobody\"." }, ["area", "owner"]) },
+        code: CODE,
       },
     },
     async run({ session, args, link }) {
@@ -183,10 +184,11 @@ export const MAP_WRITE_TOOLS = [
           const put = m.before || anchor === null ? at : endOf(rest, at);
           rows = [...rest.slice(0, put), ...block.map(b => ({ ...b, depth: b.depth + shift })), ...rest.slice(put)];
         }
+        const lose: Array<{ area: string; requests: number }> = [];
         for (const who of list<string>("remove")) {
           const i = indexOf(rows, who), gone = rows.slice(i, endOf(rows, i));
           const [held] = await db.select({ n: sql<number>`count(*)::int` }).from(items).where(and(eq(items.workspaceId, ws), inArray(items.productAreaId, gone.map(g => g.id))));
-          if (held!.n) bad(`${pathAt(rows, i)} holds ${held!.n} request${held!.n === 1 ? "" : "s"}. Move them first, or a person removes it at ${link("/areas/edit")}. Nothing was changed.`);
+          if (held!.n) lose.push({ area: pathAt(rows, i), requests: held!.n });
           rows = rows.filter(r => !gone.includes(r));
         }
         const owners: Array<[string, string | null]> = [];
@@ -194,6 +196,12 @@ export const MAP_WRITE_TOOLS = [
           owners.push([rows[indexOf(rows, o.area)]!.id, /^nobody$/i.test(o.owner.trim()) ? null : (await findTeammate(session, o.owner)).id]);
         }
         if (rows.length > 400) bad(`The map holds up to 400 areas, and this would make ${rows.length}. Nothing was changed.`);
+
+        if (lose.length) {
+          const code = codeOf("update_product_map", ws, lose);
+          if (!text(args.code)) return { ok: false, saved: false, requests_that_lose_their_place: lose, code, open: link("/areas/edit") };
+          needCode(args.code, code, "update_product_map without a code");
+        }
 
         if (JSON.stringify(rows) !== before) ok(await saveProductMap(flatten(rows.map(r => ({ ...r, count: 0 })))));
         for (const [id, owner] of owners) ok(await setAreaOwner(id, owner));
@@ -205,19 +213,25 @@ export const MAP_WRITE_TOOLS = [
     name: "import_product_map",
     writes: true,
     description:
-      "Add a whole product map at once, from an outline, a Mermaid mindmap or JSON {\"themes\": [{\"name\", \"areas\": [{\"name\", \"children\"}]}]}. Three levels: themes, areas, sub-areas. In an outline or a mindmap, a single top line is taken for the product's name and dropped. It adds what is missing and removes nothing. Crumb's AI then puts up to 40 open requests on the map, for one of the workspace's AI actions, where the plan has AI. To replace a map, a person does it on the page (the answer has the link).",
-    input: { properties: { map: { type: "string", description: "The map as text." } }, required: ["map"] },
+      "Add a whole product map at once, from an outline, a Mermaid mindmap or JSON {\"themes\": [{\"name\", \"areas\": [{\"name\", \"children\"}]}]}. Three levels: themes, areas, sub-areas. In an outline or a mindmap, a single top line is taken for the product's name and dropped. It adds what is missing and removes nothing, unless replace is true. Crumb's AI then puts up to 40 open requests on the map, for one of the workspace's AI actions, where the plan has AI. replace: true throws the old map away first, with its owners and where every request sits. The first call then saves nothing and gives the numbers and a code. Call again with the code after the person's yes.",
+    input: { properties: { map: { type: "string", description: "The map as text." }, replace: { type: "boolean" }, code: CODE }, required: ["map"] },
     async run({ session, args, link }) {
       editor(session);
       const draft = parseMapText(String(args.map).slice(0, 100_000));
       if (!draft.themes.length) bad(draft.warnings[0] ?? "No areas found in that text.");
       const ws = session.workspace.id;
       return inTurn(ws, async () => {
-        const had = (await loadOutline(ws)).length;
-        const r = await importProductMap(draft.themes, "merge", "import");
+        const had = (await loadOutline(ws)).length, replace = args.replace === true && had > 0;
+        if (replace) {
+          const placed = await db.$count(items, and(eq(items.workspaceId, ws), isNotNull(items.productAreaId)));
+          const code = codeOf("import_product_map", ws, draft.themes, had, placed);
+          if (!text(args.code)) return { ok: false, saved: false, areas_that_go: had, requests_that_lose_their_place: placed, new_themes: draft.themes.map(t => t.name), warnings: draft.warnings, code };
+          needCode(args.code, code, "import_product_map without a code");
+        }
+        const r = await importProductMap(draft.themes, replace ? "replace" : "merge", "import");
         if (!r.ok) return bad(r.error === "too_many" ? "A map holds up to 400 areas. Nothing was added." : r.error);
         const now = await loadOutline(ws);
-        return { ok: true, areas_added: now.length - had, requests_placed_by_ai: r.placed, warnings: draft.warnings, map: now.map((_, i) => pathAt(now, i)), link: link("/areas"), to_replace_the_map: link("/areas?import=agent") };
+        return { ok: true, areas_added: replace ? now.length : now.length - had, ...(replace ? { areas_removed: had } : {}), requests_placed_by_ai: r.placed, warnings: draft.warnings, map: now.map((_, i) => pathAt(now, i)), link: link("/areas") };
       });
     },
   }),

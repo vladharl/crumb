@@ -1,6 +1,6 @@
 import "server-only";
-import { and, asc, eq, ne } from "drizzle-orm";
-import { db, initiatives, queues, tags, workspaceUsers } from "@crumb/db";
+import { and, asc, eq, inArray, ne, notInArray } from "drizzle-orm";
+import { db, initiatives, items, queues, tags, workspaceUsers } from "@crumb/db";
 import { STATUS_LABELS } from "@crumb/ui";
 import { loadPendingCaptures } from "@/app/(app)/inbox/captures";
 import { loadSetup, loadView } from "@/app/(app)/inbox/load";
@@ -18,7 +18,7 @@ import { can, may } from "@/lib/permissions";
 import { approvalQueue } from "@/lib/portal/server";
 import { loadUnsorted } from "@/lib/signals/evidence";
 import { ME, NONE, opOf, opsFor, type Cond, type Field } from "@/lib/views/query";
-import { appTool, bad, findItems, findTeammate, text, usd, type Args } from "./app-session";
+import { appTool, bad, codeOf, findItems, findTeammate, text, usd, type Args } from "./app-session";
 import { findView } from "./views";
 
 // Reading requests the way the Inbox and a request's page show them.
@@ -69,6 +69,17 @@ const person = (p: TellPerson) => ({
   person_id: p.submitterId, name: p.name, account: p.accountName, asked_on: p.shortId, told: p.told,
   can_email: p.how === "email", why_not: p.reason ?? null, link: p.sourceUrl,
 });
+
+/** What a delete takes with it. prepare_delete shows it and delete_requests checks that it is still so. */
+export async function deletePlan({ workspace, user }: Session, args: Args) {
+  if (!may(user, "settings.manage")) bad("Only workspace admins can delete requests.");
+  const spam = args.spam === true, withMerged = args.with_merged === true;
+  if (spam && withMerged) bad("with_merged doesn't go with spam: it would block everyone who sent one of them.");
+  const rows = await findItems(workspace.id, args.short_ids as string[]), ids = rows.map(r => r.id);
+  const merged = await db.$count(items, and(eq(items.workspaceId, workspace.id), inArray(items.mergedIntoId, ids), notInArray(items.id, ids)));
+  const requests = rows.map(r => ({ short_id: r.shortId, title: r.title })).sort((a, b) => a.short_id.localeCompare(b.short_id));
+  return { spam, withMerged, merged, requests, code: codeOf("delete_requests", workspace.id, requests, spam, withMerged, merged) };
+}
 
 export const REQUEST_READ_TOOLS = [
   appTool({
@@ -289,21 +300,22 @@ export const REQUEST_READ_TOOLS = [
   }),
   appTool({
     name: "prepare_delete",
-    description: "Get a link to a Crumb page where an admin can delete requests, or mark them as spam and block who sent them. This deletes nothing: the person opens the link, sees the list and confirms there, because a deleted request can't be brought back.",
+    description: "See what deleting requests would do, or marking them as spam, which also blocks who sent them. This deletes nothing. It gives the code that delete_requests needs, and a page where the person can do it instead. A deleted request can't be brought back. Admins only.",
     input: {
       properties: {
         short_ids: { type: "array", items: { type: "string" }, maxItems: 50, description: "Up to 50 short ids." },
         spam: { type: "boolean", description: "Mark as spam: also blocks the people who sent them." },
+        with_merged: { type: "boolean", description: "Also delete the requests that were merged into these. Without it, those come back as requests of their own. Not with spam." },
       },
       required: ["short_ids"],
     },
-    async run({ session: { workspace, user }, args, link }) {
-      if (!may(user, "settings.manage")) bad("Only workspace admins can delete requests.");
-      const rows = await findItems(workspace.id, args.short_ids as string[]);
+    async run({ session, args, link }) {
+      const p = await deletePlan(session, args);
       return {
-        nothing_deleted_yet: true,
-        requests: rows.map(r => ({ short_id: r.shortId, title: r.title })),
-        open_to_confirm: link(`/items/delete?ids=${rows.map(r => r.shortId).join(",")}${args.spam === true ? "&spam=1" : ""}`),
+        nothing_deleted_yet: true, spam: p.spam, requests: p.requests,
+        ...(p.merged ? { [p.withMerged ? "merged_requests_deleted_too" : "merged_requests_that_come_back"]: p.merged } : {}),
+        code: p.code, next: "delete_requests with the same arguments and this code",
+        open_to_confirm: link(`/items/delete?ids=${p.requests.map(r => r.short_id).join(",")}${p.spam ? "&spam=1" : ""}`),
       };
     },
   }),

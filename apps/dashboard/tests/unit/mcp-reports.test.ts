@@ -194,10 +194,15 @@ describe.skipIf(!reachable && !process.env.CI)("reports over MCP (db)", () => {
 
     expect(await call("pm", "update_topic", { topic: "Login", name: "Sign-in", description: "Can't get in" })).toMatchObject({ ok: true });
     for (const how of [{ merge_into: "Pricing" }, { retire: true }]) {
-      expect(await call("admin", "update_topic", { topic: "Sign-in", ...how })).toMatchObject({ ok: false, needs_a_person: true, feedback_in_it: 2, open_to_decide: expect.stringContaining(`/signals/topics/${topicId}`) });
+      expect(await call("admin", "update_topic", { topic: "Sign-in", ...how })).toMatchObject({ ok: false, changed: false, feedback_in_it: 2, code: expect.any(String), open_to_decide: expect.stringContaining(`/signals/topics/${topicId}`) });
     }
     expect((await call("viewer", "list_topics", { topic: "Sign-in", history: true }))).toMatchObject({ name: "Sign-in", feedback: 2, versions: expect.any(Array), changes: expect.any(Array) });
+    const m = await call("pm", "update_topic", { topic: "Sign-in", merge_into: "Pricing" });
+    // The code says merge, so it doesn't retire.
+    expect((await call("pm", "update_topic", { topic: "Sign-in", retire: true, code: m.code })).error).toMatch(/Nothing happened/);
     expect(await call("pm", "update_topic", { topic: "Pricing", retire: true })).toMatchObject({ ok: true, retired: "Pricing" });
+    const r = await call("pm", "update_topic", { topic: "Sign-in", retire: true });
+    expect(await call("pm", "update_topic", { topic: "Sign-in", retire: true, code: r.code })).toMatchObject({ ok: true, retired: "Sign-in" });
   });
 
   it("previews outcomes, then adds each once", async () => {

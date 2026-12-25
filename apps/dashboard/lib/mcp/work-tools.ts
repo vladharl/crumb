@@ -16,7 +16,7 @@ import { loadThreadPipeline, type DealView } from "@/lib/pipeline-db";
 import { PROVIDER_NAMES, TARGET_NAMES, ticketError, type TicketProvider } from "@/lib/ticket-providers";
 import { trackersConnected } from "@/lib/tracker-sync";
 import { FIX_ACTIONS } from "@/lib/usage";
-import { appTool, bad, findItems, ok, text, usd } from "./app-session";
+import { appTool, bad, CODE, codeOf, findItems, needCode, ok, text, usd } from "./app-session";
 
 // What a request turns into: a ticket in the team's tracker, a deal it could
 // win, or a code fix. Each is the matching card on the request's page.
@@ -56,6 +56,9 @@ export async function findTarget(tool: TicketProvider, named: unknown): Promise<
 export const LANE_WORD: Record<Lane, string> = { fix: "auto_fix", product: "product_team", person: "teammate" };
 export const LANE_OF = Object.fromEntries(Object.entries(LANE_WORD).map(([k, v]) => [v, k])) as Record<string, Lane>;
 
+// Tied to the change itself: the yes is for what the person read.
+const fixCode = (f: { summary: string | null; diff: string | null; testDiff: string | null }) => codeOf("approve_fix", f.summary, f.diff, f.testDiff);
+
 export const WORK_READ_TOOLS = [
   appTool({
     name: "list_ticket_targets",
@@ -89,7 +92,7 @@ export const WORK_READ_TOOLS = [
   appTool({
     name: "get_fix",
     description:
-      "Where a request's code fix is: its state, the change and its test as diffs, the GitHub links, and why it needs a person. Also who handles the request (auto-fix, the product team or a teammate) and which rule and checks decided that. A held fix waits for a person: this returns the link to the page where they read and approve it.",
+      "Where a request's code fix is: its state, the change and its test as diffs, the GitHub links, and why it needs a person. Also who handles the request (auto-fix, the product team or a teammate) and which rule and checks decided that. A held fix waits for a person's yes: show them the change and the test, then approve_fix with the code, or turn_down_fix.",
     input: { properties: { short_id: SHORT_ID }, required: ["short_id"] },
     async run({ session, args, link }) {
       editor(session);
@@ -102,7 +105,7 @@ export const WORK_READ_TOOLS = [
           state: d.fix!.merged ? "merged" : d.fix!.turnedDown ? "turned_down" : f.status === "people" ? "needs_a_person" : f.status,
           why: f.status === "people" ? whyText(f.why) : null, detail: f.detail, summary: f.summary, changed_lines: f.changedLines, change: f.diff, test: f.testDiff,
           issue: f.issueUrl, pull_request: f.prUrl,
-          ...(f.status === "held" ? { open_to_approve: page, note: "The repository is public, so a person reads the change before it goes to GitHub. turn_down_fix says no." } : {}),
+          ...(f.status === "held" ? { code: fixCode(f), open_to_approve: page, note: "The repository is public, so a person reads the change before it goes to GitHub. approve_fix with this code says yes, turn_down_fix says no." } : {}),
         } : null,
         handled_by: r && {
           who: LANE_WORD[r.lane], rule: r.decision?.rule ?? null, stopped_because: r.decision ? stopText(r.decision.stopped, r.dial) : null,
@@ -114,6 +117,21 @@ export const WORK_READ_TOOLS = [
 ];
 
 export const WORK_WRITE_TOOLS = [
+  appTool({
+    name: "approve_fix",
+    writes: true,
+    description: "Say yes to a fix that waits in Crumb: it goes to the public GitHub repository, where it is tested and becomes a pull request. Call get_fix first, show the person the whole change and its test, and pass its code after their yes. Needs a role that may approve fixes, and someone else's request for the fix unless you are the only one who may.",
+    input: { properties: { short_id: SHORT_ID, code: CODE }, required: ["short_id", "code"] },
+    async run({ session, args }) {
+      editor(session);
+      const it = await oneItem(session, args.short_id), f = (await loadThread(session.workspace, it.shortId, true))?.fix?.latest;
+      if (f?.status !== "held") return bad(`No fix waits for an answer on ${it.shortId}.`);
+      needCode(args.code, fixCode(f), "get_fix");
+      const r = await decideFix(it.shortId, true);
+      if (!r.ok) bad(r.error === "forbidden" ? "Your role can't approve fixes." : r.error);
+      return { ok: true, short_id: it.shortId, approved: true };
+    },
+  }),
   appTool({
     name: "create_ticket",
     writes: true,

@@ -27,7 +27,7 @@ const reachable = await db.execute(sql`select 1`).then(() => true, () => false);
 const tag = randomUUID().slice(0, 8);
 const ORIGINAL = ["assign_item", "create_item", "get_item", "list_accounts", "list_items", "list_roadmap", "reply_to_item", "search_items", "update_item_status"];
 
-type Who = "admin" | "pm" | "noArr" | "viewer" | "other" | "chatgpt" | "reader";
+type Who = "admin" | "pm" | "noArr" | "viewer" | "other" | "chatgpt" | "reader" | "settings";
 const keys = {} as Record<Who, string>;
 let ws = "", ada = "", bo = "", cap = "", review = "";
 const wsIds: string[] = [];
@@ -64,7 +64,7 @@ describe.skipIf(!reachable && !process.env.CI)("requests over MCP (db)", () => {
       await db.insert(apiKeys).values({ workspaceId, createdByWorkspaceUserId: by, name: who, tokenHash: k.hash, prefix: k.prefix, ...more });
     };
     await key("admin", ws, ada); await key("pm", ws, bo); await key("noArr", ws, cy); await key("viewer", ws, vi_); await key("other", o!.id, ot);
-    await key("chatgpt", ws, ada, { oauthClientId: gpt!.id }); await key("reader", ws, ada, { scopes: ["read"] });
+    await key("chatgpt", ws, ada, { oauthClientId: gpt!.id }); await key("reader", ws, ada, { scopes: ["read"] }); await key("settings", ws, ada, { scopes: ["read", "write", "settings"] });
 
     const [acme, birch] = await db.insert(accounts).values([{ workspaceId: ws, name: "Acme", arrCents: 4_800_000 }, { workspaceId: ws, name: "Birch", arrCents: 9_000_000 }]).returning({ id: accounts.id });
     const people = await db.insert(accountUsers).values([
@@ -184,6 +184,30 @@ describe.skipIf(!reachable && !process.env.CI)("requests over MCP (db)", () => {
     const r = await call("admin", "prepare_delete", { short_ids: ["fb-5"], spam: true });
     expect(r.open_to_confirm).toMatch(/\/items\/delete\?ids=FB-5&spam=1$/);
     expect(await row("FB-5")).toBeTruthy();
+  });
+
+  it("deletes what the preview showed, and only with the settings scope", async () => {
+    const add = async (n: number, mergedIntoId: string | null = null) => {
+      const like = await row("FB-1");
+      const [p] = await db.insert(accountUsers).values({ workspaceId: ws, accountId: like.accountId, email: `gone${n}-${tag}@acme.test`, name: "Gone", initials: "G" }).returning({ id: accountUsers.id });
+      return (await db.insert(items).values({ workspaceId: ws, accountId: like.accountId, submitterId: p!.id, seq: n, shortId: `FB-${n}`, title: `Gone ${n}`, body: "x", type: "idea", mergedIntoId } as typeof items.$inferInsert).returning({ id: items.id }))[0]!.id;
+    };
+    const first = await add(90); await add(91, first); await add(92);
+    const args = { short_ids: ["FB-90"] };
+    const p = await call("admin", "prepare_delete", args);
+    expect(p).toMatchObject({ requests: [{ short_id: "FB-90" }], merged_requests_that_come_back: 1 });
+    expect((await call("admin", "delete_requests", { ...args, code: p.code })).error).toMatch(/delete requests/);
+    expect((await call("settings", "delete_requests", { short_ids: ["FB-90", "FB-1"], code: p.code })).error).toMatch(/Nothing happened/);
+    expect((await call("settings", "delete_requests", { ...args, with_merged: true, code: p.code })).error).toMatch(/Nothing happened/);
+    expect(await row("FB-90")).toBeTruthy();
+    expect(await call("settings", "delete_requests", { ...args, code: p.code })).toEqual({ ok: true, deleted: 1, merged_requests_back: 1, people_blocked: 0 });
+    expect(await row("FB-90")).toBeUndefined();
+    expect(await row("FB-91")).toMatchObject({ mergedIntoId: null });
+
+    expect((await call("settings", "prepare_delete", { short_ids: ["FB-92"], spam: true, with_merged: true })).error).toMatch(/spam/);
+    const s = await call("settings", "prepare_delete", { short_ids: ["FB-91", "FB-92"], spam: true });
+    expect(await call("settings", "delete_requests", { short_ids: ["FB-92", "FB-91"], spam: true, code: s.code })).toMatchObject({ deleted: 2, people_blocked: 2 });
+    expect(await row("FB-1")).toBeTruthy();
   });
 
   it("answers the reviewer's suggestion", async () => {

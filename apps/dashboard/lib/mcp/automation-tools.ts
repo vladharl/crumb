@@ -26,7 +26,7 @@ import { offeredOptions } from "@/lib/integrations/feedback/offered";
 import { may } from "@/lib/permissions";
 import { ITEM_TYPES, KEYWORD_LIMIT, matchesEverything } from "@/lib/routing";
 import { decisionLogOn } from "@/lib/workflow";
-import { appTool, bad, findTeammate, ok, SETTINGS_SCOPE_HELP, text, type Args } from "./app-session";
+import { appTool, bad, CODE, codeOf, findTeammate, needCode, ok, SETTINGS_SCOPE_HELP, text, type Args } from "./app-session";
 import { findArea } from "./map-tools";
 import { named } from "./views";
 import { LANE_OF, LANE_WORD } from "./work-tools";
@@ -278,17 +278,21 @@ export const AUTOMATION_WRITE_TOOLS = [
   appTool({
     name: "delete_team",
     writes: true,
-    description: "Delete a team that has no requests and no rule. For a team in use it deletes nothing and returns the page where a person does it, because nobody can undo that. Admins only.",
-    input: { properties: { team: TEAM }, required: ["team"] },
+    description: "Delete a team. For one that has requests or rules, the first call deletes nothing and says how many, with a code. Call again with the code after the person's yes. Its requests then have no team, and its rules send to no team. Nobody can undo that. Admins only.",
+    input: { properties: { team: TEAM, code: CODE }, required: ["team"] },
     async run({ session, args, link }) {
       manager(session, "teams");
       const ws = session.workspace.id, t = named(await loadTeams(ws), args.team, "team");
       const [requests, rules] = await Promise.all([
         db.$count(items, and(eq(items.workspaceId, ws), eq(items.queueId, t.id))), db.$count(routingRules, and(eq(routingRules.workspaceId, ws), eq(routingRules.queueId, t.id))),
       ]);
-      if (requests || rules) return { ok: false, deleted: null, requests, rules, open: link("/automation/reply-times"), note: `${t.name} is in use. A person deletes it on this page. Its requests then have no team, and its rules send to no team.` };
+      if (requests || rules) {
+        const code = codeOf("delete_team", t.id, t.name, requests, rules);
+        if (!text(args.code)) return { ok: false, deleted: null, requests, rules, note: `${t.name} is in use. Its requests would have no team, and its rules would send to no team.`, code, open: link("/automation/reply-times") };
+        needCode(args.code, code, "delete_team without a code");
+      }
       ok(await deleteQueue(t.id));
-      return { ok: true, deleted: t.name };
+      return { ok: true, deleted: t.name, ...(requests || rules ? { requests_without_a_team: requests, rules_without_a_team: rules } : {}) };
     },
   }),
   appTool({

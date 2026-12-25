@@ -4,7 +4,7 @@ import { and, eq, sql } from "drizzle-orm";
 import type { OutgoingEmail } from "@/lib/email/provider";
 
 // The roadmap, product map, changelog and messages to many over MCP. What
-// matters most: nothing emails a crowd or drops anyone's work without a person.
+// matters most: nothing emails a crowd or drops anyone's work before a first call showed it.
 // End to end against Postgres.
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
@@ -137,11 +137,17 @@ describe.skipIf(!reachable && !process.env.CI)("planning and announcing over MCP
 
     // One wrong step saves none of them.
     for (const [args, says] of [
-      [{ add: ["New"], remove: ["Look"] }, /holds 2 requests/], [{ add: ["New"], remove: ["App"] }, /holds 2 requests/], [{ add: ["A / B / C / D"] }, /three/],
+      [{ add: ["New"], remove: ["Look"], code: "0123456789" }, /something changed/], [{ add: ["A / B / C / D"] }, /three/],
       [{ add: ["New"], move: [{ area: "App", under: "Invoices" }] }, /inside itself/], [{ move: [{ area: "Invoices", under: "Prices" }] }, /third level/],
       [{ rename: [{ area: "Look", name: "invoices" }] }, /already a/], [{ add: ["New"], owners: [{ area: "Nope", owner: "me" }] }, /No area/], [{ move: [{ area: "Look" }] }, /under or before/],
     ] as const) expect((await call("pm", "update_product_map", args)).error).toMatch(says);
     expect(await map()).toEqual(["App", "App / Look", "App / Invoices", "App / Invoices / PDF", "Billing", "Billing / Prices"]);
+
+    // An area with requests goes only with the code that said so.
+    const look = await call("pm", "update_product_map", { add: ["New"], remove: ["Look"] });
+    expect(look).toMatchObject({ saved: false, requests_that_lose_their_place: [{ area: "App / Look", requests: 2 }] });
+    expect(await map()).toContain("App / Look");
+    expect((await call("pm", "update_product_map", { remove: ["App"], code: look.code })).error).toMatch(/something changed/);
 
     expect((await call("pm", "update_product_map", { add: ["Billing / Look"], remove: ["PDF"] })).map).not.toContain("App / Invoices / PDF");
     expect((await call("pm", "place_requests", { short_ids: ["FB-3"], product_area: "Look" })).error).toMatch(/App \/ Look, Billing \/ Look/);
@@ -156,6 +162,23 @@ describe.skipIf(!reachable && !process.env.CI)("planning and announcing over MCP
     expect((await req("FB-1")).productAreaId).toBeTruthy();
     expect((await call("pm", "place_requests_with_ai")).error).toMatch(/AI isn't available/);
     expect(await call("pm", "scan_repo_for_map")).toMatchObject({ repos: [], connect_github: expect.stringContaining("#github") });
+  });
+
+  it("replaces a map with a code", async () => {
+    const [far] = await db.insert(workspaces).values({ slug: `mcpm-${tag}`, name: "Maps" }).returning({ id: workspaces.id });
+    const [u] = await db.insert(workspaceUsers).values({ workspaceId: far!.id, email: `maps-${tag}@crumb.test`, name: "Ma", initials: "M", role: "pm" }).returning({ id: workspaceUsers.id });
+    const k = newApiKey(), was = keys.other;
+    await db.insert(apiKeys).values({ workspaceId: far!.id, createdByWorkspaceUserId: u!.id, name: "maps", tokenHash: k.hash, prefix: k.prefix });
+    keys.other = k.raw;
+    await call("other", "import_product_map", { map: "# Old\n- Area\n# Two" });
+    const args = { map: "# New\n# Newer", replace: true };
+    const p = await call("other", "import_product_map", args);
+    expect(p).toMatchObject({ saved: false, areas_that_go: 3, requests_that_lose_their_place: 0, new_themes: ["New", "Newer"] });
+    expect(await map("other")).toEqual(["Old", "Old / Area", "Two"]);
+    expect((await call("other", "import_product_map", { map: "# Else\n# More", replace: true, code: p.code })).error).toMatch(/something changed/);
+    expect(await call("other", "import_product_map", { ...args, code: p.code })).toMatchObject({ ok: true, areas_removed: 3, areas_added: 2, map: ["New", "Newer"] });
+    keys.other = was;
+    await db.delete(workspaces).where(eq(workspaces.id, far!.id));
   });
 
   it("reads one area, with revenue only for who may see it", async () => {
@@ -176,21 +199,28 @@ describe.skipIf(!reachable && !process.env.CI)("planning and announcing over MCP
     expect((await call("pm", "suggest_roadmap_items", { short_ids: ["FB-3"] })).error).toMatch(/isn't set up/);
   });
 
-  it("drafts the announcement of a ship, and leaves the emails to a person", async () => {
+  it("publishes the announcement of a ship only after it showed who gets it", async () => {
     const r = await call("pm", "update_roadmap_item", { item: "IN-1", status: "shipped" });
     expect(r.announcement).toMatchObject({ title: "Themes", published: false, emails_people: 2, open_requests: 2 });
     const id = r.announcement.entry_id;
     expect(await call("pm", "save_changelog_entry", { entry_id: id, body: "Pick a look.", version: "2.0", links: [{ url: "https://acme.test/docs" }] })).toMatchObject({ published: false });
     const p = await call("pm", "publish_changelog_entry", { entry_id: id });
-    expect(p).toMatchObject({ published: false, emails_people: 2, open_to_publish: expect.stringMatching(new RegExp(`/changelog\\?entry=${id}$`)) });
+    expect(p).toMatchObject({ published: false, emails_people: 2, body: "Pick a look.", open_to_publish: expect.stringMatching(new RegExp(`/changelog\\?entry=${id}$`)) });
     expect((await db.select().from(changelogEntries).where(eq(changelogEntries.id, id)))[0]).toMatchObject({ publishedAt: null, body: "Pick a look.", version: "2.0" });
     expect((await call("pm", "list_changelog", { state: "draft" })).entries).toMatchObject([{ entry_id: id, publishing: { emails_people: 2 } }]);
     expect((await call("viewer", "list_changelog")).entries[0].publishing).toBeUndefined();
     expect((await call("pm", "move_roadmap_item", { item: "IN-1", column: "later" })).error).toMatch(/shipped/);
+    // A yes is for the text that was shown.
+    await call("pm", "save_changelog_entry", { entry_id: id, body: "Pick another look." });
+    expect((await call("pm", "publish_changelog_entry", { entry_id: id, code: p.code })).error).toMatch(/something changed/);
     expect(sent).toHaveLength(0);
+    const { code } = await call("pm", "publish_changelog_entry", { entry_id: id });
+    expect(await call("pm", "publish_changelog_entry", { entry_id: id, code, mark_shipped: true })).toMatchObject({ published: true, emailed: 2, marked_shipped: 2 });
+    expect(sent.map(m => m.to).sort()).toEqual([`kim-${tag}@acme.test`, `lee-${tag}@acme.test`]);
+    expect((await req("FB-1")).status).toBe("shipped");
   });
 
-  it("publishes an entry that emails nobody, once, and deletes none", async () => {
+  it("publishes an entry that emails nobody, once, and deletes it with a code", async () => {
     expect((await call("pm", "save_changelog_entry", { body: "x" })).error).toMatch(/title/);
     expect((await call("pm", "save_changelog_entry", { title: "x", links: [{ url: "javascript:alert(1)" }] })).error).toMatch(/web address/);
     const { entry_id } = await call("pm", "save_changelog_entry", { title: "Faster pages" });
@@ -198,14 +228,18 @@ describe.skipIf(!reachable && !process.env.CI)("planning and announcing over MCP
     expect((await call("viewer", "publish_changelog_entry", { entry_id })).error).toMatch(/role/);
     expect(await call("pm", "publish_changelog_entry", { entry_id })).toMatchObject({ published: true, emailed: 0 });
     expect((await call("pm", "publish_changelog_entry", { entry_id })).error).toMatch(/published already/);
-    expect(await call("pm", "prepare_changelog_delete", { entry_id })).toMatchObject({ nothing_deleted_yet: true });
-    expect(await db.select().from(changelogEntries).where(eq(changelogEntries.id, entry_id))).toHaveLength(1);
-    expect((await call("pm", "draft_changelog")).error).toMatch(/Nothing moved to Shipped/);
+    const d = await call("pm", "prepare_changelog_delete", { entry_id });
+    expect(d).toMatchObject({ nothing_deleted_yet: true });
+    expect((await call("pm", "delete_changelog_entry", { entry_id })).error).toMatch(/code is required/);
+    expect((await call("pm", "delete_changelog_entry", { entry_id, code: "yes" })).error).toMatch(/Nothing happened/);
+    expect((await call("viewer", "delete_changelog_entry", { entry_id, code: d.code })).error).toMatch(/role/);
     expect((await call("pm", "draft_changelog", { entry_id })).error).toMatch(/isn't set up/);
+    expect(await call("pm", "delete_changelog_entry", { entry_id, code: d.code })).toEqual({ ok: true, deleted: "Faster pages" });
+    expect(await db.select().from(changelogEntries).where(eq(changelogEntries.id, entry_id))).toHaveLength(0);
     expect(sent).toHaveLength(0);
   });
 
-  it("counts a message to many and links to the page that sends it", async () => {
+  it("counts a message to many, and sends it once with the code", async () => {
     const r = await call("pm", "prepare_mass_message", { short_id: "FB-1", status: "planned", audience: "accounts", message: "Soon & free" });
     expect(r).toMatchObject({ nothing_sent_yet: true, who_asked: 1, would_get_it: 2 });
     const q = Object.fromEntries(new URL(r.open_to_check_and_send, "http://x").searchParams);
@@ -215,6 +249,16 @@ describe.skipIf(!reachable && !process.env.CI)("planning and announcing over MCP
     expect((await call("pm", "prepare_mass_message", { short_id: "FB-1", status: "planned", channel: "braze" })).error).toMatch(/isn't set up/);
     expect((await call("viewer", "prepare_mass_message", { short_id: "FB-1", status: "planned" })).error).toMatch(/role/);
     expect(await db.select().from(notices).where(eq(notices.workspaceId, ws))).toHaveLength(0);
+    const args = { short_id: "FB-1", status: "planned", audience: "accounts", message: "Soon & free", code: r.code };
+    expect((await call("pm", "send_mass_message", { ...args, message: "Now" })).error).toMatch(/something changed/);
+    expect((await call("viewer", "send_mass_message", args)).error).toMatch(/role/);
+    expect((await call("other", "send_mass_message", args)).error).toMatch(/not_found/);
+    const s = await call("pm", "send_mass_message", args);
+    expect(s).toMatchObject({ ok: true, going_out_to: 2 });
+    // The same call again is no second message.
+    expect((await call("pm", "send_mass_message", args)).error).toMatch(/something changed/);
+    expect(await db.select().from(notices).where(eq(notices.workspaceId, ws))).toHaveLength(1);
+    await db.delete(notices).where(eq(notices.workspaceId, ws));
     expect(sent).toHaveLength(0);
   });
 

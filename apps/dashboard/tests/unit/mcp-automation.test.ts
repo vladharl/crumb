@@ -4,7 +4,7 @@ import { eq, sql } from "drizzle-orm";
 
 // Rules, teams, alerts and auto-fix over MCP, end to end against Postgres.
 // GitHub and Slack are answered here. What matters most: only a connection that may
-// change settings lets a fix go live unread, and none empties a team that has requests.
+// change settings lets a fix go live unread, and a team in use goes only after a first call said so.
 
 const h = vi.hoisted(() => ({ down: false, problem: null as string | null }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
@@ -122,14 +122,18 @@ describe.skipIf(!reachable && !process.env.CI)("automation over MCP (db)", () =>
     expect(await db.select().from(routingRules).where(eq(routingRules.workspaceId, ws))).toEqual(before);
   });
 
-  it("changes teams, and leaves one in use to a person", async () => {
+  it("changes teams, and deletes one in use with a code", async () => {
     expect(await call("admin", "save_team", { team: "Support", name: "Helpdesk" })).toMatchObject({ team: "Helpdesk" });
     expect(await call("viewer", "list_teams")).toMatchObject({ usual_hours: 24, teams: [{ name: "Helpdesk", answer_within_hours: 4, reminder_to: mail("admin"), requests: 0 }] });
     await call("admin", "save_team", { team: "Helpdesk", answer_within_hours: 0, reminder_to: "none" });
     expect((await call("pm", "list_teams")).teams[0]).toMatchObject({ answer_within_hours: null, reminder_to: null });
     expect((await call("pm", "save_team", { name: "Mine" })).error).toMatch(/role/);
-    expect(await call("admin", "delete_team", { team: "Helpdesk" })).toMatchObject({ ok: false, rules: 1, open: expect.stringContaining("/automation/reply-times") });
+    const used = await call("admin", "delete_team", { team: "Helpdesk" });
+    expect(used).toMatchObject({ ok: false, rules: 1, open: expect.stringContaining("/automation/reply-times") });
+    expect((await call("admin", "delete_team", { team: "Helpdesk", code: "no" })).error).toMatch(/Nothing happened/);
     expect(await db.$count(queues, eq(queues.workspaceId, ws))).toBe(1);
+    expect(await call("admin", "delete_team", { team: "Helpdesk", code: used.code })).toMatchObject({ ok: true, deleted: "Helpdesk", rules_without_a_team: 1 });
+    expect(await db.$count(queues, eq(queues.workspaceId, ws))).toBe(0);
     await call("admin", "save_team", { name: "Empty" });
     expect(await call("admin", "delete_team", { team: "Empty" })).toEqual({ ok: true, deleted: "Empty" });
   });

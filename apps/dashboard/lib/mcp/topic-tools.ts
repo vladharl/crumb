@@ -11,7 +11,7 @@ import { listSignals, releaseDetail, releaseList, signalOptions, signalSummary }
 import { parseSignalScope, RANGES, type SignalScope } from "@/lib/signals/scope";
 import { accountIdsByName } from "@/lib/signals/store";
 import { releaseTopics, taxonomyHistory, topicDetail, topicTable, type TopicRow } from "@/lib/signals/topic-query";
-import { appTool, bad, ok, text, usd, type Args } from "./app-session";
+import { appTool, bad, CODE, codeOf, needCode, ok, text, usd, type Args } from "./app-session";
 import { named } from "./views";
 
 // Reviews, comments and surveys that aren't requests ("feedback"), and the
@@ -188,11 +188,11 @@ export const TOPIC_WRITE_TOOLS = [
     name: "update_topic",
     writes: true,
     description:
-      "Rename or describe a topic, move it under another one, or keep one the AI found (keep: true). merge_into and retire drop how its feedback is sorted and nobody can undo that, so with feedback in it they return the link where a person does it.",
+      "Rename or describe a topic, move it under another one, or keep one the AI found (keep: true). merge_into and retire drop how its feedback is sorted and nobody can undo that, so with feedback in it the first call changes nothing and says what would move, with a code. Call again with the code after the person's yes.",
     input: {
       properties: {
         topic: TOPIC, name: { type: "string" }, description: { type: "string", description: "An empty text clears it." }, parent: { type: "string", description: "The topic to move it under, or \"none\" for the top level." },
-        keep: { type: "boolean" }, merge_into: { type: "string", description: "The topic that gets its feedback." }, retire: { type: "boolean" },
+        keep: { type: "boolean" }, merge_into: { type: "string", description: "The topic that gets its feedback." }, retire: { type: "boolean" }, code: CODE,
       },
       required: ["topic"],
     },
@@ -208,7 +208,11 @@ export const TOPIC_WRITE_TOOLS = [
         const into = args.merge_into === undefined ? null : named(all, args.merge_into, "topic");
         const n = await db.$count(signals, and(eq(signals.workspaceId, session.workspace.id), inArray(signals.topicId, [t.id, ...t.children.map(c => c.id)])));
         if (n || t.children.length) {
-          return { ok: false, needs_a_person: true, feedback_in_it: n, sub_topics: t.children.map(c => c.name), open_to_decide: link(`/signals/topics/${t.id}`), note: into ? `Merge there, and pick "${into.name}".` : "Retire is there." };
+          const subs = t.children.map(c => c.name), code = codeOf("update_topic", t.id, t.name, into?.id ?? null, n, subs);
+          if (!text(args.code)) {
+            return { ok: false, changed: false, feedback_in_it: n, sub_topics: subs, then: into ? `All its feedback moves to "${into.name}", and this topic goes away.` : "Its feedback goes back to no topic, and Crumb stops putting new feedback in it.", code, open_to_decide: link(`/signals/topics/${t.id}`) };
+          }
+          needCode(args.code, code, "update_topic without a code");
         }
         ok(await changeTopic(t.id, into ? { kind: "merge", intoId: into.id } : { kind: "retire" }));
         return { ok: true, [into ? "merged_into" : "retired"]: into?.name ?? t.name };

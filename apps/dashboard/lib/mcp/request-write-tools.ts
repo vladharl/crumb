@@ -21,7 +21,9 @@ import { contentTypeAllowed, storeFile } from "@/lib/attachments/store";
 import type { Session } from "@/lib/auth";
 import { may } from "@/lib/permissions";
 import { cleanPromise } from "@/lib/promise";
-import { appTool, bad, findItems, findTeammate, ok, text } from "./app-session";
+import { deletePlan } from "./request-read-tools";
+import { deleteItems } from "@/app/(app)/items/delete-actions";
+import { appTool, bad, CODE, findItems, findTeammate, needCode, ok, text } from "./app-session";
 
 // Changing requests the way the Inbox and a request's page do. Tools that can
 // email a customer are apart from the ones that can't, so an assistant's
@@ -53,6 +55,22 @@ const uuid = (v: unknown, name: string): string => (typeof v === "string" && UUI
 const editor = (user: Parameters<typeof may>[0]) => { if (!may(user, "requests.edit")) bad("forbidden"); };
 
 export const REQUEST_WRITE_TOOLS = [
+  appTool({
+    name: "delete_requests",
+    writes: true,
+    settings: true,
+    description: "Delete requests for good, with their replies and files, or mark them as spam, which deletes them and blocks who sent them. Emails nobody. Call prepare_delete first, show the person the list, and pass the same arguments and its code after their yes. Admins only.",
+    input: {
+      properties: { short_ids: { type: "array", items: { type: "string" }, maxItems: 50 }, spam: { type: "boolean" }, with_merged: { type: "boolean" }, code: CODE },
+      required: ["short_ids", "code"],
+    },
+    async run({ session, args }) {
+      const p = await deletePlan(session, args);
+      needCode(args.code, p.code, "prepare_delete");
+      const r = ok(await deleteItems(p.requests.map(x => x.short_id), p.spam ? "spam" : "delete", p.withMerged));
+      return { ok: true, deleted: r.deleted, merged_requests_back: r.restored, people_blocked: r.blocked };
+    },
+  }),
   appTool({
     name: "update_items",
     writes: true,

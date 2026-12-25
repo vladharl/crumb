@@ -4,7 +4,7 @@ import { and, eq, sql } from "drizzle-orm";
 
 // Tickets, deals and code fixes over MCP, end to end against Postgres. GitHub
 // and the start of a fix are answered here. What matters most: no second
-// ticket by accident, and no assistant approves a fix.
+// ticket by accident, and a yes to a fix is for the change that was shown.
 
 const h = vi.hoisted(() => ({ n: 0, issues: [] as Array<{ repo: string; title: string }>, started: [] as string[], published: 0, down: false }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
@@ -139,13 +139,20 @@ describe.skipIf(!reachable && !process.env.CI)("tickets, deals and fixes over MC
     expect((await call("pm", "link_deal", { short_id: "FB-1", deal: "Acme expansion", unlink: true })).error).toMatch(/isn't linked/);
   });
 
-  it("shows a held fix and leaves the yes to a person", async () => {
+  it("shows a held fix, and takes a yes only for what it showed", async () => {
     expect((await call("viewer", "get_fix", { short_id: "FB-1" })).error).toMatch(/role/);
     const got = await call("admin", "get_fix", { short_id: "FB-1" });
     expect(got).toMatchObject({ fix: { state: "held", change: "- a\n+ b", test: "+ t", open_to_approve: expect.stringContaining("/thread/FB-1") }, handled_by: { who: "auto_fix", rule: "Small bugs" } });
-    // No tool takes a yes, in any spelling.
     expect((await call("admin", "turn_down_fix", { short_id: "FB-1", yes: true })).error).toMatch(/yes/);
+    const code = got.fix.code;
+    expect((await call("pm", "approve_fix", { short_id: "FB-1", code: "yes" })).error).toMatch(/Nothing happened/);
+    await db.update(fixRuns).set({ diff: "- a\n+ evil" }).where(eq(fixRuns.itemId, fb["FB-1"]!));
+    expect((await call("admin", "approve_fix", { short_id: "FB-1", code })).error).toMatch(/something changed/);
+    await db.update(fixRuns).set({ diff: "- a\n+ b" }).where(eq(fixRuns.itemId, fb["FB-1"]!));
+    expect((await call("viewer", "approve_fix", { short_id: "FB-1", code })).error).toMatch(/role/);
     expect(h.published).toBe(0);
+    expect(await call("admin", "approve_fix", { short_id: "FB-1", code })).toMatchObject({ approved: true });
+    expect(h.published).toBe(1);
 
     expect(await call("pm", "turn_down_fix", { short_id: "FB-1" })).toMatchObject({ turned_down: true });
     expect(await call("pm", "get_fix", { short_id: "FB-1" })).toMatchObject({ fix: { state: "turned_down" }, handled_by: { who: "teammate" } });

@@ -102,7 +102,7 @@ API keys let an AI assistant read and triage your workspace over [MCP](#mcp-serv
 - The full key (`crumb_sk_…`) is shown once, with a Copy button. Crumb stores only a SHA-256 hash.
 - A key acts as the teammate who created it, with that person's **current** role: admins and PMs can read and write, viewers can read and post internal notes. Status changes and replies made with the key are attributed to its creator. Demoting the creator narrows the key at once.
 - Revoking a key takes effect on the next request. Removing the creator from the team deletes their keys, and the remove dialog lists them first.
-- Each key has scopes, picked when it is made: **Read only** (`read`), **Read and write** (`read`, `write`), **Read, write and security log** (adds `admin`) or **Full admin** (adds `admin` and `settings`). `settings` lets the key change settings, connections, team and privacy over MCP. Keys made before scopes existed have `read` and `write`, and an older Full admin key doesn't have `settings`. A scope never gives more than the creator's role allows, and a custom role that hides ARR also hides it from the key.
+- Each key has scopes, picked when it is made: **Read only** (`read`), **Read and write** (`read`, `write`), **Read, write and security log** (adds `admin`) or **Full admin** (adds `admin` and `settings`). `settings` lets the key change settings, connections, team and privacy over MCP, and delete requests. Keys made before scopes existed have `read` and `write`, and an older Full admin key doesn't have `settings`. A scope never gives more than the creator's role allows, and a custom role that hides ARR also hides it from the key.
 - Keys work on the [REST API v2](#rest-api-v2), `/api/mcp`, [`POST /api/v1/accounts/attributes`](#post-apiv1accountsattributes) (`write`) and [`GET /api/v1/audit-events`](#get-apiv1audit-events) (`admin`). The customer API does not accept them.
 
 ```
@@ -820,7 +820,7 @@ Crumb runs a [Model Context Protocol](https://modelcontextprotocol.io) server so
 
 **URL:** `https://<your Crumb origin>/api/mcp`
 
-**Signing in.** Claude and ChatGPT need only the URL. Add it as a custom connector, sign in to Crumb and choose Allow. The app registers itself at `POST /oauth/register` (RFC 7591) and finds the sign-in through `GET /.well-known/oauth-protected-resource` (RFC 9728). It gets the `read`, `write` and `settings` scopes, never `admin`, and acts as you, so it changes only the settings your role can change, and reads the security log only when your role can. Each tool that changes something is marked so, for the assistant to ask you first. ChatGPT doesn't get `settings` yet, and an app connected before `settings` existed gets it when you connect it again. Only redirect URLs on `claude.ai`, `claude.com`, `chatgpt.com` or http on localhost can register this way. Other apps are [registered by an admin](#oauth-apps). Disconnect it on **Settings → API keys → OAuth apps**.
+**Signing in.** Claude and ChatGPT need only the URL. Add it as a custom connector, sign in to Crumb and choose Allow. The app registers itself at `POST /oauth/register` (RFC 7591) and finds the sign-in through `GET /.well-known/oauth-protected-resource` (RFC 9728). It gets the `read`, `write` and `settings` scopes, never `admin`, and acts as you, so it changes only the settings your role can change, and reads the security log only when your role can. Each tool that changes something is marked so, for the assistant to ask you first. What nobody can undo takes two calls: the first shows what would happen and gives a code, and the second needs that code, which stops working when something changed in between. ChatGPT doesn't get `settings` yet, and an app connected before `settings` existed gets it when you connect it again. Only redirect URLs on `claude.ai`, `claude.com`, `chatgpt.com` or http on localhost can register this way. Other apps are [registered by an admin](#oauth-apps). Disconnect it on **Settings → API keys → OAuth apps**.
 
 **Connecting with a key.** **Settings → API keys** shows your exact URL and these snippets. For clients that speak HTTP:
 
@@ -934,7 +934,8 @@ These do what the Inbox and a request's page do, with the same rules. `tools/lis
 | `list_untold` | read | Customers who still have to hear the outcome |
 | `list_review_queue` | read | Messages, reviews and customer posts that wait to be sorted |
 | `list_waiting_on_me` | read | The Waiting on you list |
-| `prepare_delete` | read | A link where an admin confirms a delete or a spam block. The tool deletes nothing |
+| `prepare_delete` | read | What a delete or a spam block would take, with the code for `delete_requests`. Deletes nothing |
+| `delete_requests` | settings | Deletes requests for good, or marks them as spam. Admins only |
 | `update_items` | write | Type, owner, team, fields, reminder and suggestions on up to 50 requests. Emails no customer |
 | `update_statuses` | write | One status on up to 50 requests, with who decided |
 | `reply_and_close` | write | Reply and mark as shipped or declined, in one email |
@@ -953,7 +954,8 @@ These do what the Customers pages and the imports do.
 | `get_customer`, `get_person` | read | Everything a customer's page shows, and one person's details |
 | `list_people` | read | Every person with their customer. Needs the right to export |
 | `connect_tool` | read | The link where a person connects HubSpot, Stripe and others, and whether it is connected |
-| `prepare_customer_delete` | read | A link where a person confirms a delete. The tool deletes nothing |
+| `prepare_customer_delete` | read | What a delete would take, with the code for `delete_customer`. Deletes nothing |
+| `delete_customer` | write | Deletes a customer without requests, and its people |
 | `import_customers` | write | Up to 200 customers with revenue, custom fields and hierarchy |
 | `import_people` | write | Up to 200 people to their customers |
 | `import_requests` | write | Up to 100 requests read somewhere else, with their dates and statuses |
@@ -975,19 +977,22 @@ These do what the Roadmap, Areas, Changelog and Message many customers pages do.
 | `list_product_map` | read | Themes, areas and sub-areas with demand, revenue and plans, or one area in detail |
 | `list_changelog` | read | Drafts and published entries, and who publishing a draft would email |
 | `list_mass_messages` | read | Messages to everyone who asked, with how far each one is |
-| `prepare_mass_message` | read | Counts who would get a message and returns the link where a person sends it. The tool sends nothing |
-| `prepare_changelog_delete` | read | A link where a person deletes an entry. The tool deletes nothing |
+| `prepare_mass_message` | read | Counts who would get a message and gives the code for `send_mass_message`. Sends nothing |
+| `send_mass_message` | write | Sends one message to everyone who asked for a request |
+| `prepare_changelog_delete` | read | The entry that would go, with the code for `delete_changelog_entry`. Deletes nothing |
+| `delete_changelog_entry` | write | Deletes an entry for good |
 | `create_roadmap_item`, `update_roadmap_item` | write | Every field of a roadmap item. Emails nobody |
 | `move_roadmap_item` | write | Column and order. It moves a public item that has followers only with `email_followers: true` |
 | `place_requests` | write | Put up to 50 requests on a roadmap item or in a product area, or answer Crumb's suggestion |
-| `update_product_map` | write | Add, rename, move and remove areas, and set owners. An area that holds requests stays |
-| `import_product_map` | write | Add a whole map from an outline, a Mermaid mindmap or JSON. Removes nothing |
+| `update_product_map` | write | Add, rename, move and remove areas, and set owners. Removing an area that holds requests takes a second call with a code |
+| `import_product_map` | write | Add a whole map from an outline, a Mermaid mindmap or JSON. Removes nothing, unless `replace` is `true`, which takes a second call with a code |
 | `save_changelog_entry` | write | Write or change an entry. Emails nobody |
-| `publish_changelog_entry` | write | Publishes an entry that emails nobody. For the others it returns the numbers and the link where a person publishes |
+| `publish_changelog_entry` | write | Publishes an entry. One that emails people or has open requests takes a second call with a code |
 | `update_mass_messages` | write | Stop a message that is going out. For admins: the sending speed, and disconnecting Braze or Marketing Cloud |
 | `suggest_roadmap_items`, `scan_repo_for_map`, `place_requests_with_ai`, `draft_changelog` | write | Crumb's AI, on Cloud. `suggest_roadmap_items` uses one AI action per request, the others one per call |
 | `list_ticket_targets` | read | Which ticket tools are connected, and the teams, projects, repositories or tables of one, with the default |
-| `get_fix` | read | A request's code fix: its state, the change, the test and the GitHub links, plus who handles the request and why. A held fix comes with the link where a person approves it |
+| `get_fix` | read | A request's code fix: its state, the change, the test and the GitHub links, plus who handles the request and why. A held fix comes with the code for `approve_fix` |
+| `approve_fix` | write | Sends a held fix to the public repository. The code is tied to the change that `get_fix` showed |
 | `list_deals` | read | The CRM deals linked to a request, the others of the customers who ask for it, and their renewals |
 | `create_ticket` | write | Create a ticket in Linear, Jira, GitHub, Azure DevOps or ServiceNow and link it. A second one in the same tool needs `another: true` |
 | `link_ticket` | write | Link a ticket that exists by its link or key, or unlink it |
@@ -1007,7 +1012,7 @@ These do what the Roadmap, Areas, Changelog and Message many customers pages do.
 | `refresh_summary` | write | Crumb's AI writes a new summary, on Cloud. One AI action |
 | `list_topics`, `list_feedback`, `compare_releases` | read | Reviews and comments that aren't requests, the topics they sit in, and one app version next to the one before |
 | `get_topic_impact`, `get_topic_accuracy` | read | Whether customers who raised a topic left or bought more often, and how often the AI sorts right |
-| `add_topic`, `update_topic` | write | The topic tree. Merging or retiring a topic that holds feedback returns the link where a person does it |
+| `add_topic`, `update_topic` | write | The topic tree. Merging or retiring a topic that holds feedback takes a second call with a code |
 | `place_feedback` | write | Put feedback in the right topic, or answer the AI's sample |
 | `import_outcomes` | write | Load who left or bought. Without `apply: true` it only previews |
 | `test_topics` | write | Test the topic AI on feedback you labeled, on Cloud |
@@ -1016,7 +1021,7 @@ These do what the Roadmap, Areas, Changelog and Message many customers pages do.
 | `get_auto_fix` | read | Which fixes and suggestions Crumb starts by itself, the limits, the GitHub setup and, with `find`, the repository's files |
 | `get_automation_log` | read | What Crumb did by itself or after a yes, with the reason |
 | `save_rule`, `delete_rule` | write | Routing rules, their order and whether they are on. While fixes ship without approval, a rule that sends more requests to auto-fix also needs the `settings` scope. Admins only |
-| `save_team`, `delete_team` | write | Teams. Deleting one that has requests or rules returns the link where a person does it. Admins only |
+| `save_team`, `delete_team` | write | Teams. Deleting one that has requests or rules takes a second call with a code. Admins only |
 | `set_auto_fix` | write | The mode, limits and protected files of automatic fixes. Letting fixes ship without approval, or loosening the limits while they do, also needs the `settings` scope |
 | `set_automation` | write | The decision log and Crumb's suggestions. Admins only |
 | `list_alerts` | read | Alerts on unusual feedback, and the last ones that went out |

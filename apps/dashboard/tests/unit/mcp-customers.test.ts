@@ -192,11 +192,16 @@ describe.skipIf(!reachable && !process.env.CI)("customers over MCP (db)", () => 
     expect(await db.select().from(auditEvents).where(and(eq(auditEvents.workspaceId, ws), eq(auditEvents.action, "data.exported")))).toHaveLength(1);
   });
 
-  it("deletes no customer itself, and links to the page that does", async () => {
+  it("deletes a customer without requests, with a code", async () => {
     expect((await call("pm", "prepare_customer_delete", { customer: "Acme" })).error).toMatch(/still has 1 request/);
     const d = await call("pm", "prepare_customer_delete", { customer: "New Co" });
     expect(d.open_to_confirm).toMatch(/\/settings\/account-mapping\?delete=[0-9a-f-]{36}$/);
     expect(await cust("New Co")).toHaveLength(1);
+    expect((await call("viewer", "delete_customer", { customer: "New Co", code: d.code })).error).toMatch(/role/);
+    expect((await call("pm", "delete_customer", { customer: "New Co", code: "0" })).error).toMatch(/Nothing happened/);
+    expect((await call("pm", "delete_customer", { customer: "Acme", code: d.code })).error).toMatch(/still has 1 request/);
+    expect(await call("pm", "delete_customer", { customer: "New Co", code: d.code })).toMatchObject({ ok: true, deleted: "New Co" });
+    expect(await cust("New Co")).toHaveLength(0);
   });
 
   it("links to the page that connects a tool, and never offers Zendesk", async () => {
