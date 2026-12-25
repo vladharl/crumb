@@ -71,7 +71,7 @@ describe.skipIf(!reachable && !process.env.CI)("MCP route", () => {
   it("lists the assistant's tools, not the ones made for the Zendesk or Salesforce apps", async () => {
     const names = (await rpc("tools/list")).result.tools.map((t: { name: string }) => t.name).sort();
     expect(names).toEqual(ASSISTANT_TOOLS.map(t => t.name).sort());
-    expect(names.filter((n: string) => /salesforce|zendesk|outlook|extension/.test(n))).toEqual([]);
+    expect(names.filter((n: string) => /^(salesforce|zendesk|outlook|extension)_/.test(n))).toEqual([]);
   });
 
   it("says what to do when a tool fails", async () => {

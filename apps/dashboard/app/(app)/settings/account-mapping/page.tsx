@@ -9,7 +9,8 @@ import { AccountMappingPanel, type AccountView } from "./AccountMappingPanel";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Customer matching · Settings" };
 
-export default async function AccountMappingPage() {
+export default async function AccountMappingPage(props: { searchParams: Promise<{ delete?: string }> }) {
+  const { delete: deleting } = await props.searchParams;
   const { workspace: ws, user } = await getActiveSession();
   const perms = await getPerms();
 
@@ -43,7 +44,7 @@ export default async function AccountMappingPage() {
         <p className="text-sm muted" style={{ margin: 0 }}>
           CSV columns: <span className="mono">account_name,email,name</span>
         </p>
-        <AccountMappingPanel initial={initial} isManager={may(user, "customers.edit")} canImport={can(perms, "accounts.import")} canExport={can(perms, "data.export")} />
+        <AccountMappingPanel key={deleting} deleting={initial.find(a => a.id === deleting)?.id} initial={initial} isManager={may(user, "customers.edit")} canImport={can(perms, "accounts.import")} canExport={can(perms, "data.export")} />
       </div>
     </Card>
   );

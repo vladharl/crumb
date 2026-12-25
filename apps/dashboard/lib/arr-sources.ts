@@ -8,12 +8,14 @@ import { db } from "@crumb/db";
 //   manual    a PM typed it, or a CSV/API import set it
 //   crm       HubSpot or Salesforce, from the field an admin picked
 //   stripe    the workspace's own Stripe, from active subscriptions
+//   import    an AI assistant loaded it over MCP (from HubSpot, a sheet…), so a
+//             connection made later takes over
 //   token     the `arr` claim in the widget's signed identity token
 //   intercom  Intercom's company monthly_spend × 12
-export const ARR_SOURCES = ["manual", "crm", "stripe", "token", "intercom"] as const;
+export const ARR_SOURCES = ["manual", "crm", "stripe", "import", "token", "intercom"] as const;
 export type ArrSource = (typeof ARR_SOURCES)[number];
 
-const RANK: Record<ArrSource, number> = { manual: 4, crm: 3, stripe: 2, token: 1, intercom: 0 };
+const RANK: Record<ArrSource, number> = { manual: 5, crm: 4, stripe: 3, import: 2, token: 1, intercom: 0 };
 
 export function isArrSource(s: string): s is ArrSource {
   return (ARR_SOURCES as readonly string[]).includes(s);
@@ -36,6 +38,7 @@ export function arrSourceLabel(source: string, crmProvider: string | null): stri
   switch (source) {
     case "crm": return crmProvider === "salesforce" ? "from Salesforce" : crmProvider === "hubspot" ? "from HubSpot" : crmProvider === "crumb" ? "from Crumb billing" : "from your CRM";
     case "stripe": return "from Stripe";
+    case "import": return "imported";
     case "token": return "from your app";
     case "intercom": return "from Intercom";
     default: return null;

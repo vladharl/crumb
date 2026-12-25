@@ -1,6 +1,6 @@
 import "server-only";
 import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
-import { db, accounts, accountUsers, initiatives, items, productAreas, statusEvents, workspaces } from "@crumb/db";
+import { db, accounts, accountUsers, initiatives, itemRecords, items, productAreas, statusEvents, workspaces } from "@crumb/db";
 import { createItem, SubmitterBlockedError } from "@/lib/items/create";
 import { emailDomain, FREE_MAIL } from "@/lib/account-match";
 import type { ImportPlan } from "./productboard";
@@ -22,6 +22,15 @@ export async function alreadyImported(workspaceId: string, source: string, urls:
     for (const r of rows) out.add(r.url!);
   }
   return out;
+}
+
+// The same by record, for requests an assistant brought in.
+async function knownRecords(workspaceId: string, plan: ImportPlan): Promise<Set<string>> {
+  const keys = plan.requests.flatMap(q => (q.record ? [q.record.key] : []));
+  if (!keys.length) return new Set();
+  const rows = await db.select({ id: itemRecords.recordId }).from(itemRecords)
+    .where(and(eq(itemRecords.workspaceId, workspaceId), eq(itemRecords.provider, "import"), inArray(itemRecords.recordId, keys)));
+  return new Set(rows.map(r => r.id));
 }
 
 const initials = (s: string) => (s.split(/\s+|@/).filter(Boolean).slice(0, 2).map(x => x[0]!.toUpperCase()).join("") || "?").slice(0, 4);
@@ -73,9 +82,11 @@ export async function writeImportPlan(ws: { id: string }, plan: ImportPlan, opts
     if (d && !FREE_MAIL.has(d) && !accountByDomain.has(d)) accountByDomain.set(d, { id: p.id, name: p.name });
   }
   const seen = await alreadyImported(ws.id, opts.source, plan.requests.flatMap(q => (q.url ? [q.url] : [])));
+  const known = await knownRecords(ws.id, plan);
   let created = 0, accountsCreated = 0, skipped = plan.skipped.noTitle + plan.skipped.archived;
   for (const q of plan.requests) {
-    if (q.url && seen.has(q.url)) { skipped++; continue; }
+    if ((q.url && seen.has(q.url)) || (q.record && known.has(q.record.key))) { skipped++; continue; }
+    if (q.record) known.add(q.record.key);
     let [person] = await db
       .select({ id: accountUsers.id, name: accountUsers.name, accountId: accountUsers.accountId, accountName: accounts.name })
       .from(accountUsers).innerJoin(accounts, eq(accounts.id, accountUsers.accountId))
@@ -99,14 +110,16 @@ export async function writeImportPlan(ws: { id: string }, plan: ImportPlan, opts
     try {
       const item = await createItem({
         workspaceId: ws.id, accountId: person.accountId, accountName: person.accountName,
-        submitterId: person.id, submitterName: person.name, type: "idea", title: q.title, body: q.body,
+        submitterId: person.id, submitterName: person.name, type: q.type ?? "idea", title: q.title, body: q.body,
         source: opts.source, sourceUrl: q.url, announce: false, triage: false,
       });
+      if (q.record) await db.insert(itemRecords).values({ workspaceId: ws.id, itemId: item.id, provider: "import", object: q.record.tool, recordId: q.record.key, url: item.sourceUrl });
       const init = q.featureId ? initId.get(q.featureId) : undefined;
+      const area = (q.areaKey ? areaId.get(q.areaKey) : undefined) ?? init?.areaId;
       const when = q.createdAt && !Number.isNaN(Date.parse(q.createdAt)) ? new Date(q.createdAt) : null;
       await db.update(items).set({
         ...(init ? { initiativeId: init.id } : {}),
-        ...(init?.areaId ? { productAreaId: init.areaId, productAreaSource: "human" } : {}),
+        ...(area ? { productAreaId: area, productAreaSource: "human" } : {}),
         ...(q.status !== "open" ? { status: q.status } : {}),
         // Keep the tool's date, so the Insights trends start where the history does.
         ...(when ? { createdAt: when } : {}),
@@ -152,11 +165,12 @@ export type PlanPreview = {
 export async function previewPlan(ws: { id: string }, rawPlan: ImportPlan, source: string): Promise<PlanPreview> {
   const plan = await resolveCompanies(ws, rawPlan);
   const seen = await alreadyImported(ws.id, source, plan.requests.flatMap(q => (q.url ? [q.url] : [])));
+  const known = await knownRecords(ws.id, plan);
   const name = new Map(plan.initiatives.map(i => [i.featureId, i.name]));
   return {
     counts: {
       requests: plan.requests.length,
-      newRequests: plan.requests.filter(q => !q.url || !seen.has(q.url)).length,
+      newRequests: plan.requests.filter(q => !(q.url && seen.has(q.url)) && !(q.record && known.has(q.record.key))).length,
       initiatives: plan.initiatives.length,
       areas: plan.areas.length,
       accounts: plan.accounts.length,

@@ -946,6 +946,27 @@ These do what the Inbox and a request's page do, with the same rules. `tools/lis
 | `decide_suggestion` | write | Answer a suggestion of the reviewer |
 | `draft_reply`, `translate_item`, `ask_crumb` | write | Crumb's AI, each for one AI action (Cloud) |
 
+These do what the Customers pages and the imports do.
+
+| Tool | Kind | What it does |
+| --- | --- | --- |
+| `get_customer`, `get_person` | read | Everything a customer's page shows, and one person's details |
+| `list_people` | read | Every person with their customer. Needs the right to export |
+| `connect_tool` | read | The link where a person connects HubSpot, Stripe and others, and whether it is connected |
+| `prepare_customer_delete` | read | A link where a person confirms a delete. The tool deletes nothing |
+| `import_customers` | write | Up to 200 customers with revenue, custom fields and hierarchy |
+| `import_people` | write | Up to 200 people to their customers |
+| `import_requests` | write | Up to 100 requests read somewhere else, with their dates and statuses |
+| `import_salesforce_ideas` | write | Experience Cloud ideas, through the workspace's Salesforce connection |
+| `update_customer`, `update_person` | write | Change or add one customer, change one person |
+| `clear_sample_data` | write | Remove the samples a new workspace starts with |
+
+The `import_*` tools only preview until you pass `apply: true`, and email nobody. They can run again safely:
+
+- `import_customers` matches on `crm_id`, then on name. With `crm`, connecting that CRM later finds the same customers.
+- `import_requests` needs each request's `id` or `url` in the other tool, and skips the ones it brought in before.
+- Revenue from `import_customers` shows as "imported". It never replaces an amount somebody typed or a connected tool set, and a tool connected later takes it over.
+
 Amounts are `null` when the key's creator can't see ARR, and nothing is then sorted or filtered by revenue. ChatGPT sees only the first nine tools while OpenAI reviews the listing.
 
 Write tools need the key's creator to be an admin or PM (internal notes and `ask_crumb` excepted). They run the same code as the dashboard, so [webhooks](#webhooks), Slack and Teams notifications and customer emails fire exactly as they would there.

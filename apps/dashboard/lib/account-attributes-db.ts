@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { db, accounts, type CustomValues } from "@crumb/db";
 import { listFields } from "./custom-fields-db";
 import { displayValue } from "./custom-fields";
+import { arrSourceLabel, arrSourceMayReplace } from "./arr-sources";
 import { LEVELS, parseAttributeRecords, planRecord, unknownKeys, type AttrRecord } from "./account-attributes";
 
 export type AttrChange = { field: string; from: string; to: string };
@@ -18,6 +19,8 @@ export type AttrResult = {
   /** Keys that match no field; their values are skipped. */
   ignored: string[];
   errors: Array<{ line: number; error: string }>;
+  /** Accounts whose ARR an assistant's import left alone, and what it comes from. */
+  arrKept: Array<{ account: string; from: string }>;
   /** The first rows that change something, for the preview table. */
   changes: Array<{ line: number; account: string; isNew: boolean; changes: AttrChange[] }>;
 };
@@ -26,7 +29,7 @@ const PREVIEW_ROWS = 50;
 const ERROR_ROWS = 100;
 const dollars = (c: number) => `$${Math.round(c / 100).toLocaleString("en-US")}`;
 
-type Acct = { id: string | null; name: string; crmId: string | null; arrCents: number; values: CustomValues; parentId: string | null; level: string };
+type Acct = { id: string | null; name: string; crmId: string | null; crmProvider: string | null; arrCents: number; arrSource: string; values: CustomValues; parentId: string | null; level: string };
 
 /**
  * Read `text`, match each record to an account and set its ARR and custom
@@ -35,14 +38,18 @@ type Acct = { id: string | null; name: string; crmId: string | null; arrCents: n
  * With hideArr (a role that can't see ARR) a file that sets ARR is refused whole:
  * the preview would show the current amount, and the count of changed rows
  * would confirm a guess.
+ * With assistant (MCP), ARR is marked "import": it never replaces an amount a
+ * person typed or a connection keeps fresh, and a connection made later takes
+ * over. With crm too, a record's crm_id is kept as that CRM's own id, so
+ * connecting it afterwards finds the same accounts.
  * A record that fails leaves its account as it was; the others still apply.
  */
 export async function importAccountAttributes(
   workspaceId: string,
   text: string,
-  opts: { dryRun: boolean; create: boolean; hideArr: boolean },
+  opts: { dryRun: boolean; create: boolean; hideArr: boolean; assistant?: boolean; crm?: "hubspot" | "salesforce" },
 ): Promise<AttrResult> {
-  const base: AttrResult = { ok: false, dryRun: opts.dryRun, created: 0, updated: 0, unchanged: 0, failed: 0, ignored: [], errors: [], changes: [] };
+  const base: AttrResult = { ok: false, dryRun: opts.dryRun, created: 0, updated: 0, unchanged: 0, failed: 0, ignored: [], errors: [], arrKept: [], changes: [] };
   const parsed = parseAttributeRecords(text);
   if (parsed.error) return { ...base, error: parsed.error };
   if (opts.hideArr && parsed.records.some((r) => r.arr !== undefined || r.arrCents !== undefined)) {
@@ -50,7 +57,7 @@ export async function importAccountAttributes(
   }
 
   const [rows, fields] = await Promise.all([
-    db.select({ id: accounts.id, name: accounts.name, crmId: accounts.externalCrmId, arrCents: accounts.arrCents, values: accounts.customValues, parentId: accounts.parentAccountId, level: accounts.level })
+    db.select({ id: accounts.id, name: accounts.name, crmId: accounts.externalCrmId, crmProvider: accounts.externalCrmProvider, arrCents: accounts.arrCents, arrSource: accounts.arrSource, values: accounts.customValues, parentId: accounts.parentAccountId, level: accounts.level })
       .from(accounts).where(eq(accounts.workspaceId, workspaceId)),
     listFields(workspaceId, "account"),
   ]);
@@ -63,6 +70,8 @@ export async function importAccountAttributes(
   const out: AttrResult = { ...base, ok: true, ignored: unknownKeys(parsed.records, fields) };
   const fieldById = new Map(fields.map((f) => [f.id, f]));
   const writes = new Map<Acct, { arr: boolean }>();
+  const crm = opts.assistant ? opts.crm : undefined;
+  const arrSource = opts.assistant ? "import" : "manual";
   // Hierarchy: the parent record each account should point at (null clears),
   // and its level. Resolved after new accounts exist.
   const parents = new Map<Acct, Acct | null>();
@@ -76,15 +85,19 @@ export async function importAccountAttributes(
     if (out.errors.length < ERROR_ROWS) out.errors.push({ line, error });
   };
 
-  for (const r of parsed.records) {
+  for (let r of parsed.records) {
     let acct = find(r);
     if (!acct) {
-      if (r.id || r.crmId || !r.name) { fail(r.line, r.name || r.id || r.crmId ? "No account matches this id or name." : "Give each record a name, id or crm_id."); continue; }
+      if (r.id || (r.crmId && !crm) || !r.name) { fail(r.line, r.name || r.id || r.crmId ? "No account matches this id or name." : "Give each record a name, id or crm_id."); continue; }
       if (!opts.create) { fail(r.line, `No account is named "${r.name}".`); continue; }
       if (r.name.length > 120) { fail(r.line, "Account names can be 120 characters at most."); continue; }
-      acct = { id: null, name: r.name, crmId: null, arrCents: 0, values: {}, parentId: null, level: "account" };
+      acct = { id: null, name: r.name, crmId: null, crmProvider: null, arrCents: 0, arrSource, values: {}, parentId: null, level: "account" };
       byName.set(r.name.toLowerCase(), acct);
       fresh.add(acct);
+    }
+    if (opts.assistant && (r.arr !== undefined || r.arrCents !== undefined) && !arrSourceMayReplace("import", acct.arrSource, acct.arrCents)) {
+      out.arrKept.push({ account: acct.name, from: arrSourceLabel(acct.arrSource, acct.crmProvider) ?? "typed in by hand" });
+      r = { ...r, arr: undefined, arrCents: undefined };
     }
     const plan = planRecord(r, fields, { arrCents: acct.arrCents, values: acct.values });
     if (!plan.ok) { fail(plan.line, plan.error); continue; }
@@ -101,11 +114,14 @@ export async function importAccountAttributes(
       const was = acct.parentId ? byId.get(acct.parentId)?.name ?? "" : "";
       if ((parent?.name ?? "") !== was || (parent && parent.id === null)) hier.push({ field: "Parent", from: was, to: parent?.name ?? "" });
     }
-    if (!plan.changed.length && !hier.length && !fresh.has(acct)) { out.unchanged++; continue; }
+    const link = !!crm && !!r.crmId && !acct.crmId && !byCrm.has(r.crmId);
+    if (link) { acct.crmId = r.crmId!; acct.crmProvider = crm!; byCrm.set(r.crmId!, acct); }
+    if (!plan.changed.length && !hier.length && !link && !fresh.has(acct)) { out.unchanged++; continue; }
     if (r.level !== undefined && hier.some(h => h.field === "Level")) levels.set(acct, r.level);
     if (parent !== undefined && hier.some(h => h.field === "Parent")) parents.set(acct, parent);
 
     const changes: AttrChange[] = [...hier];
+    if (link) changes.push({ field: `${crm === "hubspot" ? "HubSpot" : "Salesforce"} id`, from: "", to: r.crmId! });
     if (plan.arrCents !== null) changes.push({ field: "ARR", from: fresh.has(acct) ? "" : dollars(acct.arrCents), to: dollars(plan.arrCents) });
     for (const [id, f] of fieldById) {
       const was = displayValue(f, acct.values[id]);
@@ -115,7 +131,7 @@ export async function importAccountAttributes(
     if (out.changes.length < PREVIEW_ROWS) out.changes.push({ line: r.line, account: acct.name, isNew: fresh.has(acct), changes });
 
     const w = writes.get(acct) ?? { arr: false };
-    if (plan.arrCents !== null) { acct.arrCents = plan.arrCents; w.arr = true; }
+    if (plan.arrCents !== null) { acct.arrCents = plan.arrCents; acct.arrSource = arrSource; w.arr = true; }
     acct.values = plan.values;
     writes.set(acct, w);
   }
@@ -135,13 +151,13 @@ export async function importAccountAttributes(
   await db.transaction(async (tx) => {
     for (const [a, w] of writes) {
       if (a.id === null) {
-        const [made] = await tx.insert(accounts).values({ workspaceId, name: a.name, arrCents: a.arrCents, customValues: a.values }).returning({ id: accounts.id });
+        const [made] = await tx.insert(accounts).values({ workspaceId, name: a.name, arrCents: a.arrCents, arrSource: a.arrSource, externalCrmProvider: a.crmProvider, externalCrmId: a.crmId, customValues: a.values }).returning({ id: accounts.id });
         a.id = made.id;
       } else {
-        // Imported ARR counts as typed in: a CRM sync won't overwrite it
+        // ARR from a file counts as typed in: a CRM sync won't overwrite it
         // unless the workspace lets the CRM win.
         await tx.update(accounts)
-          .set({ customValues: a.values, ...(w.arr ? { arrCents: a.arrCents, arrSource: "manual" } : {}) })
+          .set({ customValues: a.values, externalCrmProvider: a.crmProvider, externalCrmId: a.crmId, ...(w.arr ? { arrCents: a.arrCents, arrSource } : {}) })
           .where(and(eq(accounts.id, a.id), eq(accounts.workspaceId, workspaceId)));
       }
     }

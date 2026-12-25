@@ -13,7 +13,7 @@ import type { ToolCtx, ToolDef } from "./tools";
 export type Args = Record<string, unknown>;
 export type AppCtx = { session: Session; args: Args; /** A link into the app. */ link: (path: string) => string };
 
-type Prop = { type?: string; enum?: readonly string[]; items?: { type?: string; enum?: readonly string[] }; maxItems?: number };
+type Prop = { type?: string; enum?: readonly string[]; items?: { type?: string; enum?: readonly string[]; properties?: Schema["properties"]; required?: readonly string[] } & Record<string, unknown>; maxItems?: number };
 type Schema = { properties: Record<string, Prop & Record<string, unknown>>; required?: readonly string[] };
 
 export const bad = (msg: string): never => { throw new Error(msg); };
@@ -27,13 +27,17 @@ export function checkArgs(schema: Schema, args: Args): void {
   for (const k of schema.required ?? []) if (args[k] === undefined || args[k] === null || args[k] === "") bad(`${k} is required`);
   for (const [k, v] of Object.entries(args)) {
     const p = schema.properties[k];
-    if (!p) bad(`Unknown argument "${k}". This tool takes: ${Object.keys(schema.properties).join(", ") || "nothing"}.`);
+    if (!p) bad(`Unknown argument "${k}". It takes: ${Object.keys(schema.properties).join(", ") || "nothing"}.`);
     if (v === undefined || v === null) continue;
     if (!isA(p!.type, v)) bad(`${k} must be ${p!.type === "array" ? "a list" : `a ${p!.type}`}`);
     if (p!.enum && !p!.enum.includes(v as string)) bad(`${k} must be one of: ${p!.enum.join(", ")}`);
     if (Array.isArray(v)) {
       if (p!.maxItems && v.length > p!.maxItems) bad(`${k} takes at most ${p!.maxItems}`);
       if (v.some(x => !isA(p!.items?.type, x))) bad(`Every entry of ${k} must be a ${p!.items!.type}`);
+      const row = p!.items;
+      if (row?.properties) v.forEach((x, i) => {
+        try { checkArgs(row as Schema, x as Args); } catch (e) { bad(`${k}, entry ${i + 1}: ${(e as Error).message}`); }
+      });
     }
   }
 }

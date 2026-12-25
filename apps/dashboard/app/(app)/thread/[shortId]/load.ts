@@ -351,8 +351,9 @@ export async function loadThread(workspace: WorkspaceForThread, shortId: string,
     listFields(workspaceId, "item"),
     head.portalState ? voteSummary(head.id) : Promise.resolve(null),
     // Records in other systems tied to this request (a Salesforce Case, its RMAs).
+    // An import's own record only keeps it from coming in twice.
     db.select({ object: itemRecords.object, label: itemRecords.label, url: itemRecords.url, recordId: itemRecords.recordId })
-      .from(itemRecords).where(eq(itemRecords.itemId, head.id)).orderBy(sql`${itemRecords.object} <> 'Case'`, itemRecords.createdAt),
+      .from(itemRecords).where(and(eq(itemRecords.itemId, head.id), ne(itemRecords.provider, "import"))).orderBy(sql`${itemRecords.object} <> 'Case'`, itemRecords.createdAt),
     loadEvidence(workspaceId, head.id),
     head.status === "shipped" || head.status === "declined" ? tellList(workspaceId, head.shortId) : Promise.resolve(null),
     hasFeature(workspace, "ai") ? accountRiskSignals(workspaceId, head.accountId).then(r => r[0] ?? null) : Promise.resolve(null),
