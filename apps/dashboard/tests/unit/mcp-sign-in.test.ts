@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createHash, randomUUID } from "node:crypto";
 import { eq, inArray, sql } from "drizzle-orm";
 import { db, oauthClients, workspaces, workspaceUsers, type WorkspaceUser } from "@crumb/db";
-import { offersSettings, parseRegistration, redirectPlace, sharedRedirectUri, sharedScopes } from "@/lib/oauth-core";
+import { parseRegistration, redirectPlace, sharedRedirectUri, sharedScopes } from "@/lib/oauth-core";
 import { disconnect, issueCode, findClient, listGrants, redeemCode, redeemRefresh } from "@/lib/oauth";
 import { TOOL_ANNOTATIONS } from "@/lib/mcp/annotations";
 import { TOOLS, toolScope } from "@/lib/mcp/tools";
@@ -16,6 +16,7 @@ import { GET as authServer } from "@/app/.well-known/oauth-authorization-server/
 // code, trade it for a token, call a tool. The database part needs Postgres.
 
 const CLAUDE = "https://claude.ai/api/mcp/auth_callback";
+const CHATGPT = "https://chatgpt.com/connector/oauth/x";
 
 describe("who may register itself", () => {
   it("accepts the AI apps and programs on this computer", () => {
@@ -32,16 +33,10 @@ describe("who may register itself", () => {
   });
   it("cleans the name, and never grants admin", () => {
     expect(parseRegistration({ redirect_uris: [CLAUDE], client_name: "<b>Claude</b>" })).toMatchObject({ ok: true, name: "bClaudeb" });
-    expect(sharedScopes("read write admin")).toEqual(["read", "write"]);
-    expect(sharedScopes("admin")).toEqual(["read"]);
-    expect(sharedScopes("read")).toEqual(["read"]);
-    expect(sharedScopes("bogus")).toEqual(["read"]);
-    // An app can't ask for settings. Only an admin's switch on the consent screen adds it, and never for ChatGPT.
-    expect(sharedScopes("read write settings")).toEqual(["read", "write"]);
-    expect(sharedScopes("read write", true)).toEqual(["read", "write", "settings"]);
-    expect(offersSettings(CLAUDE, true)).toBe(true);
-    expect(offersSettings(CLAUDE, false)).toBe(false);
-    expect(offersSettings("https://chatgpt.com/connector/oauth/x", true)).toBe(false);
+    // Who may write may also change settings, as far as their role goes. Not ChatGPT yet.
+    expect(sharedScopes("read write admin", CLAUDE)).toEqual(["read", "write", "settings"]);
+    expect(sharedScopes("read write settings", CHATGPT)).toEqual(["read", "write"]);
+    for (const s of ["admin", "read", "bogus", "settings", "read settings"]) expect(sharedScopes(s, CLAUDE), s).toEqual(["read"]);
     expect(redirectPlace(CLAUDE)).toBe("claude.ai");
     expect(redirectPlace("http://localhost:1/cb")).toBe("an app on this computer");
   });
@@ -49,7 +44,10 @@ describe("who may register itself", () => {
 
 describe("an app that names no scope", () => {
   it("gets read and write, never admin", () => {
-    for (const none of [undefined, null, "", " "]) expect(sharedScopes(none)).toEqual(["read", "write"]);
+    for (const none of [undefined, null, "", " "]) {
+      expect(sharedScopes(none, CHATGPT)).toEqual(["read", "write"]);
+      expect(sharedScopes(none, CLAUDE)).toEqual(["read", "write", "settings"]);
+    }
   });
 });
 
@@ -59,6 +57,8 @@ describe("tool labels", () => {
       const a = TOOL_ANNOTATIONS[t.name];
       expect(a?.title, t.name).toBeTruthy();
       expect(a!.readOnlyHint, t.name).toBe(toolScope(t.name) === "read");
+      // Every setting change asks the person first, unless they allow it for good in their assistant.
+      if (toolScope(t.name) === "settings") expect(a!.destructiveHint, t.name).toBe(true);
     }
     expect(Object.keys(TOOL_ANNOTATIONS).sort()).toEqual(TOOLS.map(t => t.name).sort());
   });

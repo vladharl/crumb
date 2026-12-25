@@ -523,7 +523,7 @@ export const assistantTools = (key: Pick<ResolvedApiKey, "chatgpt">): ToolDef[] 
   key.chatgpt ? ASSISTANT_TOOLS.filter(t => CHATGPT_TOOLS.has(t.name)) : ASSISTANT_TOOLS;
 
 /** What a connection without the settings scope is told. */
-export const SETTINGS_SCOPE_HELP = "forbidden: this connection can't change settings. An admin can connect Crumb again and switch on \"Let it change settings\", or use an API key with Full admin access.";
+export const SETTINGS_SCOPE_HELP = "forbidden: this connection can't change settings. Connect Crumb again to allow it, or use an API key with Full admin access.";
 
 // The codes stay first, as the docs list them. The sentence tells the
 // assistant what to do about it.

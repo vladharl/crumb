@@ -137,10 +137,11 @@ export const TOOL_ANNOTATIONS: Record<string, ToolAnnotations> = {
   get_settings: read("Get the workspace's settings"),
   set_my_notifications: change("Change my notifications"),
   contact_crumb: { ...reach("Write to Crumb's support"), destructiveHint: false },
-  // These show pages to the public or email customers.
+  // Every tool that changes a setting carries the hints that make an assistant
+  // ask the person first. These also show pages to the public or email customers.
   update_workspace: reach("Change the workspace's settings"),
   set_custom_domain: reach("Change the public pages' domain"),
-  create_roadmap_link: { ...reach("Make a private roadmap link"), destructiveHint: false },
+  create_roadmap_link: reach("Make a private roadmap link"),
   revoke_roadmap_link: reach("Close a private roadmap link"),
   update_ideas_portal: reach("Change the ideas page"),
   update_chat_assistant: reach("Change the chat assistant"),

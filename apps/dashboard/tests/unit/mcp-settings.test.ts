@@ -67,7 +67,7 @@ describe.skipIf(!reachable && !process.env.CI)("settings over MCP (db)", () => {
     expect(await tools("admin")).toContain("update_workspace");
     expect(await tools("writer")).not.toContain("update_workspace");
     expect(await tools("writer")).toContain("save_rule");
-    expect((await call("writer", "update_workspace", { name: "X" })).error).toMatch(/connect Crumb again/);
+    expect((await call("writer", "update_workspace", { name: "X" })).error).toMatch(/Connect Crumb again/);
     for (const [name, args] of [["update_workspace", { name: "X" }], ["set_custom_domain", { domain: "a.example.com" }], ["create_roadmap_link", { name: "X" }], ["revoke_roadmap_link", { link: "X" }], ["update_ideas_portal", { on: true }], ["update_chat_assistant", { on: true }], ["save_field", { name: "X", on: "request", type: "text" }], ["delete_field", { field: "X" }], ["save_product", { name: "X" }], ["delete_product", { product: "X" }], ["set_scoring", { score: "rice" }]] as const) {
       expect((await call("pm", name, args)).error, name).toMatch(/Only workspace admins/);
     }
@@ -126,7 +126,7 @@ describe.skipIf(!reachable && !process.env.CI)("settings over MCP (db)", () => {
     const id = (n: string) => fields.find((f: { name: string }) => f.name === n).field_id as string;
     await db.update(items).set({ customValues: { [id("Region")]: "EU", [id("Tier")]: ["A"] } }).where(eq(items.workspaceId, ws));
 
-    expect(await call("admin", "save_field", { field: "Region", choices: ["US", "Asia"] })).toMatchObject({ ok: false, in_use: 1, open: expect.stringContaining("/settings/fields") });
+    expect(await call("admin", "save_field", { field: "Region", choices: ["US", "Asia"] })).toMatchObject({ ok: false, in_use: 1 });
     expect(await call("admin", "save_field", { field: "Tier", choices: ["B"] })).toMatchObject({ ok: false, in_use: 1 });
     expect(await call("admin", "save_field", { field: "Region", name: "Area", choices: ["EU", "Asia"] })).toMatchObject({ ok: true, field: { name: "Area", choices: ["EU", "Asia"] } });
     expect((await call("admin", "save_field", { field: "Area", type: "text" })).error).toMatch(/can't change/);
@@ -140,7 +140,11 @@ describe.skipIf(!reachable && !process.env.CI)("settings over MCP (db)", () => {
     expect(await call("admin", "set_scoring", { score: "custom", name: "Value" })).toMatchObject({ name: "Value", formula: "reach / fallback([Effort], 1)" });
     expect((await call("admin", "set_scoring", { score: "rice", name: "X" })).error).toMatch(/custom/);
     expect(await call("admin", "set_scoring", { score: "revenue_priority" })).toMatchObject({ score: "revenue_priority", formula: null });
-    expect(await call("admin", "delete_field", { field: "Effort" })).toEqual({ ok: true, deleted: "Effort" });
+    expect(await call("admin", "delete_field", { field: "Effort" })).toEqual({ ok: true, deleted: "Effort", values_deleted: 0 });
+    // After a yes to the number, the values go with it.
+    expect(await call("admin", "save_field", { field: "Area", choices: ["US"], delete_values: true })).toMatchObject({ ok: true, field: { choices: ["US"] } });
+    expect(await call("admin", "delete_field", { field: "Tier" })).toMatchObject({ ok: false, in_use: 1 });
+    expect(await call("admin", "delete_field", { field: "Tier", delete_values: true })).toEqual({ ok: true, deleted: "Tier", values_deleted: 1 });
   });
 
   it("groups areas into products", async () => {

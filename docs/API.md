@@ -820,7 +820,7 @@ Crumb runs a [Model Context Protocol](https://modelcontextprotocol.io) server so
 
 **URL:** `https://<your Crumb origin>/api/mcp`
 
-**Signing in.** Claude and ChatGPT need only the URL. Add it as a custom connector, sign in to Crumb and choose Allow. The app registers itself at `POST /oauth/register` (RFC 7591) and finds the sign-in through `GET /.well-known/oauth-protected-resource` (RFC 9728). It gets the `read` and `write` scopes, never `admin`, and acts as you. An admin can also switch on "change settings" on that screen, which adds `settings`. ChatGPT doesn't offer it yet. Only redirect URLs on `claude.ai`, `claude.com`, `chatgpt.com` or http on localhost can register this way. Other apps are [registered by an admin](#oauth-apps). Disconnect it on **Settings → API keys → OAuth apps**.
+**Signing in.** Claude and ChatGPT need only the URL. Add it as a custom connector, sign in to Crumb and choose Allow. The app registers itself at `POST /oauth/register` (RFC 7591) and finds the sign-in through `GET /.well-known/oauth-protected-resource` (RFC 9728). It gets the `read`, `write` and `settings` scopes, never `admin`, and acts as you, so it changes only the settings your role can change. Each tool that changes something is marked so, for the assistant to ask you first. ChatGPT doesn't get `settings` yet, and an app connected before `settings` existed gets it when you connect it again. Only redirect URLs on `claude.ai`, `claude.com`, `chatgpt.com` or http on localhost can register this way. Other apps are [registered by an admin](#oauth-apps). Disconnect it on **Settings → API keys → OAuth apps**.
 
 **Connecting with a key.** **Settings → API keys** shows your exact URL and these snippets. For clients that speak HTTP:
 
@@ -1028,7 +1028,7 @@ These do what the Roadmap, Areas, Changelog and Message many customers pages do.
 | `set_custom_domain` | settings | The public pages' own domain, with the DNS records to add |
 | `create_roadmap_link`, `revoke_roadmap_link` | settings | Private roadmap links |
 | `update_ideas_portal`, `update_chat_assistant` | settings | The public ideas page, and the assistant that talks to customers |
-| `save_field`, `delete_field` | settings | Custom fields. Deleting a field or a choice that holds values returns the link where a person does it |
+| `save_field`, `delete_field` | settings | Custom fields. Deleting a field or a choice that holds values needs `delete_values`, and says first how many go |
 | `save_product`, `delete_product` | settings | Products, which group top areas of the map |
 | `set_scoring` | settings | The score that ranks requests |
 

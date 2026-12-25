@@ -47,19 +47,19 @@ export function redirectPlace(uri: string): string {
 }
 
 /**
- * What a shared client gets. Never the admin scope, and settings only when an
- * admin switched it on at the consent screen: an app can't ask for it. An app
+ * What a shared client gets. Never the admin scope. An app that may write may
+ * also change settings, as far as the person's role goes: the role is checked
+ * on every call, and Claude asks the person before each change. Not ChatGPT,
+ * which has none of those tools while OpenAI reviews the listing. An app
  * that names no scope gets read and write, because ChatGPT can leave the scope
  * out and would then see no tool that makes changes. The consent screen lists
- * both.
+ * what it gets.
  */
-export const sharedScopes = (raw: string | null | undefined, settings = false): Scope[] => {
-  const asked = raw?.trim() ? parseScopeParam(raw).filter(x => x === "read" || x === "write") : ["read", "write"] as const;
-  return [...(asked.length ? asked : ["read"] as const), ...(settings ? ["settings"] as const : [])];
+export const sharedScopes = (raw: string | null | undefined, redirectUri: string): Scope[] => {
+  const asked: Scope[] = raw?.trim() ? parseScopeParam(raw).filter(x => x === "read" || x === "write") : ["read", "write"];
+  if (!asked.length) return ["read"];
+  return asked.includes("write") && redirectPlace(redirectUri) !== "chatgpt.com" ? [...asked, "settings"] : asked;
 };
-
-/** May this sign-in offer "Change settings"? Not to ChatGPT: it has none of those tools while OpenAI reviews the listing. */
-export const offersSettings = (redirectUri: string, isAdmin: boolean) => isAdmin && redirectPlace(redirectUri) !== "chatgpt.com";
 
 export type AuthMethod = "none" | "client_secret_post" | "client_secret_basic";
 

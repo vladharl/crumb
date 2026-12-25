@@ -4,8 +4,7 @@ import { getSession } from "@/lib/auth";
 import { isDemo } from "@/lib/demo";
 import { findClient } from "@/lib/oauth";
 import { log } from "@/lib/log";
-import { may } from "@/lib/permissions";
-import { parseScopeParam, redirectAllowed, redirectPlace, redirectWith, sharedScopes, offersSettings } from "@/lib/oauth-core";
+import { parseScopeParam, redirectAllowed, redirectPlace, redirectWith, sharedScopes } from "@/lib/oauth-core";
 import { SCOPES } from "@/lib/api-scopes";
 import { ConsentButtons } from "./ConsentButtons";
 
@@ -55,7 +54,7 @@ export default async function AuthorizePage(props: { searchParams: Promise<SP> }
   if (client.workspaceId && workspace.id !== client.workspaceId) {
     return <Shell><h1 className="display" style={{ fontSize: 20, margin: 0 }}>Wrong workspace</h1><p className="text-sm muted" style={{ margin: 0 }}>“{client.name}” is registered in another Crumb workspace. Sign in to that workspace to connect it.</p></Shell>;
   }
-  const scopes = client.workspaceId ? parseScopeParam(sp.scope) : sharedScopes(sp.scope);
+  const scopes = client.workspaceId ? parseScopeParam(sp.scope) : sharedScopes(sp.scope, sp.redirect_uri);
   log.info("oauth.consent_shown", { app: client.name, asked: String(sp.scope ?? "unset").slice(0, 100), scopes: scopes.join(" ") });
   return (
     <Shell>
@@ -74,7 +73,6 @@ export default async function AuthorizePage(props: { searchParams: Promise<SP> }
         scope={scopes.join(" ")}
         state={sp.state ?? null}
         codeChallenge={sp.code_challenge ?? null}
-        settings={!client.workspaceId && offersSettings(sp.redirect_uri, may(user, "settings.manage"))}
       />
     </Shell>
   );

@@ -45,6 +45,7 @@ const workspaceNow = async (id: string) => (await db.select().from(workspaces).w
 const ENTITY = { request: "item", customer: "account" } as const satisfies Record<string, CustomFieldEntity>;
 const TYPE_WORDS = FIELD_TYPES.map(t => t.value);
 const FIELD_ON = { type: "string", enum: Object.keys(ENTITY), description: "Whether the field is on requests or on customers." };
+const DELETE_VALUES = { type: "boolean", description: "true also deletes the values that requests or customers hold. Only after the person agreed to the number." };
 const PRODUCT = { type: "string", description: "The product's name or id." };
 
 const allFields = async (ws: string) => (await Promise.all((Object.keys(ENTITY) as Array<keyof typeof ENTITY>).map(async on =>
@@ -131,7 +132,7 @@ export const SETTINGS_READ_TOOLS = [
       const is = may(session.user, "settings.manage");
       return {
         can_change: is && settings,
-        ...(is && settings ? {} : { why_not: is ? "This connection may only read settings. Connect Crumb again and switch on \"Let it change settings\", or open the links." : "Only workspace admins change settings. Your own notifications you can change." }),
+        ...(is && settings ? {} : { why_not: is ? "This connection may only read settings. Connect Crumb again to allow it, or open the links." : "Only workspace admins change settings. Your own notifications you can change." }),
         ...Object.fromEntries(await Promise.all(parts.map(async p => [p, await LOAD[p](session, link)]))),
       };
     },
@@ -312,11 +313,11 @@ export const SETTINGS_WRITE_TOOLS = [
     name: "save_field",
     writes: true,
     settings: true,
-    description: "Add a custom field to requests or customers, or change one by naming it in field: its name, choices or place. A field's type can't change. A choice that is in use stays: a person takes it away on the page, because its values go with it. Admins only.",
+    description: "Add a custom field to requests or customers, or change one by naming it in field: its name, choices or place. A field's type can't change. Taking away a choice that is in use also deletes those values, so it needs delete_values. Admins only.",
     input: {
       properties: {
         field: { type: "string", description: "The name or id of the one to change." }, on: FIELD_ON, name: { type: "string", description: "Up to 60 characters." }, type: { type: "string", enum: TYPE_WORDS },
-        choices: { type: "array", items: { type: "string" }, maxItems: 100, description: "For select and multi_select. Replaces the list." }, position: { type: "integer", description: "1 is the first." },
+        choices: { type: "array", items: { type: "string" }, maxItems: 100, description: "For select and multi_select. Replaces the list." }, position: { type: "integer", description: "1 is the first." }, delete_values: DELETE_VALUES,
       },
     },
     async run({ session, args, link }) {
@@ -329,7 +330,7 @@ export const SETTINGS_WRITE_TOOLS = [
         const choices = args.choices ? cleanOptions(args.choices as string[]) : was.options;
         const gone = hasOptions(was.type) ? was.options.filter(o => !choices.includes(o)) : [];
         const held = gone.length ? await inUse(ws, was, gone) : 0;
-        if (held) return { ok: false, saved: false, in_use: held, open: page, note: `${held} hold a choice that would go: ${gone.join(", ")}. A person changes this on the page. Nothing was changed.` };
+        if (held && args.delete_values !== true) return { ok: false, saved: false, in_use: held, note: `${held} hold a choice that would go: ${gone.join(", ")}. Those values can't be brought back. Tell the person, and call again with delete_values true if they agree. Nothing was changed.` };
         if (name !== was.name || args.choices) ok(await updateField(was.id, { label: name, options: choices }));
       } else {
         if (!on || !args.type) bad("A new field needs on (request or customer) and type.");
@@ -349,14 +350,14 @@ export const SETTINGS_WRITE_TOOLS = [
     name: "delete_field",
     writes: true,
     settings: true,
-    description: "Delete a custom field that holds no values. For one that does, it deletes nothing and returns the page where a person does it, because the values go with it. Admins only.",
-    input: { properties: { field: { type: "string", description: "The field's name or id." }, on: FIELD_ON }, required: ["field"] },
-    async run({ session, args, link }) {
+    description: "Delete a custom field. Its values on requests or customers go with it for good, so a field that holds some needs delete_values. Admins only.",
+    input: { properties: { field: { type: "string", description: "The field's name or id." }, on: FIELD_ON, delete_values: DELETE_VALUES }, required: ["field"] },
+    async run({ session, args }) {
       admin(session);
       const ws = session.workspace.id, f = named((await allFields(ws)).filter(x => !args.on || x.on === args.on), args.field, "field"), held = await inUse(ws, f);
-      if (held) return { ok: false, deleted: null, in_use: held, open: link("/settings/fields"), note: `${held} have a value in ${f.name}. A person deletes it on this page.` };
+      if (held && args.delete_values !== true) return { ok: false, deleted: null, in_use: held, note: `${held} have a value in ${f.name}, and those can't be brought back. Tell the person, and call again with delete_values true if they agree.` };
       ok(await deleteField(f.id));
-      return { ok: true, deleted: f.name };
+      return { ok: true, deleted: f.name, values_deleted: held };
     },
   }),
   appTool({
