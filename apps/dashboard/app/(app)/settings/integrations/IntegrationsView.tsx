@@ -40,6 +40,7 @@ import { SessionRecordToggle } from "./SessionRecordToggle";
 import { retentionDaysForPlan } from "@/lib/replay/sweep";
 import { FeedbackConnectors } from "./FeedbackConnectors";
 import { listConnections } from "@/lib/integrations/feedback/connections";
+import { NOT_OFFERED } from "@/lib/integrations/feedback/offered";
 import { disconnectNotice } from "@/lib/integrations/revoke";
 import { UpgradeNotice } from "@/components/UpgradeNotice";
 import { TwoWaySync } from "./TwoWaySync";
@@ -339,13 +340,14 @@ export async function IntegrationsView({ searchParams, reviews, reviewKinds }: {
     const mine = feedbackConnections.filter((c) => ids.includes(c.provider));
     return mine.some((c) => c.status === "error") ? "fix" : mine.length ? "on" : "off";
   };
+  const offers = (id: string) => !NOT_OFFERED.has(id) || feedbackConnections.some((c) => c.provider === id);
   const review = (...kinds: string[]): TileApp["state"] =>
     kinds.some((k) => reviewKinds.fix.has(k)) ? "fix" : kinds.some((k) => reviewKinds.on.has(k)) ? "on" : "off";
   const tiles: Tile[] = [
     { id: "in", title: "Feedback comes in", tint: "mint", apps: [
       { name: "Slack", href: "#slack", state: state(slackInstalled, "slack") },
       { name: "Intercom", href: "#intercom", state: feedback("intercom") },
-      { name: "Zendesk", href: "#zendesk", state: feedback("zendesk") },
+      ...(offers("zendesk") ? [{ name: "Zendesk", href: "#zendesk", state: feedback("zendesk") }] : []),
       { name: "Freshdesk", href: "#freshdesk", state: feedback("freshdesk", "freshchat") },
       { name: "Discord", href: "#discord", state: state(discordInstalled, "discord") },
       { name: "GitHub issues", href: "#github-community", state: state(githubInstalled && readGithubIngest(ws.githubIngest).repos.length > 0, "github") },

@@ -1,6 +1,6 @@
 // The newer half of the demo workspace (demo.ts seeds the core): everything
 // Crumb gained after the first 28 requests. Customers in a hierarchy with
-// renewals and deals, requests from Slack, Zendesk, Gong, the ideas portal,
+// renewals and deals, requests from Slack, Freshdesk, Gong, the ideas portal,
 // Crumb Line and the mobile SDK, queues, tickets with releases, proposals from
 // the background reviewer, dashboards, notices and usage events.
 //
@@ -192,7 +192,7 @@ export async function seedFeatures(c: DemoCtx): Promise<void> {
   await db.insert(routingRules).values([
     { workspaceId: wsId, position: 0, name: "Audit and compliance", match: { keywords: ["audit", "compliance", "regulator"] }, outcome: "person", queueId: queue.Enterprise, assigneeId: tm.PR!.id },
     { workspaceId: wsId, position: 1, name: "Questions", match: { types: ["question"] }, outcome: "person", queueId: queue.Support, assigneeId: tm.LF!.id },
-    { workspaceId: wsId, position: 2, name: "Bugs from support tools", match: { types: ["bug"], sources: ["zendesk", "intercom", "line"] }, outcome: "person", queueId: queue.Bugs, assigneeId: tm.KM!.id },
+    { workspaceId: wsId, position: 2, name: "Bugs from support tools", match: { types: ["bug"], sources: ["freshdesk", "intercom", "line"] }, outcome: "person", queueId: queue.Bugs, assigneeId: tm.KM!.id },
     { workspaceId: wsId, position: 3, name: "Bugs from the widget", match: { types: ["bug"], sources: ["widget"] }, outcome: "fix", queueId: queue.Bugs, assigneeId: tm.KM!.id },
     { workspaceId: wsId, position: 4, name: "Ideas from sales", match: { types: ["idea"], sources: ["gong", "salesforce", "slack"] }, outcome: "product", assigneeId: tm.TO!.id },
     { workspaceId: wsId, position: 5, name: "Ideas from customers", match: { types: ["idea"], sources: ["widget", "email", "portal", "github", "discord"] }, outcome: "product", queueId: queue.Ideas, assigneeId: tm.HS!.id },
@@ -203,7 +203,7 @@ export async function seedFeatures(c: DemoCtx): Promise<void> {
   const iphone: ItemContext = { platform: "ios", os: "iOS 18.2", device: "iPhone 15 Pro", app_version: "6.2.0", channel: "production" };
   const pixel: ItemContext = { platform: "android", os: "Android 15", device: "Pixel 9", app_version: "6.2.0", channel: "production" };
   const reqs: Req[] = [
-    { title: "Drafts disappear after switching apps", type: "bug", status: "progress", who: "Rafael Souza", days: 9, source: "zendesk", area: "Communication / Mail", to: "PR", queue: "Bugs", severity: "critical", mood: -0.8, conf: 0.9, effort: 2, tags: ["Mail 6.2", "Data loss"], context: iphone, reason: "Customers lose work, and a renewal depends on it", owner: "PR",
+    { title: "Drafts disappear after switching apps", type: "bug", status: "progress", who: "Rafael Souza", days: 9, source: "freshdesk", area: "Communication / Mail", to: "PR", queue: "Bugs", severity: "critical", mood: -0.8, conf: 0.9, effort: 2, tags: ["Mail 6.2", "Data loss"], context: iphone, reason: "Customers lose work, and a renewal depends on it", owner: "PR",
       body: "Since Mail 6.2 our crew managers lose half-written reports when they switch to the roster app and back. Four people today.",
       summary: "Mail 6.2 on iPhone drops unsaved drafts when the app goes to the background. Blocks crew reports at Kestrel.",
       thread: [["v:PR", "This is our top bug right now, Rafael. We can reproduce it on iPhone. A fix is in testing.", 0.2], ["Rafael Souza", "Thank you. Our renewal review is next month, so a date would help me a lot.", 1.1], ["v:PR", "6.2.1 goes to beta this week. I'll write here the moment it's live.", 1.3]] },
@@ -211,7 +211,7 @@ export async function seedFeatures(c: DemoCtx): Promise<void> {
       body: "Phone locks while I'm writing, I unlock it, the draft is empty." },
     { title: "Se borran los borradores del teléfono", titleEn: "Drafts get deleted on the phone", lang: "es", type: "bug", status: "duplicate", who: "Marisol Vega", days: 6, source: "line", area: "Communication / Mail", severity: "high", mood: -0.6, mergedInto: "Drafts disappear after switching apps",
       body: "Escribí el pedido de la semana y al volver al correo ya no estaba. Uso el teléfono para todo.", bodyEn: "I wrote this week's order and when I came back to the mail app it was gone. I use my phone for everything." },
-    { title: "Mail 6.2 drains the battery on iPhone", type: "bug", status: "review", who: "Claire Dubois", days: 8, source: "zendesk", area: "Communication / Mail", to: "KM", queue: "Bugs", severity: "high", mood: -0.6, conf: 0.8, effort: 3, tags: ["Mail 6.2"], context: iphone,
+    { title: "Mail 6.2 drains the battery on iPhone", type: "bug", status: "review", who: "Claire Dubois", days: 8, source: "freshdesk", area: "Communication / Mail", to: "KM", queue: "Bugs", severity: "high", mood: -0.6, conf: 0.8, effort: 3, tags: ["Mail 6.2"], context: iphone,
       body: "Front desk phones used to last a full shift. Since the update they need a charge by lunch.",
       summary: "Background refresh in Mail 6.2 uses far more battery. Front desk phones die mid-shift.",
       thread: [["v:KM", "Thanks Claire. Can you tell me if background refresh is on for Mail on those phones?", 0.3], ["Claire Dubois", "Yes, it is on for all of them. We need it for guest messages.", 0.9]] },
@@ -267,7 +267,7 @@ export async function seedFeatures(c: DemoCtx): Promise<void> {
       body: "Sees two charges for the same 40 seats and asked to talk to a person." },
     { title: "Guest messages open in the wrong language", type: "bug", status: "open", who: "Tom Becker", days: 0.25, source: "line", mood: -0.4, severity: "medium",
       body: "Mail shows German guest messages with English buttons after each restart. Asked twice for someone to call back." },
-    { title: "Storage warning email goes to the wrong admin", type: "bug", status: "open", who: "Oluwaseun Ade", days: 0.7, source: "zendesk", ini: "storage", area: "Files / Drive", queue: "Bugs", severity: "low", mood: 0, conf: 0.8, effort: 1,
+    { title: "Storage warning email goes to the wrong admin", type: "bug", status: "open", who: "Oluwaseun Ade", days: 0.7, source: "freshdesk", ini: "storage", area: "Files / Drive", queue: "Bugs", severity: "low", mood: 0, conf: 0.8, effort: 1,
       body: "The person who left us still gets our storage emails. I never saw one." },
     { title: "Vans need free chargers shown on the route", type: "idea", status: "open", who: "Femke de Vries", days: 0.5, source: "slack", area: "Maps / Routes", mood: 0.1,
       body: "Shared from Slack: Rotterdam drivers lose time at busy chargers. Can the route show which ones are free?" },
@@ -277,7 +277,7 @@ export async function seedFeatures(c: DemoCtx): Promise<void> {
     // The quarter before, finished: gives every report something to compare
     // this quarter with. Numbered below the first 28.
     ...HISTORY.map(([title, type, status, who, days, closed, to, area, body, reason], i): Req => ({
-      title, type, status, who, days, closed, to, area, body, reason, owner: to, source: i % 3 === 0 ? "zendesk" : i % 3 === 1 ? "widget" : "email", seq: 81 + i,
+      title, type, status, who, days, closed, to, area, body, reason, owner: to, source: i % 3 === 0 ? "freshdesk" : i % 3 === 1 ? "widget" : "email", seq: 81 + i,
       mood: type === "bug" ? -0.2 : 0.2, thread: [[`v:${to}`, status === "declined" ? "Thanks for the detail. We won't build this one, and here is why: " + reason.charAt(0).toLowerCase() + reason.slice(1) + "." : "Thanks, this helps. I'll write here when it moves.", 0.4 + (i % 5) * 0.4], ...(status === "shipped" ? [[`v:${to}`, "This is live now. Tell me if anything looks off.", closed + 0.05] as [string, string, number]] : [])],
     })),
   ];
@@ -581,8 +581,8 @@ export async function seedFeatures(c: DemoCtx): Promise<void> {
   ]);
 
   // Support tools shown as connected. No tokens, and the sync jobs skip the demo.
-  await db.insert(integrationConnections).values((["zendesk", "intercom", "gong", "pendo"] as const).map((provider, i) => ({
-    workspaceId: wsId, provider, config: provider === "zendesk" ? { subdomain: "googol" } : {}, lastSyncedAt: ago(0.01 + i * 0.004), createdAt: ago(150),
+  await db.insert(integrationConnections).values((["freshdesk", "intercom", "gong", "pendo"] as const).map((provider, i) => ({
+    workspaceId: wsId, provider, config: provider === "freshdesk" ? { domain: "googol" } : {}, lastSyncedAt: ago(0.01 + i * 0.004), createdAt: ago(150),
   })));
 
   const [posthog] = await db.insert(analyticsConnections).values({ workspaceId: wsId, provider: "posthog", config: { region: "eu", projectId: "1" }, secret: "", lastSyncedAt: ago(0.02), createdAt: ago(60) }).returning({ id: analyticsConnections.id });
