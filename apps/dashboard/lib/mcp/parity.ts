@@ -1,0 +1,456 @@
+// The rule: everything a team member can do in the app, an AI assistant can do
+// over MCP. A product team may work from Claude or ChatGPT and never open Crumb.
+//
+// Every server action and download behind the app's team pages is listed here
+// with how MCP covers it. tests/unit/mcp-parity.test.ts fails when one is
+// missing, so a new action ships with its tool. The customer's side (widget,
+// portal, public pages), sign-in and sign-up are outside the rule.
+
+export type Parity =
+  /** A tool does it. */
+  | { kind: "tool"; tool: string }
+  /** A tool does it, except for `lacks`. */
+  | { kind: "part"; tool: string; lacks: string }
+  /** It ends on a page a person opens: a secret, a payment, or signing in to another tool. */
+  | { kind: "browser" }
+  /** It only arranges, refreshes or explains a screen. */
+  | { kind: "screen" }
+  /** Nothing does it yet. */
+  | { kind: "gap" };
+
+const tool = (name: string): Parity => ({ kind: "tool", tool: name });
+const part = (name: string, lacks: string): Parity => ({ kind: "part", tool: name, lacks });
+const BROWSER: Parity = { kind: "browser" };
+const SCREEN: Parity = { kind: "screen" };
+const GAP: Parity = { kind: "gap" };
+
+/** How many actions MCP can't do yet, wholly or in part. Lower it when a tool
+ *  closes one. Raising it needs a reason in the pull request. */
+export const OPEN_GAPS = 236;
+
+/** By file, then by exported action. */
+export const PARITY: Record<string, Record<string, Parity>> = {
+  "app/(app)/accounts/[id]/actions.ts": {
+    setAccountChannels: GAP,
+    testAccountChannel: GAP,
+    setAccountHierarchy: GAP,
+  },
+  "app/(app)/accounts/[id]/people-actions.ts": {
+    getPerson: GAP,
+    unblockPerson: GAP,
+    setPersonLang: GAP,
+  },
+  "app/(app)/accounts/actions.ts": {
+    setAccountArr: GAP,
+  },
+  "app/(app)/accounts/import/actions.ts": {
+    runAttributeImport: GAP,
+  },
+  "app/(app)/actions.ts": {
+    completeTour: SCREEN,
+  },
+  "app/(app)/areas/actions.ts": {
+    saveProductMap: GAP,
+    importProductMap: GAP,
+    scanRepoForMap: GAP,
+    listScanRepos: GAP,
+    placeRequestsWithAi: GAP,
+    setItemArea: GAP,
+    setAreaOwner: GAP,
+  },
+  "app/(app)/automation/actions.ts": {
+    saveFlow: GAP,
+    listFixFiles: GAP,
+    resumeFlow: GAP,
+    tryRules: GAP,
+    setDecisionLog: GAP,
+    setAgent: GAP,
+    saveQueue: GAP,
+    deleteQueue: GAP,
+    tryRule: GAP,
+    saveRule: GAP,
+    deleteRule: GAP,
+    reorderRules: GAP,
+  },
+  "app/(app)/automation/alerts/actions.ts": {
+    saveAlert: GAP,
+    setAlertEnabled: GAP,
+    deleteAlert: GAP,
+  },
+  "app/(app)/captures/actions.ts": {
+    createItemFromCapture: GAP,
+    dismissCapture: GAP,
+    restoreCapture: GAP,
+  },
+  "app/(app)/changelog/actions.ts": {
+    createChangelogEntry: GAP,
+    updateChangelogEntry: GAP,
+    publishEntry: GAP,
+    deleteChangelogEntry: GAP,
+    draftChangelogBody: GAP,
+    draftFromShipped: GAP,
+  },
+  "app/(app)/field-values-actions.ts": {
+    setCustomValue: GAP,
+  },
+  "app/(app)/help-actions.ts": {
+    submitSupportRequest: GAP,
+  },
+  "app/(app)/home/actions.ts": {
+    saveLayout: SCREEN,
+    saveOrder: SCREEN,
+    savePin: SCREEN,
+    skipSetup: SCREEN,
+  },
+  "app/(app)/inbox/actions.ts": {
+    bulkUpdateStatus: part("update_item_status", "many requests in one call"),
+    bulkAssign: part("assign_item", "many requests in one call"),
+    acceptTriageAssignee: GAP,
+    dismissTriage: GAP,
+  },
+  "app/(app)/inbox/compose-actions.ts": {
+    composeOnBehalf: tool("create_item"),
+  },
+  "app/(app)/inbox/evidence-actions.ts": {
+    addEvidence: GAP,
+    dismissEvidence: GAP,
+    unsortEvidence: GAP,
+  },
+  "app/(app)/inbox/reply-actions.ts": {
+    getReplyContext: SCREEN,
+  },
+  "app/(app)/inbox/rows/route.ts": {
+    GET: SCREEN,
+  },
+  "app/(app)/initiatives/actions.ts": {
+    createInitiative: GAP,
+    updateInitiative: GAP,
+    archiveInitiative: GAP,
+    bulkSetInitiative: GAP,
+    reorderInitiatives: GAP,
+    moveInitiative: GAP,
+    setInitiativePublic: GAP,
+    listUnassignedItems: GAP,
+    setItemInitiative: GAP,
+    acceptSuggestion: GAP,
+    dismissSuggestion: GAP,
+    clusterItems: GAP,
+  },
+  "app/(app)/insights/actions.ts": {
+    notifyUntoldOne: GAP,
+    notifyUntoldAll: GAP,
+    saveInsightView: GAP,
+    deleteInsightView: GAP,
+    setReplyTarget: GAP,
+    makeInitiativeFromTopic: GAP,
+  },
+  "app/(app)/insights/dashboards/actions.ts": {
+    saveDashboard: GAP,
+    deleteDashboard: GAP,
+  },
+  "app/(app)/insights/decisions/export/route.ts": {
+    GET: GAP,
+  },
+  "app/(app)/insights/export/route.ts": {
+    GET: GAP,
+  },
+  "app/(app)/items/delete-actions.ts": {
+    deleteItems: GAP,
+  },
+  "app/(app)/notices/actions.ts": {
+    checkNotice: GAP,
+    sendNotice: GAP,
+    stopNotice: GAP,
+    saveNoticeSettings: GAP,
+  },
+  "app/(app)/notifications/actions.ts": {
+    markAllRead: GAP,
+    savePreferences: GAP,
+  },
+  "app/(app)/settings/account-mapping/actions.ts": {
+    createAccount: GAP,
+    renameAccount: GAP,
+    deleteAccount: GAP,
+    reassignUser: GAP,
+    importAccountsCsv: GAP,
+    importRequestsCsv: GAP,
+  },
+  "app/(app)/settings/account-mapping/export/route.ts": {
+    GET: GAP,
+  },
+  "app/(app)/settings/account-mapping/ideas-actions.ts": {
+    previewIdeas: GAP,
+    importIdeas: GAP,
+  },
+  "app/(app)/settings/account-mapping/productboard-actions.ts": {
+    previewProductboard: GAP,
+    importProductboard: GAP,
+  },
+  "app/(app)/settings/api-keys/actions.ts": {
+    createApiKey: BROWSER,
+    revokeApiKey: GAP,
+  },
+  "app/(app)/settings/api-keys/oauth-actions.ts": {
+    registerApp: BROWSER,
+    removeApp: GAP,
+    disconnectApp: GAP,
+  },
+  "app/(app)/settings/branding/actions.ts": {
+    saveBranding: GAP,
+    setPublicPagesEnabled: GAP,
+    fetchSitePreview: SCREEN,
+    setAccountDigest: GAP,
+    setCustomerLanguage: GAP,
+  },
+  "app/(app)/settings/branding/domain-actions.ts": {
+    saveCustomDomain: GAP,
+    checkCustomDomain: GAP,
+    removeCustomDomain: GAP,
+  },
+  "app/(app)/settings/branding/roadmap-links-actions.ts": {
+    createRoadmapLink: GAP,
+    revokeRoadmapLink: GAP,
+  },
+  "app/(app)/settings/fields/actions.ts": {
+    createField: GAP,
+    updateField: GAP,
+    deleteField: GAP,
+    moveField: GAP,
+  },
+  "app/(app)/settings/install/actions.ts": {
+    mintTestToken: SCREEN,
+    widgetFirstPingAt: SCREEN,
+    revealSecret: BROWSER,
+    rotateSecret: BROWSER,
+  },
+  "app/(app)/settings/install/push-actions.ts": {
+    savePushKey: BROWSER,
+    removePushKey: GAP,
+  },
+  "app/(app)/settings/integrations/FeedbackConnectorsActions.ts": {
+    connectFeedbackSource: BROWSER,
+    estimateFeedbackBacklog: GAP,
+    disconnectFeedbackSource: GAP,
+    syncFeedbackNow: GAP,
+    listFeedbackConnections: GAP,
+  },
+  "app/(app)/settings/integrations/actions.ts": {
+    startSlackInstall: BROWSER,
+    startLinearInstall: BROWSER,
+    disconnectLinear: GAP,
+    startJiraInstall: BROWSER,
+    disconnectJira: GAP,
+    listJiraSites: GAP,
+    setJiraSite: GAP,
+    startGithubInstall: BROWSER,
+    disconnectGithub: GAP,
+    disconnectSlack: GAP,
+    startHubspotInstall: BROWSER,
+    disconnectHubspot: GAP,
+    startSalesforceInstall: BROWSER,
+    disconnectSalesforce: GAP,
+    syncCrmNow: GAP,
+    listCrmArrFields: GAP,
+    setCrmArrField: GAP,
+    setTeamsWebhook: BROWSER,
+    disconnectTeams: GAP,
+    testTeamsWebhook: GAP,
+    setSessionRecordEnabled: GAP,
+  },
+  "app/(app)/settings/integrations/cohort-actions.ts": {
+    connectAnalytics: BROWSER,
+    disconnectAnalytics: GAP,
+    setCohortSelected: GAP,
+    syncCohortsNow: GAP,
+  },
+  "app/(app)/settings/integrations/discord-actions.ts": {
+    startDiscordInstall: BROWSER,
+    disconnectDiscord: GAP,
+    listDiscordChannels: GAP,
+    saveDiscord: GAP,
+  },
+  "app/(app)/settings/integrations/github-ingest-actions.ts": {
+    listIngestRepos: GAP,
+    saveGithubIngest: GAP,
+  },
+  "app/(app)/settings/integrations/github-repo-actions.ts": {
+    listGithubRepos: GAP,
+    saveGithubRepos: GAP,
+    refreshGithubRepos: GAP,
+  },
+  "app/(app)/settings/integrations/salesforce-actions.ts": {
+    listSalesforceAccountFields: GAP,
+    saveSalesforceSync: GAP,
+  },
+  "app/(app)/settings/integrations/stripe-actions.ts": {
+    connectStripe: BROWSER,
+    disconnectStripe: GAP,
+    syncStripeNow: GAP,
+    getStripeStatus: SCREEN,
+    linkStripeCustomer: GAP,
+    ignoreStripeCustomer: GAP,
+  },
+  "app/(app)/settings/integrations/success-actions.ts": {
+    connectGainsight: BROWSER,
+    syncGainsightNow: GAP,
+    disconnectGainsight: GAP,
+  },
+  "app/(app)/settings/integrations/ticket-sync-actions.ts": {
+    loadTrackerStates: GAP,
+    saveStatusMapping: GAP,
+    saveSyncOptions: GAP,
+  },
+  "app/(app)/settings/integrations/tracker-actions.ts": {
+    connectAzureDevops: BROWSER,
+    connectServicenow: BROWSER,
+    disconnectTracker: GAP,
+    saveServicenowCases: GAP,
+  },
+  "app/(app)/settings/line/actions.ts": {
+    saveLine: GAP,
+  },
+  "app/(app)/settings/portal/actions.ts": {
+    savePortal: GAP,
+  },
+  "app/(app)/settings/privacy/actions.ts": {
+    saveAiSettings: GAP,
+    saveRedaction: GAP,
+    addRetentionRule: GAP,
+    removeRetentionRule: GAP,
+    findPerson: GAP,
+    exportPerson: GAP,
+    deletePerson: GAP,
+    savePhi: GAP,
+    startSpotCheckAction: GAP,
+    markSpotItemAction: GAP,
+    finishSpotCheckAction: GAP,
+  },
+  "app/(app)/settings/product-lines/actions.ts": {
+    saveLine: GAP,
+    deleteLine: GAP,
+  },
+  "app/(app)/settings/sample-actions.ts": {
+    clearSampleData: GAP,
+  },
+  "app/(app)/settings/scoring/actions.ts": {
+    saveScoring: GAP,
+  },
+  "app/(app)/settings/security-log/export/route.ts": {
+    GET: GAP,
+  },
+  "app/(app)/settings/signals/actions.ts": {
+    saveSource: GAP,
+    removeSource: GAP,
+    syncSourceNow: GAP,
+    uploadSignals: GAP,
+  },
+  "app/(app)/settings/team/actions.ts": {
+    inviteTeammate: GAP,
+    resendInvite: GAP,
+    changeRole: GAP,
+    giveRoleBack: GAP,
+    setEndDate: GAP,
+    removeMember: GAP,
+    giveExtra: GAP,
+    takeExtra: GAP,
+    askForAccess: GAP,
+    answerRequest: GAP,
+    addRole: GAP,
+    saveRole: GAP,
+    deleteRole: GAP,
+    decideAccess: GAP,
+    finishReview: GAP,
+    keepAll: GAP,
+  },
+  "app/(app)/settings/webhooks/actions.ts": {
+    createWebhook: BROWSER,
+    setWebhookActive: GAP,
+    setWebhookEvents: GAP,
+    deleteWebhook: GAP,
+    revealWebhookSecret: BROWSER,
+    rotateWebhookSecret: BROWSER,
+    sendTestWebhook: GAP,
+  },
+  "app/(app)/signals/impact/actions.ts": {
+    uploadOutcomes: GAP,
+  },
+  "app/(app)/signals/topics/actions.ts": {
+    changeTopic: GAP,
+    addTopic: GAP,
+    placeSignal: GAP,
+    reviewSample: GAP,
+    uploadGoldSet: GAP,
+  },
+  "app/(app)/summary-actions.ts": {
+    runSummary: GAP,
+    checkSummary: SCREEN,
+  },
+  "app/(app)/thread/[shortId]/actions.ts": {
+    createReply: part("reply_to_item", "files and the reminder to write again"),
+    updateStatus: part("update_item_status", "who decided"),
+    replyAndSetStatus: part("reply_to_item", "one email for the reply and the outcome: it takes two calls, so two emails"),
+    assignItem: tool("assign_item"),
+    changePromise: GAP,
+    updateType: GAP,
+    createExternalTicket: GAP,
+    unlinkExternalTicket: GAP,
+    linkExistingTicket: GAP,
+    externalStatusSetup: SCREEN,
+    listProviderTargets: GAP,
+    suggestExternalTicket: GAP,
+    updateProviderDefault: GAP,
+    listDuplicateCandidates: GAP,
+    mergeNotice: GAP,
+    mergeItems: GAP,
+    unmergeItem: GAP,
+    dismissDuplicateSuggestion: GAP,
+    draftReplyAction: GAP,
+    translateItem: GAP,
+    setQueue: GAP,
+  },
+  "app/(app)/thread/[shortId]/fix-actions.ts": {
+    fixWithAi: GAP,
+    decideFix: GAP,
+    moveLane: GAP,
+  },
+  "app/(app)/thread/[shortId]/phi-actions.ts": {
+    reportPhiAction: GAP,
+    resolvePhiAction: GAP,
+    openOriginalAction: BROWSER,
+  },
+  "app/(app)/thread/[shortId]/pipeline-actions.ts": {
+    linkOpportunity: GAP,
+    unlinkOpportunity: GAP,
+  },
+  "app/(app)/thread/[shortId]/portal-actions.ts": {
+    moderate: GAP,
+  },
+  "app/(app)/thread/[shortId]/tell-actions.ts": {
+    tell: GAP,
+  },
+  "ee/app/(app)/settings/billing/actions.ts": {
+    createCheckoutSession: BROWSER,
+    createPortalSession: BROWSER,
+    applyForProgram: GAP,
+  },
+  "ee/app/(app)/settings/sso/actions.ts": {
+    saveConnection: BROWSER,
+    removeConnection: GAP,
+    setEnforced: GAP,
+    addDomain: GAP,
+    verifyDomain: GAP,
+    removeDomain: GAP,
+    createScimToken: BROWSER,
+    revokeScimToken: GAP,
+    setGroupRole: GAP,
+  },
+  "lib/integrations/crm/status.ts": {
+    getCrmCardStatus: SCREEN,
+  },
+  "lib/views/actions.ts": {
+    createView: GAP,
+    updateView: GAP,
+    shareView: GAP,
+    deleteView: GAP,
+  },
+};
