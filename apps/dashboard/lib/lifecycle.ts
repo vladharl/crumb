@@ -13,7 +13,7 @@ import { log } from "./log";
 // Each step goes at most once per workspace (workspaces.lifecycle_sent), and
 // at most one step per workspace per run. Cloud only.
 //
-//   install       2 to 7 days old and the widget has never loaded.
+//   install       2 to 7 days old, no widget, and no feedback source connected.
 //   trial_ending  the Team trial ends within 3 days and nobody subscribed.
 //   trial_ended   the trial ended in the last 3 days and nobody subscribed.
 
@@ -32,12 +32,12 @@ export function lifecycleCopy(step: LifecycleStep, d: { workspace: string; trial
   switch (step) {
     case "install":
       return {
-        subject: `Your ${d.workspace} widget isn't live yet`,
+        subject: `No feedback in ${d.workspace} yet`,
         paragraphs: [
-          `Crumb starts paying off once customers can send feedback from inside your product. The widget for ${d.workspace} hasn't loaded on a site yet.`,
-          "It's one script tag. The install page has the snippet and a preview, and most people finish in about two minutes.",
+          `Nothing is connected to ${d.workspace} yet, so there are no customer requests to show you.`,
+          "Tell Crumb where customers write to you today, such as Intercom, Slack or a spreadsheet. It takes you through one step at a time, and you can skip any of them.",
         ],
-        button: { label: "Install the widget", url: `${origin}/settings/install` },
+        button: { label: "Pick up where you left off", url: `${origin}/start` },
       };
     case "trial_ending":
       return {
@@ -78,6 +78,11 @@ export async function sendLifecycleNotes(opts: { dryRun: boolean; now?: Date }) 
         END AS trial_step,
         CASE
           WHEN w.widget_first_ping_at IS NULL
+            AND w.slack_installed_at IS NULL
+            AND w.github_installed_at IS NULL
+            AND coalesce(w.discord->>'guildId', '') = ''
+            AND NOT EXISTS (SELECT 1 FROM integration_connections c WHERE c.workspace_id = w.id)
+            AND NOT EXISTS (SELECT 1 FROM items i WHERE i.workspace_id = w.id AND i.source IN ('import', 'canny', 'productboard', 'aha'))
             AND w.created_at <= ${now}::timestamptz - interval '2 days'
             AND w.created_at > ${now}::timestamptz - interval '7 days'
             AND NOT ('install' = ANY(coalesce(w.lifecycle_sent, '{}'))) THEN 'install'

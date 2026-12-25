@@ -4,11 +4,14 @@ import {
   type ConnectionCreds, type FeedbackAdapter, type FeedbackPage, type FeedbackRecord,
   FeedbackSyncError, cursorSeconds, readConfig, vendorFetch, vendorSubdomain,
 } from "./types";
+import { marketplaceHeaders, refreshZendesk } from "./zendesk-oauth";
 
 // Zendesk Support — Incremental Ticket Export.
 //   https://developer.zendesk.com/api-reference/ticketing/ticket-management/incremental_exports/
-// Auth: HTTP Basic with "<agent-email>/token:<api-token>". The api token is the
-// connection's sealed accessToken; the agent email + subdomain live in config.
+// Auth: a bearer token from "Sign in with Zendesk" (zendesk-oauth.ts). Older
+// connections use HTTP Basic with "<agent-email>/token:<api-token>", which
+// Zendesk ends on April 30, 2027. Either token is the connection's sealed
+// accessToken; the subdomain (and agent email) live in config.
 // Cursor: the export's unix `end_time`; we sideload requester users to recover
 // the submitter email so the gate can map an account / auto-promote.
 
@@ -34,11 +37,13 @@ function account(conn: ConnectionCreds): { sub: string; headers: Record<string, 
   const cfg = readConfig(conn);
   const token = conn.accessToken ? open(conn.accessToken) : null;
   const sub = vendorSubdomain(cfg.subdomain);
+  const base = { accept: "application/json", ...marketplaceHeaders() };
+  if (cfg.oauth && sub && token) return { sub, headers: { ...base, authorization: `Bearer ${token}` } };
   if (!sub || !cfg.email || !token) {
     throw new FeedbackSyncError("config", 'Zendesk needs the "acme" of acme.zendesk.com, an agent email and an API token.');
   }
   const auth = Buffer.from(`${cfg.email}/token:${token}`).toString("base64");
-  return { sub, headers: { authorization: `Basic ${auth}`, accept: "application/json" } };
+  return { sub, headers: { ...base, authorization: `Basic ${auth}` } };
 }
 
 export const zendesk: FeedbackAdapter = {
@@ -47,6 +52,8 @@ export const zendesk: FeedbackAdapter = {
   configured() {
     return true; // BYO subdomain + agent email + API token on the connection
   },
+
+  refresh: refreshZendesk,
 
   async listSince(conn, cursor): Promise<FeedbackPage> {
     const { sub, headers } = account(conn);

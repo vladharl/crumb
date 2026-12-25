@@ -233,6 +233,23 @@ async function attachToCanonical(
   return null;
 }
 
+// Zendesk's Developer Terms (3.6) ask apps to store no more than they need. A
+// ticket without a request needs only its id, so that it isn't read again.
+const ID_ONLY_WHEN_DROPPED: ReadonlySet<CaptureSource> = new Set<CaptureSource>(["zendesk"]);
+
+// The dismissed marker for something the gate dropped.
+function dropMarker(ws: Workspace, input: Parameters<typeof createInboundCapture>[1]) {
+  return createInboundCapture(ws, {
+    ...input,
+    ...(ID_ONLY_WHEN_DROPPED.has(input.source) && {
+      fromEmail: null, fromName: null, subject: null, body: "", rawMeta: undefined,
+      // Set, not left out: without one the capture would ask the AI for an account.
+      suggestion: { accountId: null, accountName: null, confidence: 0 },
+    }),
+    status: "dismissed",
+  });
+}
+
 // Ingest a single pulled record. Returns its per-record outcome counts.
 export async function ingestRecord(
   ws: Workspace,
@@ -299,14 +316,13 @@ export async function ingestRecord(
   if (units.length === 0) {
     // No feedback in this record — write a dismissed marker so a re-sync of the
     // same record doesn't re-run extraction.
-    await createInboundCapture(ws, {
+    await dropMarker(ws, {
       source,
       fromEmail: record.authorEmail,
       fromName: record.authorName,
       subject: record.subject,
       body: record.text.slice(0, 2000),
       externalId: unitExternalId(record.externalId, 0),
-      status: "dismissed",
       relevanceScore: 0,
       suggestion,
       rawMeta,
@@ -326,10 +342,10 @@ export async function ingestRecord(
 
     // Cheap early drop: skip embedding for clearly-irrelevant units.
     if (unit.relevance < t.relevanceFloor) {
-      await createInboundCapture(ws, {
+      await dropMarker(ws, {
         source, fromEmail: record.authorEmail, fromName: record.authorName,
         subject: unit.title, body: unit.body, externalId: extId,
-        status: "dismissed", relevanceScore: unit.relevance, suggestion, rawMeta,
+        relevanceScore: unit.relevance, suggestion, rawMeta,
       });
       out.dropped++;
       continue;
@@ -356,10 +372,10 @@ export async function ingestRecord(
     if (decision === "promote" && embeddingsConfigured() && !embedding) decision = "hold";
 
     if (decision === "drop") {
-      await createInboundCapture(ws, {
+      await dropMarker(ws, {
         source, fromEmail: record.authorEmail, fromName: record.authorName,
         subject: unit.title, body: unit.body, externalId: extId,
-        status: "dismissed", relevanceScore: unit.relevance, suggestion, rawMeta,
+        relevanceScore: unit.relevance, suggestion, rawMeta,
       });
       out.dropped++;
       continue;

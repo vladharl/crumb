@@ -109,8 +109,10 @@ function selectItemsWithSubmitter() {
       submitterLocale: accountUsers.locale,
       browserLocale: sql<string | null>`${items.context}->>'locale'`,
       detectedLang: items.detectedLang,
+      emailOthers: workspaces.emailOtherSources,
     })
     .from(items)
+    .innerJoin(workspaces, eq(workspaces.id, items.workspaceId))
     .innerJoin(accountUsers, eq(accountUsers.id, items.submitterId))
     .innerJoin(accounts, eq(accounts.id, items.accountId));
 }
@@ -144,6 +146,7 @@ function notifyPlanFor(row: ItemRow) {
     notifyReplies: row.submitterNotifyReplies,
     notifyStatus: row.submitterNotifyStatus,
     emailConfigured: emailConfigured(),
+    emailOthers: row.emailOthers,
   });
 }
 

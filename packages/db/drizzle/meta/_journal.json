@@ -722,6 +722,13 @@
       "when": 1798166105450,
       "tag": "0102_ai_tokens",
       "breakpoints": true
+    },
+    {
+      "idx": 103,
+      "version": "7",
+      "when": 1798213000894,
+      "tag": "0103_setup_guide",
+      "breakpoints": true
     }
   ]
 }

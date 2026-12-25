@@ -3,7 +3,7 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypt
 
 // HMAC-signed OAuth state, keyed by provider so a leaked state value for
 // one provider can't be replayed against another. Used by all integration
-// OAuth flows (Slack, Linear, Jira, GitHub, HubSpot, Salesforce, Discord).
+// OAuth flows (Slack, Linear, Jira, GitHub, HubSpot, Salesforce, Discord, Zendesk).
 //
 // Format: `{provider}.{workspaceId}.{issuedAt}.{nonce}[.{data}].{sig}` where
 //   issuedAt = Date.now() when the Connect action built the consent link
@@ -24,6 +24,9 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypt
 // admin has configured at least one OAuth app.
 
 export type Provider = "slack" | "linear" | "jira" | "github" | "hubspot" | "salesforce" | "discord";
+// Zendesk signs in the same way, but its tokens live in integration_connections
+// with the other feedback sources, not on the workspace.
+export type OAuthProvider = Provider | "zendesk";
 
 const STATE_TTL_MS = 10 * 60 * 1000;
 
@@ -38,11 +41,12 @@ function stateSecret(): string {
     process.env.HUBSPOT_CLIENT_SECRET?.trim() ||
     process.env.SALESFORCE_CLIENT_SECRET?.trim() ||
     process.env.DISCORD_CLIENT_SECRET?.trim() ||
+    process.env.ZENDESK_CLIENT_SECRET?.trim() ||
     ""
   );
 }
 
-export function signState(provider: Provider, workspaceId: string, data?: string): string {
+export function signState(provider: OAuthProvider, workspaceId: string, data?: string): string {
   if (data !== undefined && !/^[\w-]+$/.test(data)) throw new Error("state data must be dot-free");
   const nonce = randomBytes(16).toString("base64url");
   const body = [provider, workspaceId, Date.now(), nonce, ...(data === undefined ? [] : [data])].join(".");
@@ -51,7 +55,7 @@ export function signState(provider: Provider, workspaceId: string, data?: string
 }
 
 export function verifyState(
-  expectedProvider: Provider,
+  expectedProvider: OAuthProvider,
   state: string,
 ): { ok: true; workspaceId: string; data?: string } | { ok: false } {
   const parts = state.split(".");

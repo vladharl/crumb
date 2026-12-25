@@ -32,9 +32,9 @@ export const HELP_GROUPS: HelpGroup[] = [
       },
       {
         q: "How do I finish setting up?",
-        a: "Settings → Overview has a setup checklist: install the widget, set your Product URL, invite your team, set up email, connect a tool and publish your roadmap. A new workspace also shows it at the top of the Inbox until real feedback arrives.",
+        a: "Get started asks where your feedback, revenue and tickets are today, connects them, and sets who gets new requests and how soon to answer. You can leave it and come back. Home then lists what is left: the widget, your team and your roadmap. An admin finds the same list in Settings → Overview.",
         keywords: "onboarding checklist setup start",
-        link: { href: "/settings", label: "Open setup checklist" },
+        link: { href: "/start", label: "Open Get started" },
       },
       {
         q: "How do I jump around quickly?",
@@ -59,7 +59,7 @@ export const HELP_GROUPS: HelpGroup[] = [
       },
       {
         q: "Who hears about a status change?",
-        a: "The customer who sent the request, if it came in through the widget. The widget shows them every change, and they're emailed when it moves to Planned, In progress, Shipped, Won't ship or Set aside, unless they've turned those emails off or email isn't set up yet. Customers whose requests were merged into it get the same emails. People following a roadmap item on your public roadmap are emailed when it moves to another column.",
+        a: "The customer who sent the request, if it came in through the widget. For requests from other tools or a file, an admin can turn on emails under Settings → Overview. The widget shows them every change, and they're emailed when it moves to Planned, In progress, Shipped, Won't ship or Set aside, unless they've turned those emails off or email isn't set up yet. Customers whose requests were merged into it get the same emails. People following a roadmap item on your public roadmap are emailed when it moves to another column.",
         keywords: "notify notification email customer told follow follower merged duplicate",
       },
       {

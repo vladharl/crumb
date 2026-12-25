@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { Btn, Ic, Switch } from "@crumb/ui";
 import type { AttrResult } from "@/lib/account-attributes-db";
 import { runAttributeImport } from "./actions";
@@ -10,9 +11,10 @@ import { errorMessage } from "@/lib/action-error";
  * Paste or pick a file, preview what changes, then apply. Nothing is written
  * until Apply; editing the text drops the preview so it can't go stale.
  */
-export function ImportPanel({ columns, canEdit }: { columns: string[]; canEdit: boolean }) {
+export function ImportPanel({ columns, canEdit, addNew = false }: { columns: string[]; canEdit: boolean; addNew?: boolean }) {
+  const router = useRouter();
   const [text, setText] = useState("");
-  const [create, setCreate] = useState(false);
+  const [create, setCreate] = useState(addNew);
   const [result, setResult] = useState<AttrResult | null>(null);
   const [done, setDone] = useState<AttrResult | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -26,7 +28,7 @@ export function ImportPanel({ columns, canEdit }: { columns: string[]; canEdit: 
         const r = await runAttributeImport(text, { create, apply });
         if (!r.ok) { setError("error" in r && r.error ? r.error : "That didn't work."); setResult(null); return; }
         const res = r as AttrResult;
-        if (apply) { setDone(res); setResult(null); setText(""); } else { setResult(res); setDone(null); }
+        if (apply) { setDone(res); setResult(null); setText(""); router.refresh(); } else { setResult(res); setDone(null); }
       } catch (e) { setError(errorMessage(e instanceof Error ? e.message : null)); }
     });
   }
@@ -35,16 +37,17 @@ export function ImportPanel({ columns, canEdit }: { columns: string[]; canEdit: 
   return (
     <div className="col" style={{ gap: 12 }}>
       <p className="text-sm muted" style={{ margin: 0 }}>
-        CSV with a header row, a JSON array, or one JSON object per line. Columns: {columns.map((c, i) => <span key={c}>{i ? ", " : ""}<code>{c}</code></span>)}.
-        Match by <code>name</code>, <code>id</code> or <code>crm_id</code>. A blank cell clears the field.
+        {addNew
+          ? <>A CSV file with two columns: <code>name</code> for the company and <code>arr</code> for what it pays a year.</>
+          : <>CSV with a header row, a JSON array, or one JSON object per line. Columns: {columns.map((c, i) => <span key={c}>{i ? ", " : ""}<code>{c}</code></span>)}. Match by <code>name</code>, <code>id</code> or <code>crm_id</code>. A blank cell clears the field.</>}
       </p>
       <textarea
         className="input"
         aria-label="Customer data"
-        rows={8}
+        rows={addNew ? 4 : 8}
         spellCheck={false}
         style={{ fontFamily: "var(--mono, ui-monospace, monospace)", fontSize: 12 }}
-        placeholder={`${columns.join(",")}\nAcme Co,48000,…`}
+        placeholder={`${columns.join(",")}\nAcme Co,48000${addNew ? "" : ",…"}`}
         value={text}
         disabled={!canEdit || pending}
         onChange={(e) => { setText(e.target.value); setResult(null); setDone(null); }}

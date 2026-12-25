@@ -139,6 +139,7 @@ export async function InboxTableTile({ search }: { search: URLSearchParams }) {
         // has no plan to sell, so the control stays hidden there.
         aiUpgrade={!aiEntitled && isCloud() ? <UpgradeNotice feature="ai" isAdmin={isAdmin} /> : null}
         emailConfigured={emailConfigured()}
+        emailOthers={workspace.emailOtherSources}
         nowMs={Date.now()}
       />
     </>

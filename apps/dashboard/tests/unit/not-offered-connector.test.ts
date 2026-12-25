@@ -9,6 +9,11 @@ const s = vi.hoisted(() => ({
 vi.mock("@/lib/server", () => ({ getActiveSession: async () => ({ workspace: { id: "ws-1" }, user: { id: "u-1" } }) }));
 vi.mock("@/lib/permissions", () => ({ may: () => true }));
 vi.mock("@/lib/entitlements", () => ({ integrationsAllowed: () => true }));
+vi.mock("next/navigation", () => ({ redirect: (to: string) => { throw new Error(`redirect ${to}`); } }));
+vi.mock("@/lib/integrations/callback-url", () => ({ callbackUrlFromHeaders: async () => "https://crumb.test/cb" }));
+vi.mock("@/lib/integrations/feedback/zendesk-oauth", () => ({
+  zendeskSignInReady: () => true, zendeskRedirectOverride: () => undefined, zendeskAuthUrl: (_: string, sub: string) => `https://${sub}.zendesk.com`,
+}));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("@/lib/integrations/feedback/connections", () => ({
   listConnections: async () => s.connected, upsertConnection: s.upsert, removeConnection: s.remove,
@@ -21,7 +26,7 @@ vi.mock("@/lib/integrations/feedback/intercom-revenue", () => ({ syncIntercomArr
 vi.mock("@/lib/integrations/feedback/pendo-usage", () => ({ syncPendoUsage: vi.fn() }));
 
 import {
-  connectFeedbackSource, disconnectFeedbackSource, estimateFeedbackBacklog,
+  connectFeedbackSource, disconnectFeedbackSource, estimateFeedbackBacklog, startZendeskSignIn,
 } from "@/app/(app)/settings/integrations/FeedbackConnectorsActions";
 import { offeredOptions } from "@/lib/integrations/feedback/offered";
 
@@ -44,6 +49,12 @@ describe("a connector that isn't offered", () => {
     expect(s.upsert).toHaveBeenCalledOnce();
     expect(await disconnectFeedbackSource("zendesk")).toEqual({ ok: true });
     expect(s.remove).toHaveBeenCalledWith("ws-1", "zendesk");
+  });
+
+  it("opens Zendesk's sign-in page only to renew a connection", async () => {
+    expect(await startZendeskSignIn("acme", 7)).toEqual({ ok: false, error: "not_offered" });
+    s.connected = [{ provider: "zendesk" }];
+    await expect(startZendeskSignIn("acme", 7)).rejects.toThrow("redirect https://acme.zendesk.com");
   });
 
   it("leaves the other connectors alone", async () => {

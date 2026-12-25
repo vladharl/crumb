@@ -67,6 +67,7 @@ export const AUDIT_ACTIONS = {
   "fix.resumed":             "Turned auto-fix back on",
   "github.repos_updated":    "Changed which GitHub repositories the workspace uses",
   "fix.updated":             "Changed when Fix with AI starts and ships",
+  "customer_email.updated":  "Changed which customers Crumb emails",
   "privacy.updated":         "Changed privacy and AI settings",
   "retention.rule_added":    "Added a retention rule",
   "retention.rule_removed":  "Removed a retention rule",

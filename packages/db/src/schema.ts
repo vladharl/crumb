@@ -101,6 +101,11 @@ export const workspaces = pgTable("workspaces", {
   homeWide: text("home_wide").array(),
   // When an admin chose "Skip setup" on Home. The checklist stays in Settings.
   setupSkippedAt: timestamp("setup_skipped_at", { withTimezone: true }),
+  // Answers from the get started guide (/start, lib/setup.ts). Null: never opened.
+  setup: jsonb("setup").$type<SetupAnswers>(),
+  // Also email customers whose request came from a connected tool or a file
+  // (lib/feedback/source.ts). Off: they never asked to hear from Crumb.
+  emailOtherSources: boolean("email_other_sources").notNull().default(false),
   insightAlertAt: timestamp("insight_alert_at", { withTimezone: true }),
   nextItemSeq: integer("next_item_seq").notNull().default(1),
   // HS256 secret used to verify widget identity JWTs. 64 hex chars = 32 bytes.
@@ -889,6 +894,14 @@ export type AccountSuccess = {
     nps: number | null; // mean of the last 90 days' NPS answers
     syncedAt: string;
   };
+};
+
+// The get started guide: the tool picked at each step, and when it was finished.
+export type SetupAnswers = {
+  feedback?: string;
+  revenue?: string;
+  work?: string;
+  finishedAt?: string;
 };
 
 export type TicketSyncConfig = {

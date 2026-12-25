@@ -48,6 +48,8 @@ export const PORTAL_SOURCE = "portal";
 // email has a placeholder address the email door refuses.
 export const LINE_SOURCE = "line";
 
-export function autoNotifiesSubmitter(source: string | null | undefined): boolean {
-  return source == null || source === WIDGET_SOURCE || source === PORTAL_SOURCE || source === LINE_SOURCE;
+// `others` is the workspace's own choice (workspaces.email_other_sources, off by
+// default) to email customers from connected tools and files too.
+export function autoNotifiesSubmitter(source: string | null | undefined, others = false): boolean {
+  return others || source == null || source === WIDGET_SOURCE || source === PORTAL_SOURCE || source === LINE_SOURCE;
 }
