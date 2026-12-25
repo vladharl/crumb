@@ -7,6 +7,17 @@ import { upsertConnection } from "@/lib/integrations/feedback/connections";
 import { syncFeedbackSource } from "@/lib/integrations/feedback/sync";
 import { exchangeZendeskCode, isZendeskAdmin, readZendeskState, zendeskAuthUrl, zendeskSignInReady } from "@/lib/integrations/feedback/zendesk-oauth";
 import { verifyState } from "@/lib/integrations/state";
+import { GET as callback } from "@/app/api/integrations/zendesk/callback/route";
+
+// The session check has its own tests (oauth-callback.spec.ts).
+const from = vi.hoisted(() => ({ workspaceId: "" }));
+vi.mock("@/lib/integrations/callback", async (original) => ({
+  ...(await original<typeof import("@/lib/integrations/callback")>()),
+  verifyCallback: async () => ({ ok: true, workspaceId: from.workspaceId, userId: "u", data: "acme_7" }),
+}));
+vi.mock("@/lib/entitlements", async (original) => ({
+  ...(await original<typeof import("@/lib/entitlements")>()), integrationsAllowed: () => true,
+}));
 
 // "Sign in with Zendesk": the address it opens, the tokens it keeps fresh, and
 // what a sync does when Zendesk refuses them.
@@ -78,6 +89,33 @@ describe("signing in", () => {
     expect(await isZendeskAdmin("acme", "a")).toBe(false);
     zendeskAnswers({ "/api/v2/users/me.json": () => json(200, { user: { role: "admin" } }) });
     expect(await isZendeskAdmin("acme", "a")).toBe(true);
+  });
+});
+
+describe("coming back from Zendesk", () => {
+  const visit = async () => (await callback(new Request("https://crumb.test/api/integrations/zendesk/callback?code=c&state=s"))).headers.get("location");
+  const answers = {
+    "/oauth/tokens": () => json(201, { access_token: "signed-in", refresh_token: "r", expires_in: 172_800 }),
+    "/api/v2/users/me.json": () => json(200, { user: { role: "admin" } }),
+    "/api/v2/incremental/tickets.json": () => json(200, EMPTY_EXPORT),
+  };
+
+  it("saves nothing for a workspace without a connection while Zendesk isn't offered", async () => {
+    from.workspaceId = ws.id;
+    const calls = zendeskAnswers(answers);
+    expect(await visit()).toContain("zendesk=error_not_offered");
+    expect(calls).toHaveLength(0);
+    expect(await saved()).toBeUndefined();
+  });
+
+  it("renews a connection that exists", async () => {
+    await upsertConnection(ws.id, "zendesk", { accessToken: "tok", config: { subdomain: "acme", email: "a@acme.test" } }, new Date().toISOString());
+    zendeskAnswers(answers);
+    expect(await visit()).toContain("zendesk=connected");
+    expect(open((await saved()).accessToken!)).toBe("signed-in");
+    // The first sync runs after the redirect.
+    await vi.waitFor(async () => expect((await saved()).lastSyncedAt).not.toBeNull());
+    await vi.waitFor(async () => expect((await saved()).config).not.toHaveProperty("syncingSince"));
   });
 });
 

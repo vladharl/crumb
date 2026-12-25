@@ -66,6 +66,7 @@ export const ZENDESK_BANNER: Record<string, BannerCopy> = {
   connected:             { kind: "ok",  text: "Zendesk connected. The first sync is running." },
   error_missing_params:  { kind: "err", text: "Zendesk didn't send back everything Crumb needs. Please try again." },
   error_exchange_failed: { kind: "err", text: "Zendesk didn't accept the connection. Please try again.", operator: "If it keeps failing, check ZENDESK_CLIENT_SECRET and the client's redirect URL." },
+  error_not_offered:     { kind: "err", text: "Zendesk can't be connected right now." },
   error_not_admin:       { kind: "err", text: "Zendesk only lets admins export tickets. Ask a Zendesk admin to sign in here." },
 };
 

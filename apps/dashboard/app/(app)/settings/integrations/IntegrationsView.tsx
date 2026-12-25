@@ -314,7 +314,7 @@ export async function IntegrationsView({ searchParams, reviews, reviewKinds }: {
     .map((t) => ({ ...t, apps: t.apps.filter((a) => a.state === show) }))
     .filter((t) => t.apps.length > 0);
   // Back from a provider's sign-in page: open the card with its result.
-  const returned = (["slack", "linear", "jira", "github", "hubspot", "salesforce", "discord", "zendesk"] as const).find((p) => searchParams[p]) ?? null;
+  const returned = (["slack", "linear", "jira", "github", "hubspot", "salesforce", "discord", "zendesk"] as const).find((p) => searchParams[p] && offers(p)) ?? null;
 
   return (
     <>

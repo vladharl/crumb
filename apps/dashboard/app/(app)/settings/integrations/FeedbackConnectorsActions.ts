@@ -14,7 +14,7 @@ import {
   DEFAULT_LOOKBACK_DAYS, FeedbackSyncError, LOOKBACK_CHOICES, lookbackStart, vendorBaseUrl, vendorSubdomain,
   type ConnectionConfig, type FeedbackProvider,
 } from "@/lib/integrations/feedback/types";
-import { NOT_OFFERED } from "@/lib/integrations/feedback/offered";
+import { takesConnection } from "@/lib/integrations/feedback/in-use";
 import type { IngestOutcome } from "@/lib/feedback/ingest";
 import { syncIntercomArr } from "@/lib/integrations/feedback/intercom-revenue";
 import { syncPendoUsage } from "@/lib/integrations/feedback/pendo-usage";
@@ -80,13 +80,6 @@ async function gate(needsPlan = true) {
   return { ok: true as const, workspace };
 }
 
-// A provider that isn't offered takes no new connection. An existing one can
-// still be updated, so a changed credential doesn't end it.
-async function refused(workspaceId: string, provider: FeedbackProvider): Promise<boolean> {
-  if (!NOT_OFFERED.has(provider)) return false;
-  return !(await listConnections(workspaceId)).some((c) => c.provider === provider);
-}
-
 // Where the first sync starts: `days` back from now (one of LOOKBACK_CHOICES,
 // else the default), as the ISO cursor the adapters read.
 function firstSyncStart(days: number | undefined): Date {
@@ -102,7 +95,7 @@ export async function connectFeedbackSource(
   if (!isFeedbackProvider(provider)) return { ok: false, error: "unknown_provider" };
   const g = await gate();
   if (!g.ok) return g;
-  if (await refused(g.workspace.id, provider)) return { ok: false, error: "not_offered" };
+  if (!(await takesConnection(g.workspace.id, provider))) return { ok: false, error: "not_offered" };
 
   const mapped = mapFields(provider, fields);
   if ("error" in mapped) return { ok: false, error: mapped.error };
@@ -123,6 +116,7 @@ export async function startZendeskSignIn(subdomain: string, lookbackDays: number
   const g = await gate();
   if (!g.ok) return g;
   if (!zendeskSignInReady()) return { ok: false, error: "unknown_provider" };
+  if (!(await takesConnection(g.workspace.id, "zendesk"))) return { ok: false, error: "not_offered" };
   // People paste the whole address.
   const sub = vendorSubdomain(String(subdomain).trim().replace(/^https?:\/\//i, "").replace(/\.zendesk\.com(\/.*)?$/i, ""));
   if (!sub) return { ok: false, error: "invalid_host" };
@@ -141,7 +135,7 @@ export async function estimateFeedbackBacklog(
   if (!isFeedbackProvider(provider)) return { ok: false, error: "unknown_provider" };
   const g = await gate();
   if (!g.ok) return g;
-  if (await refused(g.workspace.id, provider)) return { ok: false, error: "not_offered" };
+  if (!(await takesConnection(g.workspace.id, provider))) return { ok: false, error: "not_offered" };
 
   const mapped = mapFields(provider, fields);
   if ("error" in mapped) return { ok: false, error: mapped.error };

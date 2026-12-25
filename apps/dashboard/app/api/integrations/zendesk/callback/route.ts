@@ -4,6 +4,7 @@ import { integrationsAllowed } from "@/lib/entitlements";
 import { redirectToSettings, verifyCallback } from "@/lib/integrations/callback";
 import { callbackUrlFromRequest } from "@/lib/integrations/callback-url";
 import { upsertConnection } from "@/lib/integrations/feedback/connections";
+import { takesConnection } from "@/lib/integrations/feedback/in-use";
 import { syncFeedbackSource } from "@/lib/integrations/feedback/sync";
 import { lookbackStart } from "@/lib/integrations/feedback/types";
 import { exchangeZendeskCode, isZendeskAdmin, readZendeskState, zendeskRedirectOverride, zendeskSignInReady } from "@/lib/integrations/feedback/zendesk-oauth";
@@ -32,6 +33,7 @@ export async function GET(req: Request) {
   const [ws] = await db.select().from(workspaces).where(eq(workspaces.id, v.workspaceId)).limit(1);
   if (!ws) return back("error_workspace_gone");
   if (!integrationsAllowed(ws) || !zendeskSignInReady()) return back("error_exchange_failed");
+  if (!(await takesConnection(ws.id, "zendesk"))) return back("error_not_offered");
 
   let tokens;
   try {
