@@ -1,10 +1,10 @@
 import "server-only";
 import { and, eq } from "drizzle-orm";
-import { changelogEntries, db, items } from "@crumb/db";
+import { changelogEntries, db, items, notices } from "@crumb/db";
 import {
-  createChangelogEntry, draftChangelogBody, draftFromShipped, publishEntry, updateChangelogEntry,
+  createChangelogEntry, deleteChangelogEntry, draftChangelogBody, draftFromShipped, publishEntry, updateChangelogEntry,
 } from "@/app/(app)/changelog/actions";
-import { checkNotice, saveNoticeSettings, stopNotice } from "@/app/(app)/notices/actions";
+import { checkNotice, saveNoticeSettings, sendNotice, stopNotice } from "@/app/(app)/notices/actions";
 import type { Session } from "@/lib/auth";
 import { draftAudience, listChangelogEntries } from "@/lib/changelog";
 import { cleanLinks, MAX_LINKS } from "@/lib/changelog-release";
@@ -12,12 +12,12 @@ import { LANG_NAMES, type CustomerLang } from "@/lib/email/customer-i18n";
 import { CHANNEL_NAMES, MAX_PER_MINUTE, NOTICE_STATUSES, SKIP_TEXT, channelsReady, perMinute, type NoticeChannel, type SkipReason } from "@/lib/notices/core";
 import { listNotices } from "@/lib/notices/db";
 import { may } from "@/lib/permissions";
-import { appTool, bad, findItems, ok, text } from "./app-session";
+import { appTool, bad, CODE, codeOf, findItems, needCode, ok, text, type Args } from "./app-session";
 import { audienceOut } from "./roadmap-tools";
 
 // Telling many people at once: the changelog and the messages to everyone who
-// asked. An assistant writes and counts. What emails a crowd, or deletes, ends
-// on a Crumb page where a person presses the button.
+// asked. What emails a crowd, or deletes, takes two calls: the first counts and
+// gives a code, the second passes it (codeOf in app-session.ts).
 
 const UUID = /^[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const ENTRY = { type: "string", description: "The entry's id from list_changelog." };
@@ -29,6 +29,29 @@ async function findEntry({ workspace }: Session, id: unknown) {
   return e ?? bad(`No changelog entry "${q}". list_changelog has their ids.`);
 }
 const entryPage = (id: string) => `/changelog?entry=${id}`;
+
+const MESSAGE = {
+  short_id: { type: "string", description: "The request, like FB-12." },
+  status: { type: "string", enum: NOTICE_STATUSES, description: "What to tell them the request is now." },
+  audience: { type: "string", enum: ["requesters", "accounts"], description: "requesters (default): everyone who asked. accounts: also their colleagues." },
+  channel: { type: "string", enum: ["email", "braze", "sfmc"], description: "Default email. braze and sfmc (Marketing Cloud) need an admin to set them up first." },
+  message: { type: "string", description: "Up to 2,000 characters, shown under the status. It isn't translated." },
+};
+
+/** Who a mass message would reach. The code counts the ones sent before, so a repeated send doesn't go out twice. */
+async function messagePlan(session: Session, args: Args, link: (path: string) => string) {
+  if (!may(session.user, "requests.edit")) bad("Your role can't message customers.");
+  const [it] = await findItems(session.workspace.id, [String(args.short_id)]);
+  const [row] = await db.select({ into: items.mergedIntoId }).from(items).where(eq(items.id, it!.id));
+  if (row!.into) bad(`${it!.shortId} was merged into another request. Use that one: its message also reaches the people of the merged ones.`);
+  const audience = String(args.audience ?? "requesters"), channel = String(args.channel ?? "email") as NoticeChannel;
+  if (!channelsReady(session.workspace.notices).includes(channel)) bad(`${CHANNEL_NAMES[channel]} isn't set up. An admin does that at ${link("/notices/settings")}.`);
+  const message = text(args.message) ?? "";
+  if (message.length > 2000) bad("message takes up to 2,000 characters.");
+  const { preview: p } = ok(await checkNotice({ itemId: it!.id, audience, channel }));
+  const before = await db.$count(notices, and(eq(notices.workspaceId, session.workspace.id), eq(notices.itemId, it!.id)));
+  return { it: it!, audience, channel, message, preview: p, code: codeOf("send_mass_message", it!.id, args.status, audience, channel, message, p.willSend, before) };
+}
 
 export const ANNOUNCE_READ_TOOLS = [
   appTool({
@@ -52,12 +75,12 @@ export const ANNOUNCE_READ_TOOLS = [
   }),
   appTool({
     name: "prepare_changelog_delete",
-    description: "Get a link to a Crumb page where a person deletes a changelog entry. This deletes nothing: a deleted entry can't be brought back. To only hide a published one from customers, use save_changelog_entry with public false.",
+    description: "See the changelog entry that would be deleted. This deletes nothing. It gives the code that delete_changelog_entry needs. A deleted entry can't be brought back. To only hide a published one from customers, use save_changelog_entry with public false.",
     input: { properties: { entry_id: ENTRY }, required: ["entry_id"] },
     async run({ session, args, link }) {
       editor(session);
       const e = await findEntry(session, args.entry_id);
-      return { nothing_deleted_yet: true, title: e.title, open_to_confirm: link(entryPage(e.id)) };
+      return { nothing_deleted_yet: true, title: e.title, published_at: e.publishedAt?.toISOString() ?? null, code: codeOf("delete_changelog_entry", e.id, e.title), next: "delete_changelog_entry with this code", open_to_confirm: link(entryPage(e.id)) };
     },
   }),
   appTool({
@@ -80,39 +103,47 @@ export const ANNOUNCE_READ_TOOLS = [
   appTool({
     name: "prepare_mass_message",
     description:
-      "Prepare one message to everyone who asked for a request, or to everyone at their companies, and count who would get it. This sends nothing: it returns a link to a Crumb page with the message filled in, where a person checks it and sends it. The status it names isn't changed. To write to the people behind a few requests, use tell_customers.",
-    input: {
-      properties: {
-        short_id: { type: "string", description: "The request, like FB-12." },
-        status: { type: "string", enum: NOTICE_STATUSES, description: "What to tell them the request is now." },
-        audience: { type: "string", enum: ["requesters", "accounts"], description: "requesters (default): everyone who asked. accounts: also their colleagues." },
-        channel: { type: "string", enum: ["email", "braze", "sfmc"], description: "Default email. braze and sfmc (Marketing Cloud) need an admin to set them up first." },
-        message: { type: "string", description: "Up to 2,000 characters, shown under the status. It isn't translated." },
-      },
-      required: ["short_id", "status"],
-    },
+      "Prepare one message to everyone who asked for a request, or to everyone at their companies, and count who would get it. This sends nothing. It gives the code that send_mass_message needs, and a page with the message filled in, where the person can send it instead. The status it names isn't changed. To write to the people behind a few requests, use tell_customers.",
+    input: { properties: MESSAGE, required: ["short_id", "status"] },
     async run({ session, args, link }) {
-      if (!may(session.user, "requests.edit")) bad("Your role can't message customers.");
-      const [it] = await findItems(session.workspace.id, [String(args.short_id)]);
-      const [row] = await db.select({ into: items.mergedIntoId }).from(items).where(eq(items.id, it!.id));
-      if (row!.into) bad(`${it!.shortId} was merged into another request. Use that one: its message also reaches the people of the merged ones.`);
-      const audience = String(args.audience ?? "requesters"), channel = String(args.channel ?? "email") as NoticeChannel;
-      if (!channelsReady(session.workspace.notices).includes(channel)) bad(`${CHANNEL_NAMES[channel]} isn't set up. An admin does that at ${link("/notices/settings")}.`);
-      const message = text(args.message) ?? "";
-      if (message.length > 2000) bad("message takes up to 2,000 characters.");
-      const { preview: p } = ok(await checkNotice({ itemId: it!.id, audience, channel }));
+      const { it, audience, channel, message, preview: p, code } = await messagePlan(session, args, link);
       const q = new URLSearchParams({ item: it!.shortId, status: String(args.status), audience, channel, ...(message ? { message } : {}) });
       return {
         nothing_sent_yet: true, short_id: it!.shortId, title: it!.title, would_get_it: p.willSend, who_asked: p.asked,
         skipped: Object.entries(p.skipped).map(([why, people]) => ({ why: SKIP_TEXT[why as SkipReason], people })),
         languages: Object.fromEntries(Object.entries(p.langs).map(([l, n]) => [LANG_NAMES[l as CustomerLang] ?? l, n])),
-        ...(p.willSend ? { open_to_check_and_send: link(`/notices?${q}`) } : { note: "Nobody would get this message." }),
+        ...(p.willSend ? { code, next: "send_mass_message with the same arguments and this code", open_to_check_and_send: link(`/notices?${q}`) } : { note: "Nobody would get this message." }),
       };
     },
   }),
 ];
 
 export const ANNOUNCE_WRITE_TOOLS = [
+  appTool({
+    name: "send_mass_message",
+    writes: true,
+    description: "Send one message to everyone who asked for a request. Call prepare_mass_message first, show the person the text and how many people get it, and pass the same arguments and its code after their yes. It can be stopped with update_mass_messages while it goes out, but what is sent stays sent.",
+    input: { properties: { ...MESSAGE, code: CODE }, required: ["short_id", "status", "code"] },
+    async run({ session, args, link }) {
+      const { it, audience, channel, message, code } = await messagePlan(session, args, link);
+      needCode(args.code, code, "prepare_mass_message");
+      const r = ok(await sendNotice({ itemId: it.id, toStatus: String(args.status), audience, channel, message }));
+      return { ok: true, message_id: r.id, going_out_to: r.queued, link: link("/notices") };
+    },
+  }),
+  appTool({
+    name: "delete_changelog_entry",
+    writes: true,
+    description: "Delete a changelog entry for good. Call prepare_changelog_delete first, and pass its code after the person's yes.",
+    input: { properties: { entry_id: ENTRY, code: CODE }, required: ["entry_id", "code"] },
+    async run({ session, args }) {
+      editor(session);
+      const e = await findEntry(session, args.entry_id);
+      needCode(args.code, codeOf("delete_changelog_entry", e.id, e.title), "prepare_changelog_delete");
+      ok(await deleteChangelogEntry(e.id));
+      return { ok: true, deleted: e.title };
+    },
+  }),
   appTool({
     name: "save_changelog_entry",
     writes: true,
@@ -169,25 +200,27 @@ export const ANNOUNCE_WRITE_TOOLS = [
     name: "publish_changelog_entry",
     writes: true,
     description:
-      "Publish a changelog draft. When that emails nobody, it is published right away. When it would email customers or followers, or has open requests to mark shipped, nothing happens yet: you get the numbers and a link to a Crumb page where a person publishes it. An entry publishes once.",
-    input: { properties: { entry_id: ENTRY }, required: ["entry_id"] },
+      "Publish a changelog draft. When that emails nobody, it is published right away. When it would email customers or followers, or has open requests to mark shipped, the first call publishes nothing: it gives the numbers and a code. Show them to the person, and call again with the code after their yes. An entry publishes once.",
+    input: { properties: { entry_id: ENTRY, mark_shipped: { type: "boolean", description: "With the code: also move the roadmap item's open requests to Shipped." }, code: CODE }, required: ["entry_id"] },
     async run({ session, args, link }) {
       editor(session);
       const e = await findEntry(session, args.entry_id);
       if (e.publishedAt) bad(`"${e.title}" is published already.`);
       const a = await draftAudience(session.workspace.id, e);
       const who = audienceOut(a);
-      if (who.emails_people + who.emails_public_followers > 0 || who.open_requests > 0) {
-        return { ok: false, published: false, title: e.title, ...who, open_to_publish: link(entryPage(e.id)) };
+      const code = codeOf("publish_changelog_entry", e.id, e.title, e.body, e.isPublic, who);
+      if (text(args.code)) needCode(args.code, code, "publish_changelog_entry without a code");
+      else if (args.mark_shipped === true || who.emails_people + who.emails_public_followers > 0 || who.open_requests > 0) {
+        return { ok: false, published: false, title: e.title, body: e.body, ...who, code, next: "publish_changelog_entry with this code, and mark_shipped if the open requests are done", open_to_publish: link(entryPage(e.id)) };
       }
-      ok(await publishEntry(e.id));
-      return { ok: true, published: true, title: e.title, public: e.isPublic, emailed: 0 };
+      const r = ok(await publishEntry(e.id, { markShipped: args.mark_shipped === true }));
+      return { ok: true, published: true, title: e.title, public: e.isPublic, emailed: (r.announced ? r.delivered : 0) + r.followers, ...(r.announced ? { failed: r.failed, marked_shipped: r.marked } : {}) };
     },
   }),
   appTool({
     name: "update_mass_messages",
     writes: true,
-    description: "Stop a message that is still going out, so the people left don't get it, or, as an admin, set how many go out a minute or disconnect Braze or Marketing Cloud. A stopped message can't be started again. To send one, use prepare_mass_message.",
+    description: "Stop a message that is still going out, so the people left don't get it, or, as an admin, set how many go out a minute or disconnect Braze or Marketing Cloud. A stopped message can't be started again. To send one, start with prepare_mass_message.",
     input: {
       properties: {
         stop: { type: "string", description: "A message_id from list_mass_messages." },

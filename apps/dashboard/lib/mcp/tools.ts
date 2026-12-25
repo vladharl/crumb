@@ -111,10 +111,11 @@ const itemsAfter = (c: { key: string; id: string }) =>
 const CURSOR_PROP = { type: "string", description: "next_cursor from the previous call, to fetch the next page." };
 
 const ADMIN_TOOLS = [...SETTINGS_WRITE_TOOLS, ...CONNECTION_WRITE_TOOLS, ...TEAM_WRITE_TOOLS, ...PRIVACY_READ_TOOLS, ...PRIVACY_WRITE_TOOLS];
-/** The scope a tool needs: the read tools need read, those that change the workspace's settings, or read its security log or all of a person's data, need settings, the rest write. */
+/** The scope a tool needs: the read tools need read, those that change the workspace's settings, delete requests, or read its security log or all of a person's data, need settings, the rest write. */
+const APP_WRITES = [...REQUEST_WRITE_TOOLS, ...CUSTOMER_WRITE_TOOLS, ...ROADMAP_WRITE_TOOLS, ...MAP_WRITE_TOOLS, ...ANNOUNCE_WRITE_TOOLS, ...WORK_WRITE_TOOLS, ...REPORT_WRITE_TOOLS, ...VIEW_WRITE_TOOLS, ...TOPIC_WRITE_TOOLS, ...AUTOMATION_WRITE_TOOLS, ...ALERT_WRITE_TOOLS, ...ADMIN_TOOLS];
 const WRITE_TOOLS = new Set(["update_item_status", "reply_to_item", "create_item", "assign_item", "salesforce_log_feedback", "zendesk_log_feedback", "outlook_log_feedback", "extension_log_feedback",
-  ...[...REQUEST_WRITE_TOOLS, ...CUSTOMER_WRITE_TOOLS, ...ROADMAP_WRITE_TOOLS, ...MAP_WRITE_TOOLS, ...ANNOUNCE_WRITE_TOOLS, ...WORK_WRITE_TOOLS, ...REPORT_WRITE_TOOLS, ...VIEW_WRITE_TOOLS, ...TOPIC_WRITE_TOOLS, ...AUTOMATION_WRITE_TOOLS, ...ALERT_WRITE_TOOLS, ...ADMIN_TOOLS.filter(t => t.writes && !t.settings)].map(t => t.name)]);
-const SETTINGS_TOOLS = new Set(ADMIN_TOOLS.filter(t => t.settings).map(t => t.name));
+  ...APP_WRITES.filter(t => t.writes && !t.settings).map(t => t.name)]);
+const SETTINGS_TOOLS = new Set(APP_WRITES.filter(t => t.settings).map(t => t.name));
 export const toolScope = (name: string): "read" | "write" | "settings" => (SETTINGS_TOOLS.has(name) ? "settings" : WRITE_TOOLS.has(name) ? "write" : "read");
 
 // Made for the Crumb apps in Salesforce, Zendesk, Outlook and the browser, which

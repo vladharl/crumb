@@ -11,7 +11,7 @@ export type Parity =
   | { kind: "tool"; tool: string }
   /** A tool does it, except for `lacks`. */
   | { kind: "part"; tool: string; lacks: string }
-  /** A tool prepares it, and a person approves it on a Crumb page, because nobody can undo it. */
+  /** A tool does part of it, and a person finishes it on a Crumb page: words that must not pass through an assistant. */
   | { kind: "approve"; tool: string }
   /** It ends on a page a person opens: a secret, a payment, or signing in to another tool. */
   | { kind: "browser" }
@@ -55,8 +55,6 @@ export const PARITY: Record<string, Record<string, Parity>> = {
   "app/(app)/actions.ts": {
     completeTour: SCREEN,
   },
-  // Replacing a whole map, and removing an area that holds requests, drops
-  // where they sit, so a person does those on the map's pages.
   "app/(app)/areas/actions.ts": {
     saveProductMap: tool("update_product_map"),
     importProductMap: tool("import_product_map"),
@@ -66,7 +64,6 @@ export const PARITY: Record<string, Record<string, Parity>> = {
     setItemArea: tool("place_requests"),
     setAreaOwner: tool("update_product_map"),
   },
-  // Deleting a team in use ends on the page.
   "app/(app)/automation/actions.ts": {
     saveFlow: tool("set_auto_fix"),
     listFixFiles: tool("get_auto_fix"),
@@ -94,8 +91,8 @@ export const PARITY: Record<string, Record<string, Parity>> = {
   "app/(app)/changelog/actions.ts": {
     createChangelogEntry: tool("save_changelog_entry"),
     updateChangelogEntry: tool("save_changelog_entry"),
-    publishEntry: approve("publish_changelog_entry"),
-    deleteChangelogEntry: approve("prepare_changelog_delete"),
+    publishEntry: tool("publish_changelog_entry"),
+    deleteChangelogEntry: tool("delete_changelog_entry"),
     draftChangelogBody: tool("draft_changelog"),
     draftFromShipped: tool("draft_changelog"),
   },
@@ -164,12 +161,12 @@ export const PARITY: Record<string, Record<string, Parity>> = {
     GET: tool("export_report"),
   },
   "app/(app)/items/delete-actions.ts": {
-    deleteItems: approve("prepare_delete"),
+    deleteItems: tool("delete_requests"),
   },
   // The Braze and Marketing Cloud keys are typed on the settings page.
   "app/(app)/notices/actions.ts": {
     checkNotice: tool("prepare_mass_message"),
-    sendNotice: approve("prepare_mass_message"),
+    sendNotice: tool("send_mass_message"),
     stopNotice: tool("update_mass_messages"),
     saveNoticeSettings: tool("update_mass_messages"),
   },
@@ -180,7 +177,7 @@ export const PARITY: Record<string, Record<string, Parity>> = {
   "app/(app)/settings/account-mapping/actions.ts": {
     createAccount: tool("update_customer"),
     renameAccount: tool("update_customer"),
-    deleteAccount: approve("prepare_customer_delete"),
+    deleteAccount: tool("delete_customer"),
     reassignUser: tool("update_person"),
     importAccountsCsv: tool("import_people"),
     importRequestsCsv: tool("import_requests"),
@@ -426,10 +423,10 @@ export const PARITY: Record<string, Record<string, Parity>> = {
     translateItem: tool("translate_item"),
     setQueue: tool("update_items"),
   },
-  // A person approves a fix on the request's page. turn_down_fix says no.
+  // approve_fix says yes, turn_down_fix says no.
   "app/(app)/thread/[shortId]/fix-actions.ts": {
     fixWithAi: tool("start_fix"),
-    decideFix: approve("get_fix"),
+    decideFix: tool("approve_fix"),
     moveLane: tool("route_request"),
   },
   "app/(app)/thread/[shortId]/phi-actions.ts": {

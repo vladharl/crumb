@@ -6,7 +6,7 @@ export const SCOPES = [
   { key: "read",  label: "Read",  hint: "List and read requests, the roadmap and accounts." },
   { key: "write", label: "Write", hint: "Create requests, reply, change status, assign, import account data." },
   { key: "admin", label: "Admin", hint: "Read the security log. Needs an admin as the key's owner." },
-  { key: "settings", label: "Settings", hint: "Change settings, connections, team and privacy, as far as your role goes." },
+  { key: "settings", label: "Settings", hint: "Change settings, connections, team and privacy, and delete requests, as far as your role goes." },
 ] as const;
 
 export type Scope = (typeof SCOPES)[number]["key"];

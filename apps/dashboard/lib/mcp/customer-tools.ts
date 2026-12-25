@@ -8,7 +8,7 @@ import { getPerson, setPersonLang, unblockPerson } from "@/app/(app)/accounts/[i
 import { setAccountArr } from "@/app/(app)/accounts/actions";
 import { runAttributeImport } from "@/app/(app)/accounts/import/actions";
 import { setCustomValue } from "@/app/(app)/field-values-actions";
-import { createAccount, importAccountsCsv, reassignUser, renameAccount } from "@/app/(app)/settings/account-mapping/actions";
+import { createAccount, deleteAccount, importAccountsCsv, reassignUser, renameAccount } from "@/app/(app)/settings/account-mapping/actions";
 import { importIdeas, previewIdeas } from "@/app/(app)/settings/account-mapping/ideas-actions";
 import { clearSampleData } from "@/app/(app)/settings/sample-actions";
 import type { Session } from "@/lib/auth";
@@ -29,7 +29,7 @@ import { readDiscord } from "@/lib/integrations/discord-config";
 import { can, may } from "@/lib/permissions";
 import { accountTopEvents, accountUsageSignals } from "@/lib/usage/signals";
 import { revalidatePath } from "next/cache";
-import { appTool, bad, inTurn, ok, text, usd } from "./app-session";
+import { appTool, bad, CODE, codeOf, inTurn, needCode, ok, text, usd } from "./app-session";
 
 // Customers, their people and their revenue, and bringing them in from
 // somewhere else. The assistant may have read them in a tool Crumb isn't
@@ -78,6 +78,15 @@ const CONNECT: Record<string, { at: string; brings: string }> = {
   aha: { at: ONCE, brings: "One import of ideas and votes, with an API key." },
   productboard: { at: ONCE, brings: "One import of notes and features, with an API token." },
 };
+
+async function customerDeletePlan(session: Session, customer: unknown) {
+  if (!may(session.user, "customers.edit")) bad("Your role can't manage customers.");
+  const c = await findCustomer(session, customer);
+  const n = await db.$count(items, and(eq(items.workspaceId, session.workspace.id), eq(items.accountId, c.id)));
+  if (n > 0) bad(`${c.name} still has ${n} request${n === 1 ? "" : "s"}. Move its people to another customer (update_person) or delete those first.`);
+  const people = await db.$count(accountUsers, and(eq(accountUsers.workspaceId, session.workspace.id), eq(accountUsers.accountId, c.id)));
+  return { c, people, code: codeOf("delete_customer", c.id, c.name, people) };
+}
 
 export const CUSTOMER_READ_TOOLS = [
   appTool({
@@ -151,14 +160,11 @@ export const CUSTOMER_READ_TOOLS = [
   }),
   appTool({
     name: "prepare_customer_delete",
-    description: "Get a link to a Crumb page where a person deletes a customer and its people. This deletes nothing: a deleted customer can't be brought back, so the person confirms there. A customer that still has requests can't be deleted.",
+    description: "See what deleting a customer would take with it. This deletes nothing. It gives the code that delete_customer needs, and a page where the person can do it instead. A deleted customer can't be brought back, and one that still has requests can't be deleted.",
     input: { properties: { customer: CUSTOMER }, required: ["customer"] },
     async run({ session, args, link }) {
-      if (!may(session.user, "customers.edit")) bad("Your role can't manage customers.");
-      const c = await findCustomer(session, args.customer);
-      const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(items).where(and(eq(items.workspaceId, session.workspace.id), eq(items.accountId, c.id))) as [{ n: number }];
-      if (n > 0) bad(`${c.name} still has ${n} request${n === 1 ? "" : "s"}. Move its people to another customer (update_person) or delete those first.`);
-      return { nothing_deleted_yet: true, customer: c.name, open_to_confirm: link(`/settings/account-mapping?delete=${c.id}`) };
+      const { c, people, code } = await customerDeletePlan(session, args.customer);
+      return { nothing_deleted_yet: true, customer: c.name, people, code, next: "delete_customer with this code", open_to_confirm: link(`/settings/account-mapping?delete=${c.id}`) };
     },
   }),
   appTool({
@@ -193,6 +199,18 @@ const attrSummary = (r: AttrResult, applied: boolean) => ({
 });
 
 export const CUSTOMER_WRITE_TOOLS = [
+  appTool({
+    name: "delete_customer",
+    writes: true,
+    description: "Delete a customer and its people for good. Call prepare_customer_delete first, show the person what goes, and pass its code after their yes.",
+    input: { properties: { customer: CUSTOMER, code: CODE }, required: ["customer", "code"] },
+    async run({ session, args }) {
+      const { c, people, code } = await customerDeletePlan(session, args.customer);
+      needCode(args.code, code, "prepare_customer_delete");
+      ok(await deleteAccount(c.id));
+      return { ok: true, deleted: c.name, people };
+    },
+  }),
   appTool({
     name: "import_customers",
     writes: true,

@@ -10,8 +10,8 @@ import { DeletePicked } from "./DeletePicked";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Delete requests" };
 
-// Where an assistant sends an admin to delete requests (prepare_delete in
-// lib/mcp): it can list them, but only a person deletes, here.
+// Where an admin deletes requests that an assistant listed (prepare_delete in
+// lib/mcp), when they would rather do it here than let it call delete_requests.
 export default async function DeleteRequests(props: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const q = await props.searchParams;
   const { workspace, user } = await getActiveSession();
