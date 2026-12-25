@@ -923,7 +923,32 @@ Every tool reads and writes only the key's workspace.
 | [`create_item`](#create_item) | write | Log feedback for a customer |
 | [`assign_item`](#assign_item) | write | Assign or unassign an item |
 
-Write tools need the key's creator to be an admin or PM (internal notes excepted). They run the same code as the dashboard, so [webhooks](#webhooks), Slack and Teams notifications and customer emails fire exactly as they would there.
+These do what the Inbox and a request's page do, with the same rules. `tools/list` has the arguments of each. A write tool names every problem before it changes anything.
+
+| Tool | Kind | What it does |
+| --- | --- | --- |
+| `list_inbox` | read | The Inbox: tabs, sorts, search and filters, with owner, whose turn it is, due time and revenue at stake |
+| `get_item_context` | read | What surrounds one request: demand, deals, tickets, fields, evidence, page and device, recording summary, who an email would reach |
+| `list_workspace_options` | read | Teammates, teams, tags, roadmap items, custom fields and the filters `list_inbox` takes |
+| `find_duplicates` | read | Requests that ask for the same thing, and who a merge would email |
+| `list_untold` | read | Customers who still have to hear the outcome |
+| `list_review_queue` | read | Messages, reviews and customer posts that wait to be sorted |
+| `list_waiting_on_me` | read | The Waiting on you list |
+| `prepare_delete` | read | A link where an admin confirms a delete or a spam block. The tool deletes nothing |
+| `update_items` | write | Type, owner, team, fields, reminder and suggestions on up to 50 requests. Emails no customer |
+| `update_statuses` | write | One status on up to 50 requests, with who decided |
+| `reply_and_close` | write | Reply and mark as shipped or declined, in one email |
+| `merge_items`, `unmerge_item` | write | Merge a request into another, and undo it |
+| `tell_customers` | write | Email the people who asked, or record who was told by hand |
+| `review_capture` | write | Turn a waiting message into a request, dismiss it or bring it back |
+| `sort_reviews` | write | Add reviews and posts to a request as evidence, or dismiss them |
+| `moderate_post` | write | Approve, reject, hide or lock a customer's post, or ban its author |
+| `decide_suggestion` | write | Answer a suggestion of the reviewer |
+| `draft_reply`, `translate_item`, `ask_crumb` | write | Crumb's AI, each for one AI action (Cloud) |
+
+Amounts are `null` when the key's creator can't see ARR, and nothing is then sorted or filtered by revenue. ChatGPT sees only the first nine tools while OpenAI reviews the listing.
+
+Write tools need the key's creator to be an admin or PM (internal notes and `ask_crumb` excepted). They run the same code as the dashboard, so [webhooks](#webhooks), Slack and Teams notifications and customer emails fire exactly as they would there.
 
 #### `list_items`
 

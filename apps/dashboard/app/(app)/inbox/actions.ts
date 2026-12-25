@@ -23,8 +23,9 @@ function actorOf(workspaceId: string, user: SessionUser): VendorActor {
 
 export type BulkResult = { ok: true; affected: number } | { ok: false; error: string };
 // `skipped`: merged duplicates left out (they follow the item they were merged into).
+// `emailed`: how many emails to customers went out.
 export type BulkStatusResult =
-  | { ok: true; affected: number; failed: number; firstError?: string; skipped?: number }
+  | { ok: true; affected: number; failed: number; firstError?: string; skipped?: number; emailed?: number }
   | { ok: false; error: string };
 
 function validIds(ids: unknown): ids is string[] {
@@ -54,7 +55,7 @@ async function pooled<T>(list: T[], fn: (t: T) => Promise<void>): Promise<void> 
 // customers when it moves, so moving them too would email those people twice.
 // A customer with several requests in the batch hears about each one: every
 // request is its own loop, and each gets its own ledger row.
-export async function bulkUpdateStatus(itemIds: string[], status: string, reason?: string): Promise<BulkStatusResult> {
+export async function bulkUpdateStatus(itemIds: string[], status: string, reason?: string, ownerId?: string): Promise<BulkStatusResult> {
   if (!validIds(itemIds)) return { ok: false, error: "no_items" };
   if (new Set(itemIds).size > BULK_STATUS_MAX) return { ok: false, error: "too_many_items" };
   if (!VENDOR_STATUSES.includes(status as VendorStatus)) return { ok: false, error: "bad_status" };
@@ -76,17 +77,18 @@ export async function bulkUpdateStatus(itemIds: string[], status: string, reason
   const actor = actorOf(ws.id, user);
   const origin = originFromHeaders(await headers());
   let affected = 0;
+  let emailed = 0;
   let failed = ids.length - rows.length;
   let firstError: string | undefined = failed > 0 ? "not_found" : undefined;
   await pooled(moving, async ({ shortId }) => {
     const r = await updateItemStatus(
       actor,
-      { itemShortId: shortId, status: status as VendorStatus, reason: why, origin },
+      { itemShortId: shortId, status: status as VendorStatus, reason: why, origin, ...(ownerId ? { ownerId } : {}) },
     ).catch((err: unknown) => {
       log.error("bulk status update failed", { scope: "crumb/inbox", shortId, err });
       return { ok: false as const, error: "update_failed" };
     });
-    if (r.ok) affected++;
+    if (r.ok) { affected++; emailed += Number(r.emailed ?? false) + (r.mergedEmailed ?? 0); }
     else { failed++; firstError ??= r.error; }
   });
 
@@ -95,6 +97,7 @@ export async function bulkUpdateStatus(itemIds: string[], status: string, reason
     ok: true, affected, failed,
     ...(firstError ? { firstError } : {}),
     ...(skipped > 0 ? { skipped } : {}),
+    ...(emailed > 0 ? { emailed } : {}),
   };
 }
 

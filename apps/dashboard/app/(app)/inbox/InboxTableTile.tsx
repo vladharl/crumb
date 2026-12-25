@@ -1,8 +1,7 @@
 import {
-  db, accounts, workspaceUsers, initiatives, inboundCaptures, attachments,
+  db, accounts, workspaceUsers, initiatives,
 } from "@crumb/db";
-import { and, asc, desc, eq, inArray, ne } from "drizzle-orm";
-import { alias } from "drizzle-orm/pg-core";
+import { and, asc, eq, ne } from "drizzle-orm";
 import { may } from "@/lib/permissions";
 import { getActiveSession } from "@/lib/server";
 import { decisionLogOn } from "@/lib/workflow";
@@ -13,11 +12,12 @@ import { isCloud } from "@/lib/tier";
 import { getAiUsage } from "@/lib/usage";
 import { AiUsageNotice, UpgradeNotice } from "@/components/UpgradeNotice";
 import { InboxTable, type Assignee, type InitiativeOption } from "./InboxTable";
-import { CaptureTriage, type CaptureRow, type AccountOption } from "./CaptureTriage";
+import { CaptureTriage } from "./CaptureTriage";
 import { loadViews, mayShare, shareWith } from "@/lib/views/db";
 import { readUrl } from "@/lib/views/url";
 import { loadPage, loadSetup } from "./load";
 import { PAGE, askKey } from "./view";
+import { loadPendingCaptures } from "./captures";
 
 async function loadInitiativeOptions(workspaceId: string): Promise<InitiativeOption[]> {
   return db
@@ -30,58 +30,6 @@ async function loadInitiativeOptions(workspaceId: string): Promise<InitiativeOpt
     .from(initiatives)
     .where(and(eq(initiatives.workspaceId, workspaceId), ne(initiatives.status, "parked")))
     .orderBy(asc(initiatives.name));
-}
-
-// Pending captures (forwarded feedback awaiting account mapping) surfaced at the
-// top of the Inbox. Lifted from the retired Captures page's tile query.
-async function loadPendingCaptures(workspaceId: string): Promise<{ captures: CaptureRow[]; accountOptions: AccountOption[] }> {
-  const sug = alias(accounts, "sug_acct");
-  const rows = await db
-    .select({
-      id: inboundCaptures.id,
-      source: inboundCaptures.source,
-      fromEmail: inboundCaptures.fromEmail,
-      fromName: inboundCaptures.fromName,
-      subject: inboundCaptures.subject,
-      body: inboundCaptures.body,
-      suggestedAccountId: inboundCaptures.suggestedAccountId,
-      suggestedAccountName: inboundCaptures.suggestedAccountName,
-      suggestedConfidence: inboundCaptures.suggestedConfidence,
-      createdAt: inboundCaptures.createdAt,
-      sugName: sug.name,
-    })
-    .from(inboundCaptures)
-    .leftJoin(sug, eq(sug.id, inboundCaptures.suggestedAccountId))
-    .where(and(eq(inboundCaptures.workspaceId, workspaceId), eq(inboundCaptures.status, "pending")))
-    .orderBy(desc(inboundCaptures.createdAt));
-
-  const accountOptions: AccountOption[] = await db
-    .select({ id: accounts.id, name: accounts.name })
-    .from(accounts)
-    .where(eq(accounts.workspaceId, workspaceId))
-    .orderBy(asc(accounts.name));
-
-  const files = rows.length === 0 ? [] : await db
-    .select({ id: attachments.id, filename: attachments.filename, captureId: attachments.captureId })
-    .from(attachments)
-    .where(inArray(attachments.captureId, rows.map(r => r.id)))
-    .orderBy(asc(attachments.createdAt));
-
-  const captures: CaptureRow[] = rows.map(r => ({
-    id: r.id,
-    source: r.source,
-    fromEmail: r.fromEmail,
-    fromName: r.fromName,
-    subject: r.subject,
-    body: r.body,
-    files: files.filter(f => f.captureId === r.id).map(f => ({ id: f.id, filename: f.filename })),
-    suggestedAccountId: r.suggestedAccountId,
-    suggestedAccountName: r.sugName ?? r.suggestedAccountName,
-    suggestedConfidence: r.suggestedConfidence,
-    createdAtIso: r.createdAt.toISOString(),
-  }));
-
-  return { captures, accountOptions };
 }
 
 async function loadAssignees(workspaceId: string): Promise<Assignee[]> {

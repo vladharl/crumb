@@ -14,6 +14,7 @@ import {
 } from "@crumb/db";
 import { sendMagicLink } from "./email";
 import { isDemo } from "./demo";
+import { actingSession } from "./acting";
 import { ssoRouteFor } from "./sso-gate";
 import { demoAllow, extraOf, hasAccess, permsOf, theirRole } from "./permissions-db";
 import type { Perms } from "./permissions";
@@ -82,6 +83,8 @@ const loadSession = cache(async function loadSession(): Promise<Session | null> 
  * (tests/unit/demo-reads.test.ts lists them).
  */
 export async function getSession(opts: { demoReads?: true } = {}): Promise<Session | null> {
+  const acting = actingSession();
+  if (acting) return acting;
   const s = await loadSession();
   if (s && !opts.demoReads && isDemo(s.workspace) && (await headers()).get("next-action")) throw new Error("demo_read_only");
   return s;

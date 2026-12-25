@@ -504,6 +504,14 @@ export async function loadPage(session: Session, setup: Setup, key: string, take
   return { all: false, rows: mask(rows), stats: view.stats, key, take: Math.max(size, take || 0) };
 }
 
+/** `limit` rows of the view from `offset`, how many it has, and its counts. ARR is real here: hide it when `setup.arrHidden`. */
+export async function loadView(session: Session, setup: Setup, key: string, offset: number, limit: number) {
+  const view = await viewRows(session, setup, key);
+  const ids = view.rows.slice(offset, offset + limit).map(r => r.id);
+  const full = new Map((await loadItems(session.workspace.id, usual(session), ids)).map(r => [r.id, r]));
+  return { rows: ids.flatMap(id => full.get(id) ?? []), total: view.rows.length, stats: view.stats };
+}
+
 /** Every request of the view, for "Select all": what a bulk action says, asks and undoes with. */
 export async function loadPicked(session: Session, setup: Setup, key: string): Promise<PickedRow[]> {
   const [view, rows] = await Promise.all([

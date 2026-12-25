@@ -65,7 +65,7 @@ describe("bulkUpdateStatus", () => {
     update.mockImplementation(async (_actor, input: { itemShortId: string }) =>
       input.itemShortId === "FB-3" ? Promise.reject(new Error("smtp down")) : { ok: true, emailed: true });
     vi.spyOn(console, "error").mockImplementation(() => {});
-    expect(await bulkUpdateStatus(ids(6), "shipped")).toEqual({ ok: true, affected: 5, failed: 1, firstError: "update_failed" });
+    expect(await bulkUpdateStatus(ids(6), "shipped")).toEqual({ ok: true, affected: 5, failed: 1, firstError: "update_failed", emailed: 5 });
   });
 
   it("leaves merged duplicates to the item they were merged into, and says how many", async () => {
@@ -78,7 +78,7 @@ describe("bulkUpdateStatus", () => {
   it("tells a customer about each of their requests, with no cross-item dedupe", async () => {
     found(["i1", "i2"]);
     update.mockResolvedValue({ ok: true, emailed: true, mergedEmailed: 0 });
-    expect(await bulkUpdateStatus(["i1", "i2"], "shipped")).toEqual({ ok: true, affected: 2, failed: 0 });
+    expect(await bulkUpdateStatus(["i1", "i2"], "shipped")).toEqual({ ok: true, affected: 2, failed: 0, emailed: 2 });
     // Each item runs the core on its own terms: nothing tells one to skip a
     // person another item reaches, so each request gets its email and ledger row.
     expect(update.mock.calls.map(([, input, opts]) => [input.itemShortId, opts?.alreadyTold])).toEqual([

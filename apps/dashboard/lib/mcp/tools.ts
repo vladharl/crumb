@@ -17,6 +17,9 @@ import { can, may } from "@/lib/permissions";
 import { keyPerms } from "@/lib/permissions-db";
 import { SALESFORCE_TOOLS } from "./salesforce-tools";
 import { EXTENSION_TOOLS, OUTLOOK_TOOLS, ZENDESK_TOOLS } from "./app-tools";
+import { REQUEST_READ_TOOLS } from "./request-read-tools";
+import { REQUEST_WRITE_TOOLS } from "./request-write-tools";
+import { errorMessage } from "@/lib/action-error";
 
 // MCP tool registry. Each tool is a JSON-RPC-callable function exposed to a
 // connected AI client (Claude/Cursor) over the /api/mcp endpoint. Read tools
@@ -94,7 +97,8 @@ const itemsAfter = (c: { key: string; id: string }) =>
 const CURSOR_PROP = { type: "string", description: "next_cursor from the previous call, to fetch the next page." };
 
 /** The scope a tool needs: the read tools need read, the rest write. */
-const WRITE_TOOLS = new Set(["update_item_status", "reply_to_item", "create_item", "assign_item", "salesforce_log_feedback", "zendesk_log_feedback", "outlook_log_feedback", "extension_log_feedback"]);
+const WRITE_TOOLS = new Set(["update_item_status", "reply_to_item", "create_item", "assign_item", "salesforce_log_feedback", "zendesk_log_feedback", "outlook_log_feedback", "extension_log_feedback",
+  ...REQUEST_WRITE_TOOLS.map(t => t.name)]);
 export const toolScope = (name: string): "read" | "write" => (WRITE_TOOLS.has(name) ? "write" : "read");
 
 // Made for the Crumb apps in Salesforce, Zendesk, Outlook and the browser, which
@@ -469,11 +473,20 @@ export const TOOLS: ToolDef[] = [
       return { ok: true, short_id: shortId, assignee_email: email ?? null };
     },
   },
+  ...REQUEST_READ_TOOLS,
+  ...REQUEST_WRITE_TOOLS,
   ...APP_TOOLS,
 ];
 
 /** What an AI assistant sees in tools/list. */
 export const ASSISTANT_TOOLS = TOOLS.filter(t => !APP_TOOLS.includes(t));
+
+// OpenAI reviews the exact tools ChatGPT is offered, so ChatGPT keeps the nine
+// it was sent. Once the listing is approved, send the new ones for review
+// and drop this.
+const CHATGPT_TOOLS = new Set(["list_items", "search_items", "get_item", "list_roadmap", "list_accounts", "update_item_status", "reply_to_item", "create_item", "assign_item"]);
+export const assistantTools = (key: Pick<ResolvedApiKey, "chatgpt">): ToolDef[] =>
+  key.chatgpt ? ASSISTANT_TOOLS.filter(t => CHATGPT_TOOLS.has(t.name)) : ASSISTANT_TOOLS;
 
 // The codes stay first, as the docs list them. The sentence tells the
 // assistant what to do about it.
@@ -487,4 +500,8 @@ const ERROR_HELP: Record<string, string> = {
   bad_type: "type must be bug, idea or question.",
   empty: "body can't be empty.",
 };
-export const explainToolError = (code: string): string => (ERROR_HELP[code] ? `${code}: ${ERROR_HELP[code]}` : code);
+// Other codes get the words the app's own pages show for them.
+export const explainToolError = (code: string): string => {
+  const help = ERROR_HELP[code] ?? (/^[a-z_]+$/.test(code) && errorMessage(code) !== errorMessage(null) ? errorMessage(code) : null);
+  return help ? `${code}: ${help}` : code;
+};

@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
+import { DrizzleQueryError } from "drizzle-orm";
 import { resolveApiKey, bearerFromRequest } from "@/lib/api-keys";
 import { checkRateLimitAsync } from "@/lib/rate-limit";
 import { originFromHeaders } from "@/lib/origin";
-import { ASSISTANT_TOOLS, explainToolError, TOOLS, type ToolCtx, toolScope } from "@/lib/mcp/tools";
+import { ASSISTANT_TOOLS, assistantTools, explainToolError, TOOLS, type ToolCtx, toolScope } from "@/lib/mcp/tools";
 import { TOOL_ANNOTATIONS } from "@/lib/mcp/annotations";
 import { hasScope } from "@/lib/api-scopes";
 import { log } from "@/lib/log";
@@ -109,12 +110,12 @@ export async function POST(req: Request) {
       case "tools/list":
         return result(id, {
           // Only the tools this key's scopes allow.
-          tools: ASSISTANT_TOOLS.filter(t => hasScope(key, toolScope(t.name))).map(t => ({ name: t.name, title: TOOL_ANNOTATIONS[t.name]?.title, description: t.description, inputSchema: t.inputSchema, annotations: TOOL_ANNOTATIONS[t.name] })),
+          tools: assistantTools(key).filter(t => hasScope(key, toolScope(t.name))).map(t => ({ name: t.name, title: TOOL_ANNOTATIONS[t.name]?.title, description: t.description, inputSchema: t.inputSchema, annotations: TOOL_ANNOTATIONS[t.name] })),
         });
 
       case "tools/call": {
         const name = typeof params.name === "string" ? params.name : "";
-        const tool = TOOLS.find(t => t.name === name);
+        const tool = TOOLS.find(t => t.name === name && (!ASSISTANT_TOOLS.includes(t) || assistantTools(key).includes(t)));
         if (!tool) return error(id, INVALID_PARAMS, `unknown tool: ${name || "(none)"}`);
         if (!hasScope(key, toolScope(tool.name))) {
           return result(id, { content: [{ type: "text", text: `forbidden: this key lacks the ${toolScope(tool.name)} scope` }], isError: true });
@@ -127,7 +128,10 @@ export async function POST(req: Request) {
         } catch (err) {
           // Tool-level failure (validation, not-found, forbidden) is reported as
           // isError content, not a transport error — the client/model sees it.
-          const message = err instanceof Error ? err.message : String(err);
+          // A database error carries the query and its values: log it, never send it.
+          const broke = err instanceof DrizzleQueryError;
+          if (broke) log.error("mcp tool failed", { scope: "crumb/mcp", tool: tool.name, err });
+          const message = broke ? "Something went wrong in Crumb. Try again." : err instanceof Error ? err.message : String(err);
           return result(id, { content: [{ type: "text", text: explainToolError(message) }], isError: true });
         }
       }

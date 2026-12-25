@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { db, accounts, accountUsers, apiKeys, items, workspaces, workspaceUsers } from "@crumb/db";
 import { newApiKey } from "@/lib/api-keys";
+import { ASSISTANT_TOOLS } from "@/lib/mcp/tools";
 import { likeContains } from "@/lib/like";
 import { POST } from "@/app/api/mcp/route";
 
@@ -69,7 +70,8 @@ describe.skipIf(!reachable && !process.env.CI)("MCP route", () => {
 
   it("lists the assistant's tools, not the ones made for the Zendesk or Salesforce apps", async () => {
     const names = (await rpc("tools/list")).result.tools.map((t: { name: string }) => t.name).sort();
-    expect(names).toEqual(["assign_item", "create_item", "get_item", "list_accounts", "list_items", "list_roadmap", "reply_to_item", "search_items", "update_item_status"]);
+    expect(names).toEqual(ASSISTANT_TOOLS.map(t => t.name).sort());
+    expect(names.filter((n: string) => /salesforce|zendesk|outlook|extension/.test(n))).toEqual([]);
   });
 
   it("says what to do when a tool fails", async () => {
