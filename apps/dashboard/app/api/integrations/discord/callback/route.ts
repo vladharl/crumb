@@ -14,7 +14,7 @@ export const runtime = "nodejs";
 // Exchanging the code confirms which server it was; the user token is
 // dropped. One server belongs to one workspace.
 
-const back = (req: Request, slug: string) => redirectToSettings(req, "discord", slug);
+const back = (req: Request, slug: string, err?: unknown) => redirectToSettings(req, "discord", slug, err);
 
 export async function GET(req: Request) {
   const url = new URL(req.url);
@@ -32,7 +32,7 @@ export async function GET(req: Request) {
     ({ guild } = await exchangeDiscordCode(code, callbackUrlFromRequest("discord", DISCORD_REDIRECT_URL(), req)));
   } catch (err) {
     log.error("discord code exchange failed", { scope: "crumb/discord", err });
-    return back(req, "error_exchange_failed");
+    return back(req, "error_exchange_failed", err);
   }
   if (!guild) return back(req, "error_missing_params");
 

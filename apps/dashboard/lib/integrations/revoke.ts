@@ -3,6 +3,7 @@ import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { db, workspaces, workspaceUsers, type Workspace } from "@crumb/db";
 import { sendIntegrationDisconnected } from "@/lib/email";
 import { originFromHeaders } from "@/lib/origin";
+import { syncFailed } from "@/lib/integrations/connect-log";
 import { log } from "@/lib/log";
 import { formatDate } from "@/lib/timefmt";
 import type { Provider } from "./state";
@@ -89,6 +90,7 @@ export async function clearProviderInstall(workspaceId: string, provider: Provid
     .returning({ name: workspaces.name });
   if (!ws) return;
   log.warn("cleared revoked integration install", { scope: `crumb/${provider}`, workspaceId, provider });
+  syncFailed(provider, "revoked", workspaceId);
 
   if (provider === "slack") {
     // Cached Slack user ids belong to the old install; a reconnect may be a
