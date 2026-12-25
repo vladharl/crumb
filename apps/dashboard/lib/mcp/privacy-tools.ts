@@ -4,7 +4,7 @@ import { customRoles, db, deletionLog, phiIncidents, retentionRules, scimGroups,
 import {
   addRetentionRule, deletePerson, exportPerson, findPerson, finishSpotCheckAction, markSpotItemAction, removeRetentionRule, saveAiSettings, savePhi, saveRedaction, startSpotCheckAction,
 } from "@/app/(app)/settings/privacy/actions";
-import { addDomain, removeConnection, removeDomain, revokeScimToken, setEnforced, setGroupRole, verifyDomain } from "@/app/(app)/settings/sso/actions";
+import { addDomain, removeConnection, removeDomain, revokeScimToken, setEnforced, setGroupRole, verifyDomain } from "@/ee/app/(app)/settings/sso/actions";
 import { reportPhiAction, resolvePhiAction } from "@/app/(app)/thread/[shortId]/phi-actions";
 import { spUrls } from "@/ee/lib/sso/connection";
 import { normalizeDomain } from "@/ee/lib/sso/settings";
