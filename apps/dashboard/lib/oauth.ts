@@ -87,7 +87,8 @@ function secretOk(client: OAuthClient, secret: string | null): boolean {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-async function mint(client: OAuthClient, userId: string, scopes: Scope[]): Promise<TokenResult> {
+/** `since` is when the person signed in: a refresh keeps it, so the lists show that and not the last hour. */
+async function mint(client: OAuthClient, userId: string, scopes: Scope[], since?: Date): Promise<TokenResult> {
   // The teammate must still be in the workspace. The token belongs to theirs.
   const [u] = await db.select({ id: workspaceUsers.id, workspaceId: workspaceUsers.workspaceId }).from(workspaceUsers)
     .where(and(eq(workspaceUsers.id, userId), hasAccess(), client.workspaceId ? eq(workspaceUsers.workspaceId, client.workspaceId) : undefined)).limit(1);
@@ -99,7 +100,7 @@ async function mint(client: OAuthClient, userId: string, scopes: Scope[]): Promi
   });
   const refresh = token("crumb_rt_");
   await db.insert(oauthRefreshTokens).values({
-    tokenHash: hashKey(refresh), clientId: client.id, workspaceUserId: userId, scopes, expiresAt: at(REFRESH_TTL_S),
+    tokenHash: hashKey(refresh), clientId: client.id, workspaceUserId: userId, scopes, expiresAt: at(REFRESH_TTL_S), createdAt: since,
   });
   return { ok: true, access_token: k.raw, token_type: "Bearer", expires_in: ACCESS_TTL_S, refresh_token: refresh, scope: scopes.join(" ") };
 }
@@ -138,7 +139,7 @@ export async function redeemRefresh(p: { clientId: string; secret: string | null
       isNull(oauthRefreshTokens.revokedAt), gt(oauthRefreshTokens.expiresAt, sql`now()`),
     )).returning();
   if (!rt) return { ok: false, error: "invalid_grant", description: "The refresh token is unknown, used or expired." };
-  return mint(client, rt.workspaceUserId, normalizeScopes(rt.scopes));
+  return mint(client, rt.workspaceUserId, normalizeScopes(rt.scopes), rt.createdAt);
 }
 
 /** RFC 7009: revoke a token the app holds. Unknown tokens are not an error. */

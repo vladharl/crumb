@@ -226,8 +226,11 @@ describe.skipIf(!reachable && !process.env.CI)("planning and announcing over MCP
     const { entry_id } = await call("pm", "save_changelog_entry", { title: "Faster pages" });
     expect((await call("other", "publish_changelog_entry", { entry_id })).error).toMatch(/No changelog entry/);
     expect((await call("viewer", "publish_changelog_entry", { entry_id })).error).toMatch(/role/);
+    const draft = await call("pm", "prepare_changelog_delete", { entry_id });
     expect(await call("pm", "publish_changelog_entry", { entry_id })).toMatchObject({ published: true, emailed: 0 });
     expect((await call("pm", "publish_changelog_entry", { entry_id })).error).toMatch(/published already/);
+    // The code was for a draft nobody could see.
+    expect((await call("pm", "delete_changelog_entry", { entry_id, code: draft.code })).error).toMatch(/Nothing happened/);
     const d = await call("pm", "prepare_changelog_delete", { entry_id });
     expect(d).toMatchObject({ nothing_deleted_yet: true });
     expect((await call("pm", "delete_changelog_entry", { entry_id })).error).toMatch(/code is required/);
