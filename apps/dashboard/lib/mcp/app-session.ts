@@ -17,6 +17,9 @@ export type AppCtx = { session: Session; args: Args; /** A link into the app. */
 type Prop = { type?: string; enum?: readonly string[]; items?: { type?: string; enum?: readonly string[]; properties?: Schema["properties"]; required?: readonly string[] } & Record<string, unknown>; maxItems?: number };
 type Schema = { properties: Record<string, Prop & Record<string, unknown>>; required?: readonly string[] };
 
+/** What a connection without the settings scope is told. */
+export const SETTINGS_SCOPE_HELP = "forbidden: this connection can't change settings. Connect Crumb again to allow it, or use an API key with Full admin access.";
+
 export const bad = (msg: string): never => { throw new Error(msg); };
 
 const isA = (type: string | undefined, v: unknown) =>

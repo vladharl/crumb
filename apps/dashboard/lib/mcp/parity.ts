@@ -66,7 +66,7 @@ export const PARITY: Record<string, Record<string, Parity>> = {
     setItemArea: tool("place_requests"),
     setAreaOwner: tool("update_product_map"),
   },
-  // Letting fixes ship unread, and deleting a team in use, end on the page.
+  // Deleting a team in use ends on the page.
   "app/(app)/automation/actions.ts": {
     saveFlow: tool("set_auto_fix"),
     listFixFiles: tool("get_auto_fix"),

@@ -3,8 +3,8 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 
 // Rules, teams, alerts and auto-fix over MCP, end to end against Postgres.
-// GitHub and Slack are answered here. What matters most: no assistant lets a
-// fix go live unread, and none empties a team that has requests.
+// GitHub and Slack are answered here. What matters most: only a connection that may
+// change settings lets a fix go live unread, and none empties a team that has requests.
 
 const h = vi.hoisted(() => ({ down: false, problem: null as string | null }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
@@ -32,7 +32,7 @@ import { POST } from "@/app/api/mcp/route";
 
 const reachable = await db.execute(sql`select 1`).then(() => true, () => false);
 const tag = randomUUID().slice(0, 8);
-type Who = "admin" | "pm" | "viewer" | "other";
+type Who = "admin" | "settings" | "pmSettings" | "pm" | "viewer" | "other";
 const keys = {} as Record<Who, string>;
 const mail = (who: Who) => `${who}-${tag}@crumb.test`;
 let ws = "";
@@ -58,6 +58,12 @@ describe.skipIf(!reachable && !process.env.CI)("automation over MCP (db)", () =>
       const [u] = await db.insert(workspaceUsers).values({ workspaceId, email: mail(who), name: who, initials: "U", role }).returning({ id: workspaceUsers.id });
       const k = newApiKey(); keys[who] = k.raw;
       await db.insert(apiKeys).values({ workspaceId, createdByWorkspaceUserId: u!.id, name: who, tokenHash: k.hash, prefix: k.prefix });
+    }
+    // The same admin and pm, with a key that may change settings.
+    for (const [who, as] of [["settings", "admin"], ["pmSettings", "pm"]] as const) {
+      const [u] = await db.select({ id: workspaceUsers.id }).from(workspaceUsers).where(eq(workspaceUsers.email, mail(as)));
+      const k = newApiKey(); keys[who] = k.raw;
+      await db.insert(apiKeys).values({ workspaceId: ws, createdByWorkspaceUserId: u!.id, name: who, tokenHash: k.hash, prefix: k.prefix, scopes: ["read", "write", "settings"] });
     }
     const [mobile] = await db.insert(productAreas).values({ workspaceId: ws, name: "Mobile" }).returning({ id: productAreas.id });
     const [login] = await db.insert(productAreas).values({ workspaceId: ws, name: "Login", parentId: mobile!.id }).returning({ id: productAreas.id });
@@ -128,7 +134,7 @@ describe.skipIf(!reachable && !process.env.CI)("automation over MCP (db)", () =>
     expect(await call("admin", "delete_team", { team: "Empty" })).toEqual({ ok: true, deleted: "Empty" });
   });
 
-  it("sets auto-fix, and never lets a fix go live unread", async () => {
+  it("sets auto-fix, and lets fixes go live unread only with the settings scope", async () => {
     h.problem = "needs_approval";
     expect((await call("admin", "set_auto_fix", { mode: "draft" })).error).toBeTruthy();
     h.problem = null;
@@ -143,13 +149,23 @@ describe.skipIf(!reachable && !process.env.CI)("automation over MCP (db)", () =>
     expect(await call("admin", "set_auto_fix", { protect: ["src/list.ts"] })).toMatchObject({ protected: ["src/pay", "src/list.ts"], note: expect.stringContaining("didn't answer") });
     h.down = false;
 
-    const page = { ok: false, saved: false, open: expect.stringContaining("/automation/auto-fix") };
-    expect(await call("admin", "set_auto_fix", { mode: "ship" })).toMatchObject(page);
+    const noScope = /can't change settings/, unread = { ships_without_approval: expect.stringContaining("Nobody reads") };
+    expect((await call("admin", "set_auto_fix", { mode: "ship" })).error).toMatch(noScope);
+    expect((await call("pmSettings", "set_auto_fix", { mode: "ship" })).error).toMatch(/role/);
+    h.problem = "needs_approval";
+    expect((await call("settings", "set_auto_fix", { mode: "ship" })).error).toBeTruthy();
+    h.problem = null;
     expect((await workspace()).fix?.dial).toBe("draft");
+    // It starts at 3 a day, as on the page, and the answer says so.
+    expect(await call("settings", "set_auto_fix", { mode: "ship", max_per_day: 5 })).toMatchObject({ ok: true, mode: "ship", max_per_day: 3, protected: ["src/pay", "src/list.ts"], ...unread });
+    expect((await workspace()).fix?.dial).toBe("ship");
     await setFix({ dial: "ship", lines: 6, never: ["src/pay"], paused: { at: new Date().toISOString(), bad: 1, of: 1 } });
-    for (const args of [{ max_lines: 8 }, { unprotect: ["src/pay"] }, { resume: true }]) expect(await call("admin", "set_auto_fix", args)).toMatchObject(page);
-    expect(await call("admin", "save_rule", { types: ["bug"], handled_by: "auto_fix" })).toMatchObject({ ok: false, open: expect.stringContaining("/automation/rules/new") });
+    for (const args of [{ max_lines: 8 }, { unprotect: ["src/pay"] }, { resume: true }]) expect((await call("admin", "set_auto_fix", args)).error).toMatch(noScope);
+    expect((await workspace()).fix).toMatchObject({ lines: 6, never: ["src/pay"], paused: { bad: 1 } });
+    expect((await call("admin", "save_rule", { types: ["bug"], handled_by: "auto_fix" })).error).toMatch(noScope);
     expect(await call("admin", "set_auto_fix", { max_lines: 4, protect: ["src/list.ts"] })).toMatchObject({ ok: true, mode: "ship", max_lines: 4 });
+
+    expect(await call("settings", "set_auto_fix", { max_lines: 8 })).toMatchObject({ ok: true, max_lines: 8, ...unread });
 
     // Turning it down never waits for the right person.
     expect((await call("pm", "set_auto_fix", { max_lines: 2 })).error).toMatch(/only turn auto-fix down/);
@@ -164,9 +180,12 @@ describe.skipIf(!reachable && !process.env.CI)("automation over MCP (db)", () =>
     expect(await call("admin", "save_rule", { name: "Fixes", types: ["bug"], handled_by: "auto_fix" })).toMatchObject({ ok: true });
     await setFix({ dial: "ship" });
     expect(await call("admin", "save_rule", { rule: "Fixes", position: 1 })).toMatchObject({ ok: true, rule: { position: 1 } });
-    expect(await call("admin", "save_rule", { rule: "Fixes", types: [] })).toMatchObject({ ok: false });
+    expect(await call("admin", "save_rule", { rule: "Fixes", types: [] })).toMatchObject({ error: expect.stringMatching(noScope) });
     expect(await call("admin", "save_rule", { rule: "Fixes", on: false })).toMatchObject({ ok: true, rule: { on: false } });
-    expect(await call("admin", "save_rule", { rule: "Fixes", on: true })).toMatchObject({ ok: false });
+    expect(await call("admin", "save_rule", { rule: "Fixes", on: true })).toMatchObject({ error: expect.stringMatching(noScope) });
+    expect(await call("settings", "save_rule", { rule: "Fixes", on: true })).toMatchObject({ ok: true, rule: { on: true }, ...unread });
+    await setFix({ dial: "ship", paused: { at: new Date().toISOString(), bad: 1, of: 1 } });
+    expect(await call("settings", "set_auto_fix", { resume: true })).toMatchObject({ ok: true, resumed: true, ...unread });
   });
 
   it("switches the decision log and the suggestions", async () => {
