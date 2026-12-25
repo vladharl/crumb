@@ -32,7 +32,7 @@ const GAP: Parity = { kind: "gap" };
 
 /** How many actions MCP can't do yet, wholly or in part. Lower it when a tool
  *  closes one. Raising it needs a reason in the pull request. */
-export const OPEN_GAPS = 164;
+export const OPEN_GAPS = 153;
 
 /** By file, then by exported action. */
 export const PARITY: Record<string, Record<string, Parity>> = {
@@ -404,13 +404,13 @@ export const PARITY: Record<string, Record<string, Parity>> = {
     assignItem: tool("assign_item"),
     changePromise: tool("update_items"),
     updateType: tool("update_items"),
-    createExternalTicket: GAP,
-    unlinkExternalTicket: GAP,
-    linkExistingTicket: GAP,
+    createExternalTicket: tool("create_ticket"),
+    unlinkExternalTicket: tool("link_ticket"),
+    linkExistingTicket: tool("link_ticket"),
     externalStatusSetup: SCREEN,
-    listProviderTargets: GAP,
-    suggestExternalTicket: GAP,
-    updateProviderDefault: GAP,
+    listProviderTargets: tool("list_ticket_targets"),
+    suggestExternalTicket: tool("draft_ticket"),
+    updateProviderDefault: tool("set_ticket_default"),
     listDuplicateCandidates: tool("find_duplicates"),
     mergeNotice: tool("find_duplicates"),
     mergeItems: tool("merge_items"),
@@ -420,10 +420,11 @@ export const PARITY: Record<string, Record<string, Parity>> = {
     translateItem: tool("translate_item"),
     setQueue: tool("update_items"),
   },
+  // A person approves a fix on the request's page. turn_down_fix says no.
   "app/(app)/thread/[shortId]/fix-actions.ts": {
-    fixWithAi: GAP,
-    decideFix: GAP,
-    moveLane: GAP,
+    fixWithAi: tool("start_fix"),
+    decideFix: approve("get_fix"),
+    moveLane: tool("route_request"),
   },
   "app/(app)/thread/[shortId]/phi-actions.ts": {
     reportPhiAction: GAP,
@@ -431,8 +432,8 @@ export const PARITY: Record<string, Record<string, Parity>> = {
     openOriginalAction: BROWSER,
   },
   "app/(app)/thread/[shortId]/pipeline-actions.ts": {
-    linkOpportunity: GAP,
-    unlinkOpportunity: GAP,
+    linkOpportunity: tool("link_deal"),
+    unlinkOpportunity: tool("link_deal"),
   },
   "app/(app)/thread/[shortId]/portal-actions.ts": {
     moderate: tool("moderate_post"),

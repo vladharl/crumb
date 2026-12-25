@@ -986,6 +986,17 @@ These do what the Roadmap, Areas, Changelog and Message many customers pages do.
 | `publish_changelog_entry` | write | Publishes an entry that emails nobody. For the others it returns the numbers and the link where a person publishes |
 | `update_mass_messages` | write | Stop a message that is going out. For admins: the sending speed, and disconnecting Braze or Marketing Cloud |
 | `suggest_roadmap_items`, `scan_repo_for_map`, `place_requests_with_ai`, `draft_changelog` | write | Crumb's AI, on Cloud. `suggest_roadmap_items` uses one AI action per request, the others one per call |
+| `list_ticket_targets` | read | Which ticket tools are connected, and the teams, projects, repositories or tables of one, with the default |
+| `get_fix` | read | A request's code fix: its state, the change, the test and the GitHub links, plus who handles the request and why. A held fix comes with the link where a person approves it |
+| `list_deals` | read | The CRM deals linked to a request, the others of the customers who ask for it, and their renewals |
+| `create_ticket` | write | Create a ticket in Linear, Jira, GitHub, Azure DevOps or ServiceNow and link it. A second one in the same tool needs `another: true` |
+| `link_ticket` | write | Link a ticket that exists by its link or key, or unlink it |
+| `draft_ticket` | write | Crumb's AI drafts a ticket, on Cloud, and creates nothing. One AI action |
+| `set_ticket_default` | write | Where new tickets go when nobody picks a place. Admins only |
+| `link_deal` | write | Link a deal to a request, or unlink it. Changes nothing in the CRM |
+| `start_fix` | write | Crumb's AI writes a code fix, on Cloud. Up to 20 AI actions |
+| `turn_down_fix` | write | Say no to a fix that waits in Crumb |
+| `route_request` | write | Correct who handles a request: `auto_fix`, `product_team` or `teammate` |
 
 Amounts are `null` when the key's creator can't see ARR, and nothing is then sorted or filtered by revenue. ChatGPT sees only the first nine tools while OpenAI reviews the listing.
 

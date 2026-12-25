@@ -5,9 +5,8 @@ import { useRouter } from "next/navigation";
 import { Btn, Dropdown, Ic } from "@crumb/ui";
 import { Dialog } from "@/components/Dialog";
 import { DRAFT_TIMEOUT_MS, settle } from "@/components/ReplyComposer";
-import { errorMessage } from "@/lib/action-error";
 import { createExternalTicket, listProviderTargets, suggestExternalTicket } from "./actions";
-import { PROVIDER_NAMES, TARGET_NAMES, type TicketProvider } from "@/lib/ticket-providers";
+import { PROVIDER_NAMES, TARGET_NAMES, ticketError, type TicketProvider } from "@/lib/ticket-providers";
 
 type Provider = TicketProvider;
 
@@ -109,7 +108,7 @@ export function ExternalTicketModal({
       if (run !== draftRun.current) return;
       setAiPending(false);
       if (!r.ok) {
-        setSubmitError(humanError(r.error, provider));
+        setSubmitError(ticketError(r.error, provider));
         return;
       }
       const d = { title: r.title, body: r.body, labels: (r.labels ?? []).join(", "), reason: r.reason, confidence: r.confidence };
@@ -160,7 +159,7 @@ export function ExternalTicketModal({
         onClose();
         router.refresh();
       } else {
-        setSubmitError(humanError(r.error, provider));
+        setSubmitError(ticketError(r.error, provider));
       }
     });
   }
@@ -337,7 +336,7 @@ export function ExternalTicketModal({
             <span className="text-sm muted">Loading targets…</span>
           ) : targetsError ? (
             <div className="row gap-2 center" style={{ flexWrap: "wrap" }}>
-              <span className="text-sm" style={{ color: "var(--err-text)" }}>{humanError(targetsError, provider)}</span>
+              <span className="text-sm" style={{ color: "var(--err-text)" }}>{ticketError(targetsError, provider)}</span>
               {RETRYABLE_TARGET_ERRORS.has(targetsError) && (
                 <Btn sm onClick={() => setTargetsAttempt(n => n + 1)}>Try again</Btn>
               )}
@@ -373,32 +372,4 @@ export function ExternalTicketModal({
       </div>
     </Dialog>
   );
-}
-
-function humanError(code: string, provider: Provider): string {
-  const name = PROVIDER_LABEL[provider];
-  switch (code) {
-    case "missing_title":          return "Title is required.";
-    case "linear_not_connected":   return "Linear isn't connected on this workspace.";
-    case "jira_not_connected":     return "Jira isn't connected on this workspace.";
-    case "github_not_connected":   return "GitHub isn't connected on this workspace.";
-    case "no_team":                return "Pick a team first.";
-    case "no_project":             return "Pick a project first.";
-    case "no_repo":                return "Pick a repository first.";
-    case "already_linked":         return "That ticket is already linked to this request.";
-    case "provider_create_failed": return `${name} didn't create the ticket. Check the integration's permissions and try again.`;
-    case "provider_list_failed":   return `Couldn't load targets from ${name}.`;
-    case "targets_timeout":        return `${name} took too long to answer.`;
-    case "plan_required":          return "Your plan doesn't include tracker tickets. An admin can upgrade in Settings under Billing.";
-    case "not_configured":         return "AI drafting isn't configured on this deployment.";
-    case "not_entitled":           return "Your plan doesn't include AI drafts.";
-    case "draft_failed":           return "The AI didn't return a usable draft. Try again, or write the ticket yourself.";
-    case "draft_timeout":          return "The AI took too long to answer. Try again, or write the ticket yourself.";
-    // ai_cap_reached reads as everywhere else (errorMessage).
-    case "linear_revoked":
-    case "jira_revoked":
-    case "github_revoked":         return "That integration was disconnected. Reconnect it in Settings → Connections.";
-    case "forbidden":              return "Your role can't create tickets.";
-    default:                       return errorMessage(code);
-  }
 }

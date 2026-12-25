@@ -84,6 +84,18 @@ export const TOOL_ANNOTATIONS: Record<string, ToolAnnotations> = {
   // It only publishes entries that email nobody, but a public one is on the web.
   publish_changelog_entry: reach("Publish a changelog entry"),
   update_mass_messages: change("Stop a message to many customers"),
+  list_ticket_targets: read("List where tickets can go"),
+  get_fix: read("Get the AI fix of a request"),
+  list_deals: read("List the deals of a request"),
+  // These write in another tool.
+  create_ticket: reach("Create a ticket"),
+  link_ticket: change("Link or unlink a ticket"),
+  draft_ticket: add("Draft a ticket with AI"),
+  set_ticket_default: change("Set where tickets go"),
+  link_deal: change("Link or unlink a deal"),
+  start_fix: reach("Start an AI fix"),
+  turn_down_fix: change("Turn down an AI fix"),
+  route_request: reach("Choose who handles a request"),
   salesforce_record_requests: read("List a Salesforce record's requests"),
   zendesk_ticket_requests: read("List a Zendesk requester's requests"),
   outlook_sender_requests: read("List an Outlook sender's requests"),
