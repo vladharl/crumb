@@ -80,20 +80,26 @@ export function AskBox({ usageEnabled = false, notice, capNotice, initialQuestio
       {capped ? capNotice : notice}
       <Card>
         <div className="card-body col gap-3">
-          <div className="row gap-2 center" style={{
-            border: "var(--border)", borderRadius: "var(--r-sm)", padding: "8px 12px",
-          }}>
-            <Ic.sparkle style={{ width: 14, height: 14, color: "var(--accent-deep)", flexShrink: 0 }} />
-            <input
-              className="input"
-              aria-label="Ask about your feedback or usage"
-              placeholder="Ask a question"
-              value={q}
-              onChange={e => setQ(e.target.value)}
-              onKeyDown={e => { if (e.key === "Enter") ask(q); }}
-              disabled={pending}
-              style={{ border: 0, padding: 0, flex: 1 }}
-            />
+          <div className="ask-field">
+            <Ic.sparkle className="ask-field-icon" />
+            {/* Grows with the question: .ask-field-text::after holds the same text and sets the height. */}
+            <div className="ask-field-text" data-value={q}>
+              <textarea
+                className="input"
+                aria-label="Ask about your feedback or usage"
+                placeholder="Ask a question"
+                rows={1}
+                enterKeyHint="send"
+                value={q}
+                onChange={e => setQ(e.target.value)}
+                onKeyDown={e => {
+                  if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
+                  e.preventDefault();
+                  ask(q);
+                }}
+                disabled={pending}
+              />
+            </div>
             <Btn sm variant="primary" onClick={() => ask(q)} disabled={pending || !q.trim()}>
               {pending ? "Thinking…" : "Ask"}
             </Btn>
