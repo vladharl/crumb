@@ -1031,6 +1031,22 @@ These do what the Roadmap, Areas, Changelog and Message many customers pages do.
 | `save_field`, `delete_field` | settings | Custom fields. Deleting a field or a choice that holds values needs `delete_values`, and says first how many go |
 | `save_product`, `delete_product` | settings | Products, which group top areas of the map |
 | `set_scoring` | settings | The score that ranks requests |
+| `list_connections` | read | Every tool Crumb can connect to, with its state, last sync and problem, plus sources of reviews and webhooks with their last deliveries |
+| `get_connection` | read | One connected tool's settings and what they can be set to, read from the tool. Admins only, except for Stripe |
+| `list_access` | read | API keys, registered apps and the apps teammates connected. Never the keys themselves |
+| `sync_connection` | write | Pulls from a connected tool or a source of reviews now |
+| `match_stripe_customer` | write | Links a Stripe customer to a customer, makes one from it, or ignores it |
+| `import_reviews` | write | Up to 1,000 app reviews, survey answers or posts. They don't become requests. Admins only |
+| `disconnect_tool` | settings | Disconnects a tool. A person signs in or pastes the key again to bring it back |
+| `set_crm_revenue_field`, `set_salesforce_sync` | settings | Where revenue comes from, and what goes between Crumb and Salesforce |
+| `set_ticket_sync` | settings | What Crumb sends to Linear and Jira, and the Jira site |
+| `set_github`, `set_discord`, `set_servicenow_cases` | settings | What each of them brings in |
+| `set_cohorts` | settings | The PostHog or Amplitude cohorts requests can be filtered by |
+| `set_session_recording` | settings | Whether customers can send a recording of their session |
+| `save_review_source`, `remove_review_source` | settings | Sources of app reviews and public posts. One that needs a key returns the page where a person pastes it |
+| `update_webhook`, `delete_webhook`, `send_test` | settings | Webhooks. A person makes a new one on its page, which shows the secret |
+| `disconnect_app` | write | Disconnects an app you connected yourself |
+| `revoke_access` | settings | Revokes an API key, a registered app or a teammate's connection |
 
 Amounts are `null` when the key's creator can't see ARR, and nothing is then sorted or filtered by revenue. ChatGPT sees only the first nine tools while OpenAI reviews the listing.
 
