@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { OPTIONS, QUESTIONS, readSetup, replyPlace, returnStep, stepFrom } from "@/lib/setup";
+import { assistantOf, firstAsks, OPTIONS, QUESTIONS, readSetup, replyPlace, returnStep, stepFrom } from "@/lib/setup";
 import { customerNotifyPlan } from "@/lib/notify/customer-plan";
 import { connectProblem } from "@/app/(app)/settings/integrations/banners";
 
@@ -39,6 +39,20 @@ describe("the get started guide", () => {
     expect(connectProblem("slack", "connected", true)).toBeNull();
     expect(connectProblem("jira", "pick_site", true)).toBeNull();
     expect(connectProblem("linear", "error_access_denied", true)).toBe("Connecting Linear was cancelled, so nothing changed.");
+  });
+});
+
+describe("the assistant that connected", () => {
+  it("is told by the address it returns to before the name it gives itself", () => {
+    expect(assistantOf("Claude", ["https://claude.ai/api/mcp/auth_callback"])).toBe("claude");
+    expect(assistantOf("Claude", ["https://chatgpt.com/connector_platform_oauth_redirect"])).toBe("chatgpt");
+    expect(assistantOf("Claude Code (crumb)", ["http://localhost:51234/callback"])).toBe("claude_code");
+    expect(assistantOf("Claude", ["http://localhost:51234/callback"])).toBe("other");
+    expect(assistantOf("x", ["not a url"])).toBe("other");
+  });
+  it("offers ChatGPT nothing it has no tool for", () => {
+    expect(firstAsks("claude").join(" ")).toMatch(/Import.*Invite/);
+    expect(firstAsks("chatgpt").join(" ")).not.toMatch(/import|invite/i);
   });
 });
 

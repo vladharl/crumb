@@ -1,8 +1,8 @@
 import { test, expect } from "@playwright/test";
 import { mintMagicLink, psql } from "./helpers/mint";
 
-// The get started guide (/start): four steps, each skippable, that a new
-// admin lands on. Uses no outside tool: a file of past requests, customers and
+// The get started guide (/start): add an assistant, or connect tools in four
+// steps, each skippable. A new admin lands on it. Uses no outside tool: a file of past requests, customers and
 // revenue from a file, no ticket tool.
 
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -33,6 +33,7 @@ async function signIn(page: import("@playwright/test").Page, email: string) {
 test("an admin goes from a file of past requests to the one to start with", async ({ page }) => {
   await signIn(page, ADMIN);
   await page.goto("/start");
+  await page.getByRole("link", { name: "Set up in Crumb" }).click();
 
   await expect(page.getByRole("heading", { name: "Where do customers tell you things today?" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Skip for now" })).toBeVisible();
@@ -84,7 +85,33 @@ test("an admin who skips every step is told that nothing comes in yet", async ({
   await page.getByRole("button", { name: "Finish", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Nothing comes in yet." })).toBeVisible();
   await page.getByRole("link", { name: "Open Crumb" }).click();
-  await expect(page.getByRole("link", { name: /Connect your tools/ })).toContainText("Set up");
+  await expect(page.getByRole("link", { name: /Choose how to use Crumb/ })).toContainText("Set up");
+});
+
+test("an admin adds an assistant, and the page moves on by itself", async ({ page }) => {
+  await signIn(page, ADMIN);
+  await page.getByRole("link", { name: /Choose how to use Crumb/ }).click();
+  await page.getByRole("link", { name: "Add to Claude" }).click();
+  await expect(page.getByRole("heading", { name: "Add Crumb to Claude" })).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("button", { name: /Assistant/ }).click();
+  await page.getByRole("option", { name: "ChatGPT" }).click();
+  await expect(page.getByRole("heading", { name: "Add Crumb to ChatGPT" })).toBeVisible();
+  await page.getByRole("button", { name: "Copy the address" }).click();
+  await expect(page.getByText("Waiting for ChatGPT")).toBeVisible();
+
+  // What signing in at /oauth/authorize leaves behind.
+  psql(
+    `WITH c AS (INSERT INTO oauth_clients (name, client_id, secret_hash, redirect_uris) VALUES ('ChatGPT', 'e2e-${tag}', 'x', '{https://chatgpt.com/cb}') RETURNING id)
+     INSERT INTO oauth_refresh_tokens (token_hash, client_id, workspace_user_id, scopes, expires_at)
+     SELECT 'e2e-${tag}', c.id, u.id, '{read,write}', now() + interval '1 day' FROM c, workspace_users u WHERE u.email = '${ADMIN}'`,
+  );
+  await expect(page.getByRole("heading", { name: "Now ask ChatGPT" })).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("button", { name: "Go to Home" }).click();
+  await expect(page).toHaveURL(/\/home$/);
+  await expect(page.getByRole("link", { name: /Add Crumb to Claude/ })).toContainText("Done");
+  await expect(page.getByRole("link", { name: /Connect your tools/ })).toContainText("Optional");
+  psql(`DELETE FROM oauth_clients WHERE client_id = 'e2e-${tag}'`);
 });
 
 test("a rule added later runs before the one that takes everything", async ({ page }) => {

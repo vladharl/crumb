@@ -1,6 +1,7 @@
 import "server-only";
 import { and, desc, eq, gt, isNull } from "drizzle-orm";
 import { db, pendingSignups, type PendingSignup } from "@crumb/db";
+import { safeNextPath } from "@/lib/auth";
 
 // Pending-signup queries the confirm step and "Resend the link" need on top of
 // @crumb/db's create and count helpers.
@@ -53,4 +54,13 @@ export async function findOpenPendingSignup(
 export function billingParams(plan: unknown, interval: unknown): Record<string, string> {
   if (plan !== "team" && plan !== "growth") return {};
   return interval === "month" || interval === "year" ? { plan, interval } : { plan };
+}
+
+// Everything a sign-up carries from its first page, through the email, to where
+// the new workspace lands.
+export function carried(from: { plan?: unknown; interval?: unknown; next?: unknown }): Record<string, string> {
+  // Someone who pressed Connect in Claude and has no workspace yet goes back to
+  // that consent screen, so they press Connect once. Nothing else may be named.
+  const next = typeof from.next === "string" && from.next.length <= 2_000 ? safeNextPath(from.next) : null;
+  return { ...billingParams(from.plan, from.interval), ...(next?.startsWith("/oauth/authorize?") ? { next } : {}) };
 }

@@ -34,10 +34,10 @@ export function lifecycleCopy(step: LifecycleStep, d: { workspace: string; trial
       return {
         subject: `No feedback in ${d.workspace} yet`,
         paragraphs: [
-          `Nothing is connected to ${d.workspace} yet, so there are no customer requests to show you.`,
+          `Nothing sends customer requests to ${d.workspace} yet, so there is nothing to show you.`,
           "Tell Crumb where customers write to you today, such as Intercom, Slack or a spreadsheet. It takes you through one step at a time, and you can skip any of them.",
         ],
-        button: { label: "Pick up where you left off", url: `${origin}/start` },
+        button: { label: "Pick up where you left off", url: `${origin}/start?path=tools` },
       };
     case "trial_ending":
       return {

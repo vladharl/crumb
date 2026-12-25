@@ -34,8 +34,8 @@ test("a setup link creates a workspace and its signed-in admin, once", async ({ 
   await page.getByRole("button", CREATE).click();
 
   // A new workspace starts in the get started guide, and can leave it.
-  await expect(page).toHaveURL(/\/start\?step=1$/);
-  await page.getByRole("link", { name: "Finish later" }).click();
+  await expect(page).toHaveURL(/\/start$/);
+  await page.getByRole("link", { name: "Skip for now" }).click();
   await expect(page).toHaveURL(/\/home$/);
   await expect(page.locator(".topbar-ws")).toHaveText(NAME);
   expect(psql(

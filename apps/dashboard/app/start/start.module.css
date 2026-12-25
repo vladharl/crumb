@@ -44,6 +44,30 @@
 .paper h3 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 16px; }
 .note { margin: 0; color: var(--mute); font-size: var(--fs-sm); }
 
+.how { font-size: var(--fs-body) !important; color: var(--text) !important; }
+.wait { display: flex; align-items: center; gap: 10px; margin: 0; font-weight: 500; }
+.wait i { width: 10px; height: 10px; flex: none; border-radius: 50%; background: var(--ember); }
+@media (prefers-reduced-motion: no-preference) { .wait i { animation: wait 1.4s ease-in-out infinite; } }
+@keyframes wait { 50% { transform: scale(0.6); opacity: 0.5; } }
+
+/* The two ways in, and .tools for what can wait. */
+.way, .tools { min-width: 0; padding: 24px; border: 1px solid var(--hair); border-radius: var(--r-lg); }
+.way { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; background: var(--surface); }
+.way h2, .tools h2 { margin: 0; font-family: var(--font-display); font-weight: 600; letter-spacing: -0.02em; }
+.way h2 { font-size: 24px; line-height: 1.2; }
+.way p, .tools p { margin: 0; color: var(--mute); }
+.way p.good { color: var(--green-deep); }
+.way > a { margin-top: 10px; }
+.tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 24px; }
+.tools > div { flex: 1 1 200px; min-width: 0; }
+.tools h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 18px; }
+.tools h2 > * { font-family: var(--font-body); letter-spacing: 0; }
+.asks { background: var(--surface); border: 1px solid var(--hair); border-radius: var(--r-lg); overflow: hidden; }
+
+.chat { align-self: center; display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 480px; padding: 22px; background: var(--surface); border-radius: 20px; font-size: var(--fs-md); line-height: 1.5; }
+.chat p { align-self: flex-end; max-width: 85%; margin: 0; padding: 11px 16px; border-radius: 16px 16px 4px 16px; background: var(--surface-2); }
+.chat blockquote { margin: 0; padding: 14px 16px; border: 1px solid var(--hair); border-radius: var(--r-md); }
+
 @media (max-width: 860px) {
   .main { grid-template-columns: minmax(0, 1fr); align-content: start; }
   .see { justify-content: flex-start; border-radius: 22px 22px 0 0; padding-bottom: max(28px, env(safe-area-inset-bottom)); }

@@ -32,8 +32,8 @@ export const HELP_GROUPS: HelpGroup[] = [
       },
       {
         q: "How do I finish setting up?",
-        a: "Get started asks where your feedback, revenue and tickets are today, connects them, and sets who gets new requests and how soon to answer. You can leave it and come back. Home then lists what is left: the widget, your team and your roadmap. An admin finds the same list in Settings → Overview.",
-        keywords: "onboarding checklist setup start",
+        a: "Get started has two ways, and you can do both. Use Crumb from Claude or another assistant, and work by asking it. Or use it in Crumb: it asks where your feedback, revenue and tickets are today and sets who gets new requests. You can skip any question. Home then lists what is left: the widget, your team and your roadmap. An admin finds the same list in Settings → Overview.",
+        keywords: "onboarding checklist setup start claude chatgpt cursor assistant mcp",
         link: { href: "/start", label: "Open Get started" },
       },
       {

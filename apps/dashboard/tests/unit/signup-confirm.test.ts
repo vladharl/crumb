@@ -26,7 +26,8 @@ function row(over: Partial<Row>): Row {
 }
 
 vi.mock("next/headers", () => ({ headers: () => new Headers() }));
-vi.mock("@/lib/auth", () => ({
+vi.mock("@/lib/auth", async (importOriginal) => ({
+  safeNextPath: (await importOriginal<typeof import("@/lib/auth")>()).safeNextPath,
   SESSION_COOKIE: "crumb_session",
   auditSession: async () => {},
   createSession: async () => ({ cookieValue: "fresh-session", expiresAt: new Date(Date.now() + 60_000) }),
@@ -125,6 +126,29 @@ describe("signup confirm link", () => {
     expect(again.headers.get("location")).toBe(back);
     expect(again.headers.get("set-cookie")).toBeNull();
     expect(h.created).toBe(1);
+  });
+
+  it("goes back to the AI app's consent screen, so nobody presses Connect twice", async () => {
+    const next = "/oauth/authorize?client_id=crumb_ci_1&state=a%26b&code_challenge=x";
+    row({ token: "fromclaude", adminEmail: "ida@acme.test" });
+    expect(await resendSignup({ workspaceName: "Acme", adminEmail: "ida@acme.test", next })).toEqual({ ok: true });
+    expect(new URL(h.links.at(-1)!).searchParams.get("next")).toBe(next);
+
+    const html = await render({ token: "fromclaude", next });
+    expect(html).toContain('name="next"');
+    // Someone who has a workspace keeps it too.
+    expect(await render({ next })).toContain(`href="/login?next=${encodeURIComponent(next)}"`);
+
+    const post = (token: string, to: string) => POST(new Request("https://crumb.test/signup/verify", {
+      method: "POST", headers: { "sec-fetch-site": "same-origin" }, body: new URLSearchParams({ token, next: to }),
+    }));
+    expect((await post("used", next)).headers.get("location")).toContain(encodeURIComponent("/oauth/authorize?"));
+    expect((await post("fromclaude", next)).headers.get("location")).toBe(`https://crumb.test${next}`);
+    // Only that screen: anything else lands in the get started guide.
+    for (const bad of ["https://evil.test/oauth/authorize?", "//evil.test", "/settings", "/oauth/authorize/../../logout?", `/oauth/authorize?${"a".repeat(2_000)}`]) {
+      row({ token: `t-${bad}` });
+      expect((await post(`t-${bad}`, bad)).headers.get("location")).toBe("https://crumb.test/start");
+    }
   });
 
   it("resends the same link, capped per address", async () => {
