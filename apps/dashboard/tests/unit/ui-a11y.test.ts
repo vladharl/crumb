@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Dropdown, Field, Switch } from "@crumb/ui";
 import { dropdownName, nextEnabled } from "../../../../packages/ui/src/dropdown";
-import { wrapTab } from "@/components/Dialog";
+import { inert, wrapTab } from "@/components/Dialog";
 import { toastClocks } from "@/components/toast";
 
 // The accessibility primitives: the shared dialog's Tab wrap, toast clocks
@@ -39,6 +39,13 @@ describe("Dialog wrapTab", () => {
     expect(wrapTab(stops, "card", true)).toBe("c");
     expect(wrapTab(["close"], "close", false)).toBe("close");
     expect(wrapTab(["close"], "close", true)).toBe("close");
+  });
+});
+
+describe("inert", () => {
+  it("reaches the page as the attribute when on, and not at all when off", () => {
+    expect(html(React.createElement("nav", inert(true)))).toBe('<nav inert=""></nav>');
+    expect(html(React.createElement("nav", inert(false)))).toBe("<nav></nav>");
   });
 });
 

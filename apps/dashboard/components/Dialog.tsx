@@ -12,10 +12,10 @@ import { createPortal } from "react-dom";
 
 /**
  * Spread onto an element to make it inert: no focus, no clicks, hidden from
- * assistive tech. React 18 has no `inert` prop, so this sets the attribute in
- * its empty-string form (React 19 takes a boolean).
+ * assistive tech. A real boolean: React 19 reads the old `inert=""` as false
+ * and leaves the element reachable.
  */
-export const inert = (on: boolean): object => (on ? { inert: "" } : {});
+export const inert = (on: boolean): { inert: boolean } => ({ inert: on });
 
 const FOCUSABLE = 'a[href], button, input, select, textarea, summary, iframe, [tabindex], [contenteditable="true"]';
 
