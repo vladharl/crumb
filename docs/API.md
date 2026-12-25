@@ -1011,6 +1011,16 @@ These do what the Roadmap, Areas, Changelog and Message many customers pages do.
 | `place_feedback` | write | Put feedback in the right topic, or answer the AI's sample |
 | `import_outcomes` | write | Load who left or bought. Without `apply: true` it only previews |
 | `test_topics` | write | Test the topic AI on feedback you labeled, on Cloud |
+| `list_rules`, `try_rules` | read | The rules that place new requests, and what the saved rules or a new one would do with past requests |
+| `list_teams` | read | Teams with their reply time, who gets the reminder and how many requests they have |
+| `get_auto_fix` | read | Which fixes and suggestions Crumb starts by itself, the limits, the GitHub setup and, with `find`, the repository's files |
+| `get_automation_log` | read | What Crumb did by itself or after a yes, with the reason |
+| `save_rule`, `delete_rule` | write | Routing rules, their order and whether they are on. Admins only |
+| `save_team`, `delete_team` | write | Teams. Deleting one that has requests or rules returns the link where a person does it. Admins only |
+| `set_auto_fix` | write | The mode, limits and protected files of automatic fixes. Letting fixes ship without approval returns the link where a person does it |
+| `set_automation` | write | The decision log and Crumb's suggestions. Admins only |
+| `list_alerts` | read | Alerts on unusual feedback, and the last ones that went out |
+| `save_alert`, `delete_alert` | write | Alerts by email, in Slack or through webhooks |
 
 Amounts are `null` when the key's creator can't see ARR, and nothing is then sorted or filtered by revenue. ChatGPT sees only the first nine tools while OpenAI reviews the listing.
 

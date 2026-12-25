@@ -53,8 +53,8 @@ async function findTarget(tool: TicketProvider, named: unknown): Promise<string 
   return loose[0]?.id ?? bad(`${PROVIDER_NAMES[tool]} has no ${TARGET_NAMES[tool].toLowerCase()} "${String(named)}" that Crumb can use. It has: ${targets.slice(0, 30).map(t => t.label).join(", ") || "none"}.`);
 }
 
-const LANE_WORD: Record<Lane, string> = { fix: "auto_fix", product: "product_team", person: "teammate" };
-const LANE_OF = Object.fromEntries(Object.entries(LANE_WORD).map(([k, v]) => [v, k])) as Record<string, Lane>;
+export const LANE_WORD: Record<Lane, string> = { fix: "auto_fix", product: "product_team", person: "teammate" };
+export const LANE_OF = Object.fromEntries(Object.entries(LANE_WORD).map(([k, v]) => [v, k])) as Record<string, Lane>;
 
 export const WORK_READ_TOOLS = [
   appTool({

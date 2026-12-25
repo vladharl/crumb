@@ -32,7 +32,7 @@ const GAP: Parity = { kind: "gap" };
 
 /** How many actions MCP can't do yet, wholly or in part. Lower it when a tool
  *  closes one. Raising it needs a reason in the pull request. */
-export const OPEN_GAPS = 134;
+export const OPEN_GAPS = 119;
 
 /** By file, then by exported action. */
 export const PARITY: Record<string, Record<string, Parity>> = {
@@ -66,24 +66,25 @@ export const PARITY: Record<string, Record<string, Parity>> = {
     setItemArea: tool("place_requests"),
     setAreaOwner: tool("update_product_map"),
   },
+  // Letting fixes ship unread, and deleting a team in use, end on the page.
   "app/(app)/automation/actions.ts": {
-    saveFlow: GAP,
-    listFixFiles: GAP,
-    resumeFlow: GAP,
-    tryRules: GAP,
-    setDecisionLog: GAP,
-    setAgent: GAP,
-    saveQueue: GAP,
-    deleteQueue: GAP,
-    tryRule: GAP,
-    saveRule: GAP,
-    deleteRule: GAP,
-    reorderRules: GAP,
+    saveFlow: tool("set_auto_fix"),
+    listFixFiles: tool("get_auto_fix"),
+    resumeFlow: tool("set_auto_fix"),
+    tryRules: tool("try_rules"),
+    setDecisionLog: tool("set_automation"),
+    setAgent: tool("set_automation"),
+    saveQueue: tool("save_team"),
+    deleteQueue: tool("delete_team"),
+    tryRule: tool("try_rules"),
+    saveRule: tool("save_rule"),
+    deleteRule: tool("delete_rule"),
+    reorderRules: tool("save_rule"),
   },
   "app/(app)/automation/alerts/actions.ts": {
-    saveAlert: GAP,
-    setAlertEnabled: GAP,
-    deleteAlert: GAP,
+    saveAlert: tool("save_alert"),
+    setAlertEnabled: tool("save_alert"),
+    deleteAlert: tool("delete_alert"),
   },
   "app/(app)/captures/actions.ts": {
     createItemFromCapture: tool("review_capture"),
