@@ -23,6 +23,7 @@ import { ANNOUNCE_READ_TOOLS, ANNOUNCE_WRITE_TOOLS } from "./announce-tools";
 import { CUSTOMER_READ_TOOLS, CUSTOMER_WRITE_TOOLS } from "./customer-tools";
 import { MAP_READ_TOOLS, MAP_WRITE_TOOLS } from "./map-tools";
 import { REPORT_READ_TOOLS, REPORT_WRITE_TOOLS } from "./report-tools";
+import { SETTINGS_READ_TOOLS, SETTINGS_WRITE_TOOLS } from "./settings-tools";
 import { TOPIC_READ_TOOLS, TOPIC_WRITE_TOOLS } from "./topic-tools";
 import { VIEW_READ_TOOLS, VIEW_WRITE_TOOLS } from "./view-tools";
 import { WORK_READ_TOOLS, WORK_WRITE_TOOLS } from "./work-tools";
@@ -106,10 +107,11 @@ const itemsAfter = (c: { key: string; id: string }) =>
 
 const CURSOR_PROP = { type: "string", description: "next_cursor from the previous call, to fetch the next page." };
 
-/** The scope a tool needs: the read tools need read, the rest write. */
+/** The scope a tool needs: the read tools need read, those that change the workspace's settings need settings, the rest write. */
 const WRITE_TOOLS = new Set(["update_item_status", "reply_to_item", "create_item", "assign_item", "salesforce_log_feedback", "zendesk_log_feedback", "outlook_log_feedback", "extension_log_feedback",
-  ...[...REQUEST_WRITE_TOOLS, ...CUSTOMER_WRITE_TOOLS, ...ROADMAP_WRITE_TOOLS, ...MAP_WRITE_TOOLS, ...ANNOUNCE_WRITE_TOOLS, ...WORK_WRITE_TOOLS, ...REPORT_WRITE_TOOLS, ...VIEW_WRITE_TOOLS, ...TOPIC_WRITE_TOOLS, ...AUTOMATION_WRITE_TOOLS, ...ALERT_WRITE_TOOLS].map(t => t.name)]);
-export const toolScope = (name: string): "read" | "write" => (WRITE_TOOLS.has(name) ? "write" : "read");
+  ...[...REQUEST_WRITE_TOOLS, ...CUSTOMER_WRITE_TOOLS, ...ROADMAP_WRITE_TOOLS, ...MAP_WRITE_TOOLS, ...ANNOUNCE_WRITE_TOOLS, ...WORK_WRITE_TOOLS, ...REPORT_WRITE_TOOLS, ...VIEW_WRITE_TOOLS, ...TOPIC_WRITE_TOOLS, ...AUTOMATION_WRITE_TOOLS, ...ALERT_WRITE_TOOLS, ...SETTINGS_WRITE_TOOLS.filter(t => !t.settings)].map(t => t.name)]);
+const SETTINGS_TOOLS = new Set(SETTINGS_WRITE_TOOLS.filter(t => t.settings).map(t => t.name));
+export const toolScope = (name: string): "read" | "write" | "settings" => (SETTINGS_TOOLS.has(name) ? "settings" : WRITE_TOOLS.has(name) ? "write" : "read");
 
 // Made for the Crumb apps in Salesforce, Zendesk, Outlook and the browser, which
 // call them over the REST API (lib/api-v2.ts). An assistant doesn't need them.
@@ -505,6 +507,8 @@ export const TOOLS: ToolDef[] = [
   ...AUTOMATION_WRITE_TOOLS,
   ...ALERT_READ_TOOLS,
   ...ALERT_WRITE_TOOLS,
+  ...SETTINGS_READ_TOOLS,
+  ...SETTINGS_WRITE_TOOLS,
   ...APP_TOOLS,
 ];
 
@@ -517,6 +521,9 @@ export const ASSISTANT_TOOLS = TOOLS.filter(t => !APP_TOOLS.includes(t));
 const CHATGPT_TOOLS = new Set(["list_items", "search_items", "get_item", "list_roadmap", "list_accounts", "update_item_status", "reply_to_item", "create_item", "assign_item"]);
 export const assistantTools = (key: Pick<ResolvedApiKey, "chatgpt">): ToolDef[] =>
   key.chatgpt ? ASSISTANT_TOOLS.filter(t => CHATGPT_TOOLS.has(t.name)) : ASSISTANT_TOOLS;
+
+/** What a connection without the settings scope is told. */
+export const SETTINGS_SCOPE_HELP = "forbidden: this connection can't change settings. An admin can connect Crumb again and switch on \"Let it change settings\", or use an API key with Full admin access.";
 
 // The codes stay first, as the docs list them. The sentence tells the
 // assistant what to do about it.

@@ -3,6 +3,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { db, items, workspaces, workspaceUsers } from "@crumb/db";
 import type { Session } from "@/lib/auth";
 import { actAs } from "@/lib/acting";
+import { hasScope } from "@/lib/api-scopes";
 import { isDemo } from "@/lib/demo";
 import type { ToolCtx, ToolDef } from "./tools";
 
@@ -11,7 +12,7 @@ import type { ToolCtx, ToolDef } from "./tools";
 // emails and limits are the page's, and nothing is written twice.
 
 export type Args = Record<string, unknown>;
-export type AppCtx = { session: Session; args: Args; /** A link into the app. */ link: (path: string) => string };
+export type AppCtx = { session: Session; args: Args; /** A link into the app. */ link: (path: string) => string; /** This key may change settings. */ settings: boolean };
 
 type Prop = { type?: string; enum?: readonly string[]; items?: { type?: string; enum?: readonly string[]; properties?: Schema["properties"]; required?: readonly string[] } & Record<string, unknown>; maxItems?: number };
 type Schema = { properties: Record<string, Prop & Record<string, unknown>>; required?: readonly string[] };
@@ -42,12 +43,13 @@ export function checkArgs(schema: Schema, args: Args): void {
   }
 }
 
-export function appTool(t: { name: string; description: string; input?: Schema; writes?: true; run: (c: AppCtx) => Promise<unknown> }): ToolDef & { writes: boolean } {
+export function appTool(t: { name: string; description: string; input?: Schema; writes?: true; /** Changes the workspace's own settings: the key needs the settings scope. */ settings?: true; run: (c: AppCtx) => Promise<unknown> }): ToolDef & { writes: boolean; settings: boolean } {
   const schema = t.input ?? { properties: {} };
   return {
     name: t.name,
     description: t.description,
     writes: !!t.writes,
+    settings: !!t.settings,
     inputSchema: { type: "object", ...schema, additionalProperties: false },
     async handler(args, ctx: ToolCtx) {
       checkArgs(schema, args);
@@ -57,7 +59,7 @@ export function appTool(t: { name: string; description: string; input?: Schema; 
       if (!row) return bad("forbidden");
       if (t.writes && isDemo(row.workspace)) bad("The demo is read-only.");
       const session: Session = { workspace: row.workspace, user: { ...row.user, perms: ctx.perms } };
-      return actAs(session, () => t.run({ session, args, link: path => `${ctx.origin ?? ""}${path}` }));
+      return actAs(session, () => t.run({ session, args, settings: hasScope(ctx, "settings"), link: path => `${ctx.origin ?? ""}${path}` }));
     },
   };
 }

@@ -53,3 +53,24 @@ test("a shared app must use PKCE", async ({ page }) => {
   const res = await page.request.get(`/oauth/authorize?${new URLSearchParams({ client_id, redirect_uri: CALLBACK, response_type: "code" })}`, { maxRedirects: 0 });
   expect(res.headers()["location"]).toMatch(/^https:\/\/claude\.ai\/.*error=invalid_request/);
 });
+
+test("an admin lets the app change settings only by switching it on", async ({ page, request }) => {
+  const { client_id } = await (await request.post("/oauth/register", { data: { client_name: "Claude", redirect_uris: [CALLBACK] } })).json();
+  let landed = "";
+  await page.route("https://claude.ai/**", r => { landed = r.request().url(); return r.fulfill({ body: "ok" }); });
+  // The app asks for it, and still gets only what the person switched on.
+  const q = new URLSearchParams({ client_id, redirect_uri: CALLBACK, response_type: "code", scope: "read write settings", code_challenge: CHALLENGE, code_challenge_method: "S256" });
+  for (const on of [false, true]) {
+    landed = "";
+    await page.goto(`/oauth/authorize?${q}`);
+    await page.waitForLoadState("networkidle"); // a click before hydration is lost
+    const sw = page.getByRole("switch", { name: "Let it change settings" });
+    await expect(sw).not.toBeChecked();
+    if (on) { await sw.click(); await expect(sw).toBeChecked(); }
+    await page.screenshot({ path: test.info().outputPath("consent.png") });
+    await page.getByRole("button", { name: "Allow" }).click();
+    await expect.poll(() => landed).toContain("code=");
+    const tok = await request.post("/oauth/token", { form: { grant_type: "authorization_code", client_id, code: new URL(landed).searchParams.get("code")!, redirect_uri: CALLBACK, code_verifier: VERIFIER } });
+    expect((await tok.json()).scope).toBe(on ? "read write settings" : "read write");
+  }
+});

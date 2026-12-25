@@ -3,7 +3,7 @@ import { DrizzleQueryError } from "drizzle-orm";
 import { resolveApiKey, bearerFromRequest } from "@/lib/api-keys";
 import { checkRateLimitAsync } from "@/lib/rate-limit";
 import { originFromHeaders } from "@/lib/origin";
-import { ASSISTANT_TOOLS, assistantTools, explainToolError, TOOLS, type ToolCtx, toolScope } from "@/lib/mcp/tools";
+import { ASSISTANT_TOOLS, assistantTools, explainToolError, SETTINGS_SCOPE_HELP, TOOLS, type ToolCtx, toolScope } from "@/lib/mcp/tools";
 import { TOOL_ANNOTATIONS } from "@/lib/mcp/annotations";
 import { hasScope } from "@/lib/api-scopes";
 import { log } from "@/lib/log";
@@ -118,7 +118,7 @@ export async function POST(req: Request) {
         const tool = TOOLS.find(t => t.name === name && (!ASSISTANT_TOOLS.includes(t) || assistantTools(key).includes(t)));
         if (!tool) return error(id, INVALID_PARAMS, `unknown tool: ${name || "(none)"}`);
         if (!hasScope(key, toolScope(tool.name))) {
-          return result(id, { content: [{ type: "text", text: `forbidden: this key lacks the ${toolScope(tool.name)} scope` }], isError: true });
+          return result(id, { content: [{ type: "text", text: toolScope(tool.name) === "settings" ? SETTINGS_SCOPE_HELP : `forbidden: this key lacks the ${toolScope(tool.name)} scope` }], isError: true });
         }
         const args = (params.arguments ?? {}) as Record<string, unknown>;
         try {

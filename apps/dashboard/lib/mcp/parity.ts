@@ -32,7 +32,7 @@ const GAP: Parity = { kind: "gap" };
 
 /** How many actions MCP can't do yet, wholly or in part. Lower it when a tool
  *  closes one. Raising it needs a reason in the pull request. */
-export const OPEN_GAPS = 119;
+export const OPEN_GAPS = 95;
 
 /** By file, then by exported action. */
 export const PARITY: Record<string, Record<string, Parity>> = {
@@ -103,7 +103,7 @@ export const PARITY: Record<string, Record<string, Parity>> = {
     setCustomValue: tool("update_items"),
   },
   "app/(app)/help-actions.ts": {
-    submitSupportRequest: GAP,
+    submitSupportRequest: tool("contact_crumb"),
   },
   "app/(app)/home/actions.ts": {
     saveLayout: SCREEN,
@@ -174,8 +174,8 @@ export const PARITY: Record<string, Record<string, Parity>> = {
     saveNoticeSettings: tool("update_mass_messages"),
   },
   "app/(app)/notifications/actions.ts": {
-    markAllRead: GAP,
-    savePreferences: GAP,
+    markAllRead: tool("set_my_notifications"),
+    savePreferences: tool("set_my_notifications"),
   },
   "app/(app)/settings/account-mapping/actions.ts": {
     createAccount: tool("update_customer"),
@@ -208,26 +208,27 @@ export const PARITY: Record<string, Record<string, Parity>> = {
     disconnectApp: GAP,
   },
   "app/(app)/settings/branding/actions.ts": {
-    saveBranding: GAP,
-    setPublicPagesEnabled: GAP,
+    saveBranding: tool("update_workspace"),
+    setPublicPagesEnabled: tool("update_workspace"),
     fetchSitePreview: SCREEN,
-    setAccountDigest: GAP,
-    setCustomerLanguage: GAP,
+    setAccountDigest: tool("update_workspace"),
+    setCustomerLanguage: tool("update_workspace"),
   },
   "app/(app)/settings/branding/domain-actions.ts": {
-    saveCustomDomain: GAP,
-    checkCustomDomain: GAP,
-    removeCustomDomain: GAP,
+    saveCustomDomain: tool("set_custom_domain"),
+    checkCustomDomain: tool("set_custom_domain"),
+    removeCustomDomain: tool("set_custom_domain"),
   },
   "app/(app)/settings/branding/roadmap-links-actions.ts": {
-    createRoadmapLink: GAP,
-    revokeRoadmapLink: GAP,
+    createRoadmapLink: tool("create_roadmap_link"),
+    revokeRoadmapLink: tool("revoke_roadmap_link"),
   },
+  // Deleting a field, or a choice, that holds values ends on the page.
   "app/(app)/settings/fields/actions.ts": {
-    createField: GAP,
-    updateField: GAP,
-    deleteField: GAP,
-    moveField: GAP,
+    createField: tool("save_field"),
+    updateField: tool("save_field"),
+    deleteField: tool("delete_field"),
+    moveField: tool("save_field"),
   },
   "app/(app)/settings/install/actions.ts": {
     mintTestToken: SCREEN,
@@ -320,10 +321,10 @@ export const PARITY: Record<string, Record<string, Parity>> = {
     saveServicenowCases: GAP,
   },
   "app/(app)/settings/line/actions.ts": {
-    saveLine: GAP,
+    saveLine: tool("update_chat_assistant"),
   },
   "app/(app)/settings/portal/actions.ts": {
-    savePortal: GAP,
+    savePortal: tool("update_ideas_portal"),
   },
   "app/(app)/settings/privacy/actions.ts": {
     saveAiSettings: GAP,
@@ -339,14 +340,14 @@ export const PARITY: Record<string, Record<string, Parity>> = {
     finishSpotCheckAction: GAP,
   },
   "app/(app)/settings/product-lines/actions.ts": {
-    saveLine: GAP,
-    deleteLine: GAP,
+    saveLine: tool("save_product"),
+    deleteLine: tool("delete_product"),
   },
   "app/(app)/settings/sample-actions.ts": {
     clearSampleData: tool("clear_sample_data"),
   },
   "app/(app)/settings/scoring/actions.ts": {
-    saveScoring: GAP,
+    saveScoring: tool("set_scoring"),
   },
   "app/(app)/settings/security-log/export/route.ts": {
     GET: GAP,
@@ -446,9 +447,9 @@ export const PARITY: Record<string, Record<string, Parity>> = {
   "app/start/actions.ts": {
     saveAnswer: SCREEN,
     finishSetup: SCREEN,
-    publishIdeasPage: GAP,
-    setEmailOthers: GAP,
-    setNewRequestsTo: GAP,
+    publishIdeasPage: tool("update_ideas_portal"),
+    setEmailOthers: tool("update_workspace"),
+    setNewRequestsTo: tool("save_rule"),
   },
   "ee/app/(app)/settings/billing/actions.ts": {
     createCheckoutSession: BROWSER,

@@ -6,6 +6,7 @@ export const SCOPES = [
   { key: "read",  label: "Read",  hint: "List and read requests, the roadmap and accounts." },
   { key: "write", label: "Write", hint: "Create requests, reply, change status, assign, import account data." },
   { key: "admin", label: "Admin", hint: "Read the security log. Needs an admin as the key's owner." },
+  { key: "settings", label: "Settings", hint: "Change settings, connections, team and privacy, as far as your role goes." },
 ] as const;
 
 export type Scope = (typeof SCOPES)[number]["key"];
@@ -15,7 +16,9 @@ export const isScope = (s: string): s is Scope => SCOPES.some((x) => x.key === s
 export const SCOPE_PRESETS = [
   { value: "read",             label: "Read only",       scopes: ["read"] },
   { value: "read,write",       label: "Read and write",  scopes: ["read", "write"] },
-  { value: "read,write,admin", label: "Full admin",      scopes: ["read", "write", "admin"] },
+  // What "Full admin" was before MCP could change settings. Those keys gain nothing.
+  { value: "read,write,admin", label: "Read, write and security log", scopes: ["read", "write", "admin"] },
+  { value: "read,write,admin,settings", label: "Full admin", scopes: ["read", "write", "admin", "settings"] },
 ] as const satisfies ReadonlyArray<{ value: string; label: string; scopes: readonly Scope[] }>;
 
 /** A stored scope list, cleaned: known scopes only, in SCOPES order. */

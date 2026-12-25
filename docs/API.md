@@ -102,7 +102,7 @@ API keys let an AI assistant read and triage your workspace over [MCP](#mcp-serv
 - The full key (`crumb_sk_…`) is shown once, with a Copy button. Crumb stores only a SHA-256 hash.
 - A key acts as the teammate who created it, with that person's **current** role: admins and PMs can read and write, viewers can read and post internal notes. Status changes and replies made with the key are attributed to its creator. Demoting the creator narrows the key at once.
 - Revoking a key takes effect on the next request. Removing the creator from the team deletes their keys, and the remove dialog lists them first.
-- Each key has scopes, picked when it is made: **Read only** (`read`), **Read and write** (`read`, `write`) or **Full admin** (`read`, `write`, `admin`). Keys made before scopes existed have `read` and `write`. A scope never gives more than the creator's role allows, and a custom role that hides ARR also hides it from the key.
+- Each key has scopes, picked when it is made: **Read only** (`read`), **Read and write** (`read`, `write`), **Read, write and security log** (adds `admin`) or **Full admin** (adds `admin` and `settings`). `settings` lets the key change settings, connections, team and privacy over MCP. Keys made before scopes existed have `read` and `write`, and an older Full admin key doesn't have `settings`. A scope never gives more than the creator's role allows, and a custom role that hides ARR also hides it from the key.
 - Keys work on the [REST API v2](#rest-api-v2), `/api/mcp`, [`POST /api/v1/accounts/attributes`](#post-apiv1accountsattributes) (`write`) and [`GET /api/v1/audit-events`](#get-apiv1audit-events) (`admin`). The customer API does not accept them.
 
 ```
@@ -810,7 +810,7 @@ For a third-party app that acts for each person who connects it, instead of one 
 4. The answer has `access_token` (1 hour, use it like an API key on the REST API and MCP), `refresh_token` (90 days) and `scope`. `grant_type=refresh_token` gives a new pair, and the old refresh token stops working.
 5. `POST /oauth/revoke` with `token` and `client_id` revokes a token (RFC 7009).
 
-Scopes are `read`, `write` and `admin`, as for keys. The token acts as the person who allowed it, with their live role. They can disconnect the app on the API keys page. Deleting the app revokes every token it holds.
+Scopes are `read`, `write`, `admin` and `settings`, as for keys. The token acts as the person who allowed it, with their live role. They can disconnect the app on the API keys page. Deleting the app revokes every token it holds.
 
 ---
 
@@ -820,7 +820,7 @@ Crumb runs a [Model Context Protocol](https://modelcontextprotocol.io) server so
 
 **URL:** `https://<your Crumb origin>/api/mcp`
 
-**Signing in.** Claude and ChatGPT need only the URL. Add it as a custom connector, sign in to Crumb and choose Allow. The app registers itself at `POST /oauth/register` (RFC 7591) and finds the sign-in through `GET /.well-known/oauth-protected-resource` (RFC 9728). It gets the `read` and `write` scopes at most, never `admin`, and acts as you. Only redirect URLs on `claude.ai`, `claude.com`, `chatgpt.com` or http on localhost can register this way. Other apps are [registered by an admin](#oauth-apps). Disconnect it on **Settings → API keys → OAuth apps**.
+**Signing in.** Claude and ChatGPT need only the URL. Add it as a custom connector, sign in to Crumb and choose Allow. The app registers itself at `POST /oauth/register` (RFC 7591) and finds the sign-in through `GET /.well-known/oauth-protected-resource` (RFC 9728). It gets the `read` and `write` scopes, never `admin`, and acts as you. An admin can also switch on "change settings" on that screen, which adds `settings`. ChatGPT doesn't offer it yet. Only redirect URLs on `claude.ai`, `claude.com`, `chatgpt.com` or http on localhost can register this way. Other apps are [registered by an admin](#oauth-apps). Disconnect it on **Settings → API keys → OAuth apps**.
 
 **Connecting with a key.** **Settings → API keys** shows your exact URL and these snippets. For clients that speak HTTP:
 
@@ -1021,6 +1021,16 @@ These do what the Roadmap, Areas, Changelog and Message many customers pages do.
 | `set_automation` | write | The decision log and Crumb's suggestions. Admins only |
 | `list_alerts` | read | Alerts on unusual feedback, and the last ones that went out |
 | `save_alert`, `delete_alert` | write | Alerts by email, in Slack or through webhooks |
+| `get_settings` | read | The workspace's settings by part: look, public pages, ideas portal, chat assistant, fields, products, score, and your own notifications |
+| `set_my_notifications` | write | What you get notified about, and how |
+| `contact_crumb` | write | Sends a message to Crumb's support in your name |
+| `update_workspace` | settings | Name, widget look, customer language, public pages and the emails customers get by themselves |
+| `set_custom_domain` | settings | The public pages' own domain, with the DNS records to add |
+| `create_roadmap_link`, `revoke_roadmap_link` | settings | Private roadmap links |
+| `update_ideas_portal`, `update_chat_assistant` | settings | The public ideas page, and the assistant that talks to customers |
+| `save_field`, `delete_field` | settings | Custom fields. Deleting a field or a choice that holds values returns the link where a person does it |
+| `save_product`, `delete_product` | settings | Products, which group top areas of the map |
+| `set_scoring` | settings | The score that ranks requests |
 
 Amounts are `null` when the key's creator can't see ARR, and nothing is then sorted or filtered by revenue. ChatGPT sees only the first nine tools while OpenAI reviews the listing.
 

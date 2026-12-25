@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createHash, randomUUID } from "node:crypto";
 import { eq, inArray, sql } from "drizzle-orm";
 import { db, oauthClients, workspaces, workspaceUsers, type WorkspaceUser } from "@crumb/db";
-import { parseRegistration, redirectPlace, sharedRedirectUri, sharedScopes } from "@/lib/oauth-core";
+import { offersSettings, parseRegistration, redirectPlace, sharedRedirectUri, sharedScopes } from "@/lib/oauth-core";
 import { disconnect, issueCode, findClient, listGrants, redeemCode, redeemRefresh } from "@/lib/oauth";
 import { TOOL_ANNOTATIONS } from "@/lib/mcp/annotations";
 import { TOOLS, toolScope } from "@/lib/mcp/tools";
@@ -36,6 +36,12 @@ describe("who may register itself", () => {
     expect(sharedScopes("admin")).toEqual(["read"]);
     expect(sharedScopes("read")).toEqual(["read"]);
     expect(sharedScopes("bogus")).toEqual(["read"]);
+    // An app can't ask for settings. Only an admin's switch on the consent screen adds it, and never for ChatGPT.
+    expect(sharedScopes("read write settings")).toEqual(["read", "write"]);
+    expect(sharedScopes("read write", true)).toEqual(["read", "write", "settings"]);
+    expect(offersSettings(CLAUDE, true)).toBe(true);
+    expect(offersSettings(CLAUDE, false)).toBe(false);
+    expect(offersSettings("https://chatgpt.com/connector/oauth/x", true)).toBe(false);
     expect(redirectPlace(CLAUDE)).toBe("claude.ai");
     expect(redirectPlace("http://localhost:1/cb")).toBe("an app on this computer");
   });

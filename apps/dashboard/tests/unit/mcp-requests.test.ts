@@ -19,7 +19,7 @@ import {
 import { newApiKey } from "@/lib/api-keys";
 import { checkArgs } from "@/lib/mcp/app-session";
 import { readCond } from "@/lib/mcp/request-read-tools";
-import { ASSISTANT_TOOLS } from "@/lib/mcp/tools";
+import { ASSISTANT_TOOLS, toolScope } from "@/lib/mcp/tools";
 import { inboxFields } from "@/app/(app)/inbox/view-query";
 import { POST } from "@/app/api/mcp/route";
 
@@ -94,7 +94,7 @@ describe.skipIf(!reachable && !process.env.CI)("requests over MCP (db)", () => {
     expect(await names("chatgpt")).toEqual(ORIGINAL);
     expect(await call("chatgpt", "list_inbox")).toEqual({ error: "unknown tool: list_inbox" });
     expect((await call("chatgpt", "get_item", { short_id: "FB-1" })).item.title).toBe("Export to CSV");
-    expect(await names("admin")).toEqual(ASSISTANT_TOOLS.map(t => t.name).sort());
+    expect(await names("admin")).toEqual(ASSISTANT_TOOLS.filter(t => toolScope(t.name) !== "settings").map(t => t.name).sort());
   });
 
   it("lists the inbox by tab, revenue and filter", async () => {

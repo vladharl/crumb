@@ -4,7 +4,8 @@ import { getSession } from "@/lib/auth";
 import { isDemo } from "@/lib/demo";
 import { findClient } from "@/lib/oauth";
 import { log } from "@/lib/log";
-import { parseScopeParam, redirectAllowed, redirectPlace, redirectWith, sharedScopes } from "@/lib/oauth-core";
+import { may } from "@/lib/permissions";
+import { parseScopeParam, redirectAllowed, redirectPlace, redirectWith, sharedScopes, offersSettings } from "@/lib/oauth-core";
 import { SCOPES } from "@/lib/api-scopes";
 import { ConsentButtons } from "./ConsentButtons";
 
@@ -73,6 +74,7 @@ export default async function AuthorizePage(props: { searchParams: Promise<SP> }
         scope={scopes.join(" ")}
         state={sp.state ?? null}
         codeChallenge={sp.code_challenge ?? null}
+        settings={!client.workspaceId && offersSettings(sp.redirect_uri, may(user, "settings.manage"))}
       />
     </Shell>
   );
