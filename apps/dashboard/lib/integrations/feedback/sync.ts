@@ -3,6 +3,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { db, integrationConnections, type Workspace, type IntegrationConnection } from "@crumb/db";
 import { getFeedbackAdapter } from "./index";
 import { FeedbackSyncError, type FeedbackProvider, type SyncFailure } from "./types";
+import { syncFailed } from "@/lib/integrations/connect-log";
 import { ingestRecord, type IngestOutcome } from "@/lib/feedback/ingest";
 import { log } from "@/lib/log";
 
@@ -124,6 +125,7 @@ export async function syncFeedbackSource(
     const failures = syncFailures(conn) + 1;
     const status = reason === "transient" && failures < MAX_FAILURES ? "active" : "error";
     log.error("feedback sync failed", { scope: `crumb/${provider}`, workspaceId: ws.id, reason, failures, err });
+    if (status === "error" && conn.status !== "error") syncFailed(provider, reason, ws.id, err);
     await db
       .update(integrationConnections)
       .set({

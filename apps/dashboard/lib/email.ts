@@ -648,6 +648,66 @@ export async function sendDunningNotification(m: DunningNotification): Promise<v
   });
 }
 
+// ─── A connection failed (to the operator) ───────────────────
+// Sent to CRUMB_OPS_EMAIL by lib/integrations/connect-log.ts, which also
+// limits how often.
+
+export type ConnectionFailure = {
+  to: string;
+  workspaceName: string;
+  slug: string;
+  /** connect: while connecting. sync: a connected tool stopped sending data. */
+  kind: "connect" | "sync";
+  tool: string;
+  reason: string;
+  detail?: string;
+};
+
+const FAILURE_REASON: Record<string, string> = {
+  access_denied: "They canceled on the tool's page, or the tool refused them.",
+  never_came_back: "They left for the tool's sign-in page and never came back. They closed it, or the tool showed an error there.",
+  exchange_failed: "They agreed on the tool's page, but the tool then refused Crumb. Check Crumb's own app settings at the tool.",
+  bad_state: "The sign-in link was older than 10 minutes, or didn't match.",
+  forbidden: "Their role can't connect tools.",
+  signed_out: "They came back from the tool signed out of Crumb.",
+  auth: "The tool didn't accept the key or sign-in.",
+  revoked: "The tool took back Crumb's access, so Crumb disconnected it.",
+  config: "The tool didn't find the account or address they entered.",
+  transient: "The tool didn't answer, or answered with an error.",
+  unreachable: "The tool didn't answer, or answered with an error.",
+};
+
+export async function sendConnectionFailure(m: ConnectionFailure): Promise<void> {
+  const { from } = selectProvider();
+  const tool = m.tool.charAt(0).toUpperCase() + m.tool.slice(1).replace(/_/g, " ");
+  const title = m.kind === "connect" ? `${m.workspaceName} couldn't connect ${tool}` : `${tool} stopped working for ${m.workspaceName}`;
+  const lines = [
+    ...(FAILURE_REASON[m.reason] ? [FAILURE_REASON[m.reason]!] : []),
+    `Workspace: ${m.slug}`,
+    `Reason: ${m.reason}`,
+    ...(m.detail ? [`What the tool answered: ${m.detail}`] : []),
+  ];
+  const foot = "The same failure is emailed once a day at most. You get this because CRUMB_OPS_EMAIL is set on this Crumb server.";
+  const html = `<!doctype html>
+<html lang="en">
+  <body style="margin:0;padding:32px 16px;background:#FAF9F4;font-family:-apple-system,BlinkMacSystemFont,Inter,Segoe UI,Roboto,sans-serif;color:#18231D;line-height:1.55">
+    <div style="max-width:480px;margin:0 auto">
+      <h1 style="margin:0 0 12px;font-size:20px;font-weight:600">${escHtml(title)}</h1>
+      ${lines.map((l) => `<p style="margin:0 0 10px;font-size:14px;color:#37443D;overflow-wrap:anywhere">${escHtml(l)}</p>`).join("\n      ")}
+      <p style="margin:24px 0 0;font-size:11px;color:#6B6A75">${escHtml(foot)}</p>
+    </div>
+  </body>
+</html>`;
+  await deliver("connection-failure", {
+    to: m.to,
+    from: noreplyFrom(from),
+    subject: title,
+    html,
+    text: [title, "", ...lines, "", foot].join("\n"),
+    previewLine: lines[0]!,
+  });
+}
+
 // ─── Integration disconnected (to workspace admins) ──────────
 // Sent once when Crumb drops an integration on its own (lib/integrations/
 // revoke.ts): which one, what stopped working, and a Reconnect link. noreply
