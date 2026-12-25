@@ -10,8 +10,10 @@ import { useAutoRefresh } from "@/components/fresh";
 import { errorMessage } from "@/lib/action-error";
 import { gmailTime } from "@/lib/timefmt";
 import {
-  connectFeedbackSource, disconnectFeedbackSource, estimateFeedbackBacklog, syncFeedbackNow,
+  connectFeedbackSource, startZendeskSignIn, disconnectFeedbackSource, estimateFeedbackBacklog, syncFeedbackNow,
 } from "./FeedbackConnectorsActions";
+import { isRedirectError } from "./connect-shared";
+import type { BannerCopy } from "./banners";
 import type { ConnectionView } from "@/lib/integrations/feedback/connections";
 import type { FeedbackProvider } from "@/lib/integrations/feedback/types";
 import { NOT_OFFERED } from "@/lib/integrations/feedback/offered";
@@ -152,27 +154,37 @@ export function FeedbackConnectors({
   canManage,
   aiEnabled,
   paused = false,
+  zendeskSignIn = false,
+  zendeskBanner = null,
 }: {
   connections: ConnectionView[];
   canManage: boolean;
   aiEnabled: boolean;
   // The plan no longer includes connectors: nothing syncs, only disconnect works.
   paused?: boolean;
+  // This server has Crumb's Zendesk client, so Zendesk signs in and takes no API token.
+  zendeskSignIn?: boolean;
+  // How a sign-in at Zendesk ended.
+  zendeskBanner?: BannerCopy | null;
 }) {
   const byProvider = new Map(connections.map((c) => [c.provider, c]));
   const shown = PROVIDERS.filter((p) => byProvider.has(p.id) || !(paused || NOT_OFFERED.has(p.id)));
   return (
     <>
       {shown.map((p) => (
-        <ConnectorRow key={p.id} def={p} conn={byProvider.get(p.id)} canManage={canManage} aiEnabled={aiEnabled} paused={paused} />
+        <ConnectorRow key={p.id} def={p} conn={byProvider.get(p.id)} canManage={canManage} aiEnabled={aiEnabled} paused={paused}
+          signIn={p.id === "zendesk" && zendeskSignIn} banner={p.id === "zendesk" ? zendeskBanner : null} />
       ))}
     </>
   );
 }
 
 function ConnectorRow({
-  def, conn, canManage, aiEnabled, paused,
-}: { def: ProviderDef; conn?: ConnectionView; canManage: boolean; aiEnabled: boolean; paused: boolean }) {
+  def, conn, canManage, aiEnabled, paused, signIn, banner,
+}: {
+  def: ProviderDef; conn?: ConnectionView; canManage: boolean; aiEnabled: boolean; paused: boolean;
+  signIn: boolean; banner: BannerCopy | null;
+}) {
   const toast = useToast();
   const confirm = useConfirm();
   const [open, setOpen] = useState(false);
@@ -214,6 +226,16 @@ function ConnectorRow({
             )}
           </div>
         </div>
+
+        {banner && (
+          <p role={banner.kind === "err" ? "alert" : "status"} className="text-sm" style={{ margin: 0, color: banner.kind === "err" ? "var(--err-text)" : undefined }}>{banner.text}</p>
+        )}
+
+        {signIn && conn && !conn.config.oauth && !paused && (
+          <p className="text-sm" style={{ margin: 0 }}>
+            Zendesk ends API tokens on April 30, 2027. {canManage ? "Click Update and sign in" : "An admin has to sign in"} before then to keep this running.
+          </p>
+        )}
 
         {(paused || !canManage) && (
           <p className="text-xs muted" style={{ margin: 0 }}>
@@ -272,9 +294,66 @@ function ConnectorRow({
         )}
 
         {open && canEdit && (
-          <ConnectForm def={def} conn={conn} aiEnabled={aiEnabled} onConnected={() => setOpen(false)} />
+          signIn
+            ? <ZendeskSignIn def={def} conn={conn} />
+            : <ConnectForm def={def} conn={conn} aiEnabled={aiEnabled} onConnected={() => setOpen(false)} />
         )}
       </div>
+    </div>
+  );
+}
+
+// Zendesk's own sign-in page. Every Zendesk account has its own address, so
+// Crumb asks for that first.
+function ZendeskSignIn({ def, conn }: { def: ProviderDef; conn?: ConnectionView }) {
+  const [sub, setSub] = useState(conn?.config.subdomain ?? "");
+  const [days, setDays] = useState("7");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  return (
+    <form className="col gap-2" style={{ marginTop: 4 }} onSubmit={e => {
+      e.preventDefault();
+      setError(null);
+      start(async () => {
+        try {
+          const r = await startZendeskSignIn(sub, Number(days));
+          if (r) setError(connectorError(r.error, def));
+        } catch (err) {
+          if (isRedirectError(err)) throw err;
+          setError("Couldn't open Zendesk. Try again.");
+        }
+      });
+    }}>
+      <p className="text-sm" style={{ margin: 0 }}>A Zendesk admin has to sign in, because Zendesk only lets admins export tickets.</p>
+      <label className="col gap-1">
+        <span className="eyebrow">Zendesk address</span>
+        <span className="row gap-2 center">
+          <input className="input" value={sub} onChange={e => setSub(e.target.value)} placeholder="acme" required disabled={pending}
+            autoComplete="off" autoCapitalize="none" spellCheck={false} style={{ flex: 1, minWidth: 0 }} />
+          <span className="text-sm muted">.zendesk.com</span>
+        </span>
+      </label>
+      {!conn && <FirstSync days={days} onChange={setDays} disabled={pending} />}
+      <div className="row gap-2">
+        <button type="submit" className="btn sm primary" disabled={pending || !sub.trim()}>{pending ? "Opening Zendesk…" : "Sign in with Zendesk"}</button>
+      </div>
+      {error && <span role="alert" className="text-xs" style={{ color: "var(--err-text)" }}>{error}</span>}
+    </form>
+  );
+}
+
+function FirstSync({ days, onChange, disabled }: { days: string; onChange: (v: string) => void; disabled: boolean }) {
+  return (
+    <div className="col gap-1">
+      <span className="eyebrow">First sync</span>
+      <Dropdown
+        ariaLabel="How far back the first sync goes"
+        value={days}
+        onChange={onChange}
+        disabled={disabled}
+        buttonStyle={{ width: "100%" }}
+        options={LOOKBACK_OPTIONS}
+      />
     </div>
   );
 }
@@ -340,19 +419,7 @@ function ConnectForm({ def, conn, aiEnabled, onConnected }: {
           />
         </label>
       ))}
-      {!connected && (
-        <div className="col gap-1">
-          <span className="eyebrow">First sync</span>
-          <Dropdown
-            ariaLabel="How far back the first sync goes"
-            value={days}
-            onChange={setDays}
-            disabled={pending}
-            buttonStyle={{ width: "100%" }}
-            options={LOOKBACK_OPTIONS}
-          />
-        </div>
-      )}
+      {!connected && <FirstSync days={days} onChange={setDays} disabled={pending} />}
       <div className="row gap-2">
         <button type="button" className="btn sm" disabled={pending} onClick={connect}>
           {connected ? "Update connection" : "Connect"}
@@ -363,9 +430,10 @@ function ConnectForm({ def, conn, aiEnabled, onConnected }: {
 }
 
 /** One source's form on its own, for the get started guide. The first sync starts right after. */
-export function ConnectSource({ provider, aiEnabled }: { provider: FeedbackProvider; aiEnabled: boolean }) {
+export function ConnectSource({ provider, aiEnabled, signIn = false }: { provider: FeedbackProvider; aiEnabled: boolean; signIn?: boolean }) {
   const router = useRouter();
   const def = PROVIDERS.find(p => p.id === provider)!;
+  if (signIn) return <ZendeskSignIn def={def} />;
   return (
     <ConnectForm def={def} aiEnabled={aiEnabled} onConnected={() => {
       router.refresh();

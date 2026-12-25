@@ -73,3 +73,9 @@ test.describe("signed out", () => {
     expect(hubspotConnections()).toBe("0");
   });
 });
+
+test("Zendesk's callback refuses a state made for another tool", async ({ request, baseURL }) => {
+  const res = await request.get(`/api/integrations/zendesk/callback?code=e2e-code&state=${encodeURIComponent(hubspotState(southbeamId))}`, { maxRedirects: 0 });
+  expect(res.headers()["location"]).toBe(`${publicOrigin(new URL(baseURL!).origin)}/settings/integrations?zendesk=error_bad_state`);
+  expect(psql(`SELECT count(*) FROM integration_connections WHERE workspace_id = '${southbeamId}' AND provider = 'zendesk'`)).toBe("0");
+});

@@ -93,7 +93,7 @@ export async function syncFeedbackSource(
   const adapter = getFeedbackAdapter(provider);
   if (!adapter) return { ok: false, provider, error: "unknown_provider" };
 
-  const conn = await claim(connection.id);
+  let conn = await claim(connection.id);
   if (!conn) return { ok: false, provider, error: "sync_running" };
 
   const deadline = Date.now() + budgetMs;
@@ -103,6 +103,7 @@ export async function syncFeedbackSource(
   let outcome: IngestOutcome = { promoted: 0, attached: 0, held: 0, dropped: 0, skipped: 0 };
 
   try {
+    if (adapter.refresh) conn = await adapter.refresh(conn);
     for (let page = 0; page < MAX_PAGES && !done && Date.now() < deadline; page++) {
       const res = await adapter.listSince(conn, cursor);
       let finished = true;

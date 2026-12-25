@@ -3,6 +3,7 @@
 import { may } from "@/lib/permissions";
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { db, integrationConnections } from "@crumb/db";
 import { getActiveSession } from "@/lib/server";
 import { integrationsAllowed } from "@/lib/entitlements";
@@ -13,10 +14,12 @@ import {
   DEFAULT_LOOKBACK_DAYS, FeedbackSyncError, LOOKBACK_CHOICES, lookbackStart, vendorBaseUrl, vendorSubdomain,
   type ConnectionConfig, type FeedbackProvider,
 } from "@/lib/integrations/feedback/types";
-import { NOT_OFFERED } from "@/lib/integrations/feedback/offered";
+import { takesConnection } from "@/lib/integrations/feedback/in-use";
 import type { IngestOutcome } from "@/lib/feedback/ingest";
 import { syncIntercomArr } from "@/lib/integrations/feedback/intercom-revenue";
 import { syncPendoUsage } from "@/lib/integrations/feedback/pendo-usage";
+import { callbackUrlFromHeaders } from "@/lib/integrations/callback-url";
+import { zendeskAuthUrl, zendeskRedirectOverride, zendeskSignInReady } from "@/lib/integrations/feedback/zendesk-oauth";
 import { validQid, validSurveyId } from "@/lib/integrations/feedback/qualtrics";
 
 // Errors are codes (FeedbackConnectors.tsx words them): unknown_provider,
@@ -77,13 +80,6 @@ async function gate(needsPlan = true) {
   return { ok: true as const, workspace };
 }
 
-// A provider that isn't offered takes no new connection. An existing one can
-// still be updated, so a changed credential doesn't end it.
-async function refused(workspaceId: string, provider: FeedbackProvider): Promise<boolean> {
-  if (!NOT_OFFERED.has(provider)) return false;
-  return !(await listConnections(workspaceId)).some((c) => c.provider === provider);
-}
-
 // Where the first sync starts: `days` back from now (one of LOOKBACK_CHOICES,
 // else the default), as the ISO cursor the adapters read.
 function firstSyncStart(days: number | undefined): Date {
@@ -99,7 +95,7 @@ export async function connectFeedbackSource(
   if (!isFeedbackProvider(provider)) return { ok: false, error: "unknown_provider" };
   const g = await gate();
   if (!g.ok) return g;
-  if (await refused(g.workspace.id, provider)) return { ok: false, error: "not_offered" };
+  if (!(await takesConnection(g.workspace.id, provider))) return { ok: false, error: "not_offered" };
 
   const mapped = mapFields(provider, fields);
   if ("error" in mapped) return { ok: false, error: mapped.error };
@@ -114,6 +110,20 @@ export async function connectFeedbackSource(
   return { ok: true, message: "Connected. Feedback will sync on the next pull." };
 }
 
+// Leaves for Zendesk's own sign-in page. app/api/integrations/zendesk/callback
+// finishes the connection.
+export async function startZendeskSignIn(subdomain: string, lookbackDays: number): Promise<{ ok: false; error: string }> {
+  const g = await gate();
+  if (!g.ok) return g;
+  if (!zendeskSignInReady()) return { ok: false, error: "unknown_provider" };
+  if (!(await takesConnection(g.workspace.id, "zendesk"))) return { ok: false, error: "not_offered" };
+  // People paste the whole address.
+  const sub = vendorSubdomain(String(subdomain).trim().replace(/^https?:\/\//i, "").replace(/\.zendesk\.com(\/.*)?$/i, ""));
+  if (!sub) return { ok: false, error: "invalid_host" };
+  const days = (LOOKBACK_CHOICES as readonly number[]).includes(lookbackDays) ? lookbackDays : DEFAULT_LOOKBACK_DAYS;
+  redirect(zendeskAuthUrl(g.workspace.id, sub, days, await callbackUrlFromHeaders("zendesk", zendeskRedirectOverride())));
+}
+
 // Before a first connect: check the credentials and count what the chosen
 // window would pull, on providers that can count in one cheap call. Saves
 // nothing. count is null when the provider can't count or didn't answer.
@@ -125,7 +135,7 @@ export async function estimateFeedbackBacklog(
   if (!isFeedbackProvider(provider)) return { ok: false, error: "unknown_provider" };
   const g = await gate();
   if (!g.ok) return g;
-  if (await refused(g.workspace.id, provider)) return { ok: false, error: "not_offered" };
+  if (!(await takesConnection(g.workspace.id, provider))) return { ok: false, error: "not_offered" };
 
   const mapped = mapFields(provider, fields);
   if ("error" in mapped) return { ok: false, error: mapped.error };

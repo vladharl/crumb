@@ -43,6 +43,7 @@ export type ConnectionConfig = {
   domain?: string; // freshdesk: <domain>.freshdesk.com
   baseUrl?: string; // gong / freshchat: API base URL
   email?: string; // zendesk: agent email for token auth
+  oauth?: boolean; // zendesk: signed in, so the token is a bearer token that refreshes
   region?: string; // freshchat: data-center region
   datacenter?: string; // qualtrics: <datacenter>.qualtrics.com
   surveyId?: string; // qualtrics: SV_...
@@ -63,6 +64,10 @@ export interface FeedbackAdapter {
   // page with done=true; every failure throws a FeedbackSyncError, so a failed
   // pull can never pass for a quiet success.
   listSince(conn: ConnectionCreds, cursor: string | null): Promise<FeedbackPage>;
+  // Trades the connection's access token for a new one when it is about to end,
+  // saves it and returns the connection to use. Called once at the start of a
+  // run that holds the claim.
+  refresh?(conn: IntegrationConnection): Promise<IntegrationConnection>;
   // How many records changed since `since`, for the connect-time estimate.
   // Only on providers that can count in one cheap call.
   count?(conn: ConnectionCreds, since: Date): Promise<number>;
