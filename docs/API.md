@@ -820,7 +820,7 @@ Crumb runs a [Model Context Protocol](https://modelcontextprotocol.io) server so
 
 **URL:** `https://<your Crumb origin>/api/mcp`
 
-**Signing in.** Claude and ChatGPT need only the URL. Add it as a custom connector, sign in to Crumb and choose Allow. The app registers itself at `POST /oauth/register` (RFC 7591) and finds the sign-in through `GET /.well-known/oauth-protected-resource` (RFC 9728). It gets the `read`, `write` and `settings` scopes, never `admin`, and acts as you, so it changes only the settings your role can change. Each tool that changes something is marked so, for the assistant to ask you first. ChatGPT doesn't get `settings` yet, and an app connected before `settings` existed gets it when you connect it again. Only redirect URLs on `claude.ai`, `claude.com`, `chatgpt.com` or http on localhost can register this way. Other apps are [registered by an admin](#oauth-apps). Disconnect it on **Settings → API keys → OAuth apps**.
+**Signing in.** Claude and ChatGPT need only the URL. Add it as a custom connector, sign in to Crumb and choose Allow. The app registers itself at `POST /oauth/register` (RFC 7591) and finds the sign-in through `GET /.well-known/oauth-protected-resource` (RFC 9728). It gets the `read`, `write` and `settings` scopes, never `admin`, and acts as you, so it changes only the settings your role can change, and reads the security log only when your role can. Each tool that changes something is marked so, for the assistant to ask you first. ChatGPT doesn't get `settings` yet, and an app connected before `settings` existed gets it when you connect it again. Only redirect URLs on `claude.ai`, `claude.com`, `chatgpt.com` or http on localhost can register this way. Other apps are [registered by an admin](#oauth-apps). Disconnect it on **Settings → API keys → OAuth apps**.
 
 **Connecting with a key.** **Settings → API keys** shows your exact URL and these snippets. For clients that speak HTTP:
 
@@ -1047,6 +1047,23 @@ These do what the Roadmap, Areas, Changelog and Message many customers pages do.
 | `update_webhook`, `delete_webhook`, `send_test` | settings | Webhooks. A person makes a new one on its page, which shows the secret |
 | `disconnect_app` | write | Disconnects an app you connected yourself |
 | `revoke_access` | settings | Revokes an API key, a registered app or a teammate's connection |
+| `list_team` | read | People, roles, extra access, access requests and the access review. Without the permission to manage the team: your own access and who can give you more |
+| `ask_for_access` | write | Asks for a permission you don't have |
+| `invite_teammate` | settings | Invites someone, or sends an invite again. Never returns the link, because it signs in whoever holds it |
+| `change_teammate`, `remove_teammate`, `set_extra_access`, `answer_access_request` | settings | One person's role, end date and extra access. Removing needs `remove`, and says first what goes |
+| `save_role`, `delete_role` | settings | What each role allows |
+| `review_access`, `finish_access_review` | settings | The quarterly access review |
+| `get_privacy` | read | AI, redaction, health information, retention and what was deleted lately |
+| `update_privacy`, `set_health_protection` | settings | Where AI may read, and what is hidden from text and files |
+| `save_retention_rule`, `remove_retention_rule` | settings | Rules that delete old records. One that deletes something right away needs `delete_now`, and says first how many |
+| `find_person_data`, `erase_person` | settings | A person's data request. Erasing needs `erase`, and says first how much there is |
+| `report_health_information`, `resolve_health_report`, `run_spot_check` | write | Reports and spot checks of health information. Taking words out ends on the request's page |
+| `read_security_log` | settings | The security log by page or as a whole, and a check that nothing was changed |
+| `get_sign_in` | read | Company sign-in, domains, SCIM tokens and groups, without secrets. Admins only |
+| `update_sign_in`, `set_sign_in_domain`, `set_group_role`, `revoke_scim_token` | settings | Company sign-in. A person makes a connection or a token on its page |
+| `apply_for_program` | settings | The free program for open source and startups |
+| `reply_with_files` | write | A reply with up to 5 files, 7 MB together. `reply_and_close` takes files too |
+| `tell_everyone_waiting` | write | Emails everyone who wasn't told that their request shipped. Needs `emails`, the number the first call gives |
 
 Amounts are `null` when the key's creator can't see ARR, and nothing is then sorted or filtered by revenue. ChatGPT sees only the first nine tools while OpenAI reviews the listing.
 

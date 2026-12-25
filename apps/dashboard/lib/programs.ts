@@ -1,7 +1,11 @@
 import "server-only";
 import { and, eq, isNull } from "drizzle-orm";
 import { db, workspaces } from "@crumb/db";
+import type { Session } from "./auth";
 import { log } from "./log";
+import { may } from "./permissions";
+import { isActiveStatus } from "./stripe";
+import { isCloud } from "./tier";
 
 // Self-serve startup and open-source program: Team free for 12 months, with no
 // human approval and no Stripe coupon. The grant reuses the reverse trial
@@ -104,3 +108,13 @@ export async function grantProgram(workspaceId: string, grant: string): Promise<
   return rows.length > 0;
 }
 
+/** Checks an application and grants it at once: "ok", or what stood in the way. */
+export async function applyToProgram({ workspace, user }: Session, input: { kind: string; repo: string; website: string; attest: boolean }): Promise<ProgramCode | "ok"> {
+  if (!isCloud()) return "cloud";
+  if (!may(user, "billing.manage")) return "admin";
+  if (isActiveStatus(workspace.subscriptionStatus)) return "paid";
+  if (workspace.programGrant) return "joined";
+  const check: Check = input.kind === "oss" ? await checkOpenSource(input.repo) : input.kind === "startup" ? checkStartup(input.website, user.email, input.attest) : { ok: false, error: "kind" };
+  if (!check.ok) return check.error;
+  return (await grantProgram(workspace.id, check.grant)) ? "ok" : "taken";
+}

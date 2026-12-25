@@ -32,7 +32,7 @@ const GAP: Parity = { kind: "gap" };
 
 /** How many actions MCP can't do yet, wholly or in part. Lower it when a tool
  *  closes one. Raising it needs a reason in the pull request. */
-export const OPEN_GAPS = 41;
+export const OPEN_GAPS = 0;
 
 /** By file, then by exported action. */
 export const PARITY: Record<string, Record<string, Parity>> = {
@@ -147,7 +147,7 @@ export const PARITY: Record<string, Record<string, Parity>> = {
   },
   "app/(app)/insights/actions.ts": {
     notifyUntoldOne: tool("tell_customers"),
-    notifyUntoldAll: part("tell_customers", "every request in one call: it takes one call per request"),
+    notifyUntoldAll: tool("tell_everyone_waiting"),
     saveInsightView: tool("save_view"),
     deleteInsightView: tool("delete_view"),
     setReplyTarget: tool("set_reply_target"),
@@ -329,17 +329,17 @@ export const PARITY: Record<string, Record<string, Parity>> = {
     savePortal: tool("update_ideas_portal"),
   },
   "app/(app)/settings/privacy/actions.ts": {
-    saveAiSettings: GAP,
-    saveRedaction: GAP,
-    addRetentionRule: GAP,
-    removeRetentionRule: GAP,
-    findPerson: GAP,
-    exportPerson: GAP,
-    deletePerson: GAP,
-    savePhi: GAP,
-    startSpotCheckAction: GAP,
-    markSpotItemAction: GAP,
-    finishSpotCheckAction: GAP,
+    saveAiSettings: tool("update_privacy"),
+    saveRedaction: tool("update_privacy"),
+    addRetentionRule: tool("save_retention_rule"),
+    removeRetentionRule: tool("remove_retention_rule"),
+    findPerson: tool("find_person_data"),
+    exportPerson: tool("find_person_data"),
+    deletePerson: tool("erase_person"),
+    savePhi: tool("set_health_protection"),
+    startSpotCheckAction: tool("run_spot_check"),
+    markSpotItemAction: tool("run_spot_check"),
+    finishSpotCheckAction: tool("run_spot_check"),
   },
   "app/(app)/settings/product-lines/actions.ts": {
     saveLine: tool("save_product"),
@@ -352,7 +352,7 @@ export const PARITY: Record<string, Record<string, Parity>> = {
     saveScoring: tool("set_scoring"),
   },
   "app/(app)/settings/security-log/export/route.ts": {
-    GET: GAP,
+    GET: tool("read_security_log"),
   },
   "app/(app)/settings/signals/actions.ts": {
     // A source that needs a key ends on its page, where a person pastes it.
@@ -362,22 +362,22 @@ export const PARITY: Record<string, Record<string, Parity>> = {
     uploadSignals: tool("import_reviews"),
   },
   "app/(app)/settings/team/actions.ts": {
-    inviteTeammate: GAP,
-    resendInvite: GAP,
-    changeRole: GAP,
-    giveRoleBack: GAP,
-    setEndDate: GAP,
-    removeMember: GAP,
-    giveExtra: GAP,
-    takeExtra: GAP,
-    askForAccess: GAP,
-    answerRequest: GAP,
-    addRole: GAP,
-    saveRole: GAP,
-    deleteRole: GAP,
-    decideAccess: GAP,
-    finishReview: GAP,
-    keepAll: GAP,
+    inviteTeammate: tool("invite_teammate"),
+    resendInvite: tool("invite_teammate"),
+    changeRole: tool("change_teammate"),
+    giveRoleBack: tool("change_teammate"),
+    setEndDate: tool("change_teammate"),
+    removeMember: tool("remove_teammate"),
+    giveExtra: tool("set_extra_access"),
+    takeExtra: tool("set_extra_access"),
+    askForAccess: tool("ask_for_access"),
+    answerRequest: tool("answer_access_request"),
+    addRole: tool("save_role"),
+    saveRole: tool("save_role"),
+    deleteRole: tool("delete_role"),
+    decideAccess: tool("review_access"),
+    finishReview: tool("finish_access_review"),
+    keepAll: tool("review_access"),
   },
   "app/(app)/settings/webhooks/actions.ts": {
     createWebhook: BROWSER,
@@ -404,9 +404,9 @@ export const PARITY: Record<string, Record<string, Parity>> = {
     checkSummary: SCREEN,
   },
   "app/(app)/thread/[shortId]/actions.ts": {
-    createReply: part("reply_to_item", "files"),
+    createReply: tool("reply_with_files"),
     updateStatus: tool("update_statuses"),
-    replyAndSetStatus: part("reply_and_close", "files"),
+    replyAndSetStatus: tool("reply_and_close"),
     assignItem: tool("assign_item"),
     changePromise: tool("update_items"),
     updateType: tool("update_items"),
@@ -433,8 +433,9 @@ export const PARITY: Record<string, Record<string, Parity>> = {
     moveLane: tool("route_request"),
   },
   "app/(app)/thread/[shortId]/phi-actions.ts": {
-    reportPhiAction: GAP,
-    resolvePhiAction: GAP,
+    reportPhiAction: tool("report_health_information"),
+    // A false alarm is closed by the tool. The words to take out of a real one stay on the page.
+    resolvePhiAction: approve("resolve_health_report"),
     openOriginalAction: BROWSER,
   },
   "app/(app)/thread/[shortId]/pipeline-actions.ts": {
@@ -457,18 +458,18 @@ export const PARITY: Record<string, Record<string, Parity>> = {
   "ee/app/(app)/settings/billing/actions.ts": {
     createCheckoutSession: BROWSER,
     createPortalSession: BROWSER,
-    applyForProgram: GAP,
+    applyForProgram: tool("apply_for_program"),
   },
   "ee/app/(app)/settings/sso/actions.ts": {
     saveConnection: BROWSER,
-    removeConnection: GAP,
-    setEnforced: GAP,
-    addDomain: GAP,
-    verifyDomain: GAP,
-    removeDomain: GAP,
+    removeConnection: tool("update_sign_in"),
+    setEnforced: tool("update_sign_in"),
+    addDomain: tool("set_sign_in_domain"),
+    verifyDomain: tool("set_sign_in_domain"),
+    removeDomain: tool("set_sign_in_domain"),
     createScimToken: BROWSER,
-    revokeScimToken: GAP,
-    setGroupRole: GAP,
+    revokeScimToken: tool("revoke_scim_token"),
+    setGroupRole: tool("set_group_role"),
   },
   "lib/integrations/crm/status.ts": {
     getCrmCardStatus: SCREEN,

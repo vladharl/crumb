@@ -145,21 +145,8 @@ export async function createPortalSession(): Promise<CheckoutResult> {
 // Lands back on Billing with ?program=ok or ?program=<code from PROGRAM_MESSAGES>.
 export async function applyForProgram(formData: FormData): Promise<void> {
   const { redirect } = await import("next/navigation");
-  const { checkOpenSource, checkStartup, grantProgram } = await import("@/lib/programs");
-  type Code = import("@/lib/programs").ProgramCode | "ok";
-  const back = (code: Code) => redirect(`/settings/billing?program=${code}`);
-  if (!isCloud()) return back("cloud");
-  const { workspace, user } = await requireSession();
-  if (!may(user, "billing.manage")) return back("admin");
-  if (isActiveStatus(workspace.subscriptionStatus)) return back("paid");
-  if (workspace.programGrant) return back("joined");
-
-  const kind = String(formData.get("kind") ?? "");
-  const check = kind === "oss"
-    ? await checkOpenSource(String(formData.get("repo") ?? ""))
-    : kind === "startup"
-      ? checkStartup(String(formData.get("website") ?? ""), user.email, formData.get("attest") === "on")
-      : { ok: false as const, error: "kind" as const };
-  if (!check.ok) return back(check.error);
-  return back((await grantProgram(workspace.id, check.grant)) ? "ok" : "taken");
+  const { applyToProgram } = await import("@/lib/programs");
+  const field = (k: string) => String(formData.get(k) ?? "");
+  const code = await applyToProgram(await requireSession(), { kind: field("kind"), repo: field("repo"), website: field("website"), attest: field("attest") === "on" });
+  redirect(`/settings/billing?program=${code}`);
 }
