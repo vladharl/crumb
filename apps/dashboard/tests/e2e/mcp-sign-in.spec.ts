@@ -29,6 +29,7 @@ test("a person connects Claude by signing in", async ({ page, request }) => {
   await expect(page.getByRole("heading", { name: /Connect “Claude” to/ })).toBeVisible();
   await expect(page.getByText("You will go back to claude.ai.")).toBeVisible();
   await expect(page.getByText("Read the security log")).toHaveCount(0);
+  await expect(page.getByText("Change settings, connections, team and privacy")).toBeVisible();
   await page.getByRole("button", { name: "Allow" }).click();
   await expect.poll(() => landed).toContain("code=");
   const back = new URL(landed);
@@ -37,7 +38,7 @@ test("a person connects Claude by signing in", async ({ page, request }) => {
   const tok = await request.post("/oauth/token", { form: { grant_type: "authorization_code", client_id, code: back.searchParams.get("code")!, redirect_uri: CALLBACK, code_verifier: VERIFIER } });
   expect(tok.status()).toBe(200);
   const { access_token, scope } = await tok.json();
-  expect(scope).toBe("read write");
+  expect(scope).toBe("read write settings");
   const list = await request.post("/api/mcp", { headers: { authorization: `Bearer ${access_token}` }, data: { jsonrpc: "2.0", id: 1, method: "tools/list" } });
   expect((await list.json()).result.tools[0].annotations.title).toBeTruthy();
 

@@ -47,7 +47,8 @@ describe("API key scopes", () => {
   it("keeps known scopes in a fixed order and names the preset", () => {
     expect(normalizeScopes(["write", "bogus", "read"])).toEqual(["read", "write"]);
     expect(scopeLabel(["read"])).toBe("Read only");
-    expect(scopeLabel(["admin", "read", "write"])).toBe("Full admin");
+    expect(scopeLabel(["admin", "read", "write"])).toBe("Read, write and security log");
+    expect(scopeLabel(["settings", "admin", "read", "write"])).toBe("Full admin");
     expect(hasScope({ scopes: ["read"] }, "write")).toBe(false);
   });
 });

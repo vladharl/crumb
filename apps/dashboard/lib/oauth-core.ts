@@ -47,14 +47,18 @@ export function redirectPlace(uri: string): string {
 }
 
 /**
- * What a shared client gets. Never the admin scope. An app that names no scope
- * gets read and write, because ChatGPT can leave the scope out and would then
- * see no tool that makes changes. The consent screen lists both.
+ * What a shared client gets. Never the admin scope. An app that may write may
+ * also change settings, as far as the person's role goes: the role is checked
+ * on every call, and Claude asks the person before each change. Not ChatGPT,
+ * which has none of those tools while OpenAI reviews the listing. An app
+ * that names no scope gets read and write, because ChatGPT can leave the scope
+ * out and would then see no tool that makes changes. The consent screen lists
+ * what it gets.
  */
-export const sharedScopes = (raw: string | null | undefined): Scope[] => {
-  if (!raw?.trim()) return ["read", "write"];
-  const s = parseScopeParam(raw).filter(x => x !== "admin");
-  return s.length ? s : ["read"];
+export const sharedScopes = (raw: string | null | undefined, redirectUri: string): Scope[] => {
+  const asked: Scope[] = raw?.trim() ? parseScopeParam(raw).filter(x => x === "read" || x === "write") : ["read", "write"];
+  if (!asked.length) return ["read"];
+  return asked.includes("write") && redirectPlace(redirectUri) !== "chatgpt.com" ? [...asked, "settings"] : asked;
 };
 
 export type AuthMethod = "none" | "client_secret_post" | "client_secret_basic";

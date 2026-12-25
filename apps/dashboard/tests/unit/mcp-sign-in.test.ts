@@ -16,6 +16,7 @@ import { GET as authServer } from "@/app/.well-known/oauth-authorization-server/
 // code, trade it for a token, call a tool. The database part needs Postgres.
 
 const CLAUDE = "https://claude.ai/api/mcp/auth_callback";
+const CHATGPT = "https://chatgpt.com/connector/oauth/x";
 
 describe("who may register itself", () => {
   it("accepts the AI apps and programs on this computer", () => {
@@ -32,10 +33,10 @@ describe("who may register itself", () => {
   });
   it("cleans the name, and never grants admin", () => {
     expect(parseRegistration({ redirect_uris: [CLAUDE], client_name: "<b>Claude</b>" })).toMatchObject({ ok: true, name: "bClaudeb" });
-    expect(sharedScopes("read write admin")).toEqual(["read", "write"]);
-    expect(sharedScopes("admin")).toEqual(["read"]);
-    expect(sharedScopes("read")).toEqual(["read"]);
-    expect(sharedScopes("bogus")).toEqual(["read"]);
+    // Who may write may also change settings, as far as their role goes. Not ChatGPT yet.
+    expect(sharedScopes("read write admin", CLAUDE)).toEqual(["read", "write", "settings"]);
+    expect(sharedScopes("read write settings", CHATGPT)).toEqual(["read", "write"]);
+    for (const s of ["admin", "read", "bogus", "settings", "read settings"]) expect(sharedScopes(s, CLAUDE), s).toEqual(["read"]);
     expect(redirectPlace(CLAUDE)).toBe("claude.ai");
     expect(redirectPlace("http://localhost:1/cb")).toBe("an app on this computer");
   });
@@ -43,7 +44,10 @@ describe("who may register itself", () => {
 
 describe("an app that names no scope", () => {
   it("gets read and write, never admin", () => {
-    for (const none of [undefined, null, "", " "]) expect(sharedScopes(none)).toEqual(["read", "write"]);
+    for (const none of [undefined, null, "", " "]) {
+      expect(sharedScopes(none, CHATGPT)).toEqual(["read", "write"]);
+      expect(sharedScopes(none, CLAUDE)).toEqual(["read", "write", "settings"]);
+    }
   });
 });
 
@@ -53,6 +57,8 @@ describe("tool labels", () => {
       const a = TOOL_ANNOTATIONS[t.name];
       expect(a?.title, t.name).toBeTruthy();
       expect(a!.readOnlyHint, t.name).toBe(toolScope(t.name) === "read");
+      // Every setting change asks the person first, unless they allow it for good in their assistant.
+      if (toolScope(t.name) === "settings") expect(a!.destructiveHint, t.name).toBe(true);
     }
     expect(Object.keys(TOOL_ANNOTATIONS).sort()).toEqual(TOOLS.map(t => t.name).sort());
   });

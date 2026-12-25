@@ -54,7 +54,7 @@ export default async function AuthorizePage(props: { searchParams: Promise<SP> }
   if (client.workspaceId && workspace.id !== client.workspaceId) {
     return <Shell><h1 className="display" style={{ fontSize: 20, margin: 0 }}>Wrong workspace</h1><p className="text-sm muted" style={{ margin: 0 }}>“{client.name}” is registered in another Crumb workspace. Sign in to that workspace to connect it.</p></Shell>;
   }
-  const scopes = client.workspaceId ? parseScopeParam(sp.scope) : sharedScopes(sp.scope);
+  const scopes = client.workspaceId ? parseScopeParam(sp.scope) : sharedScopes(sp.scope, sp.redirect_uri);
   log.info("oauth.consent_shown", { app: client.name, asked: String(sp.scope ?? "unset").slice(0, 100), scopes: scopes.join(" ") });
   return (
     <Shell>
