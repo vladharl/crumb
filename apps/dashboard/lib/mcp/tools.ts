@@ -532,8 +532,7 @@ const CHATGPT_TOOLS = new Set(["list_items", "search_items", "get_item", "list_r
 export const assistantTools = (key: Pick<ResolvedApiKey, "chatgpt">): ToolDef[] =>
   key.chatgpt ? ASSISTANT_TOOLS.filter(t => CHATGPT_TOOLS.has(t.name)) : ASSISTANT_TOOLS;
 
-/** What a connection without the settings scope is told. */
-export const SETTINGS_SCOPE_HELP = "forbidden: this connection can't change settings. Connect Crumb again to allow it, or use an API key with Full admin access.";
+export { SETTINGS_SCOPE_HELP } from "./app-session";
 
 // The codes stay first, as the docs list them. The sentence tells the
 // assistant what to do about it.
