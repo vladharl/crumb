@@ -23,3 +23,13 @@ test("Ask returns a cited answer", async ({ page, request }) => {
   // A citation chip (FB-N) appears in the answer.
   await expect(page.getByText(/FB-\d+/).first()).toBeVisible({ timeout: 30_000 });
 });
+
+test("A long question wraps in the box on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/ask");
+  const box = page.getByPlaceholder("Ask a question");
+  const oneLine = (await box.boundingBox())!.height;
+  await box.fill("What do customers ask for most?");
+  await expect.poll(async () => (await box.boundingBox())!.height).toBeGreaterThan(oneLine);
+  expect(await box.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+});

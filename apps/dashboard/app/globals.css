@@ -268,17 +268,19 @@ button { font: inherit; color: inherit; }
 /* Focus: one ring for every control, and no component turns it off.
    Keyboard focus is a sanctioned use of ember (One-Trail Rule): a 2px
    --focus-ring with the 3px ember-soft glow around it. A box that wraps a
-   bare input wears the ring for it (.inbox-search, .help-search). <main>
+   bare input wears the ring for it (.inbox-search, .help-search, .ask-field). <main>
    is focused only as the skip link's landing, so it wears none. */
 :focus-visible,
 .inbox-search:focus-within,
-.help-search:focus-within {
+.help-search:focus-within,
+.ask-field:has(textarea:focus-visible) {
   outline: 2px solid var(--focus-ring);
   outline-offset: 0;
   box-shadow: 0 0 0 5px var(--accent-soft);
 }
 .inbox-search .input:focus-visible,
 .help-search-input:focus-visible,
+.ask-field textarea:focus-visible,
 .cmdk-input:focus-visible,
 #main:focus-visible { outline: none; box-shadow: none; }
 /* Where the container clips its overflow (segmented controls) the ring draws inside the control, in ember-soft on the selected
@@ -3908,3 +3910,41 @@ a.needs-text:focus-visible { outline: 2px solid var(--focus-ring); outline-offse
 .person-fact dd { margin: 0; overflow-wrap: anywhere; }
 /* The dialog clips its edges, and the facts above always leave this much room. */
 .person-fact .dd-menu { top: auto; bottom: calc(100% + 4px); max-height: 190px; }
+
+/* ── Ask: the question box wraps and grows with a long question ──
+   The ::after copy of the text sets the height, so it is right on the
+   first paint and after a rotation. It wraps a little early, because
+   iPhone insets the text of a textarea by a few pixels. */
+.ask-field {
+  --ask-row: 26px;
+  --ask-line: 20px;
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  border: var(--border);
+  border-radius: var(--r-sm);
+  padding: 8px 12px;
+}
+.ask-field-icon { width: 14px; height: var(--ask-row); color: var(--accent-deep); flex-shrink: 0; align-self: flex-start; }
+.ask-field-text { flex: 1; min-width: 0; display: grid; max-height: calc(var(--ask-line) * 6 + var(--ask-row) - var(--ask-line)); }
+.ask-field-text > textarea.input,
+.ask-field-text::after {
+  grid-area: 1 / 1;
+  min-width: 0;
+  min-height: 0;
+  max-height: inherit;
+  border: 0;
+  padding: calc((var(--ask-row) - var(--ask-line)) / 2) 0;
+  font-family: var(--font-body);
+  font-size: var(--fs-body);
+  line-height: var(--ask-line);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ask-field-text > textarea.input { resize: none; }
+.ask-field-text::after { content: attr(data-value) " "; visibility: hidden; overflow: hidden; padding-right: 6px; }
+@media (max-width: 640px) {
+  .ask-field { --ask-row: 30px; --ask-line: 24px; }
+  .ask-field-text > textarea.input,
+  .ask-field-text::after { font-size: 16px; }
+}
