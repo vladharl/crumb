@@ -14,7 +14,7 @@ logs it as a new request or adds it to an existing one.
 
 ## Install
 
-Settings > Integrations > Browser extension > Download. Unzip, open
+Settings > Connections > Browser extension > Download. Unzip, open
 `chrome://extensions` (or `edge://extensions`), turn on Developer mode,
 then Load unpacked and pick the folder.
 

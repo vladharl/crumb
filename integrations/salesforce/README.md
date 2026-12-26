@@ -7,7 +7,7 @@ Crumb's hourly sync fills with each request's status and link, so Salesforce
 reports can count requests by account and deal.
 
 Crumb finds records by their Salesforce Id, so connect Salesforce in Crumb
-first (Settings, Integrations, Salesforce). Its sync brings in accounts,
+first (Settings, Connections, Salesforce). Its sync brings in accounts,
 contacts, opportunities and renewal dates every hour.
 
 ## What's in it

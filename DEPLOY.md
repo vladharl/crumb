@@ -43,7 +43,6 @@ Fill in at minimum:
 - `CRUMB_INTERNAL_SWEEP_SECRET` → `openssl rand -hex 32`
 - `SLACK_CLIENT_ID` / `SLACK_CLIENT_SECRET` / `SLACK_SIGNING_SECRET` (and any other integrations you've registered). `SLACK_SIGNING_SECRET` verifies Slack request signatures on the `/crumb` command and the events endpoint.
 - *(optional)* CRM sync — `HUBSPOT_CLIENT_ID`/`HUBSPOT_CLIENT_SECRET` and/or `SALESFORCE_CLIENT_ID`/`SALESFORCE_CLIENT_SECRET` to pull accounts + ARR. Redirect URLs: `…/api/integrations/hubspot/callback` and `…/api/integrations/salesforce/callback`.
-- *(optional)* "Sign in with Zendesk": `ZENDESK_CLIENT_ID`/`ZENDESK_CLIENT_SECRET`. Redirect URL: `…/api/integrations/zendesk/callback`. Without them Zendesk connects with an API token, which Zendesk ends on April 30, 2027.
 - *(GitHub App)* also `GITHUB_APP_CLIENT_ID`/`GITHUB_APP_CLIENT_SECRET`, with **Request user authorization (OAuth) during installation** turned on in the App. Required on Cloud: without them no installation binds. On self-host, without them Crumb only accepts an installation created or updated in the last 10 minutes, so reconnecting an older one means reinstalling the App. They are also what lets several workspaces use one GitHub account: each one after the first is limited to repositories its admin picks, out of those they administer on GitHub.
 - `CLOUDFLARE_TUNNEL_TOKEN` → from step 5
 
@@ -100,7 +99,7 @@ docker compose logs dashboard | grep -i "magic\|login\|http"
 For real email, set `CRUMB_EMAIL_PROVIDER=smtp` + `SMTP_*` (or Resend on cloud tier) and `docker compose up -d` again.
 
 ## 8. Connect Slack (and others)
-In the app → **Settings → Integrations → Connect Slack**. Confirm the Slack app's
+In the app → **Settings → Connections → Connect Slack**. Confirm the Slack app's
 redirect URL is exactly `https://crumb.example.com/api/integrations/slack/callback`
 (it must match `CRUMB_APP_URL`). Repeat per provider you registered.
 
@@ -108,7 +107,7 @@ redirect URL is exactly `https://crumb.example.com/api/integrations/slack/callba
 Atlassian app **before** deploying, or Jira connect fails at consent. Each Jira
 connection then registers its own status webhook (the maintenance cron keeps it
 alive), and the shared `JIRA_WEBHOOK_SECRET` webhook is refused. Jira connections
-made before this must reconnect once from Settings → Integrations to keep status
+made before this must reconnect once from Settings → Connections to keep status
 sync. Self-host is unchanged: the manual webhook signed with `JIRA_WEBHOOK_SECRET`.
 
 **Enable @mention request sizing.** To let people @mention Crumb for a private
@@ -118,7 +117,7 @@ Subscriptions turned on: set the **Request URL** to
 one-time `challenge` on save and the endpoint answers it), then subscribe to the
 `app_mention` bot event. `SLACK_SIGNING_SECRET` must be set (it verifies the
 request signature). Workspaces connected before this scope existed must
-re-connect from Settings → Integrations to grant it. Sizing is Cloud + AI-gated;
+re-connect from Settings → Connections to grant it. Sizing is Cloud + AI-gated;
 self-host answers the webhook but posts a "needs Cloud AI" note.
 
 ---
@@ -166,7 +165,7 @@ reads the secret from it (adjust the path if you cloned somewhere other than
 0 9 * * * curl -fsS -X POST -H "X-Crumb-Sweep-Secret: $(sed -n 's/^CRUMB_INTERNAL_SWEEP_SECRET=//p' $HOME/crumb/.env)" http://127.0.0.1:3000/api/v1/internal/digest
 # Every 15 minutes: first-reply reminders for requests with a team (Automation > Reply times); no-op until a team exists
 */15 * * * * curl -fsS -X POST -H "X-Crumb-Sweep-Secret: $(sed -n 's/^CRUMB_INTERNAL_SWEEP_SECRET=//p' $HOME/crumb/.env)" http://127.0.0.1:3000/api/v1/internal/reply-timers
-# Hourly, at :05: email the dashboards whose schedule has come up (Insights > Dashboards); each goes out at most once a day or week
+# Hourly, at :05: email the dashboards whose schedule has come up (Reports > Dashboards); each goes out at most once a day or week
 5 * * * * curl -fsS -X POST -H "X-Crumb-Sweep-Secret: $(sed -n 's/^CRUMB_INTERNAL_SWEEP_SECRET=//p' $HOME/crumb/.env)" http://127.0.0.1:3000/api/v1/internal/dashboards
 # Every minute: send the next batch of each mass notice (Tell > Notices) under the workspace's per-minute rate; no-op when none is open
 * * * * * curl -fsS -X POST -H "X-Crumb-Sweep-Secret: $(sed -n 's/^CRUMB_INTERNAL_SWEEP_SECRET=//p' $HOME/crumb/.env)" http://127.0.0.1:3000/api/v1/internal/notices
@@ -176,7 +175,7 @@ reads the secret from it (adjust the path if you cloned somewhere other than
 */5 * * * * curl -fsS -X POST -H "X-Crumb-Sweep-Secret: $(sed -n 's/^CRUMB_INTERNAL_SWEEP_SECRET=//p' $HOME/crumb/.env)" http://127.0.0.1:3000/api/v1/internal/signals
 # Hourly, at :30: email new admins whose workspace has gone quiet for 24 hours in its first 3 days (only lists who's due until CRUMB_CHECKIN_EMAILS=1)
 30 * * * * curl -fsS -X POST -H "X-Crumb-Sweep-Secret: $(sed -n 's/^CRUMB_INTERNAL_SWEEP_SECRET=//p' $HOME/crumb/.env)" http://127.0.0.1:3000/api/v1/internal/checkins
-# Every 10 minutes, at :03: the background reviewer proposes fixes in Needs you (place on the map, merge duplicates, chat follow-ups); Cloud only, no-op on self-host
+# Every 10 minutes, at :03: the background reviewer proposes fixes under Waiting on you (place on the map, merge duplicates, chat follow-ups); Cloud only, no-op on self-host
 3-59/10 * * * * curl -fsS -X POST -H "X-Crumb-Sweep-Secret: $(sed -n 's/^CRUMB_INTERNAL_SWEEP_SECRET=//p' $HOME/crumb/.env)" http://127.0.0.1:3000/api/v1/internal/agent
 ```
 These lines need a plain `CRUMB_INTERNAL_SWEEP_SECRET=<value>` line in `.env`

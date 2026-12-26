@@ -1,14 +1,15 @@
 # Crumb API reference
 
-Crumb has three integration surfaces:
+Crumb has four ways to build on it:
 
 | Surface | Path | Who calls it | Credential |
 | --- | --- | --- | --- |
 | [Customer API](#customer-api) | `/api/v1/…` | The embedded widget, or your own UI and backend acting for one signed-in customer | Customer identity token (a JWT your server signs) |
-| [MCP server](#mcp-server) | `/api/mcp` | AI assistants (Claude, Cursor, any MCP client) working on your team's behalf | Workspace API key (`crumb_sk_…`) |
+| [REST API v2](#rest-api-v2) | `/api/v2/…` | Your scripts and backend, acting for your team | Workspace API key (`crumb_sk_…`) or an [OAuth](#oauth-apps) token |
+| [MCP server](#mcp-server) | `/api/mcp` | AI assistants (ChatGPT, Claude, Cursor, any MCP client) working on your team's behalf | Sign in, or a workspace API key |
 | [Webhooks](#webhooks) | your URL | Crumb, when something happens in your workspace | HMAC signature you verify |
 
-A few [operator endpoints](#operator-endpoints) (inbound email, cron jobs, health checks) round it out.
+[Bulk endpoints](#bulk-data-and-the-security-log) load customers, feedback and languages. [Operator endpoints](#operator-endpoints) cover inbound email, cron jobs and health checks.
 
 **Base URL.** Every path below is relative to your Crumb origin: `https://crumb-app.localhostlabs.net` on Crumb Cloud, or whatever `CRUMB_APP_URL` is on a self-hosted install.
 
@@ -19,8 +20,14 @@ Contents:
 - [Authentication](#authentication)
 - [Conventions](#conventions): errors, rate limits, CORS
 - [Customer API](#customer-api)
+- [Bulk data and the security log](#bulk-data-and-the-security-log)
+- [Crumb Line chat](#crumb-line-chat-cloud)
+- [REST API v2](#rest-api-v2)
+- [OAuth apps](#oauth-apps)
 - [MCP server](#mcp-server)
 - [Webhooks](#webhooks)
+- [Privacy (data subject requests)](#privacy-data-subject-requests)
+- [SSO and SCIM](#sso-and-scim-enterprise)
 - [Operator endpoints](#operator-endpoints)
 
 ---
@@ -37,7 +44,7 @@ Authorization: Bearer <jwt>
 
 Crumb trusts the claims in the token, never values sent alongside it.
 
-- **Algorithm:** HS256, signed with your workspace's signing secret. Admins can reveal and rotate it under **Settings → Install**. Rotating it invalidates every outstanding token and signed attachment link.
+- **Algorithm:** HS256, signed with your workspace's signing secret. Admins can reveal and rotate it under **Settings → Widget → Install**. Rotating it invalidates every outstanding token and signed attachment link.
 - **Lifetime:** keep it to about an hour. Tokens valid for more than 7 days (`exp - iat`, or `exp - now` when `iat` is absent) are rejected, as are tokens with an `iat` in the future. Clocks may differ by 30 seconds.
 
 | Claim | Required | Meaning |
@@ -53,7 +60,7 @@ Crumb trusts the claims in the token, never values sent alongside it.
 
 The account and the person are created the first time Crumb sees them.
 
-Signing in Node (the **Settings → Install** page has Node, Next.js, Python and other versions filled in with your slug):
+Signing in Node (the **Settings → Widget → Install** page has Node, Next.js, Python and other versions filled in with your slug):
 
 ```js
 import { createHmac } from "node:crypto";
@@ -94,16 +101,16 @@ Token errors (all `401` unless noted):
 
 **Self-host fallback (no token).** A self-hosted install also accepts identity sent in the clear, which is handy for demos and trusted internal tools but lets anyone claim any email. Send `workspace` and `email` as query parameters on `GET` requests, and `workspace_slug` and `account_user_email` in request bodies (form fields for uploads). `POST /api/v1/items` and `POST /api/v1/usage-events` also take `account_name` and `account_user_name`, used to create the person on first contact. Errors: `400 missing_workspace_slug`, `400 missing_email`, `404 workspace_not_found`, `404 user_not_found` (unknown email and no `account_name` to create it with). Cloud refuses this path with `401 jwt_required`.
 
-### Workspace API keys (MCP)
+### Workspace API keys
 
-API keys let an AI assistant read and triage your workspace over [MCP](#mcp-server).
+An API key lets an AI assistant or a script work in your workspace, over [MCP](#mcp-server) or [REST](#rest-api-v2).
 
 - Admins create them under **Settings → API keys**. A workspace can hold 20 active keys.
 - The full key (`crumb_sk_…`) is shown once, with a Copy button. Crumb stores only a SHA-256 hash.
-- A key acts as the teammate who created it, with that person's **current** role: admins and PMs can read and write, viewers can read and post internal notes. Status changes and replies made with the key are attributed to its creator. Demoting the creator narrows the key at once.
+- A key acts as the teammate who created it, with that person's **current** role. A viewer's key can read and post internal notes. Status changes and replies made with the key are attributed to its creator. Demoting the creator narrows the key at once.
 - Revoking a key takes effect on the next request. Removing the creator from the team deletes their keys, and the remove dialog lists them first.
 - Each key has scopes, picked when it is made: **Read only** (`read`), **Read and write** (`read`, `write`), **Read, write and security log** (adds `admin`) or **Full admin** (adds `admin` and `settings`). `settings` lets the key change settings, connections, team and privacy over MCP, and delete requests. Keys made before scopes existed have `read` and `write`, and an older Full admin key doesn't have `settings`. A scope never gives more than the creator's role allows, and a custom role that hides ARR also hides it from the key.
-- Keys work on the [REST API v2](#rest-api-v2), `/api/mcp`, [`POST /api/v1/accounts/attributes`](#post-apiv1accountsattributes) (`write`) and [`GET /api/v1/audit-events`](#get-apiv1audit-events) (`admin`). The customer API does not accept them.
+- Keys work on the [REST API v2](#rest-api-v2), `/api/mcp`, [`POST /api/v1/accounts/attributes`](#post-apiv1accountsattributes), [`POST /api/v1/signals`](#post-apiv1signals), [`POST /api/v1/contacts/language`](#post-apiv1contactslanguage) (all `write`) and [`GET /api/v1/audit-events`](#get-apiv1audit-events) (`admin`). The customer API does not accept them.
 
 ```
 Authorization: Bearer crumb_sk_…
@@ -152,7 +159,11 @@ Buckets live in the app's memory (shared through Redis when `CRUMB_REDIS_URL` is
 | `POST /api/v1/replay-sessions/{token}/chunks` | 120 / 2 | 600 / 20 |
 | `POST /api/v1/captures` | 60 / 1 | |
 | `POST /api/v1/inbound/*` | 120 / 2 | |
-| `POST /api/mcp` | 120 / 2 per API key | |
+| `POST /api/mcp`, `/api/v2/*` | 120 / 2 per API key | |
+| `POST /api/v1/accounts/attributes` | 10 / 0.2 per API key | |
+| `POST /api/v1/signals` | 20 / 1 per API key | |
+| `POST /api/v1/contacts/language` | 10 / 0.2 per API key | |
+| `GET /api/v1/audit-events` | 60 / 1 per API key | |
 
 `GET /api/v1/me`, `GET /api/v1/items`, `GET /api/v1/items/{shortId}` and `GET /api/v1/uploads/{id}` are not rate limited.
 
@@ -235,7 +246,7 @@ Response `200`:
 }
 ```
 
-- `has_roadmap`: the workspace has at least one public initiative on the roadmap.
+- `has_roadmap`: the workspace has at least one public roadmap item.
 - `workspace.voice`: [`POST /api/v1/voice-drafts`](#post-apiv1voice-drafts) works here. When false, don't offer a record button that fills in the form.
 - `email_enabled`: this deployment can send email. When false, notification preferences do nothing.
 - `members` is filled only for account admins (empty otherwise). Its ids are what [`/api/v1/members`](#patch-apiv1members) takes.
@@ -343,7 +354,7 @@ A one-tap reaction from an app: thumbs up or down on a screen or feature. Same a
 | --- | --- | --- |
 | `target` | yes | The screen or feature, 1 to 80 characters. |
 | `reaction` | yes | `up` or `down`. |
-| `comment` | no | Up to 2,000 characters. Read by Crumb AI like other signals; a bare tap is not. |
+| `comment` | no | Up to 2,000 characters. Crumb's AI reads it like other comments; a bare tap is not read. |
 | `client_ref` | no | As on items: a resend with the same ref returns `200` and `"duplicate": true`. |
 | `context` | no | As on items. |
 
@@ -505,7 +516,7 @@ Errors: `400 bad_id`, `403 forbidden`, `404 not_found`, `404 bytes_not_found`, `
 
 ### `GET /api/v1/roadmap`
 
-The workspace's public roadmap: initiatives your team marked public and placed in Now, Next or Later, in board order, then the 10 public initiatives that shipped most recently, newest first. A shipped initiative is in `shipped` whatever its column.
+The workspace's public roadmap: the items your team marked public and placed in Now, Next or Later, in board order, then the 10 public items that shipped most recently, newest first. A shipped item is in `shipped` whatever its column.
 
 Response `200`:
 
@@ -524,11 +535,11 @@ Response `200`:
 }
 ```
 
-`lane` is the column the entry is in. `shipped_at` is when it shipped, `null` outside `shipped`. `following` says whether the caller follows the initiative.
+`lane` is the column the entry is in. `shipped_at` is when it shipped, `null` outside `shipped`. `following` says whether the caller follows the item.
 
 ### `POST /api/v1/roadmap`
 
-Follow or unfollow a public initiative. Followers are emailed when it moves (if their `roadmap` preference is on).
+Follow or unfollow a public roadmap item. Followers are emailed when it moves (if their `roadmap` preference is on).
 
 Request:
 
@@ -542,7 +553,7 @@ Response `200`:
 { "ok": true, "following": true }
 ```
 
-Errors: `400 invalid_json`, `400 invalid_request` (missing `initiative_id` or a non-boolean `follow`), `404 initiative_not_found` (unknown, not public, or not on the roadmap: a public initiative that is neither shipped nor in Now, Next or Later), the token errors, `429 rate_limited`.
+Errors: `400 invalid_json`, `400 invalid_request` (missing `initiative_id` or a non-boolean `follow`), `404 initiative_not_found` (unknown, not public, or not on the roadmap: a public item that is neither shipped nor in Now, Next or Later), the token errors, `429 rate_limited`.
 
 ### `GET /api/v1/changelog`
 
@@ -568,7 +579,7 @@ Request:
 { "replies": true, "status": false, "roadmap": true, "unsubscribed_all": false }
 ```
 
-`replies`: your team replies. `status`: status changes. `roadmap`: initiatives they follow or asked for. `unsubscribed_all`: mute every email from this workspace.
+`replies`: your team replies. `status`: status changes. `roadmap`: roadmap items they follow or asked for. `unsubscribed_all`: mute every email from this workspace.
 
 Response `200`:
 
@@ -633,7 +644,7 @@ Errors: `400 bad_json`, `400 bad_provider`, `400 invalid_url`, `403 forbidden`, 
 
 ### `POST /api/v1/usage-events`
 
-Product usage events, what `crumb.track(name, props)` in the widget sends in batches. They feed churn signals and **Insights**. Allowed on self-host; on Cloud it needs a plan with usage analytics, and the workspace's `usage_tracking_enabled` (from [`/me`](#get-apiv1me)) says whether to send.
+Product usage events, what `crumb.track(name, props)` in the widget sends in batches. They feed churn signals and **Reports**. Allowed on self-host; on Cloud it needs a plan with usage analytics, and the workspace's `usage_tracking_enabled` (from [`/me`](#get-apiv1me)) says whether to send.
 
 Request:
 
@@ -668,7 +679,7 @@ Errors: `400 invalid_json`, `bad_sequence`, `missing_workspace_slug`, `missing_t
 
 Capture feedback from a browser or email extension into the pending captures at the top of your Inbox, where your team confirms it onto an account or discards it. It doesn't create an item by itself.
 
-Auth is the workspace's capture address rather than a customer token. With `CRUMB_INBOUND_DOMAIN` and `CRUMB_INBOUND_SECRET` set, **Settings → Install** shows an address `inbox+<slug>.<token>@<domain>`; send its `<slug>` and `<token>` parts.
+Auth is the workspace's capture address rather than a customer token. With `CRUMB_INBOUND_DOMAIN` and `CRUMB_INBOUND_SECRET` set, **Settings → Widget → Install** shows an address `inbox+<slug>.<token>@<domain>`; send its `<slug>` and `<token>` parts.
 
 Request:
 
@@ -693,9 +704,13 @@ Errors: `400 bad_json`, `400 empty`, `401 unauthorized` (wrong token, or `CRUMB_
 
 The unsubscribe link in customer emails: `GET /api/v1/unsubscribe?u=<person id>&t=<token>&scope=all|replies|status|roadmap`. `GET` shows a confirmation page and changes nothing (mail scanners open links); the page's button `POST`s back to the same URL. Mail clients' one-click unsubscribe (RFC 8058, `List-Unsubscribe=One-Click`) is honored on `POST`. You only need this to know what the link does.
 
+## Bulk data and the security log
+
+These take a [workspace API key](#workspace-api-keys). They run server to server, without CORS.
+
 ### `POST /api/v1/accounts/attributes`
 
-Sets ARR and custom-field values on many accounts at once, for a nightly job from a CRM or a warehouse. Auth: a [workspace API key](#workspace-api-keys-mcp) whose creator is an admin or PM. Viewers get `403 forbidden`. Up to 5,000 records and 5 MB per call, 10 calls in a burst per key.
+Sets ARR and custom-field values on many accounts at once, for a nightly job from a CRM or a warehouse. Auth: a [workspace API key](#workspace-api-keys) whose creator is an admin or PM. Viewers get `403 forbidden`. Up to 5,000 records and 5 MB per call, 10 calls in a burst per key.
 
 The body is NDJSON (one object per line), a JSON array, or CSV with a header row. Each record names its account by `id` (Crumb's), `crm_id` (the CRM record id a CRM sync stored) or `name` (case-insensitive), tried in that order. `arr` is in dollars (`arr_cents` takes cents). Every other key is an account custom field, by its label (case-insensitive) or its id. A nested `"fields": {…}` object works too.
 
@@ -725,11 +740,36 @@ curl -X POST https://<your Crumb>/api/v1/accounts/attributes?dry_run=1 \
 }
 ```
 
-`errors` lists up to 100 `{ line, error }`. `changes` lists up to 50 rows. `ignored_keys` names keys that match no field. Errors: `400 bad_input` (the body can't be read), `401 unauthorized`, `403 forbidden`, `413 too_large`, `429 rate_limited`. The same import is in the app under **Accounts → Import data**, with a preview.
+`errors` lists up to 100 `{ line, error }`. `changes` lists up to 50 rows. `ignored_keys` names keys that match no field. Errors: `400 bad_input` (the body can't be read), `401 unauthorized`, `403 forbidden`, `413 too_large`, `429 rate_limited`. The same import is in the app under **Customers → Import data**, with a preview.
+
+### `POST /api/v1/signals`
+
+Adds app reviews, survey answers and other comments to **Reports → All feedback**. They don't become requests. Auth: a [workspace API key](#workspace-api-keys) with the `write` scope whose creator can edit requests. Up to 10,000 records and 20 MB per call.
+
+The body is NDJSON (one object per line), a JSON array, or CSV with a header row. Each record needs `text` (or `body`). These keys are optional: `id`, `date`, `title`, `rating` (1 to 5), `channel` (`beta` or `production`), `lang`, `author`, `url`, `platform`, `app_version`, `os_version`, `device`, `country` and `account` (a customer's name). Any other key is kept with the record.
+
+Sending the same `id` again updates the record. Without an `id`, the text and the date name it, so a repeat adds nothing.
+
+```
+curl -X POST https://<your Crumb>/api/v1/signals \
+  -H "Authorization: Bearer crumb_sk_…" \
+  -H "Content-Type: application/x-ndjson" \
+  --data-binary '{"id":"r-1","text":"The export stops at 1,000 rows","rating":2,"date":"2026-12-01"}'
+```
+
+Response `200`: `{ "written": 1, "skipped": 0 }`
+
+Errors: `400 bad_input` (with a `message`), `401 unauthorized`, `403 forbidden`, `413 too_large`, `429 rate_limited`.
+
+### `POST /api/v1/contacts/language`
+
+Sets the language that customers get their emails in, for a nightly job. Auth: a [workspace API key](#workspace-api-keys) with the `write` scope whose creator can edit customers. The body is a JSON array of up to 10,000 `{ "email", "language" }` rows. `language` is a code (`fr`), a locale (`fr-CA`) or a name (`Spanish`), and an empty value clears it. Unknown emails are counted and never created. The answer lists the supported `languages`.
+
+Errors: `400 bad_input`, `401 unauthorized`, `403 forbidden`, `413 too_many`, `429 rate_limited`.
 
 ### `GET /api/v1/audit-events`
 
-The security log, oldest first, for a SIEM that pulls. Auth: a [workspace API key](#workspace-api-keys-mcp) whose creator is an admin. Query: `after_seq` (default 0) and `limit` (1 to 1,000, default 500). Keep the last `seq` you received and pass it back as `after_seq`.
+The security log, oldest first, for a SIEM that pulls. Auth: a [workspace API key](#workspace-api-keys) whose creator is an admin. Query: `after_seq` (default 0) and `limit` (1 to 1,000, default 500). Keep the last `seq` you received and pass it back as `after_seq`.
 
 ```json
 {
@@ -751,24 +791,26 @@ Each entry's `hash` is SHA-256 over the previous entry's hash and the entry's ow
 
 ---
 
-### `/api/v1/line/{slug}` (Crumb Line, Cloud)
+## Crumb Line chat (Cloud)
 
-The web channel of Crumb Line, the assistant end customers talk to instead of a form. The no-login chat page (`/{slug}/talk`) uses it, and so can your own app. No identity token: a conversation is resumed by the `token` the first answer returns. Answers `404` while an admin has Crumb Line off (Settings, Crumb Line). CORS is open.
+### `/api/v1/line/{slug}`
+
+The web channel of Crumb Line, the assistant end customers talk to instead of a form. The no-login chat page (`/{slug}/talk`) uses it, and so can your own app. No identity token: a conversation is resumed by the `token` the first answer returns. Answers `404` while an admin has Crumb Line off (Settings, Widget, Chat assistant). CORS is open.
 
 - `POST` with `{ "token"?, "text"?, "lang"?, "name"?, "business"? }`. Without a `token` it starts a conversation and returns the assistant's greeting. With `text` it returns the assistant's answer. `lang` is a BCP 47 tag (the browser's language) for the assistant's fixed lines.
 - `GET ?token=…` returns the conversation so far, for a page that waits on a teammate's reply.
 
 Both answer `{ "token"?, "status": "assistant" | "person" | "closed", "messages": [{ "id", "from": "you" | "assistant" | "team", "body", "at" }] }`. Rate limited per IP.
 
-The assistant files one request per conversation (`source: "line"`), can add the customer as a follower of a public roadmap entry, and hands the conversation to a person (Needs you) when asked, when the customer is upset, or when a message may mean someone is in danger. An email address or mobile number typed in the chat becomes the customer's contact; someone known only by phone gets a placeholder email on the reserved `.invalid` domain, which Crumb never sends to.
+The assistant files one request per conversation (`source: "line"`), can add the customer as a follower of a public roadmap entry, and hands the conversation to a person (Waiting on you) when asked, when the customer is upset, or when a message may mean someone is in danger. An email address or mobile number typed in the chat becomes the customer's contact; someone known only by phone gets a placeholder email on the reserved `.invalid` domain, which Crumb never sends to.
 
 Every conversation ends in a request. The chat is a log in that request's Trail, and a teammate answers with the request's normal reply box: public replies on the request show in the chat as `from: "team"`.
 
-To put the chat on a public website, add `<script src="https://<your Crumb host>/talk.js" data-workspace="<slug>" async></script>`. It adds a "Talk to us" button that opens `/{slug}/talk/embed` (the only Crumb Line page any site may frame) in a panel. Optional: `data-label` (button text), `data-color` (hex or `rgb()`), `data-api` (the Crumb origin). `window.crumbTalk.open()` and `.close()` drive it from the page. Settings, Crumb Line also has a QR code of the chat link to print.
+To put the chat on a public website, add `<script src="https://<your Crumb host>/talk.js" data-workspace="<slug>" async></script>`. It adds a "Talk to us" button that opens `/{slug}/talk/embed` (the only Crumb Line page any site may frame) in a panel. Optional: `data-label` (button text), `data-color` (hex or `rgb()`), `data-api` (the Crumb origin). `window.crumbTalk.open()` and `.close()` drive it from the page. Settings, Widget, Chat assistant also has a QR code of the chat link to print.
 
 ## REST API v2
 
-The same operations as the [MCP tools](#tools), as plain HTTP under `/api/v2`. A call runs the matching tool, so the checks, webhooks and emails are the same. The OpenAPI 3.1 spec is at `GET /api/v2/openapi.json` and needs no key.
+The main [MCP tools](#tools) as plain HTTP under `/api/v2`. A call runs the matching tool, so the checks, webhooks and emails are the same. The OpenAPI 3.1 spec is at `GET /api/v2/openapi.json` and needs no key.
 
 | Method | Path | Tool | Scope |
 | --- | --- | --- | --- |
@@ -783,8 +825,6 @@ The same operations as the [MCP tools](#tools), as plain HTTP under `/api/v2`. A
 | GET | `/accounts` | `list_accounts` | read |
 | GET | `/salesforce/requests?sf_account_id=` or `?sf_opportunity_id=` | `salesforce_record_requests` | read |
 | POST | `/salesforce/feedback` | `salesforce_log_feedback` | write |
-| GET | `/zendesk/requests` | `zendesk_ticket_requests` | read |
-| POST | `/zendesk/feedback` | `zendesk_log_feedback` | write |
 | GET | `/outlook/requests` | `outlook_sender_requests` | read |
 | POST | `/outlook/feedback` | `outlook_log_feedback` | write |
 | GET | `/extension/requests` | `extension_customer_requests` | read |
@@ -816,7 +856,7 @@ Scopes are `read`, `write`, `admin` and `settings`, as for keys. The token acts 
 
 ## MCP server
 
-Crumb runs a [Model Context Protocol](https://modelcontextprotocol.io) server so an AI assistant can read and triage your feedback. You sign in, or use a [workspace API key](#workspace-api-keys-mcp).
+Crumb runs a [Model Context Protocol](https://modelcontextprotocol.io) server so an AI assistant can do what your team does in Crumb: answer requests, plan the roadmap, publish the changelog, read reports and change settings. You sign in, or use a [workspace API key](#workspace-api-keys).
 
 **URL:** `https://<your Crumb origin>/api/mcp`
 
@@ -907,7 +947,7 @@ Tool failure reasons. Over MCP, a sentence on what to do follows the code (`not_
 
 ### Tools
 
-`tools/list` leaves out the tools made for the Salesforce, Zendesk, Outlook and browser apps, which use the REST API.
+`tools/list` leaves out the tools made for the Salesforce, Outlook and browser apps, which use the REST API.
 
 Every tool reads and writes only the key's workspace.
 
@@ -916,7 +956,7 @@ Every tool reads and writes only the key's workspace.
 | [`list_items`](#list_items) | read | Items newest first, filterable |
 | [`search_items`](#search_items) | read | Substring search over every text field of an item |
 | [`get_item`](#get_item) | read | One item with its full thread and timeline |
-| [`list_roadmap`](#list_roadmap) | read | Initiatives by roadmap column |
+| [`list_roadmap`](#list_roadmap) | read | Roadmap items by column |
 | [`list_accounts`](#list_accounts) | read | Customer accounts by ARR |
 | [`update_item_status`](#update_item_status) | write | Change an item's status |
 | [`reply_to_item`](#reply_to_item) | write | Reply to the customer, or add an internal note |
@@ -1072,7 +1112,7 @@ These do what the Roadmap, Areas, Changelog and Message many customers pages do.
 
 Amounts are `null` when the key's creator can't see ARR, and nothing is then sorted or filtered by revenue. ChatGPT sees only the first nine tools while OpenAI reviews the listing.
 
-Write tools need the key's creator to be an admin or PM (internal notes and `ask_crumb` excepted). They run the same code as the dashboard, so [webhooks](#webhooks), Slack and Teams notifications and customer emails fire exactly as they would there.
+A write tool needs a role that allows the change (internal notes and `ask_crumb` excepted). They run the same code as the dashboard, so [webhooks](#webhooks), Slack and Teams notifications and customer emails fire exactly as they would there.
 
 #### `list_items`
 
@@ -1104,7 +1144,7 @@ Write tools need the key's creator to be an admin or PM (internal notes and `ask
 
 #### `search_items`
 
-Case-insensitive substring match on any text of an item: title, body, AI summary, translations, linked ticket key and status, page context, account, requester name and email, assignee, initiative, tags, reply bodies (internal notes too) and attachment filenames. `%` and `_` match literally. Newest first.
+Case-insensitive substring match on any text of an item: title, body, AI summary, translations, linked ticket key and status, page context, account, requester name and email, assignee, roadmap item, tags, reply bodies (internal notes too) and attachment filenames. `%` and `_` match literally. Newest first.
 
 | Argument | Type | Notes |
 | --- | --- | --- |
@@ -1150,7 +1190,7 @@ Returns `{ count, items, next_cursor }`, with items shaped like `list_items` min
 
 #### `list_roadmap`
 
-No arguments. Every initiative, grouped as the board shows it: `now`, `next` and `later` in board order, `shipped` newest first whatever its column, and `unscheduled`. `shipped_at` is `null` outside `shipped`.
+No arguments. Every roadmap item, grouped as the board shows it: `now`, `next` and `later` in board order, `shipped` newest first whatever its column, and `unscheduled`. `shipped_at` is `null` outside `shipped`.
 
 ```json
 {
@@ -1308,12 +1348,12 @@ app.post("/crumb-webhook", express.raw({ type: "application/json" }), (req, res)
 | [`item.reply_created`](#itemreply_created) | Your team or the customer replied on an item. |
 | [`item.assigned`](#itemassigned) | An item was assigned or unassigned. |
 | [`item.merged`](#itemmerged) | An item was merged into another as a duplicate. |
-| [`item.external_status_changed`](#itemexternal_status_changed) | The Linear, Jira or GitHub ticket linked to an item changed status in that tracker. |
+| [`item.external_status_changed`](#itemexternal_status_changed) | The ticket linked to an item changed status in its tracker. |
 | [`ticket.linked`](#ticketlinked) | An item was linked to a tracker ticket. |
 | [`ticket.unlinked`](#ticketunlinked) | An item's tracker ticket was unlinked. |
 | [`customer.notified`](#customernotified) | The customer was emailed about an item. |
 | [`initiative.updated`](#initiativeupdated) | A roadmap item was edited, moved on the roadmap, or made public or private. |
-| [`initiative.voted`](#initiativevoted) | A customer voted for a public roadmap initiative from the widget, or took the vote back. |
+| [`initiative.voted`](#initiativevoted) | A customer voted for a public roadmap item from the widget, or took the vote back. |
 | [`initiative.shipped`](#initiativeshipped) | A roadmap item moved to Shipped. |
 | [`changelog.published`](#changelogpublished) | A changelog entry was published. |
 | [`capture.created`](#capturecreated) | Feedback was captured from email, Slack, the extension or a connector, ready for triage. |
@@ -1322,7 +1362,7 @@ app.post("/crumb-webhook", express.raw({ type: "application/json" }), (req, res)
 | [`phi.resolved`](#phiresolved) | A reviewer confirmed a PHI report or released it as a false alarm. |
 | [`signal.spike`](#signalspike) | An alert fired: more feedback, or more complaints, than usual. |
 
-Many payloads share an item reference, `"item": { "short_id": "FB-42", "title": "…", "type": "bug" }`, and a ticket reference, `"ticket": { "provider": "linear", "id": "ENG-128", "url": "https://…" }` (`provider` is `linear`, `jira` or `github`; `url` can be `null`). The samples below leave out `id`, `workspace` and `at`.
+Many payloads share an item reference, `"item": { "short_id": "FB-42", "title": "…", "type": "bug" }`, and a ticket reference, `"ticket": { "provider": "linear", "id": "ENG-128", "url": "https://…" }` (`provider` is `linear`, `jira`, `github`, `azure_devops` or `servicenow`; `url` can be `null`). The samples below leave out `id`, `workspace` and `at`.
 
 #### `item.created`
 
@@ -1330,7 +1370,7 @@ Many payloads share an item reference, `"item": { "short_id": "FB-42", "title": 
 { "type": "item.created", "item": { "short_id": "FB-42", "title": "CSV export times out on large accounts", "type": "bug" }, "account": "Globex" }
 ```
 
-`account` is the customer account's name. Feedback an Autopilot connector folds into an existing item as a duplicate doesn't send this event (that item isn't new).
+`account` is the customer account's name. Feedback a connected tool sends that Crumb folds into an existing item as a duplicate doesn't send this event (that item isn't new).
 
 #### `item.status_changed`
 
@@ -1408,7 +1448,7 @@ The statuses are the tracker's own names. Either can be `null`.
 { "type": "initiative.voted", "initiative": { "short_id": "IN-7", "name": "Faster exports" }, "vote": { "voted": true, "email": "sam@globex.com", "account": "Globex", "votes": 12 } }
 ```
 
-A vote is a customer following a public initiative from the widget. `voted` is `false` when they take it back. `votes` is the count after the change. Following twice sends nothing.
+A vote is a customer following a public roadmap item from the widget. `voted` is `false` when they take it back. `votes` is the count after the change. Following twice sends nothing.
 
 #### `initiative.shipped`
 
@@ -1416,7 +1456,7 @@ A vote is a customer following a public initiative from the widget. `voted` is `
 { "type": "initiative.shipped", "initiative": { "short_id": "IN-7", "name": "Faster exports", "roadmap_column": "now" }, "requests": 9, "accounts": 6 }
 ```
 
-It fires once when an initiative moves into Shipped, not on later saves. `requests` counts the requests linked to it (merged duplicates left out), and `accounts` the accounts behind them.
+It fires once when a roadmap item moves to Shipped, not on later saves. `requests` counts the requests linked to it (merged duplicates left out), and `accounts` the accounts behind them.
 
 #### `changelog.published`
 
@@ -1424,7 +1464,7 @@ It fires once when an initiative moves into Shipped, not on later saves. `reques
 { "type": "changelog.published", "entry": { "id": "3c9e1a47-6b2d-4f80-9e15-7a4d2c8b0f63", "title": "Exports are 10x faster", "is_public": true }, "initiative": { "short_id": "IN-7", "name": "Faster exports" } }
 ```
 
-`initiative` is `null` for an entry that announces no initiative.
+`initiative` is `null` for an entry that announces no roadmap item.
 
 #### `capture.created`
 
@@ -1432,7 +1472,7 @@ It fires once when an initiative moves into Shipped, not on later saves. `reques
 { "type": "capture.created", "capture": { "id": "9a3e5c71-2b84-4d6f-8e10-6c4b2a9d7f58", "source": "email", "subject": "Exports keep failing", "status": "pending" } }
 ```
 
-`source` says where it came from: `email`, `slack`, `extension`, or a connector (`gong`, `zendesk`, `intercom`, `freshdesk`, `freshchat`, `pendo`, `qualtrics`). It fires only for captures waiting for review, so `status` is always `pending`; ones Autopilot lands already accepted or dismissed don't send it.
+`source` says where it came from: `email`, `slack`, `extension`, or a connector (`gong`, `intercom`, `freshdesk`, `freshchat`, `pendo`, `qualtrics`). It fires only for captures waiting for review, so `status` is always `pending`; ones Crumb accepts or dismisses by itself don't send it.
 
 #### `audit.event`
 
@@ -1484,7 +1524,7 @@ Errors: `401 unauthorized`, `403 admin_only`, `400 invalid_email`, `429` with `R
 
 ## SSO and SCIM (Enterprise)
 
-Set up in **Settings > SSO and SCIM**. On Crumb Cloud they come with an Enterprise contract. Self-hosted, set `CRUMB_LICENSE_KEY` to your Enterprise key. Crumb supports SAML 2.0 and OpenID Connect sign-in, and SCIM 2.0 provisioning.
+Set up in **Settings → Sign-in (SSO, SCIM)**. On Crumb Cloud they come with an Enterprise contract. Self-hosted, set `CRUMB_LICENSE_KEY` to your Enterprise key. Crumb supports SAML 2.0 and OpenID Connect sign-in, and SCIM 2.0 provisioning.
 
 - **SAML**: give your IdP the ACS URL `/api/v1/sso/<workspace>/saml/acs` and the entity ID `/api/v1/sso/<workspace>/saml/metadata`. Assertions must be signed. Crumb rejects a replayed assertion.
 - **OIDC**: the redirect URI is `/api/v1/sso/<workspace>/oidc/callback`. Crumb uses PKCE and checks `email_verified`.
@@ -1522,7 +1562,7 @@ A `200` with `"accepted": false` is final, never an error, so the provider doesn
   - `duplicate`: a retry of a `message_id` that already landed.
 - Errors: `400 bad_json`, `no_reply_address`, `no_sender`, `empty_body`, `empty_after_quote_strip`; `401 unauthorized`; `403 invalid_token` (items with that FB number exist, but no workspace that holds one signed the address); `404 item_not_found` (no workspace has an item with that FB number, and none that deleted one signed the address).
 
-**`POST /api/v1/inbound/email`** turns mail sent or forwarded to the capture address (`inbox+<slug>.<token>@<domain>`, shown on **Settings → Install**) into a pending capture.
+**`POST /api/v1/inbound/email`** turns mail sent or forwarded to the capture address (`inbox+<slug>.<token>@<domain>`, shown on **Settings → Widget → Install**) into a pending capture.
 
 - `200 { "ok": true, "captureId": "a91f…" }`
 - `200 { "ok": true, "accepted": false, "reason": … }`, where `reason` is one of:
@@ -1543,8 +1583,17 @@ X-Crumb-Sweep-Secret: <CRUMB_INTERNAL_SWEEP_SECRET>
 | --- | --- | --- |
 | `replay-sweep` | Prunes unlinked replay sessions, expired replays, unattached uploads, aged usage events and public-page follows left unconfirmed (or unsubscribed) once their 7-day confirmation link lapses, and renews Jira status webhooks on Cloud. With `CRUMB_DEMO_WORKSPACE` set, it also moves the demo's dates to today once a day. Optional body `{ "graceMs": 86400000, "limit": 500 }`. | Hourly |
 | `crm-sync` | Refreshes accounts and ARR from connected HubSpot or Salesforce. For Salesforce it also syncs contacts, opportunities, renewals and parent accounts, and writes request status back. | Hourly |
-| `feedback-sync` | Pulls new conversations from connected feedback sources (Autopilot). | Every 15 to 60 minutes |
+| `feedback-sync` | Pulls new conversations from connected feedback sources. | Every 20 minutes |
 | `digest` | Emails each teammate's daily or weekly digest (at most one per period), then embeds items AI-entitled workspaces still lack on Cloud. | Daily |
+| `reply-timers` | Reminders before and after a first answer is due (Automation, Reply times). | Every 15 minutes |
+| `dashboards` | Emails or posts the dashboards whose schedule has come up. | Hourly |
+| `notices` | Sends the next batch of each notice to customers, under the workspace's rate. | Every minute |
+| `tracker-sync` | Reads linked Azure DevOps and ServiceNow tickets, and moves requests whose ticket changed. | Every 15 minutes |
+| `signals` | Copies new requests into All feedback in Reports, and pulls the app review sources that are due. | Every 5 minutes |
+| `checkins` | Emails new admins whose workspace went quiet, when `CRUMB_CHECKIN_EMAILS=1`. | Hourly |
+| `agent` | The background reviewer. Does nothing on self-host. | Every 10 minutes |
+
+[DEPLOY.md](../DEPLOY.md) has a crontab line for each.
 
 They answer `503 sweep_secret_unset` until the secret is set and `401 unauthorized` for a wrong one.
 
