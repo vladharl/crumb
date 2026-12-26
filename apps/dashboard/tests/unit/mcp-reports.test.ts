@@ -131,6 +131,14 @@ describe.skipIf(!reachable && !process.env.CI)("reports over MCP (db)", () => {
     expect(listed.inbox).toMatchObject([{ name: "My bugs", mine: true, shared_with: ["admin"], tab: "all", filters: "Type is Idea" }]);
     expect(listed.filter_fields.map((f: { field: string }) => f.field)).toEqual(expect.arrayContaining(["Status", "Customer"]));
 
+    // A view keeps its columns and its sort. Someone who can't see ARR opens it without them.
+    await call("pm", "save_view", { page: "inbox", name: "By ARR", state: { tab: "all", sort: "ARR", reverse: true, columns: ["Customer", "ARR"] }, share_with: ["everyone"] });
+    const kept = async (who: Parameters<typeof call>[0]) => (await call(who, "list_saved_views", { page: "inbox" })).inbox.find((v: { name: string }) => v.name === "By ARR");
+    expect(await kept("pm")).toMatchObject({ sort: "ARR", reverse: true, columns: ["Customer", "ARR"] });
+    expect(await kept("noArr")).toMatchObject({ sort: "newest", columns: ["Customer"] });
+    expect((await call("noArr", "list_inbox", { view: "By ARR" })).requests[0].columns).toEqual({ Customer: expect.any(String) });
+    expect(await call("pm", "delete_view", { page: "inbox", view: "By ARR" })).toMatchObject({ deleted: "By ARR" });
+
     await call("pm", "save_view", { page: "roadmap", name: "Shipped", state: { filters: [{ field: "Stage", value: "Shipped" }] }, share_with: ["everyone"] });
     expect(names((await call("viewer", "list_roadmap_items", { view: "shipped" })).items)).toEqual(["Old"]);
     expect(names((await call("viewer", "list_roadmap_items", { filters: [{ field: "Name", op: "has", value: "the" }] })).items)).toEqual(["Themes"]);

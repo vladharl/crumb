@@ -69,7 +69,7 @@ export async function InboxTableTile({ search }: { search: URLSearchParams }) {
       {aiUsage && <AiUsageNotice percent={aiUsage.percent} resetsAt={aiUsage.resetsAt} isAdmin={isAdmin} plan={workspacePlan(workspace)} />}
       <InboxTable
         page={page}
-        setup={{ fields: setup.fields, scoring: setup.scoring, arrHidden: setup.arrHidden, pipelineOn: setup.pipelineOn, meId: setup.meId, people: setup.people }}
+        setup={{ fields: setup.fields, scoring: setup.scoring, columns: setup.columns, arrHidden: setup.arrHidden, pipelineOn: setup.pipelineOn, meId: setup.meId, people: setup.people }}
         unknownSenders={captureData.captures.length}
         unknownPanel={<CaptureTriage captures={captureData.captures} accounts={captureData.accountOptions} canWrite={canWrite} />}
         assignees={assignees}

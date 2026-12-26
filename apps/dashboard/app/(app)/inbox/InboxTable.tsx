@@ -1,7 +1,7 @@
 "use client";
 
 import { useIsDemo } from "@/components/demo-context";
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { navigateWithTrailMorph } from "@/lib/view-transition";
@@ -29,9 +29,10 @@ import { RowReplyDrawer } from "./RowReplyDrawer";
 import { InboxKpis } from "./InboxKpis";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import {
-  ASSIGNEE_ME, ASSIGNEE_NONE, GROUP_OPTIONS, readFilters, rowDueMs, shownTab, viewQuery, withFilters,
+  ASSIGNEE_ME, ASSIGNEE_NONE, cleanColumns, DEFAULT_COLUMNS, GROUP_OPTIONS, isColumnSort, readFilters, rowDueMs, shownTab, viewQuery, withFilters,
   type GroupMode, type InboxFilters, type SortMode, type Tab,
 } from "./view-query";
+import { columnText, gridOf, shownColumns, type Column } from "./columns";
 import { loadPicked, usePage } from "./usePage";
 import { PAGE, askKey, groupOf, moved, readAsk, scorer, shownSort, typeLabel, viewOf, type Ask, type InboxPage, type PickedRow, type Setup } from "./view";
 import { active, describe, EMPTY } from "@/lib/views/query";
@@ -43,7 +44,6 @@ import { ViewActions, type Teammate } from "@/components/views/ViewActions";
 import { ViewMenu } from "@/components/views/ViewMenu";
 import { ViewNotes } from "@/components/views/ViewNotes";
 import { triageAction } from "./triage-keys";
-import { formatScore } from "@/lib/scoring";
 import { renewalLabel, type RequestPipeline } from "@/lib/pipeline";
 import { useDeletedItems, useDeleteItems } from "@/components/useDeleteItems";
 import { useRowSwipe } from "@/lib/useRowSwipe";
@@ -329,6 +329,13 @@ export function InboxTable({
   const [query, setQuery] = useState(() => views.params.get("q") ?? "");
 
   const setFilters = (patch: Partial<InboxFilters>, replace = false) => views.update(p => withFilters(p, { ...readFilters(p), ...patch }), replace);
+  // Only what was switched goes onto the live URL: a second quick pick comes
+  // before the first one has rendered.
+  const pickColumns = (ids: string[]) => views.update(p => {
+    const f = readFilters(p);
+    const kept = (f.cols ?? DEFAULT_COLUMNS).filter(id => ids.includes(id) || !has.has(id));
+    return withFilters(p, { ...f, cols: cleanColumns([...kept, ...ids.filter(id => !has.has(id))]) });
+  });
   // Merged duplicates (feature 4) are hidden from the default view — they live
   // under their canonical item. Toggle to audit them.
   const [showMerged, setShowMerged] = useState(false);
@@ -349,6 +356,13 @@ export function InboxTable({
   const chosenSort = shownSort(filters.sort, setup);
   const tab = shownTab(ask.filters, meId);
   const sort = shownSort(ask.filters.sort, setup);
+  // The columns: the usual ones, which drop as the list gets narrow, or the
+  // picked ones, which all stay and scroll sideways when they don't fit.
+  const cols = useMemo(() => shownColumns(setup.columns, filters.cols), [setup.columns, filters.cols]);
+  const has = useMemo(() => new Set(cols.map(c => c.id)), [cols]);
+  const custom = filters.cols !== null;
+  const grid = useMemo(() => gridOf(cols), [cols]);
+  const sortColumn = setup.columns.find(c => c.sort === sort);
   // Rows a "Select all" took from beyond the page.
   const [picked, setPicked] = useState<ReadonlyMap<string, PickedRow>>(new Map());
   const rowById = useMemo(() => new Map(rows.map(r => [r.id, r])), [rows]);
@@ -521,7 +535,7 @@ export function InboxTable({
   // so a fresh view always starts at row one. Reset during render (React's
   // sanctioned pattern) rather than in an effect, so we never paint a frame of
   // the previous, larger window against the newly-chosen view.
-  const filterKey = `${JSON.stringify(filters)} ${query}`;
+  const filterKey = `${JSON.stringify({ ...filters, cols: null })} ${query}`;
   const [prevFilterKey, setPrevFilterKey] = useState(filterKey);
   // The row the keyboard last stood on (j/k or focus), and its last index, so
   // the row that takes its place can take the cursor when it leaves the view.
@@ -542,7 +556,7 @@ export function InboxTable({
       return next.size === prev.size ? prev : next;
     });
   }
-  const score = useMemo(() => scorer(sort === "score" ? scoring : null, nowMs), [sort, scoring, nowMs]);
+  const score = useMemo(() => scorer(sort === "score" || has.has("score") ? scoring : null, nowMs), [sort, has, scoring, nowMs]);
   const asQueue = tab === "yours" || tab === "others";
   // A heading over the first row of each group. Ungrouped, the queue is in two
   // parts when both have something in them.
@@ -1109,18 +1123,25 @@ export function InboxTable({
           <DisplayMenu
             rows={[
               {
-                label: "Sort by", value: chosenSort, onChange: v => setFilters({ sort: v as SortMode }),
+                label: "Sort by", value: chosenSort, onChange: v => setFilters({ sort: v as SortMode, reverse: false }),
                 options: [
                   // The queue's default order: what is due first.
                   { value: "newest", label: chosenTab === "yours" || chosenTab === "others" ? "Due first" : "Newest" },
-                  ...(arrHidden ? [] : [{ value: "revenue", label: "Revenue" }]),
-                  ...(arrHidden || !pipelineOn ? [] : [{ value: "pipeline", label: "Pipeline" }]),
-                  ...(scoring ? [{ value: "score", label: scoring.name }] : []),
+                  ...(arrHidden ? [] : [{ value: "revenue", label: "ARR and urgency" }]),
+                  ...setup.columns.flatMap(c => (c.sort ? [{ value: c.sort, label: c.label }] : [])),
                 ],
               },
               { label: "Group by", value: filters.group, options: GROUP_OPTIONS, onChange: v => setFilters({ group: v as GroupMode }) },
             ]}
-            toggles={n("merged") > 0 || showMerged ? [{ label: `Show merged · ${n("merged")}`, on: showMerged, onChange: setShowMerged }] : []}
+            columns={{
+              options: setup.columns.map(c => ({ value: c.id, label: c.label })), value: cols.map(c => c.id),
+              onChange: pickColumns,
+              onReset: custom ? () => setFilters({ cols: null }) : undefined,
+            }}
+            toggles={[
+              ...(isColumnSort(chosenSort) ? [{ label: "Reverse the order", on: filters.reverse, onChange: (reverse: boolean) => setFilters({ reverse }) }] : []),
+              ...(n("merged") > 0 || showMerged ? [{ label: `Show merged · ${n("merged")}`, on: showMerged, onChange: setShowMerged }] : []),
+            ]}
           />
           <div className="inbox-search">
             <Ic.search style={{ width: 13, height: 13, color: "var(--mute)" }} />
@@ -1151,7 +1172,7 @@ export function InboxTable({
             black box. The copy degrades on self-host, where AI severity isn't
             part of the composite. Uses --mute (toasted brown 74%, AA on cream),
             not --mute-2 (warm gray ~3.5:1): the caption is load-bearing. */}
-        {chosenSort === "pipeline" && (
+        {chosenSort === "pipeline" && !filters.reverse && (
           <p className="inbox-sort-note">Ranked by open pipeline on linked deals, then won</p>
         )}
         {chosenSort === "score" && scoring && (
@@ -1266,7 +1287,8 @@ export function InboxTable({
         <div className="inbox-scroll">
           {/* Focusable from script only: where focus goes when a delete
               hides the last row it could land on. */}
-          <div ref={listRef} className="list" role="table" aria-label="Feedback inbox" aria-busy={loading || undefined} tabIndex={-1}>
+          <div ref={listRef} className="list" role="table" aria-label="Feedback inbox" aria-busy={loading || undefined} tabIndex={-1}
+            {...(custom ? { "data-columns": "", style: { "--inbox-cols": grid.columns, "--inbox-min": `${grid.minWidth}px`, "--inbox-card": grid.card } as CSSProperties } : {})}>
             <div className="list-row head inbox-grid" role="row">
               <span role="columnheader" className="inbox-col-check">
                 <label style={CHECK_HIT}>
@@ -1281,11 +1303,16 @@ export function InboxTable({
                 </label>
               </span>
               <span role="columnheader">Request</span>
-              <span role="columnheader" className="inbox-col-account">Customer</span>
-              <span role="columnheader" className="inbox-col-initiative">Roadmap item</span>
-              <span role="columnheader">Status</span>
-              <span role="columnheader" className="inbox-col-asg">Owner</span>
-              <span role="columnheader">{tab === "yours" || tab === "others" ? "Due" : "Last message"}</span>
+              {cols.map(c => (
+                <ColumnHead
+                  key={c.id}
+                  column={c}
+                  label={c.id === "due" ? (asQueue ? "Due" : "Last message") : c.label}
+                  order={!c.sort || c.sort !== chosenSort ? null : (c.sort === "renewal") !== filters.reverse ? "ascending" : "descending"}
+                  // The highest first, then the lowest, then back to the usual order.
+                  onSort={() => setFilters(c.sort !== chosenSort ? { sort: c.sort!, reverse: false } : filters.reverse ? { sort: "newest", reverse: false } : { reverse: true })}
+                />
+              ))}
               <span role="columnheader" aria-label="Actions"></span>
             </div>
 
@@ -1306,7 +1333,6 @@ export function InboxTable({
               const turn = loopTurn(it);
               const dueMs = rowDueMs(it);
               const due = dueMs === null ? null : dueText(dueMs, nowMs);
-              const prio = priority(it, nowMs);
               const replyOpen = openReplyId === it.id;
               const replyRendered = replyOpen || closingReply.has(it.id);
               return (
@@ -1357,125 +1383,122 @@ export function InboxTable({
                     </Link>
                     <span className="inbox-meta text-xs muted truncate">
                       <span className="mono">{it.shortId}</span>
-                      <span>{typeLabel(it.type)}</span>
-                      {aiEntitled && (it.aiSeverity === "high" || it.aiSeverity === "critical") && (
+                      {!has.has("type") && <span>{typeLabel(it.type)}</span>}
+                      {!has.has("severity") && aiEntitled && (it.aiSeverity === "high" || it.aiSeverity === "critical") && (
                         <span className="inbox-sev" title={it.aiTriageReason ?? undefined}>{it.aiSeverity === "high" ? "High severity" : "Critical"}</span>
                       )}
-                      {it.tags.slice(0, 2).map(t => <span key={t}>{t}</span>)}
+                      {!has.has("tags") && it.tags.slice(0, 2).map(t => <span key={t}>{t}</span>)}
                     </span>
                   </span>
-                  {/* Who asked and what they are worth. A renewal shows when it
-                      is near; the score or pipeline shows when the list is
-                      sorted by it. */}
-                  <span role="cell" className="inbox-col-account col" style={{ gap: 3, minWidth: 0 }}>
-                    <span className="row between center gap-2" style={{ minWidth: 0 }}>
-                      <span className="fw-med text-sm truncate" style={{ minWidth: 0 }}>{it.accountName}</span>
-                      {it.arrAtStakeCents > 0 ? (
-                        // role="img" + aria-label so the composite reaches screen
-                        // readers, not just mouse hover. We don't make it a tab
-                        // stop — the row keeps its single title tab stop by design.
-                        <span
-                          className="arr-value mono text-2xs"
-                          role="img"
-                          aria-label={`ARR at stake ${formatArr(it.arrAtStakeCents)}${
-                            prio.factors.length > 1
-                              ? `. ${prio.factors.slice(1).map(f => (f.delta ? `${f.label} ${f.delta}` : f.label)).join(", ")}`
-                              : ""
-                          }`}
-                          title={`Why this rank: ${prio.summary}`}
-                          style={{ flexShrink: 0 }}
-                        >
-                          {formatArr(it.arrAtStakeCents)}
+                  {cols.map(c => {
+                    switch (c.id) {
+                      // Who asked and what they are worth. A renewal shows when it is
+                      // near, and what the list is sorted by when it has no column.
+                      case "customer": return (
+                        <span key="customer" role="cell" className="inbox-col-account col" style={{ gap: 3, minWidth: 0 }}>
+                          <span className="row between center gap-2" style={{ minWidth: 0 }}>
+                            <span className="fw-med text-sm truncate" style={{ minWidth: 0 }}>{it.accountName}</span>
+                            {!has.has("arr") && <RowArr row={it} nowMs={nowMs} canWrite={canWrite} />}
+                          </span>
+                          <span className="inbox-meta text-xs muted truncate">
+                            <span>{it.submitterName}</span>
+                            {it.reachAccounts > 1 && <span>{it.reachAccounts} customers ask</span>}
+                            {renewsSoon(it, nowMs) && <span className="inbox-soon">{renewalLabel(it.pipeline.nextRenewalMs, nowMs)}</span>}
+                          </span>
+                          {sortColumn && sort !== "arr" && sort !== "reach" && !has.has(sortColumn.id) && columnText(it, sortColumn, score, nowMs) && (
+                            <span suppressHydrationWarning className="text-xs muted truncate" title={sort === "score" ? `${sortColumn.label}: ${scoring!.formula}` : undefined}>
+                              {sortColumn.label} <span className="mono">{columnText(it, sortColumn, score, nowMs)}</span>
+                            </span>
+                          )}
                         </span>
-                      ) : canWrite ? (
-                        // Not set ≠ $0: admins/PMs get a quiet path to set it on
-                        // the account, where AccountArrEdit already lives. A padded
-                        // hit area (negative margin keeps the baseline) so the tap
-                        // target isn't a 10px hairline.
-                        <Link
-                          href={`/accounts/${it.accountId}`}
-                          className="row-interactive arr-set text-xs"
-                          style={{ flexShrink: 0, padding: "4px 2px", margin: "-4px 0" }}
-                        >
-                          Set ARR
-                        </Link>
-                      ) : (
-                        <span className="text-2xs muted" style={{ flexShrink: 0 }}>ARR not set</span>
-                      )}
+                      );
+                      case "item": return (
+                        <div key="item" role="cell" className="inbox-col-initiative" style={{ minWidth: 0 }}>
+                          {it.initiativeId ? (
+                            <InitiativeChip
+                              initiative={{
+                                id: it.initiativeId,
+                                shortId: "",
+                                name: it.initiativeName ?? "",
+                                color: it.initiativeColor,
+                                status: "",
+                              }}
+                            />
+                          ) : it.suggestion && canManageInitiatives ? (
+                            // maxWidth caps the chip at the 140px cell so the long
+                            // roadmap item name truncates instead of overflowing (and,
+                            // being row-interactive/z-2, painting over the Status cell).
+                            <span className="row-interactive" style={{ display: "inline-flex", minWidth: 0, maxWidth: "100%" }}>
+                              <SuggestionChip
+                                suggestion={it.suggestion}
+                                onAccept={() => onAccept(it.suggestion!.id)}
+                                onDismiss={() => onDismiss(it.suggestion!.id)}
+                                disabled={pending}
+                              />
+                            </span>
+                          ) : (
+                            <span className="muted-2">—</span>
+                          )}
+                        </div>
+                      );
+                      case "status": return (
+                        <span key="status" role="cell" className="inbox-col-status"><StatusPill status={it.status as Status} /></span>
+                      );
+                      case "owner": return (
+                        <span key="owner" role="cell" className="inbox-col-asg">
+                          {it.assigneeInitials ? (
+                            <Avatar size="sm">{it.assigneeInitials}</Avatar>
+                          ) : aiEntitled && canWrite && it.aiSuggestedAssignee ? (
+                            // Same cap as the SuggestionChip: keep the chip inside its
+                            // cell so a long name can't paint over the next column.
+                            <span className="row-interactive" style={{ display: "inline-flex", minWidth: 0, maxWidth: "100%" }}>
+                              <TriageAssigneeChip
+                                assignee={it.aiSuggestedAssignee}
+                                reason={it.aiTriageReason}
+                                onAccept={() => onAcceptTriage(it.id)}
+                                onDismiss={() => onDismissTriage(it.id)}
+                                disabled={pending}
+                              />
+                            </span>
+                          ) : canWrite ? (
+                            <button type="button" className="row-interactive inbox-assign" aria-label={`Assign ${it.shortId}`}
+                              onClick={e => openRowMenu((e.currentTarget as HTMLElement).closest(".inbox-row") as HTMLElement, { pane: "assign" })}>Assign</button>
+                          ) : (
+                            <span className="text-xs muted-2" title="Unassigned">—</span>
+                          )}
+                        </span>
+                      );
+                      case "due": return (
+                        <span key="due" role="cell" className="inbox-col-activity col" style={{ gap: 3 }}>
+                          {due && <span suppressHydrationWarning className={`text-xs ${due.late ? "inbox-late" : ""}`}
+                            title={it.targetHours ? `Target: answer within ${it.targetHours} hours` : undefined}>{due.text}</span>}
+                          {due && asQueue
+                            ? <span suppressHydrationWarning className="text-xs muted">waiting {ageFrom(waitingSince(it), nowMs)}</span>
+                            : <LoopAge row={it} turn={turn} nowMs={nowMs} asWait={asQueue} />}
+                        </span>
+                      );
+                      case "arr": return (
+                        <span key="arr" role="cell" className="inbox-col-more inbox-col-end text-sm"><RowArr row={it} nowMs={nowMs} canWrite={canWrite} size="text-sm" /></span>
+                      );
+                      default: {
+                        const said = columnText(it, c, score, nowMs);
+                        return (
+                          <span key={c.id} suppressHydrationWarning role="cell" title={said || undefined}
+                            className={`inbox-col-more text-sm truncate ${c.end ? "inbox-col-end mono" : ""} ${said ? "" : "muted-2"}`}>{said || "—"}</span>
+                        );
+                      }
+                    }
+                  })}
+                  {/* On a phone the rows are cards: the picked columns a card
+                      has no place for follow in one line. */}
+                  {custom && (
+                    <span role="cell" className="inbox-col-extra inbox-meta text-xs muted">
+                      {cols.filter(c => !CARD_COLUMNS.has(c.id)).map(c => {
+                        const said = c.id === "item" ? it.initiativeName : c.id === "owner" ? assignees.find(a => a.id === it.assigneeId)?.name : columnText(it, c, score, nowMs);
+                        return said ? <span key={c.id} suppressHydrationWarning>{c.label} <b className="fw-med">{said}</b></span> : null;
+                      })}
                     </span>
-                    <span className="inbox-meta text-xs muted truncate">
-                      <span>{it.submitterName}</span>
-                      {it.reachAccounts > 1 && <span>{it.reachAccounts} customers ask</span>}
-                      {renewsSoon(it, nowMs) && <span className="inbox-soon">{renewalLabel(it.pipeline.nextRenewalMs, nowMs)}</span>}
-                    </span>
-                    {sort === "score" && scoring && (
-                      <span className="text-xs muted truncate" title={`${scoring.name}: ${scoring.formula}`}>
-                        {scoring.name} <span className="mono">{formatScore(score?.(it) ?? NaN)}</span>
-                      </span>
-                    )}
-                    {sort === "pipeline" && it.pipeline.pipelineOpenArrCents > 0 && (
-                      <span className="text-xs muted truncate">
-                        <span className="mono">{formatArr(it.pipeline.pipelineOpenArrCents)}</span> open pipeline
-                      </span>
-                    )}
-                  </span>
-                  <div role="cell" className="inbox-col-initiative" style={{ minWidth: 0 }}>
-                    {it.initiativeId ? (
-                      <InitiativeChip
-                        initiative={{
-                          id: it.initiativeId,
-                          shortId: "",
-                          name: it.initiativeName ?? "",
-                          color: it.initiativeColor,
-                          status: "",
-                        }}
-                      />
-                    ) : it.suggestion && canManageInitiatives ? (
-                      // maxWidth caps the chip at the 140px cell so the long
-                      // roadmap item name truncates instead of overflowing (and,
-                      // being row-interactive/z-2, painting over the Status cell).
-                      <span className="row-interactive" style={{ display: "inline-flex", minWidth: 0, maxWidth: "100%" }}>
-                        <SuggestionChip
-                          suggestion={it.suggestion}
-                          onAccept={() => onAccept(it.suggestion!.id)}
-                          onDismiss={() => onDismiss(it.suggestion!.id)}
-                          disabled={pending}
-                        />
-                      </span>
-                    ) : (
-                      <span className="muted-2">—</span>
-                    )}
-                  </div>
-                  <span role="cell" className="inbox-col-status"><StatusPill status={it.status as Status} /></span>
-                  <span role="cell" className="inbox-col-asg">
-                    {it.assigneeInitials ? (
-                      <Avatar size="sm">{it.assigneeInitials}</Avatar>
-                    ) : aiEntitled && canWrite && it.aiSuggestedAssignee ? (
-                      // Same cap as the SuggestionChip: keep the chip inside its
-                      // cell so a long name can't paint over the next column.
-                      <span className="row-interactive" style={{ display: "inline-flex", minWidth: 0, maxWidth: "100%" }}>
-                        <TriageAssigneeChip
-                          assignee={it.aiSuggestedAssignee}
-                          reason={it.aiTriageReason}
-                          onAccept={() => onAcceptTriage(it.id)}
-                          onDismiss={() => onDismissTriage(it.id)}
-                          disabled={pending}
-                        />
-                      </span>
-                    ) : canWrite ? (
-                      <button type="button" className="row-interactive inbox-assign" aria-label={`Assign ${it.shortId}`}
-                        onClick={e => openRowMenu((e.currentTarget as HTMLElement).closest(".inbox-row") as HTMLElement, { pane: "assign" })}>Assign</button>
-                    ) : (
-                      <span className="text-xs muted-2" title="Unassigned">—</span>
-                    )}
-                  </span>
-                  <span role="cell" className="inbox-col-activity col" style={{ gap: 3 }}>
-                    {due && <span suppressHydrationWarning className={`text-xs ${due.late ? "inbox-late" : ""}`}
-                      title={it.targetHours ? `Target: answer within ${it.targetHours} hours` : undefined}>{due.text}</span>}
-                    {due && asQueue
-                      ? <span suppressHydrationWarning className="text-xs muted">waiting {ageFrom(waitingSince(it), nowMs)}</span>
-                      : <LoopAge row={it} turn={turn} nowMs={nowMs} asWait={asQueue} />}
-                  </span>
+                  )}
                   <span role="cell" className="inbox-col-actions row-interactive">
                     <div className="row gap-1 center" style={{ justifyContent: "flex-end" }}>
                       {/* Reply-in-place: prominent (ink outline) on "your turn"
@@ -1587,6 +1610,47 @@ export function InboxTable({
 // Slide duration for the drawer; the parent schedules the unmount against it so
 // the collapse animation plays out before the row leaves the DOM.
 const DRAWER_EXIT_MS = 320; // ≥ the CSS grid-template-rows transition (.26s)
+
+/** The columns with a place of their own on the phone's card (globals.css). */
+const CARD_COLUMNS: ReadonlySet<string> = new Set(["customer", "status", "due"]);
+const HEAD_CLASS: Record<string, string> = { customer: "inbox-col-account", item: "inbox-col-initiative", owner: "inbox-col-asg" };
+
+/** A column's heading. One the list can be sorted by is a button. */
+function ColumnHead({ column, label, order, onSort }: { column: Column; label: string; order: "ascending" | "descending" | null; onSort: () => void }) {
+  const className = `${HEAD_CLASS[column.id] ?? ""} ${column.end ? "inbox-col-end" : ""}`.trim() || undefined;
+  if (!column.sort) return <span role="columnheader" className={className} title={label}>{label}</span>;
+  return (
+    <span role="columnheader" className={className} aria-sort={order ?? "none"}>
+      <button type="button" className={`inbox-sort ${order ? "on" : ""}`} title={`Sort by ${label}`} onClick={onSort}>
+        <span className="truncate">{label}</span>
+        {order && <Ic.chevD aria-hidden className={order === "ascending" ? "up" : undefined} />}
+      </button>
+    </span>
+  );
+}
+
+/** The ARR of everyone who asks, or the way to set it. */
+function RowArr({ row, nowMs, canWrite, size = "text-2xs" }: { row: InboxRow; nowMs: number; canWrite: boolean; size?: "text-2xs" | "text-sm" }) {
+  if (row.arrAtStakeCents > 0) {
+    const prio = priority(row, nowMs);
+    const more = prio.factors.slice(1).map(f => (f.delta ? `${f.label} ${f.delta}` : f.label)).join(", ");
+    // role="img" + aria-label so the composite reaches screen readers, not just
+    // mouse hover. It is no tab stop: the row keeps its single one, the title.
+    return (
+      <span className={`arr-value mono ${size}`} role="img" aria-label={`ARR at stake ${formatArr(row.arrAtStakeCents)}${more ? `. ${more}` : ""}`}
+        title={`Why this rank: ${prio.summary}`} style={{ flexShrink: 0 }}>
+        {formatArr(row.arrAtStakeCents)}
+      </span>
+    );
+  }
+  // Not set is not $0: whoever can edit gets a quiet path to set it on the
+  // customer. The padding widens the tap target, the margin keeps the baseline.
+  return canWrite ? (
+    <Link href={`/accounts/${row.accountId}`} className="row-interactive arr-set text-xs" style={{ flexShrink: 0, padding: "4px 2px", margin: "-4px 0" }}>Set ARR</Link>
+  ) : (
+    <span className="text-2xs muted" style={{ flexShrink: 0 }}>ARR not set</span>
+  );
+}
 
 // Presentational wrapper: toggles `.open` to drive grid-template-rows 0fr ↔ 1fr.
 // On enter it mounts collapsed then flips to 1fr next frame so the rows below

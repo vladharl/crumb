@@ -2,9 +2,10 @@ import { STATUS_LABELS, statusLabel } from "@crumb/ui";
 import { matchesTerms, splitTerms } from "@/lib/fuzzy";
 import { engDoneUntold, loopTurn, waitingDays, waitingSince } from "@/lib/loop";
 import { byPriorityDesc, priority } from "@/lib/priority";
-import { byScoreDesc, compileFormula, evaluate, scoreInputs } from "@/lib/scoring";
+import { compileFormula, evaluate, scoreInputs } from "@/lib/scoring";
 import type { ClientScoring } from "@/lib/scoring-config";
 import { active, type Field } from "@/lib/views/query";
+import { sortValue, type Column } from "./columns";
 import type { InboxRow } from "./InboxTable";
 import {
   TYPE_OPTIONS, inTab, matchesFilter, ownedBy, readFilters, rowDueMs, shownTab, viewQuery,
@@ -35,6 +36,8 @@ export type Setup = {
   /** Every field the filter can ask, the ARR one included. */
   fields: Field[];
   scoring: ClientScoring | null;
+  /** Every column the table can show (columns.ts). */
+  columns: Column[];
   /** The role can't see ARR: amounts are stand-ins, so nothing ranks or filters by them. */
   arrHidden: boolean;
   /** The workspace has CRM deals or renewal dates. */
@@ -64,6 +67,8 @@ export type InboxPage<R = InboxRow> =
 /** An Ask as one string: the page's query, plus what the URL doesn't hold. */
 export function askKey(params: URLSearchParams, merged: boolean, saved: boolean): string {
   const p = new URLSearchParams(viewQuery(params));
+  // Which columns show changes nothing about the rows.
+  p.delete("cols");
   if (merged) p.set("merged", "1");
   if (saved) p.set("saved", "1");
   return p.toString();
@@ -73,10 +78,10 @@ export function readAsk(key: string | URLSearchParams): Ask {
   return { filters: readFilters(p), query: (p.get("q") ?? "").trim(), merged: p.get("merged") === "1", saved: p.get("saved") === "1" };
 }
 
-/** The sort a view gets. No ARR means no ranking by revenue or pipeline, and "By score" needs a formula. */
-export function shownSort(sort: SortMode, s: Pick<Setup, "scoring" | "arrHidden" | "pipelineOn">): SortMode {
-  if (sort === "score") return s.scoring ? "score" : "newest";
-  return s.arrHidden || (sort === "pipeline" && !s.pipelineOn) ? "newest" : sort;
+/** The sort a view gets. A column's needs the column: without ARR there is no ranking by an amount, and a score needs a formula. */
+export function shownSort(sort: SortMode, s: Pick<Setup, "arrHidden" | "columns">): SortMode {
+  if (sort === "revenue") return s.arrHidden ? "newest" : sort;
+  return s.columns.some(c => c.sort === sort) ? sort : "newest";
 }
 
 /** The workspace's own score of a row (lib/scoring), or null when none is set. */
@@ -100,22 +105,26 @@ export function groupOf(r: ViewRow, by: Exclude<GroupMode, "none">, people: Setu
 
 const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
-function sorted<R extends ViewRow>(rows: R[], tab: Tab, sort: SortMode, s: Setup, nowMs: number): R[] {
+function sorted<R extends ViewRow>(rows: R[], tab: Tab, sort: SortMode, reverse: boolean, s: Setup, nowMs: number): R[] {
   // "By revenue" is an explicit choice that overrides every tab's default
   // order: rank by the ARR-at-stake composite (revenue-dominant, ties broken
   // by reach/severity/wait, then newest).
   // "By pipeline": open pipeline first, then won, then the revenue composite.
-  if (sort === "revenue" || sort === "pipeline") {
+  if (sort === "revenue" || (sort === "pipeline" && !reverse)) {
     const rank = rows.map(r => ({ r, p: { ...priority(r, nowMs), createdAtIso: r.createdAtIso } }));
     rank.sort((a, b) => (sort === "pipeline"
       ? b.r.pipeline.pipelineOpenArrCents - a.r.pipeline.pipelineOpenArrCents || b.r.pipeline.pipelineWonArrCents - a.r.pipeline.pipelineWonArrCents
       : 0) || byPriorityDesc(a.p, b.p));
     return rank.map(x => x.r);
   }
-  const score = sort === "score" ? scorer(s.scoring, nowMs) : null;
-  if (sort === "score") {
-    const rank = rows.map(r => ({ r, n: score?.(r) ?? NaN }));
-    return rank.sort((a, b) => byScoreDesc(a.n, b.n) || compare(b.r.createdAtIso, a.r.createdAtIso)).map(x => x.r);
+  // By a column: the highest first, a renewal the soonest first, or the other
+  // way around. Rows with nothing in it go last either way.
+  if (sort !== "newest") {
+    const score = sort === "score" ? scorer(s.scoring, nowMs) : null;
+    const up = (sort === "renewal") !== reverse ? 1 : -1;
+    const rank = rows.map(r => ({ r, n: sortValue(r, sort, score) }));
+    return rank.sort((a, b) => (a.n === null || b.n === null ? Number(a.n === null) - Number(b.n === null) : (a.n - b.n) * up)
+      || compare(b.r.createdAtIso, a.r.createdAtIso)).map(x => x.r);
   }
   // Newest sort: "To answer" is a queue (the answer that is due first, then the
   // longest wait), and yours come before the ones nobody has taken. Other tabs
@@ -198,7 +207,7 @@ export function viewOf<R extends ViewRow>(rows: readonly R[], s: Setup, ask: Ask
       out.push(r);
     }
   }
-  return { rows: grouped(sorted(out, tab, shownSort(filters.sort, s), s, nowMs), filters.group, s.people, stats), stats };
+  return { rows: grouped(sorted(out, tab, shownSort(filters.sort, s), filters.reverse, s, nowMs), filters.group, s.people, stats), stats };
 }
 
 /** `stats` after its rows went from what `was` counted to what `now` counts. */

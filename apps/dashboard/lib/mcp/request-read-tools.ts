@@ -4,8 +4,9 @@ import { db, initiatives, items, queues, tags, workspaceUsers } from "@crumb/db"
 import { STATUS_LABELS } from "@crumb/ui";
 import { loadPendingCaptures } from "@/app/(app)/inbox/captures";
 import { loadSetup, loadView } from "@/app/(app)/inbox/load";
-import { askKey, shownSort } from "@/app/(app)/inbox/view";
-import { readFilters, withFilters, rowDueMs, type InboxFilters, type SortMode, type Tab } from "@/app/(app)/inbox/view-query";
+import { shownColumns, valueOf, type Column } from "@/app/(app)/inbox/columns";
+import { askKey, scorer, shownSort, type Setup } from "@/app/(app)/inbox/view";
+import { cleanColumns, isColumnSort, readFilters, viewQuery, withFilters, rowDueMs, type InboxFilters, type SortMode, type Tab } from "@/app/(app)/inbox/view-query";
 import { loadThread } from "@/app/(app)/thread/[shortId]/load";
 import { listDuplicateCandidates, mergeNotice } from "@/app/(app)/thread/[shortId]/actions";
 import type { Session } from "@/lib/auth";
@@ -24,7 +25,13 @@ import { findView } from "./views";
 // Reading requests the way the Inbox and a request's page show them.
 
 export const TABS = { to_answer: "yours", colleagues: "others", waiting_on_customer: "waiting", closed: "closed", my_open: "mine", all: "all", ticket_done_not_told: "eng-done" } as const;
-export const SORTS = ["newest", "revenue", "pipeline", "score"] as const;
+const PLAIN_SORTS = ["newest", "revenue", "pipeline", "score"];
+export const SORT = {
+  type: "string",
+  description: "Default newest, which puts the answer that is due first at the top of to_answer. revenue ranks by ARR weighted by how many ask, severity and wait. Or a column that can be sorted, by name: ARR is the strict order, and there are the workspace's score, Customers asking, Renewal and its own number and date fields. list_workspace_options has them.",
+};
+export const REVERSE = { type: "boolean", description: "Turn a column's sort around: the lowest first, or the latest renewal first." };
+export const COLUMNS = { type: "array", items: { type: "string" }, maxItems: 100, description: "The columns the table shows beside the request, by name, from list_workspace_options. Leave it out for the usual ones." };
 const SHORT_ID = { type: "string", description: "The request's short id, e.g. FB-42." };
 
 // Labels carry typographic quotes ("Won’t ship"), an assistant types plain ones.
@@ -52,12 +59,38 @@ export function readCond(raw: unknown, fields: readonly Field[], arrHidden: bool
   return { f: field.id, op: op.value, v: picks };
 }
 
+/** A column by the name people see, or by its id. */
+function findColumn(raw: unknown, setup: Pick<Setup, "columns" | "arrHidden">, of: readonly Column[] = setup.columns): Column {
+  const want = same(raw);
+  const hit = of.find(c => c.id === want) ?? of.find(c => same(c.label) === want);
+  if (!hit && setup.arrHidden && (want === "arr" || want === "open pipeline")) bad("This person's role can't see ARR.");
+  return hit ?? bad(`No column "${String(raw)}"${of === setup.columns ? "" : " to sort by"}. Use one of: ${of.map(c => c.label).join(", ")}.`);
+}
+const readSort = (raw: unknown, setup: Pick<Setup, "columns" | "arrHidden">): SortMode =>
+  (PLAIN_SORTS.includes(same(raw)) ? same(raw) as SortMode : findColumn(raw, setup, setup.columns.filter(c => c.sort)).sort!);
+/** A sort in the words a call takes. */
+export const sortName = (sort: SortMode, setup: Pick<Setup, "columns">): string => (PLAIN_SORTS.includes(sort) ? sort : setup.columns.find(c => c.sort === sort)?.label ?? "newest");
+
+/** What the table's columns say about a request, by their names. Amounts are US dollars. */
+function columnsOut(r: Parameters<typeof valueOf>[0], cols: readonly Column[], score: ReturnType<typeof scorer>, more: Record<string, unknown>) {
+  return Object.fromEntries(cols.map(c => {
+    if (c.id in more) return [c.label, more[c.id]];
+    const v = valueOf(r, c, score);
+    if (typeof v !== "number") return [c.label, v];
+    return [c.label, c.id === "arr" || c.id === "pipeline" ? v / 100 : c.id === "renewal" || c.id === "created" ? new Date(v).toISOString() : v];
+  }));
+}
+
 /** The Inbox state in a call's arguments, on top of `base`. What the call leaves out stays as it is there. */
-export async function readInbox(session: Session, args: Args, setup: Pick<Awaited<ReturnType<typeof loadSetup>>, "fields" | "arrHidden">, base = new URLSearchParams()): Promise<{ params: URLSearchParams; filters: InboxFilters }> {
+export async function readInbox(session: Session, args: Args, setup: Pick<Awaited<ReturnType<typeof loadSetup>>, "fields" | "arrHidden" | "columns">, base = new URLSearchParams()): Promise<{ params: URLSearchParams; filters: InboxFilters }> {
   const was = readFilters(base), who = text(args.assignee), words = text(args.query) ?? text(base.get("q"));
+  const sort = args.sort === undefined ? was.sort : readSort(args.sort, setup);
+  if (args.reverse === true && !isColumnSort(sort)) bad("reverse goes with a sort by a column, like ARR.");
   const filters: InboxFilters = {
     tab: args.tab === undefined ? was.tab : TABS[args.tab as keyof typeof TABS] as Tab,
-    sort: args.sort === undefined ? was.sort : args.sort as SortMode,
+    sort,
+    reverse: args.reverse === undefined ? args.sort === undefined && was.reverse : args.reverse === true,
+    cols: args.columns === undefined ? was.cols : cleanColumns((args.columns as string[]).map(c => findColumn(c, setup).id)),
     group: args.group === undefined ? was.group : args.group as InboxFilters["group"],
     assignee: !who ? was.assignee : /^nobody$/i.test(who) ? "none" : /^me$/i.test(who) ? ME : (await findTeammate(session, who)).id,
     q: args.filters === undefined ? was.q : { join: args.match === "any" ? "or" : "and", of: (args.filters as unknown[]).map(c => readCond(c, setup.fields, setup.arrHidden)) },
@@ -85,12 +118,14 @@ export const REQUEST_READ_TOOLS = [
   appTool({
     name: "list_inbox",
     description:
-      "List requests as the Inbox shows them: by tab, sorted, searched and filtered, with who owns each one, whose turn it is, when the answer is due, the revenue at stake and what Crumb suggests. Tabs: to_answer (the customer waits, and you or nobody owns it), colleagues (the customer waits on a teammate), waiting_on_customer, closed, my_open, all, ticket_done_not_told. Call list_workspace_options for the filter fields and their values. Amounts are US dollars, and null when your role hides ARR.",
+      "List requests as the Inbox shows them: by tab, sorted, searched and filtered, with who owns each one, whose turn it is, when the answer is due, the revenue at stake and what Crumb suggests. Tabs: to_answer (the customer waits, and you or nobody owns it), colleagues (the customer waits on a teammate), waiting_on_customer, closed, my_open, all, ticket_done_not_told. Call list_workspace_options for the filter fields and their values, the columns and the sorts. Amounts are US dollars, and null when your role hides ARR.",
     input: {
       properties: {
         view: { type: "string", description: "A saved view's name or id, from list_saved_views. The other arguments change it for this call only." },
         tab: { type: "string", enum: Object.keys(TABS), description: "Default to_answer." },
-        sort: { type: "string", enum: SORTS, description: "Default newest, which puts the answer that is due first at the top of to_answer. pipeline needs CRM deals, score needs a scoring formula." },
+        sort: SORT,
+        reverse: REVERSE,
+        columns: { ...COLUMNS, description: `${COLUMNS.description} Each request then has their values under columns.` },
         assignee: { type: "string", description: "A teammate's email, \"me\" or \"nobody\"." },
         query: { type: "string", description: "Text to search for." },
         filters: {
@@ -113,11 +148,15 @@ export const REQUEST_READ_TOOLS = [
       const name = new Map(setup.people.map(p => [p.id, p.name]));
       const team = new Map((setup.fields.find(f => f.id === "team")?.options ?? []).map(o => [o.value, o.label]));
       const show = !setup.arrHidden;
+      const cols = filters.cols && shownColumns(setup.columns, filters.cols);
+      const score = scorer(setup.scoring, Date.now());
+      const qs = viewQuery(params);
       const count = (tab: Tab) => view.stats[`tab.${tab}`] ?? 0;
       return {
         total: view.total,
         next_offset: offset + view.rows.length < view.total ? offset + view.rows.length : null,
-        sorted_by: shownSort(filters.sort, setup),
+        sorted_by: sortName(shownSort(filters.sort, setup), setup),
+        open_in_inbox: link(`/inbox${qs && `?${qs}`}`),
         tab_counts: Object.fromEntries(Object.entries(TABS).map(([k, t]) => [k, count(t)])),
         requests: view.rows.map(r => {
           const due = rowDueMs(r);
@@ -135,6 +174,10 @@ export const REQUEST_READ_TOOLS = [
             ticket_status: r.externalStatus, merged_requests: r.mergedCount, is_duplicate: r.mergedIntoId !== null,
             suggested_owner: r.aiSuggestedAssignee?.name ?? null, suggested_roadmap_item: r.suggestion?.initiativeName ?? null,
             created_at: r.createdAtIso, link: link(`/thread/${r.shortId}`),
+            ...(cols ? { columns: columnsOut(r, cols, score, {
+              item: r.initiativeName, status: r.status, owner: r.assigneeId ? name.get(r.assigneeId) ?? null : null,
+              due: due === null ? r.lastExternalReplyAtIso ?? r.createdAtIso : new Date(due).toISOString(),
+            }) } : {}),
           };
         }),
       };
@@ -199,7 +242,7 @@ export const REQUEST_READ_TOOLS = [
   }),
   appTool({
     name: "list_workspace_options",
-    description: "The names other tools take: teammates (with email), teams, tags, roadmap items, statuses, the custom fields on requests with their choices, and the filters list_inbox understands.",
+    description: "The names other tools take: teammates (with email), teams, tags, roadmap items, statuses, the custom fields on requests with their choices, and the filters, columns and sorts list_inbox understands.",
     async run({ session }) {
       const ws = session.workspace.id;
       const [setup, people, teams, tagRows, roadmap, fields] = await Promise.all([
@@ -215,6 +258,8 @@ export const REQUEST_READ_TOOLS = [
         teammates: people, teams, tags: tagRows.map(t => t.name), roadmap_items: roadmap,
         statuses: STATUS_LABELS,
         request_fields: fields.map(f => ({ name: f.label, type: f.type, choices: f.options.length ? f.options : undefined })),
+        inbox_columns: setup.columns.map(c => c.label),
+        inbox_sorts: ["newest", ...(setup.arrHidden ? [] : ["revenue"]), ...setup.columns.filter(c => c.sort).map(c => c.label)],
         inbox_filters: setup.fields.filter(f => !(f.arr && setup.arrHidden)).map(f => ({
           field: f.label, ops: opsFor(f.kind).map(o => ({ op: o.value, means: o.label })),
           // A workspace can have thousands of customers: any account name works there.

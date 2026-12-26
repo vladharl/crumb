@@ -1882,6 +1882,21 @@ details > summary::-webkit-details-marker { display: none; }
   grid-template-columns: 28px minmax(220px, 1.8fr) minmax(150px, 1fr) 140px 110px 56px 100px 92px;
 }
 
+/* Picked columns (Display > Columns): the tracks come from the table, every
+   picked column stays, and the list scrolls sideways when they don't fit. */
+.inbox-col-end { text-align: right; justify-self: end; max-width: 100%; padding-right: 10px; }
+.inbox-col-extra { display: none; }
+.inbox-sort { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 4px 0; margin: -4px 0; border: 0; background: none; font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
+.inbox-sort.on { color: var(--text); }
+@media (hover: hover) { .inbox-sort:hover { color: var(--text); } }
+.inbox-sort svg { width: 9px; height: 9px; flex-shrink: 0; }
+.inbox-sort svg.up { transform: rotate(180deg); }
+@media (min-width: 641px) {
+  [data-columns] .inbox-grid.inbox-grid { grid-template-columns: var(--inbox-cols); min-width: var(--inbox-min); }
+  [data-columns] .reply-btn-label { display: none; }
+  [data-columns] .inbox-grid .inbox-col-initiative, [data-columns] .inbox-grid .inbox-col-asg { display: block; }
+}
+
 /* The row's one navigational link stretches an invisible overlay across the
    whole row, so the mouse can click anywhere while keyboard / screen-reader
    users get a single tab stop with a clear name. Interactive cells (checkbox,
@@ -2338,6 +2353,12 @@ details > summary::-webkit-details-marker { display: none; }
   /* Dropped on the phone — recoverable one tap into the thread. */
   .inbox-col-initiative,
   .inbox-col-asg { display: none; }
+
+  .inbox-col-more { display: none; }
+  [data-columns] .list-row.inbox-grid.inbox-row { grid-template-areas: var(--inbox-card); }
+  .inbox-col-extra { grid-area: extra; display: block; }
+  .inbox-col-extra:empty { display: none; }
+  .inbox-col-extra b { color: var(--text); }
 
   /* Title can use the full line now that columns aren't fighting
      for width; the preview meta sits below it instead of beside. */
