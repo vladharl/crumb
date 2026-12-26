@@ -41,7 +41,7 @@ Besides `submit()`, each SDK has:
 - `registerPush(token)`, `unregisterPush(token)`: a push notification when your
   team replies. See Push notifications below.
 - `react(target, up/down, comment?)`: a one-tap thumbs up or down on a
-  screen or feature. It lands in Signals as an in-app reaction.
+  screen or feature. It shows in Reports, All feedback.
 - `submitVoice(file)`: a recorded voice note, filed as a request with the
   audio attached. On Crumb Cloud with AI on, Crumb transcribes it into the
   first message and the title. The audio is uploaded once, and a retry only
@@ -70,7 +70,7 @@ message. It follows the same mute as the reply emails.
 Sign a widget token on your server (the same token as the web widget: HS256
 with your workspace signing secret, `iss` = workspace slug, `sub` = customer
 email, `account_name`, `exp`). Give the SDK a function that fetches one. The
-SDK calls it again when the token expires. See Settings > Install for server
+SDK calls it again when the token expires. See Settings > Widget > Install for server
 examples.
 
 Self-host only: `identify` by email, without a token. Crumb Cloud refuses it.

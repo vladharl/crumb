@@ -56,7 +56,7 @@ let mine = try await crumb.myRequests()        // their requests, unread ones ma
 let thread = try await crumb.thread("FB-12")   // the messages; marks them read
 try await crumb.reply("FB-12", body: "Yes, also with half of it.")
 
-// one tap on a screen or feature (lands in Signals)
+// one tap on a screen or feature (shows in Reports, All feedback)
 await crumb.react("Checkout", up: false, comment: "Too many steps")
 
 // a recording (m4a): read it into a form, or send it as it is

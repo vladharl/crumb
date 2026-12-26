@@ -39,11 +39,20 @@ Crumb is free to self-host under AGPL-3.0. [Crumb Cloud](https://crumb.localhost
 
 ### Sort
 
-![The Inbox, with messages from Slack, Gong and email that wait for triage](docs/assets/readme/inbox.webp)
+![The Inbox, with the requests that wait for an answer, their customers and when each answer is due](docs/assets/readme/inbox.webp)
 
-- **Five rooms:** Home, Inbox, Roadmap, Customers and Reports.
-- **Whose turn it is:** the inbox puts the longest wait first.
-- **Rules:** send requests to the right queue and owner. Add your own fields.
+- **Whose turn it is:** the inbox starts with the answer that is due first.
+- **Reply times:** set how soon each team answers, and who gets the reminder.
+- **Views:** filter by several conditions, then save the view for yourself or your team.
+- **Your own fields** on requests and customers.
+
+### Automate
+
+![Who gets what: the rules that send each new request to a team, a person or auto-fix](docs/assets/readme/automation.webp)
+
+- **Rules:** send each new request to a team, a person or a product area. Try a rule on past requests before you turn it on.
+- **Fix with AI** (Cloud): Crumb writes a code fix for a small bug, with a test, and opens a pull request on GitHub.
+- **Auto-fix** (Cloud): a rule starts the fix. You choose if a teammate approves it.
 
 ### Decide
 
@@ -72,7 +81,8 @@ Crumb is free to self-host under AGPL-3.0. [Crumb Cloud](https://crumb.localhost
 
 ### For developers and IT
 
-- [REST API, OAuth apps and webhooks](docs/API.md), and an [MCP server](docs/API.md#mcp-server) for Claude, Cursor and other assistants.
+- **[MCP server](docs/API.md#mcp-server):** your AI assistant can do what your team does in Crumb, from replies to settings. Works with ChatGPT (nine main tools for now), Claude, Cursor and others.
+- [REST API, OAuth apps and webhooks](docs/API.md).
 - Custom roles, an audit log, redaction, retention rules and data requests.
 - Single sign-on, SCIM and [health data protection](docs/HIPAA.md) with an Enterprise license.
 - [iOS, Android, React Native and Flutter SDKs](sdks/README.md) and a [browser extension](integrations/browser-extension/README.md), all in beta.
@@ -267,7 +277,7 @@ The source IP is read from `CF-Connecting-IP`, then `X-Real-IP`, then the last `
 
 Slack, Linear, Jira, and GitHub all connect through a **single central OAuth app per provider**, read
 from env. There's no per-workspace app to register. So on **Crumb Cloud** (where we set those env vars
-once) connecting takes one click: a workspace admin opens **Settings → Integrations**, clicks
+once) connecting takes one click: a workspace admin opens **Settings → Connections**, clicks
 *Connect*, approves on the provider, and lands back connected. **Self-host is BYO**: each operator
 registers their own provider apps and sets the same env vars (per-provider stanzas below). Connecting
 is gated to workspace admins, and on Cloud all but Slack require the Team plan.
@@ -282,7 +292,7 @@ admin), the Connect button now shows the reason inline instead of silently doing
 
 ### Slack notifications
 
-Workspace admins can connect Slack from **Settings → Integrations** so teammates get their real-time alerts as Slack DMs instead of email: a customer replies, someone @mentions them in an internal note, new feedback comes in, a request is assigned to them, or a linked Linear, Jira or GitHub ticket is marked done. Under **Settings → Notifications** each member picks which alerts they get and whether they come by email or Slack; Slack falls back to email if the lookup or DM send fails, so no alert is silently dropped.
+Workspace admins can connect Slack from **Settings → Connections** so teammates get their real-time alerts as Slack DMs instead of email: a customer replies, someone @mentions them in an internal note, new feedback comes in, a request is assigned to them, or a linked Linear, Jira or GitHub ticket is marked done. Under **Settings → Notifications** each member picks which alerts they get and whether they come by email or Slack; Slack falls back to email if the lookup or DM send fails, so no alert is silently dropped.
 
 Cloud comes with a Slack app registered. Self-host needs to bring its own, set:
 
@@ -292,15 +302,15 @@ SLACK_CLIENT_SECRET=...
 SLACK_SIGNING_SECRET=...
 ```
 
-Then register a Slack app at [api.slack.com/apps](https://api.slack.com/apps) with bot scopes `chat:write`, `im:write`, `users:read`, `users:read.email`, `app_mentions:read`, `commands`, `reactions:read`, `channels:history`, `groups:history`, `channels:read`, `groups:read` (the list in `apps/dashboard/lib/slack/install.ts`, also shown in the setup details under **Settings → Integrations**) and redirect URL `{dashboard origin}/api/integrations/slack/callback`. `SLACK_SIGNING_SECRET` (from the app's Basic Information) verifies the request signature on the `/crumb` command and the events endpoint. Optional: `SLACK_REDIRECT_URL` if the dashboard sits behind a proxy that mangles `x-forwarded-host`; `CRUMB_OAUTH_STATE_SECRET` if you want a dedicated HMAC key for the OAuth `state` of every provider (otherwise it falls back to `CRUMB_INBOUND_SECRET`, then the first provider client secret that's set).
+Then register a Slack app at [api.slack.com/apps](https://api.slack.com/apps) with bot scopes `chat:write`, `im:write`, `users:read`, `users:read.email`, `app_mentions:read`, `commands`, `reactions:read`, `channels:history`, `groups:history`, `channels:read`, `groups:read` (the list in `apps/dashboard/lib/slack/install.ts`, also shown in the setup details under **Settings → Connections**) and redirect URL `{dashboard origin}/api/integrations/slack/callback`. `SLACK_SIGNING_SECRET` (from the app's Basic Information) verifies the request signature on the `/crumb` command and the events endpoint. Optional: `SLACK_REDIRECT_URL` if the dashboard sits behind a proxy that mangles `x-forwarded-host`; `CRUMB_OAUTH_STATE_SECRET` if you want a dedicated HMAC key for the OAuth `state` of every provider (otherwise it falls back to `CRUMB_INBOUND_SECRET`, then the first provider client secret that's set).
 
 Slack user lookups are by email. Each workspace member is matched once to their Slack `user_id` and cached on first DM. Failed lookups (member's Slack email doesn't match their Crumb email) are retried after 24h.
 
-**Log a Slack message.** Two ways to turn a message into Crumb feedback without retyping it. The **Log to Crumb** message shortcut (on a message's ⋮ menu) opens the `/crumb` form filled from the message: its first line as the title, its text as the details, and the author's email and account when Crumb knows them. A **:crumb:** reaction files the message as a capture waiting in the inbox for triage. Both keep the message's permalink, author and channel, and both work in Slack Connect channels, where the author is often the customer. Only your teammates can use them (the same rule as `/crumb`). To enable them on a self-hosted Slack app: under **Interactivity & Shortcuts**, add a message shortcut with callback ID `crumb_log_message`; under **Event Subscriptions**, subscribe to the `reaction_added` bot event; add a custom emoji named `crumb` to your Slack workspace; and invite the Crumb bot to the channels you want to log from. The extra scopes mean workspaces connected before this shipped must re-connect from **Settings → Integrations**.
+**Log a Slack message.** Two ways to turn a message into Crumb feedback without retyping it. The **Log to Crumb** message shortcut (on a message's ⋮ menu) opens the `/crumb` form filled from the message: its first line as the title, its text as the details, and the author's email and account when Crumb knows them. A **:crumb:** reaction files the message as a capture waiting in the inbox for triage. Both keep the message's permalink, author and channel, and both work in Slack Connect channels, where the author is often the customer. Only your teammates can use them (the same rule as `/crumb`). To enable them on a self-hosted Slack app: under **Interactivity & Shortcuts**, add a message shortcut with callback ID `crumb_log_message`; under **Event Subscriptions**, subscribe to the `reaction_added` bot event; add a custom emoji named `crumb` to your Slack workspace; and invite the Crumb bot to the channels you want to log from. The extra scopes mean workspaces connected before this shipped must re-connect from **Settings → Connections**.
 
-**Request sizing (@mention).** On Cloud, Crumb sizes incoming requests right in Slack. @mention the bot on any message in a channel it belongs to and it replies privately to whoever mentioned it (in the thread when the mention is in one) with the request restated, the requester's account and its ARR, similar open requests and their combined ARR at stake, and a rough T-shirt scope (S/M/L/XL) grounded in your connected GitHub repo's README + file tree, with a confidence level. It reads only (nothing is written to the inbox) and degrades gracefully: no account match, no repo, or AI unavailable each produce a plain note rather than a wrong answer. Because the reply shows ARR and other accounts' requests, it answers only your teammates: the person mentioning it must be in the Slack workspace that installed Crumb and have the same email as a member of your Crumb workspace (anyone else gets a one-line refusal). The requester's account comes from the mentioner's email when it belongs to an account contact. A teammate's usually doesn't, so Crumb then matches the account the message names ("Acme wants SSO"). Every reply, in any channel, is visible only to the person who mentioned the bot. To enable it, add the `app_mentions:read` bot scope, then turn on **Event Subscriptions** with the Request URL `{dashboard origin}/api/integrations/slack/events` (the endpoint answers Slack's one-time challenge on save) and subscribe to the `app_mention` bot event. Because it adds a scope, workspaces connected before this shipped must re-connect from **Settings → Integrations** to grant it. Self-host builds answer the webhook but post a "needs Cloud AI" note; the sizing itself is Cloud-only.
+**Request sizing (@mention).** On Cloud, Crumb sizes incoming requests right in Slack. @mention the bot on any message in a channel it belongs to and it replies privately to whoever mentioned it (in the thread when the mention is in one) with the request restated, the requester's account and its ARR, similar open requests and their combined ARR at stake, and a rough T-shirt scope (S/M/L/XL) grounded in your connected GitHub repo's README + file tree, with a confidence level. It reads only (nothing is written to the inbox) and degrades gracefully: no account match, no repo, or AI unavailable each produce a plain note rather than a wrong answer. Because the reply shows ARR and other accounts' requests, it answers only your teammates: the person mentioning it must be in the Slack workspace that installed Crumb and have the same email as a member of your Crumb workspace (anyone else gets a one-line refusal). The requester's account comes from the mentioner's email when it belongs to an account contact. A teammate's usually doesn't, so Crumb then matches the account the message names ("Acme wants SSO"). Every reply, in any channel, is visible only to the person who mentioned the bot. To enable it, add the `app_mentions:read` bot scope, then turn on **Event Subscriptions** with the Request URL `{dashboard origin}/api/integrations/slack/events` (the endpoint answers Slack's one-time challenge on save) and subscribe to the `app_mention` bot event. Because it adds a scope, workspaces connected before this shipped must re-connect from **Settings → Connections** to grant it. Self-host builds answer the webhook but post a "needs Cloud AI" note; the sizing itself is Cloud-only.
 
-**Microsoft Teams.** Teams uses an incoming-webhook URL rather than OAuth: paste a channel's webhook under **Settings → Integrations** and Crumb posts the same close-the-loop events as Adaptive Cards. The `Test` button sends a sample card so you can confirm the wiring before going live.
+**Microsoft Teams.** Teams uses an incoming-webhook URL rather than OAuth: paste a channel's webhook under **Settings → Connections** and Crumb posts the same close-the-loop events as Adaptive Cards. The `Test` button sends a sample card so you can confirm the wiring before going live.
 
 ### Engineering integrations
 
@@ -324,12 +334,12 @@ ServiceNow and Azure DevOps (beta) connect from the same page. Crumb does not co
 
 ### Accounts, ARR and deals
 
-Crumb prioritizes by the revenue behind a request, so every account carries an ARR value. Connect **HubSpot** or **Salesforce** under **Settings → Integrations** and Crumb pulls your companies/accounts and their ARR, then matches incoming feedback to the right account. On Cloud it needs the Team plan. On self-host, register your own app:
+Crumb prioritizes by the revenue behind a request, so every account carries an ARR value. Connect **HubSpot** or **Salesforce** under **Settings → Connections** and Crumb pulls your companies/accounts and their ARR, then matches incoming feedback to the right account. On Cloud it needs the Team plan. On self-host, register your own app:
 
 - **HubSpot**: `HUBSPOT_CLIENT_ID` / `HUBSPOT_CLIENT_SECRET` (+ optional `HUBSPOT_ARR_PROPERTY` to preset the ARR property on self-host). Redirect URL `{dashboard origin}/api/integrations/hubspot/callback`.
 - **Salesforce**: `SALESFORCE_CLIENT_ID` / `SALESFORCE_CLIENT_SECRET` (+ `SALESFORCE_LOGIN_URL` for a sandbox / My Domain). Redirect URL `{dashboard origin}/api/integrations/salesforce/callback`.
 
-After connecting, an admin picks the CRM field that holds ARR (any number or currency field) on the integration's card. Nothing is assumed: the stock annual-revenue field is the customer company's own revenue, not what it pays you, so until a field is picked only account names sync. Line up fields under **Settings → Account mapping**. Connect-time sync and the **Sync now** button work immediately; to keep ARR fresh, hit `POST /api/v1/internal/crm-sync` on a schedule (header `X-Crumb-Sweep-Secret`, every hour for Salesforce). ARR you set by hand is marked manual, and a sync does not overwrite it.
+After connecting, an admin picks the CRM field that holds ARR (any number or currency field) on the integration's card. Nothing is assumed: the stock annual-revenue field is the customer company's own revenue, not what it pays you, so until a field is picked only account names sync. Line up fields under **Settings → Customer matching**. Connect-time sync and the **Sync now** button work immediately; to keep ARR fresh, hit `POST /api/v1/internal/crm-sync` on a schedule (header `X-Crumb-Sweep-Secret`, every hour for Salesforce). ARR you set by hand is marked manual, and a sync does not overwrite it.
 
 Salesforce also syncs parent accounts, contacts, renewal dates and opportunities. Install the [Crumb app for Salesforce](https://login.salesforce.com/packaging/installPackage.apexp?p0=04tgL000000pzmDQAQ) to send requests back as records and to show them on Account, Opportunity and Case pages ([source](integrations/salesforce/README.md)). HubSpot is read-only.
 
@@ -348,7 +358,7 @@ Behaviour:
 - **On every new item**: `POST /api/v1/items` fires a background classification against the workspace's non-parked roadmap items. If the model picks one with confidence > 0.55, a pending suggestion is stored. The customer never waits. The API responds before the LLM call.
 - **Inbox**: items with a pending suggestion show an `✨ User Management ✓ ✗` chip in the roadmap item column. Hover shows the model's one-line reason + confidence.
 - **Thread sidebar**: under the roadmap item card, an "AI suggests" panel appears when nothing's set yet, same accept/dismiss controls.
-- **Bulk**: select unclassified items in the inbox and click **Cluster selected** to batch-classify (capped at 25 per click to keep costs bounded).
+- **Bulk**: select unclassified items in the inbox and choose **Group selected** to batch-classify (capped at 25 per click to keep costs bounded).
 
 Runs on **aistack**: an OpenAI-compatible endpoint serving an open-weight model (`qwen-35b-8bit` by default); point `AISTACK_BASE_URL` / `AISTACK_MODEL` at your own inference host to use a different one. Accepted/dismissed history is kept so a later model rerun can supersede an earlier dismissal.
 
@@ -374,7 +384,7 @@ Turn it off per embed with `data-capture-logs="false"` on the widget `<script>` 
 
 ### Moving from Canny, Featurebase or UserVoice
 
-**Settings → Account mapping → Import requests** takes the CSV export from your old tool. Crumb finds the columns by their usual names (title, details, author email, company, status, votes), files each request under the author's account, maps the status, and adds the vote count to the request. Rows without a title or an author email are skipped. Imported requests email nobody.
+**Settings → Customer matching → Import requests** takes the CSV export from your old tool. Crumb finds the columns by their usual names (title, details, author email, company, status, votes), files each request under the author's account, maps the status, and adds the vote count to the request. Rows without a title or an author email are skipped. Imported requests email nobody.
 
 ### Account digests
 
@@ -384,7 +394,7 @@ Off by default. An admin turns them on in **Settings** (weekly or monthly). Each
 
 When a customer drops feedback through the widget, Crumb Cloud can attach a video-like replay of the last few minutes of their session, so the vendor sees what they were actually doing, not just what they wrote. Built on [rrweb](https://github.com/rrweb-io/rrweb) (MIT). Cloud-only.
 
-Enable per-workspace at **Settings → Integrations → Session record**. When on, the widget injects a second small bundle (`/widget-record.js`) after `/me` resolves; the launcher itself stays lean. Captured chunks flush every ~5s via `fetch`, with a `sendBeacon` final-flush on `pagehide`.
+Enable per-workspace at **Settings → Connections → Session record**. When on, the widget injects a second small bundle (`/widget-record.js`) after `/me` resolves; the launcher itself stays lean. Captured chunks flush every ~5s via `fetch`, with a `sendBeacon` final-flush on `pagehide`.
 
 What a replay contains, exactly:
 - Nothing leaves the browser until the customer turns on **Record my session** in the widget. From page load the recorder keeps only the last ~2 minutes in memory (never stored or sent); turning it on sends those minutes and records on, so the replay shows the moment before they opened the form. The choice is remembered for that tab and that customer; turning it off stops recording and drops what's in memory, and keeps it off until they turn it on again.
@@ -434,11 +444,11 @@ To embed it in your own product:
 
 (For trusted identity, pass a signed `data-user-jwt` instead of the plain `data-*` attributes; the API then trusts only the JWT's claims. **On Cloud the signed JWT is required**: the API rejects plain `data-*` identity with `401 jwt_required`; self-host still accepts plain attributes as a fallback.)
 
-In a single-page app, drive identity from JavaScript: `crumb.identify({ jwt })` after sign-in, `crumb.shutdown()` on sign-out, and `crumb.onTokenExpired(cb)` to hand the widget a fresh token when one expires. `data-app-version` (or `crumb.setContext({ app_version })`) sends your build with each new request, `data-locale` sets the widget's language, and `data-page-details="false"` sends only the page's path with a request, not its title, query string or referrer. On Cloud with AI on, customers can record a voice note that fills in the form for them; `data-voice="off"` hides that button. **Settings → Install** has copy-paste snippets for these and for `crumb.open()` and `crumb.onUnread()`.
+In a single-page app, drive identity from JavaScript: `crumb.identify({ jwt })` after sign-in, `crumb.shutdown()` on sign-out, and `crumb.onTokenExpired(cb)` to hand the widget a fresh token when one expires. `data-app-version` (or `crumb.setContext({ app_version })`) sends your build with each new request, `data-locale` sets the widget's language, and `data-page-details="false"` sends only the page's path with a request, not its title, query string or referrer. On Cloud with AI on, customers can record a voice note that fills in the form for them; `data-voice="off"` hides that button. **Settings → Widget → Install** has copy-paste snippets for these and for `crumb.open()` and `crumb.onUnread()`.
 
 ### Public roadmap and changelog pages
 
-A workspace can also publish two read-only pages that anyone with the link can open, no sign-in needed: `/<workspace-slug>/roadmap` (public roadmap items in Now, Next and Later, plus the ones that shipped lately) and `/<workspace-slug>/changelog` (changelog entries published as public). They never show customer names, accounts, feedback or counts. Both are off by default. An admin turns them on under **Settings → Branding → Public pages**, which then shows the two links to share. While they're off, both pages 404 and nobody who follows them is emailed. A workspace whose slug is one of Crumb's own paths (`inbox`, `settings` and so on) can't serve them.
+A workspace can also publish two read-only pages that anyone with the link can open, no sign-in needed: `/<workspace-slug>/roadmap` (public roadmap items in Now, Next and Later, plus the ones that shipped lately) and `/<workspace-slug>/changelog` (changelog entries published as public). They never show customer names, accounts, feedback or counts. Both are off by default. An admin turns them on under **Settings → Widget → Look and feel → Public pages**, which then shows the two links to share. While they're off, both pages 404 and nobody who follows them is emailed. A workspace whose slug is one of Crumb's own paths (`inbox`, `settings` and so on) can't serve them.
 
 Visitors can follow by email: one roadmap item from the roadmap (emailed when it moves) or every update from the changelog (emailed when a public entry is published). Follows are double opt-in. The form only mails a confirmation link, valid for 7 days, and nothing else is sent until it's clicked. Every update has an unsubscribe link (one-click in mail clients too) that stops all of that workspace's public updates to the address. The `replay-sweep` [maintenance job](#maintenance-cron) forgets follows left unconfirmed or unsubscribed once their confirmation link lapses.
 
@@ -458,7 +468,7 @@ All endpoints CORS-enabled (`Access-Control-Allow-Origin: *`) until auth narrows
 
 The full reference (customer API, MCP server, outgoing webhooks and operator endpoints, with request and response shapes) is in [docs/API.md](docs/API.md).
 
-**MCP server.** AI assistants (Claude Desktop, Cursor, any MCP client) can read and triage your feedback over the Model Context Protocol at `{dashboard origin}/api/mcp`. On Crumb Cloud, Claude users can connect [Crumb Feedback](https://claude.ai/directory/connectors/crumb-feedback) from Claude's directory. For ChatGPT or a self-hosted Crumb, add that address and sign in. For other clients, create a key under **Settings → API keys** and send it as `Authorization: Bearer <key>`; the key acts as the teammate who created it. Tools and limits: [docs/API.md](docs/API.md#mcp-server).
+**MCP server.** AI assistants (ChatGPT, Claude, Cursor, any MCP client) can work in Crumb over the Model Context Protocol at `{dashboard origin}/api/mcp`. On Crumb Cloud, Claude users can connect [Crumb Feedback](https://claude.ai/directory/connectors/crumb-feedback) from Claude's directory. For ChatGPT or a self-hosted Crumb, add that address and sign in. For other clients, create a key under **Settings → API keys** and send it as `Authorization: Bearer <key>`; the key acts as the teammate who created it. Tools and limits: [docs/API.md](docs/API.md#mcp-server).
 
 ### Try the create endpoint directly
 
@@ -513,7 +523,7 @@ This builds the dashboard image, brings Postgres up, waits for it to be healthy,
 
 1. While the database has no workspace, the dashboard prints a setup link to its logs on every start, in a box headed "Crumb first run". Read it with `docker compose logs dashboard`.
 2. Open the link and create your workspace and admin account. You're signed in when you finish. The link works once and expires after 60 minutes. For a fresh one, run `docker compose exec dashboard node packages/db/dist/cli.mjs setup-link`.
-3. Invite teammates from **Settings → Team**.
+3. Invite teammates from **Settings → Team & roles**.
 
 The link is built from `CRUMB_APP_URL`. When that's unset (as on a local run without a `.env`) you get only the `/onboard?token=…` path, so open it on your dashboard's address, e.g. `http://localhost:3000/onboard?token=…`. Once a workspace exists, nothing more is printed and `/onboard` without a link sends visitors to sign in.
 
@@ -595,7 +605,7 @@ Schedule the dump however you like (host cron, a sidecar) and ship the file off-
 
 ### Maintenance cron
 
-Four internal endpoints do scheduled work. Set `CRUMB_INTERNAL_SWEEP_SECRET`, then `POST` to each with the header `X-Crumb-Sweep-Secret: <secret>` (they return 503 until the secret is set):
+Eleven internal endpoints do scheduled work, and [DEPLOY.md](DEPLOY.md) has a crontab line for each. A small install needs these four. Set `CRUMB_INTERNAL_SWEEP_SECRET`, then `POST` to each with the header `X-Crumb-Sweep-Secret: <secret>` (they return 503 until the secret is set):
 
 - `/api/v1/internal/replay-sweep`, hourly: prunes orphaned uploads and replay sessions, enforces replay retention, drops aged usage events (a bounded batch per run), forgets public-page follows left unconfirmed or unsubscribed once their confirmation link lapses, and on Cloud renews the Jira status webhooks.
 - `/api/v1/internal/crm-sync`, every hour: refreshes accounts and ARR from a connected CRM.
@@ -607,7 +617,7 @@ curl -X POST -H "X-Crumb-Sweep-Secret: $CRUMB_INTERNAL_SWEEP_SECRET" \
   http://localhost:3000/api/v1/internal/replay-sweep
 ```
 
-DEPLOY.md has crontab lines that read the secret from `.env`.
+The crontab lines in DEPLOY.md read the secret from `.env`. Add the others for reply reminders, scheduled dashboards, notices to customers, Azure DevOps and ServiceNow tickets, and app reviews.
 
 ## License
 

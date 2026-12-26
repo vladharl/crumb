@@ -2,8 +2,8 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.vladharl/crumb",
   "title": "Crumb",
-  "description": "Customer feedback ranked by ARR: search requests, accounts and initiatives, and log new feedback.",
-  "version": "0.3.0",
+  "description": "Customer feedback ranked by ARR: answer requests, plan the roadmap, publish the changelog.",
+  "version": "0.4.0",
   "repository": { "url": "https://github.com/vladharl/crumb", "source": "github" },
   "websiteUrl": "https://crumb.localhostlabs.net/docs/mcp",
   "remotes": [

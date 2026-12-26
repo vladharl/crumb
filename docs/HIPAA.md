@@ -48,7 +48,7 @@ These are not things Crumb can do for you. Put them in your own HIPAA risk analy
 
 - **Encryption at rest.** Run Postgres and the file store on encrypted disks. Set `CRUMB_ENCRYPTION_KEY` (32 bytes, 64 hex characters), and keep it in a secrets manager (see [Secrets from files](../README.md#secrets-from-files)).
 - **Encryption in transit.** Serve Crumb over HTTPS only. Use TLS between Crumb and Postgres if they run on separate hosts.
-- **Access.** Use SSO with MFA (Settings > SSO and SCIM) and SCIM deprovisioning. Give **Open hidden health information** to as few people as you can, with an end date.
+- **Access.** Use SSO with MFA (Settings > Sign-in) and SCIM deprovisioning. Give **Open hidden health information** to as few people as you can, with an end date.
 - **Audit.** Send the security log to your SIEM with the `audit.event` webhook or `GET /api/v1/audit-events`. Entries are hash-chained and kept for at least 6 years.
 - **Backups.** Encrypt backups and test a restore. Set a retention that matches your policy.
 - **Email.** Notification emails carry request text after redaction. Send them through a mail provider that has signed a BAA with you, or turn email delivery off.

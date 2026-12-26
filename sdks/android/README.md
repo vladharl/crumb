@@ -54,7 +54,7 @@ Android 13 and newer ask the customer for `POST_NOTIFICATIONS`.
 crumb.submit(FeedbackType.BUG, "Order screen freezes", "After the tablet reconnects",
     files = listOf(FileInput(screenshot)))
 
-// one tap on a screen or feature (lands in Signals)
+// one tap on a screen or feature (shows in Reports, All feedback)
 crumb.react("Checkout", up = false, comment = "Too many steps")
 
 // these wait for the network, so call them off the main thread
