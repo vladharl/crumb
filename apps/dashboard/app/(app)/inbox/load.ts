@@ -24,6 +24,7 @@ import { active, isGroup, type Cond, type Query } from "@/lib/views/query";
 import type { InboxRow } from "./InboxTable";
 import { foundIds, mentionIds } from "./search-ids";
 import { readAsk, shownSort, viewOf, PAGE, type Ask, type InboxPage, type PickedRow, type Setup, type ViewRow } from "./view";
+import { inboxColumns } from "./columns";
 import { inboxFields } from "./view-query";
 
 /**
@@ -299,12 +300,12 @@ function needsOf(ask: Ask, s: Setup): Needs {
   const ranked = sort !== "newest";
   return {
     arr: ranked || on.has("reach"),
-    pipeline: sort === "pipeline" || sort === "score" || on.has("deals") || on.has("closes") || on.has("renewal"),
+    pipeline: sort === "pipeline" || sort === "score" || sort === "renewal" || on.has("deals") || on.has("closes") || on.has("renewal"),
     customers: on.has("customer"),
     tags: on.has("tag"),
     cohorts: on.has("cohort"),
     lines: on.has("product"),
-    fields: sort === "score" || [...on].some(f => f.startsWith("cf.")),
+    fields: sort === "score" || sort.startsWith("cf.") || [...on].some(f => f.startsWith("cf.")),
   };
 }
 
@@ -451,6 +452,7 @@ export async function loadSetup({ workspace, user }: Session): Promise<Setup & {
   const byName = (a: string, b: string) => a.localeCompare(b);
   // A role without "See ARR" gets ranked stand-ins (lib/arr-mask).
   const arrHidden = !can(perms, "arr.view");
+  const scoring = clientScoring(workspace.scoring, scoreFields(itemFields, accountFields), arrHidden);
   return {
     fields: inboxFields({
       people: people.filter(p => p.id !== user.id).map(p => ({ value: p.id, label: p.name })),
@@ -465,8 +467,8 @@ export async function loadSetup({ workspace, user }: Session): Promise<Setup & {
       pipeline: pipelineOn,
       severity: has!.severity,
     }),
-    scoring: clientScoring(workspace.scoring, scoreFields(itemFields, accountFields), arrHidden),
-    arrHidden, pipelineOn, meId: user.id, people, accountFields, itemFields,
+    columns: inboxColumns({ scoring, arrHidden, pipeline: pipelineOn, severity: has!.severity, tags: tagRows.length > 0, teams, lines, accountFields, itemFields }),
+    scoring, arrHidden, pipelineOn, meId: user.id, people, accountFields, itemFields,
   };
 }
 

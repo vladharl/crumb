@@ -109,6 +109,22 @@ describe.skipIf(!reachable && !process.env.CI)("requests over MCP (db)", () => {
     expect((await call("admin", "list_inbox", { tabs: "all" })).error).toMatch(/^Unknown argument "tabs"/);
   });
 
+  it("sorts by a column and shows the picked ones", async () => {
+    const r = await call("admin", "list_inbox", { sort: "ARR", columns: ["ARR", "customer", "Region", "Customers asking"], limit: 4 });
+    expect(r.sorted_by).toBe("ARR");
+    expect(r.requests.map((x: { account: string }) => x.account)).toEqual(["Birch", "Birch", "Birch", "Acme"]);
+    expect(r.requests[0].columns).toEqual({ ARR: 90000, Customer: "Birch", Region: null, "Customers asking": 1 });
+    expect(new URL(r.open_in_inbox, "https://x.test").search).toMatch(/^\?sort=arr&cols=customer\+arr\+reach\+cf\./);
+    expect((await call("admin", "list_inbox", { sort: "arr", reverse: true })).requests[0].account).toBe("Acme");
+    expect((await call("admin", "list_inbox")).requests[0].columns).toBeUndefined();
+    expect((await call("admin", "list_inbox", { reverse: true })).error).toMatch(/^reverse goes with/);
+    expect((await call("admin", "list_inbox", { sort: "Region" })).error).toMatch(/to sort by/);
+    expect((await call("admin", "list_inbox", { columns: ["Color"] })).error).toMatch(/^No column "Color"/);
+    expect((await call("admin", "list_workspace_options")).inbox_columns).toEqual(expect.arrayContaining(["ARR", "Region"]));
+    for (const a of [{ sort: "arr" }, { columns: ["ARR"] }]) expect((await call("noArr", "list_inbox", a)).error).toMatch(/can't see ARR/);
+    expect((await call("noArr", "list_workspace_options")).inbox_columns).not.toContain("ARR");
+  });
+
   it("shows a role without ARR no amount and no revenue order", async () => {
     const l = await call("noArr", "list_inbox", { sort: "revenue" });
     expect(l.sorted_by).toBe("newest");

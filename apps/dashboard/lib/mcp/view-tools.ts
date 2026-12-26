@@ -2,8 +2,9 @@ import "server-only";
 import { createView, deleteView, shareView, updateView } from "@/lib/views/actions";
 import { deleteInsightView, saveInsightView } from "@/app/(app)/insights/actions";
 import { loadBoard } from "@/app/(app)/initiatives/load";
+import { DEFAULT_COLUMNS, GROUP_OPTIONS, readFilters, viewQuery } from "@/app/(app)/inbox/view-query";
+import { shownColumns, type Column } from "@/app/(app)/inbox/columns";
 import { loadSetup } from "@/app/(app)/inbox/load";
-import { GROUP_OPTIONS, readFilters, viewQuery } from "@/app/(app)/inbox/view-query";
 import type { Session } from "@/lib/auth";
 import { describeQuery } from "@/lib/dashboards";
 import { can, may } from "@/lib/permissions";
@@ -13,7 +14,7 @@ import { GROUPS as BOARD_GROUPS, readRoadmap, roadmapFields, roadmapQuery, SORTS
 import type { Audience, Page } from "@/lib/views/url";
 import { appTool, bad, checkArgs, findTeammate, ok, text, type Args } from "./app-session";
 import { REPORT_FILTERS, reportQuery, reportViews, SECTION_KEYS } from "./report-tools";
-import { readInbox, SORTS, TABS } from "./request-read-tools";
+import { COLUMNS, readInbox, REVERSE, SORT, sortName, TABS } from "./request-read-tools";
 import { readBoard } from "./roadmap-tools";
 import { fieldsOut, findView, named } from "./views";
 
@@ -25,12 +26,12 @@ const PAGE = { type: "string", enum: PAGES };
 const PATHS = { inbox: "/inbox", roadmap: "/initiatives" } as const;
 
 const STATE = {
-  inbox: { tab: { type: "string", enum: Object.keys(TABS) }, sort: { type: "string", enum: SORTS }, group: { type: "string", enum: GROUP_OPTIONS.map(g => g.value) }, assignee: { type: "string" }, query: { type: "string" }, filters: { type: "array", maxItems: 20, items: { type: "object" } }, match: { type: "string", enum: ["all", "any"] } },
+  inbox: { tab: { type: "string", enum: Object.keys(TABS) }, sort: SORT, reverse: REVERSE, columns: COLUMNS, group: { type: "string", enum: GROUP_OPTIONS.map(g => g.value) }, assignee: { type: "string" }, query: { type: "string" }, filters: { type: "array", maxItems: 20, items: { type: "object" } }, match: { type: "string", enum: ["all", "any"] } },
   roadmap: { layout: { type: "string", enum: ["board", "list"] }, sort: { type: "string", enum: BOARD_SORTS.map(o => o.value) }, group: { type: "string", enum: BOARD_GROUPS.map(g => g.value) }, filters: { type: "array", maxItems: 20, items: { type: "object" } }, match: { type: "string", enum: ["all", "any"] } },
   reports: { section: { type: "string", enum: SECTION_KEYS }, ...REPORT_FILTERS },
 };
 
-async function fieldsOf(s: Session, page: Page): Promise<{ fields: Field[]; arrHidden: boolean }> {
+async function fieldsOf(s: Session, page: Page): Promise<{ fields: Field[]; arrHidden: boolean; columns?: Column[] }> {
   if (page === "inbox") return loadSetup(s);
   return { fields: roadmapFields((await loadBoard(s)).lists), arrHidden: !can(s.user.perms!, "arr.view") };
 }
@@ -54,14 +55,14 @@ export const VIEW_READ_TOOLS = [
       const out: Record<string, unknown> = {};
       for (const page of ["inbox", "roadmap"] as const) {
         if (args.page && args.page !== page) continue;
-        const [views, { fields, arrHidden }, team] = await Promise.all([loadViews(session, page), fieldsOf(session, page), shareWith(session)]);
+        const [views, { fields, arrHidden, columns = [] }, team] = await Promise.all([loadViews(session, page), fieldsOf(session, page), shareWith(session)]);
         const name = new Map(team.map(t => [t.id, t.name]));
         out[page] = views.map(v => {
           const p = new URLSearchParams(v.query), r = page === "roadmap" ? readRoadmap(p) : null, i = page === "inbox" ? readFilters(p) : null;
           return {
             id: v.id, name: v.name, mine: v.mine, shared_with: v.audience === "some" ? (v.mine ? v.people.flatMap(id => name.get(id) ?? []) : "you and others") : v.audience,
-            filters: describe(active((r ?? i)!.q, fields, arrHidden).q, fields) || null, sort: (r ?? i)!.sort, group: (r ?? i)!.group,
-            ...(i ? { tab: Object.entries(TABS).find(([, t]) => t === i.tab)![0], search: p.get("q") } : { layout: r!.as }), link: link(`${PATHS[page]}?view=${v.id}`),
+            filters: describe(active((r ?? i)!.q, fields, arrHidden).q, fields) || null, sort: i ? sortName(i.sort, { columns }) : r!.sort, group: (r ?? i)!.group,
+            ...(i ? { tab: Object.entries(TABS).find(([, t]) => t === i.tab)![0], search: p.get("q"), reverse: i.reverse, columns: shownColumns(columns, i.cols ?? DEFAULT_COLUMNS).map(c => c.label) } : { layout: r!.as }), link: link(`${PATHS[page]}?view=${v.id}`),
           };
         });
         if (args.page) out.filter_fields = fieldsOut(fields, arrHidden);
@@ -81,7 +82,7 @@ export const VIEW_WRITE_TOOLS = [
     name: "save_view",
     writes: true,
     description:
-      "Save a view of the Inbox, the roadmap or Reports under a name, or change one with view. state is what the page shows: for inbox the arguments of list_inbox (tab, sort, assignee, query, filters, match) and group, for roadmap layout, sort, group, filters and match, for reports section and the filters of get_report. Report views can't be changed: delete one and save it again. Changing a shared view changes it for everyone who has it.",
+      "Save a view of the Inbox, the roadmap or Reports under a name, or change one with view. state is what the page shows: for inbox the arguments of list_inbox (tab, sort, reverse, columns, assignee, query, filters, match) and group, for roadmap layout, sort, group, filters and match, for reports section and the filters of get_report. Report views can't be changed: delete one and save it again. Changing a shared view changes it for everyone who has it.",
     input: {
       properties: {
         page: PAGE, view: { type: "string", description: "The name or id of the one to change. Leave it out for a new one." }, name: { type: "string", description: "For a new one, up to 60 characters." },

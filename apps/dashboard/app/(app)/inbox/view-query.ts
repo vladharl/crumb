@@ -10,7 +10,7 @@ import { ARR_BANDS, NOT_SET, readAccountFilters } from "@/lib/account-filters";
 import { EMPTY, ME, NONE, matches, parseFilter, writeFilter, type Cond, type Field, type Query, type Read } from "@/lib/views/query";
 
 // The inbox's working view lives in the URL, so a link or Back lands on the
-// same rows: the tab, the owner, the sort, the grouping, the filter (`f`,
+// same rows: the tab, the owner, the sort, the grouping, the columns, the filter (`f`,
 // lib/views/query) and the search (`q`, kept by the table as you type). Saved
 // views store the canonical string. Pure, so the parsing and the row filters
 // are unit-tested.
@@ -20,7 +20,8 @@ import { EMPTY, ME, NONE, matches, parseFilter, writeFilter, type Cond, type Fie
 // them into the same conditions, and the next change writes `f`.
 
 export type Tab = "yours" | "others" | "waiting" | "closed" | "mine" | "all" | "eng-done";
-export type SortMode = "newest" | "revenue" | "pipeline" | "score";
+/** "newest" and "revenue" are orders of their own. The rest are a column's (columns.ts), `cf.<id>` a field of the workspace. */
+export type SortMode = "newest" | "revenue" | "arr" | "score" | "pipeline" | "reach" | "renewal" | `cf.${string}`;
 export type GroupMode = "none" | "owner" | "customer" | "status" | "type";
 
 export const INITIATIVE_NONE = NONE;
@@ -30,13 +31,31 @@ export const ASSIGNEE_NONE = "none";
 export type InboxFilters = {
   tab: Tab;
   sort: SortMode;
+  /** A column's sort the other way around. */
+  reverse: boolean;
   group: GroupMode;
+  /** Ids of the columns to show, or null for the usual ones. */
+  cols: string[] | null;
   assignee: string | null;   // ASSIGNEE_ME, ASSIGNEE_NONE or a member id
   q: Query;
 };
 
 /** Every filter off. */
-export const NO_FILTERS: InboxFilters = { tab: "yours", sort: "newest", group: "none", assignee: null, q: EMPTY };
+export const NO_FILTERS: InboxFilters = { tab: "yours", sort: "newest", reverse: false, group: "none", cols: null, assignee: null, q: EMPTY };
+
+/** The columns the table has until someone picks others. */
+export const DEFAULT_COLUMNS: readonly string[] = ["customer", "item", "status", "owner", "due"];
+const COLUMN_IDS = ["customer", "arr", "score", "pipeline", "reach", "item", "type", "severity", "status", "owner", "team", "product", "tags", "renewal", "created", "due"];
+const OWN_FIELD = /^cf\.[\w-]{1,64}$/;
+
+/** Picked columns in one order, or null when they are the usual ones. */
+export function cleanColumns(ids: readonly string[]): string[] | null {
+  const own = [...new Set(ids.filter(id => OWN_FIELD.test(id)))].sort().slice(0, 100);
+  const out = [...COLUMN_IDS.filter(id => ids.includes(id)), ...own];
+  return out.join() === DEFAULT_COLUMNS.join() ? null : out;
+}
+/** `cols=customer arr`, or `cols=none` for the request alone. */
+const readColumns = (v: string | null) => (!v ? null : v === "none" ? [] : (c => (c?.length ? c : null))(cleanColumns(v.split(" "))));
 
 export const GROUP_OPTIONS: ReadonlyArray<{ value: GroupMode; label: string }> = [
   { value: "none", label: "Nothing" }, { value: "owner", label: "Owner" }, { value: "customer", label: "Customer" }, { value: "status", label: "Status" }, { value: "type", label: "Type" },
@@ -48,7 +67,10 @@ export const TYPE_OPTIONS = [
 ];
 
 const TABS: ReadonlySet<string> = new Set<Tab>(["yours", "others", "waiting", "closed", "mine", "all", "eng-done"]);
-const SORTS: ReadonlySet<string> = new Set<SortMode>(["newest", "revenue", "pipeline", "score"]);
+const SORTS: ReadonlySet<string> = new Set<SortMode>(["newest", "revenue", "arr", "score", "pipeline", "reach", "renewal"]);
+/** Sorts that can be turned around. */
+export const isColumnSort = (s: SortMode) => s !== "newest" && s !== "revenue";
+const readSort = (v: string | null) => ((v && OWN_FIELD.test(v) ? v : pick(v, SORTS)) ?? "newest") as SortMode;
 const GROUPS: ReadonlySet<string> = new Set(GROUP_OPTIONS.map(g => g.value));
 const PIPES: ReadonlySet<string> = new Set(PIPELINE_FILTERS.map(f => f.value));
 const CLOSES: ReadonlySet<string> = new Set(CLOSE_WINDOWS.map(f => f.value));
@@ -90,10 +112,13 @@ function linked(p: URLSearchParams): Cond[] {
 export function readFilters(p: URLSearchParams): InboxFilters {
   const f = parseFilter(p.get("f"));
   const of = f.of.length ? [] : linked(p);
+  const sort = readSort(p.get("sort"));
   return {
     tab: (pick(p.get("tab"), TABS) ?? "yours") as Tab,
-    sort: (pick(p.get("sort"), SORTS) ?? "newest") as SortMode,
+    sort,
+    reverse: isColumnSort(sort) && p.get("rev") === "1",
     group: (pick(p.get("group"), GROUPS) ?? "none") as GroupMode,
+    cols: readColumns(p.get("cols")),
     assignee: idParam(p.get("assignee")),
     q: of.length ? { join: "and", of } : f,
   };
@@ -103,11 +128,13 @@ export function readFilters(p: URLSearchParams): InboxFilters {
 export function withFilters(params: URLSearchParams, f: InboxFilters): URLSearchParams {
   const out = new URLSearchParams(params);
   for (const k of [...out.keys()]) if (k.startsWith("cf.")) out.delete(k);
-  for (const k of ["tab", "assignee", "sort", "group", "f", ...ONE_VALUE]) out.delete(k);
+  for (const k of ["tab", "assignee", "sort", "rev", "group", "cols", "f", ...ONE_VALUE]) out.delete(k);
   if (f.tab !== "yours") out.set("tab", f.tab);
   if (f.assignee) out.set("assignee", f.assignee);
   if (f.sort !== "newest") out.set("sort", f.sort);
+  if (f.reverse && isColumnSort(f.sort)) out.set("rev", "1");
   if (f.group !== "none") out.set("group", f.group);
+  if (f.cols) out.set("cols", f.cols.join(" ") || "none");
   const q = writeFilter(f.q);
   if (q) out.set("f", q);
   return out;

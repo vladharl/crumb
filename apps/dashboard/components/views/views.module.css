@@ -143,7 +143,7 @@
 /* ── Display ─────────────────────────────────────────────── */
 .display { display: flex; flex-direction: column; gap: 8px; }
 .displayRow { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 30px; font-size: var(--fs-sm); }
-.displayRow > :global(.dd) { flex: 0 0 160px; }
+.displayRow > :global(.dd), .displayRow > :global(.dd-inline) { flex: 0 0 160px; min-width: 0; }
 
 /* ── Share and save ──────────────────────────────────────── */
 .form { display: flex; flex-direction: column; gap: 10px; }

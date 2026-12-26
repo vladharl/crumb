@@ -967,9 +967,9 @@ These do what the Inbox and a request's page do, with the same rules. `tools/lis
 
 | Tool | Kind | What it does |
 | --- | --- | --- |
-| `list_inbox` | read | The Inbox: tabs, sorts, search and filters, with owner, whose turn it is, due time and revenue at stake |
+| `list_inbox` | read | The Inbox: tabs, sorts, search, filters and columns, with owner, whose turn it is, due time and revenue at stake |
 | `get_item_context` | read | What surrounds one request: demand, deals, tickets, fields, evidence, page and device, recording summary, who an email would reach |
-| `list_workspace_options` | read | Teammates, teams, tags, roadmap items, custom fields and the filters `list_inbox` takes |
+| `list_workspace_options` | read | Teammates, teams, tags, roadmap items, custom fields and the filters, columns and sorts `list_inbox` takes |
 | `find_duplicates` | read | Requests that ask for the same thing, and who a merge would email |
 | `list_untold` | read | Customers who still have to hear the outcome |
 | `list_review_queue` | read | Messages, reviews and customer posts that wait to be sorted |
@@ -1047,7 +1047,7 @@ These do what the Roadmap, Areas, Changelog and Message many customers pages do.
 | `list_dashboards`, `list_saved_views` | read | Dashboards with their cards and schedule. Saved views of the Inbox, the roadmap and Reports, with the fields a filter can use |
 | `get_summary` | read | The AI summary of a customer, roadmap item or product area, and whether it is out of date |
 | `save_dashboard`, `delete_dashboard` | write | Dashboards, with who gets them by email or in Slack |
-| `save_view`, `delete_view` | write | Saved views, for you, some teammates or everyone |
+| `save_view`, `delete_view` | write | Saved views, with their filter, sort and Inbox columns, for you, some teammates or everyone |
 | `set_reply_target` | write | How fast the team wants to send a first reply |
 | `refresh_summary` | write | Crumb's AI writes a new summary, on Cloud. One AI action |
 | `list_topics`, `list_feedback`, `compare_releases` | read | Reviews and comments that aren't requests, the topics they sit in, and one app version next to the one before |

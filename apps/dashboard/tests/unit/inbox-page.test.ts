@@ -5,8 +5,10 @@ import {
   accountUsers, accounts, crmOpportunities, customerNotifications, db, itemOpportunities, items, itemTags, queues, replies, statusEvents, tags, workspaces, workspaceUsers,
 } from "@crumb/db";
 import { lightRows, loadItems } from "@/app/(app)/inbox/load";
+import { inboxColumns } from "@/app/(app)/inbox/columns";
 import { inboxFields } from "@/app/(app)/inbox/view-query";
 import { askKey, moved, readAsk, viewOf, type Setup, type ViewRow } from "@/app/(app)/inbox/view";
+import type { FieldDef } from "@/lib/custom-fields";
 import type { InboxRow } from "@/app/(app)/inbox/InboxTable";
 
 // A big inbox is filtered, sorted and counted on the server over light rows,
@@ -60,12 +62,15 @@ beforeAll(async () => {
 });
 afterAll(async () => { await db.delete(workspaces).where(eq(workspaces.id, ws)); });
 
+const SCORING = { name: "RICE", formula: "reach * impact + wait", fields: [], usesRevenue: false };
+const SIZE = { id: "size", label: "Size", type: "number", options: [] } as unknown as FieldDef;
 const setup = (over: Partial<Setup> = {}): Setup => ({
+  columns: inboxColumns({ scoring: SCORING, arrHidden: !!over.arrHidden, pipeline: true, severity: true, tags: true, teams: [], lines: [], accountFields: [], itemFields: [SIZE] }),
   fields: inboxFields({
     people: [{ value: mate, label: "Bo" }], customers: [...new Map(full.map(r => [r.accountId, { value: r.accountId, label: r.accountName }])).values()],
     initiatives: [], lines: [], queues: [], cohorts: [], tags: ["export"], fields: [], lanes: false, pipeline: true, severity: true,
   }),
-  scoring: { name: "RICE", formula: "reach * impact + wait", fields: [], usesRevenue: false },
+  scoring: SCORING,
   arrHidden: false, pipelineOn: true, meId: me, people: [{ id: me, name: "Ann" }, { id: mate, name: "Bo" }], ...over,
 });
 const key = (qs: string, merged = false, saved = false) => askKey(new URLSearchParams(qs), merged, saved);
@@ -87,7 +92,7 @@ describe("a page of the inbox", () => {
 
   it("shows the same view from either, in every tab, sort and group", () => {
     for (const tab of ["yours", "others", "waiting", "closed", "mine", "all", "eng-done"]) {
-      for (const sort of ["newest", "revenue", "pipeline", "score"]) {
+      for (const sort of ["newest", "revenue", "pipeline", "score", "arr", "arr&rev=1", "pipeline&rev=1", "reach", "renewal", "cf.size"]) {
         for (const group of ["none", "owner", "customer", "status", "type"]) {
           const ask = readAsk(key(`tab=${tab}&sort=${sort}&group=${group}`, group === "status"));
           const [a, b] = [viewOf(full, setup(), ask, NOW), viewOf(light, setup(), ask, NOW, () => true)];
@@ -111,7 +116,7 @@ describe("a page of the inbox", () => {
   });
 
   it("keeps the order of the whole view when it orders the first rows again", () => {
-    for (const qs of ["", "group=customer", "sort=revenue&tab=all", "tab=all&group=owner"]) {
+    for (const qs of ["", "group=customer", "sort=revenue&tab=all", "tab=all&group=owner", "tab=all&sort=arr&rev=1", "tab=all&sort=cf.size"]) {
       const ask = readAsk(key(qs));
       const all = viewOf(full, setup(), ask, NOW).rows;
       expect(viewOf(all.slice(0, 4), setup(), ask, NOW).rows.map(r => r.id)).toEqual(all.slice(0, 4).map(r => r.id));
@@ -125,9 +130,29 @@ describe("a page of the inbox", () => {
     expect(shown(setup({ arrHidden: true })).map(r => r.id)).toEqual(full.filter(r => !r.mergedIntoId).map(r => r.id));
   });
 
+  it("sorts by a column either way, with nothing in it last", () => {
+    const by = (qs: string, s = setup()) => viewOf(full, s, readAsk(key(`tab=all&${qs}`)), NOW).rows;
+    const arr = by("sort=arr").map(r => r.arrAtStakeCents), up = by("sort=arr&rev=1").map(r => r.arrAtStakeCents);
+    const set = (l: number[]) => l.filter(n => n > 0);
+    expect(set(arr)).toEqual([...set(arr)].sort((a, b) => b - a));
+    expect(set(up)).toEqual([...set(arr)].reverse());
+    expect([arr.at(-1), up.at(-1)]).toEqual([0, 0]);
+    expect(by("sort=cf.size")[0]!.shortId).toBe("FB-2");
+    // The soonest renewal first.
+    const renews = by("sort=renewal").flatMap(r => r.pipeline.nextRenewalMs ?? []);
+    expect(renews.length).toBeGreaterThan(1);
+    expect(renews).toEqual([...renews].sort((a, b) => a - b));
+    // Amounts are no order for a role that can't see them, and a field that is gone is none for anyone.
+    const plain = by("").map(r => r.id);
+    for (const qs of ["sort=arr", "sort=arr&rev=1", "sort=pipeline"]) expect(by(qs, setup({ arrHidden: true })).map(r => r.id)).toEqual(plain);
+    expect(by("sort=cf.gone").map(r => r.id)).toEqual(plain);
+  });
+
   it("asks for the view, the merged ones and a saved view in one key", () => {
     const ask = readAsk(key("q=%20export%20&tab=all&compose=1", true, true));
     expect(ask).toMatchObject({ query: "export", merged: true, saved: true, filters: { tab: "all" } });
+    // Picking columns loads nothing.
+    expect(key("tab=all&cols=arr")).toBe(key("tab=all"));
     expect(key("tab=all&q=x")).toBe(key("compose=1&q=x&tab=all"));
   });
 });
