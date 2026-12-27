@@ -3,7 +3,9 @@
 import { useState } from "react";
 import { useTransition } from "@/lib/use-save";
 import { useRouter } from "next/navigation";
-import { Btn, Dropdown } from "@crumb/ui";
+import { Btn, Dropdown, Ic } from "@crumb/ui";
+import { ActionMenu } from "@/components/ActionMenu";
+import { Dialog } from "@/components/Dialog";
 import { useToast } from "@/components/toast";
 import { useConfirm } from "@/components/confirm";
 import { useLeaveGone } from "@/components/fresh";
@@ -42,45 +44,62 @@ export function TopicEditor({ topic, parents, others }: { topic: T; parents: Opt
       return r.ok;
     });
   };
-  const merge = async () => {
-    const target = others.find(o => o.id === into);
-    if (!target) return;
-    if (!(await confirm({ title: `Merge ${topic.name} into ${target.name}?`, body: "All its feedback moves over, and this topic goes away.", confirmLabel: "Merge" }))) return;
-    run({ kind: "merge", intoId: into }, `Merged into ${target.name}.`);
-  };
+  const target = others.find(o => o.id === into);
+  const shut = () => { if (!busy) setMode(null); };
 
   return (
-    <div className={s.form}>
-      <div className={s.actions}>
-        {topic.status === "emerging" && <Btn sm variant="primary" disabled={busy} onClick={() => run({ kind: "confirm" }, "Kept. It is a regular topic now.")}>Keep this topic</Btn>}
-        <Btn sm variant="ghost" disabled={busy} onClick={() => setMode(mode === "rename" ? null : "rename")}>Rename</Btn>
-        {!topic.hasChildren && <Btn sm variant="ghost" disabled={busy} onClick={() => setMode(mode === "move" ? null : "move")}>Move</Btn>}
-        <Btn sm variant="ghost" disabled={busy || others.length === 0} onClick={() => setMode(mode === "merge" ? null : "merge")}>Merge</Btn>
-        <Btn sm variant="ghost" disabled={busy} onClick={retire}>Retire</Btn>
-      </div>
+    <>
+      {topic.status === "emerging" && <Btn sm variant="primary" disabled={busy} onClick={() => run({ kind: "confirm" }, "Kept. It is a regular topic now.")}>Keep this topic</Btn>}
+      <ActionMenu label="Change this topic" icon={<Ic.more style={{ width: 14, height: 14 }} />} disabled={busy} actions={[
+        { label: "Rename", onPick: () => setMode("rename") },
+        ...(topic.hasChildren ? [] : [{ label: "Move", onPick: () => setMode("move") }]),
+        { label: "Merge", onPick: () => setMode("merge"), disabled: others.length === 0 },
+        { label: "Retire", onPick: () => void retire() },
+      ]} />
       {mode === "rename" && (
-        <>
-          <div className={s.grid}>
+        <Dialog label="Rename topic" onClose={shut} className="sheet" style={{ padding: 20 }}>
+          <form className="col gap-3" onSubmit={e => { e.preventDefault(); if (name.trim()) run({ kind: "rename", name, description: description || null }, "Saved."); }}>
+            <h3 className="serif" style={{ margin: 0, fontSize: 18 }}>Rename topic</h3>
             <label className={s.field}>Name<input className={s.input} value={name} maxLength={80} autoFocus onChange={e => setName(e.target.value)} /></label>
             <label className={s.field}>What belongs here<input className={s.input} value={description} maxLength={300} onChange={e => setDescription(e.target.value)} /></label>
-          </div>
-          <div className={s.actions}><Btn sm variant="primary" disabled={busy || !name.trim()} onClick={() => run({ kind: "rename", name, description: description || null }, "Saved.")}>Save</Btn></div>
-        </>
+            <div className={s.actions} style={{ justifyContent: "flex-end" }}>
+              <Btn sm type="button" onClick={shut} disabled={busy}>Cancel</Btn>
+              <Btn sm variant="primary" type="submit" disabled={busy || !name.trim()}>Save</Btn>
+            </div>
+          </form>
+        </Dialog>
       )}
       {mode === "move" && (
-        <div className={s.actions}>
-          <Dropdown size="sm" ariaLabel="Inside" value={parent} onChange={setParent} searchable={parents.length > 8}
-            options={[{ value: "", label: "Top level" }, ...parents.map(p => ({ value: p.id, label: p.name }))]} buttonStyle={{ width: "auto", minWidth: 200 }} />
-          <Btn sm variant="primary" disabled={busy || parent === (topic.parentId ?? "")} onClick={() => run({ kind: "move", parentId: parent || null }, "Moved.")}>Move</Btn>
-        </div>
+        <Dialog label={`Move ${topic.name}`} onClose={shut} className="sheet" style={{ padding: 20 }}>
+          <div className="col gap-3">
+            <h3 className="serif" style={{ margin: 0, fontSize: 18 }}>Move {topic.name}</h3>
+            <div className={s.field}>Inside
+              <Dropdown ariaLabel="Inside" value={parent} onChange={setParent} searchable={parents.length > 8} buttonStyle={{ width: "100%" }}
+                options={[{ value: "", label: "Top level" }, ...parents.map(p => ({ value: p.id, label: p.name }))]} />
+            </div>
+            <div className={s.actions} style={{ justifyContent: "flex-end" }}>
+              <Btn sm onClick={shut} disabled={busy}>Cancel</Btn>
+              <Btn sm variant="primary" disabled={busy || parent === (topic.parentId ?? "")} onClick={() => run({ kind: "move", parentId: parent || null }, "Moved.")}>Move</Btn>
+            </div>
+          </div>
+        </Dialog>
       )}
       {mode === "merge" && (
-        <div className={s.actions}>
-          <Dropdown size="sm" ariaLabel="Merge into" placeholder="Merge into…" value={into} onChange={setInto} searchable={others.length > 8}
-            options={others.map(o => ({ value: o.id, label: o.name }))} buttonStyle={{ width: "auto", minWidth: 220 }} />
-          <Btn sm variant="primary" disabled={busy || !into} onClick={merge}>Merge</Btn>
-        </div>
+        <Dialog label={`Merge ${topic.name}`} onClose={shut} className="sheet" style={{ padding: 20 }}>
+          <div className="col gap-3">
+            <h3 className="serif" style={{ margin: 0, fontSize: 18 }}>Merge {topic.name}</h3>
+            <p className="text-sm muted" style={{ margin: 0 }}>All its feedback moves over, and this topic goes away.</p>
+            <div className={s.field}>Into
+              <Dropdown ariaLabel="Merge into" placeholder="Pick a topic…" value={into} onChange={setInto} searchable={others.length > 8} buttonStyle={{ width: "100%" }}
+                options={others.map(o => ({ value: o.id, label: o.name }))} />
+            </div>
+            <div className={s.actions} style={{ justifyContent: "flex-end" }}>
+              <Btn sm onClick={shut} disabled={busy}>Cancel</Btn>
+              <Btn sm variant="primary" disabled={busy || !target} onClick={() => target && run({ kind: "merge", intoId: into }, `Merged into ${target.name}.`)}>Merge</Btn>
+            </div>
+          </div>
+        </Dialog>
       )}
-    </div>
+    </>
   );
 }

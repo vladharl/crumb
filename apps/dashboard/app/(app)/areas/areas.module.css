@@ -28,7 +28,7 @@
 .treeBranch:last-child::after { content: ""; position: absolute; left: -25px; top: calc(50% + 1px); bottom: -2px; border-left: 3px solid var(--bg); }
 .treeNode {
   position: relative; display: flex; flex-direction: column; gap: 4px; padding: 10px 12px;
-  background: var(--surface); border: 1px solid var(--hair); border-left: 3px solid var(--tone);
+  background: var(--surface); border: 1px solid var(--hair);
   border-radius: var(--r-sm); text-decoration: none; color: inherit;
 }
 .treeNode::after { content: ""; position: absolute; right: -25px; top: 50%; width: 24px; border-top: 1px solid var(--hair-strong); }
@@ -75,7 +75,7 @@
 .orgStack { display: flex; flex-direction: column; gap: 8px; padding-left: 14px; margin-left: 14px; border-left: 1px solid var(--hair-strong); }
 .orgCard {
   position: relative; display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; background: var(--surface);
-  border: 1px solid var(--hair); border-left: 3px solid var(--tone); border-radius: var(--r-sm); text-decoration: none; color: inherit;
+  border: 1px solid var(--hair); border-radius: var(--r-sm); text-decoration: none; color: inherit;
 }
 .orgCard::before { content: ""; position: absolute; left: -15px; top: 18px; width: 14px; border-top: 1px solid var(--hair-strong); }
 .orgGroup { display: flex; flex-direction: column; gap: 8px; }
@@ -92,7 +92,7 @@
   display: grid; grid-template-columns: minmax(0, 1fr) 60px 80px 150px 100px; gap: 12px; align-items: center;
   padding: 8px 16px 8px calc(16px + var(--depth, 0) * 24px); border-bottom: 1px solid var(--hair);
 }
-.outRow[aria-current] { box-shadow: inset 3px 0 0 var(--accent); }
+.outRow[aria-current] { background: var(--accent-soft); }
 .outHead { font-size: var(--fs-xs); color: var(--mute); }
 .outName { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .outName a { color: var(--text); text-decoration: none; }
@@ -114,7 +114,7 @@ details[open] > summary .outName::before { transform: rotate(90deg); }
 .icNest { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .icBlock {
   box-sizing: border-box; min-height: 46px; display: flex; flex-direction: column; justify-content: center; gap: 1px; padding: 4px 10px;
-  border-radius: var(--r-sm); background: var(--tone-soft, var(--surface-2)); border-left: 3px solid var(--tone, var(--hair-strong));
+  border-radius: var(--r-sm); background: var(--tone-soft, var(--surface-2));
   text-decoration: none; color: var(--text); overflow: hidden;
 }
 .icBlock:hover, .icBlock[aria-current] { outline: 2px solid var(--tone, var(--accent)); outline-offset: -2px; }

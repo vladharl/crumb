@@ -63,7 +63,7 @@ export default async function Releases(props: { searchParams?: Promise<Record<st
 
   return (
     <div className={s.page}>
-      <PageHead crumb="Reports" title="App releases and reviews" />
+      <PageHead title="App releases and reviews" />
       <SignalsToolbar path="/signals/releases" query={query} options={{ ...options, versions: [] }} resultCount={releases.length} />
       {!platform || releases.length === 0 ? (
         <Card><div className={s.empty}>No app versions in this range yet. Versions come from App Store, TestFlight and Google Play, or from <span className="mono">crumb.setContext({"{ app_version }"})</span> in the widget.</div></Card>

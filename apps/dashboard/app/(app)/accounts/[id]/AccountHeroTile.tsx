@@ -38,7 +38,6 @@ export async function AccountHeroTile({ accountId }: { accountId: string }) {
           <Avatar kind="ink" size="xl">{firstLetter(account.name)}</Avatar>
           <div className="col gap-2 grow" style={{ minWidth: "fit-content" }}>
             <div className="row gap-3 center" style={{ flexWrap: "wrap" }}>
-              <span className="serif" style={{ fontSize: 32, lineHeight: 1.1 }}>{account.name}</span>
               <AccountArrEdit accountId={account.id} arrCents={arrHidden ? maskOne(account.arrCents) : account.arrCents} canEdit={canEdit} />
               {arrFrom && <span className="text-xs muted">{arrFrom}</span>}
               {account.since && <Pill>since {sinceLabel}</Pill>}
@@ -51,14 +50,14 @@ export async function AccountHeroTile({ accountId }: { accountId: string }) {
           <div className="row gap-6 hero-stats" style={{ alignItems: "flex-end", flexWrap: "wrap" }}>
             {[
               // statusMix buckets: the first two hold two statuses each.
-              [String(stats.open),     "Open / In review"],
-              [String(stats.progress), "Planned / In progress"],
-              [String(stats.shipped),  STATUS_LABELS.shipped],
-              [String(stats.declined), STATUS_LABELS.declined],
-              [String(stats.deferred), STATUS_LABELS.deferred],
-              // Closed by the customer: only when there are some, so the numbers add up to Requests below.
-              ...(stats.otherClosed > 0 ? [[String(stats.otherClosed), STATUS_LABELS.resolved] as const] : []),
-            ].map(([n, l]) => (
+              [stats.open,        "Open / In review"] as const,
+              [stats.progress,    "Planned / In progress"] as const,
+              [stats.shipped,     STATUS_LABELS.shipped] as const,
+              [stats.declined,    STATUS_LABELS.declined] as const,
+              [stats.deferred,    STATUS_LABELS.deferred] as const,
+              // Closed by the customer, so the numbers add up to Requests below.
+              [stats.otherClosed, STATUS_LABELS.resolved] as const,
+            ].filter(([n]) => n > 0).map(([n, l]) => (
               <div key={l} className="kpi" style={{ alignItems: "center" }}>
                 <span className="num">{n}</span>
                 <span className="lbl">{l}</span>

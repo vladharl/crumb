@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Card, CardHead, PageHead, Pill } from "@crumb/ui";
 import { getActiveSession } from "@/lib/server";
+import { Info } from "../../insights/charts";
 import { LinkedRows } from "@/components/LinkedRows";
 import { can, may } from "@/lib/permissions";
 import { getPerms } from "@/lib/permissions-server";
@@ -39,7 +40,7 @@ export default async function Impact(props: { searchParams?: Promise<Record<stri
   const sources = report.outcomes.uploaded + report.outcomes.crm;
   return (
     <div className={sig.page}>
-      <PageHead crumb="Reports" title="Churn and wins"
+      <PageHead title="Churn and wins"
         lede={`Of the customers who raised each topic, how many ${noun} within ${days} days, against customers who wrote in but never raised it.`}
         actions={<ImpactPick outcome={outcome} days={days} />} />
       {!ai && (
@@ -50,7 +51,12 @@ export default async function Impact(props: { searchParams?: Promise<Record<stri
         </div></Card>
       )}
       <Card>
-        <CardHead title={outcome === "churn" ? "Churn by topic" : "Conversion by topic"} />
+        <CardHead title={<>{outcome === "churn" ? "Churn by topic" : "Conversion by topic"} <Info label="How to read this">
+          {report.customers.toLocaleString("en-US")} customers wrote in over the last year, and {report.withOutcome.toLocaleString("en-US")} {noun} within {days} days of their first feedback.
+          {" "}Outcomes: {report.outcomes.uploaded.toLocaleString("en-US")} uploaded, {report.outcomes.crm.toLocaleString("en-US")} from CRM deals.
+          {" "}A reading needs {MIN_COHORT} customers on each side. &quot;Higher&quot; or &quot;Lower&quot; means the gap would happen by chance less than 1 time in 20.
+          {" "}It does not show that a topic causes {outcome === "churn" ? "churn" : "conversion"}.
+        </Info></>} />
         {sources === 0 ? (
           <div className={s.note}>No {outcome === "churn" ? "churn" : "conversion"} events yet. Upload them below, or connect a CRM: {outcome === "churn" ? "lost renewals count as churn" : "won new deals count as conversions"}.</div>
         ) : report.rows.length === 0 ? (
@@ -83,12 +89,6 @@ export default async function Impact(props: { searchParams?: Promise<Record<stri
             </table>
           </div>
         )}
-        <div className={s.note} style={{ borderTop: "1px solid var(--hair)" }}>
-          {report.customers.toLocaleString("en-US")} customers wrote in over the last year, and {report.withOutcome.toLocaleString("en-US")} {noun} within {days} days of their first feedback.
-          {" "}Outcomes: {report.outcomes.uploaded.toLocaleString("en-US")} uploaded, {report.outcomes.crm.toLocaleString("en-US")} from CRM deals.
-          {" "}A reading needs {MIN_COHORT} customers on each side. &quot;Higher&quot; or &quot;Lower&quot; means the gap would happen by chance less than 1 time in 20.
-          {" "}This shows which topics travel with {outcome === "churn" ? "churn" : "conversion"}. It does not show that a topic causes it.
-        </div>
       </Card>
       {canEdit && (
         <Card>

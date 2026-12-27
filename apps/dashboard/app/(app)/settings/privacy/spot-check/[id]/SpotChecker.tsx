@@ -60,7 +60,7 @@ export function SpotChecker({ state }: { state: SpotState }) {
               </div>
               {next.body && <p className="text-sm" style={{ margin: 0, whiteSpace: "pre-wrap" }}>{next.body}</p>}
               {next.replies.map((r, i) => (
-                <p key={i} className="text-sm muted" style={{ margin: 0, paddingLeft: 10, borderLeft: "2px solid var(--line)", whiteSpace: "pre-wrap" }}>{r}</p>
+                <p key={i} className="text-sm muted" style={{ margin: 0, padding: "8px 10px", borderRadius: 8, background: "var(--surface-2)", whiteSpace: "pre-wrap" }}>{r}</p>
               ))}
             </article>
             {missing && (

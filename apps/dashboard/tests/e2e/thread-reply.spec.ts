@@ -21,7 +21,7 @@ test("opening a thread and posting a vendor reply adds a new message", async ({ 
   // Compose a reply. The composer textarea + send button live in the
   // ThreadView client component. The button names who it reaches ("Send to
   // Maya", or "Send reply" when nobody gets emailed); the pattern skips the
-  // "Send and mark …" buttons beside it.
+  // arrow beside it ("Send and close").
   const composer = page.getByPlaceholder(/reply|message|type/i).first();
   await composer.waitFor({ state: "visible", timeout: 10_000 });
   const replyBody = `e2e reply ${uniqueTag()}`;

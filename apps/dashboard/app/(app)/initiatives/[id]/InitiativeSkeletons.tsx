@@ -11,7 +11,8 @@ export function InitiativeHeaderSkeleton() {
     <>
       <PageHead
         crumb={<Link href="/initiatives" style={{ color: "inherit" }}>Roadmap items</Link>}
-        title={<SkeletonLine width="40%" height={26} />}
+        title={<SkeletonLine className="skel-title" height={26} />}
+        lede={<SkeletonLine className="skel-lede" width="90%" height={14} />}
         actions={<SkeletonPill width={68} />}
       />
       <Card>
@@ -25,7 +26,7 @@ export function InitiativeHeaderSkeleton() {
             </div>
             <SkeletonLine width="35%" height={12} />
           </div>
-          <SkeletonKpiStrip count={4} />
+          <SkeletonKpiStrip count={2} />
         </div>
       </Card>
     </>
@@ -36,7 +37,8 @@ export function InitiativeFeedbackSkeleton() {
   return (
     <Card style={{ padding: 0 }}>
       <CardHead title={<SkeletonLine width={110} height={12} />} />
-      <div className="list">
+      {/* The columns are wider than a phone: clip them, or the whole page widens. */}
+      <div className="list" style={{ overflow: "hidden" }}>
         {Array.from({ length: 6 }).map((_, i) => (
           <SkeletonRow
             key={i}

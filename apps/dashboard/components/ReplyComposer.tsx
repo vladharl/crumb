@@ -11,6 +11,7 @@ import { failureToast } from "@/lib/use-save";
 import { statusEmailsCustomer, type NotifyPlan } from "@/lib/notify/customer-plan";
 import { useConfirm } from "@/components/confirm";
 import { useToast } from "@/components/toast";
+import { ActionMenu } from "@/components/ActionMenu";
 import { PromisePicker } from "@/components/PromisePicker";
 import { guessPromise, promiseLabel, type PromiseOn } from "@/lib/promise";
 import { Haptic } from "@/lib/haptics";
@@ -814,21 +815,7 @@ export function ReplyComposer({
         {uploading && <span className="text-xs muted">Uploading…</span>}
         <div style={{ flex: 1 }} />
         <Btn sm onClick={landed} disabled={busy || (!draft && pendingAttachments.length === 0)}>Clear</Btn>
-        {/* Reply-and-close sits beside Send like "Close with comment"; Shipped
-            (which asks first) is the one next to it. */}
-        {offerClose && (["declined", "shipped"] as const).map(s => (
-          <Btn
-            key={s}
-            sm
-            variant="ghost"
-            icon={<StatusDot status={s} />}
-            onClick={() => onSendAndClose(s)}
-            disabled={sendDisabled || (s === "declined" && !draft.trim())}
-            title={s === "declined" ? "Your reply is the reason" : undefined}
-          >
-            {closeVerb} and mark {statusLabel(s)}
-          </Btn>
-        ))}
+        <div className="split-btn">
         <Haptic>
           <Btn
             sm
@@ -841,6 +828,23 @@ export function ReplyComposer({
             {sending ? (isNote ? "Adding…" : "Sending…") : sendLabel}
           </Btn>
         </Haptic>
+        {/* Reply and close in one go, behind the arrow. Shipped asks first. */}
+        {offerClose && (
+          <ActionMenu
+            label={`${closeVerb} and close`}
+            className="btn sm primary icon-only"
+            icon={<Ic.chevD style={{ width: 11, height: 11 }} />}
+            disabled={sendDisabled}
+            actions={(["shipped", "declined"] as const).map(s => ({
+              label: `${closeVerb} and mark ${statusLabel(s)}`,
+              icon: <StatusDot status={s} />,
+              hint: s === "declined" ? "Your reply is the reason" : undefined,
+              disabled: s === "declined" && !draft.trim(),
+              onPick: () => void onSendAndClose(s),
+            }))}
+          />
+        )}
+        </div>
       </div>
       {aiLocked && upgradeOpen && aiUpgrade}
     </div>

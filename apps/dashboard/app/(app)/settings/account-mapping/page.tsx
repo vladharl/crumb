@@ -1,4 +1,4 @@
-import { Card, CardHead, Pill } from "@crumb/ui";
+import { Card } from "@crumb/ui";
 import { db, accounts, accountUsers } from "@crumb/db";
 import { asc, eq } from "drizzle-orm";
 import { getActiveSession } from "@/lib/server";
@@ -36,13 +36,9 @@ export default async function AccountMappingPage(props: { searchParams: Promise<
 
   return (
     <Card>
-      <CardHead
-        title="Customer matching"
-        after={<Pill>{initial.length} {initial.length === 1 ? "customer" : "customers"}</Pill>}
-      />
       <div className="card-body col gap-4">
         <p className="text-sm muted" style={{ margin: 0 }}>
-          CSV columns: <span className="mono">account_name,email,name</span>
+          {initial.length} {initial.length === 1 ? "customer" : "customers"}. CSV columns: <span className="mono">account_name,email,name</span>
         </p>
         <AccountMappingPanel key={deleting} deleting={initial.find(a => a.id === deleting)?.id} initial={initial} isManager={may(user, "customers.edit")} canImport={can(perms, "accounts.import")} canExport={can(perms, "data.export")} />
       </div>

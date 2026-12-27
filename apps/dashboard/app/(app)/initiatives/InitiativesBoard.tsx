@@ -399,7 +399,8 @@ export function InitiativesBoard({ initial, canManage, lists, views: savedViews,
           </div>
           <div className="row gap-2 center" style={{ flexWrap: "wrap" }}>
             <span className="text-2xs mono muted">{it.shortId}</span>
-            <InitiativeStatusPill status={it.status} />
+            {/* The Now and Shipped lanes already say it. */}
+            {(view.group !== "stage" || it.status !== { now: "in_progress", shipped: "shipped" }[laneOf(it) as string]) && <InitiativeStatusPill status={it.status} />}
             {view.group !== "stage" && laneOf(it) !== "shipped" && <span className="text-2xs muted">{laneLabel(laneOf(it))}</span>}
           </div>
           {/* Revenue at stake: the same "$ + tonal meter" unit

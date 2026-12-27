@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTransition } from "@/lib/use-save";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Btn, Dropdown, Ic } from "@crumb/ui";
 import { Dialog } from "@/components/Dialog";
@@ -166,6 +167,22 @@ export function ExternalTicketModal({
   }
 
   if (!open) return null;
+  // The tracker isn't connected, so no ticket can be made: offer that, and no form.
+  const connect = targetsError?.endsWith("_not_connected") && connectedProviders.length < 2;
+  if (connect) {
+    return (
+      <Dialog label={`Connect ${providerLabel}`} onClose={close} className="sheet" style={{ padding: 20 }}>
+        <div className="col gap-3">
+          <h3 className="serif" style={{ margin: 0, fontSize: 18 }}>{providerLabel} isn&apos;t connected</h3>
+          <p className="text-sm muted" style={{ margin: 0 }}>Connect it in Settings to create tickets from here.</p>
+          <div className="row gap-2" style={{ justifyContent: "flex-end" }}>
+            <Btn onClick={close}>Cancel</Btn>
+            <Link href="/settings/integrations" className="btn primary" style={{ textDecoration: "none" }}>Connect {providerLabel}</Link>
+          </div>
+        </div>
+      </Dialog>
+    );
+  }
   return (
     <Dialog label={`Create ${providerLabel} ticket`} onClose={close} className="sheet wide" style={{ padding: 20 }}>
       <div className="row between center" style={{ marginBottom: 12 }}>

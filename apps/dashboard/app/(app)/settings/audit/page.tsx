@@ -72,7 +72,7 @@ async function loadFeed(workspaceId: string): Promise<FeedEntry[]> {
       shortId: r.shortId,
       itemTitle: r.itemTitle,
       actorName: r.actorName,
-      summary: fromLabel ? `${fromLabel} → ${toLabel}` : `Submitted as ${toLabel}`,
+      summary: fromLabel ? `${fromLabel} → ${toLabel}` : r.toStatus === "open" ? "Submitted" : `Submitted as ${toLabel}`,
       reason: r.reason,
     });
   }
@@ -135,8 +135,7 @@ export default async function AuditPage() {
                   </span>
                   <div className="col gap-1 grow truncate stack-full stack-last">
                     <span className="text-sm truncate" style={{ display: "block" }}>
-                      <span className="fw-med">{e.actorName ?? "—"}</span>
-                      <span className="muted"> · </span>
+                      {e.actorName && <><span className="fw-med">{e.actorName}</span><span className="muted"> · </span></>}
                       <span>{e.summary}</span>
                     </span>
                     {e.reason && (

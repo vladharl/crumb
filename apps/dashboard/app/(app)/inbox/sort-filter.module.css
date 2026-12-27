@@ -217,7 +217,7 @@
 }
 .opt:focus-visible { background: var(--hover); }
 @media (hover: hover) { .opt:hover { background: var(--hover); } }
-.opt:focus-visible { outline: 0; box-shadow: inset 2px 0 0 var(--focus-ring); }
+.opt:focus-visible { outline: 0; box-shadow: inset 0 0 0 1.5px var(--focus-ring); }
 .opt[aria-checked="true"] { font-weight: 500; }
 .optLabel { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tick { width: 12px; height: 12px; flex-shrink: 0; color: var(--accent-deep); }
