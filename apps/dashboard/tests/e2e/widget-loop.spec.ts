@@ -33,7 +33,10 @@ async function vendorThread(browser: Browser, baseURL: string | undefined, short
 async function vendorSend(v: Page, body: string, button: RegExp) {
   const composer = v.getByPlaceholder(/reply|message|type/i).first();
   await composer.fill(body);
-  await v.getByRole("button", { name: button }).click();
+  const direct = v.getByRole("button", { name: button });
+  // Reply-and-close sits behind the arrow beside Send.
+  if (await direct.count() === 0) await v.getByRole("button", { name: "Send and close" }).click();
+  await direct.or(v.getByRole("menuitem", { name: button })).click();
   await expect(composer).toHaveValue("", { timeout: 15_000 }); // cleared once it landed
 }
 

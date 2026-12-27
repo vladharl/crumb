@@ -11,7 +11,7 @@ export function InitiativesBoardSkeleton() {
           <div key={c.key} className="col gap-2" style={shipped ? { gridColumn: "1 / -1" } : undefined}>
             <div className="col gap-0" style={{ padding: "2px 2px 6px" }}>
               <span className="serif text-md">{c.label}</span>
-              <span className="text-xs muted">{c.hint}</span>
+              {c.hint && <span className="text-xs muted">{c.hint}</span>}
             </div>
             <div className={shipped ? "board-cols" : "col gap-2"} style={{ padding: shipped ? 0 : 4 }}>
               {[0, 1].map(i => (

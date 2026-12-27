@@ -3,9 +3,8 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Btn, Card, CardHead, Dropdown } from "@crumb/ui";
+import { Btn, Card, Dropdown } from "@crumb/ui";
 import { MultiPick } from "@/components/MultiPick";
-import { Info } from "../../insights/charts";
 import { useToast } from "@/components/toast";
 import { useConfirm } from "@/components/confirm";
 import { deleteLine, saveLine, type Result } from "./actions";
@@ -39,13 +38,12 @@ export function LinesPanel({ canEdit, lines, themes, members }: { canEdit: boole
   return (
     <div className="col gap-4">
       <Card>
-        <CardHead title={<>Products <Info>A product is something you sell. An area is a part of it, like Mail or Calendar. Group your areas by product to compare products in Reports.</Info></>} after={(
-          <div className="row gap-2">
+        <div className="card-body col">
+          <div className="row gap-2 center" style={{ marginBottom: 8 }}>
+            <span className="text-sm muted grow">Group your areas by product to compare products in Reports.</span>
             {lines.length > 0 && <Link href="/insights/portfolio" className="btn sm" style={{ textDecoration: "none" }}>Compare products</Link>}
             {canEdit && <Btn sm onClick={() => setEdit("new")} disabled={busy}>Add product</Btn>}
           </div>
-        )} />
-        <div className="card-body col">
           {edit === "new" && <LineForm themes={themes} taken={taken} members={members} busy={busy} onCancel={() => setEdit(null)}
             onSave={v => run(() => saveLine(v), "Product added", () => setEdit(null))} />}
           {lines.length === 0 && edit !== "new" && <p className="text-sm muted" style={{ margin: 0 }}>No products yet. You need them only if you sell more than one.</p>}

@@ -63,7 +63,11 @@ export default async function TopicPage(
       <PageHead
         crumb={<><Link href={`/signals/topics${query}`}>Topics</Link>{parent && <> › <Link href={`/signals/topics/${parent.id}${query}`}>{parent.name}</Link></>}</>}
         title={<>{topic.name} {topic.status === "emerging" && <Pill variant="amber">Emerging</Pill>}</>}
-        lede={topic.description ?? (topic.origin === "ai" ? "Crumb found this topic in your feedback." : undefined)} />
+        lede={topic.description ?? (topic.origin === "ai" ? "Crumb found this topic in your feedback." : undefined)}
+        actions={canEdit ? <TopicEditor
+          topic={{ id: topic.id, name: topic.name, description: topic.description, parentId: topic.parentId, status: topic.status, hasChildren: children.length > 0 }}
+          parents={table.rows.filter(r => r.id !== topic.id).map(r => ({ id: r.id, name: r.name }))}
+          others={options.topics.filter(o => o.id !== topic.id && !children.some(c => c.id === o.id))} /> : undefined} />
       <SignalsToolbar path={`/signals/topics/${topic.id}`} query={signalQuery({ ...scope, topic: null }).slice(1)} options={{ ...options, topics: [] }} resultCount={row?.cur ?? 0} />
       <div className={sig.kpis}>
         <div className={sig.kpi}><span className="eyebrow">Feedback</span><span className="serif">{(row?.cur ?? 0).toLocaleString("en-US")}</span>
@@ -73,14 +77,6 @@ export default async function TopicPage(
         <div className={sig.kpi}><span className="eyebrow">Share of feedback</span><span className="serif">{table.total ? `${Math.round(((row?.cur ?? 0) / table.total) * 100)}%` : "—"}</span>
           <span className="text-xs muted">of {table.total.toLocaleString("en-US")} in this view</span></div>
       </div>
-      {canEdit && (
-        <Card>
-          <TopicEditor
-            topic={{ id: topic.id, name: topic.name, description: topic.description, parentId: topic.parentId, status: topic.status, hasChildren: children.length > 0 }}
-            parents={table.rows.filter(r => r.id !== topic.id).map(r => ({ id: r.id, name: r.name }))}
-            others={options.topics.filter(o => o.id !== topic.id && !children.some(c => c.id === o.id))} />
-        </Card>
-      )}
       {detail.weeks.length > 1 && (
         <Card>
           <CardHead title="By week" after={<span className="text-xs muted">Bar color is the week&apos;s sentiment</span>} />

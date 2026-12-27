@@ -49,9 +49,9 @@ const SEARCHED: Array<[keyof PaletteResults, string]> = [
 const NONE: PaletteResults = { feedback: [], people: [], accounts: [], initiatives: [], tags: [], changelog: [], captures: [] };
 const DEBOUNCE_MS = 150;
 
-// The active option gets an accent edge, so the keyboard position reads at a
-// glance (the hover tint alone is faint).
-const ACTIVE: CSSProperties = { boxShadow: "inset 2px 0 0 var(--accent)" };
+// The active option gets a stronger fill than hover, so the keyboard position
+// reads at a glance.
+const ACTIVE: CSSProperties = { background: "var(--accent-soft)" };
 // Read by screen readers, not shown.
 const SR_ONLY: CSSProperties = {
   position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap",

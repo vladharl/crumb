@@ -94,14 +94,14 @@ export async function InitiativeHeaderTile({ id }: { id: string }) {
           <div className="row gap-6 hero-stats" style={{ alignItems: "flex-end", flexWrap: "wrap" }}>
             {[
               // statusMix buckets: the first two hold two statuses each.
-              [String(stats.open),     "Open / In review"],
-              [String(stats.progress), "Planned / In progress"],
-              [String(stats.shipped),  STATUS_LABELS.shipped],
+              [stats.open,     "Open / In review"] as const,
+              [stats.progress, "Planned / In progress"] as const,
+              [stats.shipped,  STATUS_LABELS.shipped] as const,
               // Closed without shipping: declined, duplicate, or closed by the customer.
-              [String(stats.declined + stats.otherClosed), "Closed"],
+              [stats.declined + stats.otherClosed, "Closed"] as const,
               // Set aside is paused, not closed: the loop is still open.
-              [String(stats.deferred), STATUS_LABELS.deferred],
-            ].map(([n, l]) => (
+              [stats.deferred, STATUS_LABELS.deferred] as const,
+            ].filter(([n]) => n > 0).map(([n, l]) => (
               <div key={l} className="kpi" style={{ alignItems: "center" }}>
                 <span className="num">{n}</span>
                 <span className="lbl">{l}</span>

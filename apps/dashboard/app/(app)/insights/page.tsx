@@ -59,7 +59,7 @@ export default async function InsightsPage(
 
   // The Reports picker above the page names each section as a question.
   const REPORT_TITLE: Record<string, string> = { overview: "Overview", revenue: "What customers want", loop: "How fast we answer", themes: "Areas over time" };
-  const head = <PageHead crumb="Reports" title={scope.account && scope.section === "revenue" ? "What this customer wants" : REPORT_TITLE[scope.section] ?? "Overview"} />;
+  const head = <PageHead title={scope.account && scope.section === "revenue" ? "What this customer wants" : REPORT_TITLE[scope.section] ?? "Overview"} />;
 
   // Nothing has ever come in: name the next step instead of a page of zeros.
   if (!any) {

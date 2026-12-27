@@ -223,6 +223,9 @@ Lead with the feel, then the spec. Every interactive component carries default /
 - **Trail Loader:** Four pulsing ember dots (staggered 0.15s) — the brand's loading state, from the trail.
 - **Skeletons:** A warm shimmer (`crumb-shimmer`, cream-2 → cream-soft → cream-2) for tile-level loading — never a centered spinner. Both the loader and shimmer fully stop under `prefers-reduced-motion`. A page has one skeleton, in its own shape: add new pages to `components/skeletons/RouteSkeleton.tsx`, which every `loading.tsx` draws.
 - **Rows that open a page:** The whole row is the target. Use `.row-open` on the row and `.row-go` on its link, or `LinkedRows` for a table. Other buttons in the row keep their own click.
+- **Actions for ticked rows:** One bar held at the bottom of the screen (`.inbox-bulkbar`), so ticking a row moves nothing.
+- **More actions:** `ActionMenu`, the "…" on a page or the arrow beside Send. One main button, the rest in the menu.
+- **Names once:** A settings card has no title when it would repeat the page's name. A count of 0 is left out.
 - **Search (⌘K):** Stays closed while a dialog is open, so it can't cover one.
 
 ## 6. Do's and Don'ts
@@ -252,6 +255,6 @@ Lead with the feel, then the spec. Every interactive component carries default /
 - **Don't** add an accent beyond the logo's green and tomato.
 - **Don't** reach for a stock red on errors; derive them from rust (`--rust-deep`) so the palette stays warm.
 - **Don't** put the Plus Jakarta Sans display face into data rows, control labels, or table cells (The Display-For-Moments Rule).
-- **Don't** use a `border-left`/`border-right` color stripe on cards or rows; the active marker is a short ember bar with a tinted wash, applied deliberately on nav and selected list rows only.
+- **Don't** use a `border-left`/`border-right` color stripe on cards or rows; a selected row or card is marked by its fill only.
 - **Don't** put an em-dash in anything people read: the UI, emails, Slack and Teams text, help, toasts or AI output. Rephrase with a period, comma, colon or parentheses, and never swap in an en-dash or a hyphen. Code comments and the lone "—" that marks an empty table value are fine.
 - **Don't** show raw error codes or env var names to people who can't act on them. Env var names appear only to self-host admins, who can set them.

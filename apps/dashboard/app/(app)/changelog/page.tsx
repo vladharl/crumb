@@ -14,7 +14,7 @@ export default async function ChangelogPage(props: { searchParams: Promise<Recor
   return (
     <>
       <PageHead
-        crumb={only ? <Link href="/changelog" style={{ color: "inherit" }}>Changelog</Link> : "Changelog"}
+        crumb={only ? <Link href="/changelog" style={{ color: "inherit" }}>Changelog</Link> : undefined}
         title={only ? "Changelog entry" : "Changelog"}
       />
       <Suspense fallback={<ChangelogSkeleton />}>

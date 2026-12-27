@@ -16,7 +16,7 @@
 /* Files it never changes: the repository's tree in a dropdown. */
 .files { width: 100%; max-width: none; max-height: 320px; outline: none; }
 .node { gap: 0; }
-.node:focus-visible { outline: none; background: var(--hover); box-shadow: inset 2px 0 0 var(--focus-ring); }
+.node:focus-visible { outline: none; background: var(--hover); box-shadow: inset 0 0 0 1.5px var(--focus-ring); }
 .fold { flex: none; display: grid; place-items: center; width: 14px; color: var(--mute); }
 .fold svg { width: 10px; height: 10px; }
 .unfolded svg { transform: rotate(90deg); }

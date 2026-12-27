@@ -45,7 +45,8 @@ test("a big inbox loads by the page, searches everything and keeps its counts ri
 
   // Another view of the same search.
   await pickView(page, "To answer");
-  await expect(page.getByRole("button", { name: "Inbox view: To answer · 10" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Inbox view: To answer", exact: true })).toBeVisible();
+  await expect(rows(page)).toHaveCount(10);
 
   // Selecting the whole view takes the requests beyond the page along.
   await search.fill("");

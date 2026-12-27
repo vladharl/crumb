@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Btn, Card, CardHead, Dropdown, Pill } from "@crumb/ui";
+import { Btn, Card, CardHead, Dropdown } from "@crumb/ui";
 import {
   byScoreDesc, compileFormula, evaluate, formatScore, FORMULA_MAX, NAME_MAX, RICE_FORMULA, REVENUE_VARIABLES, VARIABLES,
   type ScoreInputs, type ScoringConfig, type ScoringPreset,
@@ -65,7 +65,6 @@ export function ScoringPanel({ initial, canEdit, fieldLabels, preview, arrHidden
   return (
     <>
       <Card>
-        <CardHead title="Scoring" after={<Pill>{PRESETS.find(p => p.value === initial.preset)?.label.replace(" (default)", "")}</Pill>} />
         <div className="card-body col gap-3">
           <p className="text-sm muted" style={{ margin: 0 }}>
             Revenue ranks by ARR at stake. Pick another score to add it as a sort in the inbox and a card on each request.

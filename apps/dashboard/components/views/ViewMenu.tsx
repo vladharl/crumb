@@ -5,7 +5,7 @@ import { Ic, keepInView } from "@crumb/ui";
 import type { SavedView } from "@/lib/views/url";
 import css from "./views.module.css";
 
-export type Preset = { value: string; label: string; hint?: string };
+export type Preset = { value: string; label: string; /** Shown in the open list only. */ count?: number; hint?: string };
 
 /** One menu for what the page shows: its own views, then the ones shared with you, then yours. */
 export function ViewMenu({ label, presets, preset, views, view, onPreset, onView, onNew, className = "" }: {
@@ -74,7 +74,7 @@ export function ViewMenu({ label, presets, preset, views, view, onPreset, onView
       {open && (
         <div ref={menu} className={`dd-menu ${css.viewList}`}>
           <div role="listbox" id={id} aria-label={label}>
-            {presets.map(p => row(p.value, p.label, !view && p.value === preset, () => onPreset(p.value), p.hint))}
+            {presets.map(p => row(p.value, p.count === undefined ? p.label : `${p.label} · ${p.count}`, !view && p.value === preset, () => onPreset(p.value), p.hint))}
             {part("Shared", shared)}
             {part("Just you", own)}
           </div>

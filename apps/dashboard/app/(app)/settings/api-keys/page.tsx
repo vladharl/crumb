@@ -1,5 +1,5 @@
 import { may } from "@/lib/permissions";
-import { Card, CardHead, Pill } from "@crumb/ui";
+import { Card, CardHead } from "@crumb/ui";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { headers } from "next/headers";
 import { db, apiKeys, workspaceUsers, oauthClients } from "@crumb/db";
@@ -54,7 +54,6 @@ export default async function ApiKeysPage() {
   return (
     <>
       <Card>
-        <CardHead title="API keys" after={<Pill ring>{rows.length} active</Pill>} />
         <div className="card-body col gap-4">
           <p className="text-sm muted note">
             A key acts as the teammate who created it. Treat it like a password.

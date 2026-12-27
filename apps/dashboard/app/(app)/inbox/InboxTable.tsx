@@ -1093,13 +1093,13 @@ export function InboxTable({
             label="Inbox view"
             preset={chosenTab}
             presets={[
-              { value: "yours", label: `To answer · ${n("tab.yours")}`, hint: "The customer waits for an answer, and you own the request or nobody does" },
-              { value: "others", label: `A colleague's to answer · ${n("tab.others")}`, hint: "The customer waits for an answer, and a colleague owns the request" },
-              { value: "waiting", label: `Answered · ${n("tab.waiting")}`, hint: "Still open, but your team wrote last or set it aside" },
-              { value: "closed", label: `Closed · ${n("tab.closed")}`, hint: "Shipped, won't ship, or closed by the customer" },
-              { value: "mine", label: `Assigned to me · ${n("tab.mine")}`, hint: "Open requests assigned to you" },
-              { value: "all", label: `All · ${n("tab.all")}` },
-              ...(chosenTab === "eng-done" ? [{ value: "eng-done", label: `Ticket done, not told · ${n("tab.eng-done")}`, hint: "Open requests whose linked Linear, Jira or GitHub ticket is done, and the customer hasn't been told since" }] : []),
+              { value: "yours", label: "To answer", count: n("tab.yours"), hint: "The customer waits for an answer, and you own the request or nobody does" },
+              { value: "others", label: "A colleague's to answer", count: n("tab.others"), hint: "The customer waits for an answer, and a colleague owns the request" },
+              { value: "waiting", label: "Answered", count: n("tab.waiting"), hint: "Still open, but your team wrote last or set it aside" },
+              { value: "closed", label: "Closed", count: n("tab.closed"), hint: "Shipped, won't ship, or closed by the customer" },
+              { value: "mine", label: "Assigned to me", count: n("tab.mine"), hint: "Open requests assigned to you" },
+              { value: "all", label: "All", count: n("tab.all") },
+              ...(chosenTab === "eng-done" ? [{ value: "eng-done", label: "Ticket done, not told", count: n("tab.eng-done"), hint: "Open requests whose linked Linear, Jira or GitHub ticket is done, and the customer hasn't been told since" }] : []),
             ]}
             views={views.all}
             view={views.view}
@@ -1186,102 +1186,6 @@ export function InboxTable({
           </p>
         )}
       </div>
-
-      {selected.size > 0 && (
-        <div className="inbox-bulkbar row gap-3 center" style={{
-          flexWrap: "wrap",
-          padding: "10px 14px",
-          border: "1px solid var(--text)",
-          background: "var(--hover)",
-          borderRadius: "var(--r-sm)",
-        }}>
-          <span className="fw-med">{selected.size} selected</span>
-          {pageSelected && selected.size < shown && (
-            <Btn sm variant="ghost" onClick={() => void selectAllInView()} disabled={pending}>
-              Select all {shown}
-            </Btn>
-          )}
-
-          {canWrite ? (<>
-          <label className="row gap-2 center text-sm" style={{ flex: "0 0 auto" }}>
-            <span className="muted">Status</span>
-            <Dropdown
-              size="sm"
-              ariaLabel="Set status"
-              placeholder="Set status…"
-              value={null}
-              disabled={pending || selected.size > STATUS_BATCH_MAX}
-              onChange={chooseStatus}
-              options={[...VENDOR_STATUS_OPTIONS]}
-            />
-          </label>
-          {selected.size > STATUS_BATCH_MAX && (
-            <span className="text-xs muted">Status changes take up to {STATUS_BATCH_MAX} requests at a time.</span>
-          )}
-
-          <label className="row gap-2 center text-sm" style={{ flex: "0 0 auto" }}>
-            <span className="muted">Assign</span>
-            <Dropdown
-              size="sm"
-              ariaLabel="Assign to"
-              placeholder="Assign to…"
-              value={null}
-              disabled={pending}
-              searchable={assignees.length > 8}
-              onChange={applyAssign}
-              options={[
-                { value: "__unassign", label: "Unassign" },
-                ...assignees.map(a => ({ value: a.id, label: `${a.name} (${a.initials})` })),
-              ]}
-            />
-          </label>
-
-          {canManageInitiatives && (
-            <label className="row gap-2 center text-sm" style={{ flex: "0 0 auto" }}>
-              <span className="muted">Roadmap item</span>
-              <Dropdown
-                size="sm"
-                ariaLabel="Set roadmap item"
-                placeholder="Set roadmap item…"
-                value={null}
-                disabled={pending}
-                searchable={initiatives.length > 8}
-                onChange={applyInitiative}
-                options={[
-                  { value: "__clear", label: "No roadmap item" },
-                  ...initiatives.map(i => ({ value: i.id, label: i.name })),
-                ]}
-              />
-            </label>
-          )}
-          </>) : (
-            <span className="text-sm muted">Viewers can't modify requests.</span>
-          )}
-
-          {isAdmin && (<>
-            <Btn sm variant="ghost" onClick={() => removeSelected("spam")} disabled={pending}>Mark as spam</Btn>
-            <Btn sm variant="ghost" onClick={() => removeSelected("delete")} disabled={pending}>Delete</Btn>
-          </>)}
-
-          <div style={{ flex: 1 }} />
-          <Btn sm variant="ghost" onClick={clearSelection} disabled={pending}>Clear</Btn>
-
-          {/* Full-width last child, so the reason step wraps under the controls. */}
-          {bulkReason && (
-            <div style={{ flexBasis: "100%" }}>
-              <ReasonForm
-                status={bulkReason}
-                count={movingRows.length}
-                emailConfigured={emailConfigured}
-                reach={emailReach(movingRows, emailOthers)}
-                pending={pending}
-                onCancel={() => setBulkReason(null)}
-                onSubmit={reason => applyStatus(bulkReason, reason)}
-              />
-            </div>
-          )}
-        </div>
-      )}
 
       <Card style={{ padding: 0 }}>
         <div className="inbox-scroll">
@@ -1603,6 +1507,88 @@ export function InboxTable({
         )}
       </div>
       {showKeys && <ShortcutsDialog onClose={closeKeys} />}
+
+      {/* Last, and held at the bottom of the screen, so ticking a row moves nothing. */}
+      {selected.size > 0 && (
+        <div className="inbox-bulkbar row gap-3 center" role="region" aria-label="Selected requests">
+          <span className="fw-med">{selected.size} selected</span>
+          {pageSelected && selected.size < shown && (
+            <Btn sm variant="ghost" onClick={() => void selectAllInView()} disabled={pending}>
+              Select all {shown}
+            </Btn>
+          )}
+
+          {canWrite ? (<>
+          <Dropdown
+              size="sm"
+              ariaLabel="Set status"
+              placeholder="Set status…"
+              value={null}
+              disabled={pending || selected.size > STATUS_BATCH_MAX}
+              onChange={chooseStatus}
+              options={[...VENDOR_STATUS_OPTIONS]}
+            />
+          {selected.size > STATUS_BATCH_MAX && (
+            <span className="text-xs muted">Status changes take up to {STATUS_BATCH_MAX} requests at a time.</span>
+          )}
+
+          <Dropdown
+              size="sm"
+              ariaLabel="Assign to"
+              placeholder="Assign to…"
+              value={null}
+              disabled={pending}
+              searchable={assignees.length > 8}
+              onChange={applyAssign}
+              options={[
+                { value: "__unassign", label: "Unassign" },
+                ...assignees.map(a => ({ value: a.id, label: `${a.name} (${a.initials})` })),
+              ]}
+            />
+
+          {canManageInitiatives && (
+            <Dropdown
+                size="sm"
+                ariaLabel="Set roadmap item"
+                placeholder="Set roadmap item…"
+                value={null}
+                disabled={pending}
+                searchable={initiatives.length > 8}
+                onChange={applyInitiative}
+                options={[
+                  { value: "__clear", label: "No roadmap item" },
+                  ...initiatives.map(i => ({ value: i.id, label: i.name })),
+                ]}
+              />
+          )}
+          </>) : (
+            <span className="text-sm muted">Viewers can't modify requests.</span>
+          )}
+
+          {isAdmin && (<>
+            <Btn sm variant="ghost" onClick={() => removeSelected("spam")} disabled={pending}>Mark as spam</Btn>
+            <Btn sm variant="ghost" onClick={() => removeSelected("delete")} disabled={pending}>Delete</Btn>
+          </>)}
+
+          <div style={{ flex: 1 }} />
+          <Btn sm variant="ghost" onClick={clearSelection} disabled={pending}>Clear</Btn>
+
+          {/* Full-width last child, so the reason step wraps under the controls. */}
+          {bulkReason && (
+            <div style={{ flexBasis: "100%" }}>
+              <ReasonForm
+                status={bulkReason}
+                count={movingRows.length}
+                emailConfigured={emailConfigured}
+                reach={emailReach(movingRows, emailOthers)}
+                pending={pending}
+                onCancel={() => setBulkReason(null)}
+                onSubmit={reason => applyStatus(bulkReason, reason)}
+              />
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
