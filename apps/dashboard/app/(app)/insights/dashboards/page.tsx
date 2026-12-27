@@ -22,7 +22,7 @@ export default async function Dashboards(props: { searchParams?: Promise<Record<
   const from = typeof searchParams?.from === "string" ? searchParams.from.slice(0, 2000) : null;
   return (
     <div className={s.page}>
-      <PageHead crumb="Reports" title="Dashboards" />
+      <PageHead title="Dashboards" />
       <div className={s.reqHead}>
         <NewDashboard open={from !== null} initial={null} startQuery={from}
           filters={opts.filters} members={opts.members} channels={opts.channels} me={user.id} canManage={canManage} hideArr={hideArr} />

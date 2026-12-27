@@ -135,6 +135,7 @@ function OrgCard({ a, href, picked, by, f, sub }: { a: Area; href: TreeProps["hr
         <span className={s.nodeName}>{a.label}</span>
         <span key={by} className={`text-xs muted ${s.swap}`}>{by === "arr" ? money(a.arrCents) : count(a.open, f)}{ownerTag(a)}</span>
       </span>
+      <span className={s.coverBar}><span style={{ width: pct(a.coverage) }} /></span>
       {a.initiatives.filter(active).map((i) => (
         <span key={i.id} className={s.orgLine}>{iniPill(i)}<span>{short(i.name)}</span></span>
       ))}

@@ -45,7 +45,7 @@ export default async function Signals(props: { searchParams?: Promise<Record<str
   const fmt = (n: number) => n.toLocaleString("en-US");
   return (
     <div className={s.page}>
-      <PageHead title="All feedback" crumb="Reports" />
+      <PageHead title="All feedback" />
       <SignalsToolbar path="/signals" query={query} options={options} resultCount={summary.total} />
       <div className={s.kpis}>
         <div className={s.kpi}>

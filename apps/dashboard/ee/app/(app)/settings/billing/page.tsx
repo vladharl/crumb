@@ -1,5 +1,5 @@
 import { may } from "@/lib/permissions";
-import { Card, CardHead, Pill } from "@crumb/ui";
+import { Card, Pill } from "@crumb/ui";
 import { getActiveSession } from "@/lib/server";
 import { isCloud } from "@/lib/tier";
 import {
@@ -113,7 +113,6 @@ export default async function BillingPage(
   if (!cloud) {
     return (
       <Card>
-        <CardHead title="Billing" after={<Pill ring>Self-hosted</Pill>} />
         <div className="card-body col gap-3">
           <p className="text-sm note">
             You're <strong style={{ fontWeight: 500 }}>self-hosting Crumb</strong>, free under AGPL with no subscription fee and no usage limits.
@@ -178,14 +177,6 @@ export default async function BillingPage(
 
   return (
     <Card>
-      <CardHead
-        title="Billing"
-        after={
-          <Pill ring ringFill={active}>
-            {statusLabel(status)}
-          </Pill>
-        }
-      />
       <div className="card-body col gap-4">
         {checkout && <CheckoutReturn result={checkout} activated={active} planName={planName} />}
 
@@ -238,7 +229,7 @@ export default async function BillingPage(
 
         <div className="col gap-1">
           <span className="eyebrow">Plan</span>
-          <span className="serif text-md">{planName}</span>
+          <span className="row gap-3 center"><span className="serif text-md">{planName}</span><Pill ring ringFill={active}>{statusLabel(status)}</Pill></span>
         </div>
 
         <div className="col gap-2">

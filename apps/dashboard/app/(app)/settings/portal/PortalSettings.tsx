@@ -54,7 +54,6 @@ export function PortalSettings({ initial, pagesOn, isAdmin, canModerate, url, th
   return (
     <>
       <Card>
-        <CardHead title="Ideas portal" />
         <div className="card-body col gap-4">
           <p className="text-sm note">A public page where anyone can post ideas, vote and comment. Posts land in your inbox.</p>
           <label className="row gap-3 center" style={{ opacity: pending ? 0.55 : 1, cursor: isAdmin ? "pointer" : "default" }}>

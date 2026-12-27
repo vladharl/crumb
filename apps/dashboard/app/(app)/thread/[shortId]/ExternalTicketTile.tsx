@@ -287,7 +287,7 @@ export function ExternalTicketTile({
             </span>
           ) : null}
           {linkField}
-          {workspace.integrationsAllowed && !linking && (
+          {workspace.integrationsAllowed && anyConnected && !linking && (
             <div className="row gap-2">
               <Btn sm icon={<Ic.plus style={{ width: 11, height: 11 }} />} disabled={pending} onClick={() => setModalOpen(true)}>
                 New ticket

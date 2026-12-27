@@ -28,9 +28,10 @@ test("a KPI drills down to the requests behind it", async ({ page }) => {
   await expect(page.getByRole("link", { name: /Back to Reports/ }).first()).toBeVisible();
 });
 
-test("the Reports link on Decisions opens the loop report", async ({ page }) => {
+test("the report menu on Decisions opens the loop report", async ({ page }) => {
   await page.goto("/insights/decisions");
-  await page.getByRole("main").getByRole("link", { name: "Reports", exact: true }).click();
+  await page.locator(".room-pick summary").click();
+  await page.getByRole("group", { name: "Reports" }).getByRole("link", { name: "How fast we answer" }).click();
   await expect(page).toHaveURL(/\/insights\?v=loop$/);
   await expect(page.getByRole("heading", { name: "How fast we answer", exact: true })).toBeVisible();
 });
