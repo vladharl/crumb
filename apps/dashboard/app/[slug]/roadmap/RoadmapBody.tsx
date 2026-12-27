@@ -5,6 +5,7 @@ import type { Locale } from "@/lib/i18n/locales";
 import { publicStrings, type PublicStrings } from "@/lib/i18n/public";
 import { FollowForm } from "../FollowForm";
 import { dayLabel } from "../PublicShell";
+import { cut } from "@/lib/cut";
 
 // The roadmap's cards as a board (Now, Next, Later, Shipped) or a timeline
 // (one column per quarter). Shared by the public roadmap and the private
@@ -19,7 +20,7 @@ const quarterIn = (t: PublicStrings, key: string) => {
   return m ? t.quarter(Number(m[2]), Number(m[1])) : key === "undated" ? t.noDate : key;
 };
 
-const short = (s: string) => (s.length > 200 ? `${s.slice(0, 199).trimEnd()}…` : s);
+const short = (s: string) => (s.length > 200 ? `${cut(s, 199).trimEnd()}…` : s);
 
 function Card({ e, followSlug, showQuarter, locale }: { e: PublicRoadmapEntry; followSlug: string | null; showQuarter: boolean; locale: Locale }) {
   const conf = cleanConfidence(e.confidence);

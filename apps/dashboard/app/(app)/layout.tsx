@@ -27,6 +27,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
       <AppShell
         user={{
+          id: user.id,
           name: user.name,
           email: user.email,
           initials: user.initials,

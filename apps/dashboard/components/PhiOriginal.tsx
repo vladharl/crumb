@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
+import { useTransition } from "@/lib/use-save";
 import { Btn } from "@crumb/ui";
 import { openOriginalAction } from "@/app/(app)/thread/[shortId]/phi-actions";
 import type { Original } from "@/lib/privacy/vault";

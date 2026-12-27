@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
+import { attempt, useTransition } from "@/lib/use-save";
 import { Btn, Card, CardHead, Dropdown, Pill, Switch } from "@crumb/ui";
 import Link from "next/link";
 import { MultiPick } from "@/components/MultiPick";
@@ -12,6 +13,7 @@ import {
   addRetentionRule, deletePerson, exportPerson, findPerson, removeRetentionRule, saveAiSettings, savePhi, saveRedaction,
   startSpotCheckAction,
 } from "./actions";
+import { LocalDate } from "@/components/LocalDate";
 
 // Same list as lib/privacy/policy AI_SOURCES (server-only module).
 const SOURCES = [
@@ -62,7 +64,7 @@ export function AiCard({ initial, isAdmin, inUse }: { initial: AiState; isAdmin:
     const prev = s;
     setS(next); setError(null);
     start(async () => {
-      const r = await saveAiSettings(next);
+      const r = await attempt(saveAiSettings(next));
       if (!r.ok) { setError(r.error); setS(prev); }
     });
   }
@@ -125,7 +127,7 @@ export function RedactionCard({ initial, isAdmin }: { initial: string[]; isAdmin
     const prev = kinds;
     setKinds(next); setError(null);
     start(async () => {
-      const r = await saveRedaction(next);
+      const r = await attempt(saveRedaction(next));
       if (!r.ok) { setError(r.error); setKinds(prev); }
     });
   }
@@ -244,7 +246,7 @@ export function RetentionCard({ rules, log, isAdmin, inUse }: { rules: Rule[]; l
               {log.map(l => (
                 <li key={l.id} className="text-xs row gap-2" style={{ justifyContent: "space-between" }}>
                   <span>{l.reason === "retention" ? "Retention" : "Person erased"}: {countsText(l.counts)}{l.by ? ` · ${l.by}` : ""}</span>
-                  <time className="muted" dateTime={l.at}>{new Date(l.at).toLocaleString()}</time>
+                  <LocalDate className="muted" at={l.at} time />
                 </li>
               ))}
             </ul>
@@ -361,7 +363,7 @@ export function PhiCard({ initial, isAdmin, entitled, vaultReady }: {
     const prev = s;
     setS(next); setError(null);
     start(async () => {
-      const r = await savePhi(next);
+      const r = await attempt(savePhi(next));
       if (!r.ok) { setError(r.error); setS(prev); }
     });
   }
@@ -458,8 +460,8 @@ function SpotChecks({ checks }: { checks: SpotRow[] }) {
           {checks.map(c => (
             <li key={c.id} className="row gap-3 center" style={{ justifyContent: "space-between", padding: "6px 0", borderBottom: "var(--border)" }}>
               <a className="text-sm" href={`/settings/privacy/spot-check/${c.id}`} style={{ color: "inherit", textDecoration: "none" }}>
-                {new Date(c.at).toLocaleDateString()}
-                <span className="muted"> · {c.checked.toLocaleString()} of {c.size.toLocaleString()} checked{c.by ? ` by ${c.by}` : ""}</span>
+                <LocalDate at={c.at} />
+                <span className="muted"> · {c.checked.toLocaleString("en-US")} of {c.size.toLocaleString("en-US")} checked{c.by ? ` by ${c.by}` : ""}</span>
               </a>
               {c.checked ? (
                 <Pill variant={c.missed ? "rust" : "green"}>{pct(c.checked - c.missed, c.checked)} clean{c.missed ? ` · ${c.missed} missed` : ""}</Pill>
@@ -490,7 +492,7 @@ export function PhiReviewCard({ reports, vault, checks }: { reports: ReportRow[]
                 <li key={r.id} data-gone={`/thread/${r.shortId}`} className="row gap-3 center" style={{ justifyContent: "space-between", padding: "6px 0", borderBottom: "var(--border)" }}>
                   <a className="text-sm" href={`/thread/${r.shortId}`} style={{ color: "inherit", textDecoration: "none" }}>
                     <span className="mono">{r.shortId}</span>
-                    <span className="muted"> · reported {r.by ? `by ${r.by} ` : ""}{new Date(r.at).toLocaleDateString()}</span>
+                    <span className="muted"> · reported {r.by ? `by ${r.by} ` : ""}<LocalDate at={r.at} /></span>
                   </a>
                   <Pill variant={r.status === "open" ? "rust" : undefined}>
                     {STATUS_LABEL[r.status] ?? r.status}{r.status === "confirmed" && r.removed ? ` (${r.removed})` : ""}

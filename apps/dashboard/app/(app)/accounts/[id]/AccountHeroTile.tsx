@@ -12,6 +12,7 @@ import { arrSourceLabel } from "@/lib/arr-sources";
 import { hasFeature } from "@/lib/entitlements";
 import { accountRiskSignals } from "@/lib/insights/churn";
 import { riskReasons, riskWord } from "@/lib/insights/risk-words";
+import { firstLetter } from "@/lib/cut";
 
 export async function AccountHeroTile({ accountId }: { accountId: string }) {
   const { workspace: ws, user } = await getActiveSession();
@@ -34,7 +35,7 @@ export async function AccountHeroTile({ accountId }: { accountId: string }) {
 
       <Card>
         <div className="card-body row gap-5" style={{ alignItems: "center", flexWrap: "wrap" }}>
-          <Avatar kind="ink" size="xl">{account.name[0]}</Avatar>
+          <Avatar kind="ink" size="xl">{firstLetter(account.name)}</Avatar>
           <div className="col gap-2 grow" style={{ minWidth: "fit-content" }}>
             <div className="row gap-3 center" style={{ flexWrap: "wrap" }}>
               <span className="serif" style={{ fontSize: 32, lineHeight: 1.1 }}>{account.name}</span>

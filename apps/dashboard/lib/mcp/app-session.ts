@@ -45,6 +45,8 @@ export function checkArgs(schema: Schema, args: Args): void {
     const p = schema.properties[k];
     if (!p) bad(`Unknown argument "${k}". It takes: ${Object.keys(schema.properties).join(", ") || "nothing"}.`);
     if (v === undefined || v === null) continue;
+    // As far as a database number goes: 1e308 is whole too.
+    if (p!.type === "integer" && typeof v === "number" && Math.abs(v) >= 2 ** 31) bad(`${k} is too large`);
     if (!isA(p!.type, v)) bad(`${k} must be ${p!.type === "array" ? "a list" : `a ${p!.type}`}`);
     if (p!.enum && !p!.enum.includes(v as string)) bad(`${k} must be one of: ${p!.enum.join(", ")}`);
     if (Array.isArray(v)) {
@@ -66,8 +68,10 @@ export function appTool(t: { name: string; description: string; input?: Schema; 
     writes: !!t.writes,
     settings: !!t.settings,
     inputSchema: { type: "object", ...schema, additionalProperties: false },
-    async handler(args, ctx: ToolCtx) {
-      checkArgs(schema, args);
+    async handler(given, ctx: ToolCtx) {
+      checkArgs(schema, given);
+      // Some assistants send null for what they leave out.
+      const args = Object.fromEntries(Object.entries(given).filter(([, v]) => v !== null));
       const [row] = await db.select({ workspace: workspaces, user: workspaceUsers }).from(workspaceUsers)
         .innerJoin(workspaces, eq(workspaces.id, workspaceUsers.workspaceId))
         .where(and(eq(workspaceUsers.id, ctx.actorWorkspaceUserId), eq(workspaces.id, ctx.workspaceId))).limit(1);

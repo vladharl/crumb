@@ -32,6 +32,12 @@ export function formatDate(
   return `${d.day} ${MONTHS[d.m]}${showYear ? ` ${d.y}` : ""}`;
 }
 
+/** "7 Oct, 3:04 PM", with the year when it isn't this one. */
+export function formatDateTime(value: Date | string, opts: { now?: Date; utc?: boolean } = {}): string {
+  const time = new Date(value).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", ...(opts.utc ? { timeZone: "UTC" } : {}) });
+  return `${formatDate(value, opts)}, ${time}`;
+}
+
 /** Month and full year: "May 2024", never "May 24". */
 export function formatMonth(value: Date | string): string {
   const d = calendar(value, false);

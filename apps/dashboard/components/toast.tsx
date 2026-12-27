@@ -24,7 +24,8 @@ type ToastApi = {
   dismiss: (id: number) => void;
 };
 
-const ToastCtx = createContext<ToastApi | null>(null);
+/** Null outside the provider; most code wants useToast(). */
+export const ToastCtx = createContext<ToastApi | null>(null);
 
 type Clock = { left: number; due: number; timer?: ReturnType<typeof setTimeout>; hover: boolean; focus: boolean };
 
@@ -80,7 +81,9 @@ export function useToast(): ToastApi {
   return ctx;
 }
 
-export function ToastProvider({ demo = false, children }: { demo?: boolean; children: ReactNode }) {
+// `whenNeeded` is for the root layout, which only backs pages without a
+// provider of their own: it adds no empty region next to the app shell's.
+export function ToastProvider({ demo = false, whenNeeded = false, children }: { demo?: boolean; whenNeeded?: boolean; children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const seq = useRef(0);
   const [clocks] = useState(() => toastClocks(id => setToasts(prev => prev.filter(t => t.id !== id))));
@@ -107,7 +110,7 @@ export function ToastProvider({ demo = false, children }: { demo?: boolean; chil
   return (
     <ToastCtx.Provider value={{ show, dismiss }}>
       {children}
-      <div className="toast-region" role="region" aria-label="Notifications" aria-live="polite">
+      {(!whenNeeded || toasts.length > 0) && <div className="toast-region" role="region" aria-label="Notifications" aria-live="polite">
         {toasts.map(t => (
           <div
             key={t.id}
@@ -143,7 +146,7 @@ export function ToastProvider({ demo = false, children }: { demo?: boolean; chil
             </button>
           </div>
         ))}
-      </div>
+      </div>}
     </ToastCtx.Provider>
   );
 }

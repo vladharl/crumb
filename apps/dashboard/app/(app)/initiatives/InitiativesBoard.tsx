@@ -1,7 +1,8 @@
 "use client";
 
 import { useIsDemo, noteDemoChange } from "@/components/demo-context";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useTransition } from "@/lib/use-save";
 import { createPortal, flushSync } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -14,7 +15,6 @@ import { reorderInitiatives, setInitiativePublic, updateInitiative } from "./act
 import { MOVE_UNDONE, fullSlot, moveEmailsFollowers, movedMessage, placeInLane } from "./useColumnMove";
 import { formatArr } from "@/lib/priority";
 import { isMaskedArr } from "@/lib/arr-mask";
-import { formatDate } from "@/lib/timefmt";
 import { sendAfterDelay, STATUS_EMAIL_DELAY_MS } from "@/components/ReplyComposer";
 import { useToast } from "@/components/toast";
 import { NO_TARGET, targetText } from "@/lib/roadmap-timeline";
@@ -32,6 +32,7 @@ import { ViewNotes } from "@/components/views/ViewNotes";
 import vcss from "@/components/views/views.module.css";
 import { EmailMoveConfirm, skipEmailConfirm } from "./EmailMoveConfirm";
 import { RoadmapList } from "./RoadmapList";
+import { LocalDate } from "@/components/LocalDate";
 
 export type BoardItem = {
   id: string;
@@ -117,7 +118,7 @@ const SR_ONLY: CSSProperties = { position: "absolute", width: 1, height: 1, over
 
 // When it's aimed for, or when it shipped.
 export function Target({ it }: { it: BoardItem }) {
-  if (it.shippedAt) return <span className="text-xs muted">Shipped {formatDate(it.shippedAt)}</span>;
+  if (it.shippedAt) return <span className="text-xs muted">Shipped <LocalDate at={it.shippedAt} /></span>;
   const t = targetText(it.targetDate, it.targetQuarter);
   return <span suppressHydrationWarning className={`text-xs ${t.late ? "inbox-late" : t.text === NO_TARGET ? "muted" : ""}`}>{t.text}</span>;
 }

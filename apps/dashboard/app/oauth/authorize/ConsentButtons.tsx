@@ -1,6 +1,6 @@
 "use client";
 
-import { useTransition } from "react";
+import { useTransition } from "@/lib/use-save";
 import { Btn } from "@crumb/ui";
 import { answerConsent, type Consent } from "./actions";
 

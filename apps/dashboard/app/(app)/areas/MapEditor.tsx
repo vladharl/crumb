@@ -46,17 +46,38 @@ export function MapEditor({ initial }: { initial: EditorRow[] }) {
     if (f !== undefined) setFocus(f);
   }, []);
 
+  // The areas this tab has saved or was given. Only these can go in a save, so
+  // an area a teammate added meanwhile stays.
+  const known = useRef(new Set(initial.map((r) => r.id)));
+  const unsaved = useRef<EditorRow[] | null>(null);
+  const saveNow = useCallback(async () => {
+    clearTimeout(saveTimer.current);
+    const rows = unsaved.current;
+    if (!rows) return;
+    unsaved.current = null;
+    const before = [...known.current];
+    for (const r of rows) known.current.add(r.id);
+    const r = await saveProductMap(flatten(rows), before).catch(() => ({ ok: false as const, error: "network" }));
+    if (r.ok) setSave(unsaved.current ? "saving" : "saved");
+    // Kept for leaving the page, unless a newer edit already waits.
+    else { unsaved.current ??= rows; setSave("error"); }
+  }, []);
+
   // Autosave, debounced. A failed save retries on the next change, and the status says so.
   useEffect(() => {
     if (first.current) { first.current = false; return; }
     setSave("saving");
+    unsaved.current = themes;
     clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(async () => {
-      const r = await saveProductMap(flatten(themes)).catch(() => ({ ok: false as const, error: "network" }));
-      setSave(r.ok ? "saved" : "error");
-    }, 450);
-    return () => clearTimeout(saveTimer.current);
-  }, [themes]);
+    saveTimer.current = setTimeout(saveNow, 450);
+  }, [themes, saveNow]);
+
+  // Leaving inside that wait saves at once instead of dropping the last edit.
+  useEffect(() => {
+    const hidden = () => { if (document.visibilityState === "hidden") void saveNow(); };
+    document.addEventListener("visibilitychange", hidden);
+    return () => { document.removeEventListener("visibilitychange", hidden); void saveNow(); };
+  }, [saveNow]);
 
   useLayoutEffect(() => {
     if (!focus) return;

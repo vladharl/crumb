@@ -1,14 +1,15 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
+import { useTransition } from "@/lib/use-save";
 import { useRouter } from "next/navigation";
 import { Btn, Card, CardHead, Dropdown, Pill } from "@crumb/ui";
 import { useToast } from "@/components/toast";
 import { errorMessage } from "@/lib/action-error";
-import { formatDate } from "@/lib/timefmt";
 import type { EvidenceRow, UnsortedGroup } from "@/lib/signals/evidence";
 import { addEvidence, dismissEvidence, unsortEvidence } from "./evidence-actions";
 import s from "./not-sorted.module.css";
+import { LocalDate } from "@/components/LocalDate";
 
 export type RequestOption = { shortId: string; title: string };
 
@@ -61,7 +62,7 @@ function Row({ row, requests, canWrite }: { row: EvidenceRow; requests: RequestO
         <Pill>{row.source}</Pill>
         {row.rating != null && <span className={s.stars} aria-label={`${row.rating} of 5 stars`}>{"★".repeat(row.rating)}{"☆".repeat(Math.max(0, 5 - row.rating))}</span>}
         {row.beta && <Pill variant="muted">Beta</Pill>}
-        <span className="text-xs muted">{formatDate(row.atIso)}</span>
+        <LocalDate className="text-xs muted" at={row.atIso} />
         {row.url && <a className="text-xs" href={row.url} target="_blank" rel="noopener noreferrer">Open</a>}
       </div>
       <p className={s.text}>{row.title ? <strong>{withStop(row.title)} </strong> : null}{row.text}</p>

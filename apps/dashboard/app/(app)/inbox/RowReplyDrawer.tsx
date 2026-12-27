@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useTransition } from "@/lib/use-save";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Avatar, Btn, Dropdown, Ic, Pill, REASON_PLACEHOLDER, StatusDot, StatusPill, TrailDots, trailProgress, statusLabel } from "@crumb/ui";
@@ -12,6 +13,7 @@ import { ReplyComposer, useStatusMove, runAction, firstName, statusEmailees, rea
 import { translateItem } from "@/app/(app)/thread/[shortId]/actions";
 import { getReplyContext, type ReplyContext, type ReplyDrawerMessage } from "./reply-actions";
 import type { InboxRow } from "./InboxTable";
+import { firstLetter } from "@/lib/cut";
 
 function relAge(iso: string): string {
   const d = Date.now() - new Date(iso).getTime();
@@ -64,13 +66,11 @@ function ConvoMessage({ m, accountName, i }: { m: ReplyDrawerMessage; accountNam
  * always one click away.
  */
 export function RowReplyDrawer({
-  row, canWrite, onCollapse, draft, onDraftChange,
+  row, canWrite, onCollapse,
 }: {
   row: InboxRow;
   canWrite: boolean;
   onCollapse: () => void;
-  draft: string;
-  onDraftChange: (value: string) => void;
 }) {
   const router = useRouter();
   const toast = useToast();
@@ -136,7 +136,6 @@ export function RowReplyDrawer({
     // Something landed (the composer toasts what): refresh the inbox so the
     // row re-buckets (Your turn → Waiting / Closed), then re-pull the
     // conversation, or collapse when the reply also closed the loop.
-    onDraftChange("");
     router.refresh();
     if (closedAs) onCollapse();
     else void load();
@@ -165,7 +164,7 @@ export function RowReplyDrawer({
     <div className="rd" role="region" aria-label={`Reply to ${row.submitterName}`} onKeyDown={onKeyDown}>
       <div className="rd-head">
         <div className="row gap-2 center" style={{ flexWrap: "wrap", minWidth: 0 }}>
-          <Avatar size="sm" kind="ink">{row.accountName.slice(0, 1).toUpperCase()}</Avatar>
+          <Avatar size="sm" kind="ink">{firstLetter(row.accountName)}</Avatar>
           <span className="text-sm fw-med truncate" style={{ maxWidth: 200 }}>{row.accountName}</span>
           <span className="text-xs muted">·</span>
           <span className="text-xs muted truncate" style={{ maxWidth: 160 }}>{row.submitterName}</span>
@@ -267,8 +266,6 @@ export function RowReplyDrawer({
           canWrite={canWrite}
           onSent={onSent}
           autoFocus
-          defaultDraft={draft}
-          onDraftChange={onDraftChange}
           framed={false}
           tabMode={tab === "internal" ? "note" : "reply"}
         />

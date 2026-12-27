@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
+import { attempt, useTransition } from "@/lib/use-save";
 import { useRouter } from "next/navigation";
 import { Btn, Card, CardHead, Dropdown, Ic, Pill } from "@crumb/ui";
 import { useConfirm } from "@/components/confirm";
@@ -122,7 +123,7 @@ function CaptureRowInline({ capture, accounts, canWrite }: { capture: CaptureRow
           action: {
             label: "Undo",
             onClick: () => {
-              restoreCapture(capture.id).then(res => {
+              attempt(restoreCapture(capture.id)).then(res => {
                 if (res.ok) router.refresh();
                 else toast.show({ message: "Couldn't restore the message.", tone: "error" });
               });

@@ -60,9 +60,11 @@ describe("lib/validation — createItemSchema", () => {
 });
 
 describe("lib/validation — createReplySchema", () => {
-  it("accepts a reply with body + attachment_ids", () => {
-    const r = createReplySchema.safeParse({ body: "thanks", attachment_ids: ["a", "b"] });
-    expect(r.success).toBe(true);
+  it("accepts a reply with body + attachment_ids, which are ids", () => {
+    const id = "3f0e6c1a-9d55-4f0e-8a53-6b1f0f6f2b11";
+    expect(createReplySchema.safeParse({ body: "thanks", attachment_ids: [id] }).success).toBe(true);
+    const r = createReplySchema.safeParse({ body: "thanks", attachment_ids: ["a"] });
+    expect(r.success).toBe(false);
   });
 
   it("caps attachment_ids count at 50", () => {

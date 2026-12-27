@@ -173,6 +173,19 @@ describe.skipIf(!reachable && !process.env.CI)("gainsight sync", () => {
     expect(recs.map(x => x.GsCompanyId).sort()).toEqual(["gs-harbor", "gs-pine"]);
     expect(recs[0]).toMatchObject({ ContextName: "Company", TypeName: "Update", Author: "csm@acme.test", Subject: "FB-1 In progress: Bulk edit" });
 
+    // A sync that gets no answer says since when, and the next one that works clears it.
+    const answers = globalThis.fetch;
+    const now = async () => (await db.select().from(workspaces).where(eq(workspaces.id, workspaceId)))[0]!;
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("fetch failed"); }));
+    expect(await syncGainsight(await now())).toEqual({ ok: false, error: "failed" });
+    const since = (await now()).success?.gainsight?.failedAt;
+    expect(since).toBeTruthy();
+    await syncGainsight(await now());
+    expect((await now()).success?.gainsight?.failedAt).toBe(since);
+    vi.stubGlobal("fetch", answers);
+    expect((await syncGainsight(await now())).ok).toBe(true);
+    expect((await now()).success?.gainsight?.failedAt).toBeNull();
+
     // A refused key marks the card and stops writes.
     refuse = true;
     const [ws2] = await db.select().from(workspaces).where(eq(workspaces.id, workspaceId));

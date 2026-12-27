@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
+import { attempt, useTransition } from "@/lib/use-save";
 import { useRouter } from "next/navigation";
 import { Btn, Dropdown, Ic, Switch } from "@crumb/ui";
 import { useConfirm } from "@/components/confirm";
@@ -121,7 +122,7 @@ function CohortRow({ c, canEdit }: { c: CohortView; canEdit: boolean }) {
           setOn(next);
           start(async () => {
             setError(null);
-            const r = await setCohortSelected(c.id, next);
+            const r = await attempt(setCohortSelected(c.id, next));
             if (!r.ok) { setOn(!next); setError(cohortError(r.error)); }
             else router.refresh();
           });

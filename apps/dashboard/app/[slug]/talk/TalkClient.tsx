@@ -46,7 +46,8 @@ export function TalkClient({ slug, name, lang, embed = false }: { slug: string; 
     try { saved = localStorage.getItem(key); } catch { /* private mode */ }
     (async () => {
       if (saved) {
-        const res = await fetch(`${api}?token=${encodeURIComponent(saved)}`);
+        const res = await fetch(`${api}?token=${encodeURIComponent(saved)}`).catch(() => null);
+        if (!res) { setToken(saved); setError(true); return; }
         if (res.ok) { apply({ token: saved, ...(await res.json()) }); return; }
       }
       try { apply(await post({})); } catch { setError(true); }
@@ -60,8 +61,8 @@ export function TalkClient({ slug, name, lang, embed = false }: { slug: string; 
     if (!token) return;
     const id = setInterval(async () => {
       if (document.visibilityState !== "visible" || busy) return;
-      const res = await fetch(`${api}?token=${encodeURIComponent(token)}`);
-      if (res.ok) apply(await res.json());
+      const res = await fetch(`${api}?token=${encodeURIComponent(token)}`).catch(() => null);
+      if (res?.ok) apply(await res.json());
     }, status === "person" ? 5000 : 20000);
     return () => clearInterval(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps

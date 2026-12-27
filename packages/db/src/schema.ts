@@ -872,6 +872,8 @@ export type SuccessConfig = {
     // A Gainsight user's email: the Timeline API needs an author.
     author: string;
     brokenAt?: string | null;
+    /** The first of the hourly syncs in a row that got no answer. Null once one works. */
+    failedAt?: string | null;
     syncedAt?: string | null;
     matched?: number;
   } | null;

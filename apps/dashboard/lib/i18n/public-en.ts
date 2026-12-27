@@ -61,6 +61,7 @@ export const en = {
   demoNoSignIn: "This is a demo, so signing in is off. On a live portal you'd get a sign-in link by email.",
   pageClosed: "This page is closed.",
   signInToPost: "Sign in to post.",
+  notSent: "That didn't send. Check your connection and try again.",
   postedTooMuch: "You've posted a lot in the last hour. Try again later.",
   postHeld: "Thanks. Your idea shows here once the team has looked at it.",
   posted: "Posted. Thanks for the idea.",

@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
+import { useTransition } from "@/lib/use-save";
 import { Btn, Ic, Pill } from "@crumb/ui";
 import { errorMessage } from "@/lib/action-error";
 import { revealSecret, rotateSecret } from "./actions";

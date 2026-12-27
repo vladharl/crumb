@@ -1,6 +1,6 @@
 "use client";
 
-import { useTransition } from "react";
+import { useTransition } from "@/lib/use-save";
 import { useRouter } from "next/navigation";
 import { Btn } from "@crumb/ui";
 import { markAllRead } from "./actions";

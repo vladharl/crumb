@@ -1,6 +1,7 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useRef, useState } from "react";
+import { useTransition } from "@/lib/use-save";
 import { Btn, Card, CardHead, Dropdown, Pill } from "@crumb/ui";
 import { Info } from "../../insights/charts";
 import { useToast } from "@/components/toast";

@@ -1,18 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useEffect, useId, useMemo, useRef, useState, useTransition } from "react";
-import { useFormStatus } from "react-dom";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useTransition } from "@/lib/use-save";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Dropdown } from "@crumb/ui";
 import { similarPosts } from "@/lib/portal/moderation";
 import { PORTAL_SORTS } from "@/lib/portal/config";
+import { usePublicForm } from "../usePublicForm";
 import { comment, postIdea, requestSignIn, signOut, vote, type FormResult } from "./actions";
 import type { Locale } from "@/lib/i18n/locales";
 import { publicStrings } from "@/lib/i18n/public";
 
-function Submit({ label, pendingLabel }: { label: string; pendingLabel?: string }) {
-  const { pending } = useFormStatus();
+function Submit({ label, pendingLabel, pending }: { label: string; pendingLabel?: string; pending: boolean }) {
   return <button className="btn primary" disabled={pending}>{pending ? pendingLabel ?? label : label}</button>;
 }
 
@@ -86,7 +86,7 @@ export function VoteButton({ slug, itemId, votes, voted, signedIn, locale }: {
     setBusy(true);
     // Shown at once; the server's count replaces it.
     setState(s => ({ voted: !s.voted, votes: s.votes + (s.voted ? -1 : 1) }));
-    const r = await vote(slug, itemId);
+    const r = await vote(slug, itemId).catch(() => ({ error: "failed" }));
     if ("error" in r) setState({ votes, voted });
     else setState(r);
     setBusy(false);
@@ -108,19 +108,19 @@ export function VoteButton({ slug, itemId, votes, voted, signedIn, locale }: {
 // Email sign-in, in a disclosure the vote buttons open.
 export function SignIn({ slug, base, next, expired, github, locale }: { slug: string; base: string; next: string; expired: boolean; github?: boolean; locale: Locale }) {
   const t = publicStrings(locale);
-  const [state, action] = useActionState<FormResult, FormData>(requestSignIn, expired ? { ok: false, message: t.linkExpired } : null);
+  const { state, pending, form: post } = usePublicForm(requestSignIn, expired ? { ok: false, message: t.linkExpired } : null, locale);
   const id = useId();
   return (
     <details id="portal-signin" className="card portal-signin" open={expired || undefined}>
       <summary className="btn">{t.signInSummary}</summary>
-      <form action={action} className="col gap-3" style={{ marginTop: 12 }}>
+      <form {...post} className="col gap-3" style={{ marginTop: 12 }}>
         <input type="hidden" name="slug" value={slug} />
         <input type="hidden" name="next" value={next} />
         <input type="hidden" name="locale" value={locale} />
         <div className="row gap-2 portal-signin-fields" style={{ flexWrap: "wrap" }}>
           <input className="input" name="name" placeholder={t.yourName} aria-label={t.yourName} maxLength={80} autoComplete="name" style={{ flex: "1 1 160px", minWidth: 0 }} />
           <input id="portal-signin-email" className="input" name="email" type="email" required placeholder={t.emailPlaceholder} aria-label={t.email} maxLength={254} autoComplete="email" aria-describedby={`${id}-s`} style={{ flex: "2 1 220px", minWidth: 0 }} />
-          <Submit label={t.emailMeLink} pendingLabel={t.sending} />
+          <Submit pending={pending} label={t.emailMeLink} pendingLabel={t.sending} />
         </div>
         <Status id={`${id}-s`} state={state} />
         {github && (
@@ -156,7 +156,7 @@ export function PostIdea({ slug, base, boards, posts, held, locale }: {
   posts: Array<{ shortId: string; title: string; body: string; votes: number }>;
   held: boolean;
 }) {
-  const [state, action] = useActionState<FormResult, FormData>(postIdea, null);
+  const { state, pending, form: post } = usePublicForm(postIdea, null, locale);
   const t = publicStrings(locale);
   const [title, setTitle] = useState("");
   const [board, setBoard] = useState<string>("");
@@ -169,7 +169,7 @@ export function PostIdea({ slug, base, boards, posts, held, locale }: {
   return (
     <details className="card portal-post" open={state?.ok === false || undefined}>
       <summary className="btn primary">{t.postIdea}</summary>
-      <form ref={form} action={action} className="col gap-3" style={{ marginTop: 12 }}>
+      <form ref={form} {...post} className="col gap-3" style={{ marginTop: 12 }}>
         <input type="hidden" name="slug" value={slug} />
         <input type="hidden" name="locale" value={locale} />
         <input type="hidden" name="board" value={board} />
@@ -205,7 +205,7 @@ export function PostIdea({ slug, base, boards, posts, held, locale }: {
               options={[{ value: "", label: t.noBoard }, ...boards.map(b => ({ value: b.id, label: b.name }))]}
             />
           ) : <span />}
-          <Submit label={t.post} pendingLabel={t.posting} />
+          <Submit pending={pending} label={t.post} pendingLabel={t.posting} />
         </div>
         {held && !state && <p className="text-xs muted" style={{ margin: 0 }}>{t.heldNote}</p>}
         <Status id={`${id}-s`} state={state} />
@@ -215,19 +215,19 @@ export function PostIdea({ slug, base, boards, posts, held, locale }: {
 }
 
 export function CommentForm({ slug, itemId, shortId, locale }: { slug: string; itemId: string; shortId: string; locale: Locale }) {
-  const [state, action] = useActionState<FormResult, FormData>(comment, null);
+  const { state, pending, form: post } = usePublicForm(comment, null, locale);
   const t = publicStrings(locale);
   const form = useRef<HTMLFormElement>(null);
   const id = useId();
   useEffect(() => { if (state?.ok) form.current?.reset(); }, [state]);
   return (
-    <form ref={form} action={action} className="col gap-2">
+    <form ref={form} {...post} className="col gap-2">
       <input type="hidden" name="slug" value={slug} />
       <input type="hidden" name="item" value={itemId} />
       <input type="hidden" name="shortId" value={shortId} />
       <input type="hidden" name="locale" value={locale} />
       <textarea className="input" name="body" rows={3} required maxLength={3000} placeholder={t.addComment} aria-label={t.commentLabel} aria-describedby={`${id}-s`} />
-      <div className="row" style={{ justifyContent: "flex-end" }}><Submit label={t.commentButton} pendingLabel={t.sending} /></div>
+      <div className="row" style={{ justifyContent: "flex-end" }}><Submit pending={pending} label={t.commentButton} pendingLabel={t.sending} /></div>
       <Status id={`${id}-s`} state={state} />
     </form>
   );

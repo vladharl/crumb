@@ -1,6 +1,6 @@
 "use client";
 
-import { useTransition } from "react";
+import { useTransition } from "@/lib/use-save";
 import { Switch } from "@crumb/ui";
 import { setSessionRecordEnabled } from "./actions";
 

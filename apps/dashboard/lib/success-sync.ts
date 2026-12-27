@@ -67,7 +67,7 @@ export async function syncGainsight(ws: Workspace): Promise<GainsightSyncResult>
       sql`${accounts.success} ? 'gainsight'`,
       keep.length ? notInArray(accounts.id, keep) : undefined,
     ));
-    await saveGainsight(ws.id, { syncedAt: new Date().toISOString(), matched: values.size });
+    await saveGainsight(ws.id, { syncedAt: new Date().toISOString(), matched: values.size, failedAt: null });
     log.info("gainsight sync ran", { scope: "crumb/gainsight", workspaceId: ws.id, companies: companies.length, matched: values.size });
     return { ok: true, companies: companies.length, matched: values.size };
   } catch (err) {
@@ -76,6 +76,8 @@ export async function syncGainsight(ws: Workspace): Promise<GainsightSyncResult>
       return { ok: false, error: "auth" };
     }
     log.warn("gainsight sync failed", { scope: "crumb/gainsight", workspaceId: ws.id, err });
+    // Shown on Connections until a sync works again. The first failure in a row, so it says since when.
+    if (!cfg.failedAt) await saveGainsight(ws.id, { failedAt: new Date().toISOString() }).catch(() => {});
     return { ok: false, error: "failed" };
   }
 }

@@ -10,6 +10,8 @@ export function errorMessage(code: string | undefined | null): string {
   // help, a few settings forms). Codes never contain spaces, so show those as-is.
   if (code && /\s/.test(code)) return code;
   switch (code) {
+    case "network":               return "Crumb didn't answer, so check your connection and try again.";
+    case "new_version":           return "Crumb has a new version. Copy anything you typed, then reload the page.";
     case "forbidden":             return "You don't have permission to do that.";
     case "bad_value":             return "That value doesn't fit this field.";
     case "admin_only":            return "Only workspace admins can do that.";

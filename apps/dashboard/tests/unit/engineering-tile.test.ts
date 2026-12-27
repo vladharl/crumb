@@ -8,7 +8,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
 vi.mock("@/components/confirm", () => ({ useConfirm: () => async () => false }));
-vi.mock("@/components/toast", () => ({ useToast: () => ({ show: () => {} }) }));
+vi.mock("@/components/toast", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/components/toast")>()),
+  useToast: () => ({ show: () => {} }),
+}));
 vi.mock("@/app/(app)/thread/[shortId]/actions", () => ({
   externalStatusSetup: async () => ({ setUp: true, cloud: true }),
   unlinkExternalTicket: async () => ({ ok: true }),

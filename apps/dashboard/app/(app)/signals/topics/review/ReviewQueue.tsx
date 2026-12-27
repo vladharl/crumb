@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState } from "react";
+import { useTransition } from "@/lib/use-save";
 import { Btn, Dropdown } from "@crumb/ui";
 import { useToast } from "@/components/toast";
 import type { SampleRow } from "@/lib/signals/accuracy";

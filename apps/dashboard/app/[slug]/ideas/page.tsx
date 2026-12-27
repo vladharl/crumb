@@ -12,10 +12,11 @@ import { viewer } from "./session";
 import { PORTAL_CSS } from "./styles";
 import { requestLocale } from "@/lib/i18n/server";
 import { publicStrings } from "@/lib/i18n/public";
+import { cut } from "@/lib/cut";
 
 export const dynamic = "force-dynamic";
 
-const snippet = (s: string) => (s.length > 180 ? `${s.slice(0, 179).trimEnd()}…` : s);
+const snippet = (s: string) => (s.length > 180 ? `${cut(s, 179).trimEnd()}…` : s);
 
 export async function generateMetadata(props: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const params = await props.params;
@@ -26,7 +27,7 @@ export async function generateMetadata(props: { params: Promise<{ slug: string }
 export default async function IdeasPage(
   props: {
     params: Promise<{ slug: string }>;
-    searchParams: Promise<{ board?: string; sort?: string; q?: string; signin?: string }>;
+    searchParams: Promise<{ board?: string; sort?: string; q?: string | string[]; signin?: string }>;
   }
 ) {
   const searchParams = await props.searchParams;
@@ -42,7 +43,7 @@ export default async function IdeasPage(
   const boards = team ? [{ id: TEAM_BOARD, name: t.teamBoard }, ...themeBoards] : themeBoards;
   const board = boards.some(b => b.id === searchParams.board) ? searchParams.board! : null;
   const sort = readSort(searchParams.sort);
-  const q = (searchParams.q ?? "").slice(0, 100);
+  const q = [searchParams.q ?? ""].flat()[0]!.slice(0, 100);
   const [posts, all] = await Promise.all([
     listPosts(ws, { viewerId: me?.id ?? null, board, sort, q }),
     // What "Already posted?" matches against while typing.

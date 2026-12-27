@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState } from "react";
+import { useTransition } from "@/lib/use-save";
 import { Btn, Dropdown, Ic } from "@crumb/ui";
 import type { BillingInterval, PaidPlan, PlanPrice } from "@/lib/stripe";
 import { useAutoRefresh } from "@/components/fresh";

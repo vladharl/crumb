@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
+import { attempt, useTransition } from "@/lib/use-save";
 import { Btn, Pill, Switch } from "@crumb/ui";
 import { useToast } from "@/components/toast";
 import { useConfirm } from "@/components/confirm";
@@ -19,7 +20,7 @@ function Row({ r, canEdit, editor }: { r: RuleRow; canEdit: boolean; editor: Edi
   const [on, setOn] = useState(r.enabled);
   const [busy, start] = useTransition();
   if (editing) return <div className={s.rule}><AlertEditor initial={r} {...editor} onDone={() => setEditing(false)} /></div>;
-  const toggle = () => { const next = !on; setOn(next); start(async () => { const x = await setAlertEnabled(r.id, next); if (!x.ok) { setOn(!next); toast.show({ message: x.error, tone: "error" }); } }); };
+  const toggle = () => { const next = !on; setOn(next); start(async () => { const x = await attempt(setAlertEnabled(r.id, next)); if (!x.ok) { setOn(!next); toast.show({ message: x.error, tone: "error" }); } }); };
   const remove = async () => {
     if (!(await confirm({ title: `Delete ${r.name}?`, body: "Past alerts stay in the list below.", confirmLabel: "Delete", destructive: true }))) return;
     start(async () => { const x = await deleteAlert(r.id); if (!x.ok) toast.show({ message: x.error, tone: "error" }); });

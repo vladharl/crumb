@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useTransition } from "@/lib/use-save";
 import Link from "next/link";
 import { Btn, Card, Ic, Pill } from "@crumb/ui";
 import { ASK_EXAMPLES, DEMO_EXAMPLES } from "@/lib/ask-questions";
+import { cut } from "@/lib/cut";
 
 function errText(code: string | undefined, status: number): string {
   switch (code) {
@@ -139,7 +141,7 @@ export function AskBox({ usageEnabled = false, notice, capNotice, initialQuestio
                 <div className="row gap-2" style={{ flexWrap: "wrap" }}>
                   {citations.map(c => (
                     <Link key={c.shortId} href={`/thread/${c.shortId}`} style={{ textDecoration: "none" }}>
-                      <Pill ring><span className="mono">{c.shortId}</span> · {c.title.length > 40 ? c.title.slice(0, 39) + "…" : c.title}</Pill>
+                      <Pill ring><span className="mono">{c.shortId}</span> · {c.title.length > 40 ? cut(c.title, 39) + "…" : c.title}</Pill>
                     </Link>
                   ))}
                 </div>

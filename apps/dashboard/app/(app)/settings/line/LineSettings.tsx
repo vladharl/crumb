@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useState } from "react";
+import { attempt, useTransition } from "@/lib/use-save";
 import { Card, CardHead, Switch } from "@crumb/ui";
 import { errorMessage } from "@/lib/action-error";
 import type { Line } from "@/lib/line/config";
@@ -32,7 +33,7 @@ export function LineSettings({ initial, isAdmin, cloud, entitled, modelReady, ur
     setError(null);
     setSaved(false);
     start(async () => {
-      const r = await saveLine(next);
+      const r = await attempt(saveLine(next));
       if (!r.ok) { setCfg(before); setError(errorMessage(r.error)); }
       else setSaved(true);
     });

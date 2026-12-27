@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
+import { useTransition } from "@/lib/use-save";
 import { useRouter } from "next/navigation";
 import { Btn, Card, CardHead, Pill } from "@crumb/ui";
 import type { SpotState } from "@/lib/privacy/spot-check";
@@ -36,7 +37,7 @@ export function SpotChecker({ state }: { state: SpotState }) {
     <Card id="spot-check">
       <CardHead
         title="PHI spot check"
-        after={<Pill variant={missed ? "rust" : checked ? "green" : undefined}>{checked.toLocaleString()} of {size.toLocaleString()} · {result}</Pill>}
+        after={<Pill variant={missed ? "rust" : checked ? "green" : undefined}>{checked.toLocaleString("en-US")} of {size.toLocaleString("en-US")} · {result}</Pill>}
       />
       <div className="card-body col gap-3">
         <div style={{ height: 6, borderRadius: 3, background: "var(--line)", overflow: "hidden" }} aria-hidden>
@@ -45,7 +46,7 @@ export function SpotChecker({ state }: { state: SpotState }) {
         {finished || !next ? (
           <div className="col gap-2">
             <p className="text-sm" style={{ margin: 0 }}>
-              {checked.toLocaleString()} requests checked. {missed ? `${missed} had PHI that redaction missed and are quarantined for review.` : "None had PHI that redaction missed."}
+              {checked.toLocaleString("en-US")} requests checked. {missed ? `${missed} had PHI that redaction missed and are quarantined for review.` : "None had PHI that redaction missed."}
             </p>
             {!finished && <div><Btn sm onClick={finish} disabled={pending}>Close the spot check</Btn></div>}
             <a className="text-sm" href="/settings/privacy#phi-review">Back to Privacy and AI</a>

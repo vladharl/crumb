@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useState } from "react";
+import { useTransition } from "@/lib/use-save";
 import { Dropdown } from "@crumb/ui";
 import { useToast } from "@/components/toast";
 import { notifyUntoldOne, notifyUntoldAll, setReplyTarget, makeInitiativeFromTopic } from "./actions";

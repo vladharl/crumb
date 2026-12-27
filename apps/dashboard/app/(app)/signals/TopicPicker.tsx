@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
+import { attempt, useTransition } from "@/lib/use-save";
 import { Dropdown } from "@crumb/ui";
 import { useToast } from "@/components/toast";
 import { placeSignal } from "./topics/actions";
@@ -21,7 +22,7 @@ export function TopicPicker({ signalId, current, topics }: {
     const before = value;
     setValue(v);
     start(async () => {
-      const r = await placeSignal(signalId, v === NONE ? null : v);
+      const r = await attempt(placeSignal(signalId, v === NONE ? null : v));
       if (!r.ok) { setValue(before); toast.show({ message: r.error, tone: "error" }); }
     });
   };

@@ -7,6 +7,7 @@ import { BrandMark, BrandName, Dropdown, Ic } from "@crumb/ui";
 import { ConfirmProvider } from "@/components/confirm";
 import { inert } from "@/components/Dialog";
 import { ToastProvider } from "@/components/toast";
+import { DraftOwner, dropDrafts } from "@/lib/drafts";
 import { FreshPages } from "@/components/fresh";
 import { DeleteItemsProvider } from "@/components/useDeleteItems";
 import { TourProvider, TourLauncher, useTour } from "@/components/tour";
@@ -143,6 +144,7 @@ const PAGE_KEYWORDS: Record<string, string> = {
 const NEEDS_ITEM: CommandItem = { label: "Waiting on you", href: "/needs-you", keywords: "needs you notifications bell activity mentions replies todo" };
 
 export type ShellUser = {
+  id: string;
   name: string;
   email: string;
   initials: string;
@@ -228,6 +230,7 @@ export function AppShell({ user, showAsk = false, showAi = false, portalHref = n
   return (
     <ConfirmProvider>
     <ToastProvider demo={demo}>
+    <DraftOwner.Provider value={user.id}>
     <FreshPages>
     <DeleteItemsProvider>
     <TourProvider autoStart={!tourDone}>
@@ -394,6 +397,7 @@ export function AppShell({ user, showAsk = false, showAi = false, portalHref = n
     </TourProvider>
     </DeleteItemsProvider>
     </FreshPages>
+    </DraftOwner.Provider>
     </ToastProvider>
     </ConfirmProvider>
   );
@@ -535,7 +539,7 @@ function UserMenu({ user, theme, up = false }: { user: ShellUser; theme: ReturnT
               options={(Object.keys(THEME_LABELS) as ThemePref[]).map(k => ({ value: k, label: THEME_LABELS[k] }))}
             />
           </div>
-          <a href="/logout" className="usermenu-item">Sign out</a>
+          <a href="/logout" className="usermenu-item" onClick={dropDrafts}>Sign out</a>
           <div className="text-xs muted" style={{ display: "flex", gap: 10, padding: "8px 12px", borderTop: "var(--border)" }}>
             <a href="https://crumb.localhostlabs.net/terms" target="_blank" rel="noopener noreferrer" style={{ color: "inherit" }}>Terms</a>
             <a href="https://crumb.localhostlabs.net/privacy" target="_blank" rel="noopener noreferrer" style={{ color: "inherit" }}>Privacy</a>

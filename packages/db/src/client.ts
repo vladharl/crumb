@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
+import { cleaning } from "./clean-text";
 import * as schema from "./schema";
 
 declare global {
@@ -26,8 +27,11 @@ const url = envOrFile("DATABASE_URL") ?? "postgres://crumb:crumb@localhost:5432/
 const connection = process.env.CRUMB_TIER === "cloud" ? { statement_timeout: 60_000 } : {};
 
 // One postgres client per Node process; cached across HMR reloads in dev.
-const client = globalThis.__crumbPg ?? postgres(url, { max: 8, prepare: false, connection });
+const kept = globalThis.__crumbPg;
+const client = kept ?? postgres(url, { max: 8, prepare: false, connection });
 if (process.env.NODE_ENV !== "production") globalThis.__crumbPg = client;
 
 export const db = drizzle(client, { schema });
+// After drizzle(), which puts its own serializers in.
+if (!kept) client.options.serializers = cleaning(client.options.serializers);
 export type DB = typeof db;

@@ -3,6 +3,7 @@
 // Pure (no db), so the text is unit-tested; lib/ticket-sync.ts gathers the
 // numbers and posts it.
 import type { EvidenceField } from "./ticket-sync-config";
+import { cut } from "@/lib/cut";
 
 export type Evidence = {
   requests: number;
@@ -23,7 +24,7 @@ const money = (cents: number) => {
 
 const oneLine = (s: string, max: number) => {
   const t = s.replace(/\s+/g, " ").trim();
-  return t.length > max ? `${t.slice(0, max - 1).trimEnd()}…` : t;
+  return t.length > max ? `${cut(t, max - 1).trimEnd()}…` : t;
 };
 
 export const EVIDENCE_HEADING = "Customer evidence from Crumb";

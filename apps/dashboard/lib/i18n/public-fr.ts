@@ -58,6 +58,7 @@ export const fr: PublicStrings = {
   demoNoSignIn: "Ceci est une démo, la connexion est désactivée. Sur un vrai portail, vous recevriez un lien par e-mail.",
   pageClosed: "Cette page est fermée.",
   signInToPost: "Connectez-vous pour publier.",
+  notSent: "L’envoi n’a pas abouti. Vérifiez votre connexion et réessayez.",
   postedTooMuch: "Vous avez beaucoup publié depuis une heure. Réessayez plus tard.",
   postHeld: "Merci. Votre idée apparaîtra ici une fois que l’équipe l’aura lue.",
   posted: "Publiée. Merci pour l’idée.",

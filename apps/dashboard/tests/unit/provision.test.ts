@@ -18,9 +18,9 @@ describe.skipIf(!reachable && !process.env.CI)("createWorkspaceWithAdmin", () =>
   });
 
   it("leaves no workspace behind when its admin can't be created", async () => {
-    // Postgres refuses a NUL byte in text: the admin insert fails after the workspace's.
+    // An admin without an email: that insert fails after the workspace's.
     await expect(createWorkspaceWithAdmin({
-      name: "Half made", slug, adminName: "Pat\u0000", adminEmail: "pat@example.test",
+      name: "Half made", slug, adminName: "Pat", adminEmail: null as unknown as string,
     })).rejects.toThrow();
     expect(await db.select({ id: workspaces.id }).from(workspaces).where(eq(workspaces.slug, slug))).toEqual([]);
   });

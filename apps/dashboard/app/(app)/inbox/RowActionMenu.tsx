@@ -1,7 +1,8 @@
 "use client";
 
 import { useIsDemo, noteDemoChange } from "@/components/demo-context";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { attempt, useTransition } from "@/lib/use-save";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { needsReason, REASON_PLANNED } from "@/lib/workflow";
@@ -340,7 +341,7 @@ export function RowActionMenu({
     cancelWaitingMove(shortId);
     onStatusOptimistic?.(next);
     startTransition(async () => {
-      const r = await bulkUpdateStatus([itemId], next);
+      const r = await attempt(bulkUpdateStatus([itemId], next));
       if (r.ok && r.failed === 0) router.refresh();
       else onStatusOptimistic?.(null);
       toast.show(statusToast(r, statusLabel(next), shortId));

@@ -40,7 +40,7 @@ const same = (s: unknown) => String(s ?? "").trim().toLowerCase().replace(/[â€˜â
 /** One filter condition as an assistant writes it, turned into the Inbox's own. */
 export function readCond(raw: unknown, fields: readonly Field[], arrHidden: boolean): Cond {
   const c = (raw && typeof raw === "object" ? raw : {}) as { field?: unknown; op?: unknown; value?: unknown };
-  const want = same(c.field);
+  const want = same(c.field) || bad("Every filter needs a field.");
   const field = fields.find(f => same(f.id) === want) ?? fields.find(f => same(f.label) === want)
     ?? bad(`No filter "${String(c.field)}". Use one of: ${fields.map(f => f.label).join(", ")}.`);
   if (field.arr && arrHidden) bad("This person's role can't see ARR, so requests can't be filtered by it.");

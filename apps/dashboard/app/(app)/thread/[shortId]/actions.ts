@@ -803,6 +803,12 @@ export async function mergeItems(
   // duplicates' merged_at and its history row all get this transaction's
   // now(), which is how unmergeItem tells what came along.
   const carried = await db.transaction(async (tx) => {
+    // Both rows stay locked to the end, always in the same order. Someone
+    // merging the pair the other way round at this moment would otherwise leave
+    // each a duplicate of the other, and neither in the inbox.
+    const held = await tx.select({ id: items.id, mergedIntoId: items.mergedIntoId }).from(items)
+      .where(inArray(items.id, [source.id, target.id])).orderBy(items.id).for("update");
+    if (held.find((r) => r.id === target.id)?.mergedIntoId) return "target_is_duplicate" as const;
     const [folded] = await tx
       .update(items)
       .set({
@@ -849,6 +855,7 @@ export async function mergeItems(
   // Already merged into this target (a repeated submit): nothing changed, so
   // no second timeline row and no second email.
   if (!carried) return { ok: true, emailed: false };
+  if (carried === "target_is_duplicate") return { ok: false, error: carried };
 
   for (const m of [source, ...carried]) {
     void emitEvent(workspace.id, {
@@ -904,6 +911,9 @@ export async function unmergeItem(
   const status = merges.find((e) => e.fromStatus && e.fromStatus !== "duplicate")?.fromStatus ?? "open";
 
   const carried = await db.transaction(async (tx) => {
+    const [held] = await tx.select({ mergedIntoId: items.mergedIntoId }).from(items).where(eq(items.id, row.id)).for("update");
+    // Someone took it out, or moved it, since it was read.
+    if (held?.mergedIntoId !== canonicalId) return null;
     // The duplicates that came along when it was merged share its merged_at,
     // the instant of its own merge row (mergeItems). One carried along by its
     // canonical has no merge row at that instant, so brings nothing back.
@@ -957,6 +967,8 @@ export async function unmergeItem(
     });
     return cameIds.length;
   });
+
+  if (carried === null) return { ok: false, error: "not_merged" };
 
   revalidatePath(`/thread/${shortId}`);
   if (canonical) revalidatePath(`/thread/${canonical.shortId}`);
