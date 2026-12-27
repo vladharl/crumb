@@ -25,7 +25,8 @@ test("a promise in a reply sets a reminder on the request", async ({ page }) => 
   await expect(remind).toContainText("No reminder");
   await page.getByPlaceholder(/^Reply to/).fill("Thanks. We'll let you know when it ships.");
   await expect(remind).toContainText("Remind me when it ships");
-  await page.getByRole("button", { name: /^(Send|Save)/ }).last().click();
+  // Not the arrow beside it ("Send and close").
+  await page.getByRole("button", { name: /^Send (to |reply)/i }).click();
   const saved = page.locator("#details").getByRole("button", { name: "Remind me to write back" });
   await expect(saved).toContainText("When it ships", { timeout: 10_000 });
   await saved.click();
