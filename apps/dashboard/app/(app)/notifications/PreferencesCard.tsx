@@ -1,8 +1,10 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
+import { attempt, useTransition } from "@/lib/use-save";
 import { useRouter } from "next/navigation";
 import { Card, CardHead, Dropdown, Field, Switch } from "@crumb/ui";
+import { useToast } from "@/components/toast";
 import { savePreferences, type PrefsInput } from "./actions";
 
 export type PrefsState = {
@@ -40,16 +42,20 @@ export function PreferencesCard({
   slackInstalled: boolean;
 }) {
   const router = useRouter();
+  const toast = useToast();
   const [prefs, setPrefs] = useState<PrefsState>(initial);
   const [pending, startTransition] = useTransition();
   const [savedAt, setSavedAt] = useState<number | null>(null);
 
   function update<K extends keyof PrefsInput>(key: K, value: PrefsInput[K]) {
+    const before = prefs[key as keyof PrefsState];
     // Optimistic local update so the UI feels instant.
     setPrefs(prev => ({ ...prev, [key]: value as never }));
     startTransition(async () => {
-      const res = await savePreferences({ [key]: value } as PrefsInput);
-      if (res.ok) setSavedAt(Date.now());
+      const res = await attempt(savePreferences({ [key]: value } as PrefsInput));
+      if (res.ok) { setSavedAt(Date.now()); return; }
+      setPrefs(prev => ({ ...prev, [key]: before }));
+      toast.show({ message: res.error, tone: "error" });
     });
   }
 

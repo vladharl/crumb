@@ -12,6 +12,7 @@ import { createItemSchema, parseJsonBody } from "@/lib/validation";
 import { loopTurn } from "@/lib/loop";
 import { lastTurnSideSql } from "@/lib/loop-sql";
 import { customerStatusSql, mergedSql } from "@/lib/customer-status";
+import { oneAtATime } from "@/lib/one-at-a-time";
 import { log } from "@/lib/log";
 import { transcribeVoiceNote } from "@/lib/voice";
 
@@ -168,7 +169,9 @@ export async function POST(req: Request) {
 
   // A queued resend (mobile SDK offline queue): the first POST may have landed
   // before the network dropped. Same customer + same client_ref = same item.
-  if (client_ref) {
+  // One at a time per ref: a resend can overtake a slow first try.
+  if (!client_ref) return create();
+  return oneAtATime(`items:${user.id}:${client_ref}`, async () => {
     const [prev] = await db
       .select({ id: items.id, shortId: items.shortId, status: items.status, createdAt: items.createdAt })
       .from(items)
@@ -178,70 +181,71 @@ export async function POST(req: Request) {
         sql`${items.context}->>'client_ref' = ${client_ref}`,
       ))
       .limit(1);
-    if (prev) {
-      return cors(NextResponse.json({
-        id: prev.id, short_id: prev.shortId, status: prev.status, created_at: prev.createdAt, duplicate: true,
-      }));
-    }
-  }
-
-  // The account the customer actually belongs to (a JWT body carries no
-  // account_name), for the item.created payload and the Teams post.
-  const [acct] = await db.select({ name: accounts.name }).from(accounts).where(eq(accounts.id, user.accountId)).limit(1);
-
-  // Only audio so far: no text the customer wrote or checked.
-  const spoken = !!voice && !body?.trim();
-
-  // The shared core: sequence, item, "Submitted" event, the seed message with
-  // the compose files, then item.created, the Teams post, the new-submission
-  // alert, and AI clustering + triage + embedding when entitled.
-  const created = await createItem({
-    workspaceId: ws.id,
-    accountId: user.accountId,
-    accountName: acct?.name ?? "a customer",
-    submitterId: user.id,
-    submitterName: user.name,
-    type: type ?? "idea",
-    title,
-    body,
-    // Widget-origin: the customer raised this through the embed widget, so they
-    // opted into Crumb's loop and may be auto-notified (see lib/feedback/source).
-    source: WIDGET_SOURCE,
-    // Page / browser / app build; capped and redacted by createItemSchema.
-    context: client_ref || voice
-      ? { ...(context ?? {}), ...(client_ref ? { client_ref } : {}), ...(voice ? { voice: spoken ? "recorded" as const : "transcribed" as const } : {}) }
-      : context ?? null,
-    logs,
-    attachmentIds: attachment_ids,
-  }).catch((err: unknown) => {
-    if (err instanceof SubmitterBlockedError) return null;
-    throw err;
+    if (!prev) return create();
+    return cors(NextResponse.json({
+      id: prev.id, short_id: prev.shortId, status: prev.status, created_at: prev.createdAt, duplicate: true,
+    }));
   });
-  // Their feedback was marked as spam: a plain refusal the widget can show,
-  // without saying why.
-  if (!created) {
-    return cors(NextResponse.json(
-      { error: "submitter_blocked", message: "We can't accept feedback from you here." },
-      { status: 403 },
-    ));
-  }
 
-  // A voice note: transcribe in the background; the request is already saved.
-  if (spoken) void transcribeVoiceNote(created.id, { readType: !type });
+  async function create() {
+    // The account the customer actually belongs to (a JWT body carries no
+    // account_name), for the item.created payload and the Teams post.
+    const [acct] = await db.select({ name: accounts.name }).from(accounts).where(eq(accounts.id, user.accountId)).limit(1);
 
-  // Link the customer's recording if the widget passed its token, even when
-  // no chunk has landed yet (see linkReplaySession). Best-effort: failures
-  // here don't block item creation.
-  if (session_token) {
-    await linkReplaySession(ws, created, session_token).catch((err: unknown) => {
-      log.error("linking replay session_token failed", { scope: "crumb/replay", err });
+    // Only audio so far: no text the customer wrote or checked.
+    const spoken = !!voice && !body?.trim();
+
+    // The shared core: sequence, item, "Submitted" event, the seed message with
+    // the compose files, then item.created, the Teams post, the new-submission
+    // alert, and AI clustering + triage + embedding when entitled.
+    const created = await createItem({
+      workspaceId: ws.id,
+      accountId: user.accountId,
+      accountName: acct?.name ?? "a customer",
+      submitterId: user.id,
+      submitterName: user.name,
+      type: type ?? "idea",
+      title,
+      body,
+      // Widget-origin: the customer raised this through the embed widget, so they
+      // opted into Crumb's loop and may be auto-notified (see lib/feedback/source).
+      source: WIDGET_SOURCE,
+      // Page / browser / app build; capped and redacted by createItemSchema.
+      context: client_ref || voice
+        ? { ...(context ?? {}), ...(client_ref ? { client_ref } : {}), ...(voice ? { voice: spoken ? "recorded" as const : "transcribed" as const } : {}) }
+        : context ?? null,
+      logs,
+      attachmentIds: attachment_ids,
+    }).catch((err: unknown) => {
+      if (err instanceof SubmitterBlockedError) return null;
+      throw err;
     });
-  }
+    // Their feedback was marked as spam: a plain refusal the widget can show,
+    // without saying why.
+    if (!created) {
+      return cors(NextResponse.json(
+        { error: "submitter_blocked", message: "We can't accept feedback from you here." },
+        { status: 403 },
+      ));
+    }
 
-  return cors(NextResponse.json({
-    id: created.id,
-    short_id: created.shortId,
-    status: created.status,
-    created_at: created.createdAt,
-  }, { status: 201 }));
+    // A voice note: transcribe in the background; the request is already saved.
+    if (spoken) void transcribeVoiceNote(created.id, { readType: !type });
+
+    // Link the customer's recording if the widget passed its token, even when
+    // no chunk has landed yet (see linkReplaySession). Best-effort: failures
+    // here don't block item creation.
+    if (session_token) {
+      await linkReplaySession(ws, created, session_token).catch((err: unknown) => {
+        log.error("linking replay session_token failed", { scope: "crumb/replay", err });
+      });
+    }
+
+    return cors(NextResponse.json({
+      id: created.id,
+      short_id: created.shortId,
+      status: created.status,
+      created_at: created.createdAt,
+    }, { status: 201 }));
+  }
 }

@@ -7,7 +7,7 @@ import { getActiveSession } from "@/lib/server";
 import { LinkedRows } from "@/components/LinkedRows";
 import { accuracyReport } from "@/lib/signals/accuracy";
 import { signalsAiReady } from "@/lib/signals/process";
-import { gmailTime } from "@/lib/timefmt";
+import { LocalDate } from "@/components/LocalDate";
 import { GoldUpload } from "./GoldUpload";
 import s from "../topics.module.css";
 import sig from "../../signals.module.css";
@@ -79,7 +79,7 @@ export default async function Accuracy() {
                 {evals.map(e => (
                   <tr key={e.id}>
                     <th scope="row">{e.status === "done" ? <Link href={`/signals/topics/accuracy/${e.id}`} data-row-link>{e.name}</Link> : e.name}</th>
-                    <td>{e.status === "done" ? gmailTime(e.createdAt) : e.status === "failed" ? <span title={e.error ?? ""}><Pill variant="rust">Failed</Pill> <span className="text-xs muted">{e.error}</span></span> : <Pill variant="amber">{e.status === "running" ? "Running" : "Queued"}</Pill>}</td>
+                    <td>{e.status === "done" ? <LocalDate at={e.createdAt} time="today" /> : e.status === "failed" ? <span title={e.error ?? ""}><Pill variant="rust">Failed</Pill> <span className="text-xs muted">{e.error}</span></span> : <Pill variant="amber">{e.status === "running" ? "Running" : "Queued"}</Pill>}</td>
                     <td className={s.num}>{e.result?.n ?? "—"}</td>
                     <td className={s.num}>{e.result?.topic.labeled ? pct(e.result.topic.correct / e.result.topic.labeled) : "—"}</td>
                     <td className={s.num}>{e.result?.sentiment.labeled ? pct(e.result.sentiment.correct / e.result.sentiment.labeled) : "—"}</td>

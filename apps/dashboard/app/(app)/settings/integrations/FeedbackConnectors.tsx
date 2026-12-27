@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
+import { useTransition } from "@/lib/use-save";
 import { useRouter } from "next/navigation";
 import { Dropdown, Pill } from "@crumb/ui";
 import { Info } from "../../insights/charts";
@@ -8,7 +9,7 @@ import { useToast } from "@/components/toast";
 import { useConfirm } from "@/components/confirm";
 import { useAutoRefresh } from "@/components/fresh";
 import { errorMessage } from "@/lib/action-error";
-import { gmailTime } from "@/lib/timefmt";
+import { LocalDate } from "@/components/LocalDate";
 import {
   connectFeedbackSource, startZendeskSignIn, disconnectFeedbackSource, estimateFeedbackBacklog, syncFeedbackNow,
 } from "./FeedbackConnectorsActions";
@@ -248,8 +249,8 @@ function ConnectorRow({
         {connected && (
           <div className="row gap-2 center" style={{ flexWrap: "wrap" }}>
             {/* Local time: the server's zone and the viewer's can differ. */}
-            <span className="text-xs muted" suppressHydrationWarning>
-              {conn!.lastSyncedAt ? `Last synced ${gmailTime(conn!.lastSyncedAt)}` : "Not synced yet"}
+            <span className="text-xs muted">
+              {conn!.lastSyncedAt ? <>Last synced <LocalDate at={conn!.lastSyncedAt} time="today" /></> : "Not synced yet"}
               {note && !paused ? ` · ${note}` : ""}
             </span>
             {canManage && (
@@ -385,7 +386,7 @@ function ConnectForm({ def, conn, aiEnabled, onConnected }: {
         }
         if (days !== "0" && est.count) {
           const ok = await confirm({
-            title: `Pull about ${est.count.toLocaleString()} ${def.noun}?`,
+            title: `Pull about ${est.count.toLocaleString("en-US")} ${def.noun}?`,
             body: `${aiEnabled
               ? "Crumb reads each one with AI, from your monthly AI actions. When most of those are used, the rest wait in the Inbox for review."
               : "Each one lands in the Inbox for review."} Pick a shorter window to start smaller.`,

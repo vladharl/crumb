@@ -5,6 +5,7 @@ import { isCloud } from "@/lib/tier";
 import type { Locale } from "@/lib/i18n/locales";
 import { publicStrings, type PublicStrings } from "@/lib/i18n/public";
 import { brandDot } from "@/lib/brand-dot";
+import { cut } from "@/lib/cut";
 
 export type MagicLinkVars = {
   workspaceName?: string;
@@ -259,7 +260,7 @@ function unsubLineText(url: string | null | undefined, t: PublicStrings): string
 // Never cut text short without a link to the whole of it.
 function truncate(s: string, link?: string | null, max = 600): string {
   if (!link || s.length <= max) return s;
-  return s.slice(0, max - 1) + "…";
+  return cut(s, max - 1) + "…";
 }
 
 function paragraphsToHtml(body: string): string {

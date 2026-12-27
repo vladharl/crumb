@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useTransition } from "@/lib/use-save";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -48,6 +49,7 @@ import type { ThreadPipeline } from "@/lib/pipeline-db";
 import type { ItemScore } from "@/lib/scoring-db";
 import { ScoreCard } from "./ScoreCard";
 import type { TicketProvider } from "@/lib/ticket-providers";
+import { cut, firstLetter } from "@/lib/cut";
 
 const reEscape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -645,7 +647,7 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
                           </div>
                         </details>
                       </div>
-                      <span className="trail-node-age text-xs muted mono">{relAge(entry.at)}</span>
+                      <span suppressHydrationWarning className="trail-node-age text-xs muted mono">{relAge(entry.at)}</span>
                     </div>
                   ) : entry.kind === "notice" ? (
                     <div key={`n:${entry.notice.id}`} className="trail-node" style={{ "--i": i } as CSSProperties}>
@@ -665,7 +667,7 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
                           )}
                         </span>
                       </div>
-                      <span className="trail-node-age text-xs muted mono">{relAge(entry.at)}</span>
+                      <span suppressHydrationWarning className="trail-node-age text-xs muted mono">{relAge(entry.at)}</span>
                     </div>
                   ) : entry.kind === "event" ? (
                     <div key={`e:${entry.event.id}`} className="trail-node" style={{ "--i": i } as CSSProperties}>
@@ -692,7 +694,7 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
                           <span className="text-xs muted">Decision owner: {entry.event.ownerName}</span>
                         )}
                       </div>
-                      <span className="trail-node-age text-xs muted mono">{relAge(entry.at)}</span>
+                      <span suppressHydrationWarning className="trail-node-age text-xs muted mono">{relAge(entry.at)}</span>
                     </div>
                   ) : (
                     <div key={`m:${entry.msg.id}`} className="trail-node" style={{ "--i": i } as CSSProperties}>
@@ -703,10 +705,10 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
                           <span className="muted"> replied</span>
                         </span>
                         <p className="text-sm" style={{ margin: 0, lineHeight: 1.55, color: "var(--text)" }}>
-                          {entry.msg.body.length > 160 ? entry.msg.body.slice(0, 159) + "…" : entry.msg.body}
+                          {entry.msg.body.length > 160 ? cut(entry.msg.body, 159) + "…" : entry.msg.body}
                         </p>
                       </div>
-                      <span className="trail-node-age text-xs muted mono">{relAge(entry.at)}</span>
+                      <span suppressHydrationWarning className="trail-node-age text-xs muted mono">{relAge(entry.at)}</span>
                     </div>
                   ))}
                 </div>
@@ -734,7 +736,7 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
                               : <Pill>Crumb</Pill>}
                           {m.internal && <Pill solid><Ic.lock style={{ width: 10, height: 10 }} />Internal · private to your workspace</Pill>}
                           {m.id === unsentId && <Pill>Not emailed</Pill>}
-                          <span className="text-xs muted mono" style={{ marginLeft: "auto" }}>{relAge(m.createdAt)}</span>
+                          <span suppressHydrationWarning className="text-xs muted mono" style={{ marginLeft: "auto" }}>{relAge(m.createdAt)}</span>
                         </div>
                         {m.internal ? (
                           // The darker paper tone notes are written on in the
@@ -802,7 +804,7 @@ export function ThreadView({ data, canWrite, isAdmin = false, aiUpgrade, ticketA
             <div className="card-body col gap-3">
               <Link href={`/accounts/${account.id}`} className="row gap-3 center"
                 style={{ textDecoration: "none", color: "inherit" }}>
-                <Avatar kind="ink">{account.name[0]}</Avatar>
+                <Avatar kind="ink">{firstLetter(account.name)}</Avatar>
                 <div className="col grow">
                   <span className="fw-med text-md">{account.name}</span>
                   <span className="text-xs muted">{formatArr(account.arrCents, " ARR")}{merge.accountCount > 1 && ` · ${merge.accountCount} customers ask, ${formatArr(merge.combinedArrCents, " ARR")}`}</span>

@@ -10,7 +10,7 @@ import { signalOptions } from "@/lib/signals/query";
 import { parseSignalScope, PLATFORM_LABEL, signalQuery } from "@/lib/signals/scope";
 import { sourceLabel } from "@/lib/signals/types";
 import { fmtExpected } from "@/lib/signals/spikes";
-import { gmailTime } from "@/lib/timefmt";
+import { LocalDate } from "@/components/LocalDate";
 import { Info } from "../../insights/charts";
 import { AlertRules, NewAlert, type RuleRow } from "./AlertRules";
 import s from "./alerts.module.css";
@@ -55,7 +55,7 @@ export default async function Alerts() {
       r.config.slack ? `#${r.config.slack.name}${slackOn ? "" : " (Slack isn't connected)"}` : null,
       r.config.webhook ? "webhooks" : null,
     ].filter(Boolean).join(", "),
-    lastFired: last.has(r.id) ? gmailTime(last.get(r.id)!) : null,
+    lastFired: last.has(r.id) ? new Date(last.get(r.id)!).toISOString() : null,
   }));
   const editor = {
     topics: options.topics.map(t => ({ value: t.id, label: t.name })),
@@ -88,7 +88,7 @@ export default async function Alerts() {
                   const scope = parseSignalScope({ t: "7d", channel: "all", ...(f.topicId ? { topic: f.topicId } : {}), ...(f.metric === "negative" ? { rating: "low" } : {}) });
                   return (
                     <tr key={f.id}>
-                      <td>{gmailTime(f.createdAt)}</td>
+                      <td><LocalDate at={f.createdAt} time="today" /></td>
                       <td>{f.ruleName}</td>
                       <td><Link href={`/signals${signalQuery(scope)}`} style={{ color: "inherit" }}>{f.metric === "negative" ? "Complaints" : "Feedback"}{f.topicName ? ` about ${f.topicName}` : ""}</Link> <span className="text-xs muted">in {hours === 1 ? "an hour" : `${hours} hours`}</span></td>
                       <td className={`${s.num} ${s.up}`}>{f.observed}</td>

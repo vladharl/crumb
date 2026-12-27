@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
+import { DrizzleQueryError } from "drizzle-orm/errors";
 import type { OutgoingEmail } from "@/lib/email/provider";
 
 // What the Inbox and a request's page do, over MCP: each tool runs the page's
@@ -190,7 +191,12 @@ describe.skipIf(!reachable && !process.env.CI)("requests over MCP (db)", () => {
 
   it("never answers with the database's own error", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    const r = await call("pm", "update_items", { short_ids: ["FB-1\u0000"], type: "bug" });
+    const update = db.update.bind(db);
+    vi.spyOn(db, "update").mockImplementation(((t: never) => {
+      if (t === items) throw new DrizzleQueryError('update "items"', []);
+      return update(t);
+    }) as typeof db.update);
+    const r = await call("pm", "update_items", { short_ids: ["FB-1"], type: "bug" });
     expect(r.error).toMatch(/^Something went wrong/);
     vi.restoreAllMocks();
   });

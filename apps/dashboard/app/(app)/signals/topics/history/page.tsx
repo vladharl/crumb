@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Card, PageHead } from "@crumb/ui";
 import { getActiveSession } from "@/lib/server";
 import { taxonomyHistory } from "@/lib/signals/topic-query";
-import { gmailTime } from "@/lib/timefmt";
+import { LocalDate } from "@/components/LocalDate";
 import s from "../topics.module.css";
 import sig from "../../signals.module.css";
 
@@ -25,7 +25,7 @@ export default async function TopicHistory() {
               <li key={r.version}>
                 <span className="muted">v{r.version}</span>
                 <span>{r.note}</span>
-                <span className="text-xs muted">{r.by ?? "Crumb AI"} · {gmailTime(new Date(r.created_at))}</span>
+                <span className="text-xs muted">{r.by ?? "Crumb AI"} · <LocalDate at={r.created_at} time="today" /></span>
               </li>
             ))}
           </ol>

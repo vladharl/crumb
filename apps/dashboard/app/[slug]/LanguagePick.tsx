@@ -1,6 +1,6 @@
 "use client";
 
-import { useTransition } from "react";
+import { useTransition } from "@/lib/use-save";
 import { useRouter } from "next/navigation";
 import { Dropdown } from "@crumb/ui";
 import { LOCALES, LOCALE_NAMES, type Locale } from "@/lib/i18n/locales";

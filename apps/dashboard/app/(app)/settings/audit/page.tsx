@@ -6,6 +6,7 @@ import {
 } from "@crumb/db";
 import { desc, eq } from "drizzle-orm";
 import { ageFrom, getActiveSession } from "@/lib/server";
+import { cut } from "@/lib/cut";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Activity log · Settings" };
@@ -83,7 +84,7 @@ async function loadFeed(workspaceId: string): Promise<FeedEntry[]> {
       shortId: r.shortId,
       itemTitle: r.itemTitle,
       actorName: r.vendorName ?? r.customerName,
-      summary: r.body.length > 90 ? r.body.slice(0, 89) + "…" : r.body,
+      summary: r.body.length > 90 ? cut(r.body, 89) + "…" : r.body,
     });
   }
 

@@ -3,7 +3,7 @@ import { Pill } from "@crumb/ui";
 import type { SignalRow } from "@/lib/signals/query";
 import { sourceLabel } from "@/lib/signals/types";
 import { PLATFORM_LABEL, langLabel } from "@/lib/signals/scope";
-import { gmailTime } from "@/lib/timefmt";
+import { LocalDate } from "@/components/LocalDate";
 import { TopicPicker } from "./TopicPicker";
 import s from "./signals.module.css";
 
@@ -32,7 +32,7 @@ export function SignalList({ rows, topics }: { rows: SignalRow[]; topics?: Array
             <span>{sourceLabel(r.kind)}</span>
             {r.rating != null && <Stars n={r.rating} />}
             {r.channel === "beta" && <Pill variant="amber">Beta</Pill>}
-            <span>{gmailTime(new Date(r.occurred_at))}</span>
+            <span><LocalDate at={r.occurred_at} time="today" /></span>
           </div>
           {r.title && <div className={s.rowTitle}>{r.title}</div>}
           <div className={s.rowBody}>{r.body}</div>

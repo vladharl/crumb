@@ -5,6 +5,7 @@ import { statusLabel } from "@crumb/ui";
 import { open } from "@/lib/crypto-at-rest";
 import { assertSafeWebhookUrl } from "./url-guard";
 import { log } from "@/lib/log";
+import { cut } from "@/lib/cut";
 
 // Unified chat-webhook layer (both editions, plain fetch). One abstraction
 // covers vendor Teams + customer Slack/Teams: post a card to a channel webhook.
@@ -21,7 +22,7 @@ export type ChatEvent =
 
 function clip(s: string, n = 280): string {
   const t = s.replace(/\s+/g, " ").trim();
-  return t.length > n ? t.slice(0, n - 1) + "…" : t;
+  return t.length > n ? cut(t, n - 1) + "…" : t;
 }
 
 function headline(e: ChatEvent): string {

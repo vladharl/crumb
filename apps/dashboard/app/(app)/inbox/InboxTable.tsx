@@ -1,7 +1,8 @@
 "use client";
 
 import { useIsDemo } from "@/components/demo-context";
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { attempt, useTransition } from "@/lib/use-save";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { navigateWithTrailMorph } from "@/lib/view-transition";
@@ -15,6 +16,7 @@ import { dueText } from "@/lib/reply-due";
 import { loopTurn, waitingDays, waitingSince, type LoopTurn, type ReplySide } from "@/lib/loop";
 import { priority, formatArr } from "@/lib/priority";
 import { gmailTime } from "@/lib/timefmt";
+import { useHere } from "@/components/LocalDate";
 import { errorMessage } from "@/lib/action-error";
 import { statusEmailsCustomer } from "@/lib/notify/customer-plan";
 import { useToast } from "@/components/toast";
@@ -432,14 +434,12 @@ export function InboxTable({
       return next;
     });
 
-  // Reply-in-place: which row's drawer is expanded (single-open accordion), plus
-  // a per-row draft store so collapsing or peeking away never drops an unsent
-  // reply — re-expanding the row restores it.
+  // Reply-in-place: which row's drawer is expanded (single-open accordion). An
+  // unsent reply outlives a collapse (lib/drafts).
   const [openReplyId, setOpenReplyId] = useState<string | null>(null);
   // Rows mid-collapse: kept mounted so the drawer can slide *up* before it
   // unmounts, mirroring the slide-down on open (cleared once the exit ends).
   const [closingReply, setClosingReply] = useState<Set<string>>(new Set());
-  const drafts = useRef<Map<string, string>>(new Map());
 
   const finishClosing = (id: string) =>
     setClosingReply(s => { if (!s.has(id)) return s; const n = new Set(s); n.delete(id); return n; });
@@ -886,7 +886,7 @@ export function InboxTable({
   async function writeStatus(ids: string[], status: string, reason?: string) {
     // This write wins over a drawer move still waiting out its undo window.
     for (const id of ids) { const r = rowById.get(id) ?? picked.get(id); if (r) cancelWaitingMove(r.shortId); }
-    const res = await bulkUpdateStatus(ids, status, reason);
+    const res = await attempt(bulkUpdateStatus(ids, status, reason));
     if (!res.ok) setOptimisticStatus(ids, null);
     else if (res.failed > 0) for (const id of ids) unsettled.current.add(id);
     return res;
@@ -1447,8 +1447,6 @@ export function InboxTable({
                       row={it}
                       canWrite={canWrite}
                       onCollapse={() => collapseReply(it.id)}
-                      draft={drafts.current.get(it.id) ?? ""}
-                      onDraftChange={v => { if (v) drafts.current.set(it.id, v); else drafts.current.delete(it.id); }}
                     />
                   </ReplyDrawerMount>
                 )}
@@ -1668,12 +1666,11 @@ function ReplyDrawerMount({ open, children }: { open: boolean; children: ReactNo
 // warning never rides on colour alone. Plain text (not a link): the row's
 // single title link already navigates the whole row.
 function LoopAge({ row, turn, nowMs, asWait }: { row: InboxRow; turn: LoopTurn; nowMs: number; asWait: boolean }) {
-  // gmailTime formats in the runtime's local zone, so the server (UTC) and the
-  // client produce different strings — suppressHydrationWarning lets React keep
-  // the server text through hydration instead of erroring, and the post-mount
-  // `now` bump repaints it in the viewer's local zone. `nowMs` keeps the
-  // today/this-year branch identical across server and first client render.
-  const stamp = gmailTime(row.lastExternalReplyAtIso ?? row.createdAtIso, new Date(nowMs));
+  // UTC in the server's text and the first paint, then the reader's own zone.
+  // React keeps the server's text where only suppressHydrationWarning is set, so
+  // the string itself has to change for the reader's time to show.
+  const here = useHere();
+  const stamp = gmailTime(row.lastExternalReplyAtIso ?? row.createdAtIso, new Date(nowMs), !here);
   if (turn !== "yours") {
     return <span suppressHydrationWarning className="text-xs muted mono" style={{ whiteSpace: "nowrap" }}>{stamp}</span>;
   }

@@ -18,6 +18,7 @@ import { hasAccess, liveGrant, permsFor } from "@/lib/permissions-db";
 import { groupFor } from "./groups";
 import { dropDecision } from "./review";
 import { lengthDays } from "./types";
+import { firstLetter } from "@/lib/cut";
 
 // Everything that changes who may do what. The rules that hold for all of it:
 // it takes "Manage team and roles", nobody changes their own access, nobody
@@ -148,11 +149,13 @@ export async function invite(s: Session, input: { email: string; name: string; r
     if (g) return no(g);
   }
   const access = { name, role: role.role, isOwner: role.isOwner, customRoleId: role.customRoleId, accessEndsAt: ends };
-  const initials = name.split(" ").slice(0, 2).map((w) => w[0]!.toUpperCase()).join("").slice(0, 4) || "?";
+  const initials = name.split(" ").slice(0, 2).map((w) => firstLetter(w)).join("").slice(0, 4) || "?";
   const [u] = old
     ? await db.update(workspaceUsers).set(access).where(eq(workspaceUsers.id, old.id)).returning()
-    : await db.insert(workspaceUsers).values({ workspaceId: s.workspace.id, email, initials, ...access }).returning();
-  return sendLink(s, u!, origin, { role: role.name, ...(ends ? { until: ends.toISOString() } : {}) });
+    : await db.insert(workspaceUsers).values({ workspaceId: s.workspace.id, email, initials, ...access }).onConflictDoNothing().returning();
+  // The same invite, sent twice at once: the other one wrote the row and mails the link.
+  if (!u) return no("They were just invited.");
+  return sendLink(s, u, origin, { role: role.name, ...(ends ? { until: ends.toISOString() } : {}) });
 }
 
 export async function resend(s: Session, id: string, origin: string | null): Promise<InviteResult> {

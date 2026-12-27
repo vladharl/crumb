@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
+import { useTransition } from "@/lib/use-save";
 import { useRouter } from "next/navigation";
 import { Btn, Card, CardHead, Ic, Pill } from "@crumb/ui";
 import { errorMessage } from "@/lib/action-error";
@@ -106,7 +107,7 @@ export function ReplaySessionCard({ replay }: { replay: ReplayCardData }) {
         <div className="card-body col gap-3">
           <div className="row gap-2 center" style={{ flexWrap: "wrap" }}>
             <Pill solid>{fmtDuration(replay.durationMs)}</Pill>
-            <span className="text-xs muted">{replay.eventCount.toLocaleString()} events</span>
+            <span className="text-xs muted">{replay.eventCount.toLocaleString("en-US")} events</span>
             <span className="text-xs muted mono">{fmtBytes(replay.sizeBytes)}</span>
           </div>
           {displayUrl && (

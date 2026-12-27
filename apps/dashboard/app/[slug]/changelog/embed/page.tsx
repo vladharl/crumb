@@ -6,6 +6,7 @@ import { dayLabel, loadPublicWorkspace } from "../../PublicShell";
 import { EntryMeta } from "../EntryMeta";
 import { requestLocale } from "@/lib/i18n/server";
 import { publicStrings } from "@/lib/i18n/public";
+import { cut } from "@/lib/cut";
 
 // The public changelog, framed on the vendor's own site. Read-only, like the
 // roadmap embed: following happens on the full page, opened in a new tab.
@@ -13,7 +14,7 @@ import { publicStrings } from "@/lib/i18n/public";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { robots: { index: false } };
 
-const short = (s: string) => (s.length > 280 ? `${s.slice(0, 279).trimEnd()}…` : s);
+const short = (s: string) => (s.length > 280 ? `${cut(s, 279).trimEnd()}…` : s);
 
 export default async function EmbedChangelogPage(props: { params: Promise<{ slug: string }> }) {
   const params = await props.params;

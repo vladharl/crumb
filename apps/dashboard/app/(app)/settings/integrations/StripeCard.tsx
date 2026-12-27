@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState } from "react";
+import { attempt, useTransition } from "@/lib/use-save";
 import { useRouter } from "next/navigation";
 import { Btn, Dropdown, Ic } from "@crumb/ui";
 import { useConfirm } from "@/components/confirm";
@@ -174,7 +175,7 @@ export function StripeUnmatched({ customers, accounts, canEdit }: {
     setGone((s) => new Set(s).add(id)); // optimistic
     startTransition(async () => {
       setError(null);
-      const r = value === "ignore" ? await ignoreStripeCustomer(id) : await linkStripeCustomer(id, value);
+      const r = await attempt(value === "ignore" ? ignoreStripeCustomer(id) : linkStripeCustomer(id, value));
       if (r.ok) router.refresh();
       else {
         setGone((s) => { const n = new Set(s); n.delete(id); return n; });

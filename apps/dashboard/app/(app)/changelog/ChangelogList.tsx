@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
+import { useTransition } from "@/lib/use-save";
 import type { Audience } from "@/lib/changelog";
-import { formatDate } from "@/lib/timefmt";
 import { runAction } from "@/components/ReplyComposer";
 import { useToast } from "@/components/toast";
 import { useConfirm } from "@/components/confirm";
@@ -10,6 +10,7 @@ import { createChangelogEntry, updateChangelogEntry, publishEntry, deleteChangel
 import { cleanLinks } from "@/lib/changelog-release";
 import type { ChangelogLink } from "@crumb/db";
 import { AnnounceControls, publishedMessage } from "./Announce";
+import { LocalDate } from "@/components/LocalDate";
 
 export type ChangelogRow = {
   id: string;
@@ -199,7 +200,7 @@ function EntryCard({ entry, canManage, aiDraft }: { entry: ChangelogRow; canMana
         <div className="row between center" style={{ flexWrap: "wrap", gap: 8 }}>
           <div className="row gap-2 center" style={{ flexWrap: "wrap" }}>
             <span className="text-sm fw-med">{entry.title}</span>
-            <span className="text-xs muted">{isPublished ? formatDate(entry.publishedAt!) : "Draft"}</span>
+            <span className="text-xs muted">{isPublished ? <LocalDate at={entry.publishedAt!} /> : "Draft"}</span>
             {!entry.isPublic && <span className="text-xs muted">· internal</span>}
           </div>
           {canManage && (

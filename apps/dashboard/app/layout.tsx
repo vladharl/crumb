@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import localFont from "next/font/local";
 import "./globals.css";
 import { SegGlide } from "@/components/SegGlide";
+import { ToastProvider } from "@/components/toast";
 
 // Inter carries all working text. Italic is a real face here (loaded below), not
 // a synthesized shear — the display face is never set in italic, so every italic in the
@@ -68,7 +69,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning className={`${inter.variable} ${jbMono.variable} ${jakarta.variable}`}>
-      <body>{children}<SegGlide /></body>
+      <body><ToastProvider whenNeeded>{children}</ToastProvider><SegGlide /></body>
     </html>
   );
 }

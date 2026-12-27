@@ -35,10 +35,11 @@ export default async function InsightsRequests(
   const hideArr = !can(await getPerms(), "arr.view");
   const scope = parseScope(sp);
   if (hideArr) scope.tier = null;
-  const m = ((one("m") ?? "new") in TITLES ? one("m") : "new") as Metric;
+  const asked = one("m") ?? "";
+  const m = (Object.hasOwn(TITLES, asked) ? asked : "new") as Metric;
   const r = scope.range;
   const created = inRange(sql`i.created_at`, r.since, r.until);
-  const statuses = (one("status") ?? "").split(",").filter(x => x in STATUS_LABELS);
+  const statuses = (one("status") ?? "").split(",").filter(x => Object.hasOwn(STATUS_LABELS, x));
   const age = AGE_BUCKETS.find(b => b.key === one("age"));
   const shippedIn = sql`exists (select 1 from status_events e where e.item_id = i.id and e.to_status = 'shipped' and ${inRange(sql`e.at`, r.since, r.until)}
     and e.at = (select min(e2.at) from status_events e2 where e2.item_id = i.id and e2.to_status = 'shipped'))`;

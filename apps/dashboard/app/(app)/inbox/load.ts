@@ -26,6 +26,7 @@ import { foundIds, mentionIds } from "./search-ids";
 import { readAsk, shownSort, viewOf, PAGE, type Ask, type InboxPage, type PickedRow, type Setup, type ViewRow } from "./view";
 import { inboxColumns } from "./columns";
 import { inboxFields } from "./view-query";
+import { cut } from "@/lib/cut";
 
 /**
  * A workspace with up to this many requests gets all its rows at once, and
@@ -227,7 +228,7 @@ export async function loadItems(workspaceId: string, usualHours = 24, ids?: stri
     id: r.id,
     shortId: r.shortId,
     title: r.title,
-    preview: r.preview === null ? null : r.preview.length > 140 ? r.preview.slice(0, 140).trimEnd() + "…" : r.preview,
+    preview: r.preview === null ? null : r.preview.length > 140 ? cut(r.preview, 140).trimEnd() + "…" : r.preview,
     // Append tag names and the status as people read it ("set aside", not
     // "deferred") so the fuzzy search box matches on them too.
     searchText: [r.searchText ?? "", ...(r.tags ?? []), statusLabel(r.status).toLowerCase()].join(" ").trim(),

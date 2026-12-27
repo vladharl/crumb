@@ -1,5 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
+import { PageFirstActions } from "./build-plugins/page-first-actions.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -58,7 +59,8 @@ const nextConfig = {
   // resolve.alias entry for the same specifier (the alias silently no-ops).
   // NormalModuleReplacementPlugin rewrites the request in `beforeResolve`,
   // before the paths plugin runs, so the swap actually takes effect.
-  webpack: (config, { webpack }) => {
+  webpack: (config, { webpack, isServer }) => {
+    if (isServer) config.plugins.push(new PageFirstActions());
     if (!IS_CLOUD) {
       config.plugins.push(
         new webpack.NormalModuleReplacementPlugin(

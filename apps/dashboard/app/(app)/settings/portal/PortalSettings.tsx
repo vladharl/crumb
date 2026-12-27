@@ -1,15 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useState } from "react";
+import { attempt, useTransition } from "@/lib/use-save";
 import { Card, CardHead, Dropdown, Switch } from "@crumb/ui";
 import { MultiPick } from "@/components/MultiPick";
 import { errorMessage } from "@/lib/action-error";
-import { formatDate } from "@/lib/timefmt";
 import type { Portal } from "@/lib/portal/config";
 import { CopySnippetButton } from "../install/CopySnippetButton";
 import { savePortal } from "./actions";
 import { moderate } from "../../thread/[shortId]/portal-actions";
+import { LocalDate } from "@/components/LocalDate";
+import { cut } from "@/lib/cut";
 
 type QueueRow = { id: string; shortId: string; title: string; body: string; author: string; flags: string[]; createdAt: string };
 
@@ -38,7 +40,7 @@ export function PortalSettings({ initial, pagesOn, isAdmin, canModerate, url, th
     setCfg(next);
     setError(null);
     start(async () => {
-      const r = await savePortal(next);
+      const r = await attempt(savePortal(next));
       if (!r.ok) { setCfg(before); setError(errorMessage(r.error)); }
     });
   };
@@ -119,9 +121,9 @@ export function PortalSettings({ initial, pagesOn, isAdmin, canModerate, url, th
             <div key={q.id} data-gone={`/thread/${q.shortId}`} className="col gap-2" style={{ borderTop: "var(--border)", paddingTop: 12, overflowWrap: "anywhere" }}>
               <div className="row gap-2" style={{ justifyContent: "space-between", flexWrap: "wrap" }}>
                 <Link href={`/thread/${q.shortId}`} className="fw-med" style={{ color: "var(--text)" }}>{q.title}</Link>
-                <span className="text-xs muted">{q.author} · {formatDate(q.createdAt)}</span>
+                <span className="text-xs muted">{q.author} · <LocalDate at={q.createdAt} /></span>
               </div>
-              {q.body && <p className="text-sm note" style={{ margin: 0 }}>{q.body.length > 240 ? `${q.body.slice(0, 239)}…` : q.body}</p>}
+              {q.body && <p className="text-sm note" style={{ margin: 0 }}>{q.body.length > 240 ? `${cut(q.body, 239)}…` : q.body}</p>}
               {q.flags.length > 0 && <p className="text-xs" style={{ margin: 0, color: "var(--err-text)" }}>Flagged: {q.flags.join(", ")}</p>}
               {canModerate && (
                 <div className="row gap-2" style={{ flexWrap: "wrap" }}>

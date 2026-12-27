@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
+import { useTransition } from "@/lib/use-save";
 import { Btn } from "@crumb/ui";
 import { errorMessage } from "@/lib/action-error";
 import { mintTestToken } from "./actions";

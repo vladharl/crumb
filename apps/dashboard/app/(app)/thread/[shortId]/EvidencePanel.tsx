@@ -1,12 +1,12 @@
 "use client";
 
-import { useTransition } from "react";
+import { useTransition } from "@/lib/use-save";
 import { useRouter } from "next/navigation";
 import { Card, CardHead, Pill } from "@crumb/ui";
-import { formatDate } from "@/lib/timefmt";
 import { useToast } from "@/components/toast";
 import type { EvidenceRow } from "@/lib/signals/evidence";
 import { unsortEvidence } from "../../inbox/evidence-actions";
+import { LocalDate } from "@/components/LocalDate";
 
 // App reviews, tester notes and public posts that teammates added to this
 // request from the Inbox's "Not sorted yet".
@@ -30,7 +30,7 @@ export function EvidencePanel({ rows, canWrite }: { rows: EvidenceRow[]; canWrit
               <Pill>{r.source}</Pill>
               {r.rating != null && <span className="text-xs" style={{ color: "var(--rust-deep)" }} aria-label={`${r.rating} of 5 stars`}>{"★".repeat(r.rating)}{"☆".repeat(Math.max(0, 5 - r.rating))}</span>}
               {r.version && <span className="text-xs muted">{r.version}</span>}
-              <span className="text-xs muted">{formatDate(r.atIso)}</span>
+              <LocalDate className="text-xs muted" at={r.atIso} />
               {r.url && <a className="text-xs" href={r.url} target="_blank" rel="noopener noreferrer">Open</a>}
               {canWrite && (
                 <button type="button" className="text-xs link-btn" style={{ marginLeft: "auto", background: "none", border: 0, padding: 0, color: "var(--mute)", cursor: "pointer" }} onClick={() => remove(r.id)} disabled={pending}>

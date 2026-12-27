@@ -1,13 +1,14 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
+import { attempt, useTransition } from "@/lib/use-save";
 import { Btn, Card, CardHead, Dropdown, Pill, Switch } from "@crumb/ui";
 import { useConfirm } from "@/components/confirm";
-import { formatDate } from "@/lib/timefmt";
 import { CopySnippetButton } from "@/app/(app)/settings/install/CopySnippetButton";
 import {
   addDomain, createScimToken, removeConnection, removeDomain, revokeScimToken, saveConnection, setEnforced, setGroupRole, verifyDomain,
 } from "./actions";
+import { LocalDate } from "@/components/LocalDate";
 
 // Licensed under the Business Source License 1.1 (see ee/LICENSE).
 
@@ -78,7 +79,7 @@ export function ConnectionCard({ initial, urls, isAdmin, hasVerified }: { initia
     const next = !enforced;
     setEnf(next); setError(null);
     start(async () => {
-      const r = await setEnforced(next);
+      const r = await attempt(setEnforced(next));
       if (!r.ok) { setError(r.error); setEnf(!next); }
     });
   }
@@ -207,7 +208,7 @@ function GroupRow({ g, roles, isAdmin }: { g: Group; roles: { value: string; lab
     const prev = key;
     setKey(next); setNote(null);
     start(async () => {
-      const r = await setGroupRole(g.id, next);
+      const r = await attempt(setGroupRole(g.id, next));
       if (!r.ok) { setKey(prev); setNote(r.error); }
       else if (r.value) setNote(`${r.value} updated`);
     });
@@ -263,10 +264,10 @@ export function ScimCard({ base, tokens, isAdmin, groups, roles }: { base: strin
           <div key={t.id} className="row gap-2 center" style={{ justifyContent: "space-between", flexWrap: "wrap", ...box }}>
             <div className="col gap-1">
               <span className="mono text-xs">{t.prefix}…</span>
-              <span className="text-xs muted">Created {formatDate(new Date(t.createdAt))}</span>
+              <span className="text-xs muted">Created <LocalDate at={t.createdAt} /></span>
             </div>
             <div className="row gap-2 center">
-              <Pill ring>{t.lastUsedAt ? `Used ${formatDate(new Date(t.lastUsedAt))}` : "Never used"}</Pill>
+              <Pill ring>{t.lastUsedAt ? <>Used <LocalDate at={t.lastUsedAt} /></> : "Never used"}</Pill>
               {isAdmin && <Btn sm variant="ghost" disabled={pending} onClick={() => revoke(t)}>Revoke</Btn>}
             </div>
           </div>

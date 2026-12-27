@@ -57,6 +57,7 @@ export const es: PublicStrings = {
   demoNoSignIn: "Esto es una demo y no se puede iniciar sesión. En un portal real recibiría un enlace por correo.",
   pageClosed: "Esta página está cerrada.",
   signInToPost: "Inicia sesión para publicar.",
+  notSent: "No se ha enviado. Comprueba tu conexión e inténtalo de nuevo.",
   postedTooMuch: "Has publicado mucho en la última hora. Inténtalo más tarde.",
   postHeld: "Gracias. Tu idea aparecerá aquí cuando el equipo la haya revisado.",
   posted: "Publicada. Gracias por la idea.",

@@ -1,9 +1,11 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
+import { attempt, useTransition } from "@/lib/use-save";
 import { Btn, Pill, Switch } from "@crumb/ui";
 import { useToast } from "@/components/toast";
 import { useConfirm } from "@/components/confirm";
+import { LocalDate } from "@/components/LocalDate";
 import { AlertEditor, type EditorAlert } from "./AlertEditor";
 import { deleteAlert, setAlertEnabled } from "./actions";
 import s from "./alerts.module.css";
@@ -19,7 +21,7 @@ function Row({ r, canEdit, editor }: { r: RuleRow; canEdit: boolean; editor: Edi
   const [on, setOn] = useState(r.enabled);
   const [busy, start] = useTransition();
   if (editing) return <div className={s.rule}><AlertEditor initial={r} {...editor} onDone={() => setEditing(false)} /></div>;
-  const toggle = () => { const next = !on; setOn(next); start(async () => { const x = await setAlertEnabled(r.id, next); if (!x.ok) { setOn(!next); toast.show({ message: x.error, tone: "error" }); } }); };
+  const toggle = () => { const next = !on; setOn(next); start(async () => { const x = await attempt(setAlertEnabled(r.id, next)); if (!x.ok) { setOn(!next); toast.show({ message: x.error, tone: "error" }); } }); };
   const remove = async () => {
     if (!(await confirm({ title: `Delete ${r.name}?`, body: "Past alerts stay in the list below.", confirmLabel: "Delete", destructive: true }))) return;
     start(async () => { const x = await deleteAlert(r.id); if (!x.ok) toast.show({ message: x.error, tone: "error" }); });
@@ -29,7 +31,7 @@ function Row({ r, canEdit, editor }: { r: RuleRow; canEdit: boolean; editor: Edi
       <div className={s.ruleMain}>
         <div className={s.ruleName}>{r.name}{!on && <> <Pill>Off</Pill></>}</div>
         <div className="text-sm">{r.describe}</div>
-        <div className="text-xs muted">{r.sendTo}{r.lastFired ? ` · Last sent ${r.lastFired}` : " · Not sent yet"}</div>
+        <div className="text-xs muted">{r.sendTo}{r.lastFired ? <> · Last sent <LocalDate at={r.lastFired} time="today" /></> : " · Not sent yet"}</div>
       </div>
       {canEdit && (
         <div className={s.ruleActions}>

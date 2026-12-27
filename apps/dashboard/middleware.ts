@@ -34,6 +34,9 @@ export async function middleware(req: NextRequest) {
 
   const host = (req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? "").split(",")[0]!.trim().toLowerCase().replace(/:\d+$/, "");
   const path = req.nextUrl.pathname;
+  // A link cut in the middle of an encoded letter (…%E0%A4%A). Next fails on
+  // it with an error 500, and there is no page behind it.
+  try { decodeURIComponent(path); } catch { return NextResponse.rewrite(new URL("/__none/__none", req.url)); }
   if (isAppHost(host, process.env.CRUMB_APP_URL) || path.startsWith("/api/v1/domains/")) {
     return spoofed ? NextResponse.next({ request: { headers } }) : NextResponse.next();
   }

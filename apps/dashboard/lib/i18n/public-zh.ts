@@ -56,6 +56,7 @@ export const zh: PublicStrings = {
   demoNoSignIn: "这是演示，无法登录。在真实门户中，你会收到一封含登录链接的邮件。",
   pageClosed: "此页面已关闭。",
   signInToPost: "请登录后发布。",
+  notSent: "没有发送成功。请检查网络连接后重试。",
   postedTooMuch: "你在过去一小时内发布得较多。请稍后再试。",
   postHeld: "谢谢。团队查看后，你的想法会显示在这里。",
   posted: "已发布。感谢你的想法。",

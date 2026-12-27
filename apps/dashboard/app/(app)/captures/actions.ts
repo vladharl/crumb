@@ -7,6 +7,7 @@ import { db, inboundCaptures } from "@crumb/db";
 import { getActiveSession } from "@/lib/server";
 import { composeItem } from "@/lib/compose";
 import { isPulledConnectorSource } from "@/lib/feedback/source";
+import { oneAtATime } from "@/lib/one-at-a-time";
 import { linkCaptureSource } from "@/lib/capture-links";
 
 const canManage = (user: Parameters<typeof may>[0]) => may(user, "requests.edit");
@@ -16,7 +17,7 @@ export type CaptureActionResult = { ok: true; shortId?: string } | { ok: false; 
 // Confirm a pending capture's account mapping and create the real item via the
 // shared composeItem (upserts account+submitter, satisfies the NOT-NULL FK),
 // then mark the capture accepted.
-export async function createItemFromCapture(input: {
+export type CaptureInput = {
   captureId: string;
   accountName: string;
   // Blank when the capture has no sender address and nobody typed one.
@@ -25,7 +26,15 @@ export async function createItemFromCapture(input: {
   type: string;
   title: string;
   body?: string;
-}): Promise<CaptureActionResult> {
+};
+
+export async function createItemFromCapture(input: CaptureInput): Promise<CaptureActionResult> {
+  // Two clicks, or a click and a dismiss, at once: the second sees what the
+  // first decided instead of making a second request.
+  return oneAtATime(`capture:${input.captureId}`, () => accept(input));
+}
+
+async function accept(input: CaptureInput): Promise<CaptureActionResult> {
   const { workspace, user } = await getActiveSession();
   if (!canManage(user)) return { ok: false, error: "forbidden" };
 
@@ -89,10 +98,14 @@ export async function dismissCapture(captureId: string): Promise<CaptureActionRe
   const { workspace, user } = await getActiveSession();
   if (!canManage(user)) return { ok: false, error: "forbidden" };
 
-  await db
+  // Only one still waiting: Undo on a message that already became a request
+  // would put it back in the queue and let it become a second one.
+  const [dismissed] = await oneAtATime(`capture:${captureId}`, () => db
     .update(inboundCaptures)
     .set({ status: "dismissed", decidedAt: new Date(), decidedByWorkspaceUserId: user.id })
-    .where(and(eq(inboundCaptures.workspaceId, workspace.id), eq(inboundCaptures.id, captureId)));
+    .where(and(eq(inboundCaptures.workspaceId, workspace.id), eq(inboundCaptures.id, captureId), eq(inboundCaptures.status, "pending")))
+    .returning({ id: inboundCaptures.id }));
+  if (!dismissed) return { ok: false, error: "already_decided" };
 
   revalidatePath("/inbox");
   return { ok: true };

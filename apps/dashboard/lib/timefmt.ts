@@ -32,6 +32,16 @@ export function formatDate(
   return `${d.day} ${MONTHS[d.m]}${showYear ? ` ${d.y}` : ""}`;
 }
 
+/** "3:04 PM". */
+export function formatTime(value: Date | string, opts: { utc?: boolean } = {}): string {
+  return new Date(value).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", ...(opts.utc ? { timeZone: "UTC" } : {}) });
+}
+
+/** "7 Oct, 3:04 PM", with the year when it isn't this one. */
+export function formatDateTime(value: Date | string, opts: { now?: Date; utc?: boolean } = {}): string {
+  return `${formatDate(value, opts)}, ${formatTime(value, opts)}`;
+}
+
 /** Month and full year: "May 2024", never "May 24". */
 export function formatMonth(value: Date | string): string {
   const d = calendar(value, false);
@@ -40,14 +50,8 @@ export function formatMonth(value: Date | string): string {
 
 // Gmail-style activity timestamps for list rows: the time for today, the date
 // otherwise. Precise enough to scan, no wider than it needs to be.
-export function gmailTime(value: Date | string, now: Date = new Date()): string {
-  const d = new Date(value);
-  if (
-    d.getFullYear() === now.getFullYear() &&
-    d.getMonth() === now.getMonth() &&
-    d.getDate() === now.getDate()
-  ) {
-    return d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
-  }
-  return formatDate(d, { now });
+export function gmailTime(value: Date | string, now: Date = new Date(), utc = false): string {
+  const d = calendar(value, utc);
+  const today = calendar(now, utc);
+  return d.y === today.y && d.m === today.m && d.day === today.day ? formatTime(value, { utc }) : formatDate(value, { now, utc });
 }

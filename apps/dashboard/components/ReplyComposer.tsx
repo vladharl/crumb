@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Avatar, Btn, Dropdown, Ic, StatusDot, CLOSED_STATUSES, statusLabel } from "@crumb/ui";
 import type { VendorStatus } from "@crumb/ui";
 import { createReply, draftReplyAction, replyAndSetStatus, updateStatus } from "@/app/(app)/thread/[shortId]/actions";
 import { errorMessage } from "@/lib/action-error";
+import { DraftOwner, keepDraft, readDraft } from "@/lib/drafts";
+import { failureToast } from "@/lib/use-save";
 import { statusEmailsCustomer, type NotifyPlan } from "@/lib/notify/customer-plan";
 import { useConfirm } from "@/components/confirm";
 import { useToast } from "@/components/toast";
@@ -171,8 +173,8 @@ export async function runAction<R extends { ok: boolean }>(
     const res = await call();
     if (res.ok) return res as Extract<R, { ok: true }>;
     toast.show({ message: errorMessage((res as { error?: string }).error), tone: "error" });
-  } catch {
-    toast.show({ message: errorMessage(null), tone: "error" });
+  } catch (e) {
+    toast.show(failureToast(e));
   }
   return null;
 }
@@ -344,11 +346,6 @@ export function useStatusMove({ itemShortId, status, first, source, plan, merged
   return { shown: optimistic ?? status, saving, move };
 }
 
-// The mode an unsent inbox draft was written in, so a draft restored into a
-// re-opened drawer never changes audience. Lives as long as the tab does; the
-// drafts themselves are kept by the inbox.
-const draftModes = new Map<string, Mode>();
-
 // The mode a switch of the conversation's tab selects (Internal picks a note,
 // Customer a reply, or a note for viewers, who can't reply), or null when the
 // tab didn't change, so a restored draft keeps its audience.
@@ -369,8 +366,9 @@ export function modeForTabChange(prev: Mode | undefined, next: Mode | undefined,
  * server sends by. Owns its draft + send state and toasts the outcome; the
  * parent is told when something lands (onSent, with the status it closed as).
  *
- * Draft persistence (defaultDraft + onDraftChange) lets the inbox keep an
- * unsent draft alive across a collapse without keeping the drawer mounted.
+ * An unsent draft is kept with the mode it was written in (lib/drafts), so
+ * closing the drawer or leaving the page and coming back finds it again, and
+ * a note never turns into a reply.
  */
 export function ReplyComposer({
   itemShortId,
@@ -385,8 +383,6 @@ export function ReplyComposer({
   canWrite,
   onSent,
   autoFocus = false,
-  defaultDraft = "",
-  onDraftChange,
   framed = true,
   tabMode,
   mergedReach = 0,
@@ -406,8 +402,6 @@ export function ReplyComposer({
   canWrite: boolean;
   onSent?: (closedAs?: "shipped" | "declined") => void;
   autoFocus?: boolean;
-  defaultDraft?: string;
-  onDraftChange?: (value: string) => void;
   // `framed` (default) gives the thread's card-foot treatment; the inbox drawer
   // passes false for a borderless inset that the drawer's own padding frames.
   framed?: boolean;
@@ -425,10 +419,10 @@ export function ReplyComposer({
   // Viewers can only post notes, so they start there, as does a composer that
   // opens on the Internal tab.
   const [mode, setModeState] = useState<Mode>(
-    () => (!canWrite || tabMode === "note" ? "note" : (defaultDraft && draftModes.get(itemShortId)) || "reply"),
+    () => (!canWrite || tabMode === "note" ? "note" : "reply"),
   );
   const isNote = mode === "note";
-  const [draft, setDraftState] = useState(defaultDraft);
+  const [draft, setDraftState] = useState("");
   const [sending, setSending] = useState(false);
   const [pendingAttachments, setPendingAttachments] = useState<ComposerAttachment[]>([]);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -443,11 +437,11 @@ export function ReplyComposer({
   const [picked, setPicked] = useState<PromiseOn | null | undefined>(undefined);
   const promise = picked !== undefined ? picked : guessPromise(draft);
 
-  // Single setter so every draft mutation also notifies the parent (for the
-  // inbox's per-row draft persistence). Thread callers omit onDraftChange.
+  // Every change of the draft goes through here, so what is kept is what shows.
+  const owner = useContext(DraftOwner);
   const setDraft = (value: string) => {
     setDraftState(value);
-    onDraftChange?.(value);
+    keepDraft(owner, itemShortId, { text: value, mode });
   };
 
   // ── @-mention autocomplete (internal notes only) ──
@@ -459,7 +453,16 @@ export function ReplyComposer({
   const setMode = (m: Mode) => {
     setModeState(m);
     setMention(null);
+    if (draft) keepDraft(owner, itemShortId, { text: draft, mode: m });
   };
+
+  // After hydration, which has to match the server's empty box.
+  useLayoutEffect(() => {
+    const kept = readDraft(owner, itemShortId);
+    if (!kept) return;
+    setDraftState(kept.text);
+    setModeState(canWrite ? kept.mode : "note");
+  }, [owner, itemShortId, canWrite]);
 
   // Follow the conversation's tab when it changes (see modeForTabChange).
   const lastTab = useRef(tabMode);
@@ -468,14 +471,6 @@ export function ReplyComposer({
     if (tabMode) lastTab.current = tabMode;
     if (next) setMode(next);
   }, [tabMode, canWrite]);
-
-  // Keep the mode next to the inbox's persisted draft (see draftModes).
-  const persisted = !!onDraftChange;
-  useEffect(() => {
-    if (!persisted) return;
-    if (draft) draftModes.set(itemShortId, mode);
-    else draftModes.delete(itemShortId);
-  }, [persisted, draft, mode, itemShortId]);
 
   const mentionMatches = useMemo(() => {
     if (!mention) return [];

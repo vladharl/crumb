@@ -8,10 +8,11 @@ import type { Audience, SavedView } from "@/lib/views/url";
 import { Popover } from "./Popover";
 import type { Views } from "./useViews";
 import css from "./views.module.css";
+import { firstLetter } from "@/lib/cut";
 
 export type Teammate = { id: string; name: string };
 const CHOICES: ReadonlyArray<{ value: Audience; label: string }> = [{ value: "everyone", label: "Everyone" }, { value: "some", label: "Specific people" }, { value: "me", label: "Just me" }];
-const initials = (name: string) => name.split(/\s+/).map(w => w[0]).slice(0, 2).join("").toUpperCase();
+const initials = (name: string) => name.split(/\s+/).map(w => firstLetter(w)).slice(0, 2).join("");
 
 /** One choice: everyone, specific people, or just me. */
 function Who({ audience, people, team, onChange }: { audience: Audience; people: readonly string[]; team: readonly Teammate[]; onChange: (a: Audience, people: string[]) => void }) {

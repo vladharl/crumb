@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, type ReactNode } from "react";
+import { useTransition } from "@/lib/use-save";
 import { Btn } from "@crumb/ui";
 import { openOriginalAction } from "@/app/(app)/thread/[shortId]/phi-actions";
 import type { Original } from "@/lib/privacy/vault";
@@ -12,7 +13,7 @@ import type { Original } from "@/lib/privacy/vault";
 export const FIELD_LABEL: Record<string, string> = { title: "Title", body: "Description", reply: "Message", file: "File" };
 export const WHY_LABEL: Record<string, string> = { redacted: "Redacted", held: "Held", quarantine: "Quarantined" };
 
-export function PhiOriginal({ id, label }: { id: string; label: string }) {
+export function PhiOriginal({ id, label }: { id: string; label: ReactNode }) {
   const [asking, setAsking] = useState(false);
   const [reason, setReason] = useState("");
   const [shown, setShown] = useState<Original | null>(null);

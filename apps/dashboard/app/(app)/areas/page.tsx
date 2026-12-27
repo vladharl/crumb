@@ -28,12 +28,12 @@ import { maskArrDeep } from "@/lib/arr-mask";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Areas" };
 
-export default async function AreasPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+export default async function AreasPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
   const { workspace, user } = await getActiveSession();
   const canEdit = may(user, "roadmap.edit");
   // ?s=shipped,planned picks the statuses to count; none means open ones.
-  const asked = (sp.s ?? "").split(",").filter((x) => (MAP_STATUSES as string[]).includes(x));
+  const asked = String(sp.s ?? "").split(",").filter((x) => (MAP_STATUSES as string[]).includes(x));
   const statusList = asked.length && !isDefaultStatuses(asked) ? asked : null;
   const statuses = statusList ? new Set(statusList) : null;
   // Date range on when each request's status last changed.

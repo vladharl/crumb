@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useTransition } from "@/lib/use-save";
 import { Btn, Field } from "@crumb/ui";
 import { resendSignup, startSignup } from "./actions";
 import { useBadge } from "@/components/badge/BadgeFrame";

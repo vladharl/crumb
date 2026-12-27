@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
+import { attempt, useTransition } from "@/lib/use-save";
 import { Card, CardHead, Dropdown, Pill } from "@crumb/ui";
 import { setAccountDigest } from "./branding/actions";
 
@@ -15,7 +16,7 @@ export function AccountDigestCard({ initial, initialNewsOnly, isAdmin }: { initi
     const prev = { cadence, newsOnly };
     setCadence(nextCadence); setNewsOnly(nextNews); setError(null);
     start(async () => {
-      const r = await setAccountDigest(nextCadence === "off" ? null : nextCadence, nextNews);
+      const r = await attempt(setAccountDigest(nextCadence === "off" ? null : nextCadence, nextNews));
       if (!r.ok) { setError(r.error); setCadence(prev.cadence); setNewsOnly(prev.newsOnly); }
     });
   }

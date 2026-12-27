@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
+import { useTransition } from "@/lib/use-save";
 import { useRouter } from "next/navigation";
 import { Card, CardHead, Dropdown, Pill } from "@crumb/ui";
 import { errorMessage } from "@/lib/action-error";
@@ -8,6 +9,7 @@ import { LANES, type CheckKey, type Lane } from "@/lib/flow/decide";
 import { LANE_NAME, laneWords } from "@/lib/flow/place";
 import { CHECK_TEXT, stopText } from "@/lib/flow/words";
 import { moveLane } from "./fix-actions";
+import { LocalDate } from "@/components/LocalDate";
 
 export type RouteView = {
   lane: Lane;
@@ -18,8 +20,6 @@ export type RouteView = {
 };
 
 const TYPE: Record<string, string> = { bug: "a bug", idea: "an idea", question: "a question", integration: "an integration request" };
-const day = (iso: string) => new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-
 // Where the request goes and why (lib/flow): the record a teammate, an
 // engineer or an auditor can read, and the place to correct it.
 export function RoutePanel({ itemShortId, route, canMove, canFix }: { itemShortId: string; route: RouteView; canMove: boolean; canFix: boolean }) {
@@ -63,7 +63,7 @@ export function RoutePanel({ itemShortId, route, canMove, canFix }: { itemShortI
 function Line({ label, at, children }: { label: string; at?: string; children: React.ReactNode }) {
   return (
     <div className="col" style={{ gap: 1 }}>
-      <span className="row text-xs muted" style={{ justifyContent: "space-between" }}><span>{label}</span>{at && <time dateTime={at} suppressHydrationWarning>{day(at)}</time>}</span>
+      <span className="row text-xs muted" style={{ justifyContent: "space-between" }}><span>{label}</span>{at && <LocalDate at={at} time />}</span>
       <div style={{ lineHeight: 1.5 }}>{children}</div>
     </div>
   );

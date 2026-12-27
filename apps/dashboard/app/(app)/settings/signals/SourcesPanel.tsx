@@ -1,11 +1,12 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useRef, useState } from "react";
+import { useTransition } from "@/lib/use-save";
 import { Btn, Card, CardHead, Dropdown, Pill } from "@crumb/ui";
 import { Info } from "../../insights/charts";
 import { useToast } from "@/components/toast";
 import { useConfirm } from "@/components/confirm";
-import { gmailTime } from "@/lib/timefmt";
+import { LocalDate } from "@/components/LocalDate";
 import { removeSource, saveSource, syncSourceNow, uploadSignals } from "./actions";
 import { SOURCE_FORMS } from "./forms";
 import s from "./sources.module.css";
@@ -102,7 +103,7 @@ function SourceRow({ src, canEdit }: { src: Source; canEdit: boolean }) {
           </div>
         )}
       </div>
-      <div className="text-xs muted">{src.lastSyncedAt ? `Last synced ${gmailTime(new Date(src.lastSyncedAt))}` : "Not synced yet"}</div>
+      <div className="text-xs muted">{src.lastSyncedAt ? <>Last synced <LocalDate at={src.lastSyncedAt} time="today" /></> : "Not synced yet"}</div>
       {err && <div className={s.err}>{err}</div>}
       {editing && <SourceForm initial={src} onDone={() => setEditing(false)} />}
     </div>

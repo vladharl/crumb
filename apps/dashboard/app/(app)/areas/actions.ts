@@ -42,11 +42,15 @@ function done() {
 import type { MapNodeInput } from "@/lib/map-outline";
 export type { MapNodeInput };
 
-export async function saveProductMap(nodes: MapNodeInput[]): Promise<Result> {
+// `known`: the areas the editor had on screen. An area it never saw, added in
+// another tab or by a teammate since, is left alone. Without it, what isn't in
+// `nodes` goes.
+export async function saveProductMap(nodes: MapNodeInput[], known?: string[]): Promise<Result> {
   let workspace;
   try { workspace = await editor(); } catch { return { ok: false, error: "forbidden" }; }
   if (!Array.isArray(nodes) || nodes.length > MAX_NODES) return { ok: false, error: "too_many" };
   const ids = new Set(nodes.map((n) => n.id));
+  const seen = Array.isArray(known) ? new Set(known) : null;
   const byId = new Map(nodes.map((n) => [n.id, n]));
   // Depth by walking up: 0 theme, 1 area, 2 sub-area. A cycle or a fourth level is refused.
   const depth = new Map<string, number>();
@@ -61,7 +65,7 @@ export async function saveProductMap(nodes: MapNodeInput[]): Promise<Result> {
 
   await db.transaction(async (tx) => {
     const existing = await tx.select({ id: productAreas.id }).from(productAreas).where(eq(productAreas.workspaceId, workspace.id));
-    const gone = existing.map((e) => e.id).filter((id) => !ids.has(id));
+    const gone = existing.map((e) => e.id).filter((id) => !ids.has(id) && (!seen || seen.has(id)));
     if (gone.length) await tx.delete(productAreas).where(and(eq(productAreas.workspaceId, workspace.id), inArray(productAreas.id, gone)));
     // Top down, so a node's parent exists when it is written.
     const ordered = [...clean].sort((a, b) => depth.get(a.id)! - depth.get(b.id)!);

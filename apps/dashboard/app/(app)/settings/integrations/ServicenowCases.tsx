@@ -1,9 +1,11 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
+import { useTransition } from "@/lib/use-save";
 import { useRouter } from "next/navigation";
 import { Btn, Dropdown, Switch } from "@crumb/ui";
 import { errorMessage } from "@/lib/action-error";
+import { LocalDate } from "@/components/LocalDate";
 import { saveServicenowCases } from "./tracker-actions";
 
 // ServiceNow card > Customer cases: file feedback from CSM cases. The filter
@@ -46,7 +48,7 @@ export function ServicenowCases({ on, query, filed, lastAt }: { on: boolean; que
           <span className="text-sm" style={{ fontWeight: 500 }}>Customer cases</span>
           <span className="text-xs muted">
             {on
-              ? `${filed} ${filed === 1 ? "case" : "cases"} brought in${lastAt ? ` · checked ${new Date(lastAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : ""}`
+              ? <>{filed} {filed === 1 ? "case" : "cases"} brought in{lastAt && <> · checked <LocalDate at={lastAt} time="only" /></>}</>
               : "File feedback from cases and note status changes on them."}
           </span>
         </div>

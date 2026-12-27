@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useTransition } from "react";
+import { useTransition } from "@/lib/use-save";
 import { useRouter } from "next/navigation";
 import { Btn, Pill, StatusPill, type Status } from "@crumb/ui";
 import { useToast } from "@/components/toast";
@@ -12,6 +12,7 @@ import { LANG_NAMES, type CustomerLang } from "@/lib/email/customer-i18n";
 import { CHANNEL_NAMES, type NoticeChannel } from "@/lib/notices/core";
 import { stopNotice } from "./actions";
 import s from "./notices.module.css";
+import { LocalDate } from "@/components/LocalDate";
 
 type N = {
   id: string; shortId: string; title: string; toStatus: string; audience: string; channel: string; state: string;
@@ -38,7 +39,7 @@ export function NoticeRow({ n, langs, canManage }: { n: N; langs: Array<{ lang: 
   const open = n.state === "queued" || n.state === "sending";
   // Follow a notice that is going out.
   useAutoRefresh(open, 5_000);
-  const when = new Date(n.createdAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  const when = <LocalDate at={n.createdAt} time />;
 
   const stop = async () => {
     if (!(await confirm({ title: "Stop this message?", body: `${fmt(left)} people won't get it.`, confirmLabel: "Stop", destructive: true }))) return;

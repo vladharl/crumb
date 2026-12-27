@@ -18,6 +18,7 @@ import { formatDate, formatMonth } from "@/lib/timefmt";
 import { Info } from "../insights/charts";
 import { accountUsageSignals } from "@/lib/usage/signals";
 import type { AccountsViewKey } from "./AccountsView";
+import { firstLetter } from "@/lib/cut";
 
 // Account · ARR (bar + value) · Renews (or Since, when no renewal is known) · Open · [Active]
 // The column tracks live in globals.css (`.accounts-row`) so a phone media
@@ -229,7 +230,7 @@ export async function AccountsTableTile({ view = "flat" }: { view?: AccountsView
                 className={`list-row accounts-row${usageClass}`}
               >
                 <div className="acct-name row gap-3 center" style={{ minWidth: 0, paddingLeft: r.depth * 20 }}>
-                  <Avatar kind="ink">{r.name[0]}</Avatar>
+                  <Avatar kind="ink">{firstLetter(r.name)}</Avatar>
                   <div className="col" style={{ minWidth: 0 }}>
                     <span className="row gap-2 center" style={{ minWidth: 0 }}>
                       <span className="fw-med text-md truncate">{r.name}</span>

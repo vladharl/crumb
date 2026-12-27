@@ -908,6 +908,9 @@ export async function IntegrationsView({ searchParams, reviews, reviewKinds }: {
                 Reads <span className="mono">{gs.healthField}</span>, <span className="mono">{gs.renewalField}</span> and <span className="mono">{gs.riskField}</span>.{" "}
                 {gs.activityType ? <>Status changes post to Timeline as <b>{gs.activityType}</b>.</> : "No Timeline entries."}
               </p>
+              {gs.failedAt && integrationsEntitled && (
+                <p className="text-sm note" style={{ color: "var(--err-text)" }}>Gainsight hasn&apos;t answered since {fmtSync(new Date(gs.failedAt))}. Crumb tries again every hour.</p>
+              )}
               {!integrationsEntitled && <PausedNote>Gainsight doesn&apos;t sync</PausedNote>}
               {isAdmin
                 ? <GainsightActions />

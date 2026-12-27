@@ -101,8 +101,10 @@ export async function verifyChain(workspaceId: string): Promise<ChainCheck> {
 /** A page of events, newest first, or (afterSeq) oldest first from a cursor. */
 export async function listAudit(workspaceId: string, opts: { beforeSeq?: number; afterSeq?: number; limit: number; action?: string | null }) {
   const where = [eq(auditEvents.workspaceId, workspaceId)];
-  if (opts.beforeSeq) where.push(lt(auditEvents.seq, opts.beforeSeq));
-  if (opts.afterSeq !== undefined) where.push(gt(auditEvents.seq, opts.afterSeq));
+  // Past the largest number the column holds, Postgres refuses the query.
+  const seq = (n: number) => Math.min(Math.trunc(n), 2 ** 31 - 1);
+  if (opts.beforeSeq) where.push(lt(auditEvents.seq, seq(opts.beforeSeq)));
+  if (opts.afterSeq !== undefined) where.push(gt(auditEvents.seq, seq(opts.afterSeq)));
   if (opts.action) where.push(eq(auditEvents.action, opts.action));
   return db.select().from(auditEvents).where(and(...where))
     .orderBy(opts.afterSeq !== undefined ? asc(auditEvents.seq) : desc(auditEvents.seq)).limit(opts.limit);

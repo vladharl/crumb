@@ -1,15 +1,16 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, type ReactNode } from "react";
+import { useTransition } from "@/lib/use-save";
 import { useRouter } from "next/navigation";
 import { Btn, Dropdown, Pill } from "@crumb/ui";
 import { SCOPE_PRESETS, scopeLabel } from "@/lib/api-scopes";
 import { useConfirm } from "@/components/confirm";
 import { useToast } from "@/components/toast";
 import { errorMessage } from "@/lib/action-error";
-import { formatDate } from "@/lib/timefmt";
 import { CopySnippetButton } from "@/app/(app)/settings/install/CopySnippetButton";
 import { createApiKey, revokeApiKey } from "./actions";
+import { LocalDate } from "@/components/LocalDate";
 
 export type KeyView = {
   id: string;
@@ -23,9 +24,9 @@ export type KeyView = {
   createdAt: string;
 };
 
-function used(k: KeyView): string {
+function used(k: KeyView): ReactNode {
   if (!k.lastUsedAt) return "Never used";
-  return `Last used ${formatDate(k.lastUsedAt)}`;
+  return <>Last used <LocalDate at={k.lastUsedAt} /></>;
 }
 
 export function ApiKeysPanel({ initial, isAdmin }: { initial: KeyView[]; isAdmin: boolean }) {

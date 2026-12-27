@@ -2,6 +2,7 @@ import "server-only";
 import { hasAccess } from "@/lib/permissions-db";
 import { and, eq, sql } from "drizzle-orm";
 import { db, workspaceUsers } from "@crumb/db";
+import { cut } from "@/lib/cut";
 
 // Slack Web API "users.lookupByEmail" — returns a user_id we can DM via
 // im.write + chat.postMessage. Cached on workspace_users so the lookup
@@ -146,7 +147,7 @@ export function buildCustomerReplyBlocks(opts: {
   replyBody: string;
   dashboardThreadUrl: string | null;
 }): { text: string; blocks: SlackBlock[] } {
-  const truncated = opts.replyBody.length > 280 ? opts.replyBody.slice(0, 280) + "…" : opts.replyBody;
+  const truncated = opts.replyBody.length > 280 ? cut(opts.replyBody, 280) + "…" : opts.replyBody;
   const text = `${opts.customerName} (${opts.accountName}) replied on ${opts.itemShortId}: ${truncated}`;
 
   const blocks: SlackBlock[] = [

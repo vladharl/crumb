@@ -19,6 +19,7 @@ import { notifyAssigned } from "@/lib/vendor-notify";
 import { buildReplyAddress } from "@/lib/reply-token";
 import { hostedThreadPath } from "@/lib/hosted-thread";
 import { log } from "@/lib/log";
+import { oneAtATime } from "@/lib/one-at-a-time";
 import { redactTeamText } from "@/lib/privacy/policy";
 import { keepOriginals } from "@/lib/privacy/vault";
 import { customerStatusLabel, pickCustomerLang } from "@/lib/email/customer-i18n";
@@ -38,6 +39,8 @@ import { decisionLogOn, needsOwner, needsReason } from "@/lib/workflow";
 // `origin` as a plain string (built from headers() in a server action, or from
 // the inbound Request in the MCP route); revalidatePath stays in the action
 // wrapper. See lib/origin.ts.
+
+const isUuid = (id: string) => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id);
 
 // The status union + labels live once, in @crumb/ui.
 export type { Status };
@@ -279,7 +282,12 @@ export async function updateItemStatus(
   // (and webhooks/notifications).
   if (fromStatus === input.status) return { ok: true, emailed: false, mergedEmailed: 0 };
 
-  await db.update(items).set({ status: input.status, updatedAt: new Date() }).where(eq(items.id, row.id));
+  // Only from the status read above. The same move sent twice at once would
+  // otherwise be written, logged and emailed twice; the second one starts over
+  // and finds nothing left to do.
+  const [moved] = await db.update(items).set({ status: input.status, updatedAt: new Date() })
+    .where(and(eq(items.id, row.id), eq(items.status, row.status))).returning({ id: items.id });
+  if (!moved) return updateItemStatus(actor, input, opts);
   await db.insert(statusEvents).values({
     itemId: row.id,
     fromStatus,
@@ -407,6 +415,8 @@ export async function createItemReply(
 ): Promise<{ ok: true; replyId: string; emailed: boolean } | { ok: false; error: string }> {
   const typed = input.body.trim();
   const attachmentIds = (input.attachmentIds ?? []).filter(Boolean);
+  // Before the reply is written: a failure after it would send it again on a retry.
+  if (!attachmentIds.every(isUuid)) return { ok: false, error: "bad_input" };
   // A reply can be just an attachment with no body — accept that.
   if (!typed && attachmentIds.length === 0) return { ok: false, error: "empty" };
 
@@ -770,7 +780,12 @@ export async function tellList(workspaceId: string, itemShortId: string): Promis
  * the ones a teammate answered by hand in their own tool ("manual"), so the
  * loop counts them as told. Each person once.
  */
-export async function tellPeople(
+export function tellPeople(...args: Parameters<typeof tellThem>): ReturnType<typeof tellThem> {
+  // Two presses at once would both find the same people not told yet.
+  return oneAtATime(`tell:${args[0].workspaceId}:${args[1].itemShortId}`, () => tellThem(...args));
+}
+
+async function tellThem(
   actor: VendorActor,
   input: { itemShortId: string; email: string[]; byHand: string[]; origin?: string | null },
 ): Promise<{ ok: true; emailed: number; marked: number; failed: number } | { ok: false; error: string }> {

@@ -154,7 +154,7 @@ export const createReplySchema = z
     workspace_slug: optSlug,
     account_user_email: optEmail,
     body: z.string().max(LIMITS.reply, "body_too_long").optional(),
-    attachment_ids: z.array(z.string().min(1).max(128)).max(50).optional(),
+    attachment_ids: z.array(z.string().uuid("invalid_attachment_id")).max(50).optional(),
   })
   .strip();
 

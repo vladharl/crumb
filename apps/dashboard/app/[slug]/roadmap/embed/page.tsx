@@ -6,6 +6,7 @@ import { InitiativeStatusPill } from "@/app/(app)/initiatives/InitiativeChip";
 import { loadPublicWorkspace } from "../../PublicShell";
 import { requestLocale } from "@/lib/i18n/server";
 import { publicStrings } from "@/lib/i18n/public";
+import { cut } from "@/lib/cut";
 
 // The public roadmap, framed on the vendor's own site (docs, help center,
 // changelog page). Read-only: no forms inside a third-party frame, so
@@ -21,7 +22,7 @@ const LANES = [
   { key: "shipped", tint: "var(--tint-mint)" },
 ] as const;
 
-const short = (s: string) => (s.length > 140 ? `${s.slice(0, 139).trimEnd()}…` : s);
+const short = (s: string) => (s.length > 140 ? `${cut(s, 139).trimEnd()}…` : s);
 
 export default async function EmbedRoadmapPage(props: { params: Promise<{ slug: string }> }) {
   const params = await props.params;
