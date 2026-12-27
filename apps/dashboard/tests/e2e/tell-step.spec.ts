@@ -36,7 +36,7 @@ test("Customers > Tell customers lists it, and leads to the request", async ({ p
 test("a customer who asked in Zendesk gets a link there and is marked told", async ({ page }) => {
   await page.goto(`/thread/${shortId}`);
   const tell = page.locator("#tell");
-  await expect(tell.getByText(/Tell them it shipped · 1/)).toBeVisible();
+  await expect(tell.getByRole("heading", { name: /Tell them it shipped · 1/ })).toBeVisible();
   await expect(tell.getByText("Asked in Zendesk")).toBeVisible();
   await expect(tell.getByRole("link", { name: "Open in Zendesk" })).toHaveAttribute("href", "https://acme.zendesk.test/agent/tickets/42");
   await tell.getByRole("button", { name: "Mark told" }).click();

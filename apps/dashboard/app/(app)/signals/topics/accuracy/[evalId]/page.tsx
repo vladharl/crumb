@@ -4,7 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { Card, CardHead, PageHead } from "@crumb/ui";
 import { db, signalEvals } from "@crumb/db";
 import { getActiveSession } from "@/lib/server";
-import { gmailTime } from "@/lib/timefmt";
+import { LocalDate } from "@/components/LocalDate";
 import s from "../../topics.module.css";
 import sig from "../../../signals.module.css";
 
@@ -28,7 +28,7 @@ export default async function EvalPage(props: { params: Promise<{ evalId: string
   return (
     <div className={sig.page}>
       <PageHead title={e.name} crumb={<Link href="/signals/topics/accuracy">Accuracy</Link>}
-        lede={`${r.n.toLocaleString("en-US")} rows, run ${gmailTime(e.finishedAt ?? e.createdAt)} against topic tree version ${e.taxonomyVersion}, model ${r.model}, placement floor ${r.placeMin.toFixed(2)}.`} />
+        lede={<>{r.n.toLocaleString("en-US")} rows, run <LocalDate at={e.finishedAt ?? e.createdAt} time="today" /> against topic tree version {e.taxonomyVersion}, model {r.model}, placement floor {r.placeMin.toFixed(2)}.</>} />
       <div className={sig.kpis}>
         <div className={sig.kpi}><span className="eyebrow">Topic right</span>
           <span className="serif">{r.topic.labeled ? pct(r.topic.correct / r.topic.labeled) : "—"}</span>

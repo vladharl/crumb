@@ -44,7 +44,7 @@ export async function AccountUsageTile({ accountId }: { accountId: string }) {
           </div>
           <div className="col gap-1">
             <span className="eyebrow">Events · 30d</span>
-            <span className="text-lg">{usage.eventCount30d.toLocaleString()}</span>
+            <span className="text-lg">{usage.eventCount30d.toLocaleString("en-US")}</span>
           </div>
         </div>
 
@@ -55,7 +55,7 @@ export async function AccountUsageTile({ accountId }: { accountId: string }) {
               <div key={e.name} className="col gap-1">
                 <div className="row gap-2 center">
                   <span className="text-sm mono truncate" style={{ flex: 1, minWidth: 0 }}>{e.name}</span>
-                  <span className="text-xs muted">{e.count.toLocaleString()}</span>
+                  <span className="text-xs muted">{e.count.toLocaleString("en-US")}</span>
                 </div>
                 <div style={{ height: 4, borderRadius: 999, background: "var(--surface-2)", overflow: "hidden" }}>
                   <div style={{ height: "100%", width: `${Math.max(4, (e.count / maxCount) * 100)}%`, background: "var(--brown-65)", borderRadius: 999 }} />

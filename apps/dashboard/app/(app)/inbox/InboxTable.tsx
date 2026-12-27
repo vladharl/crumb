@@ -16,6 +16,7 @@ import { dueText } from "@/lib/reply-due";
 import { loopTurn, waitingDays, waitingSince, type LoopTurn, type ReplySide } from "@/lib/loop";
 import { priority, formatArr } from "@/lib/priority";
 import { gmailTime } from "@/lib/timefmt";
+import { useHere } from "@/components/LocalDate";
 import { errorMessage } from "@/lib/action-error";
 import { statusEmailsCustomer } from "@/lib/notify/customer-plan";
 import { useToast } from "@/components/toast";
@@ -1665,12 +1666,11 @@ function ReplyDrawerMount({ open, children }: { open: boolean; children: ReactNo
 // warning never rides on colour alone. Plain text (not a link): the row's
 // single title link already navigates the whole row.
 function LoopAge({ row, turn, nowMs, asWait }: { row: InboxRow; turn: LoopTurn; nowMs: number; asWait: boolean }) {
-  // gmailTime formats in the runtime's local zone, so the server (UTC) and the
-  // client produce different strings — suppressHydrationWarning lets React keep
-  // the server text through hydration instead of erroring, and the post-mount
-  // `now` bump repaints it in the viewer's local zone. `nowMs` keeps the
-  // today/this-year branch identical across server and first client render.
-  const stamp = gmailTime(row.lastExternalReplyAtIso ?? row.createdAtIso, new Date(nowMs));
+  // UTC in the server's text and the first paint, then the reader's own zone.
+  // React keeps the server's text where only suppressHydrationWarning is set, so
+  // the string itself has to change for the reader's time to show.
+  const here = useHere();
+  const stamp = gmailTime(row.lastExternalReplyAtIso ?? row.createdAtIso, new Date(nowMs), !here);
   if (turn !== "yours") {
     return <span suppressHydrationWarning className="text-xs muted mono" style={{ whiteSpace: "nowrap" }}>{stamp}</span>;
   }

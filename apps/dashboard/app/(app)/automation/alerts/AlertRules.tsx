@@ -5,6 +5,7 @@ import { attempt, useTransition } from "@/lib/use-save";
 import { Btn, Pill, Switch } from "@crumb/ui";
 import { useToast } from "@/components/toast";
 import { useConfirm } from "@/components/confirm";
+import { LocalDate } from "@/components/LocalDate";
 import { AlertEditor, type EditorAlert } from "./AlertEditor";
 import { deleteAlert, setAlertEnabled } from "./actions";
 import s from "./alerts.module.css";
@@ -30,7 +31,7 @@ function Row({ r, canEdit, editor }: { r: RuleRow; canEdit: boolean; editor: Edi
       <div className={s.ruleMain}>
         <div className={s.ruleName}>{r.name}{!on && <> <Pill>Off</Pill></>}</div>
         <div className="text-sm">{r.describe}</div>
-        <div className="text-xs muted">{r.sendTo}{r.lastFired ? ` · Last sent ${r.lastFired}` : " · Not sent yet"}</div>
+        <div className="text-xs muted">{r.sendTo}{r.lastFired ? <> · Last sent <LocalDate at={r.lastFired} time="today" /></> : " · Not sent yet"}</div>
       </div>
       {canEdit && (
         <div className={s.ruleActions}>

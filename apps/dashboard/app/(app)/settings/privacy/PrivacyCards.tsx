@@ -505,7 +505,7 @@ export function PhiReviewCard({ reports, vault, checks }: { reports: ReportRow[]
           <div className="col gap-1">
             {vault.map(v => (
               <PhiOriginal key={v.id} id={v.id}
-                label={`${v.shortId ?? v.filename ?? "File"} · ${v.field === "file" && v.filename ? v.filename : FIELD_LABEL[v.field] ?? v.field} · ${WHY_LABEL[v.why] ?? v.why}${v.expiresAt ? ` · deleted ${new Date(v.expiresAt).toLocaleDateString()}` : ""}`} />
+                label={<>{v.shortId ?? v.filename ?? "File"} · {v.field === "file" && v.filename ? v.filename : FIELD_LABEL[v.field] ?? v.field} · {WHY_LABEL[v.why] ?? v.why}{v.expiresAt && <> · deleted <LocalDate at={v.expiresAt} /></>}</>} />
             ))}
           </div>
         ) : <p className="text-sm muted" style={{ margin: 0 }}>The vault is empty.</p>}

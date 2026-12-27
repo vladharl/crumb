@@ -8,7 +8,7 @@ import { Btn, Card, CardHead, Ic, Pill } from "@crumb/ui";
 import { useConfirm } from "@/components/confirm";
 import { useToast } from "@/components/toast";
 import { errorMessage } from "@/lib/action-error";
-import { gmailTime } from "@/lib/timefmt";
+import { LocalDate } from "@/components/LocalDate";
 import { externalStatusSetup, linkExistingTicket, unlinkExternalTicket } from "./actions";
 import { demoTicketApi } from "./demo-tickets";
 import { ExternalTicketModal } from "./ExternalTicketModal";
@@ -274,9 +274,8 @@ export function ExternalTicketTile({
               Status updates aren&apos;t set up for {providerLabel} yet. {syncFix(linkedProvider!, sync.cloud, isAdmin)}
             </span>
           ) : lastSync ? (
-            // Local time: the server's render and the browser's can differ.
-            <span className="text-xs muted" suppressHydrationWarning>
-              Status last changed in {providerLabel}: {gmailTime(lastSync)}
+            <span className="text-xs muted">
+              Status last changed in {providerLabel}: <LocalDate at={lastSync} time="today" />
             </span>
           ) : sync && tickets.every(isCase) ? (
             <span className="text-xs muted">Crumb adds a work note to the case when this request&apos;s status changes.</span>

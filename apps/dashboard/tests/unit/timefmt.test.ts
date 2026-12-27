@@ -57,3 +57,11 @@ describe("lib/timefmt formatMonth", () => {
     expect(formatMonth(new Date(2026, 0, 1))).toBe("Jan 2026");
   });
 });
+
+describe("gmailTime in UTC, for the server and the first paint", () => {
+  it("counts today in UTC, whatever the machine's zone is", () => {
+    const at = new Date("2026-06-12T00:30:00Z");
+    expect(gmailTime(at, new Date("2026-06-12T23:00:00Z"), true)).toBe("12:30 AM");
+    expect(gmailTime(at, new Date("2026-06-13T00:10:00Z"), true)).toBe("12 Jun");
+  });
+});

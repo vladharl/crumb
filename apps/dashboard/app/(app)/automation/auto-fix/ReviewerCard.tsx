@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Card, CardHead, Switch } from "@crumb/ui";
 import { useToast } from "@/components/toast";
 import { CHECK_LABELS } from "@/lib/agent/config";
-import { gmailTime } from "@/lib/timefmt";
+import { LocalDate } from "@/components/LocalDate";
 import { Info } from "../../insights/charts";
 import { setAgent } from "../actions";
 
@@ -37,7 +37,7 @@ export function ReviewerCard({ canEdit, on, checks, lastRunAt }: { canEdit: bool
               </div>
             );
           })}
-          {lastRunAt && <span className="text-xs muted" suppressHydrationWarning>Last look {gmailTime(new Date(lastRunAt))}</span>}
+          {lastRunAt && <span className="text-xs muted">Last look <LocalDate at={lastRunAt} time="today" /></span>}
         </div>
       )}
     </Card>
