@@ -25,9 +25,9 @@ export function TellRow({ shortId, title, people, canTell }: { shortId: string; 
     router.refresh();
   });
   return (
-    <div className="tell-row">
+    <div className="tell-row row-open">
       <span className="col" style={{ minWidth: 0 }}>
-        <Link href={`/thread/${shortId}`} className="text-sm fw-med">{title}</Link>
+        <Link href={`/thread/${shortId}`} className="row-go text-sm fw-med">{title}</Link>
         <span className="text-xs muted">{who(people)}</span>
       </span>
       {canTell && (email.length > 0

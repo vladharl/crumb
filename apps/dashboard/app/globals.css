@@ -3770,11 +3770,8 @@ html:has(.sheet-scrim, .cmdk-scrim, .mobile-nav.open) { overflow: hidden; }
 .needs-also-title { font-size: var(--fs-sm); color: var(--text); }
 .needs-also .needs-sub { white-space: normal; }
 .needs-text { display: flex; flex-direction: column; min-width: 0; }
-a.needs-text { color: inherit; text-decoration: none; }
 /* A reviewer proposal's why is the point of the row: let it wrap. */
 .needs-row.proposal .needs-sub { white-space: normal; }
-a.needs-text:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: var(--r-sm); }
-@media (hover: hover) { a.needs-text:hover .needs-title { text-decoration: underline; } }
 .needs-title { font-weight: 600; font-size: var(--fs-md); color: var(--text); }
 .needs-sub { font-size: var(--fs-sm); color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .needs-acts { display: flex; align-items: center; gap: 6px; }
@@ -3900,10 +3897,23 @@ a.needs-text:focus-visible { outline: 2px solid var(--focus-ring); outline-offse
 }
 
 /* ─── Roadmap > Tell customers ─────────────────────────────── */
+/* A list row that opens its page from anywhere: the link in it (row-go) covers
+   the whole row, and the row's own buttons and links sit above it. The row
+   keeps one tab stop with a clear name. Tables use LinkedRows instead. */
+.row-open { position: relative; }
+.row-open .row-go { color: inherit; text-decoration: none; }
+.row-open .row-go::after { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: inherit; }
+.row-open :is(a, button):not(.row-go) { position: relative; z-index: 2; }
+.row-open .row-go:focus-visible { outline: none; box-shadow: none; }
+.row-open .row-go:focus-visible::after { box-shadow: inset 0 0 0 2px var(--focus-ring); }
+[data-linked-rows] tr:has([data-row-link]) { cursor: pointer; }
+@media (hover: hover) {
+  .row-open:hover, [data-linked-rows] tr:has([data-row-link]):hover { background: var(--hover); }
+}
 .tell-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px var(--pad-card); border-top: var(--border); }
 .tell-row:first-child { border-top: 0; }
 .tell-row a:not(.btn) { color: inherit; text-decoration: none; }
-.tell-row a:not(.btn):hover { text-decoration: underline; }
+.tell-row:not(.row-open) a:not(.btn):hover { text-decoration: underline; }
 .tell-row .btn { flex-shrink: 0; }
 
 /* ── A customer's people: a row that opens the person, and their facts ── */

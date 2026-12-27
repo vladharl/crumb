@@ -274,6 +274,9 @@ a.column:hover .columnBar > span { filter: brightness(0.92); }
   .menu { position: fixed; left: 8px; right: 8px; top: auto; bottom: 8px; min-width: 0; }
   .reqRow { grid-template-columns: minmax(0, 1fr) auto; padding: 10px 12px; }
   .reqRow > :first-child { display: none; }
+  /* The ID column is gone, so the details start at the left edge too. Left in
+     the auto column, they took the title's width. */
+  .reqMeta { grid-column: 1 / -1; }
 }
 
 /* ── Dashboards ──────────────────────────────────────────── */

@@ -4,7 +4,7 @@ import { PageHead } from "@crumb/ui";
 import { getActiveSession } from "@/lib/server";
 import { NewInitiativeForm } from "./NewInitiativeForm";
 import { InitiativesBoardTile } from "./InitiativesBoardTile";
-import { InitiativesBoardSkeleton } from "./InitiativesBoard";
+import { InitiativesBoardSkeleton } from "./InitiativesBoardSkeleton";
 import { Reveal } from "@/components/Reveal";
 
 export const dynamic = "force-dynamic";

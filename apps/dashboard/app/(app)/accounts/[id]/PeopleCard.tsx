@@ -98,7 +98,7 @@ function PersonDialog({ row, canEdit, onClose }: { row: PersonRow; canEdit: bool
                 </Row>
               )}
             </dl>
-            <PersonList title="Requests" none="No requests yet." rows={p.requests.map(r => ({ key: r.shortId, ...r, end: <StatusPill status={r.status as Status} /> }))} />
+            <PersonList title="Requests" none="No requests yet." rows={p.requests.map(r => ({ key: r.shortId, ...r, end: <StatusPill status={r.status as Status} plain={r.status === "open"} /> }))} />
             {p.replays.length > 0 && (
               <PersonList title="Session replays" none="" rows={p.replays.map(r => ({ key: r.id, ...r, end: <span className="text-xs muted">{when(r.startedAt)}</span> }))} />
             )}

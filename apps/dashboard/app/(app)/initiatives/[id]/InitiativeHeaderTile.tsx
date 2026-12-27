@@ -9,7 +9,7 @@ import { getActiveSession } from "@/lib/server";
 import { usageAnalyticsAllowed } from "@/lib/entitlements";
 import { knownEventNames } from "@/lib/usage/signals";
 import { InitiativeStatusPill } from "../InitiativeChip";
-import type { BoardCol } from "../InitiativesBoard";
+import type { BoardCol } from "../columns";
 import { EditPanel } from "./EditPanel";
 import { loadHeader } from "./load";
 

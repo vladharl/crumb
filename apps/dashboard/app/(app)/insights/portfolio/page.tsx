@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Card, PageHead } from "@crumb/ui";
 import { getActiveSession } from "@/lib/server";
+import { LinkedRows } from "@/components/LinkedRows";
 import { getPerms } from "@/lib/permissions-server";
 import { can, may } from "@/lib/permissions";
 import { formatArr } from "@/lib/priority";
@@ -50,11 +51,11 @@ export default async function Portfolio(props: { searchParams?: Promise<Record<s
                   <th scope="col">First reply</th><th scope="col">Shipped</th>{!hideArr && <th scope="col">ARR with open requests</th>}<th scope="col">Customers</th><th scope="col">Top open request</th>
                 </tr>
               </thead>
-              <tbody>
+              <LinkedRows>
                 {rows.map(r => (
                   <tr key={r.id ?? "none"}>
                     <th scope="row">
-                      <Link href={`/insights?line=${r.id ?? "none"}${q}`}>{r.name}</Link>
+                      <Link href={`/insights?line=${r.id ?? "none"}${q}`} data-row-link>{r.name}</Link>
                       {r.owner && <div className="text-xs muted">{r.owner}</div>}
                     </th>
                     <td>{r.n}</td><td>{r.open}</td><td>{r.awaiting}</td>
@@ -64,7 +65,7 @@ export default async function Portfolio(props: { searchParams?: Promise<Record<s
                     <td>{r.top ? <Link href={`/thread/${r.top.shortId}`} className="text-sm"><span className="mono text-xs muted">{r.top.shortId}</span> {r.top.title}</Link> : "—"}</td>
                   </tr>
                 ))}
-              </tbody>
+              </LinkedRows>
             </table>
           </div>
         )}

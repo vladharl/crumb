@@ -9,8 +9,6 @@ export const PORTAL_CSS = `
 .portal-row { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 14px; padding: 16px 0; border-top: var(--border); align-items: start; }
 .portal-row:first-child { border-top: 0; }
 .portal-row h2 { font-size: var(--fs-lg); line-height: 1.3; margin: 0; }
-.portal-row h2 a { color: inherit; text-decoration: none; }
-.portal-row h2 a:hover { text-decoration: underline; }
 .portal-vote { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 52px; padding: 8px 0; border: var(--border); border-radius: var(--r-lg, 8px); background: var(--cream-soft, #fff); color: var(--text); font-weight: 600; font-size: var(--fs-md); cursor: pointer; font-variant-numeric: tabular-nums; }
 .portal-vote.on { background: var(--text); color: var(--cream); border-color: var(--text); }
 .portal-vote:focus-visible { outline: 2px solid var(--ember, #CF470D); outline-offset: 2px; }

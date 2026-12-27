@@ -78,10 +78,10 @@ export default async function IdeasPage(
       ) : (
         <ol style={{ listStyle: "none", margin: 0, padding: 0 }}>
           {posts.map(p => (
-            <li key={p.id} className="portal-row">
+            <li key={p.id} className="portal-row row-open">
               <VoteButton locale={locale} slug={ws.slug} itemId={p.id} votes={p.votes} voted={p.voted} signedIn={!!me} />
               <article className="col gap-2" style={{ minWidth: 0, overflowWrap: "anywhere" }}>
-                <h2><Link href={`${base}/ideas/${p.shortId}`}>{p.title}</Link></h2>
+                <h2><Link href={`${base}/ideas/${p.shortId}`} className="row-go">{p.title}</Link></h2>
                 {p.body.trim() && <p className="text-sm note" style={{ margin: 0 }}>{snippet(p.body.trim())}</p>}
                 <div className="portal-meta">
                   <PostStatus locale={locale} status={p.status} />

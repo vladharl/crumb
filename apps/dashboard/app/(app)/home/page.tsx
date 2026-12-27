@@ -22,7 +22,7 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Home" };
 
 function Slot({ children, title }: { children: ReactNode; title: string }) {
-  return <Suspense fallback={<SkeletonCard title={title} lines={4} />}><Reveal>{children}</Reveal></Suspense>;
+  return <Suspense fallback={<SkeletonCard title={title} lines={8} />}><Reveal>{children}</Reveal></Suspense>;
 }
 
 // Home: the same question cards for the whole team (an admin picks them), plus

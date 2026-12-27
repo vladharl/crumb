@@ -10,7 +10,7 @@ import { DecisionFilters } from "./DecisionFilters";
 import s from "../insights.module.css";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Why we said no" };
+export const metadata = { title: "Decisions" };
 
 
 export default async function DecisionLog(props: { searchParams?: Promise<Record<string, string | undefined>> }) {
@@ -26,7 +26,7 @@ export default async function DecisionLog(props: { searchParams?: Promise<Record
   const qs = new URLSearchParams({ ...(status ? { status } : {}), ...(owner ? { owner } : {}) }).toString();
   return (
     <div className={s.page}>
-      <PageHead crumb={<Link href="/insights?v=loop">Reports</Link>} title="Why we said no" />
+      <PageHead crumb={<Link href="/insights?v=loop">Reports</Link>} title="Decisions" />
       <div className={s.reqHead}>
         <DecisionFilters status={status} owner={owner} owners={owners.map(o => ({ value: o.id, label: o.name }))} />
         <span className="text-sm muted">{rows.length}{rows.length === LIMIT ? "+" : ""} decisions</span>
@@ -40,7 +40,8 @@ export default async function DecisionLog(props: { searchParams?: Promise<Record
               <Link key={`${r.short_id}:${i}`} href={`/thread/${r.short_id}`} className={s.reqRow}>
                 <span className="mono text-xs muted">{r.short_id}</span>
                 <span className="fw-med truncate">{r.title}</span>
-                <StatusPill status={r.to_status as Status} />
+                {/* Most decisions are a yes: only a no or a pause gets the pill. */}
+                <StatusPill status={r.to_status as Status} plain={r.to_status === "planned"} />
                 <span className={s.reqMeta}>
                   {r.reason ? `“${r.reason}”` : "No reason given"} · {r.owner ?? "No owner"} · {r.account} · {formatDate(new Date(r.at))}
                 </span>

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Btn } from "@crumb/ui";
 import { Dialog } from "@/components/Dialog";
-import type { BoardCol } from "./InitiativesBoard";
+import type { BoardCol } from "./columns";
 
 const COLUMN_LABEL: Record<BoardCol, string> = { now: "Now", next: "Next", later: "Later" };
 

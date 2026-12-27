@@ -17,9 +17,9 @@ export const metadata = { title: "Topics" };
 
 function Row({ r, sub, q, noBefore }: { r: TopicRow; sub?: boolean; q: string; noBefore: boolean }) {
   return (
-    <div className={`${s.row} ${sub ? s.sub : ""}`}>
+    <div className={`${s.row} ${sub ? s.sub : ""} row-open`}>
       <div className={s.name}>
-        <Link href={`/signals/topics/${r.id}${q}`}>{r.name}</Link>
+        <Link href={`/signals/topics/${r.id}${q}`} className="row-go">{r.name}</Link>
         {r.status === "emerging" && <Pill variant="amber">Emerging</Pill>}
       </div>
       <span className={s.num}>{r.cur.toLocaleString("en-US")}</span>

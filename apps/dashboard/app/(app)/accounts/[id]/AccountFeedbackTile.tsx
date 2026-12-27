@@ -96,7 +96,7 @@ export async function AccountFeedbackTile({ accountId }: { accountId: string }) 
                 )}
               </span>
             </span>
-            <StatusPill status={it.status as Status} />
+            <StatusPill status={it.status as Status} plain={it.status === "open"} />
             <span className="text-xs muted mono">{ageFrom(it.createdAt)}</span>
           </Link>
         ))}

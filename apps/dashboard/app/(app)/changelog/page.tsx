@@ -1,8 +1,9 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { PageHead, SkeletonPill } from "@crumb/ui";
+import { PageHead } from "@crumb/ui";
 import { ChangelogTile } from "./ChangelogTile";
 import { Reveal } from "@/components/Reveal";
+import { ChangelogSkeleton } from "@/components/skeletons/RouteSkeleton";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Changelog" };
@@ -16,7 +17,7 @@ export default async function ChangelogPage(props: { searchParams: Promise<Recor
         crumb={only ? <Link href="/changelog" style={{ color: "inherit" }}>Changelog</Link> : "Changelog"}
         title={only ? "Changelog entry" : "Changelog"}
       />
-      <Suspense fallback={<SkeletonPill width={120} />}>
+      <Suspense fallback={<ChangelogSkeleton />}>
         <Reveal><ChangelogTile only={only} /></Reveal>
       </Suspense>
     </>

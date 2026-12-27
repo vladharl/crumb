@@ -1442,7 +1442,7 @@ export function InboxTable({
                         </div>
                       );
                       case "status": return (
-                        <span key="status" role="cell" className="inbox-col-status"><StatusPill status={it.status as Status} /></span>
+                        <span key="status" role="cell" className="inbox-col-status"><StatusPill status={it.status as Status} plain={it.status === "open"} /></span>
                       );
                       case "owner": return (
                         <span key="owner" role="cell" className="inbox-col-asg">

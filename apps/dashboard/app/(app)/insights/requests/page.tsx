@@ -84,7 +84,7 @@ export default async function InsightsRequests(
               <Link key={x.short_id} href={`/thread/${x.short_id}`} className={s.reqRow}>
                 <span className="mono text-xs muted">{x.short_id}</span>
                 <span className="fw-med truncate">{x.title}</span>
-                <StatusPill status={x.status as Status} />
+                <StatusPill status={x.status as Status} plain={x.status === "open"} />
                 <span className={s.reqMeta}>{x.account} · {hideArr ? `${HIDDEN_ARR} ARR` : formatArr(Number(x.arr), " ARR", "ARR not set")} · {formatDate(new Date(x.created_at))}</span>
               </Link>
             ))}

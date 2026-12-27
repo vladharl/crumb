@@ -78,8 +78,11 @@ const STATUS_TONE: Record<Status, string> = {
   resolved:  "green",
 };
 
-export const StatusPill = ({ status, withLabel = true }: { status: Status; withLabel?: boolean }) => {
+// `plain` is for the status most rows of a list share: the same words without
+// the pill, so the pills that are left mark the exceptions.
+export const StatusPill = ({ status, withLabel = true, plain = false }: { status: Status; withLabel?: boolean; plain?: boolean }) => {
   const s = STATUS_TONE[status] ? status : "open";
+  if (plain) return <span className="text-xs muted">{STATUS_LABELS[s]}</span>;
   return (
     <span className={`pill ${STATUS_TONE[s]}`} style={{ gap: 7 }}>
       <span className={`status-dot ${status}`} />
@@ -101,7 +104,7 @@ export const TypeChip = ({ type }: { type: TypeKind }) => {
   if (!x) return null;
   const Icon = x.ic;
   return (
-    <span className="pill ghost" style={{ gap: 6 }}>
+    <span className="text-xs muted row center" style={{ gap: 5, display: "inline-flex", whiteSpace: "nowrap" }}>
       <Icon style={{ width: 11, height: 11, opacity: 0.7 }} />
       {x.l}
     </span>

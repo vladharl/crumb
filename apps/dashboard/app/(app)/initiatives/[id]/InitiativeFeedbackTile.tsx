@@ -36,7 +36,7 @@ export async function InitiativeFeedbackTile({ id }: { id: string }) {
             <span><TypeChip type={it.type as TypeKind} /></span>
             <span className="fw-med truncate">{it.title}</span>
             <span className="text-xs muted truncate">{it.accountName}</span>
-            <StatusPill status={it.status as Status} />
+            <StatusPill status={it.status as Status} plain={it.status === "open"} />
             <span className="text-xs muted">{it.submitterName}</span>
             <span className="text-xs muted mono">{ageFrom(it.createdAt)}</span>
           </Link>

@@ -156,7 +156,7 @@ export function AddItemsButton({ initiativeId }: { initiativeId: string }) {
                   <TypeChip type={c.type as TypeKind} />
                   <span className="fw-med truncate" style={{ flex: 1 }}>{c.title}</span>
                   <span className="text-xs muted truncate" style={{ maxWidth: 110 }}>{c.accountName}</span>
-                  <StatusPill status={c.status as Status} />
+                  <StatusPill status={c.status as Status} plain={c.status === "open"} />
                 </button>
               );
             })}
