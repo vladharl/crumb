@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Card, CardHead, PageHead } from "@crumb/ui";
 import { getActiveSession } from "@/lib/server";
+import { LinkedRows } from "@/components/LinkedRows";
 import { parseSignalScope, signalQuery, PLATFORM_LABEL } from "@/lib/signals/scope";
 import { listSignals, releaseDetail, releaseList, signalOptions, type ReleaseStats } from "@/lib/signals/query";
 import { SignalsToolbar } from "../SignalsToolbar";
@@ -82,19 +83,19 @@ export default async function Releases(props: { searchParams?: Promise<Record<st
               <div className={s.tableWrap}>
                 <table className={s.table}>
                   <thead><tr><th scope="col">Topic</th><th scope="col">{cur!.version}</th><th scope="col">{prevRel?.version ?? "Before"}</th><th scope="col">Change</th></tr></thead>
-                  <tbody>
+                  <LinkedRows>
                     {shifts.map(t => {
                       const d = Math.round((t.curShare - t.prevShare) * 100);
                       return (
                         <tr key={t.id}>
-                          <th scope="row"><Link href={`/signals/topics/${t.id}${signalQuery({ ...scope, platform, version: cur!.version })}`}>{t.name}</Link></th>
+                          <th scope="row"><Link href={`/signals/topics/${t.id}${signalQuery({ ...scope, platform, version: cur!.version })}`} data-row-link>{t.name}</Link></th>
                           <td>{Math.round(t.curShare * 100)}% <span className="muted">({t.cur})</span></td>
                           <td>{prevRel ? <>{Math.round(t.prevShare * 100)}% <span className="muted">({t.prev})</span></> : "—"}</td>
                           <td>{prevRel ? (d === 0 ? <span className="text-xs muted">no change</span> : <span>{d > 0 ? "+" : "−"}{Math.abs(d)} pts</span>) : "—"}</td>
                         </tr>
                       );
                     })}
-                  </tbody>
+                  </LinkedRows>
                 </table>
               </div>
             </Card>
@@ -104,15 +105,15 @@ export default async function Releases(props: { searchParams?: Promise<Record<st
             <div className={s.tableWrap}>
               <table className={s.table}>
                 <thead><tr><th scope="col">Version</th><th scope="col">First seen</th><th scope="col">Feedback</th><th scope="col">Average rating</th><th scope="col">1 or 2 stars</th><th scope="col">Beta</th></tr></thead>
-                <tbody>
+                <LinkedRows>
                   {releases.map(r => (
                     <tr key={r.version} aria-current={r.version === cur?.version ? "true" : undefined}>
-                      <th scope="row"><Link href={`/signals/releases${signalQuery({ ...scope, platform, version: r.version })}`} scroll={false}>{r.version}</Link></th>
+                      <th scope="row"><Link href={`/signals/releases${signalQuery({ ...scope, platform, version: r.version })}`} scroll={false} data-row-link>{r.version}</Link></th>
                       <td>{r.first.slice(0, 10)}</td><td>{r.n.toLocaleString("en-US")}</td>
                       <td>{r.avg == null ? "—" : r.avg.toFixed(2)}</td><td>{r.rated ? `${pct(r.low, r.rated)}%` : "—"}</td><td>{r.beta}</td>
                     </tr>
                   ))}
-                </tbody>
+                </LinkedRows>
               </table>
             </div>
           </Card>

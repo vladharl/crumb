@@ -4,6 +4,7 @@ import { desc, eq } from "drizzle-orm";
 import { Card, CardHead, PageHead, Pill } from "@crumb/ui";
 import { db, signalEvals } from "@crumb/db";
 import { getActiveSession } from "@/lib/server";
+import { LinkedRows } from "@/components/LinkedRows";
 import { accuracyReport } from "@/lib/signals/accuracy";
 import { signalsAiReady } from "@/lib/signals/process";
 import { gmailTime } from "@/lib/timefmt";
@@ -53,16 +54,16 @@ export default async function Accuracy() {
           <div className={s.tableWrap}>
             <table className={s.table}>
               <thead><tr><th scope="col">Topic</th><th scope="col" className={s.num}>Checked</th><th scope="col" className={s.num}>Right</th><th scope="col" className={s.num}>Precision</th><th scope="col" className={s.num}>Moved out</th><th scope="col" className={s.num}>Missed</th></tr></thead>
-              <tbody>
+              <LinkedRows>
                 {rep.topics.map(t => (
                   <tr key={`${t.id}-${t.name}`}>
-                    <th scope="row">{t.id ? <Link href={`/signals/topics/${t.id}`}>{t.name}</Link> : t.name}</th>
+                    <th scope="row">{t.id ? <Link href={`/signals/topics/${t.id}`} data-row-link>{t.name}</Link> : t.name}</th>
                     <td className={s.num}>{t.checked}</td><td className={s.num}>{t.right}</td>
                     <td className={s.num}>{t.checked ? pct(t.right / t.checked) : "—"}</td>
                     <td className={s.num}>{t.movedOut}</td><td className={s.num}>{t.missed}</td>
                   </tr>
                 ))}
-              </tbody>
+              </LinkedRows>
             </table>
           </div>
         )}
@@ -74,17 +75,17 @@ export default async function Accuracy() {
           <div className={s.tableWrap}>
             <table className={s.table}>
               <thead><tr><th scope="col">Test</th><th scope="col">Run</th><th scope="col" className={s.num}>Rows</th><th scope="col" className={s.num}>Topic right</th><th scope="col" className={s.num}>Sentiment right</th></tr></thead>
-              <tbody>
+              <LinkedRows>
                 {evals.map(e => (
                   <tr key={e.id}>
-                    <th scope="row">{e.status === "done" ? <Link href={`/signals/topics/accuracy/${e.id}`}>{e.name}</Link> : e.name}</th>
+                    <th scope="row">{e.status === "done" ? <Link href={`/signals/topics/accuracy/${e.id}`} data-row-link>{e.name}</Link> : e.name}</th>
                     <td>{e.status === "done" ? gmailTime(e.createdAt) : e.status === "failed" ? <span title={e.error ?? ""}><Pill variant="rust">Failed</Pill> <span className="text-xs muted">{e.error}</span></span> : <Pill variant="amber">{e.status === "running" ? "Running" : "Queued"}</Pill>}</td>
                     <td className={s.num}>{e.result?.n ?? "—"}</td>
                     <td className={s.num}>{e.result?.topic.labeled ? pct(e.result.topic.correct / e.result.topic.labeled) : "—"}</td>
                     <td className={s.num}>{e.result?.sentiment.labeled ? pct(e.result.sentiment.correct / e.result.sentiment.labeled) : "—"}</td>
                   </tr>
                 ))}
-              </tbody>
+              </LinkedRows>
             </table>
           </div>
         )}

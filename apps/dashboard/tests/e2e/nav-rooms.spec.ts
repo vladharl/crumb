@@ -35,7 +35,7 @@ test("Reports: one dropdown holds every report", async ({ page }) => {
   await page.goto("/insights");
   const side = page.locator("aside.side");
   await page.getByText("Report:").click();
-  await page.getByRole("group", { name: "Reports" }).getByRole("link", { name: "Why we said no" }).click();
+  await page.getByRole("group", { name: "Reports" }).getByRole("link", { name: "Decisions" }).click();
   await expect(page).toHaveURL(/\/insights\/decisions$/, { timeout: 15_000 });
   await expect(side.getByRole("link", { name: /^Reports/ })).toHaveAttribute("aria-current", "page");
   await page.getByText("Report:").click();

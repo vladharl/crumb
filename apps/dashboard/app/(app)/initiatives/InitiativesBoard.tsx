@@ -5,9 +5,10 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition, t
 import { createPortal, flushSync } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Btn, Card, Ic, SkeletonBlock, Switch } from "@crumb/ui";
+import { Btn, Card, Ic, Switch } from "@crumb/ui";
 import type { Announce } from "@/lib/changelog";
 import { AnnouncePrompt } from "@/app/(app)/changelog/Announce";
+import { COLUMNS, type BoardCol, type BoardKey } from "./columns";
 import { InitiativeStatusPill } from "./InitiativeChip";
 import { reorderInitiatives, setInitiativePublic, updateInitiative } from "./actions";
 import { MOVE_UNDONE, fullSlot, moveEmailsFollowers, movedMessage, placeInLane } from "./useColumnMove";
@@ -31,9 +32,6 @@ import { ViewNotes } from "@/components/views/ViewNotes";
 import vcss from "@/components/views/views.module.css";
 import { EmailMoveConfirm, skipEmailConfirm } from "./EmailMoveConfirm";
 import { RoadmapList } from "./RoadmapList";
-
-export type BoardCol = "now" | "next" | "later";
-export type BoardKey = BoardCol | "unscheduled" | "shipped";
 
 export type BoardItem = {
   id: string;
@@ -67,14 +65,6 @@ export type BoardItem = {
   targetQuarter: string | null;
   shippedAt: string | null; // ISO, while shipped (lib/roadmap shippedAtSql)
 };
-
-const COLUMNS: Array<{ key: BoardKey; label: string; hint: string }> = [
-  { key: "unscheduled", label: "Unscheduled", hint: "Not on the public roadmap" },
-  { key: "now", label: "Now", hint: "Shipping / in progress" },
-  { key: "next", label: "Next", hint: "Up soon" },
-  { key: "later", label: "Later", hint: "On the horizon" },
-  { key: "shipped", label: "Shipped", hint: "Recently shipped first" },
-];
 
 /** The page's own view, above the saved ones. */
 const PRESETS = [{ value: "all", label: "All items" }];
@@ -634,32 +624,6 @@ export function InitiativesBoard({ initial, canManage, lists, views: savedViews,
         </div>,
         document.body,
       )}
-    </div>
-  );
-}
-
-/** The board's lanes while it loads: the same grid and headings, a couple of card-sized blocks in each. */
-export function InitiativesBoardSkeleton() {
-  return (
-    <div className="board-cols">
-      {COLUMNS.map(c => {
-        const shipped = c.key === "shipped";
-        return (
-          <div key={c.key} className="col gap-2" style={shipped ? { gridColumn: "1 / -1" } : undefined}>
-            <div className="col gap-0" style={{ padding: "2px 2px 6px" }}>
-              <span className="serif text-md">{c.label}</span>
-              <span className="text-xs muted">{c.hint}</span>
-            </div>
-            <div className={shipped ? "board-cols" : "col gap-2"} style={{ padding: shipped ? 0 : 4 }}>
-              {[0, 1].map(i => (
-                <div key={i} style={shipped ? { padding: 4 } : undefined}>
-                  <SkeletonBlock height={128} style={{ borderRadius: "var(--r-md)" }} />
-                </div>
-              ))}
-            </div>
-          </div>
-        );
-      })}
     </div>
   );
 }

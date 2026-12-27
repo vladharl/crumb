@@ -28,7 +28,7 @@ test("a KPI drills down to the requests behind it", async ({ page }) => {
   await expect(page.getByRole("link", { name: /Back to Reports/ }).first()).toBeVisible();
 });
 
-test("the Reports link on Why we said no opens the loop report", async ({ page }) => {
+test("the Reports link on Decisions opens the loop report", async ({ page }) => {
   await page.goto("/insights/decisions");
   await page.getByRole("main").getByRole("link", { name: "Reports", exact: true }).click();
   await expect(page).toHaveURL(/\/insights\?v=loop$/);

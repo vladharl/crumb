@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { and, desc, eq, or, sql } from "drizzle-orm";
-import { Card, Ic, PageHead, SkeletonCard, SkeletonKpiStrip } from "@crumb/ui";
+import { Card, Ic, PageHead, SkeletonCard } from "@crumb/ui";
 import { db, insightViews } from "@crumb/db";
 import { getActiveSession } from "@/lib/server";
 import { hasFeature } from "@/lib/entitlements";
@@ -12,6 +12,7 @@ import { getPerms } from "@/lib/permissions-server";
 import { can, may } from "@/lib/permissions";
 import { maskArrDeep } from "@/lib/arr-mask";
 import { listFields } from "@/lib/custom-fields-db";
+import { Tiles } from "@/components/skeletons/kit";
 import { Toolbar } from "./Toolbar";
 import * as C from "./cards";
 import s from "./insights.module.css";
@@ -104,11 +105,11 @@ export default async function InsightsPage(
         {scope.section === "overview" && (
           <>
             {scope.account && <Slot lines={2}><C.AccountHeadCard {...p} /></Slot>}
-            <Suspense fallback={<SkeletonKpiStrip />}><Reveal><C.KpiGrid {...p} targetHours={targetHours} aiEntitled={ai} /></Reveal></Suspense>
+            <Suspense fallback={<Tiles n={6} h={114} />}><Reveal><C.KpiGrid {...p} targetHours={targetHours} aiEntitled={ai} /></Reveal></Suspense>
             <Slot lines={2}><C.WhatChanged {...p} /></Slot>
             <div className={s.grid2}>
-              <Slot title="From request to told"><C.FunnelCard {...p} /></Slot>
-              <Slot title="What should we build?"><C.BuildCard {...p} /></Slot>
+              <Slot title="From request to told" lines={8}><C.FunnelCard {...p} /></Slot>
+              <Slot title="What should we build?" lines={8}><C.BuildCard {...p} /></Slot>
             </div>
             <Slot><C.UntoldCard {...p} /></Slot>
             <Slot title="Requests over time" lines={6}><C.TrendCard {...p} /></Slot>
@@ -117,10 +118,10 @@ export default async function InsightsPage(
         )}
         {scope.section === "loop" && (
           <>
-            <Suspense fallback={<SkeletonKpiStrip />}><Reveal><C.KpiGrid {...p} targetHours={targetHours} aiEntitled={false} /></Reveal></Suspense>
+            <Suspense fallback={<Tiles n={6} h={114} />}><Reveal><C.KpiGrid {...p} targetHours={targetHours} aiEntitled={false} /></Reveal></Suspense>
             <div className={s.grid2}>
-              <Slot title="From request to told"><C.FunnelCard {...p} /></Slot>
-              <Slot title="Reply target and decisions"><C.TargetCard {...p} targetHours={targetHours} /></Slot>
+              <Slot title="From request to told" lines={8}><C.FunnelCard {...p} /></Slot>
+              <Slot title="Reply target and decisions" lines={8}><C.TargetCard {...p} targetHours={targetHours} /></Slot>
             </div>
             <Slot><C.UntoldCard {...p} /></Slot>
             <div className={s.grid2}>
@@ -143,7 +144,7 @@ export default async function InsightsPage(
               <Slot title="ARR by status"><C.StatusArrCard {...p} /></Slot>
               {!hideArr && <Slot title="Requests by customer size"><C.TierCard {...p} /></Slot>}
             </div>}
-            <Slot title="What should we build?"><C.BuildCard {...p} /></Slot>
+            <Slot title="What should we build?" lines={8}><C.BuildCard {...p} /></Slot>
             {scope.account && <Slot title="Timeline" lines={6}><C.TimelineCard {...p} /></Slot>}
             {!scope.account && <Slot title="Top customers" lines={6}><C.TopAccountsCard {...p} /></Slot>}
             <div className={scope.account ? undefined : s.grid2}>
@@ -162,8 +163,8 @@ export default async function InsightsPage(
           <>
             <Slot title="Requests over time" lines={6}><C.TrendCard {...p} /></Slot>
             <div className={s.grid2}>
-              <Slot title="Busiest areas"><C.ThemesCard {...p} /></Slot>
-              <Slot title="Biggest changes"><C.MoversCard {...p} /></Slot>
+              <Slot title="Busiest areas" lines={8}><C.ThemesCard {...p} /></Slot>
+              <Slot title="Biggest changes" lines={8}><C.MoversCard {...p} /></Slot>
             </div>
             <Slot title="By type and source"><C.MixCard {...p} /></Slot>
             <Slot><C.HeatmapCard {...p} /></Slot>

@@ -141,12 +141,12 @@ function useAnswer(item: NeedsItem) {
   return { busy, error, answer };
 }
 
-// The title opens the request to look first.
+// The row opens the request to look first.
 function ProposalRow({ item }: { item: NeedsItem }) {
   const { busy, error, answer } = useAnswer(item);
   return (
-    <div className="needs-row proposal">
-      <Link href={item.href} className="needs-text">
+    <div className="needs-row proposal row-open">
+      <Link href={item.href} className="needs-text row-go">
         <span className="needs-title">{item.title}</span>
         <span className="needs-sub">{error ?? item.sub}</span>
       </Link>
@@ -158,14 +158,14 @@ function ProposalRow({ item }: { item: NeedsItem }) {
   );
 }
 
-// Another decision on the same request, under its main one.
+// Another decision on the same request, under its main one. The row opens it.
 function MoreRow({ item }: { item: NeedsItem }) {
   const { busy, error, answer } = useAnswer(item);
   const note = error ?? item.note;
   return (
-    <div className="needs-also">
+    <div className="needs-also row-open">
       <div className="needs-text">
-        <span className="needs-also-title">{item.title}</span>
+        <Link href={item.href} className="needs-also-title row-go">{item.title}</Link>
         {note && <span className="needs-sub">{note}</span>}
       </div>
       <div className="needs-acts">
@@ -192,9 +192,9 @@ function Row({ item, also = [], compact }: { item: NeedsItem; also?: NeedsItem[]
   const wait = item.kind === "reply" || item.kind === "line" ? waited(item.at) : null;
   const due = item.due != null ? dueText(item.due, Date.now()) : null;
   return (
-    <div className={compact ? "needs-row compact" : "needs-row"}>
+    <div className={compact ? "needs-row compact row-open" : "needs-row row-open"}>
       <div className="needs-text">
-        <span className="needs-title">{item.title}{(due || wait) && <span className="needs-wait" suppressHydrationWarning>{due ? <span className={due.late ? "inbox-late" : undefined}>{due.text}</span> : `waiting ${wait}`}</span>}</span>
+        <span className="needs-title"><Link href={item.href} className="row-go">{item.title}</Link>{(due || wait) && <span className="needs-wait" suppressHydrationWarning>{due ? <span className={due.late ? "inbox-late" : undefined}>{due.text}</span> : `waiting ${wait}`}</span>}</span>
         <span className="needs-sub">{[item.worth, item.nobody && "nobody's yet", item.sub].filter(Boolean).join(" · ")}</span>
       </div>
       <div className="needs-acts">

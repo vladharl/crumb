@@ -99,7 +99,8 @@ export function useCommandPalette() {
 }
 
 /**
- * ⌘K command palette, opened by ⌘/Ctrl-K anywhere or the top-bar button. It
+ * ⌘K command palette, opened by ⌘/Ctrl-K or the top-bar button, except while
+ * another dialog is open. It
  * filters the static groups (actions, destinations) as you type and searches
  * the workspace on the server (feedback, people, accounts, initiatives, tags,
  * changelog, captures): debounced, and each new
@@ -135,7 +136,9 @@ export function CommandProvider({ groups, children }: { groups: CommandGroup[]; 
       if (e.repeat || e.defaultPrevented) return;
       e.preventDefault();
       if (open) close();
-      else openPalette();
+      // Never a second modal over an open one: picking a result would leave the
+      // page, and what was typed in the dialog under it would be lost.
+      else if (!document.querySelector('[aria-modal="true"]:not([aria-hidden="true"])')) openPalette();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

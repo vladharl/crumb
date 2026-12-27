@@ -29,9 +29,9 @@ export default async function TellCustomers() {
           : <div>
               {untold.rows.map((r) => <TellRow key={r.shortId} {...r} canTell={canTell} />)}
               {done.map((r) => (
-                <div key={r.shortId} className="tell-row">
+                <div key={r.shortId} className="tell-row row-open">
                   <span className="col" style={{ minWidth: 0 }}>
-                    <Link href={`/thread/${r.shortId}`} className="text-sm fw-med">{r.title}</Link>
+                    <Link href={`/thread/${r.shortId}`} className="row-go text-sm fw-med">{r.title}</Link>
                     <span className="text-xs muted">{r.who} · {r.ticket ?? "Ticket"} is done, not marked Shipped yet</span>
                   </span>
                   <Link href={`/thread/${r.shortId}`} className="btn sm">Open request</Link>
@@ -44,9 +44,9 @@ export default async function TellCustomers() {
           <CardHead title="Told" />
           <div>
             {told.map((t) => (
-              <div key={t.shortId} className="tell-row">
+              <div key={t.shortId} className="tell-row row-open">
                 <span className="col" style={{ minWidth: 0 }}>
-                  <Link href={`/thread/${t.shortId}`} className="text-sm fw-med">{t.title}</Link>
+                  <Link href={`/thread/${t.shortId}`} className="row-go text-sm fw-med">{t.title}</Link>
                   <span className="text-xs muted">{t.who ?? `${t.n} people`}</span>
                 </span>
                 <span className="text-xs muted">{formatDate(t.at)}</span>

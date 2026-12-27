@@ -1,15 +1,8 @@
-import { PageHead, SkeletonCard, SkeletonLine } from "@crumb/ui";
+import { RouteSkeleton } from "@/components/skeletons/RouteSkeleton";
 
-// Group-level fallback. Shown on cold loads into the (app) group when no
-// route-specific loading.tsx exists yet, or while Next.js is still
-// figuring out which segment we're on. Generic enough to map to any of
-// the dashboard pages without feeling out of place.
+// Shown while a page loads. It draws the page being opened (by its address), so
+// the first skeleton a person sees is already that page's own. The loading.tsx
+// files deeper down render the same component, for moves inside one section.
 export default function Loading() {
-  return (
-    <>
-      <PageHead title={<SkeletonLine width="32%" height={26} />} />
-      <SkeletonCard lines={4} />
-      <SkeletonCard lines={3} />
-    </>
-  );
+  return <RouteSkeleton />;
 }

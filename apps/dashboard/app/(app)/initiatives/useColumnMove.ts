@@ -3,7 +3,7 @@ import { useRouter } from "next/navigation";
 import { runAction, sendAfterDelay, STATUS_EMAIL_DELAY_MS } from "@/components/ReplyComposer";
 import { useToast } from "@/components/toast";
 import { moveInitiative } from "./actions";
-import type { BoardCol } from "./InitiativesBoard";
+import type { BoardCol } from "./columns";
 
 const COLUMN_LABEL: Record<BoardCol, string> = { now: "Now", next: "Next", later: "Later" };
 

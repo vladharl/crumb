@@ -23,6 +23,16 @@ async function composeItem(page: Page, title: string): Promise<string> {
   return page.url().split("/thread/")[1]!;
 }
 
+test("Cmd/Ctrl+K stays closed over Compose, and the typed text stays", async ({ page }) => {
+  await page.goto("/inbox?compose=1");
+  const title = page.getByRole("dialog", { name: "Compose feedback" }).getByPlaceholder("Title", { exact: true });
+  await title.fill("Half a thought");
+  await page.keyboard.press("Control+k");
+  await page.waitForTimeout(300);
+  await expect(page.getByRole("dialog", { name: "Command palette" })).toHaveCount(0);
+  await expect(title).toHaveValue("Half a thought");
+});
+
 test("Cmd/Ctrl+K finds an item by its title and opens it", async ({ page }) => {
   const title = `Palette finds this ${uniqueTag()}`;
   const shortId = await composeItem(page, title);

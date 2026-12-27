@@ -3,11 +3,12 @@ import { SkeletonCard } from "@crumb/ui";
 import { Reveal } from "@/components/Reveal";
 import { CARDS, type CardKey } from "@/lib/dashboards";
 import type { Ctx } from "@/lib/insights/data";
+import { Tiles } from "@/components/skeletons/kit";
 import * as C from "../cards";
 import s from "../insights.module.css";
 
-function Slot({ children, title }: { children: ReactNode; title?: string }) {
-  return <Suspense fallback={<SkeletonCard title={title} lines={4} />}><Reveal>{children}</Reveal></Suspense>;
+function Slot({ children, title, kpis }: { children: ReactNode; title?: string; kpis: boolean }) {
+  return <Suspense fallback={kpis ? <Tiles n={5} h={140} /> : <SkeletonCard title={title} lines={14} />}><Reveal>{children}</Reveal></Suspense>;
 }
 
 function card(key: CardKey, p: { ctx: Ctx; canManage: boolean }, targetHours: number, seg: string): ReactNode {
@@ -42,7 +43,7 @@ export function DashboardCards({ cards, ctx, canManage, targetHours, seg = "queu
     <div className={s.dashGrid}>
       {cards.map(k => {
         const meta = CARDS.find(c => c.key === k)!;
-        return <div key={k} className={meta.wide ? s.dashWide : s.dashCell}><Slot title={meta.label}>{card(k, p, targetHours, seg)}</Slot></div>;
+        return <div key={k} className={meta.wide ? s.dashWide : s.dashCell}><Slot title={meta.label} kpis={k === "kpis"}>{card(k, p, targetHours, seg)}</Slot></div>;
       })}
     </div>
   );

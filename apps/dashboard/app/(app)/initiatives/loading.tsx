@@ -1,15 +1,5 @@
-import { PageHead, SkeletonPill } from "@crumb/ui";
-import { InitiativesBoardSkeleton } from "./InitiativesBoard";
+import { RouteSkeleton } from "@/components/skeletons/RouteSkeleton";
 
 export default function Loading() {
-  return (
-    <>
-      <PageHead
-                title="Roadmap"
-        // Word for word from initiatives/page.tsx, so the head doesn't reflow.
-        actions={<SkeletonPill width={110} />}
-      />
-      <InitiativesBoardSkeleton />
-    </>
-  );
+  return <RouteSkeleton />;
 }

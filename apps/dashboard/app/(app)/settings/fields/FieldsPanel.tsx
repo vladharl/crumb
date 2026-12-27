@@ -58,7 +58,7 @@ export function FieldsPanel({ entity, fields, canEdit }: { entity: CustomFieldEn
           <div className="col gap-1" style={{ flex: 1, minWidth: 200 }}>
             <span className="row gap-2 center">
               <span className="text-sm fw-med">{f.label}</span>
-              <Pill ring>{typeLabel(f.type)}</Pill>
+              <span className="text-xs muted">{typeLabel(f.type)}</span>
             </span>
             {hasOptions(f.type) && <span className="text-xs muted">{f.options.join(" · ")}</span>}
           </div>

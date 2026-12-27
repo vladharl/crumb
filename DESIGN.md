@@ -193,7 +193,7 @@ Lead with the feel, then the spec. Every interactive component carries default /
 
 ### Pills & Badges
 - **Style:** Transparent by default. Tone is carried by a 6px `dot`, the border color, and the text color — the fill stays clear. Variants: `ink` (solid ink, the one filled pill), `accent`, `green`, `amber`, `rust`, `ghost`, `muted`. Fully rounded (999px), 11px text.
-- **Status Pill:** Combines a `status-dot` with a label across eight states — Open, In review, Planned, In progress, Shipped, Won't ship, Set aside, Duplicate — colored by the status family (ember for planned/progress, green for shipped, rust for declined, amber for deferred, ghost for triage).
+- **Status Pill:** Combines a `status-dot` with a label across eight states — Open, In review, Planned, In progress, Shipped, Won't ship, Set aside, Duplicate — colored by the status family (ember for planned/progress, green for shipped, rust for declined, amber for deferred, ghost for triage). In a list, a status that most rows share (Open) is plain muted text (`<StatusPill plain>`), so the pill marks the rows that differ. A request's type is an icon and muted text, never a pill.
 - **Type Chip:** Ghost pill + 11px icon for Bug / Idea / Question.
 
 ### Cards / Containers
@@ -221,7 +221,9 @@ Lead with the feel, then the spec. Every interactive component carries default /
 - **TrailDots:** Four dots along an item's trail — *heard → answered → decided → closed* — derived from the item's status and whether a vendor replied. Lit stages are filled ember circles that grow stage by stage; unlit stages are hairline rings. The `aria-label` reads the lit stages and whether the loop is **open** or **closed**. This is the product's thesis rendered as a 36×10 SVG.
 - **BrandMark and BrandName:** The logo is a speech bubble and its crumb, in tomato `#CF470D` and dark green `#17352A` (on dark: `#F5753D` and `#DDE8D0`). `BrandName` is the word in the logo's own letters. The logo uses `--mark-body` and `--mark-crumb`; the UI uses the same pair through `--ember` (tomato) and `--accent-deep` (green `#1D5540`). Tomato is never a button. Errors and overdue counts are crimson (`--rust`), so they can't be read as tomato. Up to 32px the mark uses a drawing with a bigger crumb. Source files: `docs/assets/brand`. The widget wears the logo colors until a workspace picks its own dot color.
 - **Trail Loader:** Four pulsing ember dots (staggered 0.15s) — the brand's loading state, from the trail.
-- **Skeletons:** A warm shimmer (`crumb-shimmer`, cream-2 → cream-soft → cream-2) for tile-level loading — never a centered spinner. Both the loader and shimmer fully stop under `prefers-reduced-motion`.
+- **Skeletons:** A warm shimmer (`crumb-shimmer`, cream-2 → cream-soft → cream-2) for tile-level loading — never a centered spinner. Both the loader and shimmer fully stop under `prefers-reduced-motion`. A page has one skeleton, in its own shape: add new pages to `components/skeletons/RouteSkeleton.tsx`, which every `loading.tsx` draws.
+- **Rows that open a page:** The whole row is the target. Use `.row-open` on the row and `.row-go` on its link, or `LinkedRows` for a table. Other buttons in the row keep their own click.
+- **Search (⌘K):** Stays closed while a dialog is open, so it can't cover one.
 
 ## 6. Do's and Don'ts
 

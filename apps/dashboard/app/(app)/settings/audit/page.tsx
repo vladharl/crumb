@@ -127,10 +127,10 @@ export default async function AuditPage() {
                   <span className="text-2xs mono muted">{e.shortId}</span>
                   <span>
                     {e.kind === "status"
-                      ? <Pill>status</Pill>
+                      ? <span className="text-xs muted">status</span>
                       : e.kind === "internal_note"
                         ? <Pill><Ic.lock style={{ width: 9, height: 9 }} />note</Pill>
-                        : <Pill>reply</Pill>}
+                        : <span className="text-xs muted">reply</span>}
                   </span>
                   <div className="col gap-1 grow truncate stack-full stack-last">
                     <span className="text-sm truncate" style={{ display: "block" }}>

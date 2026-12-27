@@ -21,10 +21,9 @@ export default async function WhatCrumbDid(props: { searchParams?: Promise<{ sho
       <PageHead title="What Crumb did" actions={<LogFilter value={only ?? "all"} />} />
       <Card>
         {rows.length === 0 ? <div className="card-body"><p className="text-sm muted" style={{ margin: 0 }}>Nothing yet.</p></div> : rows.map(r => (
-          <div key={r.key} className={s.log}>
+          <div key={r.key} className={`${s.log} row-open`}>
             <span className="text-xs muted">{gmailTime(r.at)}</span>
-            <div><span className="fw-med">{r.title}</span><span className="text-xs muted">{r.why}</span></div>
-            <Link href={r.href} className="btn sm ghost" style={{ textDecoration: "none" }} aria-label={`Open: ${r.title}`}>Open</Link>
+            <div><Link href={r.href} className="row-go fw-med">{r.title}</Link><span className="text-xs muted">{r.why}</span></div>
           </div>
         ))}
       </Card>

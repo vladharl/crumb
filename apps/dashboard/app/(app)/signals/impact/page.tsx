@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Card, CardHead, PageHead, Pill } from "@crumb/ui";
 import { getActiveSession } from "@/lib/server";
+import { LinkedRows } from "@/components/LinkedRows";
 import { can, may } from "@/lib/permissions";
 import { getPerms } from "@/lib/permissions-server";
 import { formatArr } from "@/lib/priority";
@@ -66,10 +67,10 @@ export default async function Impact(props: { searchParams?: Promise<Record<stri
                 <th scope="col" className={s.num}>{outcome === "churn" ? "ARR lost" : "Won value"}</th>
                 <th scope="col">Reading</th>
               </tr></thead>
-              <tbody>
+              <LinkedRows>
                 {report.rows.map(r => (
                   <tr key={r.id}>
-                    <td><Link className="link-quiet" href={`/signals/topics/${r.id}`}>{r.name}</Link></td>
+                    <td><Link className="link-quiet" href={`/signals/topics/${r.id}`} data-row-link>{r.name}</Link></td>
                     <td className={s.num}>{r.n.toLocaleString("en-US")}</td>
                     <td className={s.num}>{pct(r.rate)} <span className="text-xs muted">({r.x})</span></td>
                     <td className={s.num}>{pct(r.baseRate)} <span className="text-xs muted">({r.baseX} of {r.baseN})</span></td>
@@ -78,7 +79,7 @@ export default async function Impact(props: { searchParams?: Promise<Record<stri
                     <td><Reading r={r} outcome={outcome} /></td>
                   </tr>
                 ))}
-              </tbody>
+              </LinkedRows>
             </table>
           </div>
         )}
